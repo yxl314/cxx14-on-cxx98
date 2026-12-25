@@ -1,13 +1,6 @@
-/*
- * Copyright (c) 2018-2024 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #ifndef CPPSORT_UTILITY_ADAPTER_STORAGE_H_
 #define CPPSORT_UTILITY_ADAPTER_STORAGE_H_
 
-////////////////////////////////////////////////////////////
-// Headers
-////////////////////////////////////////////////////////////
 #include <type_traits>
 #include <utility>
 #include <cxx14/cxx14.hpp>
@@ -16,16 +9,6 @@ namespace cppsort
 {
 namespace utility
 {
-    //
-    // Storage for adapters that adapt only one sorter at a
-    // time: it will contain nothing if the sorter is empty
-    // and default-constructible, and a copy of the sorter
-    // passed at construction time otherwise
-    //
-    // It can be called like the sorter it wraps with operator(),
-    // which should be hidden by the adapter's own operator()
-    // despite inheritance
-    //
 
     template<
         typename Sorter,
@@ -127,4 +110,4 @@ namespace utility
     };
 }}
 
-#endif // CPPSORT_UTILITY_ADAPTER_STORAGE_H_
+#endif

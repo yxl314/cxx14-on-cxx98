@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# -*- coding: utf-8 -*-
 """API 清单完整性门禁：reference（C++14 标准库面）↔ 本库 cxx14 公开面。
 
 背景
@@ -62,7 +61,7 @@ def _missing_dependency():
         import api_inventory
     except ImportError:
         return "模块 api_inventory 不可导入"
-    if api_inventory._ci is None:  # noqa: SLF001 - 可选依赖探测
+    if api_inventory._ci is None:
         return "libclang Python 绑定缺失（pip install --user libclang）"
     cxx = _cxx_driver()
     if not shutil.which(cxx):
@@ -177,10 +176,9 @@ def main(argv=None):
         print("api gate SystemExit: %s" % exc, file=sys.stderr)
         return 2
     except (ImportError, OSError) as exc:
-        # 仅可选依赖/驱动缺失属于 SKIP；工具内部错误不能伪装成跳过。
         print("SKIP: 工具环境不可用（%s）" % exc)
         return 77
-    except Exception as exc:  # noqa: BLE001 - 工具内部错误按 FAIL
+    except Exception as exc:
         print("ERROR: API 清单门禁内部错误（%s）；按失败处理，不 SKIP" % exc,
               file=sys.stderr)
         return 2

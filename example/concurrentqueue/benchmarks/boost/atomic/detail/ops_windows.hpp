@@ -1,25 +1,3 @@
-/*
- * Distributed under the Boost Software License, Version 1.0.
- * (See accompanying file LICENSE_1_0.txt or copy at
- * http://www.boost.org/LICENSE_1_0.txt)
- *
- * Copyright (c) 2009 Helge Bahmann
- * Copyright (c) 2012 Tim Blechmann
- * Copyright (c) 2014 Andrey Semashev
- */
-/*!
- * \file   atomic/detail/ops_windows.hpp
- *
- * This header contains implementation of the \c operations template.
- *
- * This implementation is the most basic version for Windows. It should
- * work for any non-MSVC-like compilers as long as there are Interlocked WinAPI
- * functions available. This version is also used for WinCE.
- *
- * Notably, this implementation is not as efficient as other
- * versions based on compiler intrinsics.
- */
-
 #ifndef BOOST_ATOMIC_DETAIL_OPS_WINDOWS_HPP_INCLUDED_
 #define BOOST_ATOMIC_DETAIL_OPS_WINDOWS_HPP_INCLUDED_
 
@@ -135,7 +113,6 @@ struct operations< 4u, Signed > :
         base_type::fence_before(success_order);
         storage_type old_val = static_cast< storage_type >(BOOST_ATOMIC_INTERLOCKED_COMPARE_EXCHANGE(&storage, desired, previous));
         expected = old_val;
-        // The success and failure fences are the same anyway
         base_type::fence_after(success_order);
         return (previous == old_val);
     }
@@ -209,8 +186,8 @@ BOOST_FORCEINLINE void signal_fence(memory_order order) BOOST_NOEXCEPT
         BOOST_ATOMIC_DETAIL_COMPILER_BARRIER();
 }
 
-} // namespace detail
-} // namespace atomics
-} // namespace boost
+}
+}
+}
 
-#endif // BOOST_ATOMIC_DETAIL_OPS_WINDOWS_HPP_INCLUDED_
+#endif

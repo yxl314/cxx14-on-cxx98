@@ -1,16 +1,3 @@
-/// \file
-// Range v3 library
-//
-//  Copyright Eric Niebler 2013-present
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-//
-
 #ifndef RANGES_V3_VIEW_ISTREAM_HPP
 #define RANGES_V3_VIEW_ISTREAM_HPP
 
@@ -29,8 +16,6 @@
 
 namespace ranges
 {
-    /// \addtogroup group-views
-    /// @{
     template<typename Val>
     struct istream_view : view_facade<istream_view<Val>, unknown>
     {
@@ -83,7 +68,7 @@ namespace ranges
           : sin_(&sin)
           , obj_{}
         {
-            next(); // prime the pump
+            next();
         }
         Val & cached() noexcept
         {
@@ -91,34 +76,27 @@ namespace ranges
         }
     };
 
-    /// \cond
     template<typename Val>
     using istream_range RANGES_DEPRECATED(
         "istream_range<T> has been renamed to istream_view<T>") = istream_view<Val>;
-    /// \endcond
 
-    /// \cond
     namespace _istream_
     {
-        /// \endcond
         template(typename Val)(
             requires copy_constructible<Val> AND default_constructible<Val>)
         inline istream_view<Val> istream(std::istream & sin)
         {
             return istream_view<Val>{sin};
         }
-        /// \cond
-    } // namespace _istream_
+    }
     using namespace _istream_;
-    /// \endcond
 
     namespace cpp20
     {
         template<typename Val>
         using basic_istream_view = ::ranges::istream_view<Val>;
-    } // namespace cpp20
-    /// @}
-} // namespace ranges
+    }
+}
 
 #include <range/v3/detail/epilogue.hpp>
 

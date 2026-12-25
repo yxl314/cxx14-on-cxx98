@@ -1,7 +1,3 @@
-/*
- * Copyright (c) 2023-2024 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #include <algorithm>
 #include <cstddef>
 #include <functional>
@@ -21,9 +17,6 @@ using wrapper = generic_wrapper<int>;
 TEST_CASE( "basic metrics::projections tests",
            "[metrics][selection_sorter]" )
 {
-    // Selection sort always makes the same number of projections
-    // for a given size of arrays, allowing to deterministically
-    // check that number
     cppsort::metrics::projections<
         cppsort::selection_sorter
     > sorter;

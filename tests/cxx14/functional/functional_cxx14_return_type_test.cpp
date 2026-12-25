@@ -1,41 +1,3 @@
-// Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
-// 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
-// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
-
-// functional · C++14 标准模式测试（1.1.6 auto / 返回类型审计）。
-//
-// 1.1.6 审计结论（证据见 docs/验证/1.1.6/functional.md）：
-//   * 公开聚合头（function_objects/result_of/invoke/reference_wrapper/mem_fn/
-//     bind/function/functional_hash）无 auto / decltype(auto) / 尾置返回类型；
-//     全部返回类型由公开 typedef（first/second_argument_type、result_type、
-//     _Arg_types、_Mem_fn_traits）显式给出，C++98 可表达，未发现 auto 静默
-//     清空或返回类型可观察错误类 P0。
-//   * 本 TU 锁定返回类型与 B 类边界：
-//     - 精确返回类型与 C++14 标准 / std 对拍：reference_wrapper::get()/
-//       operator T&/operator()（0/1/2/8 元、result_type 引用/值/void）；
-//       mem_fn 成员函数（值/引用/const 引用/void/8 元）与成员数据
-//       （对象/指针/const/ref/cref）；invoke 各形态；bind 成员函数/数据；
-//       result_of 的弱结果类型（A 行）。
-//     - 1.0.8 / 1.1.5 已登记 B 边界：弱结果类型可调用体（无 result_type）
-//       经 refwrap/invoke 调用返回 void（std 返回真实结果）；透明比较/逻辑
-//       对代理返回 bool（std 返回代理）；成员数据 mem_fn 临时对象返回
-//       const int&（std 返回 int&&）；`_Mem_fn` 成员数据分支暴露 result_type
-//       （BUG-FUNCTIONAL-009 扩展，std 无）；result_of 对无 result_type 的
-//       可调用体无 ::type。
-//     - `bind` 与 `invoke` 的调用实参须为左值（§8-4）、成员指针引用限定
-//       （`&`/`&&`）不支持（需 C++14 平台能力宏）——编译失败边界只在报告中
-//       以编译失败证据登记，本 TU 只做可编译的正向锁定。
-//
-// 对拍口径：同一表达式/同一实参下 cxx14 与 std 的返回类型（same_type）与
-// 运行期值/引用身份一致；B 边界同时锁定 cxx14 与 std 两侧差异，防回归。
-// 分类行来源：docs/test-contract/functional.md §1 行 2-4、6-13、15-17、
-// 20-23、28-31、48、53。
-//
-// 编译标准：-std=c++14（tests/CMakeLists.txt 源文件级 COMPILE_FLAGS）；旧编译器
-// 不注册本目录（tests/cxx14/README.md）。只经公开聚合头。
-
 #include <cxx14/functional/functional.hpp>
 
 #include <gtest/gtest.h>
@@ -48,7 +10,6 @@
 namespace
 {
 
-// 标准档自检：本 TU 必须以 C++14 标准模式编译（tests/cxx14/README.md）。
 namespace cxx14_std_mode_selfcheck
 {
 constexpr decltype(auto) selfcheck_ref(int& value)
@@ -62,7 +23,7 @@ constexpr bool selfcheck()
 }
 static_assert(selfcheck(),
               "必须以 C++14 标准模式编译（decltype(auto) 保留引用类别）");
-} // namespace cxx14_std_mode_selfcheck
+}
 
 template <typename A, typename B>
 struct same_type : ::std::false_type
@@ -96,7 +57,6 @@ struct has_result_type<T, decltype(void(sizeof(typename T::result_type)))>
 {
 };
 
-// 可调用体：带 result_type 的各类别（值 / 引用 / void / 0 元 / 8 元 / 无 result_type）。
 struct IntUnary
 {
   typedef int result_type;
@@ -164,8 +124,6 @@ struct C
 
 int free_fn(int value) { return value + 10; }
 
-// 代理类型：比较/逻辑操作返回代理而非 bool，用于锁定透明 <void> 特化在
-// cxx14 返回 bool、std 返回代理的 B 类差异。
 struct Proxy
 {
   bool value;
@@ -184,7 +142,6 @@ Proxy operator==(const Proxy& lhs, const Proxy& rhs)
 
 Proxy operator!(const Proxy& operand) { return Proxy{!operand.value}; }
 
-// ---- reference_wrapper 返回类型（行 15-17） ----
 static_assert(
     same_type<decltype(cxx14::ref(std::declval<RefUnary&>()).get()),
               RefUnary&>::value,
@@ -237,7 +194,6 @@ static_assert(
               int>::value,
     "ref(T&) 8-ary -> int");
 
-// ---- mem_fn 返回类型（行 20-22） ----
 static_assert(
     same_type<decltype(cxx14::mem_fn(&C::f)(std::declval<C&>(),
                                             std::declval<int&>())),
@@ -298,7 +254,6 @@ static_assert(
               const int&>::value,
     "mem_fn(pmd)(cref(C&)) -> const int&");
 
-// ---- invoke 返回类型（行 6-13） ----
 static_assert(
     same_type<decltype(cxx14::invoke(&C::f, std::declval<C&>(),
                                      std::declval<int&>())),
@@ -371,7 +326,6 @@ static_assert(
               int>::value,
     "invoke(pmf7, C&, 7 args) -> int");
 
-// ---- bind 返回类型（行 28-31） ----
 static_assert(
     same_type<decltype(cxx14::bind(IntUnary(), cxx14::placeholders::_1)(
                     std::declval<int&>())),
@@ -402,7 +356,6 @@ static_assert(
               int&>::value,
     "bind(&C::rf, ref(C&))() -> int&");
 
-// ---- result_of 返回类型（行 53；无 result_type 为 B 边界） ----
 static_assert(
     same_type<cxx14::result_of<IntUnary(int)>::type, int>::value,
     "result_of<IntUnary(int)> -> int");
@@ -417,8 +370,6 @@ typedef int C::*c_pmd_t;
 static_assert(
     same_type<cxx14::result_of<c_pmd_t(C&)>::type, int&>::value,
     "result_of<pmd(C&)> -> int&");
-// B6：result_of 对 PMD 走 TR1 弱结果类型 `_Res&`（实参类型不参与推导），
-// cxx14 对 const C&/C&& 仍给 int&；std 按 INVOKE 给 const int&/int&&。
 static_assert(
     same_type<cxx14::result_of<c_pmd_t(const C&)>::type, int&>::value,
     "cxx14 result_of<pmd(const C&)> -> int& (weak result type)");
@@ -436,8 +387,6 @@ static_assert(
     same_type<cxx14::result_of<fp_t(int)>::type, int>::value,
     "result_of<function pointer> -> int");
 
-// ---- B 类边界锁定（cxx14 与 std 的已登记差异） ----
-// B1：透明比较/逻辑 <void> 特化对代理返回 bool（std 返回代理）。
 static_assert(
     same_type<decltype(cxx14::less<void>()(std::declval<Proxy>(),
                                            std::declval<Proxy>())),
@@ -457,8 +406,6 @@ static_assert(
               Proxy>::value,
     "std transparent logical_not<void> returns proxy");
 
-// B2：弱结果类型（无 result_type）经 refwrap / invoke 调用返回 void
-// （std::ref 返回真实结果；invoke 在 C++14 std 无对应入口，直接调用为 int）。
 static_assert(
     same_type<decltype(cxx14::ref(std::declval<NoResultType&>())(
                     std::declval<int&>())),
@@ -475,7 +422,6 @@ static_assert(
               void>::value,
     "cxx14 invoke(NoRT&, int&) -> void");
 
-// B3：成员数据 mem_fn 临时对象返回 const int&（std 返回 int&&）。
 static_assert(
     same_type<decltype(cxx14::mem_fn(&C::value)(std::declval<C&&>())),
               const int&>::value,
@@ -485,7 +431,6 @@ static_assert(
               int&&>::value,
     "std mem_fn(pmd)(C&&) -> int&&");
 
-// B4：_Mem_fn 成员数据分支暴露 result_type（扩展 BUG-FUNCTIONAL-009）。
 static_assert(
     has_result_type<decltype(cxx14::mem_fn(&C::value))>::value,
     "cxx14 _Mem_fn(pmd) exposes result_type (extension)");
@@ -493,7 +438,6 @@ static_assert(
     !has_result_type<decltype(std::mem_fn(&C::value))>::value,
     "std _Mem_fn(pmd) has no result_type");
 
-// B5：result_of 对无 result_type 的可调用体无 ::type（std 有真实结果类型）。
 static_assert(
     !has_type<cxx14::result_of<NoResultType(int)>>::value,
     "cxx14 result_of<NoRT(int)> has no type");
@@ -501,13 +445,8 @@ static_assert(
     has_type<std::result_of<NoResultType(int)>>::value,
     "std result_of<NoRT(int)> has type int");
 
-} // namespace
+}
 
-// CONTRACT: functional:15
-// CONTRACT: functional:16
-// CONTRACT: functional:17
-// reference_wrapper：get()/operator T&/operator()（0/1/2/8 元）返回类型与引用
-// 身份；ref 与 cref 的常性差异。
 TEST(FunctionalCxx14ReturnType, ReferenceWrapperReturnTypes)
 {
   int x = 5;
@@ -547,11 +486,6 @@ TEST(FunctionalCxx14ReturnType, ReferenceWrapperReturnTypes)
   EXPECT_EQ(&cy, &cxx14::cref(cy).get());
 }
 
-// CONTRACT: functional:20
-// CONTRACT: functional:21
-// CONTRACT: functional:22
-// mem_fn：成员函数（值/引用/const 引用/void/8 元）与成员数据（对象/指针/
-// const/ref/cref/临时对象）返回类型与引用身份。
 TEST(FunctionalCxx14ReturnType, MemFnReturnTypesMatchStd)
 {
   C c(10);
@@ -575,7 +509,6 @@ TEST(FunctionalCxx14ReturnType, MemFnReturnTypesMatchStd)
   EXPECT_EQ(&c.value, &cxx14::mem_fn(&C::value)(cxx14::cref(c)));
   EXPECT_EQ(&c.value, &std::mem_fn(&C::value)(cc));
 
-  // 临时对象：cxx14 返回 const int&，std 返回 int&&；值一致（B3）。
   EXPECT_EQ(c.value, cxx14::mem_fn(&C::value)(C(10)));
   EXPECT_EQ(c.value, std::mem_fn(&C::value)(C(10)));
 
@@ -589,12 +522,6 @@ TEST(FunctionalCxx14ReturnType, MemFnReturnTypesMatchStd)
             cxx14::mem_fn(&C::f7)(c, 1, 2, 3, 4, 5, 6, 7));
 }
 
-// CONTRACT: functional:6
-// CONTRACT: functional:7
-// CONTRACT: functional:9
-// CONTRACT: functional:10
-// invoke：成员函数/成员数据/普通可调用体/函数指针/8 元/void 的返回类型与
-// 引用身份（std::invoke 为 C++17 设施，C++14 侧以直接调用/refwrap 为对照）。
 TEST(FunctionalCxx14ReturnType, InvokeReturnTypesMatchStdSemantics)
 {
   C c(10);
@@ -622,7 +549,6 @@ TEST(FunctionalCxx14ReturnType, InvokeReturnTypesMatchStdSemantics)
   EXPECT_EQ(iu(arg), cxx14::invoke(IntUnary(), arg));
   EXPECT_EQ(arg + 10, cxx14::invoke(&free_fn, arg));
 
-  // invoke 的调用实参为左值（§8-4：invoke 族形参为左值引用）。
   int l1 = 1;
   int l2 = 2;
   int l3 = 3;
@@ -645,10 +571,6 @@ TEST(FunctionalCxx14ReturnType, InvokeReturnTypesMatchStdSemantics)
             cxx14::invoke(&C::f7, c, l1, l2, l3, l4, l5, l6, l7));
 }
 
-// CONTRACT: functional:28
-// CONTRACT: functional:31
-// bind：自由可调用体/成员函数/成员数据（ref/cref/指针）返回类型与引用身份；
-// 占位符绑定与 std::bind 对拍。
 TEST(FunctionalCxx14ReturnType, BindReturnTypesMatchStd)
 {
   int arg = 5;
@@ -676,12 +598,6 @@ TEST(FunctionalCxx14ReturnType, BindReturnTypesMatchStd)
   EXPECT_EQ(&c.value, &std::bind(&C::value, &c)());
 }
 
-// CONTRACT: functional:13
-// CONTRACT: functional:23
-// CONTRACT: functional:48
-// CONTRACT: functional:53
-// B 类边界（弱结果类型 / 成员数据 mem_fn 临时对象 / _Mem_fn result_type
-// 扩展 / result_of 无 ::type）：运行期行为与编译期类型锁定互证。
 TEST(FunctionalCxx14ReturnType, WeakResultAndExtensionBoundaries)
 {
   int calls = 0;
@@ -712,11 +628,6 @@ TEST(FunctionalCxx14ReturnType, WeakResultAndExtensionBoundaries)
   EXPECT_TRUE((same_type<cxx14::result_of<fp_t(int)>::type, int>::value));
 }
 
-// CONTRACT: functional:2
-// CONTRACT: functional:3
-// CONTRACT: functional:4
-// B 类边界：透明比较/逻辑 <void> 特化对代理返回 bool（std 返回代理）；
-// 值语义（按 bool 解释）与 std 一致。
 TEST(FunctionalCxx14ReturnType, TransparentProxyReturnBoundary)
 {
   Proxy p{true};

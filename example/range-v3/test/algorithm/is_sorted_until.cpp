@@ -1,31 +1,3 @@
-// Range v3 library
-//
-//  Copyright Eric Niebler 2014-present
-//  Copyright Gonzalo Brito Gadeschi 2014
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-//
-//  Copyright 2005 - 2007 Adobe Systems Incorporated
-//  Distributed under the MIT License(see accompanying file LICENSE_1_0_0.txt
-//  or a copy at http://stlab.adobe.com/licenses.html)
-
-//===----------------------------------------------------------------------===//
-//
-//                     The LLVM Compiler Infrastructure
-//
-// This file is dual licensed under the MIT and the University of Illinois Open
-// Source Licenses. See LICENSE.TXT for details.
-//
-//===----------------------------------------------------------------------===//
-
-// Implementation based on the code in libc++
-//   http://http://libcxx.llvm.org/
-
 #include <vector>
 
 #include <range/v3/algorithm/is_sorted_until.hpp>
@@ -36,7 +8,6 @@
 #include "../test_iterators.hpp"
 #include "../test_utils.hpp"
 
-/// Calls the iterator interface of the algorithm
 template<class Iter>
 struct iter_call
 {
@@ -53,7 +24,6 @@ struct iter_call
     }
 };
 
-/// Calls the range interface of the algorithm
 template<class Iter>
 struct range_call
 {
@@ -431,13 +401,11 @@ int main()
     test_basic<RandomAccessIterator<const int *>, range_call>();
     test_basic<const int *, range_call>();
 
-    /// Initializer list test:
     {
         std::initializer_list<int> r = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10};
         CHECK(ranges::is_sorted_until(r) == ranges::end(r));
     }
 
-    /// Projection test:
     {
         A as[] = {{0}, {1}, {2}, {3}, {4}};
         CHECK(ranges::is_sorted_until(as, std::less<int>{}, &A::a) == ranges::end(as));
@@ -445,7 +413,6 @@ int main()
               ranges::next(ranges::begin(as), 1));
     }
 
-    /// Rvalue range test:
     {
         A as[] = {{0}, {1}, {2}, {3}, {4}};
 #ifndef RANGES_WORKAROUND_MSVC_573728
@@ -453,7 +420,7 @@ int main()
             ranges::is_sorted_until(std::move(as), std::less<int>{}, &A::a)));
         CHECK(::is_dangling(
             ranges::is_sorted_until(std::move(as), std::greater<int>{}, &A::a)));
-#endif // RANGES_WORKAROUND_MSVC_573728
+#endif
         std::vector<A> vec(ranges::begin(as), ranges::end(as));
         CHECK(::is_dangling(
             ranges::is_sorted_until(std::move(vec), std::less<int>{}, &A::a)));

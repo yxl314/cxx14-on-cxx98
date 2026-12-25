@@ -1,12 +1,8 @@
-// Copyright (C) 2013 Steve Taylor (steve98654@gmail.com)
-// License: Boost Software License  See LICENSE.txt for full license
 #ifndef DLIB_INTEGRATE_FUNCTION_ADAPT_SIMPSONh_
 #define DLIB_INTEGRATE_FUNCTION_ADAPT_SIMPSONh_
 
 #include "integrate_function_adapt_simpson_abstract.h"
 #include "../assert.h"
-
-// ----------------------------------------------------------------------------------------
 
 namespace dlib
 {
@@ -42,8 +38,6 @@ namespace dlib
         return Q;
     }
 
-// ----------------------------------------------------------------------------------------
-
     template <typename T, typename funct>
     T integrate_function_adapt_simp(
         const funct& f,
@@ -52,7 +46,6 @@ namespace dlib
         T tol = 1e-10
     )
     {
-        // make sure requires clause is not broken
         DLIB_ASSERT(b > a && tol > 0,
             "\t T integrate_function_adapt_simp()"
             << "\n\t Invalid arguments were given to this function."
@@ -88,6 +81,4 @@ namespace dlib
     }
 }
 
-// ----------------------------------------------------------------------------------------
-
-#endif // DLIB_INTEGRATE_FUNCTION_ADAPT_SIMPSONh_
+#endif

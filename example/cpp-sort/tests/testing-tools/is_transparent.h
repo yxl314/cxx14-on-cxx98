@@ -1,21 +1,10 @@
-/*
- * Copyright (c) 2022 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #ifndef CPPSORT_TESTSUITE_IS_TRANSPARENT_H_
 #define CPPSORT_TESTSUITE_IS_TRANSPARENT_H_
 
-////////////////////////////////////////////////////////////
-// Headers
-////////////////////////////////////////////////////////////
 #include <stdexcept>
 #include <type_traits>
 #include <cpp-sort/detail/raw_checkers.h>
 #include <cpp-sort/detail/type_traits.h>
-
-////////////////////////////////////////////////////////////
-// Couple of types to ensure that transparent comparators
-// fulfill their promises
 
 struct is_transparent_helper_compared
 {
@@ -74,4 +63,4 @@ inline auto operator<(const is_transparent_helper_compared& lhs, const is_transp
     return lhs.value < rhs.value;
 }
 
-#endif // CPPSORT_TESTSUITE_IS_TRANSPARENT_H_
+#endif

@@ -25,10 +25,10 @@ import tempfile
 _HERE = os.path.dirname(os.path.abspath(__file__))
 if _HERE not in sys.path:
     sys.path.insert(0, _HERE)
-from gate import profile                            # noqa: E402
-from gate.console import configure_stdio  # noqa: E402
-from gate.selftest import SelfChecks      # noqa: E402
-from gate.source import iter_files, parse_includes  # noqa: E402
+from gate import profile
+from gate.console import configure_stdio
+from gate.selftest import SelfChecks
+from gate.source import iter_files, parse_includes
 
 PROF = profile.load()
 
@@ -58,12 +58,10 @@ def scan(root, include_root, tests_root):
     bad, total = [], 0
     for path in iter_files(tests_root, (".cpp", ".hpp", ".in")):
         rel = os.path.relpath(path, root).replace(os.sep, "/")
-        # 规则 0：测试源码不得位于 detail/ 目录（detail 测试一律禁止）。
         if "/detail/" in "/" + rel:
             bad.append((rel, 0, "<测试位于 detail/ 目录>"))
             continue
         with open(path, encoding="utf-8", errors="replace") as fp:
-            # HUNT-R3：续行合并后解析，`#include \\` + 头名不得绕过。
             for lineno, header, quote in parse_includes(fp.read()):
                 if quote != "<" or not header.startswith(pkg + "/"):
                     continue

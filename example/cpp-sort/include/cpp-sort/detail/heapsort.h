@@ -1,22 +1,6 @@
-/*
- * Copyright (c) 2015-2022 Morwenn
- * SPDX-License-Identifier: MIT
- */
-
-//===----------------------------------------------------------------------===//
-//
-// Part of the LLVM Project, under the Apache License v2.0 with LLVM Exceptions.
-// See https://llvm.org/LICENSE.txt for license information.
-// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-//
-//===----------------------------------------------------------------------===/
-
 #ifndef CPPSORT_DETAIL_HEAPSORT_H_
 #define CPPSORT_DETAIL_HEAPSORT_H_
 
-////////////////////////////////////////////////////////////
-// Headers
-////////////////////////////////////////////////////////////
 #include <iterator>
 #include <utility>
 #include <cpp-sort/utility/as_function.h>
@@ -40,8 +24,6 @@ namespace detail
         auto&& comp = utility::as_function(compare);
         auto&& proj = utility::as_function(projection);
 
-        // left-child of start is at 2 * start + 1
-        // right-child of start is at 2 * start + 2
         auto child = start - first;
 
         if (len < 2 || (len - 2) / 2 < child) {
@@ -52,20 +34,16 @@ namespace detail
         auto child_i = first + child;
 
         if ((child + 1) < len && comp(proj(*child_i), proj(*(child_i + 1)))) {
-            // right-child exists and is greater than left-child
             ++child_i;
             ++child;
         }
 
-        // check if we are in heap-order
         if (comp(proj(*child_i), proj(*start))) {
-            // we are, start is larger than it's largest child
             return;
         }
 
         auto top = iter_move(start);
         do {
-            // we are not in heap-order, swap the parent with it's largest child
             *start = iter_move(child_i);
             start = child_i;
 
@@ -73,17 +51,14 @@ namespace detail
                 break;
             }
 
-            // recompute the child based off of the updated parent
             child = 2 * child + 1;
             child_i = first + child;
 
             if ((child + 1) < len && comp(proj(*child_i), proj(*(child_i + 1)))) {
-                // right-child exists and is greater than left-child
                 ++child_i;
                 ++child;
             }
 
-            // check if we are in heap-order
         } while (not comp(proj(*child_i), proj(top)));
         *start = static_cast<typename std::remove_reference<decltype((top))>::type&&>(top);
     }
@@ -109,16 +84,13 @@ namespace detail
             child = 2 * child + 1;
 
             if ((child + 1) < len && comp(proj(*child_i), proj(*cxx14::next(child_i)))) {
-                // right-child exists and is greater than left-child
                 ++child_i;
                 ++child;
             }
 
-            // swap hole with its largest child
             *hole = iter_move(child_i);
             hole = child_i;
 
-            // if hole is now a leaf, we're done
             if (child > (len - 2) / 2) {
                 return hole;
             }
@@ -163,7 +135,7 @@ namespace detail
         using utility::iter_move;
 
         if (len > 1) {
-            auto top = iter_move(first);  // create a hole at first
+            auto top = iter_move(first);
             auto hole = detail::floyd_sift_down(first, compare, projection, len);
             if (hole == --last) {
                 *hole = static_cast<typename std::remove_reference<decltype((top))>::type&&>(top);
@@ -184,7 +156,6 @@ namespace detail
         using difference_type = difference_type_t<RandomAccessIterator>;
         difference_type n = last - first;
         if (n > 1) {
-            // start from the first parent, there is no need to consider children
             for (difference_type start = (n - 2) / 2; start >= 0; --start) {
                 detail::sift_down(first, last, compare, projection, n, first + start);
             }
@@ -212,4 +183,4 @@ namespace detail
     }
 }}
 
-#endif // CPPSORT_DETAIL_HEAPSORT_H_
+#endif

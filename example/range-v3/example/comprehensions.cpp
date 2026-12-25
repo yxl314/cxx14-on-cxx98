@@ -1,15 +1,3 @@
-// Range v3 library
-//
-//  Copyright Eric Niebler 2013-present
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-//
-
 #include <chrono>
 #include <iostream>
 #include <range/v3/all.hpp>
@@ -19,7 +7,6 @@ using namespace ranges;
 int
 main()
 {
-    // Define an infinite range containing all the Pythagorean triples:
     auto triples = views::for_each(views::iota(1), [](int z) {
         return views::for_each(views::iota(1, z + 1), [=](int x) {
             return views::for_each(views::iota(x, z + 1), [=](int y) {
@@ -29,24 +16,12 @@ main()
         });
     });
 
-    //// This alternate syntax also works:
-    // auto triples = iota(1)      >>= [] (int z) { return
-    //                iota(1, z+1) >>= [=](int x) { return
-    //                iota(x, z+1) >>= [=](int y) { return
-    //    yield_if(x*x + y*y == z*z,
-    //        std::make_tuple(x, y, z)); };}; };
-
-    // Display the first 100 triples
     RANGES_FOR(auto triple, triples | views::take(100))
     {
         std::cout << '(' << std::get<0>(triple) << ',' << std::get<1>(triple)
                   << ',' << std::get<2>(triple) << ')' << '\n';
     }
 }
-
-////////////////////////////////////////////////////////////////////////////////////////////////////
-//  Benchmark Code
-////////////////////////////////////////////////////////////////////////////////////////////////////
 
 class timer
 {
@@ -76,7 +51,6 @@ public:
 void
 benchmark()
 {
-    // Define an infinite range containing all the Pythagorean triples:
     auto triples = views::for_each(views::iota(1), [](int z) {
         return views::for_each(views::iota(1, z + 1), [=](int x) {
             return views::for_each(views::iota(x, z + 1), [=](int y) {

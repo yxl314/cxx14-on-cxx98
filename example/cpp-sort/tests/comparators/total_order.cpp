@@ -1,7 +1,3 @@
-/*
- * Copyright (c) 2016-2026 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #include <algorithm>
 #include <cmath>
 #include <iterator>
@@ -41,8 +37,6 @@ TEST_CASE( "IEEE 754 totalOrder implementation", "[comparison]" )
     {
         cppsort::heap_sort(array, cppsort::total_less);
 
-        // Check for IEEE 754 totalOrder,
-        // ignore quiet vs. signaling NaNs
         CHECK( std::isnan(array[0]) );
         CHECK( std::signbit(array[0]) );
         CHECK( std::isinf(array[1]) );
@@ -63,8 +57,6 @@ TEST_CASE( "IEEE 754 totalOrder implementation", "[comparison]" )
     {
         cppsort::heap_sort(array, cppsort::total_greater);
 
-        // Check for IEEE 754 totalOrder,
-        // ignore quiet vs. signaling NaNs
         CHECK( not std::signbit(array[0]) );
         CHECK( std::isnan(array[0]) );
         CHECK( std::isinf(array[1]) );
@@ -86,7 +78,6 @@ TEST_CASE( "Total order customization point", "[comparison]" )
 {
     helpers::totally_comparable ta, tb;
 
-    // Ensure that overload resolution is correct
     STATIC_CHECK( cppsort::total_less(ta, tb) == helpers::compare_result::total_less );
     STATIC_CHECK( cppsort::total_greater(ta, tb) == helpers::compare_result::total_greater );
 }

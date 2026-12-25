@@ -1,15 +1,3 @@
-// Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
-// 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
-// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
-
-// concurrency 单元测试共享辅助头（纯 C++98，只依赖模块聚合头）。
-//
-// 并发用例一律用 mutex + condition_variable 握手（Latch / Barrier / OtherThreadHolds），
-// 禁止用 sleep 猜时序：等待方阻塞在条件变量上，唤醒方持有互斥量改变状态后再 notify，
-// 因此任何调度顺序下断言结果都确定。
-
 #ifndef CXX14_TEST_UNIT_CONCURRENCY_SUPPORT_CONCURRENCY_HPP
 #define CXX14_TEST_UNIT_CONCURRENCY_SUPPORT_CONCURRENCY_HPP 1
 
@@ -18,7 +6,6 @@
 namespace cxx14_test
 {
 
-// 一次性闩锁：set() 之后 wait() 立即返回；可重复 wait。
 class Latch
 {
 public:
@@ -53,7 +40,6 @@ private:
   bool _M_open;
 };
 
-// 引用一个 bool 的谓词（把栈上 flag 传给 wait 的谓词重载）。
 struct PredicateRef
 {
   bool *p;
@@ -61,7 +47,6 @@ struct PredicateRef
   bool operator()() const { return *p; }
 };
 
-// 多线程起跑栅栏：所有参与者到齐后一起放行（避免创建顺序造成的伪时序）。
 class Barrier
 {
 public:
@@ -88,9 +73,6 @@ private:
   int _M_count;
 };
 
-// 让另一个线程持有 _Mutex 直到本对象析构：
-// 构造返回时锁确定已被后台线程持有（后台线程在 set(acquired) 前先 lock），
-// 因此调用方可以确定性地断言 try_lock()/try_lock_for() 失败。
 template <typename _Mutex>
 class OtherThreadHolds
 {
@@ -125,13 +107,11 @@ private:
   cxx14::thread _M_thread;
 };
 
-// 可注入失败的 Lockable 探针：try_lock() 在 _M_fail_next 置位时首次必失败，
-// 用于确定性地让 cxx14::lock(...) 走「回滚 + 重试」路径（不依赖真实竞争）。
 struct RetryProbe
 {
-  int attempts;      // try_lock 调用次数
-  int fail_next;     // 非 0：下一次 try_lock 返回 false
-  int held;          // 当前持有次数
+  int attempts;
+  int fail_next;
+  int held;
   int lock_calls;
   int unlock_calls;
 
@@ -164,8 +144,6 @@ struct RetryProbe
   }
 };
 
-// 让另一个线程对 _Mutex 做一次 try_lock 并记录结果：
-// 构造返回时结果已确定（失败者不阻塞），用于断言“锁当前已被本线程持有”。
 template <typename _Mutex>
 class OtherThreadTryLock
 {
@@ -198,7 +176,6 @@ private:
   cxx14::thread _M_thread;
 };
 
-// 计数型任务体（0 元）：进入后先发 entered 信号，再等 release 信号。
 struct BlockingTask
 {
   Latch *entered;
@@ -214,6 +191,6 @@ struct BlockingTask
   }
 };
 
-} // namespace cxx14_test
+}
 
 #endif

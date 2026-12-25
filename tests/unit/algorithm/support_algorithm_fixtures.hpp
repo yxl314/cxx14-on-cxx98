@@ -1,23 +1,3 @@
-// Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
-// 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
-// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
-
-// algorithm 单元测试共享夹具（辅助头，不是 *_test.cpp，不单独注册 CTest）。
-//
-// 只使用公开接口：<cxx14/algorithm/algorithm.hpp>、<cxx14/algorithm/numeric.hpp>、
-// <cxx14/container/container.hpp>、<cxx14/iterator/iterator.hpp>、
-// <cxx14/move/move.hpp>、<cxx14/utility/utility.hpp>。
-//
-// 夹具分工（全部用于断言「契约承诺的可观察量」，不触碰实现内部）：
-//   * operation_counters / tracked_int：比较/写入次数（复杂度契约断言）；
-//   * move_only：C++98 tag 移动载体元素（move/move_backward/remove/unique/
-//     stable_partition/stable_sort/inplace_merge 的 move-only 支持）；
-//   * throwing_copy / throwing_less / throwing_pred：异常透传与异常清理契约；
-//   * counting_engine：shuffle 的 `gen(n)` 引擎（B 类边界：引擎调用次数与
-//     取值范围）；
-//   * 序列构造小工具：把普通数组灌入 cxx14 容器，按迭代器类别取用。
 #ifndef CXX14_TESTS_UNIT_ALGORITHM_SUPPORT_ALGORITHM_FIXTURES_HPP
 #define CXX14_TESTS_UNIT_ALGORITHM_SUPPORT_ALGORITHM_FIXTURES_HPP 1
 
@@ -34,9 +14,6 @@
 namespace algorithm_test_support
 {
 
-// ---------------------------------------------------------------------------
-// 操作计次：复杂度契约（O(n)/O(n log n)/O(log n)/3n/2）的可观察量。
-// ---------------------------------------------------------------------------
 struct operation_counters
 {
   int predicate_calls;
@@ -57,8 +34,6 @@ struct operation_counters
   }
 };
 
-// 计次元素：拷贝赋值计一次写入（C++98 无移动语义时排序/归并/划分都以写入
-// 体现搬移；算法语义只承诺「写入次数同阶」，不断言具体次数）。
 class tracked_int
 {
 public:
@@ -97,7 +72,6 @@ inline bool operator==(const tracked_int& lhs, const tracked_int& rhs)
 inline bool operator!=(const tracked_int& lhs, const tracked_int& rhs)
 { return lhs.value() != rhs.value(); }
 
-// 计次比较器（int 元素）：每次调用计一次比较。
 struct counting_less
 {
   operation_counters* counters;
@@ -120,7 +94,6 @@ struct counting_greater
   }
 };
 
-// 计次谓词（int 元素）。
 struct counting_predicate
 {
   operation_counters* counters;
@@ -147,7 +120,6 @@ struct is_positive
   bool operator()(int value) const { return value > 0; }
 };
 
-// tracked_int 上的谓词/比较器（用于修改/排序族写入与比较计数）。
 struct tracked_is_even
 {
   bool operator()(const tracked_int& value) const
@@ -165,10 +137,6 @@ struct tracked_less
   }
 };
 
-// ---------------------------------------------------------------------------
-// move-only 元素：C++98 用 cxx14::tag<T> 移动构造/赋值，显式删除拷贝语义。
-// 只能直接初始化（tag 构造函数 explicit），符合容器/算法的 tag 载体协议。
-// ---------------------------------------------------------------------------
 class move_only
 {
 public:
@@ -211,15 +179,10 @@ struct move_only_less
   { return lhs.value() < rhs.value(); }
 };
 
-// ---------------------------------------------------------------------------
-// 异常路径：拷贝构造/赋值抛异常（异常清理 + 透传），谓词/比较器抛异常。
-// ---------------------------------------------------------------------------
 struct copy_failure { };
 struct predicate_failure { };
 struct comparison_failure { };
 
-// 拷贝/赋值预算：budget 指向「还允许的拷贝次数」；用尽后抛 copy_failure。
-// 算法用栈上局部对象持有元素时，拷贝出的对象共享同一预算指针。
 class throwing_copy
 {
 public:
@@ -274,11 +237,6 @@ struct throwing_predicate
   bool operator()(int) const { throw predicate_failure(); }
 };
 
-// ---------------------------------------------------------------------------
-// shuffle 的确定性引擎（B 类边界：接口是 `gen(n) -> [0,n)`）。
-// 记录调用次数与每次的 n，用于断言「每元素都用引擎」且 O(n) 次调用；
-// 返回值用可复现的 LCG，保证同一输入两次洗牌结果相同。
-// ---------------------------------------------------------------------------
 struct counting_engine
 {
   unsigned long state;
@@ -299,14 +257,11 @@ struct counting_engine
     if (n == 0) return 0;
     state = state * 1103515245u + 12345u;
     const unsigned long raw = (state >> 16) % n;
-    if (raw >= n) range_violation = true;   // 防御：模运算不应越界
+    if (raw >= n) range_violation = true;
     return raw;
   }
 };
 
-// ---------------------------------------------------------------------------
-// 序列小工具：只做「构造测试输入」这一件事，不做算法断言。
-// ---------------------------------------------------------------------------
 inline cxx14::vector<int> make_vector(const int* first, const int* last)
 { return cxx14::vector<int>(first, last); }
 
@@ -336,6 +291,6 @@ inline cxx14::vector<int> iota_vector(int count, int start)
   return out;
 }
 
-} // namespace algorithm_test_support
+}
 
-#endif // CXX14_TESTS_UNIT_ALGORITHM_SUPPORT_ALGORITHM_FIXTURES_HPP
+#endif

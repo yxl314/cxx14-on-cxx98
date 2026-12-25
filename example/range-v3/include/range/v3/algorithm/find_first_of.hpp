@@ -1,15 +1,3 @@
-/// \file
-// Range v3 library
-//
-//  Copyright Eric Niebler 2014-present
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-//
 #ifndef RANGES_V3_ALGORITHM_FIND_FIRST_OF_HPP
 #define RANGES_V3_ALGORITHM_FIND_FIRST_OF_HPP
 
@@ -32,16 +20,8 @@
 
 namespace ranges
 {
-    /// \addtogroup group-algorithms
-    /// @{
     RANGES_FUNC_BEGIN(find_first_of)
-        // Rationale: return I0 instead of pair<I0,I1> because find_first_of need
-        // not actually compute the end of [I1,S0); therefore, it is not necessarily
-        // losing information. E.g., if begin0 == end0, we can return begin0 immediately.
-        // If we returned pair<I0,I1>, we would need to do an O(N) scan to find the
-        // end position.
 
-        /// \brief function template \c find_first_of
         template(typename I0,
                  typename S0,
                  typename I1,
@@ -58,7 +38,7 @@ namespace ranges
                                                 S1 end1,
                                                 R pred = R{},
                                                 P0 proj0 = P0{},
-                                                P1 proj1 = P1{}) //
+                                                P1 proj1 = P1{})
         {
             for(; begin0 != end0; ++begin0)
                 for(auto tmp = begin1; tmp != end1; ++tmp)
@@ -67,7 +47,6 @@ namespace ranges
             return begin0;
         }
 
-        /// \overload
         template(typename Rng0,
                      typename Rng1,
                      typename R = equal_to,
@@ -78,7 +57,7 @@ namespace ranges
                                   projected<iterator_t<Rng0>, P0>,
                                   projected<iterator_t<Rng1>, P1>>)
         constexpr borrowed_iterator_t<Rng0> RANGES_FUNC(find_first_of)(
-            Rng0 && rng0, Rng1 && rng1, R pred = R{}, P0 proj0 = P0{}, P1 proj1 = P1{}) //
+            Rng0 && rng0, Rng1 && rng1, R pred = R{}, P0 proj0 = P0{}, P1 proj1 = P1{})
         {
             return (*this)(begin(rng0),
                            end(rng0),
@@ -95,8 +74,7 @@ namespace ranges
     {
         using ranges::find_first_of;
     }
-    /// @}
-} // namespace ranges
+}
 
 #include <range/v3/detail/epilogue.hpp>
 

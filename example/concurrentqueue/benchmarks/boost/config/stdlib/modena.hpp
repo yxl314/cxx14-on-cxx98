@@ -1,12 +1,3 @@
-//  (C) Copyright Jens Maurer 2001. 
-//  Use, modification and distribution are subject to the 
-//  Boost Software License, Version 1.0. (See accompanying file 
-//  LICENSE_1_0.txt or copy at http://www.boost.org/LICENSE_1_0.txt)
-
-//  See http://www.boost.org for most recent version.
-
-//  Modena C++ standard library (comes with KAI C++)
-
 #if !defined(MSIPL_COMPILE_H)
 #  include <boost/config/no_tr1/utility.hpp>
 #  if !defined(__MSIPL_COMPILE_H)
@@ -22,8 +13,6 @@
 #define BOOST_NO_STD_WSTRING
 #endif
 
-//  C++0x headers not yet implemented
-//
 #  define BOOST_NO_CXX11_HDR_ARRAY
 #  define BOOST_NO_CXX11_HDR_CHRONO
 #  define BOOST_NO_CXX11_HDR_CODECVT

@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """C++98 继承面基线：把 4001 条公开面差异标注为 inherited / delta。
 
 背景与口径（与 lead 裁决一致）
@@ -65,8 +64,6 @@ COLUMNS = [
     "cxx98_declaration", "cxx98_source", "ref_source",
 ]
 
-# C++14 才进入标准、而 GCC 6.4 的 C++98 头里只有非标准扩展的设施：
-# 不属于 C++98 std 继承面，必须由本库在 cxx14 命名空间提供（1.0.4 delta）。
 STANDARD_DELTA = {
     ("class_template", "std::bit_not"),
     ("member_function", "std::bit_not::operator()"),
@@ -310,10 +307,6 @@ def annotate(diff_rows, class_rows, cxx98_rows):
                 zip(diff_rows, attached), start=1)]
 
 
-# ---------------------------------------------------------------------------
-# 汇总 / 报告
-# ---------------------------------------------------------------------------
-# 1.0.4 范围的验收口径（lead 裁决）：A 实现 102 = 65 C++98 转发 + 37 delta。
 EXPECTED_INHERITED_A_IMPL = 65
 EXPECTED_DELTA_A_IMPL = 37
 

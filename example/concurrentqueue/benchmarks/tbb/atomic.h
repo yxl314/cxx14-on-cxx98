@@ -1,23 +1,3 @@
-/*
-    Copyright 2005-2014 Intel Corporation.  All Rights Reserved.
-
-    This file is part of Threading Building Blocks. Threading Building Blocks is free software;
-    you can redistribute it and/or modify it under the terms of the GNU General Public License
-    version 2  as  published  by  the  Free Software Foundation.  Threading Building Blocks is
-    distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the
-    implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
-    See  the GNU General Public License for more details.   You should have received a copy of
-    the  GNU General Public License along with Threading Building Blocks; if not, write to the
-    Free Software Foundation, Inc.,  51 Franklin St,  Fifth Floor,  Boston,  MA 02110-1301 USA
-
-    As a special exception,  you may use this file  as part of a free software library without
-    restriction.  Specifically,  if other files instantiate templates  or use macros or inline
-    functions from this file, or you compile this file and link it with other files to produce
-    an executable,  this file does not by itself cause the resulting executable to be covered
-    by the GNU General Public License. This exception does not however invalidate any other
-    reasons why the executable file might be covered by the GNU General Public License.
-*/
-
 #ifndef __TBB_atomic_H
 #define __TBB_atomic_H
 
@@ -27,31 +7,24 @@
 #define __TBB_LONG_LONG __int64
 #else
 #define __TBB_LONG_LONG long long
-#endif /* _MSC_VER */
+#endif
 
 #include "tbb_machine.h"
 
 #if defined(_MSC_VER) && !defined(__INTEL_COMPILER)
-    // Workaround for overzealous compiler warnings
     #pragma warning (push)
     #pragma warning (disable: 4244 4267 4512)
 #endif
 
 namespace tbb {
 
-//! Specifies memory semantics.
 enum memory_semantics {
-    //! Sequential consistency
     full_fence,
-    //! Acquire
     acquire,
-    //! Release
     release,
-    //! No ordering
     relaxed
 };
 
-//! @cond INTERNAL
 namespace internal {
 
 #if __TBB_ATTRIBUTE_ALIGNED_PRESENT
@@ -63,20 +36,19 @@ namespace internal {
 #endif
 
 template<size_t S>
-struct atomic_rep;           // Primary template declared, but never defined.
+struct atomic_rep;
 
 template<>
-struct atomic_rep<1> {       // Specialization
+struct atomic_rep<1> {
     typedef int8_t word;
 };
 template<>
-struct atomic_rep<2> {       // Specialization
+struct atomic_rep<2> {
     typedef int16_t word;
 };
 template<>
-struct atomic_rep<4> {       // Specialization
+struct atomic_rep<4> {
 #if _MSC_VER && !_WIN64
-    // Work-around that avoids spurious /Wp64 warnings
     typedef intptr_t word;
 #else
     typedef int32_t word;
@@ -84,7 +56,7 @@ struct atomic_rep<4> {       // Specialization
 };
 #if __TBB_64BIT_ATOMICS
 template<>
-struct atomic_rep<8> {       // Specialization
+struct atomic_rep<8> {
     typedef int64_t word;
 };
 #endif
@@ -92,7 +64,6 @@ struct atomic_rep<8> {       // Specialization
 template<typename value_type, size_t size>
 struct aligned_storage;
 
-//the specializations are needed to please MSVC syntax of __declspec(align()) which accept _literal_ constants only
 #if __TBB_ATOMIC_CTORS
     #define ATOMIC_STORAGE_PARTIAL_SPECIALIZATION(S)                  \
     template<typename value_type>                                     \
@@ -127,7 +98,7 @@ ATOMIC_STORAGE_PARTIAL_SPECIALIZATION(8)
 #endif
 
 template<size_t Size, memory_semantics M>
-struct atomic_traits;        // Primary template declared, but not defined.
+struct atomic_traits;
 
 #define __TBB_DECL_FENCED_ATOMIC_PRIMITIVES(S,M)                                                         \
     template<> struct atomic_traits<S,M> {                                                               \
@@ -159,7 +130,7 @@ struct atomic_traits;        // Primary template declared, but not defined.
     };
 
 template<memory_semantics M>
-struct atomic_load_store_traits;    // Primary template declaration
+struct atomic_load_store_traits;
 
 #define __TBB_DECL_ATOMIC_LOAD_STORE_PRIMITIVES(M)                      \
     template<> struct atomic_load_store_traits<M> {                     \
@@ -192,35 +163,27 @@ __TBB_DECL_FENCED_ATOMIC_PRIMITIVES(8,acquire)
 __TBB_DECL_FENCED_ATOMIC_PRIMITIVES(8,release)
 __TBB_DECL_FENCED_ATOMIC_PRIMITIVES(8,relaxed)
 #endif
-#else /* !__TBB_USE_FENCED_ATOMICS */
+#else
 __TBB_DECL_ATOMIC_PRIMITIVES(1)
 __TBB_DECL_ATOMIC_PRIMITIVES(2)
 __TBB_DECL_ATOMIC_PRIMITIVES(4)
 #if __TBB_64BIT_ATOMICS
 __TBB_DECL_ATOMIC_PRIMITIVES(8)
 #endif
-#endif /* !__TBB_USE_FENCED_ATOMICS */
+#endif
 
 __TBB_DECL_ATOMIC_LOAD_STORE_PRIMITIVES(full_fence);
 __TBB_DECL_ATOMIC_LOAD_STORE_PRIMITIVES(acquire);
 __TBB_DECL_ATOMIC_LOAD_STORE_PRIMITIVES(release);
 __TBB_DECL_ATOMIC_LOAD_STORE_PRIMITIVES(relaxed);
 
-//! Additive inverse of 1 for type T.
-/** Various compilers issue various warnings if -1 is used with various integer types.
-    The baroque expression below avoids all the warnings (we hope). */
 #define __TBB_MINUS_ONE(T) (T(T(0)-T(1)))
 
-//! Base class that provides basic functionality for atomic<T> without fetch_and_add.
-/** Works for any type T that has the same size as an integral type, has a trivial constructor/destructor,
-    and can be copied/compared by memcpy/memcmp. */
 template<typename T>
 struct atomic_impl {
 protected:
     aligned_storage<T,sizeof(T)> my_storage;
 private:
-    //TODO: rechecks on recent versions of gcc if union is still the _only_ way to do a conversion without warnings
-    //! Union type used to convert type T to underlying integral type.
     template<typename value_type>
     union converter {
         typedef typename atomic_rep<sizeof(value_type)>::word bits_type;
@@ -242,7 +205,7 @@ private:
     }
 
     template<typename value_t>
-    union ptr_converter;            //Primary template declared, but never defined.
+    union ptr_converter;
 
     template<typename value_t>
     union ptr_converter<value_t *> {
@@ -251,12 +214,8 @@ private:
         value_t* value;
         uintptr_t bits;
     };
-    //TODO: check if making to_bits accepting reference (thus unifying it with to_bits_ref)
-    //does not hurt performance
     template<typename value_t>
     static typename converter<value_t>::bits_type & to_bits_ref(value_t& value){
-        //TODO: this #ifdef is temporary workaround, as union conversion seems to fail
-        //on suncc for 64 bit types for 32 bit target
         #if !__SUNPRO_CC
             return *(typename converter<value_t>::bits_type*)ptr_converter<value_t*>(&value).bits;
         #else
@@ -294,7 +253,7 @@ public:
         return compare_and_swap<full_fence>(value,comparand);
     }
 
-    operator value_type() const volatile {                // volatile qualifier here for backwards compatibility
+    operator value_type() const volatile {
         return  to_value<value_type>(
                 __TBB_load_with_acquire( to_bits_ref(my_storage.my_value) )
         );
@@ -322,16 +281,11 @@ public:
 
 protected:
     value_type store_with_release( value_type rhs ) {
-       //TODO: unify with store<release>
         __TBB_store_with_release( to_bits_ref(my_storage.my_value), to_bits(rhs) );
         return rhs;
     }
 };
 
-//! Base class that provides basic functionality for atomic<T> with fetch_and_add.
-/** I is the underlying type.
-    D is the difference type.
-    StepType should be char if I is an integral type, and T if I is a T*. */
 template<typename I, typename D, typename StepType>
 struct atomic_impl_with_arithmetic: atomic_impl<I> {
 public:
@@ -373,8 +327,6 @@ public:
     }
 
     value_type operator-=( D value ) {
-        // Additive inverse of value computed using binary minus,
-        // instead of unary minus, for sake of avoiding compiler warnings.
         return operator+=(D(0)-value);
     }
 
@@ -395,12 +347,8 @@ public:
     }
 };
 
-} /* Internal */
-//! @endcond
+}
 
-//! Primary template for atomic.
-/** See the Reference for details.
-    @ingroup synchronization */
 template<typename T>
 struct atomic: internal::atomic_impl<T> {
 #if __TBB_ATOMIC_CTORS
@@ -408,7 +356,6 @@ struct atomic: internal::atomic_impl<T> {
     constexpr atomic(T arg): internal::atomic_impl<T>(arg) {}
 #endif
     T operator=( T rhs ) {
-        // "this" required here in strict ISO C++ because store_with_release is a dependent name
         return this->store_with_release(rhs);
     }
     atomic<T>& operator=( const atomic<T>& rhs ) {this->store_with_release(rhs); return *this;}
@@ -432,22 +379,15 @@ struct atomic: internal::atomic_impl<T> {
 #endif
 
 #if __TBB_64BIT_ATOMICS
-//TODO: consider adding non-default (and atomic) copy constructor for 32bit platform
 __TBB_DECL_ATOMIC(__TBB_LONG_LONG)
 __TBB_DECL_ATOMIC(unsigned __TBB_LONG_LONG)
 #else
-// test_atomic will verify that sizeof(long long)==8
 #endif
 __TBB_DECL_ATOMIC(long)
 __TBB_DECL_ATOMIC(unsigned long)
 
 #if _MSC_VER && !_WIN64
 #if __TBB_ATOMIC_CTORS
-/* Special version of __TBB_DECL_ATOMIC that avoids gratuitous warnings from cl /Wp64 option.
-   It is identical to __TBB_DECL_ATOMIC(unsigned) except that it replaces operator=(T)
-   with an operator=(U) that explicitly converts the U to a T.  Types T and U should be
-   type synonyms on the platform.  Type U should be the wider variant of T from the
-   perspective of /Wp64. */
 #define __TBB_DECL_ATOMIC_ALT(T,U) \
     template<> struct atomic<T>: internal::atomic_impl_with_arithmetic<T,T,char> {             \
         atomic() = default ;                                                                   \
@@ -467,7 +407,7 @@ __TBB_DECL_ATOMIC_ALT(int,ptrdiff_t)
 #else
 __TBB_DECL_ATOMIC(unsigned)
 __TBB_DECL_ATOMIC(int)
-#endif /* _MSC_VER && !_WIN64 */
+#endif
 
 __TBB_DECL_ATOMIC(unsigned short)
 __TBB_DECL_ATOMIC(short)
@@ -477,16 +417,14 @@ __TBB_DECL_ATOMIC(unsigned char)
 
 #if !_MSC_VER || defined(_NATIVE_WCHAR_T_DEFINED)
 __TBB_DECL_ATOMIC(wchar_t)
-#endif /* _MSC_VER||!defined(_NATIVE_WCHAR_T_DEFINED) */
+#endif
 
-//! Specialization for atomic<T*> with arithmetic and operator->.
 template<typename T> struct atomic<T*>: internal::atomic_impl_with_arithmetic<T*,ptrdiff_t,T> {
 #if __TBB_ATOMIC_CTORS
     atomic() = default ;
     constexpr atomic(T* arg): internal::atomic_impl_with_arithmetic<T*,ptrdiff_t,T>(arg) {}
 #endif
     T* operator=( T* rhs ) {
-        // "this" required here in strict ISO C++ because store_with_release is a dependent name
         return this->store_with_release(rhs);
     }
     atomic<T*>& operator=( const atomic<T*>& rhs ) {
@@ -497,23 +435,18 @@ template<typename T> struct atomic<T*>: internal::atomic_impl_with_arithmetic<T*
     }
 };
 
-//! Specialization for atomic<void*>, for sake of not allowing arithmetic or operator->.
 template<> struct atomic<void*>: internal::atomic_impl<void*> {
 #if __TBB_ATOMIC_CTORS
     atomic() = default ;
     constexpr atomic(void* arg): internal::atomic_impl<void*>(arg) {}
 #endif
     void* operator=( void* rhs ) {
-        // "this" required here in strict ISO C++ because store_with_release is a dependent name
         return this->store_with_release(rhs);
     }
     atomic<void*>& operator=( const atomic<void*>& rhs ) {
         this->store_with_release(rhs); return *this;
     }
 };
-
-// Helpers to workaround ugly syntax of calling template member function of a
-// template class with template argument dependent on template parameters.
 
 template <memory_semantics M, typename T>
 T load ( const atomic<T>& a ) { return a.template load<M>(); }
@@ -522,7 +455,6 @@ template <memory_semantics M, typename T>
 void store ( atomic<T>& a, T value ) { a.template store<M>(value); }
 
 namespace interface6{
-//! Make an atomic for use in an initialization (list), as an alternative to zero-initialization or normal assignment.
 template<typename T>
 atomic<T> make_atomic(T t) {
     atomic<T> a;
@@ -540,17 +472,16 @@ void swap(atomic<T> & lhs, atomic<T> & rhs){
     store<M>(rhs,tmp);
 }
 
-// only to aid in the gradual conversion of ordinary variables to proper atomics
 template<typename T>
 inline atomic<T>& as_atomic( T& t ) {
     return (atomic<T>&)t;
 }
-} // namespace tbb::internal
+}
 
-} // namespace tbb
+}
 
 #if _MSC_VER && !__INTEL_COMPILER
     #pragma warning (pop)
-#endif // warnings 4244, 4267 are back
+#endif
 
-#endif /* __TBB_atomic_H */
+#endif

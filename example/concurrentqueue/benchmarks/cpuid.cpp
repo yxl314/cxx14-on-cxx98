@@ -9,10 +9,8 @@
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 
-// See http://msdn.microsoft.com/en-us/library/windows/desktop/ms683194(v=vs.85).aspx
 typedef BOOL (WINAPI *LPFN_GLPI)(PSYSTEM_LOGICAL_PROCESSOR_INFORMATION, PDWORD);
 
-// Helper function to count set bits in the processor mask.
 int countBitsSet(ULONG_PTR bitMask)
 {
 	int result = 0;
@@ -30,7 +28,6 @@ bool getProcessorInfoFromOS(int& cpus, int& cores, int& logicalCores, double& cl
 	logicalCores = 0;
 	clockSpeed = 0;
 	
-	// Clock speed
 	HKEY hKey;
 	if (RegOpenKeyEx(HKEY_LOCAL_MACHINE, TEXT("HARDWARE\\DESCRIPTION\\System\\CentralProcessor\\0"), 0, KEY_EXECUTE, &hKey) == ERROR_SUCCESS) {
 		DWORD type = REG_DWORD;
@@ -44,7 +41,6 @@ bool getProcessorInfoFromOS(int& cpus, int& cores, int& logicalCores, double& cl
 		
 	}
 	if (clockSpeed == 0) {
-		// Can't access registry, try QueryPerformanceFrequency (nearly always same speed as CPU)
 		LARGE_INTEGER f;
 		if (!QueryPerformanceFrequency(&f)) {
 			return false;
@@ -52,7 +48,6 @@ bool getProcessorInfoFromOS(int& cpus, int& cores, int& logicalCores, double& cl
 		clockSpeed = f.QuadPart / 1000.0 / 1000.0;
 	}
 	
-	// Everything else
 	LPFN_GLPI glpi;
 	glpi = (LPFN_GLPI)GetProcAddress(GetModuleHandle(TEXT("kernel32")), "GetLogicalProcessorInformation");
 	if (glpi == NULL) {
@@ -75,7 +70,6 @@ bool getProcessorInfoFromOS(int& cpus, int& cores, int& logicalCores, double& cl
 		}
 		if (glpi(buffer, &bufferLength) == TRUE) {
 			if (bufferLength / sizeof(SYSTEM_LOGICAL_PROCESSOR_INFORMATION) * sizeof(SYSTEM_LOGICAL_PROCESSOR_INFORMATION) != bufferLength) {
-				// sizeof(SYSTEM_LOGICAL_PROCESSOR_INFORMATION) must have changed (different from at compile time)
 				std::free(buffer);
 				return false;
 			}
@@ -105,7 +99,6 @@ bool getProcessorInfoFromOS(int& cpus, int& cores, int& logicalCores, double& cl
 	return false;
 }
 #else
-// TODO
 bool getProcessorInfoFromOS(int& cpus, int& cores, int& logicalCores, double& clockSpeed)
 {
 	return false;
@@ -133,7 +126,6 @@ inline CPUIDInfo cpuid(std::uint32_t eax)
 	return info;
 }
 #else
-// Assume GCC-compatible inline assembly syntax
 inline CPUIDInfo cpuid(std::uint32_t eax)
 {
 	CPUIDInfo info;
@@ -143,13 +135,12 @@ inline CPUIDInfo cpuid(std::uint32_t eax)
 	return info;
 }
 #endif
-#endif		// MOODYCAMEL_X86_OR_X64
+#endif
 
 namespace moodycamel
 {
 	const char* getCPUString()
 	{
-		// TODO: Support non-x86/-x64 architectures
 #ifdef MOODYCAMEL_X86_OR_X64
 		static char buf[128] = { 0 };
 		if (buf[0] != 0) {
@@ -169,19 +160,16 @@ namespace moodycamel
 		
 		info = cpuid(0);
 		if (info.data[0] < 1) {
-			// cpuid(1) not supported
 			return buf;
 		}
 		
-		// Add number of CPUs, cores, HT, and GHz
 		info = cpuid(1);
-		bool ht = ((info.data[3] >> 28) & 1) == 1;	// Note: This is also 1 on most multi-core systems, even if there's no HT
+		bool ht = ((info.data[3] >> 28) & 1) == 1;
 		int cpus, cores, logicalCores;
 		double clockSpeed;
 		if (!getProcessorInfoFromOS(cpus, cores, logicalCores, clockSpeed)) {
 			return buf;
 		}
-		// Strip @ nGHz if any, since we re-calculate this ourselves
 		int atIndex;
 		for (atIndex = (int)std::strlen(buf) - 1; atIndex != -1; --atIndex) {
 			if (buf[atIndex] == '@') {
@@ -192,12 +180,10 @@ namespace moodycamel
 				break;
 			}
 		}
-		// Strip trailing spaces if any
 		for (char* s = buf + std::strlen(buf); s != buf && s[-1] == ' '; --s)
 			s[-1] = '\0';
 		char* str = buf + std::strlen(buf);
 		if (cpus > 1) {
-			// Assume identical CPUs
 			logicalCores /= cpus;
 			cores /= cpus;
 			std::sprintf(str, " x%d", cpus);

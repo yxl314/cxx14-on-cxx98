@@ -57,7 +57,6 @@ struct order_relaxed_test : rl::test_suite<order_relaxed_test<index>, 2>
         {
             int y2 = x2.load(order().second, $);
             int y1 = x1.load(order().second, $);
-            //RL_UNTIL(0 == y1 && 0 != y2);
             (void)y2;
             (void)y1;
         }

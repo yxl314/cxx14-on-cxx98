@@ -1,12 +1,3 @@
-/*  Relacy Race Detector
- *  Copyright (c) 2008-2013, Dmitry S. Vyukov
- *  All rights reserved.
- *  This software is provided AS-IS with no warranty, either express or implied.
- *  This software is distributed under a license and may not be copied,
- *  modified or distributed except as expressly authorized under the
- *  terms of the license contained in the file LICENSE in this distribution.
- */
-
 #ifndef RL_CONDITION_VARIABLE_HPP
 #define RL_CONDITION_VARIABLE_HPP
 #ifdef _MSC_VER
@@ -87,7 +78,7 @@ struct condvar_data
     virtual void notify_all(debug_info_param info) = 0;
     virtual sema_wakeup_reason wait(mutex_wrapper const& lock, bool is_timed, debug_info_param info) = 0;
     virtual bool wait(mutex_wrapper const& lock, pred_wrapper const& pred, bool is_timed, debug_info_param info) = 0;
-    virtual ~condvar_data() {} // just to calm down gcc
+    virtual ~condvar_data() {}
 };
 
 template<thread_id_t thread_count>
@@ -103,7 +94,6 @@ public:
 
     ~condvar_data_impl()
     {
-        //!!! detect destoy when there are blocked threads
     }
 
 private:
@@ -158,7 +148,6 @@ private:
     virtual void notify_one(debug_info_param info)
     {
         context& c = ctx();
-        //??? do I need this scheduler call?
         c.sched();
         sign_.check(info);
         RL_HIST(event_t) {this, event_t::type_notify_one, ws_.size()} RL_HIST_END();
@@ -168,7 +157,6 @@ private:
     virtual void notify_all(debug_info_param info)
     {
         context& c = ctx();
-        //??? do I need this scheduler call?
         c.sched();
         sign_.check(info);
         RL_HIST(event_t) {this, event_t::type_notify_all, ws_.size()} RL_HIST_END();
@@ -177,7 +165,6 @@ private:
 
     virtual sema_wakeup_reason wait(mutex_wrapper const& lock, bool is_timed, debug_info_param info)
     {
-        //!!! detect whether mutex is the same
         context& c = ctx();
         sign_.check(info);
         RL_HIST(event_t) {this, event_t::type_wait_enter} RL_HIST_END();
@@ -194,7 +181,7 @@ private:
             return sema_wakeup_reason_success;
         else if (reason == unpark_reason_spurious)
             return sema_wakeup_reason_spurious;
-        else //if (reason == unpark_reason_timeout)
+        else
             return sema_wakeup_reason_timeout;
     }
 

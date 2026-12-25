@@ -1,62 +1,7 @@
-// Range v3 library
-//
-//  Copyright Eric Niebler 2013-present
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-//
-
 #include <range/v3/detail/config.hpp>
 
 #if RANGES_CXX_RETURN_TYPE_DEDUCTION >= RANGES_CXX_RETURN_TYPE_DEDUCTION_14 && \
     RANGES_CXX_GENERIC_LAMBDAS >= RANGES_CXX_GENERIC_LAMBDAS_14
-
-///[calendar]
-
-// Usage:
-//     calendar 2015
-//
-// Output:
-/*
-        January              February                March
-              1  2  3   1  2  3  4  5  6  7   1  2  3  4  5  6  7
-  4  5  6  7  8  9 10   8  9 10 11 12 13 14   8  9 10 11 12 13 14
- 11 12 13 14 15 16 17  15 16 17 18 19 20 21  15 16 17 18 19 20 21
- 18 19 20 21 22 23 24  22 23 24 25 26 27 28  22 23 24 25 26 27 28
- 25 26 27 28 29 30 31                        29 30 31
-
-         April                  May                  June
-           1  2  3  4                  1  2      1  2  3  4  5  6
-  5  6  7  8  9 10 11   3  4  5  6  7  8  9   7  8  9 10 11 12 13
- 12 13 14 15 16 17 18  10 11 12 13 14 15 16  14 15 16 17 18 19 20
- 19 20 21 22 23 24 25  17 18 19 20 21 22 23  21 22 23 24 25 26 27
- 26 27 28 29 30        24 25 26 27 28 29 30  28 29 30
-                       31
-         July                 August               September
-           1  2  3  4                     1         1  2  3  4  5
-  5  6  7  8  9 10 11   2  3  4  5  6  7  8   6  7  8  9 10 11 12
- 12 13 14 15 16 17 18   9 10 11 12 13 14 15  13 14 15 16 17 18 19
- 19 20 21 22 23 24 25  16 17 18 19 20 21 22  20 21 22 23 24 25 26
- 26 27 28 29 30 31     23 24 25 26 27 28 29  27 28 29 30
-                       30 31
-        October              November              December
-              1  2  3   1  2  3  4  5  6  7         1  2  3  4  5
-  4  5  6  7  8  9 10   8  9 10 11 12 13 14   6  7  8  9 10 11 12
- 11 12 13 14 15 16 17  15 16 17 18 19 20 21  13 14 15 16 17 18 19
- 18 19 20 21 22 23 24  22 23 24 25 26 27 28  20 21 22 23 24 25 26
- 25 26 27 28 29 30 31  29 30                 27 28 29 30 31
-// */
-
-// Credits:
-//   Thanks to H. S. Teoh for the article that served as the
-//     inspiration for this example:
-//     <http://wiki.dlang.org/Component_programming_with_ranges>
-//   Thanks to github's Arzar for bringing date::week_number
-//     to my attention.
 
 #include <boost/date_time/gregorian/gregorian.hpp>
 #include <boost/format.hpp>
@@ -140,7 +85,6 @@ auto
 by_week()
 {
     return views::chunk_by([](date a, date b) {
-        // ++a because week_number is Mon-Sun and we want Sun-Sat
         return (++a).week_number() == (++b).week_number();
     });
 }
@@ -151,32 +95,26 @@ format_day(date d)
     return boost::str(boost::format("%|3|") % d.day());
 }
 
-// In:  range<range<date>>: month grouped by weeks.
-// Out: range<std::string>: month with formatted weeks.
 auto
 format_weeks()
 {
-    return views::transform([](/*range<date>*/ auto week) {
+    return views::transform([]( auto week) {
         return boost::str(boost::format("%1%%2%%|22t|") %
                           std::string(front(week).day_of_week() * 3u, ' ') %
                           (week | views::transform(format_day) | actions::join));
     });
 }
 
-// Return a formatted string with the title of the month
-// corresponding to a date.
 std::string
 month_title(date d)
 {
     return boost::str(boost::format("%|=22|") % d.month().as_long_string());
 }
 
-// In:  range<range<date>>: year of months of days
-// Out: range<range<std::string>>: year of months of formatted wks
 auto
 layout_months()
 {
-    return views::transform([](/*range<date>*/ auto month) {
+    return views::transform([]( auto month) {
         auto week_count =
             static_cast<std::ptrdiff_t>(distance(month | by_week()));
         return views::concat(
@@ -186,8 +124,6 @@ layout_months()
     });
 }
 
-// Flattens a range of ranges by iterating the inner
-// ranges in round-robin fashion.
 template<class Rngs>
 class interleave_view : public view_facade<interleave_view<Rngs>>
 {
@@ -237,9 +173,6 @@ struct interleave_view<Rngs>::cursor
     }
 };
 
-// In:  range<range<T>>
-// Out: range<T>, flattened by walking the ranges
-//                round-robin fashion.
 auto
 interleave()
 {
@@ -250,8 +183,6 @@ interleave()
     });
 }
 
-// In:  range<range<T>>
-// Out: range<range<T>>, transposing the rows and columns.
 auto
 transpose()
 {
@@ -264,48 +195,35 @@ transpose()
     });
 }
 
-// In:  range<range<range<string>>>
-// Out: range<range<range<string>>>, transposing months.
 auto
 transpose_months()
 {
     return views::transform(
-        [](/*range<range<string>>*/ auto rng) { return rng | transpose(); });
+        []( auto rng) { return rng | transpose(); });
 }
 
-// In:  range<range<string>>
-// Out: range<string>, joining the strings of the inner ranges
 auto
 join_months()
 {
     return views::transform(
-        [](/*range<string>*/ auto rng) { return actions::join(rng); });
+        []( auto rng) { return actions::join(rng); });
 }
 
-// In:  range<date>
-// Out: range<string>, lines of formatted output
 auto
 format_calendar(std::size_t months_per_line)
 {
     return
-        // Group the dates by month:
         by_month()
-        // Format the month into a range of strings:
       | layout_months()
-        // Group the months that belong side-by-side:
       | views::chunk(months_per_line)
-        // Transpose the rows and columns of the size-by-side months:
       | transpose_months()
-        // Ungroup the side-by-side months:
       | views::join
-        // Join the strings of the transposed months:
       | join_months();
 }
 
 int
 main(int argc, char *argv[]) try
 {
-    // Declare the supported options.
     po::options_description desc("Allowed options");
     desc.add_options()("help", "produce help message")(
         "start", po::value<unsigned short>(), "Year to start")(
@@ -362,7 +280,6 @@ catch(std::exception &e)
     std::cerr << "  what(): " << e.what();
     return 1;
 }
-///[calendar]
 
 #else
 #pragma message( \

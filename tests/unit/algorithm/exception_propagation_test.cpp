@@ -1,21 +1,3 @@
-// Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
-// 授权，并依 GCC Runtime Exception v3.1 授予额外许可；
-// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
-
-// algorithm · 异常传播契约单元测试（1.1.5 异常规范审计）
-//
-// 口径：C++14 的 <algorithm>/<numeric> 公开函数全部可抛（无 noexcept），cxx14
-// 算法头未声明异常规范；因此用户回调（比较器/谓词/函数对象/
-// 生成器/随机引擎/数值二元运算/元素赋值与 tag 移动）抛出的异常必须原样跨公开
-// 入口传播，不得被吞掉、也不得在库内 throw() 边界触发 terminate。本用例对
-// 排序/堆/二分/归并集合/最小最大/排列/修改序列/数值六个家族逐项验证该契约，
-// 并覆盖两条易漏路径：
-//   * __proxy_sort（cxx14::vector<bool> 代理引用迭代器）；
-//   * move_if_noexcept 判定 nothrow_move=1 的 tag 移动路径（ThrowTag）。
-// 详细审计结论见 docs/验证/1.1.5/algorithm.md。
-
 #include <cxx14/algorithm/algorithm.hpp>
 
 #include <gtest/gtest.h>
@@ -98,8 +80,6 @@ struct ThrowEngine
   }
 };
 
-// 无 tag 移动入口、拷贝赋值抛：move_if_noexcept 的 nothrow_move=0 回退分支，
-// 也用于 remove/unique/reverse/rotate/swap_ranges/iter_swap 等“赋值/交换”路径。
 struct ThrowAssign
 {
   int v;
@@ -118,8 +98,6 @@ struct ThrowAssignLess
   }
 };
 
-// 有 tag 移动入口、tag 移动构造/赋值抛：move_if_noexcept 的 nothrow_move=1
-// 乐观分支（tag 移动路径）必须传播异常而非 terminate。
 struct ThrowTag
 {
   int v;
@@ -166,8 +144,6 @@ protected:
         b[i] = src_b[i];
         out[i] = 0;
       }
-    // ThrowAssign::operator= 必然抛异常，故 Fixture 初始化直接写成员 v，
-    // 不走赋值（数组也不能在 mem-initializer 中整体初始化）。
     for (int i = 0; i < 4; ++i)
       {
         ta[i].v = i + 1;
@@ -182,7 +158,6 @@ protected:
   }
 };
 
-// 排序与选择：比较器抛。
 TEST_F(AlgorithmExceptionPropagation, SortingFamily)
 {
   EXPECT_THROW(cxx14::sort(a, a + 8, ThrowLess()), boom);
@@ -192,11 +167,9 @@ TEST_F(AlgorithmExceptionPropagation, SortingFamily)
   EXPECT_THROW(cxx14::nth_element(a, a + 3, a + 8, ThrowLess()), boom);
   EXPECT_THROW(cxx14::is_sorted(a, a + 8, ThrowLess()), boom);
   EXPECT_THROW(cxx14::is_sorted_until(a, a + 8, ThrowLess()), boom);
-  // 代理引用迭代器 → __proxy_sort 路径。
   EXPECT_THROW(cxx14::sort(vb.begin(), vb.end(), ThrowLess()), boom);
 }
 
-// 堆家族：比较器抛。
 TEST_F(AlgorithmExceptionPropagation, HeapFamily)
 {
   EXPECT_THROW(cxx14::make_heap(a, a + 8, ThrowLess()), boom);
@@ -207,7 +180,6 @@ TEST_F(AlgorithmExceptionPropagation, HeapFamily)
   EXPECT_THROW(cxx14::is_heap_until(a, a + 8, ThrowLess()), boom);
 }
 
-// 二分、归并、集合、min/max、排列：比较器抛。
 TEST_F(AlgorithmExceptionPropagation, BinarySearchMergeMinMaxPermutation)
 {
   EXPECT_THROW(cxx14::lower_bound(a, a + 8, 3, ThrowLess()), boom);
@@ -233,7 +205,6 @@ TEST_F(AlgorithmExceptionPropagation, BinarySearchMergeMinMaxPermutation)
   EXPECT_THROW(cxx14::prev_permutation(a, a + 8, ThrowLess()), boom);
 }
 
-// 谓词、函数对象、生成器、随机引擎抛。
 TEST_F(AlgorithmExceptionPropagation, PredicatesAndFunctionObjects)
 {
   EXPECT_THROW(cxx14::all_of(a, a + 8, ThrowPred()), boom);
@@ -270,7 +241,6 @@ TEST_F(AlgorithmExceptionPropagation, PredicatesAndFunctionObjects)
   EXPECT_THROW(cxx14::shuffle(a, a + 8, eng), boom);
 }
 
-// 元素赋值/交换异常（ThrowAssign：无 tag 移动入口 → move_if_noexcept 拷贝回退）。
 TEST_F(AlgorithmExceptionPropagation, AssignmentAndSwapPaths)
 {
   EXPECT_THROW(cxx14::copy(ta, ta + 4, to), boom);
@@ -279,7 +249,6 @@ TEST_F(AlgorithmExceptionPropagation, AssignmentAndSwapPaths)
   EXPECT_THROW(cxx14::fill(ta, ta + 4, ThrowAssign(9)), boom);
   EXPECT_THROW(cxx14::fill_n(ta, 4, ThrowAssign(9)), boom);
   EXPECT_THROW(cxx14::remove(ta, ta + 4, ThrowAssign(2)), boom);
-  // unique 需相邻重复，否则 adjacent_find 直接返回 __last 不触发赋值。
   EXPECT_THROW(cxx14::unique(tu, tu + 4), boom);
   EXPECT_THROW(cxx14::reverse(ta, ta + 4), boom);
   EXPECT_THROW(cxx14::rotate(ta, ta + 2, ta + 4), boom);
@@ -288,8 +257,6 @@ TEST_F(AlgorithmExceptionPropagation, AssignmentAndSwapPaths)
   EXPECT_THROW(cxx14::next_permutation(ta, ta + 3, ThrowAssignLess()), boom);
 }
 
-// tag 移动异常（ThrowTag：has_tag_ctor=1 → nothrow_move=1 → move_if_noexcept
-// 走 tag 移动，异常须传播而非 terminate）。
 TEST_F(AlgorithmExceptionPropagation, TagMovePaths)
 {
   EXPECT_THROW(cxx14::iter_swap(tt, tt + 1), boom);
@@ -297,7 +264,6 @@ TEST_F(AlgorithmExceptionPropagation, TagMovePaths)
   EXPECT_THROW(cxx14::reverse(tt, tt + 20), boom);
 }
 
-// numeric 二元运算抛。
 TEST_F(AlgorithmExceptionPropagation, NumericFamily)
 {
   EXPECT_THROW(cxx14::accumulate(a, a + 8, 0, ThrowBinOp()), boom);
@@ -307,4 +273,4 @@ TEST_F(AlgorithmExceptionPropagation, NumericFamily)
   EXPECT_THROW(cxx14::adjacent_difference(a, a + 8, out, ThrowBinOp()), boom);
 }
 
-}  // namespace
+}

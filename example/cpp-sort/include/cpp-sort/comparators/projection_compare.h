@@ -1,13 +1,6 @@
-/*
- * Copyright (c) 2016-2024 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #ifndef CPPSORT_COMPARATORS_PROJECTION_COMPARE_H_
 #define CPPSORT_COMPARATORS_PROJECTION_COMPARE_H_
 
-////////////////////////////////////////////////////////////
-// Headers
-////////////////////////////////////////////////////////////
 #include <tuple>
 #include <utility>
 #include <cpp-sort/utility/as_function.h>
@@ -101,9 +94,6 @@ namespace cppsort
                 return comp(proj(static_cast<T1&&>(x)), proj(static_cast<T2&&>(y)));
             }
 
-            ////////////////////////////////////////////////////////////
-            // Accessors
-
             CPPSORT_ATTRIBUTE_NODISCARD
             constexpr auto comparison() const
                 -> Compare
@@ -118,9 +108,6 @@ namespace cppsort
                 return cxx14::get<1>(data);
             }
     };
-
-    ////////////////////////////////////////////////////////////
-    // Helper for projection_compare construction
 
     namespace detail
     {
@@ -176,9 +163,6 @@ namespace cppsort
 #endif
     }
 
-    ////////////////////////////////////////////////////////////
-    // make_projection_compare
-
     template<typename Compare, typename Projection>
     constexpr auto make_projection_compare(Compare&& compare, Projection&& projection)
         -> typename detail::proj_comp_impl<std::decay_t<Compare>, std::decay_t<Projection>>::type
@@ -203,4 +187,4 @@ namespace cppsort
     }
 }
 
-#endif // CPPSORT_COMPARATORS_PROJECTION_COMPARE_H_
+#endif

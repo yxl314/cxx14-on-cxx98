@@ -1,27 +1,3 @@
-/*
-    Copyright 2005-2014 Intel Corporation.  All Rights Reserved.
-
-    This file is part of Threading Building Blocks. Threading Building Blocks is free software;
-    you can redistribute it and/or modify it under the terms of the GNU General Public License
-    version 2  as  published  by  the  Free Software Foundation.  Threading Building Blocks is
-    distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the
-    implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
-    See  the GNU General Public License for more details.   You should have received a copy of
-    the  GNU General Public License along with Threading Building Blocks; if not, write to the
-    Free Software Foundation, Inc.,  51 Franklin St,  Fifth Floor,  Boston,  MA 02110-1301 USA
-
-    As a special exception,  you may use this file  as part of a free software library without
-    restriction.  Specifically,  if other files instantiate templates  or use macros or inline
-    functions from this file, or you compile this file and link it with other files to produce
-    an executable,  this file does not by itself cause the resulting executable to be covered
-    by the GNU General Public License. This exception does not however invalidate any other
-    reasons why the executable file might be covered by the GNU General Public License.
-*/
-
-/** Before making any changes in the implementation, please emulate algorithmic changes
-    with SPIN tool using <TBB directory>/tools/spin_models/ReaderWriterMutex.pml.
-    There could be some code looking as "can be restructured" but its structure does matter! */
-
 #include "tbb/queuing_rw_mutex.h"
 #include "tbb/tbb_machine.h"
 #include "tbb/tbb_stddef.h"
@@ -33,7 +9,6 @@ namespace tbb {
 
 using namespace internal;
 
-//! Flag bits in a state_t that specify information about a locking request.
 enum state_t_flags {
     STATE_NONE                   = 0,
     STATE_WRITER                 = 1<<0,
@@ -58,8 +33,6 @@ inline bool queuing_rw_mutex::scoped_lock::try_acquire_internal_lock()
 
 inline void queuing_rw_mutex::scoped_lock::acquire_internal_lock()
 {
-    // Usually, we would use the test-test-and-set idiom here, with exponential backoff.
-    // But so far, experiments indicate there is no value in doing so here.
     while( !try_acquire_internal_lock() ) {
         __TBB_Pause(1);
     }
@@ -83,12 +56,10 @@ inline void queuing_rw_mutex::scoped_lock::unblock_or_wait_on_internal_lock( uin
 }
 
 #if defined(_MSC_VER) && !defined(__INTEL_COMPILER)
-    // Workaround for overzealous compiler warnings
     #pragma warning (push)
     #pragma warning (disable: 4311 4312)
 #endif
 
-//! A view of a T* with additional functionality for twiddling low-order bits.
 template<typename T>
 class tricky_atomic_pointer: no_copy {
 public:
@@ -124,11 +95,9 @@ public:
 typedef tricky_atomic_pointer<queuing_rw_mutex::scoped_lock> tricky_pointer;
 
 #if defined(_MSC_VER) && !defined(__INTEL_COMPILER)
-    // Workaround for overzealous compiler warnings
     #pragma warning (pop)
 #endif
 
-//! Mask for low order bit of a pointer.
 static const tricky_pointer::word FLAG = 0x1;
 
 inline
@@ -136,17 +105,10 @@ uintptr_t get_flag( queuing_rw_mutex::scoped_lock* ptr ) {
     return uintptr_t(ptr) & FLAG;
 }
 
-//------------------------------------------------------------------------
-// Methods of queuing_rw_mutex::scoped_lock
-//------------------------------------------------------------------------
-
-//! A method to acquire queuing_rw_mutex lock
 void queuing_rw_mutex::scoped_lock::acquire( queuing_rw_mutex& m, bool write )
 {
     __TBB_ASSERT( !my_mutex, "scoped_lock is already holding a mutex");
 
-    // Must set all fields before the fetch_and_store, because once the
-    // fetch_and_store executes, *this becomes accessible to other threads.
     my_mutex = &m;
     __TBB_store_relaxed(my_prev , (scoped_lock*)0);
     __TBB_store_relaxed(my_next , (scoped_lock*)0);
@@ -156,21 +118,21 @@ void queuing_rw_mutex::scoped_lock::acquire( queuing_rw_mutex& m, bool write )
 
     queuing_rw_mutex::scoped_lock* pred = m.q_tail.fetch_and_store<tbb::release>(this);
 
-    if( write ) {       // Acquiring for write
+    if( write ) {
 
         if( pred ) {
             ITT_NOTIFY(sync_prepare, my_mutex);
             pred = tricky_pointer(pred) & ~FLAG;
             __TBB_ASSERT( !( uintptr_t(pred) & FLAG ), "use of corrupted pointer!" );
 #if TBB_USE_ASSERT
-            __TBB_control_consistency_helper(); // on "m.q_tail"
+            __TBB_control_consistency_helper();
             __TBB_ASSERT( !__TBB_load_relaxed(pred->my_next), "the predecessor has another successor!");
 #endif
            __TBB_store_with_release(pred->my_next,this);
             spin_wait_until_eq(my_going, 1);
         }
 
-    } else {            // Acquiring for read
+    } else {
 #if DO_ITT_NOTIFY
         bool sync_prepare_done = false;
 #endif
@@ -178,18 +140,15 @@ void queuing_rw_mutex::scoped_lock::acquire( queuing_rw_mutex& m, bool write )
             unsigned short pred_state;
             __TBB_ASSERT( !__TBB_load_relaxed(my_prev), "the predecessor is already set" );
             if( uintptr_t(pred) & FLAG ) {
-                /* this is only possible if pred is an upgrading reader and it signals us to wait */
                 pred_state = STATE_UPGRADE_WAITING;
                 pred = tricky_pointer(pred) & ~FLAG;
             } else {
-                // Load pred->my_state now, because once pred->my_next becomes
-                // non-NULL, we must assume that *pred might be destroyed.
                 pred_state = pred->my_state.compare_and_swap<tbb::acquire>(STATE_READER_UNBLOCKNEXT, STATE_READER);
             }
             __TBB_store_relaxed(my_prev, pred);
             __TBB_ASSERT( !( uintptr_t(pred) & FLAG ), "use of corrupted pointer!" );
 #if TBB_USE_ASSERT
-            __TBB_control_consistency_helper(); // on "m.q_tail"
+            __TBB_control_consistency_helper();
             __TBB_ASSERT( !__TBB_load_relaxed(pred->my_next), "the predecessor has another successor!");
 #endif
            __TBB_store_with_release(pred->my_next,this);
@@ -202,18 +161,14 @@ void queuing_rw_mutex::scoped_lock::acquire( queuing_rw_mutex& m, bool write )
             }
         }
 
-        // The protected state must have been acquired here before it can be further released to any other reader(s):
         unsigned short old_state = my_state.compare_and_swap<tbb::acquire>(STATE_ACTIVEREADER, STATE_READER);
         if( old_state!=STATE_READER ) {
 #if DO_ITT_NOTIFY
             if( !sync_prepare_done )
                 ITT_NOTIFY(sync_prepare, my_mutex);
 #endif
-            // Failed to become active reader -> need to unblock the next waiting reader first
             __TBB_ASSERT( my_state==STATE_READER_UNBLOCKNEXT, "unexpected state" );
             spin_wait_while_eq(my_next, (scoped_lock*)NULL);
-            /* my_state should be changed before unblocking the next otherwise it might finish
-               and another thread can get our old state and left blocked */
             my_state = STATE_ACTIVEREADER;
            __TBB_store_with_release(my_next->my_going,1);
         }
@@ -221,65 +176,48 @@ void queuing_rw_mutex::scoped_lock::acquire( queuing_rw_mutex& m, bool write )
 
     ITT_NOTIFY(sync_acquired, my_mutex);
 
-    // Force acquire so that user's critical section receives correct values
-    // from processor that was previously in the user's critical section.
     __TBB_load_with_acquire(my_going);
 }
 
-//! A method to acquire queuing_rw_mutex if it is free
 bool queuing_rw_mutex::scoped_lock::try_acquire( queuing_rw_mutex& m, bool write )
 {
     __TBB_ASSERT( !my_mutex, "scoped_lock is already holding a mutex");
 
     if( load<relaxed>(m.q_tail) )
-        return false; // Someone already took the lock
+        return false;
 
-    // Must set all fields before the fetch_and_store, because once the
-    // fetch_and_store executes, *this becomes accessible to other threads.
     __TBB_store_relaxed(my_prev, (scoped_lock*)0);
     __TBB_store_relaxed(my_next, (scoped_lock*)0);
-    __TBB_store_relaxed(my_going, 0); // TODO: remove dead assignment?
+    __TBB_store_relaxed(my_going, 0);
     my_state = state_t(write ? STATE_WRITER : STATE_ACTIVEREADER);
     my_internal_lock = RELEASED;
 
-    // The CAS must have release semantics, because we are
-    // "sending" the fields initialized above to other processors.
     if( m.q_tail.compare_and_swap<tbb::release>(this, NULL) )
-        return false; // Someone already took the lock
-    // Force acquire so that user's critical section receives correct values
-    // from processor that was previously in the user's critical section.
-    // try_acquire should always have acquire semantic, even if failed.
+        return false;
     __TBB_load_with_acquire(my_going);
     my_mutex = &m;
     ITT_NOTIFY(sync_acquired, my_mutex);
     return true;
 }
 
-//! A method to release queuing_rw_mutex lock
 void queuing_rw_mutex::scoped_lock::release( )
 {
     __TBB_ASSERT(my_mutex!=NULL, "no lock acquired");
 
     ITT_NOTIFY(sync_releasing, my_mutex);
 
-    if( my_state == STATE_WRITER ) { // Acquired for write
+    if( my_state == STATE_WRITER ) {
 
-        // The logic below is the same as "writerUnlock", but elides
-        // "return" from the middle of the routine.
-        // In the statement below, acquire semantics of reading my_next is required
-        // so that following operations with fields of my_next are safe.
         scoped_lock* n = __TBB_load_with_acquire(my_next);
         if( !n ) {
             if( this == my_mutex->q_tail.compare_and_swap<tbb::release>(NULL, this) ) {
-                // this was the only item in the queue, and the queue is now empty.
                 goto done;
             }
             spin_wait_while_eq( my_next, (scoped_lock*)NULL );
             n = __TBB_load_with_acquire(my_next);
         }
-        __TBB_store_relaxed(n->my_going, 2); // protect next queue node from being destroyed too early
+        __TBB_store_relaxed(n->my_going, 2);
         if( n->my_state==STATE_UPGRADE_WAITING ) {
-            // the next waiting for upgrade means this writer was upgraded before.
             acquire_internal_lock();
             queuing_rw_mutex::scoped_lock* tmp = tricky_pointer::fetch_and_store<tbb::release>(&(n->my_prev), NULL);
             n->my_state = STATE_UPGRADE_LOSER;
@@ -292,26 +230,20 @@ void queuing_rw_mutex::scoped_lock::release( )
             __TBB_store_with_release(n->my_going,1);
         }
 
-    } else { // Acquired for read
+    } else {
 
         queuing_rw_mutex::scoped_lock *tmp = NULL;
 retry:
-        // Addition to the original paper: Mark my_prev as in use
         queuing_rw_mutex::scoped_lock *pred = tricky_pointer::fetch_and_add<tbb::acquire>(&my_prev, FLAG);
 
         if( pred ) {
             if( !(pred->try_acquire_internal_lock()) )
             {
-                // Failed to acquire the lock on pred. The predecessor either unlinks or upgrades.
-                // In the second case, it could or could not know my "in use" flag - need to check
                 tmp = tricky_pointer::compare_and_swap<tbb::release>(&my_prev, pred, tricky_pointer(pred) | FLAG );
                 if( !(uintptr_t(tmp) & FLAG) ) {
-                    // Wait for the predecessor to change my_prev (e.g. during unlink)
                     spin_wait_while_eq( my_prev, tricky_pointer(pred)|FLAG );
-                    // Now owner of pred is waiting for _us_ to release its lock
                     pred->release_internal_lock();
                 }
-                // else the "in use" flag is back -> the predecessor didn't get it and will release itself; nothing to do
 
                 tmp = NULL;
                 goto retry;
@@ -327,19 +259,15 @@ retry:
             }
             __TBB_ASSERT( !get_flag(__TBB_load_relaxed(my_next)), "use of corrupted pointer" );
 
-            // ensure acquire semantics of reading 'my_next'
-            if( scoped_lock *const l_next = __TBB_load_with_acquire(my_next) ) { // I->next != nil, TODO: rename to n after clearing up and adapting the n in the comment two lines below
-                // Equivalent to I->next->prev = I->prev but protected against (prev[n]&FLAG)!=0
+            if( scoped_lock *const l_next = __TBB_load_with_acquire(my_next) ) {
                 tmp = tricky_pointer::fetch_and_store<tbb::release>(&(l_next->my_prev), pred);
-                // I->prev->next = I->next;
                 __TBB_ASSERT(__TBB_load_relaxed(my_prev)==pred, NULL);
                 __TBB_store_with_release(pred->my_next, my_next);
             }
-            // Safe to release in the order opposite to acquiring which makes the code simpler
             pred->release_internal_lock();
 
-        } else { // No predecessor when we looked
-            acquire_internal_lock();  // "exclusiveLock(&I->EL)"
+        } else {
+            acquire_internal_lock();
             scoped_lock* n = __TBB_load_with_acquire(my_next);
             if( !n ) {
                 if( this != my_mutex->q_tail.compare_and_swap<tbb::release>(NULL, this) ) {
@@ -349,7 +277,7 @@ retry:
                     goto unlock_self;
                 }
             }
-            __TBB_store_relaxed(n->my_going, 2); // protect next queue node from being destroyed too early
+            __TBB_store_relaxed(n->my_going, 2);
             tmp = tricky_pointer::fetch_and_store<tbb::release>(&(n->my_prev), NULL);
             __TBB_store_with_release(n->my_going,1);
         }
@@ -373,11 +301,9 @@ bool queuing_rw_mutex::scoped_lock::downgrade_to_reader()
         if( this==my_mutex->q_tail ) {
             unsigned short old_state = my_state.compare_and_swap<tbb::release>(STATE_ACTIVEREADER, STATE_READER);
             if( old_state==STATE_READER ) {
-                // Downgrade completed
                 return true;
             }
         }
-        /* wait for the next to register */
         spin_wait_while_eq( my_next, (void*)NULL );
     }
     scoped_lock *const n = __TBB_load_relaxed(my_next);
@@ -385,7 +311,6 @@ bool queuing_rw_mutex::scoped_lock::downgrade_to_reader()
     if( n->my_state & STATE_COMBINED_WAITINGREADER )
         __TBB_store_with_release(n->my_going,1);
     else if( n->my_state==STATE_UPGRADE_WAITING )
-        // the next waiting for upgrade means this writer was upgraded before.
         n->my_state = STATE_UPGRADE_LOSER;
     my_state = STATE_ACTIVEREADER;
     return true;
@@ -408,13 +333,11 @@ requested:
         queuing_rw_mutex::scoped_lock * n;
         n = tricky_pointer::fetch_and_add<tbb::acquire>(&my_next, FLAG);
         unsigned short n_state = n->my_state;
-        /* the next reader can be blocked by our state. the best thing to do is to unblock it */
         if( n_state & STATE_COMBINED_WAITINGREADER )
             __TBB_store_with_release(n->my_going,1);
         tmp = tricky_pointer::fetch_and_store<tbb::release>(&(n->my_prev), this);
         unblock_or_wait_on_internal_lock(get_flag(tmp));
         if( n_state & (STATE_COMBINED_READER | STATE_UPGRADE_REQUESTED) ) {
-            // save n|FLAG for simplicity of following comparisons
             tmp = tricky_pointer(n)|FLAG;
             for( atomic_backoff b; __TBB_load_relaxed(my_next)==tmp; b.pause() ) {
                 if( my_state & STATE_COMBINED_UPGRADING ) {
@@ -431,9 +354,8 @@ requested:
             __TBB_store_relaxed(my_next, n);
         }
     } else {
-        /* We are in the tail; whoever comes next is blocked by q_tail&FLAG */
         release_internal_lock();
-    } // if( this != my_mutex->q_tail... )
+    }
     my_state.compare_and_swap<tbb::acquire>(STATE_UPGRADE_WAITING, STATE_UPGRADE_REQUESTED);
 
 waiting:
@@ -441,7 +363,6 @@ waiting:
     __TBB_ASSERT( my_state & STATE_COMBINED_UPGRADING, "wrong state at upgrade waiting_retry" );
     __TBB_ASSERT( me==this, NULL );
     ITT_NOTIFY(sync_prepare, my_mutex);
-    /* if no one was blocked by the "corrupted" q_tail, turn it back */
     my_mutex->q_tail.compare_and_swap<tbb::release>( this, tricky_pointer(me)|FLAG );
     queuing_rw_mutex::scoped_lock * pred;
     pred = tricky_pointer::fetch_and_add<tbb::acquire>(&my_prev, FLAG);
@@ -466,19 +387,14 @@ waiting:
         if( pred )
             goto waiting;
     } else {
-        // restore the corrupted my_prev field for possible further use (e.g. if downgrade back to reader)
         __TBB_store_relaxed(my_prev, pred);
     }
     __TBB_ASSERT( !pred && !__TBB_load_relaxed(my_prev), NULL );
 
-    // additional lifetime issue prevention checks
-    // wait for the successor to finish working with my fields
     wait_for_release_of_internal_lock();
-    // now wait for the predecessor to finish working with my fields
     spin_wait_while_eq( my_going, 2 );
 
-    // Acquire critical section indirectly from previous owner or directly from predecessor (TODO: not clear).
-    __TBB_control_consistency_helper(); // on either "my_mutex->q_tail" or "my_going" (TODO: not clear)
+    __TBB_control_consistency_helper();
 
     bool result = ( my_state != STATE_UPGRADE_LOSER );
     my_state = STATE_WRITER;
@@ -492,4 +408,4 @@ void queuing_rw_mutex::internal_construct() {
     ITT_SYNC_CREATE(this, _T("tbb::queuing_rw_mutex"), _T(""));
 }
 
-} // namespace tbb
+}

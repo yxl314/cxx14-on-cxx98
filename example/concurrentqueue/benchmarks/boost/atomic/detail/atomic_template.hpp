@@ -1,18 +1,3 @@
-/*
- * Distributed under the Boost Software License, Version 1.0.
- * (See accompanying file LICENSE_1_0.txt or copy at
- * http://www.boost.org/LICENSE_1_0.txt)
- *
- * Copyright (c) 2011 Helge Bahmann
- * Copyright (c) 2013 Tim Blechmann
- * Copyright (c) 2014 Andrey Semashev
- */
-/*!
- * \file   atomic/detail/atomic_template.hpp
- *
- * This header contains interface definition of \c atomic template.
- */
-
 #ifndef BOOST_ATOMIC_DETAIL_ATOMIC_TEMPLATE_HPP_INCLUDED_
 #define BOOST_ATOMIC_DETAIL_ATOMIC_TEMPLATE_HPP_INCLUDED_
 
@@ -31,14 +16,8 @@
 
 #if defined(BOOST_MSVC)
 #pragma warning(push)
-// 'boost::atomics::atomic<T>' : multiple assignment operators specified
 #pragma warning(disable: 4522)
 #endif
-
-/*
- * IMPLEMENTATION NOTE: All interface functions MUST be declared with BOOST_FORCEINLINE,
- *                      see comment for convert_memory_order_to_gcc in ops_gcc_atomic.hpp.
- */
 
 namespace boost {
 namespace atomics {
@@ -51,8 +30,6 @@ BOOST_FORCEINLINE BOOST_CONSTEXPR memory_order deduce_failure_order(memory_order
 
 BOOST_FORCEINLINE BOOST_CONSTEXPR bool cas_failure_order_must_not_be_stronger_than_success_order(memory_order success_order, memory_order failure_order) BOOST_NOEXCEPT
 {
-    // 15 == (memory_order_seq_cst | memory_order_consume), see memory_order.hpp
-    // Given the enum values we can test the strength of memory order requirements with this single condition.
     return (failure_order & 15u) <= (success_order & 15u);
 }
 
@@ -71,7 +48,6 @@ struct classify< T*, false > { typedef void* type; };
 template< typename T, typename Kind >
 class base_atomic;
 
-//! Implementation for integers
 template< typename T >
 class base_atomic< T, int >
 {
@@ -228,7 +204,6 @@ public:
     BOOST_DELETED_FUNCTION(base_atomic& operator=(base_atomic const&))
 };
 
-//! Implementation for bool
 template< >
 class base_atomic< bool, int >
 {
@@ -315,7 +290,6 @@ public:
 };
 
 
-//! Implementation for user-defined types, such as structs and enums
 template< typename T >
 class base_atomic< T, void >
 {
@@ -403,7 +377,6 @@ public:
 };
 
 
-//! Implementation for pointers
 template< typename T >
 class base_atomic< T*, void* >
 {
@@ -533,7 +506,6 @@ public:
 };
 
 
-//! Implementation for void pointers
 template< >
 class base_atomic< void*, void* >
 {
@@ -662,7 +634,7 @@ public:
     BOOST_DELETED_FUNCTION(base_atomic& operator=(base_atomic const&))
 };
 
-} // namespace detail
+}
 
 template< typename T >
 class atomic :
@@ -679,10 +651,6 @@ public:
 public:
     BOOST_DEFAULTED_FUNCTION(atomic(), BOOST_NOEXCEPT {})
 
-    // NOTE: The constructor is made explicit because gcc 4.7 complains that
-    //       operator=(value_arg_type) is considered ambiguous with operator=(atomic const&)
-    //       in assignment expressions, even though conversion to atomic<> is less preferred
-    //       than conversion to value_arg_type.
     BOOST_FORCEINLINE explicit BOOST_CONSTEXPR atomic(value_arg_type v) BOOST_NOEXCEPT : base_type(v) {}
 
     BOOST_FORCEINLINE value_type operator= (value_arg_type v) volatile BOOST_NOEXCEPT
@@ -764,11 +732,11 @@ typedef atomic< intptr_t > atomic_intptr_t;
 typedef atomic< uintptr_t > atomic_uintptr_t;
 #endif
 
-} // namespace atomics
-} // namespace boost
+}
+}
 
 #if defined(BOOST_MSVC)
 #pragma warning(pop)
 #endif
 
-#endif // BOOST_ATOMIC_DETAIL_ATOMIC_TEMPLATE_HPP_INCLUDED_
+#endif

@@ -1,5 +1,3 @@
-// Copyright (C) 2005  Davis E. King (davis@dlib.net)
-// License: Boost Software License   See LICENSE.txt for the full license.
 #ifndef DLIB_TOKENIZEr_
 #define DLIB_TOKENIZEr_
 
@@ -17,9 +15,6 @@ namespace dlib
 
     public:
         
-        //----------- kernels ---------------
-
-        // kernel_1a        
         typedef     tokenizer_kernel_1
                     kernel_1a;
         typedef     tokenizer_kernel_c<kernel_1a>
@@ -29,5 +24,5 @@ namespace dlib
     };
 }
 
-#endif // DLIB_TOKENIZEr_
+#endif
 

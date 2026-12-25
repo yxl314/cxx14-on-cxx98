@@ -1,5 +1,3 @@
-// Copyright (C) 2005  Davis E. King (davis@dlib.net)
-// License: Boost Software License   See LICENSE.txt for the full license.
 #ifndef DLIB_SET_COMPARe_1_
 #define DLIB_SET_COMPARe_1_
 
@@ -39,12 +37,6 @@ namespace dlib
         set_compare_1<set_base>& b 
     ) { a.swap(b); }  
 
-// ----------------------------------------------------------------------------------------
-// ----------------------------------------------------------------------------------------
-    // member function definitions
-// ----------------------------------------------------------------------------------------
-// ----------------------------------------------------------------------------------------
-
     template <
         typename set_base
         >
@@ -82,8 +74,6 @@ namespace dlib
         return result;
     }
 
-// ----------------------------------------------------------------------------------------
-
     template <
         typename set_base
         >
@@ -114,9 +104,7 @@ namespace dlib
         return result;
     }
 
-// ----------------------------------------------------------------------------------------
-
 }
 
-#endif // DLIB_SET_COMPARe_1_
+#endif
 

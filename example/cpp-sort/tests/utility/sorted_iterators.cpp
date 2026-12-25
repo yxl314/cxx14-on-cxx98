@@ -1,7 +1,3 @@
-/*
- * Copyright (c) 2022 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #include <iterator>
 #include <testing-tools/cxx14_init.h>
 #include <vector>
@@ -48,7 +44,6 @@ TEST_CASE( "basic sorted_iterators test", "[utility][sorted_iterators]" )
 
     SECTION( "all_equal" )
     {
-        // Use a stable algorithm to get deterministic results for equivalent elements
         auto get_sorted_iterators_for = cppsort::utility::sorted_iterators<cppsort::insertion_sorter>{};
         cxx14::vector<int> vec;
         auto distribution = dist::all_equal{};

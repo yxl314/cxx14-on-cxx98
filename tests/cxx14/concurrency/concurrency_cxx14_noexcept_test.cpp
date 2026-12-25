@@ -1,35 +1,3 @@
-// Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
-// 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
-// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
-
-// concurrency 模块 1.1.5（noexcept / throw / 异常规范）C++14 标准模式对拍测试。
-//
-// 标准依据：C++14 [futures.*]/[futures.errors]/[thread.*]/[thread.lock]/
-// [thread.once]/[thread.condition]；标准明确强制 noexcept 的项与 std 实现逐项对拍。
-// 标准未明确规定 noexcept 的项（condition_variable::wait、mutex::native_handle、
-// unique_lock/lock_guard adopt_lock 构造、shared_lock adopt_lock 构造、
-// future::share、launch 位运算、timed_mutex/recursive_timed_mutex 的 try_lock 等）
-// 只做本库侧直接断言，登记为契约选择/参照选择，不与 std 实现对拍
-// （见 docs/验证/1.1.5/concurrency.md）。
-//
-// 覆盖：
-//   1) 载体枚举/错误码族（future_errc/launch/future_status/cv_status/
-//      future_error/make_error_code/make_error_condition）的无条件 noexcept
-//      与 std 对拍（1.1.5 P0 修复面：launch 位运算与 4 个枚举载体构造/转换）；
-//   2) 阻塞/可抛面保持 potentially-throwing（负向：不得被误标 throw()/noexcept）；
-//   3) 移动/析构/交换异常规范与 std 对拍（tag 载体直接初始化，避开
-//      cxx14::move 自身的 noexcept 缺口——move 模块 1.1.5 范围）；
-//   4) 运行期异常传播语义（不 terminate）：
-//      - condition_variable_any::wait/wait_for 的“解锁→等待→重取用户锁”路径
-//        中 unlock()/lock() 抛出时异常向外传播（回归锁定：异常必须向外传播，
-//        禁止 terminate；1.1.5 P0 修复面）；
-//      - promise::set_value 的用户拷贝抛出传播且 promise 可重试；
-//      - packaged_task/async 的用户异常经 future::get 重抛；
-//      - call_once 用户异常传播且可重试、成功后不再调用；
-//      - unique_lock 违约操作（未持锁 unlock、已持锁 try_lock）抛 system_error。
-
 #include <cxx14/concurrency/concurrency.hpp>
 
 #include <gtest/gtest.h>
@@ -49,10 +17,6 @@
 
 namespace
 {
-
-/* ------------------------------------------------------------------------- *
- * 编译期：载体枚举/错误码族无条件 noexcept（正向）
- * ------------------------------------------------------------------------- */
 
 static_assert(noexcept(cxx14::future_category()),
               "future_category() 应为无条件 noexcept");
@@ -80,13 +44,11 @@ static_assert(
         == noexcept(std::declval<const std::future_error&>().code()),
     "future_error::code 的 noexcept 应与 std 一致");
 
-/* future_errc 载体：构造与 _enum 转换 */
 static_assert(noexcept(cxx14::future_errc(cxx14::future_errc::no_state)),
               "future_errc(_enum) 应为无条件 noexcept");
 static_assert(noexcept(static_cast<int>(std::declval<const cxx14::future_errc&>())),
               "future_errc::operator _enum 应为无条件 noexcept");
 
-/* launch 载体：构造、转换、位运算与比较（1.1.5 P0 修复面） */
 static_assert(noexcept(cxx14::launch(cxx14::launch::async)),
               "launch(_enum) 应为无条件 noexcept");
 static_assert(noexcept(static_cast<int>(std::declval<const cxx14::launch&>())),
@@ -113,15 +75,11 @@ static_assert(
     "launch | launch::_enum 应为无条件 noexcept");
 static_assert(noexcept(cxx14::launch::async == std::declval<const cxx14::launch&>()),
               "launch::_enum == launch 应为无条件 noexcept");
-/* C++14 标准未明确统一规定 launch 位运算的 noexcept（参照实现与各 std 实现
-   标注不一致）；本库以无条件 noexcept 作为契约选择（位运算不抛），故只做 cxx14
-   侧直接断言，不与 std 实现对拍，并在报告登记为契约选择。 */
 static_assert(noexcept(cxx14::launch::async | cxx14::launch::deferred),
               "launch 位运算应为无条件 noexcept（本库契约选择）");
 static_assert(noexcept(~cxx14::launch::async),
               "~launch 应为无条件 noexcept（本库契约选择）");
 
-/* future_status 载体 */
 static_assert(noexcept(cxx14::future_status(cxx14::future_status::ready)),
               "future_status(_enum) 应为无条件 noexcept");
 static_assert(noexcept(static_cast<int>(std::declval<const cxx14::future_status&>())),
@@ -137,7 +95,6 @@ static_assert(
                     == std::future_status::ready),
     "future_status 比较的 noexcept 应与 std 一致");
 
-/* cv_status 载体 */
 static_assert(noexcept(cxx14::cv_status(cxx14::cv_status::timeout)),
               "cv_status(_enum) 应为无条件 noexcept");
 static_assert(noexcept(static_cast<int>(std::declval<const cxx14::cv_status&>())),
@@ -149,10 +106,6 @@ static_assert(
     noexcept(std::declval<const cxx14::cv_status&>() == cxx14::cv_status::timeout)
         == noexcept(std::declval<const std::cv_status&>() == std::cv_status::timeout),
     "cv_status 比较的 noexcept 应与 std 一致");
-
-/* ------------------------------------------------------------------------- *
- * 编译期：可抛/阻塞面保持 potentially-throwing（负向）
- * ------------------------------------------------------------------------- */
 
 static_assert(!noexcept(cxx14::future_error(cxx14::make_error_code(
                   cxx14::future_errc::no_state))),
@@ -198,10 +151,6 @@ static_assert(!noexcept(std::declval<cxx14::condition_variable_any&>().wait_for(
                   std::declval<cxx14::unique_lock<cxx14::mutex>&>(),
                   std::declval<const cxx14::chrono::milliseconds&>())),
               "condition_variable_any::wait_for 可抛，不得标为 noexcept");
-
-/* ------------------------------------------------------------------------- *
- * 编译期：移动/析构/交换异常规范与 std 对拍（tag 载体直接初始化）
- * ------------------------------------------------------------------------- */
 
 static_assert(
     noexcept(cxx14::future<int>(std::declval<const cxx14::tag<cxx14::future<int> >&>()))
@@ -287,9 +236,6 @@ static_assert(noexcept(std::declval<cxx14::mutex&>().try_lock())
 static_assert(noexcept(std::declval<cxx14::recursive_mutex&>().try_lock())
                   == noexcept(std::declval<std::recursive_mutex&>().try_lock()),
               "recursive_mutex::try_lock 的 noexcept 应与 std 一致");
-/* C++14 标准对 timed_mutex/recursive_timed_mutex 的 try_lock 是否 noexcept 在
-   参照实现与各 std 实现间标注不一致；本库以无条件 noexcept 作为契约选择
-   （体内仅 native trylock，恒不抛），故只做 cxx14 侧直接断言，不与 std 对拍。 */
 static_assert(noexcept(std::declval<cxx14::timed_mutex&>().try_lock()),
               "timed_mutex::try_lock 应为 noexcept（本库契约选择）");
 static_assert(noexcept(std::declval<cxx14::recursive_timed_mutex&>().try_lock()),
@@ -301,8 +247,6 @@ static_assert(
         == noexcept(std::unique_lock<std::mutex>(
                         std::declval<std::mutex&>(), std::defer_lock)),
     "unique_lock(m, defer_lock) 的 noexcept 应与 std 一致");
-// C++14 原文未给 adopt_lock 构造 noexcept 规范（本库同形，潜在可抛）；部分 std
-// 实现已补 noexcept。本库按 C++14 原文/参照实现不标，只断言本库侧为 false。
 static_assert(!noexcept(cxx14::unique_lock<cxx14::mutex>(
                    std::declval<cxx14::mutex&>(), cxx14::adopt_lock)),
               "unique_lock(m, adopt_lock) 按 C++14 原文/参照实现不标 noexcept");
@@ -326,8 +270,6 @@ static_assert(
     noexcept(std::declval<cxx14::lock_guard<cxx14::mutex>&>().~lock_guard())
         == noexcept(std::declval<std::lock_guard<std::mutex>&>().~lock_guard()),
     "lock_guard 析构的 noexcept 应与 std 一致");
-// C++14 原文未给 adopt_lock 构造 noexcept 规范（本库同形，潜在可抛）；部分 std
-// 实现已补 noexcept。本库按 C++14 原文/参照实现不标，只断言本库侧为 false。
 static_assert(!noexcept(cxx14::lock_guard<cxx14::mutex>(
                    std::declval<cxx14::mutex&>(), cxx14::adopt_lock)),
               "lock_guard(m, adopt_lock) 按 C++14 原文/参照实现不标 noexcept");
@@ -338,8 +280,6 @@ static_assert(
         == noexcept(std::shared_lock<std::shared_timed_mutex>(
                         std::declval<std::shared_timed_mutex&>(), std::defer_lock)),
     "shared_lock(m, defer_lock) 的 noexcept 应与 std 一致");
-// C++14 原文未给 shared_lock(m, adopt_lock) noexcept 规范（本库同形）；
-// 部分 std 实现标 noexcept → 只断言本库侧为 false，不与 std 对拍。
 static_assert(!noexcept(cxx14::shared_lock<cxx14::shared_timed_mutex>(
                    std::declval<cxx14::shared_timed_mutex&>(), cxx14::adopt_lock)),
               "shared_lock(m, adopt_lock) 按 C++14 原文/参照实现不标 noexcept");
@@ -390,26 +330,16 @@ struct Nop
 static_assert(!noexcept(cxx14::call_once(std::declval<cxx14::once_flag&>(),
                                          std::declval<Nop&>())),
               "call_once 可传播用户异常，不得标为 noexcept");
-// condition_variable::wait(unique_lock&) 的 noexcept 在标准与各 std 实现间不一致
-// （参照实现为无条件 noexcept，较新 std 实现已移除）；本库按参照实现标 throw()，
-// 只断言本库侧为 true，并在报告登记为参照选择。
 static_assert(noexcept(std::declval<cxx14::condition_variable&>().wait(
                   std::declval<cxx14::unique_lock<cxx14::mutex>&>())),
               "condition_variable::wait 本库按参照实现为无条件 noexcept");
 
-/* ------------------------------------------------------------------------- *
- * 运行期：condition_variable_any 用户锁重取/解锁抛出的异常传播（1.1.5 P0）
- * ------------------------------------------------------------------------- */
-
-// 计数锁：lock()/unlock() 在第 N 次调用时抛出；用于确定性地驱动
-// condition_variable_any 的“unlock(用户锁) → 内部条件变量等待 → lock(用户锁)”
-// 路径，验证抛出传播而不 terminate（回归锁定：异常必须向外传播；1.1.5 P0 修复面）。
 struct RelockThrowLock
 {
   int locks;
   int unlocks;
-  int fail_lock_at;    // >0：第 fail_lock_at 次 lock() 抛出
-  int fail_unlock_at;  // >0：第 fail_unlock_at 次 unlock() 抛出
+  int fail_lock_at;
+  int fail_unlock_at;
 
   RelockThrowLock(int fail_lock, int fail_unlock)
     : locks(0), unlocks(0), fail_lock_at(fail_lock), fail_unlock_at(fail_unlock)
@@ -436,15 +366,14 @@ struct RelockThrowLock
   }
 };
 
-} // namespace
+}
 
-// 用户锁 unlock() 抛出：进入等待前传播（不 terminate），且不遗留内部互斥量持有。
 TEST(ConcurrencyCxx14Noexcept, CvaWaitUnlockThrowPropagates)
 {
   cxx14::condition_variable_any cv;
   RelockThrowLock lk(0, 1);
   cxx14::unique_lock<RelockThrowLock> guard(lk, cxx14::defer_lock);
-  guard.lock(); // locks == 1
+  guard.lock();
 
   bool caught = false;
   std::string what;
@@ -459,17 +388,16 @@ TEST(ConcurrencyCxx14Noexcept, CvaWaitUnlockThrowPropagates)
     }
   EXPECT_TRUE(caught);
   EXPECT_EQ(what, "unlock");
-  EXPECT_EQ(lk.locks, 1);   // 未进入重取阶段
+  EXPECT_EQ(lk.locks, 1);
   EXPECT_EQ(lk.unlocks, 1);
 }
 
-// 用户锁重取（lock）抛出：等待返回/超时后传播（不 terminate）。
 TEST(ConcurrencyCxx14Noexcept, CvaWaitRelockThrowPropagates)
 {
   cxx14::condition_variable_any cv;
-  RelockThrowLock lk(2, 0); // 第 1 次 lock 为初始加锁，第 2 次为重取
+  RelockThrowLock lk(2, 0);
   cxx14::unique_lock<RelockThrowLock> guard(lk, cxx14::defer_lock);
-  guard.lock(); // locks == 1
+  guard.lock();
 
   bool caught = false;
   std::string what;
@@ -488,7 +416,6 @@ TEST(ConcurrencyCxx14Noexcept, CvaWaitRelockThrowPropagates)
   EXPECT_EQ(lk.unlocks, 1);
 }
 
-// 正常路径：超时返回 timeout 时用户锁已被重新持有，无异常/无 terminate。
 TEST(ConcurrencyCxx14Noexcept, CvaWaitForTimeoutRelocksUserLock)
 {
   cxx14::condition_variable_any cv;
@@ -500,15 +427,13 @@ TEST(ConcurrencyCxx14Noexcept, CvaWaitForTimeoutRelocksUserLock)
   EXPECT_NO_THROW(status = cv.wait_for(guard, cxx14::chrono::milliseconds(1)));
   EXPECT_EQ(cxx14::cv_status::timeout, status);
   EXPECT_TRUE(guard.owns_lock());
-  EXPECT_EQ(lk.locks, 2);   // 初始 lock + 重取
-  EXPECT_EQ(lk.unlocks, 1); // 等待前 unlock
+  EXPECT_EQ(lk.locks, 2);
+  EXPECT_EQ(lk.unlocks, 1);
 }
 
 namespace
 {
 
-// 通知线程：持有用户锁置位后 notify_one（与 cva 的“持内部互斥量再释放用户锁”
-// 次序配合，确定性唤醒，无丢失唤醒窗口、无 sleep 竞态）。
 struct ReadyNotifier
 {
   cxx14::mutex* m;
@@ -523,7 +448,6 @@ struct ReadyNotifier
   }
 };
 
-// 异常传播用可拷贝类型：set_value 拷贝时按计数抛出。
 struct CopyThrow
 {
   static int copies_before_throw;
@@ -545,7 +469,7 @@ int CopyThrow::copies_before_throw = 0;
 
 struct ThrowingCallable
 {
-  typedef int result_type; // 弱结果类型推导所需（C++14 模式同用 _Weak_has）
+  typedef int result_type;
   int operator()() const { throw std::runtime_error("user"); }
 };
 
@@ -565,9 +489,8 @@ struct OnceOk
   void operator()() const { ++*calls; }
 };
 
-} // namespace
+}
 
-// 真实唤醒路径：wait 正常返回、谓词成立后用户锁仍持有。
 TEST(ConcurrencyCxx14Noexcept, CvaWaitPredicateWakesNormally)
 {
   cxx14::mutex m;
@@ -588,7 +511,6 @@ TEST(ConcurrencyCxx14Noexcept, CvaWaitPredicateWakesNormally)
   EXPECT_TRUE(lk.owns_lock());
 }
 
-// promise::set_value 的用户拷贝抛出：异常传播且不置就绪；之后可重试成功。
 TEST(ConcurrencyCxx14Noexcept, PromiseSetValueCopyThrowPropagatesAndRetries)
 {
   cxx14::promise<CopyThrow> p;
@@ -600,13 +522,11 @@ TEST(ConcurrencyCxx14Noexcept, PromiseSetValueCopyThrowPropagatesAndRetries)
   EXPECT_EQ(cxx14::future_status::timeout,
             f.wait_for(cxx14::chrono::milliseconds(0)));
 
-  // 异常后 once 状态回滚、promise 仍可满足；重试成功并可 get。
   EXPECT_NO_THROW(p.set_value(src));
   EXPECT_EQ(f.get().v, 7);
   CopyThrow::copies_before_throw = 0;
 }
 
-// packaged_task：用户异常被存入共享状态（operator() 不重抛），future::get 重抛。
 TEST(ConcurrencyCxx14Noexcept, PackagedTaskUserThrowRethrownByFutureGet)
 {
   ThrowingCallable fn;
@@ -616,7 +536,6 @@ TEST(ConcurrencyCxx14Noexcept, PackagedTaskUserThrowRethrownByFutureGet)
   EXPECT_THROW(f.get(), std::runtime_error);
 }
 
-// async：async 与 deferred 策略下用户异常均经 future::get 重抛。
 TEST(ConcurrencyCxx14Noexcept, AsyncUserThrowRethrownByFutureGet)
 {
   ThrowingCallable fn;
@@ -626,7 +545,6 @@ TEST(ConcurrencyCxx14Noexcept, AsyncUserThrowRethrownByFutureGet)
   EXPECT_THROW(fd.get(), std::runtime_error);
 }
 
-// call_once：用户异常传播且状态回滚允许重试；成功后不再调用。
 TEST(ConcurrencyCxx14Noexcept, CallOnceThrowPropagatesAndRetries)
 {
   cxx14::once_flag flag;
@@ -646,7 +564,6 @@ TEST(ConcurrencyCxx14Noexcept, CallOnceThrowPropagatesAndRetries)
   EXPECT_EQ(calls, 3);
 }
 
-// unique_lock 违约操作：未持锁 unlock、已持锁 try_lock 抛 system_error（非 noexcept 面）。
 TEST(ConcurrencyCxx14Noexcept, UniqueLockContractViolationThrowsSystemError)
 {
   cxx14::mutex m;

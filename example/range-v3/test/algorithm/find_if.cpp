@@ -1,23 +1,3 @@
-// Range v3 library
-//
-//  Copyright Eric Niebler 2014-present
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-
-//===----------------------------------------------------------------------===//
-//
-//                     The LLVM Compiler Infrastructure
-//
-// This file is dual licensed under the MIT and the University of Illinois Open
-// Source Licenses. See LICENSE.TXT for details.
-//
-//===----------------------------------------------------------------------===//
-
 #include <utility>
 #include <vector>
 #include <range/v3/core.hpp>
@@ -83,7 +63,7 @@ int main()
         auto pj1 = find_if(std::move(ia), [](int i){return i == 10;});
         CHECK(::is_dangling(pj1));
     }
-#endif // RANGES_WORKAROUND_MSVC_573728
+#endif
 
     {
         std::vector<int> const vec(begin(ia), end(ia));

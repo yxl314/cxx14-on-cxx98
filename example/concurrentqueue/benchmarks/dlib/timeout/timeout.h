@@ -1,5 +1,3 @@
-// Copyright (C) 2007  Davis E. King (davis@dlib.net)
-// License: Boost Software License   See LICENSE.txt for the full license.
 #ifndef DLIB_TIMEOUT_KERNEl_1_
 #define DLIB_TIMEOUT_KERNEl_1_
 
@@ -11,27 +9,14 @@
 #include "../timer.h"
 
 #ifdef _MSC_VER
-// this is to disable the "'this' : used in base member initializer list"
-// warning you get from some of the GUI objects since all the objects
-// require that their parent class be passed into their constructor. 
-// In this case though it is totally safe so it is ok to disable this warning.
 #pragma warning(disable : 4355)
-#endif // _MSC_VER
+#endif
 
 namespace dlib
 {
 
-// ----------------------------------------------------------------------------------------
-
     class timeout 
     {
-        /*!
-            INITIAL VALUE
-                - b == a pointer to some kind of bind object
-
-            CONVENTION
-                - b == a pointer to some kind of bind object
-        !*/
 
         class bind
         {
@@ -71,7 +56,6 @@ namespace dlib
 
     public:
 
-        // This typedef is here for backwards compatibility with previous versions of dlib.
         typedef timeout kernel_1a;
 
         template <
@@ -184,17 +168,14 @@ namespace dlib
         dlib::timer<timeout> t;
         bind* b;
 
-        // restricted functions
-        timeout(const timeout&);        // copy constructor
-        timeout& operator=(const timeout&);    // assignment operator
+        timeout(const timeout&);
+        timeout& operator=(const timeout&);
 
     };    
 
-// ----------------------------------------------------------------------------------------
-
 }
 
-#endif // DLIB_TIMEOUT_KERNEl_1_
+#endif
 
 
 

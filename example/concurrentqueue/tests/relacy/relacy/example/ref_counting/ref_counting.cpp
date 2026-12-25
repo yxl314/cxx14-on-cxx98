@@ -248,8 +248,6 @@ struct ref_counting_test3 : rl::test_suite<ref_counting_test3, 2>
             }
             obj->acquire();
             obj->release();
-            //volatile int data = obj->data($);
-            //(void)data;
             obj->release();
         }
     }

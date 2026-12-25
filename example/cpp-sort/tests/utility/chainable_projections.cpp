@@ -1,7 +1,3 @@
-/*
- * Copyright (c) 2020-2023 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #include <algorithm>
 #include <functional>
 #include <iterator>
@@ -103,7 +99,6 @@ TEST_CASE( "Pipe a projection with as_projection",
     auto projection1 = cppsort::utility::as_projection(&wrapper::value);
     auto projection2 = proj1();
 
-    // Basic check
     cppsort::spin_sort(vec, projection1 | projection2);
     CHECK( helpers::is_sorted(vec.begin(), vec.end(), cxx14::greater<>{}, &wrapper::value) );
 }

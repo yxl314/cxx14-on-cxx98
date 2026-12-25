@@ -1,33 +1,3 @@
-// Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
-// 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
-// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
-
-// memory 模块 · 1.1.9 声明与链接 ODR 回归（C++14 标准模式正向 2-TU 测试）。
-//
-// 契约行：`docs/test-contract/memory.md` §1 #46（1.1.9 声明/链接/ODR：inline 实体
-// 与模板实例跨 TU 单一地址、无重复强符号、`allocator_arg` 内部链接每 TU 一份、
-// 默认实参与公开面跨 TU 一致）、#6/#10/#21（构造/析构成员面与 traits 转发）、#39
-// （allocator_arg）、#40（cxx14::memory:: 别名同一实体）。
-//
-// 1.1.9 声明与链接口径（本 TU 锁定，GCC 6.4 唯一基准）：
-//   * 公开函数模板/内联函数（allocator_traits 静态操作、pointer_traits::pointer_to、
-//     align/addressof、destroy/destroy_n、uninitialized_*、pointer_safety 钩子）
-//     定义在头文件内，跨 TU 各自 odr-use 后必须是同一实体地址（ODR 弱符号合并），
-//     不得出现重复强符号/未定义符号（2-TU 链接成功 + 地址逐项相等）；
-//   * `cxx14::allocator_arg` 为命名空间级 `static constexpr` 对象（内部链接，每 TU
-//     一份），GCC 6.4 `std::allocator_arg` 在 C++14 下同为内部链接常量对象；地址
-//     跨 TU 不同属预期语义，本 TU 锁定该边界（同 TU 内 `memory::allocator_arg` 为
-//     同一实体）；
-//   * 类模板成员（allocator_traits::construct/destroy/allocate/deallocate/max_size/
-//     select_on_container_copy_construction）与 `allocator<int>` 成员跨 TU 单一实体；
-//   * 默认实参（`allocator::allocate(n, const void* = 0)`）跨 TU 语义一致。
-//
-// 2-TU 约定：本文件（主 TU）+ `memory_cxx14_odr_link_test_tu2.cpp`（辅助 TU，由
-// tests/CMakeLists.txt 按 `<stem>_*.cpp` 自动链接，不改 CMake）。只使用公开聚合头与
-// 标准头，不引用实现细节名（铁面测试规范 R14），不做条件编译分支。
-
 #include <gtest/gtest.h>
 
 #include <cxx14/memory/memory.hpp>
@@ -38,7 +8,6 @@
 namespace memory_odr14
 {
 
-// 与辅助 TU 相同的 ODR 等价类型（跨 TU 唯一定义）。
 struct alloc_aware
 {
   typedef cxx14::allocator<int> allocator_type;
@@ -81,11 +50,8 @@ int uninitialized_copy_runtime_tu2();
 bool align_runtime_tu2();
 bool default_hint_allocate_tu2();
 
-} // namespace memory_odr14
+}
 
-// 契约 #46：公开内联实体/模板实例跨 TU 单一地址（ODR 弱符号合并）；2-TU 链接成功
-// 本身同时证明无重复强符号/无未定义符号。
-// CONTRACT: memory:46
 TEST(MemoryCxx14OdrLink, InlineTemplateEntitiesShareOneAddressAcrossTUs)
 {
   typedef cxx14::allocator<int> alloc_int;
@@ -149,25 +115,15 @@ TEST(MemoryCxx14OdrLink, InlineTemplateEntitiesShareOneAddressAcrossTUs)
   EXPECT_EQ(undeclare_no_pointers_addr, memory_odr14::undeclare_no_pointers_tu2());
 }
 
-// 契约 #46 / #39：allocator_arg 为内部链接的命名空间级常量对象（每 TU 一份；GCC 6.4
-// `std::allocator_arg` 同语义）；同 TU 内 `cxx14::memory::allocator_arg` 为同一实体。
-// CONTRACT: memory:46
-// CONTRACT: memory:39
 TEST(MemoryCxx14OdrLink, AllocatorArgIsInternalPerTuAndAliasedWithinTu)
 {
   EXPECT_TRUE(memory_odr14::allocator_arg_type_tu2());
   EXPECT_TRUE((::std::is_same<decltype(cxx14::allocator_arg),
                               const cxx14::allocator_arg_t>::value));
   EXPECT_EQ(&cxx14::allocator_arg, &cxx14::memory::allocator_arg);
-  // 内部链接：每个 TU 各持一份（与 GCC 6.4 命名空间级 constexpr 对象语义一致）。
   EXPECT_NE(&cxx14::allocator_arg, memory_odr14::allocator_arg_addr_tu2());
 }
 
-// 契约 #46：#40/#17：traits 别名面与类型身份跨 TU 一致（rebind_traits 嵌套类成员
-// 等价、pocma/is_always_equal、allocator<void>::rebind、pointer_traits::rebind、
-// cxx14::memory:: 别名同一实体）。
-// CONTRACT: memory:46
-// CONTRACT: memory:40
 TEST(MemoryCxx14OdrLink, TraitsAndAliasSurfaceParityAcrossTUs)
 {
   EXPECT_TRUE(memory_odr14::rebind_value_type_tu2());
@@ -195,10 +151,6 @@ TEST(MemoryCxx14OdrLink, TraitsAndAliasSurfaceParityAcrossTUs)
   EXPECT_EQ(sizeof(cxx14::allocator<int>), memory_odr14::sizeof_allocator_tu2());
 }
 
-// 契约 #46 / #6 / #21：两 TU 各自实际调用同一模板实例（construct 0/1 元、destroy、
-// uninitialized_copy、align、allocate 默认 hint 实参），运行结果一致且无重复强符号。
-// CONTRACT: memory:46
-// CONTRACT: memory:21
 TEST(MemoryCxx14OdrLink, ConstructDestroyAndUninitializedWorkAcrossTUs)
 {
   EXPECT_EQ(7, memory_odr14::construct_destroy_runtime_tu2());
@@ -221,9 +173,6 @@ TEST(MemoryCxx14OdrLink, ConstructDestroyAndUninitializedWorkAcrossTUs)
   cxx14::destroy(dst, end);
 }
 
-// 契约 #46：对齐与默认实参跨 TU 语义一致——`align` 运行时两 TU 均给出 16 对齐；
-// `allocator::allocate(n)`（默认 hint 实参）与显式 `allocate(n, 0)` 均可用且互异。
-// CONTRACT: memory:46
 TEST(MemoryCxx14OdrLink, AlignAndDefaultHintArgumentsAcrossTUs)
 {
   EXPECT_TRUE(memory_odr14::align_runtime_tu2());

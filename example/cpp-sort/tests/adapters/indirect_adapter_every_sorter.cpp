@@ -1,7 +1,3 @@
-/*
- * Copyright (c) 2016-2023 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #include <algorithm>
 #include <forward_list>
 #include <iterator>
@@ -59,7 +55,7 @@ TEMPLATE_TEST_CASE( "every bidirectional sorter with indirect_adapter", "[indire
                     cppsort::insertion_sorter,
                     cppsort::mel_sorter,
                     cppsort::merge_sorter,
-                    cppsort::pdq_sorter, // Check extended support
+                    cppsort::pdq_sorter,
                     cppsort::quick_merge_sorter,
                     cppsort::quick_sorter,
                     cppsort::selection_sorter,
@@ -80,7 +76,7 @@ TEMPLATE_TEST_CASE( "every forward sorter with with indirect_adapter", "[indirec
                     cppsort::cartesian_tree_sorter,
                     cppsort::mel_sorter,
                     cppsort::merge_sorter,
-                    cppsort::pdq_sorter, // Check extended support
+                    cppsort::pdq_sorter,
                     cppsort::quick_merge_sorter,
                     cppsort::quick_sorter,
                     cppsort::selection_sorter,

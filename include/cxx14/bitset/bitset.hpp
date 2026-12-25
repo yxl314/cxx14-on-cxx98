@@ -1,24 +1,3 @@
-// Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
-// 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
-// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
-//
-// cxx14/bitset/bitset.hpp —— <bitset> 的 C++98 改造版（GCC 6.4 libstdc++ 移植）。
-//
-// 保留 _Base_bitset/_WordT/_Sanitize/reference 代理/位运算/移位/比较/
-// to_ulong/to_ullong/to_string 的结构、命名与语句顺序。
-// C++98 词汇替换：namespace std→cxx14；C++14 constexpr 以 CXX14_DETAIL_CONSTEXPR 保留（1.1.6 常量表达式轮）；花括号初始化/`= default` 去除；
-//   异常规范：GCC 6.4 的**无条件 noexcept** 以 C++98 兼容的 `CXX14_DETAIL_NOEXCEPT` 保留（1.1.5 异常规范审计）；
-//   unsigned long long → detail::uint64_t；__throw_* → detail::bitset::__throw_*；
-//   流运算符使用宿主 C++98 iostream（不重写 iostream）；
-//   hash<bitset> 用本库 container::_Hash_impl（FNV-1a）。
-// B 类边界（必须按此使用才可移植）：
-//   1) to_ullong/to_ulong 值超出目标类型时抛 std::overflow_error，调用点需保证位宽；
-//   2) 无 initializer_list 构造（C 类）；C++14 仅提供 GCC 6.4 的 constexpr 子集
-//      （默认/值构造、operator[] const、size、_Unchecked_test），C++11 档 constexpr
-//      不可承诺（B 类边界，1.1.6 登记）；
-//   3) 未移植 <iostream>：operator<< / to_string 依赖调用点自行提供的流类型。
 #ifndef CXX14_BITSET_BITSET_HPP
 #define CXX14_BITSET_BITSET_HPP 1
 
@@ -39,27 +18,18 @@
 #include <cxx14/detail/platform/platform.hpp>
 #include <cxx14/container/container.hpp>
 #include <cxx14/error/error.hpp>
-/* R18：MSVC /W4 的「模板实例化点 / 异常规范」专有告警面（C4702 不可达
- * 代码、C4244 同型转换、C4121 联合体成员对齐、C4290 忽略异常规范）。
- * 这些站点在 GCC/Clang 下无对应告警，且是 MSVC 的模板实例化产物而非库代码
- * 缺陷；按「库头不产生 MSVC 告警」边界，在本头作用域内定点关闭后恢复
- * （宏在非 MSVC 展开为空，公共头不含平台分支）。 */
 CXX14_DIAGNOSTIC_PUSH_MSVC()
 CXX14_DIAGNOSTIC_IGNORE_MSVC(4702)
 CXX14_DIAGNOSTIC_IGNORE_MSVC(4244)
 CXX14_DIAGNOSTIC_IGNORE_MSVC(4121)
 CXX14_DIAGNOSTIC_IGNORE_MSVC(4290)
 
-/* BITS_PER_WORD/WORDS/BITS_PER_ULL：GCC 用内建宏，C++98 改用 <climits> 的 CHAR_BIT
- * 与 sizeof 常量表达式（均可用作数组界/模板实参）。 */
 #define CXX14_BITSET_BITS_PER_WORD  (CHAR_BIT * sizeof(unsigned long))
 #define CXX14_BITSET_WORDS(__n) \
   ((__n) / CXX14_BITSET_BITS_PER_WORD + \
    ((__n) % CXX14_BITSET_BITS_PER_WORD == 0 ? 0 : 1))
 #define CXX14_BITSET_BITS_PER_ULL (CHAR_BIT * sizeof(cxx14::detail::uint64_t))
 
-/* 旧 GCC（4.4/4.5）不支持 diagnostic push/pop，故对包含本头的 TU 关闭 -Wtype-limits
- * （仅 GCC<4.6；gcc5+/clang/MSVC 不受影响）。 */
 #if CXX14_COMPILER_GNU_BEFORE_4006
 # pragma GCC diagnostic ignored "-Wtype-limits"
 #endif
@@ -74,7 +44,6 @@ namespace detail
 namespace bitset
 {
 
-// __throw_* 助手：唯一实现在 detail/error/throw_helpers.hpp，这里只做 using 转发。
 using ::cxx14::detail::error::__throw_out_of_range;
 using ::cxx14::detail::error::__throw_invalid_argument;
 using ::cxx14::detail::error::__throw_overflow_error;
@@ -82,8 +51,6 @@ using ::cxx14::detail::error::__throw_logic_error;
 using ::cxx14::detail::error::__throw_length_error;
 using ::cxx14::detail::error::__throw_out_of_range_fmt;
 
-// bitset<_Nb> 的越界检查：_Nb==0 时 `__position >= _Nb` 恒真（C++98 -Wtype-limits 告警），
-// 用 tag 分派保持同一行为且 0 告警。
 template<size_t _Nb>
 struct __check_position
 {
@@ -107,8 +74,6 @@ struct __check_position<0>
   }
 };
 
-/* 移位越界判定同 __check_position：_Nb==0 时 `__position < _Nb` 恒假，
-   tag 分派保持语义（_Nb==0 走 reset 分支）且 0 告警。 */
 template<size_t _Nb>
 struct __shift_position
 {
@@ -122,13 +87,9 @@ struct __shift_position<0>
   static bool _S_in_range(size_t) CXX14_DETAIL_NOEXCEPT { return false; }
 };
 
-} // namespace bitset
-} // namespace detail
+}
+}
 
-  /**
-   *  Base class, general case.  It is a class invariant that _Nw will be
-   *  nonnegative.  See documentation for bitset.
-   */
   template<size_t _Nw>
     struct _Base_bitset
     {
@@ -143,9 +104,6 @@ struct __shift_position<0>
       : _M_w()
       {
 	_M_w[0] = _WordT(__val);
-	/* 32 位 unsigned long 平台（Windows LLP64 / Linux -m32）上必须把 __val 的高半字
-	 * 写入 _M_w[1]，否则 bitset<N>=33 的 64 位值会静默丢弃高 32 位；移位量经函数
-	 * 形参传递，避免 LP64 上把 `>> 64` 折叠成常量移位（-Wshift-count-overflow/UB）。 */
 	_S_init_hi_word(_M_w, __val, CXX14_BITSET_BITS_PER_WORD,
 			sizeof(detail::uint64_t) > sizeof(unsigned long));
       }
@@ -291,7 +249,6 @@ struct __shift_position<0>
       _M_do_find_next(size_t, size_t) const CXX14_DETAIL_NOEXCEPT;
     };
 
-  // Definitions of non-inline functions from _Base_bitset.
   template<size_t _Nw>
     void
     _Base_bitset<_Nw>::_M_do_left_shift(size_t __shift) CXX14_DETAIL_NOEXCEPT
@@ -368,10 +325,6 @@ struct __shift_position<0>
 
       if (__dw)
 	{
-	  // 该分支仅在 sizeof(unsigned long) < sizeof(detail::uint64_t) 时可达，
-	  // 此时 CXX14_BITSET_BITS_PER_WORD 恒为 32；GCC 原头由系统头机制
-	  // 屏蔽同类常量位移告警，本移植头是用户头，故直接写 32（避免 LP64 上
-	  // 常量 64 触发 -Wshift-count-overflow；死分支不执行，行为不变）。
 	  return _M_w[0] + (static_cast<detail::uint64_t>(_M_w[1]) << 32);
 	}
       return _M_w[0];
@@ -397,25 +350,20 @@ struct __shift_position<0>
     _Base_bitset<_Nw>::
     _M_do_find_next(size_t __prev, size_t __not_found) const CXX14_DETAIL_NOEXCEPT
     {
-      // make bound inclusive
       ++__prev;
 
-      // check out of bounds
       if (__prev >= _Nw * CXX14_BITSET_BITS_PER_WORD)
 	return __not_found;
 
-      // search first word
       size_t __i = _S_whichword(__prev);
       _WordT __thisword = _M_w[__i];
 
-      // mask off bits below bound
       __thisword &= (~static_cast<_WordT>(0)) << _S_whichbit(__prev);
 
       if (__thisword != static_cast<_WordT>(0))
 	return (__i * CXX14_BITSET_BITS_PER_WORD
 		+ CXX14_BUILTIN_CTZL(__thisword));
 
-      // check subsequent words
       __i++;
       for (; __i < _Nw; __i++)
 	{
@@ -425,11 +373,8 @@ struct __shift_position<0>
 		    + CXX14_BUILTIN_CTZL(__thisword));
 	}
       return __not_found;
-    } // end _M_do_find_next
+    }
 
-  /**
-   *  Base class, specialization for a single word.  See documentation for bitset.
-   */
   template<>
     struct _Base_bitset<1>
     {
@@ -441,7 +386,7 @@ struct __shift_position<0>
       { }
 
       CXX14_DETAIL_CONSTEXPR _Base_bitset(detail::uint64_t __val) CXX14_DETAIL_NOEXCEPT
-      : _M_w(static_cast<_WordT>(__val))   /* 截断到字宽：_WordT 即本特化字型 */
+      : _M_w(static_cast<_WordT>(__val))
       { }
 
       static CXX14_DETAIL_CONSTEXPR size_t
@@ -563,10 +508,6 @@ struct __shift_position<0>
       }
     };
 
-  /**
-   *  Base class, specialization for no storage (zero-length %bitset).
-   *  See documentation for bitset.
-   */
   template<>
     struct _Base_bitset<0>
     {
@@ -594,13 +535,6 @@ struct __shift_position<0>
       _S_maskbit(size_t __pos) CXX14_DETAIL_NOEXCEPT
       { return (static_cast<_WordT>(1)) << _S_whichbit(__pos); }
 
-      // This would normally give access to the data.  The bounds-checking
-      // in the bitset class will prevent the user from getting this far,
-      // but (1) it must still return an lvalue to compile, and (2) the
-      // user might call _Unchecked_set directly, in which case this /needs/
-      // to fail.  Let's not penalize zero-length users unless they actually
-      // make an unchecked call; all the memory ugliness is therefore
-      // localized to this single should-never-get-this-far function.
       _WordT&
       _M_getword(size_t) 
       {
@@ -673,8 +607,6 @@ struct __shift_position<0>
       _M_do_to_ullong() const CXX14_DETAIL_NOEXCEPT
       { return 0; }
 
-      // Normally "not found" is the size, but that could also be
-      // misinterpreted as an index in this corner case.  Oh well.
       size_t
       _M_do_find_first(size_t) const CXX14_DETAIL_NOEXCEPT
       { return 0; }
@@ -684,7 +616,6 @@ struct __shift_position<0>
       { return 0; }
     };
 
-  // Helper class to zero out the unused high-order bits in the highest word.
   template<size_t _Extrabits>
     struct _Sanitize
     {
@@ -720,14 +651,6 @@ struct __shift_position<0>
       { return __val & ~((~static_cast<detail::uint64_t>(0)) << _Nb); }
     };
 
-  /**
-   *  @brief bitset：固定长度位序列（不满足 container 正式要求，无迭代器）。
-   *
-   *  @tparam _Nb 位数（非负，可为 0）。
-   *  存储按机器字分块；最高字中未使用的位恒为零（类不变量）。
-   *  bit 0 在最低有效位（最右），位序号从右向左计；字符串转换保持该顺序。
-   *  实际实现主要在基类 _Base_bitset（按整字工作，单字特化），本类只做封装。
-   */
   template<size_t _Nb>
     class bitset
     : private _Base_bitset<CXX14_BITSET_WORDS(_Nb)>
@@ -750,7 +673,6 @@ struct __shift_position<0>
 
       void _M_check(size_t __position, const char *__s) const
       {
-	// C++98 词汇替换：tag 分派避免 bitset<0> 下 `__position >= _Nb` 恒真告警。
 	detail::bitset::__check_position<_Nb>::_S_check(__position, __s);
       }
 
@@ -764,10 +686,6 @@ struct __shift_position<0>
       template<typename> friend struct hash;
 
     public:
-      /**
-       *  单个 bit 的 reference 代理：位操作走字宽位运算。
-       *  大多数用户无需直接使用；与 bool 的转换自动完成。
-       */
       class reference
       {
 	friend class bitset;
@@ -775,17 +693,8 @@ struct __shift_position<0>
 	_WordT*	_M_wp;
 	size_t 	_M_bpos;
 	
-	// left undefined
 	reference();
 
-	/* 1.1.3 P0 修复（访问控制）：C++14 [bitset.reference] 只规定公开成员
-	 * （析构 / operator= / operator~ / operator bool / flip）；reference 由
-	 * bitset::operator[] 产生，其 (bitset&, size_t) 构造**不是**公开接口：
-	 * host libstdc++ 15 与 libc++ 均声明为非公开（private），GCC 6.4 的 public
-	 * 构造是历史实现扩展。1.1.2 及更早沿用 GCC 6.4 公开构造，使
-	 * is_constructible<reference, bitset&, size_t> 与 C++14 std 不一致
-	 * （std=0 / cxx14=1）→ 收紧为 private（bitset 已是 friend，operator[]
-	 * 仍可构造；reference 可拷贝构造仍为公开）。 */
 	reference(bitset& __b, size_t __pos) CXX14_DETAIL_NOEXCEPT
 	{
 	  _M_wp = &__b._M_getword(__pos);
@@ -832,22 +741,12 @@ struct __shift_position<0>
       };
       friend class reference;
 
-      // 23.3.5.1 constructors:
       CXX14_DETAIL_CONSTEXPR bitset() CXX14_DETAIL_NOEXCEPT
       { }
 
       CXX14_DETAIL_CONSTEXPR bitset(detail::uint64_t __val) CXX14_DETAIL_NOEXCEPT
       : _Base(_Sanitize_val<_Nb>::_S_do_sanitize_val(__val)) { }
 
-      /**
-       *  Use a subset of a string.
-       *  @param  __s  A string of @a 0 and @a 1 characters.
-       *  @param  __position  Index of the first character in @a __s to use;
-       *                    defaults to zero.
-       *  @throw  ::std::out_of_range  If @a pos is bigger the size of @a __s.
-       *  @throw  ::std::invalid_argument  If a character appears in the string
-       *                                 which is neither @a 0 nor @a 1.
-       */
       template<class _CharT, class _Traits, class _Alloc>
 	explicit
 	bitset(const ::std::basic_string<_CharT, _Traits, _Alloc>& __s,
@@ -860,16 +759,6 @@ struct __shift_position<0>
 			      _CharT('0'), _CharT('1'));
 	}
 
-      /**
-       *  Use a subset of a string.
-       *  @param  __s  A string of @a 0 and @a 1 characters.
-       *  @param  __position  Index of the first character in @a __s to use.
-       *  @param  __n    The number of characters to copy.
-       *  @throw ::std::out_of_range If @a __position is bigger the size
-       *  of @a __s.
-       *  @throw  ::std::invalid_argument  If a character appears in the string
-       *                                 which is neither @a 0 nor @a 1.
-       */
       template<class _CharT, class _Traits, class _Alloc>
 	bitset(const ::std::basic_string<_CharT, _Traits, _Alloc>& __s,
 	       size_t __position, size_t __n)
@@ -879,8 +768,6 @@ struct __shift_position<0>
 	  _M_copy_from_string(__s, __position, __n, _CharT('0'), _CharT('1'));
 	}
 
-      // LWG 缺陷
-      // 396. what are characters zero and one.
       template<class _CharT, class _Traits, class _Alloc>
 	bitset(const ::std::basic_string<_CharT, _Traits, _Alloc>& __s,
 	       size_t __position, size_t __n,
@@ -891,15 +778,6 @@ struct __shift_position<0>
 	  _M_copy_from_string(__s, __position, __n, __zero, __one);
 	}
 
-      /**
-       *  Construct from a character %array.
-       *  @param  __str  An %array of characters @a zero and @a one.
-       *  @param  __n    The number of characters to use.
-       *  @param  __zero The character corresponding to the value 0.
-       *  @param  __one  The character corresponding to the value 1.
-       *  @throw  ::std::invalid_argument If a character appears in the string
-       *                                which is neither @a __zero nor @a __one.
-       */
       template<typename _CharT>
         explicit
         bitset(const _CharT* __str,
@@ -918,8 +796,6 @@ struct __shift_position<0>
 							     __one);
 	}
 
-      // 23.3.5.2 bitset operations:
-      //@{
       bitset<_Nb>&
       operator&=(const bitset<_Nb>& __rhs) CXX14_DETAIL_NOEXCEPT
       {
@@ -940,14 +816,10 @@ struct __shift_position<0>
 	this->_M_do_xor(__rhs);
 	return *this;
       }
-      //@}
       
-      //@{
       bitset<_Nb>&
       operator<<=(size_t __position) CXX14_DETAIL_NOEXCEPT
       {
-	/* _Nb == 0 时 `__position < _Nb` 恒假（GCC 4.4 -Wtype-limits 告警）；
-	   显式短路保持语义（_Nb==0 走 reset）且 0 告警。 */
 	if (CXX14_BUILTIN_EXPECT(
 		detail::bitset::__shift_position<_Nb>::_S_in_range(__position), 1))
 	  {
@@ -972,12 +844,7 @@ struct __shift_position<0>
 	  this->_M_do_reset();
 	return *this;
       }
-      //@}
       
-      //@{
-      /**
-       *  SGI 扩展：单 bit 的 set/reset/flip/test，不做 range 检查。
-       */
       bitset<_Nb>&
       _Unchecked_set(size_t __pos) CXX14_DETAIL_NOEXCEPT
       {
@@ -1013,9 +880,7 @@ struct __shift_position<0>
       _Unchecked_test(size_t __pos) const CXX14_DETAIL_NOEXCEPT
       { return ((this->_M_getword(__pos) & _Base::_S_maskbit(__pos))
 		!= static_cast<_WordT>(0)); }
-      //@}
       
-      // Set, reset, and flip.
       bitset<_Nb>&
       set() CXX14_DETAIL_NOEXCEPT
       {
@@ -1024,12 +889,6 @@ struct __shift_position<0>
 	return *this;
       }
 
-      /**
-       *  @brief Sets a given bit to a particular value.
-       *  @param  __position  The index of the bit.
-       *  @param  __val  Either true or false, defaults to true.
-       *  @throw  ::std::out_of_range  If @a pos is bigger the size of the %set.
-       */
       bitset<_Nb>&
       set(size_t __position, bool __val = true)
       {
@@ -1044,13 +903,6 @@ struct __shift_position<0>
 	return *this;
       }
 
-      /**
-       *  @brief Sets a given bit to false.
-       *  @param  __position  The index of the bit.
-       *  @throw  ::std::out_of_range  If @a pos is bigger the size of the %set.
-       *
-       *  Same as writing @c set(pos,false).
-       */
       bitset<_Nb>&
       reset(size_t __position)
       {
@@ -1066,11 +918,6 @@ struct __shift_position<0>
 	return *this;
       }
 
-      /**
-       *  @brief Toggles a given bit to its opposite value.
-       *  @param  __position  The index of the bit.
-       *  @throw  ::std::out_of_range  If @a pos is bigger the size of the %set.
-       */
       bitset<_Nb>&
       flip(size_t __position)
       {
@@ -1078,26 +925,10 @@ struct __shift_position<0>
 	return _Unchecked_flip(__position);
       }
       
-      /// See the no-argument flip().
       bitset<_Nb>
       operator~() const CXX14_DETAIL_NOEXCEPT
       { return bitset<_Nb>(*this).flip(); }
 
-      //@{
-      /**
-       *  @brief  Array-indexing support.
-       *  @param  __position  Index into the %bitset.
-       *  @return A bool for a <em>const %bitset</em>.  For non-const
-       *           bitsets, an instance of the reference proxy class.
-       *  @note  These operators do no range checking and throw no exceptions,
-       *         as required by DR 11 to the standard.
-       *
-       *  LWG 缺陷 Note that this implementation already
-       *  resolves DR 11 (items 1 and 2), but does not do the range-checking
-       *  required by that DR's resolution.  -pme
-       *  The DR has since been changed:  range-checking is a precondition
-       *  (users' responsibility), and these functions must not throw.  -pme
-       */
       reference
       operator[](size_t __position)
       { return reference(*this, __position); }
@@ -1105,14 +936,7 @@ struct __shift_position<0>
       CXX14_DETAIL_CONSTEXPR bool
       operator[](size_t __position) const
       { return _Unchecked_test(__position); }
-      //@}
       
-      /**
-       *  @brief Returns a numerical interpretation of the %bitset.
-       *  @return  The integral equivalent of the bits.
-       *  @throw  ::std::overflow_error  If there are too many bits to be
-       *                               represented in an @c unsigned @c long.
-       */
       unsigned long
       to_ulong() const
       { return this->_M_do_to_ulong(); }
@@ -1121,14 +945,6 @@ struct __shift_position<0>
       to_ullong() const
       { return this->_M_do_to_ullong(); }
 
-      /**
-       *  @brief Returns a character interpretation of the %bitset.
-       *  @return  The string equivalent of the bits.
-       *
-       *  Note the ordering of the bits:  decreasing character positions
-       *  correspond to increasing bit positions (see the main class notes for
-       *  an example).
-       */
       template<class _CharT, class _Traits, class _Alloc>
 	::std::basic_string<_CharT, _Traits, _Alloc>
 	to_string() const
@@ -1138,8 +954,6 @@ struct __shift_position<0>
 	  return __result;
 	}
 
-      // LWG 缺陷
-      // 396. what are characters zero and one.
       template<class _CharT, class _Traits, class _Alloc>
 	::std::basic_string<_CharT, _Traits, _Alloc>
 	to_string(_CharT __zero, _CharT __one = _CharT('1')) const
@@ -1149,15 +963,11 @@ struct __shift_position<0>
 	  return __result;
 	}
 
-      // LWG 缺陷
-      // 434. bitset::to_string() hard to use.
       template<class _CharT, class _Traits>
 	::std::basic_string<_CharT, _Traits, ::std::allocator<_CharT> >
 	to_string() const
 	{ return to_string<_CharT, _Traits, ::std::allocator<_CharT> >(); }
 
-      // LWG 缺陷
-      // 853. to_string needs updating with zero and one.
       template<class _CharT, class _Traits>
 	::std::basic_string<_CharT, _Traits, ::std::allocator<_CharT> >
 	to_string(_CharT __zero, _CharT __one = _CharT('1')) const
@@ -1196,7 +1006,6 @@ struct __shift_position<0>
 	                 ::std::allocator<char> >(__zero, __one);
       }
 
-      // Helper functions for string operations.
       template<class _CharT, class _Traits>
         void
         _M_copy_from_ptr(const _CharT*, size_t, size_t, size_t,
@@ -1215,7 +1024,6 @@ struct __shift_position<0>
         _M_copy_to_string(::std::basic_string<_CharT, _Traits, _Alloc>&,
 			  _CharT, _CharT) const;
 
-      // NB: Backward compat.
       template<class _CharT, class _Traits, class _Alloc>
 	void
 	_M_copy_from_string(const ::std::basic_string<_CharT,
@@ -1235,7 +1043,6 @@ struct __shift_position<0>
       size() const CXX14_DETAIL_NOEXCEPT
       { return _Nb; }
 
-      //@{
       bool
       operator==(const bitset<_Nb>& __rhs) const CXX14_DETAIL_NOEXCEPT
       { return this->_M_is_equal(__rhs); }
@@ -1243,14 +1050,7 @@ struct __shift_position<0>
       bool
       operator!=(const bitset<_Nb>& __rhs) const CXX14_DETAIL_NOEXCEPT
       { return !this->_M_is_equal(__rhs); }
-      //@}
       
-      /**
-       *  @brief Tests the value of a bit.
-       *  @param  __position  The index of a bit.
-       *  @return  The value at @a pos.
-       *  @throw  ::std::out_of_range  If @a pos is bigger the size of the %set.
-       */
       bool
       test(size_t __position) const
       {
@@ -1258,8 +1058,6 @@ struct __shift_position<0>
 	return _Unchecked_test(__position);
       }
 
-      // LWG 缺陷
-      // DR 693. std::bitset::all() missing.
       bool
       all() const CXX14_DETAIL_NOEXCEPT
       { return this->template _M_are_all<_Nb>(); }
@@ -1272,7 +1070,6 @@ struct __shift_position<0>
       none() const CXX14_DETAIL_NOEXCEPT
       { return !this->_M_is_any(); }
 
-      //@{
       bitset<_Nb>
       operator<<(size_t __position) const CXX14_DETAIL_NOEXCEPT
       { return bitset<_Nb>(*this) <<= __position; }
@@ -1280,31 +1077,16 @@ struct __shift_position<0>
       bitset<_Nb>
       operator>>(size_t __position) const CXX14_DETAIL_NOEXCEPT
       { return bitset<_Nb>(*this) >>= __position; }
-      //@}
       
-      /**
-       *  @brief  Finds the index of the first "on" bit.
-       *  @return  The index of the first bit set, or size() if not found.
-       *  @ingroup SGIextensions
-       *  @sa  _Find_next
-       */
       size_t
       _Find_first() const CXX14_DETAIL_NOEXCEPT
       { return this->_M_do_find_first(_Nb); }
 
-      /**
-       *  @brief  Finds the index of the next "on" bit after prev.
-       *  @return  The index of the next bit set, or size() if not found.
-       *  @param  __prev  Where to start searching.
-       *  @ingroup SGIextensions
-       *  @sa  _Find_first
-       */
       size_t
       _Find_next(size_t __prev) const CXX14_DETAIL_NOEXCEPT
       { return this->_M_do_find_next(__prev, _Nb); }
     };
 
-  // Definitions of non-inline member functions.
   template<size_t _Nb>
     template<class _CharT, class _Traits>
       void
@@ -1339,8 +1121,6 @@ struct __shift_position<0>
 	    _Traits::assign(__s[_Nb - __i], __one);
       }
 
-  // 23.3.5.3 bitset operations:
-  //@{
   template<size_t _Nb>
     inline bitset<_Nb>
     operator&(const bitset<_Nb>& __x, const bitset<_Nb>& __y) CXX14_DETAIL_NOEXCEPT
@@ -1367,43 +1147,22 @@ struct __shift_position<0>
       __result ^= __y;
       return __result;
     }
-  //@}
 
-  //@{
-  /**
-   *  @brief Global I/O operators for bitsets.
-   *
-   *  Direct I/O between streams and bitsets is supported.  Output is
-   *  straightforward.  Input will skip whitespace, only accept @a 0 and @a 1
-   *  characters, and will only extract as many digits as the %bitset will
-   *  hold.
-  */
   template<class _CharT, class _Traits, size_t _Nb>
     ::std::basic_istream<_CharT, _Traits>&
     operator>>(::std::basic_istream<_CharT, _Traits>& __is,
 	       bitset<_Nb>& __x)
     {
-      // 用公共流接口实现（GCC 原文用 libstdc++ 内部设施）：提取至多 _Nb 个 0/1 字符；
-      // 遇非 0/1 字符只终止提取（留下字符、不置 failbit），仅当一个字符都没提取到时置 failbit。
       typedef ::std::basic_string<_CharT, _Traits> __string_type;
       typedef typename __string_type::size_type __size_type;
       typedef typename _Traits::int_type __int_type;
       __string_type __tmp;
       typename ::std::ios_base::iostate __state = ::std::ios_base::goodbit;
-      /* A-7 / R20：sentry 构造必须在 try 内。标准 [istream.formatted.reqmts]
-       * 要求「输入期间抛出异常就把 badbit 置位」；libc++ 的
-       * basic_istream::sentry 构造会为跳过空白调用 rdbuf()->sgetc()，底层流
-       * 抛异常时异常从 sentry 构造逸出。sentry 放在 try 外时该异常无人捕获
-       * （libstdc++ 的 sentry 不读字符，故只在 libc++ 上暴露）。移入 try 后
-       * 两端行为一致：异常一律转成 badbit。 */
       try
 	{
 	  const typename ::std::basic_istream<_CharT, _Traits>::sentry __sentry(__is);
 	  if (__sentry)
 	    {
-	      /* `__i < _Nb` 在 _Nb == 0 时恒假（GCC 4.4 -Wtype-limits）。
-		 `__i != _Nb` 语义等价（__i 从 0 递增到 _Nb，无回绕风险：
-		 __i 只在 != _Nb 前递增，_Nb 为编译期常量）。 */
 	      for (__size_type __i = 0; __i != _Nb; ++__i)
 		{
 		  __int_type __c1 = __is.rdbuf()->sgetc();
@@ -1425,8 +1184,6 @@ struct __shift_position<0>
 		    }
 		  else
 		    {
-		      // 非 0/1 字符只终止提取（不消费、不置 failbit）；failbit 由
-		      // 末尾 __tmp.empty() && _Nb 统一设置（GCC 6.4 语义）。
 		      break;
 		    }
 		}
@@ -1453,15 +1210,11 @@ struct __shift_position<0>
     {
       ::std::basic_string<_CharT, _Traits> __tmp;
 
-      // LWG 缺陷
-      // 396. what are characters zero and one.
       const ::std::ctype<_CharT>& __ct = ::std::use_facet< ::std::ctype<_CharT> >(__os.getloc());
       __x._M_copy_to_string(__tmp, __ct.widen('0'), __ct.widen('1'));
       return __os << __tmp;
     }
-  //@}
 
-// hash<bitset> 特化（DR 1182）：__hash_base / _Hash_impl 用本库 container 设施（FNV-1a）。
 template<size_t _Nb>
   struct hash< bitset<_Nb> >
   : public ::cxx14::container::__hash_base< ::std::size_t, bitset<_Nb> >
@@ -1483,12 +1236,11 @@ template<>
     { return 0; }
   };
 
-} // namespace cxx14
+}
 
-// 内部宏在头末尾清理，避免泄漏到包含本头的用户 TU 的预处理命名空间。
 #undef CXX14_BITSET_WORDS
 #undef CXX14_BITSET_BITS_PER_WORD
 #undef CXX14_BITSET_BITS_PER_ULL
 
 CXX14_DIAGNOSTIC_POP_MSVC()
-#endif // CXX14_BITSET_BITSET_HPP
+#endif

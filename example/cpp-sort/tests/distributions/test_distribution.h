@@ -1,13 +1,6 @@
-/*
- * Copyright (c) 2024 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #ifndef CPPSORT_TESTSUITE_TEST_DISTRIBUTION_H_
 #define CPPSORT_TESTSUITE_TEST_DISTRIBUTION_H_
 
-////////////////////////////////////////////////////////////
-// Headers
-////////////////////////////////////////////////////////////
 #include <algorithm>
 #include <forward_list>
 #include <iterator>
@@ -65,10 +58,9 @@ namespace helpers
         sorter(collection);
         CHECK( cxx14::is_sorted(collection.begin(), collection.end()) );
 
-        // Check that the result is a permutation of the original collection
         cppsort::merge_sort(copy);
         CHECK( collection == copy );
     }
 }
 
-#endif // CPPSORT_TESTSUITE_TEST_DISTRIBUTION_H_
+#endif

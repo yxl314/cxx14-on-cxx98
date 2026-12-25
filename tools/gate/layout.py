@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """仓库布局定位与进程退出码常量。
 
 两种受支持布局（与全部 ctest 门禁一致）：
@@ -9,7 +8,6 @@ from __future__ import print_function
 
 import os
 
-# 退出码约定：0=通过；1=违规；2=用法/环境错误；77=显式 SKIP（CTest 约定）。
 EXIT_OK, EXIT_FAIL, EXIT_USAGE, EXIT_SKIP = 0, 1, 2, 77
 
 

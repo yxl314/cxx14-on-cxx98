@@ -1,13 +1,3 @@
-// Range v3 library
-//
-//  Copyright 2019 Christopher Di Bella
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
 #include <range/v3/algorithm/starts_with.hpp>
 
 #include "../simple_test.hpp"
@@ -24,7 +14,7 @@
 void test_defaults()
 {
    using namespace ranges;
-   { // checks starts_with works for input ranges
+   {
       constexpr auto full_latin_alphabet = "a b c d e f g h i j k l m n o p q r s t u v w x y z";
       auto const partial_latin_alphabet = "a b c d";
 
@@ -55,14 +45,14 @@ void test_defaults()
          CHECK(!starts_with(istream<char>(short_stream), istream<char>(long_stream)));
       }
    }
-   { // checks starts_with works for random-access ranges
+   {
 #ifdef RANGES_WORKAROUND_MSVC_779708
       auto const long_range = views::iota(0, 100) | to<std::vector>();
       auto const short_range = views::iota(0, 10) | to<std::vector>();
-#else // ^^^ workaround / no workaround vvv
+#else
       auto const long_range = views::iota(0, 100) | to<std::vector>;
       auto const short_range = views::iota(0, 10) | to<std::vector>;
-#endif // RANGES_WORKAROUND_MSVC_779708
+#endif
 
       CHECK(starts_with(begin(long_range), end(long_range), begin(short_range), end(short_range)));
       CHECK(starts_with(long_range, short_range));
@@ -70,7 +60,7 @@ void test_defaults()
       CHECK(!starts_with(begin(short_range), end(short_range), begin(long_range), end(long_range)));
       CHECK(!starts_with(short_range, long_range));
    }
-   { // checks starts_with works for random-access ranges with arbitrary sentinels
+   {
       auto const long_range = views::iota(0);
       auto const short_range = views::iota(0) | views::take_exactly(100);
 
@@ -80,7 +70,7 @@ void test_defaults()
       CHECK(!starts_with(begin(short_range), end(short_range), begin(long_range), end(long_range)));
       CHECK(!starts_with(short_range, long_range));
    }
-   { // checks starts_with identifies a subrange
+   {
       auto const range = views::iota(0) | views::slice(50, 100);
       auto const offset = views::iota(50, 100);
 
@@ -90,7 +80,7 @@ void test_defaults()
       CHECK(starts_with(begin(offset), end(offset), begin(range), end(range)));
       CHECK(starts_with(offset, range));
    }
-   { // checks starts_with identifies when two ranges don't have the same start sequence
+   {
       auto const first = views::iota(0, 1'000);
       auto const second = views::iota(10, 1'000);
 

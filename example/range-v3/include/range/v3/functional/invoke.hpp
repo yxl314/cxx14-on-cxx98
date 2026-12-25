@@ -1,16 +1,3 @@
-/// \file
-// Range v3 library
-//
-//  Copyright Eric Niebler 2013-present
-//  Copyright Casey Carter 2016
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-//
 #ifndef RANGES_V3_FUNCTIONAL_INVOKE_HPP
 #define RANGES_V3_FUNCTIONAL_INVOKE_HPP
 
@@ -41,10 +28,7 @@ RANGES_DIAGNOSTIC_IGNORE_DEPRECATED_DECLARATIONS
 
 namespace ranges
 {
-    /// \addtogroup group-functional
-    /// @{
 
-    /// \cond
     namespace detail
     {
         RANGES_DIAGNOSTIC_PUSH
@@ -53,21 +37,15 @@ namespace ranges
         template<typename U>
         U & can_reference_(U &&);
 
-        // clang-format off
-        /// \concept dereferenceable_part_
-        /// \brief The \c dereferenceable_part_ concept
         template<typename T>
         CPP_requires(dereferenceable_part_,
-            requires(T && t) //
+            requires(T && t)
             (
                 detail::can_reference_(*(T &&) t)
             ));
-        /// \concept dereferenceable_
-        /// \brief The \c dereferenceable_ concept
         template<typename T>
-        CPP_concept dereferenceable_ = //
+        CPP_concept dereferenceable_ =
             CPP_requires_ref(detail::dereferenceable_part_, T);
-        // clang-format on
 
         RANGES_DIAGNOSTIC_POP
 
@@ -75,8 +53,7 @@ namespace ranges
         RANGES_INLINE_VAR constexpr bool is_reference_wrapper_v =
             meta::is<T, reference_wrapper>::value ||
             meta::is<T, std::reference_wrapper>::value;
-    } // namespace detail
-    /// \endcond
+    }
 
     template<typename T>
     RANGES_INLINE_VAR constexpr bool is_reference_wrapper_v =
@@ -85,11 +62,9 @@ namespace ranges
     template<typename T>
     using is_reference_wrapper = meta::bool_<is_reference_wrapper_v<T>>;
 
-    /// \cond
     template<typename T>
     using is_reference_wrapper_t RANGES_DEPRECATED(
         "is_reference_wrapper_t is deprecated.") = meta::_t<is_reference_wrapper<T>>;
-    /// \endcond
 
     struct invoke_fn
     {
@@ -146,7 +121,6 @@ namespace ranges
     RANGES_INLINE_VARIABLE(invoke_fn, invoke)
 
 #ifdef RANGES_WORKAROUND_MSVC_701385
-    /// \cond
     namespace detail
     {
         template<typename Void, typename Fun, typename... Args>
@@ -160,8 +134,7 @@ namespace ranges
         {
             using type = decltype(invoke(std::declval<Fun>(), std::declval<Args>()...));
         };
-    } // namespace detail
-    /// \endcond
+    }
 
     template<typename Fun, typename... Args>
     using invoke_result = detail::_invoke_result_<void, Fun, Args...>;
@@ -169,7 +142,7 @@ namespace ranges
     template<typename Fun, typename... Args>
     using invoke_result_t = meta::_t<invoke_result<Fun, Args...>>;
 
-#else  // RANGES_WORKAROUND_MSVC_701385
+#else
     template<typename Fun, typename... Args>
     using invoke_result_t =
         decltype(invoke(std::declval<Fun>(), std::declval<Args>()...));
@@ -177,9 +150,8 @@ namespace ranges
     template<typename Fun, typename... Args>
     struct invoke_result : meta::defer<invoke_result_t, Fun, Args...>
     {};
-#endif // RANGES_WORKAROUND_MSVC_701385
+#endif
 
-    /// \cond
     namespace detail
     {
         template<bool IsInvocable>
@@ -200,8 +172,7 @@ namespace ranges
                 return noexcept(invoke(std::declval<Fn>(), std::declval<Args>()...));
             }
         };
-    } // namespace detail
-    /// \endcond
+    }
 
     template<typename Fn, typename... Args>
     RANGES_INLINE_VAR constexpr bool is_invocable_v =
@@ -212,7 +183,6 @@ namespace ranges
         detail::is_nothrow_invocable_impl_<is_invocable_v<Fn, Args...>>::template apply<
             Fn, Args...>();
 
-    /// \cond
     template<typename Sig>
     struct RANGES_DEPRECATED(
         "ranges::result_of is deprecated. "
@@ -225,7 +195,6 @@ namespace ranges
         "Please use ranges::invoke_result") result_of<Fun(Args...)>
       : meta::defer<invoke_result_t, Fun, Args...>
     {};
-    /// \endcond
 
     namespace cpp20
     {
@@ -234,13 +203,12 @@ namespace ranges
         using ranges::invoke_result_t;
         using ranges::is_invocable_v;
         using ranges::is_nothrow_invocable_v;
-    } // namespace cpp20
+    }
 
-    /// @}
-} // namespace ranges
+}
 
 RANGES_DIAGNOSTIC_POP
 
 #include <range/v3/detail/epilogue.hpp>
 
-#endif // RANGES_V3_FUNCTIONAL_INVOKE_HPP
+#endif

@@ -1,13 +1,6 @@
-/*
- * Copyright (c) 2015-2017 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #ifndef CPPSORT_DETAIL_BUBBLE_SORT_H_
 #define CPPSORT_DETAIL_BUBBLE_SORT_H_
 
-////////////////////////////////////////////////////////////
-// Headers
-////////////////////////////////////////////////////////////
 #include <iterator>
 #include "iterator_traits.h"
 #include "swap_if.h"
@@ -17,15 +10,6 @@ namespace cppsort
 {
 namespace detail
 {
-    //
-    // This sorting algorithm isn't exposed to users of the
-    // library, it's only intended to be used as a fallback
-    // by other stable algorithms to sort small collections
-    //
-    // These recursive algorithms tend to compute the size
-    // of the collection, so bubble_sort can use it to have
-    // a decreasing bound for forward iterators
-    //
 
     template<typename ForwardIterator, typename Compare, typename Projection>
     auto bubble_sort(ForwardIterator first, difference_type_t<ForwardIterator> size,
@@ -46,4 +30,4 @@ namespace detail
     }
 }}
 
-#endif // CPPSORT_DETAIL_BUBBLE_SORT_H_
+#endif

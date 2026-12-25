@@ -1,7 +1,3 @@
-/*
- * Copyright (c) 2015 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #ifndef CPPSORT_DETAIL_FRONT_INSERTER1_H_
 #define CPPSORT_DETAIL_FRONT_INSERTER1_H_
 
@@ -23,4 +19,4 @@ namespace detail
     };
 }}
 
-#endif // CPPSORT_DETAIL_FRONT_INSERTER1_H_
+#endif

@@ -1,14 +1,4 @@
 
-// Copyright Aleksey Gurtovoy 2000-2004
-//
-// Distributed under the Boost Software License, Version 1.0. 
-// (See accompanying file LICENSE_1_0.txt or copy at 
-// http://www.boost.org/LICENSE_1_0.txt)
-//
-
-// Preprocessed version of "boost/mpl/apply.hpp" header
-// -- DO NOT modify by hand!
-
 namespace boost { namespace mpl {
 
 template<
@@ -45,7 +35,7 @@ struct apply_chooser<0>
     };
 };
 
-} // namespace aux
+}
 
 template<
       typename F, typename T1
@@ -81,7 +71,7 @@ struct apply_chooser<1>
     };
 };
 
-} // namespace aux
+}
 
 template<
       typename F, typename T1, typename T2
@@ -117,7 +107,7 @@ struct apply_chooser<2>
     };
 };
 
-} // namespace aux
+}
 
 template<
       typename F, typename T1, typename T2, typename T3
@@ -153,7 +143,7 @@ struct apply_chooser<3>
     };
 };
 
-} // namespace aux
+}
 
 template<
       typename F, typename T1, typename T2, typename T3, typename T4
@@ -189,7 +179,7 @@ struct apply_chooser<4>
     };
 };
 
-} // namespace aux
+}
 
 template<
       typename F, typename T1, typename T2, typename T3, typename T4
@@ -226,7 +216,7 @@ struct apply_chooser<5>
     };
 };
 
-} // namespace aux
+}
 
 namespace aux {
 

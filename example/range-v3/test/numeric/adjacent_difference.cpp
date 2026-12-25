@@ -1,27 +1,3 @@
-// Range v3 library
-//
-//  Copyright Eric Niebler 2014-present
-//  Copyright Gonzalo Brito Gadeschi 2014
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-//
-// Implementation based on the code in libc++
-//   http://http://libcxx.llvm.org/
-
-//===----------------------------------------------------------------------===//
-//
-//                     The LLVM Compiler Infrastructure
-//
-// This file is dual licensed under the MIT and the University of Illinois Open
-// Source Licenses. See LICENSE.TXT for details.
-//
-//===----------------------------------------------------------------------===//
-
 #include <range/v3/core.hpp>
 #include <range/v3/numeric/adjacent_difference.hpp>
 #include "../simple_test.hpp"
@@ -36,7 +12,7 @@ template<class InIter, class OutIter, class InSent = InIter> void test()
 {
     using ranges::adjacent_difference;
     using ranges::make_subrange;
-    { // iterator
+    {
         int ia[] = {15, 10, 6, 3, 1};
         int ir[] = {15, -5, -4, -3, -2};
         const unsigned s = sizeof(ia) / sizeof(ia[0]);
@@ -50,7 +26,7 @@ template<class InIter, class OutIter, class InSent = InIter> void test()
         }
     }
 
-    { // range + output iterator
+    {
         int ia[] = {15, 10, 6, 3, 1};
         int ir[] = {15, -5, -4, -3, -2};
         const unsigned s = sizeof(ia) / sizeof(ia[0]);
@@ -65,7 +41,7 @@ template<class InIter, class OutIter, class InSent = InIter> void test()
         }
     }
 
-    { // range + output range
+    {
         int ia[] = {15, 10, 6, 3, 1};
         int ir[] = {15, -5, -4, -3, -2};
         const unsigned s = sizeof(ia) / sizeof(ia[0]);
@@ -132,7 +108,7 @@ int main()
 
     using ranges::adjacent_difference;
 
-    { // Test projections
+    {
         S ia[] = {{15}, {10}, {6}, {3}, {1}};
         int ir[] = {15, -5, -4, -3, -2};
         const unsigned s = sizeof(ir) / sizeof(ir[0]);
@@ -147,7 +123,7 @@ int main()
         }
     }
 
-    { // Test BinaryOp
+    {
         int ia[] = {15, 10, 6, 3, 1};
         int ir[] = {15, 25, 16, 9, 4};
         const unsigned s = sizeof(ir) / sizeof(ir[0]);
@@ -161,7 +137,7 @@ int main()
         }
     }
 
-    { // Test calling it with an array
+    {
         int ia[] = {15, 10, 6, 3, 1};
         int ir[] = {15, 25, 16, 9, 4};
         const unsigned s = sizeof(ir) / sizeof(ir[0]);

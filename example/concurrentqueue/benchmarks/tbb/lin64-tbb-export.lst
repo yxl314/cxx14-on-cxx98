@@ -1,26 +1,5 @@
-/*
-    Copyright 2005-2014 Intel Corporation.  All Rights Reserved.
-
-    This file is part of Threading Building Blocks. Threading Building Blocks is free software;
-    you can redistribute it and/or modify it under the terms of the GNU General Public License
-    version 2  as  published  by  the  Free Software Foundation.  Threading Building Blocks is
-    distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the
-    implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
-    See  the GNU General Public License for more details.   You should have received a copy of
-    the  GNU General Public License along with Threading Building Blocks; if not, write to the
-    Free Software Foundation, Inc.,  51 Franklin St,  Fifth Floor,  Boston,  MA 02110-1301 USA
-
-    As a special exception,  you may use this file  as part of a free software library without
-    restriction.  Specifically,  if other files instantiate templates  or use macros or inline
-    functions from this file, or you compile this file and link it with other files to produce
-    an executable,  this file does not by itself cause the resulting executable to be covered
-    by the GNU General Public License. This exception does not however invalidate any other
-    reasons why the executable file might be covered by the GNU General Public License.
-*/
-
 #include "tbb/tbb_config.h"
 
-/* cache_aligned_allocator.cpp */
 __TBB_SYMBOL( _ZN3tbb8internal12NFS_AllocateEmmPv )
 __TBB_SYMBOL( _ZN3tbb8internal15NFS_GetLineSizeEv )
 __TBB_SYMBOL( _ZN3tbb8internal8NFS_FreeEPv )
@@ -28,7 +7,6 @@ __TBB_SYMBOL( _ZN3tbb8internal23allocate_via_handler_v3Em )
 __TBB_SYMBOL( _ZN3tbb8internal25deallocate_via_handler_v3EPv )
 __TBB_SYMBOL( _ZN3tbb8internal17is_malloc_used_v3Ev )
 
-/* task.cpp v3 */
 __TBB_SYMBOL( _ZN3tbb4task13note_affinityEt )
 __TBB_SYMBOL( _ZN3tbb4task22internal_set_ref_countEi )
 __TBB_SYMBOL( _ZN3tbb4task28internal_decrement_ref_countEv )
@@ -54,7 +32,7 @@ __TBB_SYMBOL( _ZN3tbb19task_scheduler_init10initializeEi )
 __TBB_SYMBOL( _ZN3tbb19task_scheduler_init9terminateEv )
 #if __TBB_SCHEDULER_OBSERVER
 __TBB_SYMBOL( _ZN3tbb8internal26task_scheduler_observer_v37observeEb )
-#endif /* __TBB_SCHEDULER_OBSERVER */
+#endif
 __TBB_SYMBOL( _ZN3tbb10empty_task7executeEv )
 __TBB_SYMBOL( _ZN3tbb10empty_taskD0Ev )
 __TBB_SYMBOL( _ZN3tbb10empty_taskD1Ev )
@@ -63,21 +41,18 @@ __TBB_SYMBOL( _ZTSN3tbb10empty_taskE )
 __TBB_SYMBOL( _ZTVN3tbb10empty_taskE )
 
 #if __TBB_TASK_ARENA
-/* arena.cpp */
 __TBB_SYMBOL( _ZN3tbb10interface78internal15task_arena_base19internal_initializeEv )
 __TBB_SYMBOL( _ZN3tbb10interface78internal15task_arena_base18internal_terminateEv )
 __TBB_SYMBOL( _ZNK3tbb10interface78internal15task_arena_base16internal_enqueueERNS_4taskEl )
 __TBB_SYMBOL( _ZNK3tbb10interface78internal15task_arena_base16internal_executeERNS1_13delegate_baseE )
 __TBB_SYMBOL( _ZNK3tbb10interface78internal15task_arena_base13internal_waitEv )
 __TBB_SYMBOL( _ZN3tbb10interface78internal15task_arena_base21internal_current_slotEv )
-#endif /* __TBB_TASK_ARENA */
+#endif
 
 #if !TBB_NO_LEGACY
-/* task_v2.cpp */
 __TBB_SYMBOL( _ZN3tbb4task7destroyERS0_ )
-#endif /* !TBB_NO_LEGACY */
+#endif
 
-/* Exception handling in task scheduler */
 #if __TBB_TASK_GROUP_CONTEXT
 __TBB_SYMBOL( _ZNK3tbb8internal32allocate_root_with_context_proxy8allocateEm )
 __TBB_SYMBOL( _ZNK3tbb8internal32allocate_root_with_context_proxy4freeERNS_4taskE )
@@ -93,7 +68,7 @@ __TBB_SYMBOL( _ZN3tbb18task_group_contextD2Ev )
 #if __TBB_TASK_PRIORITY
 __TBB_SYMBOL( _ZN3tbb18task_group_context12set_priorityENS_10priority_tE )
 __TBB_SYMBOL( _ZNK3tbb18task_group_context8priorityEv )
-#endif /* __TBB_TASK_PRIORITY */
+#endif
 __TBB_SYMBOL( _ZNK3tbb18captured_exception4nameEv )
 __TBB_SYMBOL( _ZNK3tbb18captured_exception4whatEv )
 __TBB_SYMBOL( _ZN3tbb18captured_exception10throw_selfEv )
@@ -112,9 +87,8 @@ __TBB_SYMBOL( _ZN3tbb13tbb_exceptionD2Ev )
 __TBB_SYMBOL( _ZTIN3tbb13tbb_exceptionE )
 __TBB_SYMBOL( _ZTSN3tbb13tbb_exceptionE )
 __TBB_SYMBOL( _ZTVN3tbb13tbb_exceptionE )
-#endif /* __TBB_TASK_GROUP_CONTEXT */
+#endif
 
-/* Symbols for exceptions thrown from TBB */
 __TBB_SYMBOL( _ZN3tbb8internal33throw_bad_last_alloc_exception_v4Ev )
 __TBB_SYMBOL( _ZN3tbb8internal18throw_exception_v4ENS0_12exception_idE )
 __TBB_SYMBOL( _ZN3tbb14bad_last_allocD0Ev )
@@ -147,7 +121,6 @@ __TBB_SYMBOL( _ZNK3tbb10user_abort4whatEv )
 __TBB_SYMBOL( _ZTIN3tbb10user_abortE )
 __TBB_SYMBOL( _ZTSN3tbb10user_abortE )
 __TBB_SYMBOL( _ZTVN3tbb10user_abortE )
-/* tbb_misc.cpp */
 __TBB_SYMBOL( _ZN3tbb17assertion_failureEPKciS1_S1_ )
 __TBB_SYMBOL( _ZN3tbb21set_assertion_handlerEPFvPKciS1_S1_E )
 __TBB_SYMBOL( _ZN3tbb8internal36get_initial_auto_partitioner_divisorEv )
@@ -155,7 +128,6 @@ __TBB_SYMBOL( _ZN3tbb8internal13handle_perrorEiPKc )
 __TBB_SYMBOL( _ZN3tbb8internal15runtime_warningEPKcz )
 __TBB_SYMBOL( TBB_runtime_interface_version )
 
-/* tbb_main.cpp */
 __TBB_SYMBOL( _ZN3tbb8internal32itt_load_pointer_with_acquire_v3EPKv )
 __TBB_SYMBOL( _ZN3tbb8internal33itt_store_pointer_with_release_v3EPvS1_ )
 __TBB_SYMBOL( _ZN3tbb8internal18call_itt_notify_v5EiPv )
@@ -169,7 +141,6 @@ __TBB_SYMBOL( _ZN3tbb8internal19itt_relation_add_v7ENS0_15itt_domain_enumEPvyNS0
 __TBB_SYMBOL( _ZN3tbb8internal15itt_task_end_v7ENS0_15itt_domain_enumE )
 #endif
 
-/* pipeline.cpp */
 __TBB_SYMBOL( _ZTIN3tbb6filterE )
 __TBB_SYMBOL( _ZTSN3tbb6filterE )
 __TBB_SYMBOL( _ZTVN3tbb6filterE )
@@ -194,7 +165,6 @@ __TBB_SYMBOL( _ZN3tbb8pipelineD1Ev )
 __TBB_SYMBOL( _ZN3tbb8pipelineD2Ev )
 __TBB_SYMBOL( _ZN3tbb6filter16set_end_of_inputEv )
 
-/* queuing_rw_mutex.cpp */
 __TBB_SYMBOL( _ZN3tbb16queuing_rw_mutex18internal_constructEv )
 __TBB_SYMBOL( _ZN3tbb16queuing_rw_mutex11scoped_lock17upgrade_to_writerEv )
 __TBB_SYMBOL( _ZN3tbb16queuing_rw_mutex11scoped_lock19downgrade_to_readerEv )
@@ -202,7 +172,6 @@ __TBB_SYMBOL( _ZN3tbb16queuing_rw_mutex11scoped_lock7acquireERS0_b )
 __TBB_SYMBOL( _ZN3tbb16queuing_rw_mutex11scoped_lock7releaseEv )
 __TBB_SYMBOL( _ZN3tbb16queuing_rw_mutex11scoped_lock11try_acquireERS0_b )
 
-/* reader_writer_lock.cpp */
 __TBB_SYMBOL( _ZN3tbb10interface518reader_writer_lock11scoped_lock16internal_destroyEv )
 __TBB_SYMBOL( _ZN3tbb10interface518reader_writer_lock11scoped_lock18internal_constructERS1_ )
 __TBB_SYMBOL( _ZN3tbb10interface518reader_writer_lock13try_lock_readEv )
@@ -216,7 +185,6 @@ __TBB_SYMBOL( _ZN3tbb10interface518reader_writer_lock8try_lockEv )
 __TBB_SYMBOL( _ZN3tbb10interface518reader_writer_lock9lock_readEv )
 
 #if !TBB_NO_LEGACY
-/* spin_rw_mutex.cpp v2 */
 __TBB_SYMBOL( _ZN3tbb13spin_rw_mutex16internal_upgradeEPS0_ )
 __TBB_SYMBOL( _ZN3tbb13spin_rw_mutex22internal_itt_releasingEPS0_ )
 __TBB_SYMBOL( _ZN3tbb13spin_rw_mutex23internal_acquire_readerEPS0_ )
@@ -228,7 +196,6 @@ __TBB_SYMBOL( _ZN3tbb13spin_rw_mutex27internal_try_acquire_readerEPS0_ )
 __TBB_SYMBOL( _ZN3tbb13spin_rw_mutex27internal_try_acquire_writerEPS0_ )
 #endif
 
-// x86_rtm_rw_mutex.cpp
 __TBB_SYMBOL( _ZN3tbb10interface88internal16x86_rtm_rw_mutex18internal_constructEv )
 __TBB_SYMBOL( _ZN3tbb10interface88internal16x86_rtm_rw_mutex23internal_acquire_writerERNS2_11scoped_lockEb )
 __TBB_SYMBOL( _ZN3tbb10interface88internal16x86_rtm_rw_mutex27internal_try_acquire_writerERNS2_11scoped_lockE )
@@ -237,7 +204,6 @@ __TBB_SYMBOL( _ZN3tbb10interface88internal16x86_rtm_rw_mutex16internal_releaseER
 __TBB_SYMBOL( _ZN3tbb10interface88internal16x86_rtm_rw_mutex16internal_upgradeERNS2_11scoped_lockE )
 __TBB_SYMBOL( _ZN3tbb10interface88internal16x86_rtm_rw_mutex18internal_downgradeERNS2_11scoped_lockE )
 
-/* spin_rw_mutex v3 */
 __TBB_SYMBOL( _ZN3tbb16spin_rw_mutex_v318internal_constructEv )
 __TBB_SYMBOL( _ZN3tbb16spin_rw_mutex_v316internal_upgradeEv )
 __TBB_SYMBOL( _ZN3tbb16spin_rw_mutex_v318internal_downgradeEv )
@@ -248,40 +214,33 @@ __TBB_SYMBOL( _ZN3tbb16spin_rw_mutex_v323internal_release_writerEv )
 __TBB_SYMBOL( _ZN3tbb16spin_rw_mutex_v327internal_try_acquire_readerEv )
 __TBB_SYMBOL( _ZN3tbb16spin_rw_mutex_v327internal_try_acquire_writerEv )
 
-/* spin_mutex.cpp */
 __TBB_SYMBOL( _ZN3tbb10spin_mutex11scoped_lock16internal_acquireERS0_ )
 __TBB_SYMBOL( _ZN3tbb10spin_mutex11scoped_lock16internal_releaseEv )
 __TBB_SYMBOL( _ZN3tbb10spin_mutex11scoped_lock20internal_try_acquireERS0_ )
 __TBB_SYMBOL( _ZN3tbb10spin_mutex18internal_constructEv )
 
-/* mutex.cpp */
 __TBB_SYMBOL( _ZN3tbb5mutex11scoped_lock16internal_acquireERS0_ )
 __TBB_SYMBOL( _ZN3tbb5mutex11scoped_lock16internal_releaseEv )
 __TBB_SYMBOL( _ZN3tbb5mutex11scoped_lock20internal_try_acquireERS0_ )
 __TBB_SYMBOL( _ZN3tbb5mutex16internal_destroyEv )
 __TBB_SYMBOL( _ZN3tbb5mutex18internal_constructEv )
 
-/* recursive_mutex.cpp */
 __TBB_SYMBOL( _ZN3tbb15recursive_mutex11scoped_lock16internal_acquireERS0_ )
 __TBB_SYMBOL( _ZN3tbb15recursive_mutex11scoped_lock16internal_releaseEv )
 __TBB_SYMBOL( _ZN3tbb15recursive_mutex11scoped_lock20internal_try_acquireERS0_ )
 __TBB_SYMBOL( _ZN3tbb15recursive_mutex16internal_destroyEv )
 __TBB_SYMBOL( _ZN3tbb15recursive_mutex18internal_constructEv )
 
-/* QueuingMutex.cpp */
 __TBB_SYMBOL( _ZN3tbb13queuing_mutex18internal_constructEv )
 __TBB_SYMBOL( _ZN3tbb13queuing_mutex11scoped_lock7acquireERS0_ )
 __TBB_SYMBOL( _ZN3tbb13queuing_mutex11scoped_lock7releaseEv )
 __TBB_SYMBOL( _ZN3tbb13queuing_mutex11scoped_lock11try_acquireERS0_ )
 
-/* critical_section.cpp */
 __TBB_SYMBOL( _ZN3tbb8internal19critical_section_v418internal_constructEv )
 
 #if !TBB_NO_LEGACY
-/* concurrent_hash_map */
 __TBB_SYMBOL( _ZNK3tbb8internal21hash_map_segment_base23internal_grow_predicateEv )
 
-/* concurrent_queue.cpp v2 */
 __TBB_SYMBOL( _ZN3tbb8internal21concurrent_queue_base12internal_popEPv )
 __TBB_SYMBOL( _ZN3tbb8internal21concurrent_queue_base13internal_pushEPKv )
 __TBB_SYMBOL( _ZN3tbb8internal21concurrent_queue_base21internal_set_capacityElm )
@@ -299,20 +258,14 @@ __TBB_SYMBOL( _ZN3tbb8internal30concurrent_queue_iterator_baseD2Ev )
 __TBB_SYMBOL( _ZNK3tbb8internal21concurrent_queue_base13internal_sizeEv )
 #endif
 
-/* concurrent_queue v3 */
-/* constructors */
 __TBB_SYMBOL( _ZN3tbb8internal24concurrent_queue_base_v3C2Em )
 __TBB_SYMBOL( _ZN3tbb8internal33concurrent_queue_iterator_base_v3C2ERKNS0_24concurrent_queue_base_v3E )
 __TBB_SYMBOL( _ZN3tbb8internal33concurrent_queue_iterator_base_v3C2ERKNS0_24concurrent_queue_base_v3Em )
-/* destructors */
 __TBB_SYMBOL( _ZN3tbb8internal24concurrent_queue_base_v3D2Ev )
 __TBB_SYMBOL( _ZN3tbb8internal33concurrent_queue_iterator_base_v3D2Ev )
-/* typeinfo */
 __TBB_SYMBOL( _ZTIN3tbb8internal24concurrent_queue_base_v3E )
 __TBB_SYMBOL( _ZTSN3tbb8internal24concurrent_queue_base_v3E )
-/* vtable */
 __TBB_SYMBOL( _ZTVN3tbb8internal24concurrent_queue_base_v3E )
-/* methods */
 __TBB_SYMBOL( _ZN3tbb8internal33concurrent_queue_iterator_base_v36assignERKS1_ )
 __TBB_SYMBOL( _ZN3tbb8internal33concurrent_queue_iterator_base_v37advanceEv )
 __TBB_SYMBOL( _ZN3tbb8internal24concurrent_queue_base_v313internal_pushEPKv )
@@ -331,7 +284,6 @@ __TBB_SYMBOL( _ZN3tbb8internal24concurrent_queue_base_v36assignERKS1_ )
 __TBB_SYMBOL( _ZN3tbb8internal24concurrent_queue_base_v812move_contentERS1_ )
 
 #if !TBB_NO_LEGACY
-/* concurrent_vector.cpp v2 */
 __TBB_SYMBOL( _ZN3tbb8internal22concurrent_vector_base13internal_copyERKS1_mPFvPvPKvmE )
 __TBB_SYMBOL( _ZN3tbb8internal22concurrent_vector_base14internal_clearEPFvPvmEb )
 __TBB_SYMBOL( _ZN3tbb8internal22concurrent_vector_base15internal_assignERKS1_mPFvPvmEPFvS4_PKvmESA_ )
@@ -342,7 +294,6 @@ __TBB_SYMBOL( _ZN3tbb8internal22concurrent_vector_base25internal_grow_to_at_leas
 __TBB_SYMBOL( _ZNK3tbb8internal22concurrent_vector_base17internal_capacityEv )
 #endif
 
-/* concurrent_vector v3 */
 __TBB_SYMBOL( _ZN3tbb8internal25concurrent_vector_base_v313internal_copyERKS1_mPFvPvPKvmE )
 __TBB_SYMBOL( _ZN3tbb8internal25concurrent_vector_base_v314internal_clearEPFvPvmE )
 __TBB_SYMBOL( _ZN3tbb8internal25concurrent_vector_base_v315internal_assignERKS1_mPFvPvmEPFvS4_PKvmESA_ )
@@ -358,7 +309,6 @@ __TBB_SYMBOL( _ZN3tbb8internal25concurrent_vector_base_v3D2Ev )
 __TBB_SYMBOL( _ZN3tbb8internal25concurrent_vector_base_v315internal_resizeEmmmPKvPFvPvmEPFvS4_S3_mE )
 __TBB_SYMBOL( _ZN3tbb8internal25concurrent_vector_base_v337internal_grow_to_at_least_with_resultEmmPFvPvPKvmES4_ )
 
-/* tbb_thread */
 __TBB_SYMBOL( _ZN3tbb8internal13tbb_thread_v320hardware_concurrencyEv )
 __TBB_SYMBOL( _ZN3tbb8internal13tbb_thread_v36detachEv )
 __TBB_SYMBOL( _ZN3tbb8internal16thread_get_id_v3Ev )

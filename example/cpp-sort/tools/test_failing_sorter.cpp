@@ -1,7 +1,3 @@
-/*
- * Copyright (c) 2019-2022 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #include <algorithm>
 #include <iostream>
 #include <iterator>
@@ -11,7 +7,6 @@
 #include <vector>
 
 #define CPPSORT_ENABLE_ASSERTIONS
-//#define CPPSORT_ENABLE_AUDITS
 
 #include <cpp-sort/adapters.h>
 #include <cpp-sort/probes.h>
@@ -38,11 +33,9 @@ void test(const char* name)
     sorter(collection);
     auto copy2 = collection;
 
-    // Collect basic data
     auto first_unsorted_it = std::is_sorted_until(std::begin(collection), std::end(collection));
     bool is_collection_sorted = first_unsorted_it == std::end(collection);
 
-    // Display information
     std::cout << std::boolalpha << name << std::endl;
     std::cout << "is the collection sorted? ";
     std::cout << is_collection_sorted << std::endl;
@@ -58,7 +51,6 @@ void test(const char* name)
         std::cout << (collection != copy) << std::endl;
     }
 
-    // Measures of presortedness
     std::cout << '\n'
         << "block: " << cppsort::probe::block(copy2) << std::endl
         << "dis: " << cppsort::probe::dis(copy2) << std::endl

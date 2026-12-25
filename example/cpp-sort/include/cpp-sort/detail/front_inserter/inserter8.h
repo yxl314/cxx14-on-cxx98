@@ -1,13 +1,6 @@
-/*
- * Copyright (c) 2015-2017 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #ifndef CPPSORT_DETAIL_FRONT_INSERTER8_H_
 #define CPPSORT_DETAIL_FRONT_INSERTER8_H_
 
-////////////////////////////////////////////////////////////
-// Headers
-////////////////////////////////////////////////////////////
 #include <cpp-sort/utility/as_function.h>
 #include "../rotate_left.h"
 
@@ -61,4 +54,4 @@ namespace detail
     };
 }}
 
-#endif // CPPSORT_DETAIL_FRONT_INSERTER8_H_
+#endif

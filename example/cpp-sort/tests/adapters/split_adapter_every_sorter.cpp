@@ -1,7 +1,3 @@
-/*
- * Copyright (c) 2022 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #include <algorithm>
 #include <iterator>
 #include <list>
@@ -43,7 +39,7 @@ TEMPLATE_TEST_CASE( "every random-access sorter with split_adapter", "[split_ada
 {
     cxx14::vector<double> collection;
     collection.reserve(1'000);
-    auto distribution = dist::inversions(0.2); // Big enough merges
+    auto distribution = dist::inversions(0.2);
     distribution.call<double>(cxx14::back_inserter(collection), 1'000);
 
     cppsort::split_adapter<TestType> sorter;
@@ -65,7 +61,7 @@ TEMPLATE_TEST_CASE( "every bidirectional sorter with split_adapter", "[split_ada
                     cppsort::splay_sorter )
 {
     cxx14::list<double> collection;
-    auto distribution = dist::inversions(0.2); // Big enough merges
+    auto distribution = dist::inversions(0.2);
     distribution.call<double>(cxx14::back_inserter(collection), 1'000);
 
     cppsort::split_adapter<TestType> sorter;

@@ -1,39 +1,5 @@
-// Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
-// 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
-// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
-//
 #ifndef CXX14_DETAIL_ATOMIC_MSVC_ATOMIC_HPP
 #define CXX14_DETAIL_ATOMIC_MSVC_ATOMIC_HPP 1
-
-// cxx14/detail/platform/compiler/msvc_atomic.hpp —— MSVC x86/x64 的 seq_cst 原子原语后端
-//
-// 独立自包含后端：只依赖 <cstddef> 与 MSVC 的 <intrin.h>，不包含任何 cxx14 其它头
-// （可被独立 TU 直接包含验证）。只支持 MSVC（含 clang-cl，亦定义 _MSC_VER）的
-// x86/x64；其它编译器走 atomic.hpp 的 __atomic_*/__sync_* 后端。
-//
-// 提供（全部语义固定 seq_cst，与全库「单一强序」政策一致）：1/2/4/8 字节整型与
-// 指针的 load / store / exchange / compare_exchange / fetch_*（返回旧值）、
-// atomic_flag 的 test_and_set / clear、is_lock_free（运行期 + 编译期）、
-// thread_fence / signal_fence / compiler_fence。
-//
-// 实现口径：store / exchange / RMW 全落在带 lock 前缀的 _Interlocked* 上（x86/x64
-// 上是全栅栏，满足 seq_cst 的 StoreLoad 序），编译器序由 _ReadWriteBarrier() 前后
-// 夹住。load 用「自然对齐的普通读 + _ReadWriteBarrier()」（对齐读本身原子且具
-// acquire 语义）；32 位 x86 的 8 字节普通读可能被拆成两次 32 位读，故 x86 上 8 字节
-// load 走 _InterlockedCompareExchange64(p, 0, 0)（cmpxchg8b，天然原子）。
-// 19.51 的 x86 不提供 _InterlockedExchange64/_InterlockedExchangeAdd64/_Interlocked
-// And64/_InterlockedOr64/_InterlockedXor64（x64 有），故 x86 的 8 字节 exchange/
-// fetch_* 用 CAS 循环实现；x64 直接用 64 位内建，两条路径都不引入额外运行库依赖。
-// 若宿主先包含 <windows.h>，MemoryBarrier() 与本头 thread_fence() 等价（本头不主动
-// 包含 <windows.h>）；thread_fence 用 _mm_mfence/_mm_pause 内建，/arch:SSE2 与
-// /arch:IA32 均可编译（不依赖 SSE 寄存器）。
-//
-// ★ 对齐要求（必须满足，否则原子性无保证；atomic<T> 本身要求自然对齐）：
-//   1/2/4 字节按自然对齐；8 字节必须 8 字节对齐（32 位 x86 上 cmpxchg8b 要求，
-//   库内 atomic<long long> 等经 alignas 保证）；指针 x86 4 字节 / x64 8 字节。
-//   本头函数不做运行期对齐检查（原子接口无失败路径），由上层类型布局保证。
 
 #if !defined(_MSC_VER)
 # error "cxx14/detail/platform/compiler/msvc_atomic.hpp: 本头只用于 MSVC（cl.exe / clang-cl）；GCC/Clang 请用 __atomic_*/__sync_* 后端。"
@@ -55,11 +21,6 @@ namespace detail
 namespace msvc_atomic
 {
 
-/* ======================================================================
- * 0. 位模式转换与类型判据（C++98 风格的独立小工具）
- * ====================================================================== */
-
-// 最小 type traits 统一来自 detail/traits_minimal.hpp（后端不各自重造）。
 using ::cxx14::detail::minimal::true_type;
 using ::cxx14::detail::minimal::false_type;
 using ::cxx14::detail::minimal::is_same;
@@ -84,7 +45,6 @@ bit_cast_dispatch(const _From& from, false_type)
 	return u.to;
 }
 
-/// 逐位复制（不经过算术转换，避免「无符号→有符号」的 impl-defined 转换）。
 template <typename _To, typename _From>
 inline _To
 bit_cast(const _From& from)
@@ -92,22 +52,12 @@ bit_cast(const _From& from)
 	return bit_cast_dispatch<_To>(from, is_same<_To, _From>());
 }
 
-/* ======================================================================
- * 1. 栅栏与 CPU 提示
- * x86/x64 是 TSO：LoadLoad / LoadStore / StoreStore 天然有序（编译器序由
- * _ReadWriteBarrier 挡）；StoreLoad 需全栅栏，store/exchange/RMW 的 lock 前缀
- * 指令即全栅栏，thread_fence() 用 mfence。
- * ====================================================================== */
-
-/// 编译器栅栏：只挡编译器重排，不产生 CPU 指令。
 inline void
 compiler_fence()
 {
 	_ReadWriteBarrier();
 }
 
-/// 线程栅栏（seq_cst）：硬件全栅栏 + 编译器全栅栏。
-/// x86/x64 下与 Win32 的 MemoryBarrier() 等价（mfence）。
 inline void
 thread_fence()
 {
@@ -116,31 +66,21 @@ thread_fence()
 	_ReadWriteBarrier();
 }
 
-/// 信号栅栏（as-if 单线程内可见）：只挡编译器重排，不产生 CPU 指令。
 inline void
 signal_fence()
 {
 	_ReadWriteBarrier();
 }
 
-/// 自旋等待提示（x86 PAUSE）。
 inline void
 cpu_relax()
 {
 	_mm_pause();
 }
 
-/* ======================================================================
- * 2. 单宽度原语层：1/2/4/8 字节，以无符号宽度类型 _u_t 表示位模式
- * 每个宽度提供（_p 均按「自然对齐」前提使用）：load / exchange / cas / add /
- * bit_and / bit_or / bit_xor（返回旧值）；调用方保证 p 的宽度与对齐。
- * ====================================================================== */
-
 template <int _Size>
-struct width_ops; // 主模板只声明：不支持的宽度在实例化处给出编译错误
+struct width_ops;
 
-/* 1/2/4 字节：MSVC 在 x86/x64 上都提供全套 *_8/_16 与 32 位内建。
- * 注：位运算用 bit_and/bit_or/bit_xor 命名，避免 C++ 的 and/or/xor 替代 token。 */
 #define CXX14_DETAIL_MSVC_ATOMIC_WIDTH_OPS(_Width, _UType, _SType,                   \
                                            _FnCmpxchg, _FnXchg, _FnAdd,              \
                                            _FnAnd, _FnOr, _FnXor)                    \
@@ -228,9 +168,6 @@ CXX14_DETAIL_MSVC_ATOMIC_WIDTH_OPS(4, unsigned long, long,
 
 #undef CXX14_DETAIL_MSVC_ATOMIC_WIDTH_OPS
 
-/* 8 字节：x64 有全套 64 位内建，x86 只有 _InterlockedCompareExchange64（其余
- * _Interlocked*64 未声明），故 x86 上 exchange/add/and/or/xor 用 cmpxchg8b CAS
- * 循环，不依赖额外辅助符号。 */
 template <>
 struct width_ops<8>
 {
@@ -244,9 +181,6 @@ struct width_ops<8>
 		_ReadWriteBarrier();
 		return _v;
 #else
-		// 32 位 x86：普通 64 位读可能被拆成两次 32 位读；cmpxchg8b 保证原子，
-		// 但它会写入目标地址，对 constexpr 全局对象（MSVC 放入只读节）会触发
-		// 访问违例。改用 MSVC 的 ISO volatile 64 位读内建（std::atomic 同一路径）。
 		_ReadWriteBarrier();
 		u_t _v = bit_cast<u_t>(__iso_volatile_load64(
 		    reinterpret_cast<const volatile __int64*>(_p)));
@@ -339,7 +273,6 @@ struct width_ops<8>
 
 private:
 #if !defined(_M_X64)
-	// x86 上 64 位 RMW 的 CAS 循环：_Op 0=add 1=and 2=or 3=xor。
 	static u_t apply(u_t _old, u_t _v, int _op)
 	{
 		switch (_op)
@@ -369,13 +302,6 @@ private:
 #endif
 };
 
-/* ======================================================================
- * 3. 公开原语：整型与指针
- * ops<T>（T 为 1/2/4/8 字节整型或指针）提供 atomic_ops 所需的同一组静态函数；
- * 形参为普通 T*，const 由调用方保证（load 的形参为 const T*）。
- * 语义：全部 seq_cst，fetch_* 返回旧值。
- * ====================================================================== */
-
 template <typename _Tp>
 struct ops
 {
@@ -391,7 +317,6 @@ public:
 
 	static void store(_Tp* _p, _Tp _v)
 	{
-		// seq_cst store：xchg（全栅栏）等价于「mov + 全栅栏」。
 		_W::exchange(_p, bit_cast<_U>(_v));
 	}
 
@@ -406,7 +331,7 @@ public:
 		const _U _old = _W::cas(_p, _e, bit_cast<_U>(_desired));
 		if (_old == _e)
 			return true;
-		_expected = bit_cast<_Tp>(_old); // 失败：按 C++11 语义写回当前值
+		_expected = bit_cast<_Tp>(_old);
 		return false;
 	}
 
@@ -417,7 +342,6 @@ public:
 
 	static _Tp fetch_sub(_Tp* _p, _Tp _v)
 	{
-		// 无符号宽度上取补码再相加 = 模 2^N 减法，避免有符号溢出 UB。
 		const _U _neg = static_cast<_U>(static_cast<_U>(0) - bit_cast<_U>(_v));
 		return bit_cast<_Tp>(_W::add(_p, _neg));
 	}
@@ -438,9 +362,6 @@ public:
 	}
 };
 
-/// 指针特化：load/store/exchange/CAS 用指针宽度内建；
-/// fetch_add/fetch_sub 的形参是**字节偏移**（与 GCC __atomic 指针加减口径一致），
-/// 用 CAS 循环实现指针算术（不依赖整数指针互转的别名规则）。
 template <typename _Tp>
 struct ops<_Tp*>
 {
@@ -493,9 +414,6 @@ struct ops<_Tp*>
 	}
 
 private:
-	// 指针值/存储的 void* 转换：支持 `atomic<const T*>` 等 cv 限定指针（原
-	// reinterpret_cast<void*>(const T*) / <void* volatile*>(const T**) 在 MSVC
-	// 报 C2440；`_Interlocked*Pointer` 形参为 `void* volatile*` / `void*`）。
 	static void* _to_void_ptr(ptr_t _v)
 	{
 		return const_cast<void*>(static_cast<const volatile void*>(_v));
@@ -520,16 +438,10 @@ private:
 			    reinterpret_cast<char*>(_old) + _byte_offset);
 			if (compare_exchange(_p, _old, _new))
 				return _old;
-			// 失败：_old 已被写回最新值，直接重试。
 		}
 	}
 };
 
-/* ======================================================================
- * 4. atomic_flag 原语（对象为 1 字节；类体传 bool/unsigned char 的地址）
- * ====================================================================== */
-
-/// test_and_set 语义：置 1（全栅栏），返回旧值是否为「已置位」。
 inline bool
 flag_test_and_set(void* _p)
 {
@@ -539,7 +451,6 @@ flag_test_and_set(void* _p)
 	return _old != 0;
 }
 
-/// clear 语义：置 0（全栅栏）。
 inline void
 flag_clear(void* _p)
 {
@@ -547,10 +458,6 @@ flag_clear(void* _p)
 	_InterlockedExchange8(reinterpret_cast<volatile char*>(_p), 0);
 	_ReadWriteBarrier();
 }
-
-/* ======================================================================
- * 5. is_lock_free：本后端覆盖的宽度在 x86/x64 上恒无锁
- * ====================================================================== */
 
 template <std::size_t _Size>
 struct is_lock_free_size
@@ -561,15 +468,14 @@ struct is_lock_free_size
 	};
 };
 
-/// 运行期 is_lock_free：1/2/4/8 字节恒无锁（对齐由类型布局保证）。
 inline bool
 is_lock_free(std::size_t _size)
 {
 	return _size == 1 || _size == 2 || _size == 4 || _size == 8;
 }
 
-} // namespace msvc_atomic
-} // namespace detail
-} // namespace cxx14
+}
+}
+}
 
-#endif // CXX14_DETAIL_ATOMIC_MSVC_ATOMIC_HPP
+#endif

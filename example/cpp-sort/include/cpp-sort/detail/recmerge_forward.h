@@ -1,30 +1,6 @@
-/*
- * Copyright (c) 2017-2021 Morwenn
- * SPDX-License-Identifier: MIT
- */
-
-// Copyright (c) 2009 Alexander Stepanov and Paul McJones
-//
-// Permission to use, copy, modify, distribute and sell this software
-// and its documentation for any purpose is hereby granted without
-// fee, provided that the above copyright notice appear in all copies
-// and that both that copyright notice and this permission notice
-// appear in supporting documentation. The authors make no
-// representations about the suitability of this software for any
-// purpose. It is provided "as is" without express or implied
-// warranty.
-
-// Algorithms from
-// Elements of Programming
-// by Alexander Stepanov and Paul McJones
-// Addison-Wesley Professional, 2009
-
 #ifndef CPPSORT_DETAIL_RECMERGE_FORWARD_H_
 #define CPPSORT_DETAIL_RECMERGE_FORWARD_H_
 
-////////////////////////////////////////////////////////////
-// Headers
-////////////////////////////////////////////////////////////
 #include <iterator>
 #include <memory>
 #include <utility>
@@ -44,8 +20,6 @@ namespace cppsort
 {
 namespace detail
 {
-    ////////////////////////////////////////////////////////////
-    // recmerge for forward iterators
 
     template<typename ForwardIterator, typename Compare, typename Projection>
     auto merge_n_step_0(ForwardIterator f0, difference_type_t<ForwardIterator> n0,
@@ -148,4 +122,4 @@ namespace detail
     }
 }}
 
-#endif // CPPSORT_DETAIL_RECMERGE_FORWARD_H_
+#endif

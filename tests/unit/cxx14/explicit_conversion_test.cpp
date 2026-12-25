@@ -1,39 +1,3 @@
-// Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
-// 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
-// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
-
-// cxx14 伞头单元测试（九）：explicit / safe-bool / 隐式转换 / move-only
-// （1.1.4 第一轮）。
-//
-// 审计面（docs/验证/1.1.4/umbrella-version.md）：
-//   * 伞头/版本头自有面：`cxx14.hpp` 纯聚合（52 行、20 include、无 class/struct/
-//     enum/union 声明）⇒ explicit 构造、safe-bool、隐式转换、move-only 四维度
-//     均 N/A；`version.hpp` 仅 7 个对象式宏 + 1 个公开自由函数（`const char*`
-//     只读实例），未宏化 explicit/operator 等关键字。
-//   * 经伞头聚合导出的 explicit 构造：`unique_ptr(pointer)`/`unique_ptr<T[]>`
-//     裸指针、`shared_ptr(Y*)`、`shared_ptr(weak_ptr)` 均为 explicit（copy-init
-//     拒绝由探针锁定）；`vector(size_type)` 显式；`tag(T&)`/`rvalue(T&)` 显式，
-//     `rvalue(const tag&)` 非 explicit（契约 #4）。
-//   * safe-bool：`unique_ptr`/`shared_ptr` 的 if/!/&&/?:/`static_cast<bool>`/直接
-//     初始化 `bool b(up)` 可用；`int i = up`、`up + 1`、`up == true`、`delete up`
-//     拒绝（探针锁定）；已知 B3 边界（`bool b = up`、`take_bool(up)` 经 safe-bool
-//     隐式转 bool）与 `function` 的 `bool b = f` 可用；`weak_ptr` 无 bool 转换。
-//   * 隐式转换：`shared_ptr<Base> = shared_ptr<Derived>`、`weak_ptr<Base> =
-//     shared_ptr<Derived>`、加 const/转 void、`unique_ptr<Base>(move(Derived))`、
-//     `shared_ptr<Base> = move(unique_ptr<Derived>)`、`make_unique`/`make_shared`
-//     隐式接管、weak→shared 显式直构；负向（不相关/向下/去 const/去 void）由
-//     探针锁定；`is_convertible` 显式构造不参与。
-//   * move-only：`unique_ptr` 拷贝私有封印；tag 移动/转换移动/载体移交/
-//     `exchange`/`swap` 经载体；`thread`/`mutex`/`lock_guard`/`atomic`/`future`/
-//     `promise` 拷贝封印（探针）；`shared_ptr`/`weak_ptr`/`shared_future` 可拷贝。
-//   * 跨模块 1.1.4 P0（本分支基于 1.1.3 未合并）：smart_ptr 弱/强右值互转、move
-//     派生→基类 tag 转换、function safe-bool、concurrency launch 位运算、algorithm
-//     move-only 生成器 tag、container explicit 对齐——基线形态与归属分支在报告
-//     §2.4 登记；本 TU 只断言与这些修复无关的稳定语义。
-//
-// 只使用公开接口：模块聚合头 + 伞头 + 标准头；无平台/编译器/标准分支。
 #include <gtest/gtest.h>
 
 #include <cxx14/smart_ptr/smart_ptr.hpp>
@@ -44,7 +8,6 @@
 #include <cxx14/move/move.hpp>
 
 #include <cxx14/cxx14.hpp>
-// 重复包含幂等（契约 #3 的包含面部分）。
 #include <cxx14/cxx14.hpp>
 
 
@@ -124,10 +87,8 @@ int nullary() { return 11; }
 
 void take_bool(bool value) { (void)value; }
 
-} // namespace
+}
 
-// CONTRACT: cxx14:8 —— 版本面：自由函数只读 `const char*`（无类、无 explicit/
-// safe-bool/转换/move-only 维度）；版本宏为常量表达式并嵌入版本串。
 TEST(UmbrellaExplicit, VersionSurfaceReadOnlyAndMacros)
 {
   const char *version = cxx14::smart_ptr_module_version();
@@ -145,8 +106,6 @@ TEST(UmbrellaExplicit, VersionSurfaceReadOnlyAndMacros)
   EXPECT_TRUE(CXX14_VERSION_ATLEAST(1, 0, 0));
 }
 
-// CONTRACT: cxx14:1 —— 显式构造：裸指针构造必须显式（copy-init 拒绝由探针锁定）；
-// `shared_ptr` 空指针、weak→shared 直接构造、容器单参 size 构造显式可用。
 TEST(UmbrellaExplicit, ExplicitRawPointerWeakAndContainerConstruction)
 {
   cxx14::unique_ptr<int> unique_int(new int(1));
@@ -167,11 +126,9 @@ TEST(UmbrellaExplicit, ExplicitRawPointerWeakAndContainerConstruction)
   EXPECT_EQ(static_cast<int *>(0), shared_null.get());
   EXPECT_EQ(0L, shared_null.use_count());
 
-  /* shared_ptr(nullptr_t) 非 explicit（C++14 同形）：`= 0` 空指针构造。 */
   cxx14::shared_ptr<int> shared_copy_null = 0;
   EXPECT_EQ(static_cast<int *>(0), shared_copy_null.get());
 
-  /* weak→shared 为 explicit：直接构造可用（copy-init 拒绝由探针锁定）。 */
   cxx14::weak_ptr<int> weak(shared_int);
   cxx14::shared_ptr<int> from_weak(weak);
   ASSERT_TRUE(from_weak.get() != 0);
@@ -182,8 +139,6 @@ TEST(UmbrellaExplicit, ExplicitRawPointerWeakAndContainerConstruction)
   EXPECT_EQ(3u, vector_size.size());
 }
 
-// CONTRACT: cxx14:1 —— 显式 tag/rvalue 载体构造：`tag(T&)` 显式、`rvalue(T&)`/
-// `rvalue(T*)` 显式、`rvalue(const tag&)` 非 explicit（契约 #4）；平凡 move 即拷贝。
 TEST(UmbrellaExplicit, ExplicitTagAndRvalueCarriers)
 {
   int scalar = 1;
@@ -208,12 +163,9 @@ TEST(UmbrellaExplicit, ExplicitTagAndRvalueCarriers)
   int trivial = 6;
   int trivial_copy = cxx14::move(trivial);
   EXPECT_EQ(6, trivial_copy);
-  EXPECT_EQ(6, trivial); /* 平凡类型：move 即拷贝，源不变 */
+  EXPECT_EQ(6, trivial);
 }
 
-// CONTRACT: cxx14:1 —— safe-bool：上下文/直接初始化可用；B3 边界（`bool b = up`、
-// `take_bool(up)`）与 `function` 的 `bool b = f` 记录；int/算术/比较/delete 拒绝
-// 由探针锁定；`weak_ptr` 无 bool 转换。
 TEST(UmbrellaExplicit, SafeBoolContextsAndDocumentedImplicitBoolBoundary)
 {
   cxx14::unique_ptr<int> unique_present(new int(1));
@@ -238,7 +190,6 @@ TEST(UmbrellaExplicit, SafeBoolContextsAndDocumentedImplicitBoolBoundary)
   EXPECT_TRUE(!!shared_present);
   EXPECT_FALSE(!!shared_empty);
 
-  /* B3 已知边界：safe-bool 可隐式转 bool（C++14 explicit operator bool 拒绝）。 */
   bool copy_unique = unique_present;
   bool copy_shared = shared_present;
   EXPECT_TRUE(copy_unique);
@@ -246,7 +197,6 @@ TEST(UmbrellaExplicit, SafeBoolContextsAndDocumentedImplicitBoolBoundary)
   take_bool(unique_present);
   take_bool(shared_present);
 
-  /* function：上下文/static_cast 可用；`bool b = f` 为既有可用形态（保持）。 */
   cxx14::function<int()> callable = &nullary;
   cxx14::function<int()> empty_callable;
   EXPECT_TRUE(static_cast<bool>(callable));
@@ -255,9 +205,6 @@ TEST(UmbrellaExplicit, SafeBoolContextsAndDocumentedImplicitBoolBoundary)
   EXPECT_TRUE(function_copy);
 }
 
-// CONTRACT: cxx14:1 —— 转换 trait 与 integral_constant 隐式布尔/整型转换：显式
-// 构造不参与 `is_convertible`；隐式转换方向与 std 一致；对象→bool/int 与
-// `std::integral_constant` 同形。
 TEST(UmbrellaExplicit, IntegralConstantAndConversionTraits)
 {
   EXPECT_TRUE((cxx14::is_same<int, int>::value));
@@ -272,21 +219,15 @@ TEST(UmbrellaExplicit, IntegralConstantAndConversionTraits)
   EXPECT_FALSE((cxx14::is_convertible<cxx14::weak_ptr<int>,
                                       cxx14::shared_ptr<int> >::value));
 
-  // 智能指针从裸指针/weak_ptr 的显式可构造性属类类型 trait 精确断言，已迁至
-  // tests/cxx14/smart_ptr/smart_ptr_constructible_test.cpp（C++14 严格 std 对拍）。
-
   EXPECT_TRUE(cxx14::is_tag<cxx14::tag<int> >::value);
   EXPECT_TRUE(cxx14::is_rvalue<cxx14::rvalue<int> >::value);
 
-  /* integral_constant 转换：对象 → bool / int（与 std 同形）。 */
   const bool from_object = cxx14::is_same<int, int>();
   EXPECT_TRUE(from_object);
   const int as_int = cxx14::is_convertible<int *, const int *>();
   EXPECT_EQ(1, as_int);
 }
 
-// CONTRACT: cxx14:1 —— 智能指针隐式转换：异型/cv/void、unique→shared、工厂隐式
-// 接管、weak 从 shared；负向（不相关/向下/去 cv）由探针锁定。
 TEST(UmbrellaExplicit, SmartPtrImplicitConversions)
 {
   cxx14::shared_ptr<derived_obj> derived(new derived_obj);
@@ -297,7 +238,7 @@ TEST(UmbrellaExplicit, SmartPtrImplicitConversions)
 
   cxx14::weak_ptr<base_obj> weak_base = derived;
   EXPECT_EQ(derived.get(), weak_base.lock().get());
-  EXPECT_EQ(2L, weak_base.use_count()); /* derived + base 两个 shared 持有者 */
+  EXPECT_EQ(2L, weak_base.use_count());
 
   cxx14::shared_ptr<heavy> heavy_shared = cxx14::make_shared<heavy>(4);
   cxx14::shared_ptr<const heavy> const_heavy = heavy_shared;
@@ -306,14 +247,12 @@ TEST(UmbrellaExplicit, SmartPtrImplicitConversions)
   EXPECT_EQ(heavy_shared.get(), void_shared.get());
   EXPECT_EQ(3L, heavy_shared.use_count());
 
-  /* unique_ptr 转换移动：直接构造（copy-init 为 B-5 边界，探针锁定）。 */
   cxx14::unique_ptr<derived_obj> unique_derived(new derived_obj);
   cxx14::unique_ptr<base_obj> unique_base(cxx14::move(unique_derived));
   EXPECT_EQ(static_cast<derived_obj *>(0), unique_derived.get());
   ASSERT_TRUE(unique_base.get() != 0);
   EXPECT_EQ(7, unique_base->value);
 
-  /* unique→shared 接管、make_unique 隐式接管。 */
   cxx14::unique_ptr<derived_obj> unique2(new derived_obj);
   cxx14::shared_ptr<base_obj> from_unique = cxx14::move(unique2);
   EXPECT_EQ(static_cast<derived_obj *>(0), unique2.get());
@@ -328,9 +267,6 @@ TEST(UmbrellaExplicit, SmartPtrImplicitConversions)
   EXPECT_EQ(owner.get(), weak_owner.lock().get());
 }
 
-// CONTRACT: cxx14:1 —— move-only 封印与 tag 移动：unique_ptr/数组拷贝私有（探针
-// 锁定）；tag 移动/转换/载体移交/exchange/swap；并发原子类默认构造可用、拷贝
-// 封印由探针锁定；shared_ptr/weak_ptr/shared_future 可拷贝。
 TEST(UmbrellaExplicit, MoveOnlySealsAndTagMoves)
 {
   cxx14::unique_ptr<int> first(new int(1));
@@ -351,7 +287,6 @@ TEST(UmbrellaExplicit, MoveOnlySealsAndTagMoves)
   ASSERT_TRUE(array_moved.get() != 0);
   EXPECT_EQ(9, array_moved[1]);
 
-  /* exchange(unique_ptr) 经载体交付旧值；新值经 tag 移动赋值。 */
   cxx14::unique_ptr<int> left(new int(7));
   cxx14::unique_ptr<int> right(new int(8));
   cxx14::rvalue<cxx14::unique_ptr<int> > old_value =
@@ -362,14 +297,12 @@ TEST(UmbrellaExplicit, MoveOnlySealsAndTagMoves)
   EXPECT_EQ(8, *left);
   EXPECT_EQ(static_cast<int *>(0), right.get());
 
-  /* 载体移交：make_unique 返回 rvalue 载体，经 move 载体消费。 */
   cxx14::rvalue<cxx14::unique_ptr<int> > carrier = cxx14::make_unique<int>(9);
   EXPECT_FALSE(carrier.empty());
   cxx14::unique_ptr<int> consumed(cxx14::move(carrier));
   ASSERT_TRUE(consumed.get() != 0);
   EXPECT_EQ(9, *consumed);
 
-  /* 可拷贝类型：shared_ptr/weak_ptr/shared_future 拷贝。 */
   cxx14::shared_ptr<int> owner(new int(3));
   cxx14::shared_ptr<int> shared_copy(owner);
   EXPECT_EQ(2L, owner.use_count());
@@ -380,7 +313,6 @@ TEST(UmbrellaExplicit, MoveOnlySealsAndTagMoves)
   cxx14::shared_future<int> shared_future_copy(shared_future_value);
   (void)shared_future_copy;
 
-  /* 并发/原子类型默认构造与正常使用（拷贝封印由探针锁定）。 */
   cxx14::thread thread_value;
   EXPECT_FALSE(thread_value.joinable());
   cxx14::mutex mutex_value;
@@ -399,9 +331,6 @@ TEST(UmbrellaExplicit, MoveOnlySealsAndTagMoves)
   EXPECT_EQ(6, future_value.get());
 }
 
-// CONTRACT: cxx14:1 —— 移动语义隐式转换：可拷贝 copy-init/直接初始化搬空源；
-// move-only 直接初始化；`const T&` 绑定 move 结果（B：经 tag 构造临时量）；
-// fwd/move_if_noexcept/exchange/swap 经伞头可用；派生→基类显式 tag 构造可用。
 TEST(UmbrellaExplicit, MoveModuleConversionConventions)
 {
   heavy copy_init_source(1);
@@ -419,7 +348,6 @@ TEST(UmbrellaExplicit, MoveModuleConversionConventions)
   EXPECT_EQ(3, resource_target.v);
   EXPECT_EQ(0, resource.v);
 
-  /* B 边界：const T& 绑定 move 结果——经 tag 构造临时量并搬空源（std 绑定原对象）。 */
   heavy const_ref_source(4);
   const heavy &const_ref = cxx14::move(const_ref_source);
   EXPECT_EQ(4, const_ref.v);
@@ -437,7 +365,6 @@ TEST(UmbrellaExplicit, MoveModuleConversionConventions)
   const heavy &plain_forward = cxx14::fwd(direct_target);
   EXPECT_TRUE(&plain_forward == &direct_target);
 
-  /* exchange 拷贝入口 / tag 入口；swap。 */
   heavy left(7);
   heavy right(8);
   heavy old_copy = cxx14::exchange(left, right);
@@ -467,16 +394,12 @@ TEST(UmbrellaExplicit, MoveModuleConversionConventions)
   EXPECT_EQ(14, swap_left.v);
   EXPECT_EQ(13, swap_right.v);
 
-  /* 派生→基类显式 tag 构造（隐式 tag 转换由 move 1.1.4 分支补齐，报告 §2.4）。 */
   derived_obj derived;
   cxx14::tag<base_obj> base_tag(derived);
   EXPECT_TRUE(&base_tag.get() == static_cast<base_obj *>(&derived));
   EXPECT_EQ(7, base_tag.get().value);
 }
 
-// CONTRACT: cxx14:1 —— 容器/函数/引用包装/并发 launch 的隐式转换与显式构造面：
-// 容器拷贝与迭代器→const_iterator、function 从函数指针 copy-init、refwrap 隐式
-// 引用转换、launch 位或枚举实参；vector size 显式（copy-init 拒绝由探针锁定）。
 TEST(UmbrellaExplicit, ContainerFunctionAndRefwrapConventions)
 {
   cxx14::vector<int> vector_value(3, 5);
@@ -490,7 +413,6 @@ TEST(UmbrellaExplicit, ContainerFunctionAndRefwrapConventions)
   cxx14::vector<int>::const_iterator const_iterator = vector_moved.begin();
   EXPECT_EQ(5, *const_iterator);
 
-  /* function 从函数指针非 explicit 构造（copy-init）与拷贝。 */
   cxx14::function<int()> callable = &nullary;
   cxx14::function<int()> callable_copy(callable);
   EXPECT_EQ(11, callable());
@@ -498,7 +420,6 @@ TEST(UmbrellaExplicit, ContainerFunctionAndRefwrapConventions)
   callable_copy = callable;
   EXPECT_EQ(11, callable_copy());
 
-  /* reference_wrapper：ref/cref 与隐式回 T& / const T& 转换。 */
   int referenced = 20;
   cxx14::reference_wrapper<int> wrapper = cxx14::ref(referenced);
   int &mutable_reference = wrapper;
@@ -514,14 +435,11 @@ TEST(UmbrellaExplicit, ContainerFunctionAndRefwrapConventions)
   const int &const_reference = const_wrapper;
   EXPECT_EQ(23, const_reference);
 
-  /* launch 位或枚举实参（既有 | 重载；缺 ^/~/混合重载由 concurrency 1.1.4 分支补齐）。 */
   cxx14::future<int> async_result =
       cxx14::async(cxx14::launch::async | cxx14::launch::deferred, &nullary);
   EXPECT_EQ(11, async_result.get());
 }
 
-// CONTRACT: cxx14:3 —— 「先模块聚合头、后伞头、重复伞头」包含顺序下（本 TU 顶部
-// 即该顺序），版本面、explicit/safe-bool/隐式转换与 move-only 语义不变。
 TEST(UmbrellaExplicit, ConversionSemanticsAfterModuleFirstAndRepeatedInclude)
 {
   EXPECT_EQ(CXX14_VERSION, CXX14_VERSION_ENCODE(CXX14_VERSION_MAJOR,

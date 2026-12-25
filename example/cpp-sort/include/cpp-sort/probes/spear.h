@@ -1,13 +1,6 @@
-/*
- * Copyright (c) 2025 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #ifndef CPPSORT_PROBES_SPEAR_H_
 #define CPPSORT_PROBES_SPEAR_H_
 
-////////////////////////////////////////////////////////////
-// Headers
-////////////////////////////////////////////////////////////
 #include <functional>
 #include <iterator>
 #include <utility>
@@ -40,10 +33,6 @@ namespace probe
                 return 0;
             }
 
-            ////////////////////////////////////////////////////////////
-            // Indirectly sort the collection
-
-            // Copy the iterators and their original index in a vector
             cppsort::detail::immovable_vector<
                 cxx14::pair<ForwardIterator, difference_type>
             > iter_idx(size);
@@ -53,14 +42,6 @@ namespace probe
                 ++index;
             }
 
-            // Sort the iterator/index pairs on pointed values
-            // Note: we use a stable sort to ensure that we don't end up with
-            //       to big values for equivalent elements. For example given
-            //       the sequence (5, 1, 2, 8, 9, 5), we want the first 5 to
-            //       have the sorted position 2, and the second 5 to have the
-            //       sorted position 3. Otherwise we might get 10 as a result
-            //       instead of the expected 8, and it will depend on the used
-            //       unstable sort implementation.
             cppsort::detail::spinsort(
                 iter_idx.begin(), iter_idx.end(),
                 static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare),
@@ -68,10 +49,6 @@ namespace probe
                     | utility::indirect{}
                     | static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection)
             );
-
-            ////////////////////////////////////////////////////////////
-            // Sum of distances between elements and their sorted
-            // positions
 
             difference_type sum_dist = 0;
             difference_type current_pos = 0;
@@ -140,4 +117,4 @@ namespace probe
     }
 }}
 
-#endif // CPPSORT_PROBES_SPEAR_H_
+#endif

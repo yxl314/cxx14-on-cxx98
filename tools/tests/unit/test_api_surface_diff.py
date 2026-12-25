@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """tools/api_surface_diff.py 单元测试。
 
 覆盖规范化（命名空间/模板/占位符/noexcept/qualifiers/类声明头）、
@@ -65,9 +64,6 @@ def _count_types(records):
     return counts
 
 
-# ---------------------------------------------------------------------------
-# 规范化
-# ---------------------------------------------------------------------------
 def test_norm_text_strips_namespaces_space_and_placeholders():
     assert mod._norm_text("  std::vector< ::std::pair< int , int > > ") == \
         "vector<pair<int,int>>"
@@ -164,9 +160,6 @@ def test_comparison_fields_reports_all_dimensions():
                       "macro_value", "declaration", "kind", "module"]
 
 
-# ---------------------------------------------------------------------------
-# 分组/配对/分类
-# ---------------------------------------------------------------------------
 def test_group_and_keys_normalize_namespaces():
     rows = [mod._row(qualname="std::f", module="m"),
             mod._row(qualname="cxx14::f", module="m"),
@@ -268,9 +261,6 @@ def test_macro_module_stage_marks_module_difference():
     assert [record["diff_type"] for record in records] == ["module_mismatch"]
 
 
-# ---------------------------------------------------------------------------
-# 汇总与渲染
-# ---------------------------------------------------------------------------
 def test_count_helpers():
     rows = [mod._row(module="a"), mod._row(module="a"), mod._row(module="b")]
     assert mod._count_rows(rows, "module") == {"a": 2, "b": 1}
@@ -342,9 +332,6 @@ def test_artifacts_include_json_only_when_requested():
     assert set(verbose) == {mod.SUMMARY_NAME, mod.CSV_NAME, mod.JSON_NAME}
 
 
-# ---------------------------------------------------------------------------
-# 路径/输入输出
-# ---------------------------------------------------------------------------
 def test_resolve_and_display_path(tmp_path):
     outside = str(tmp_path / "other" / "x.csv")
     assert mod._resolve("/repo", "a/b.csv") == "/repo/a/b.csv"
@@ -387,9 +374,6 @@ def test_write_and_check_artifacts(tmp_path, capsys):
     assert "缺失" in capsys.readouterr().err
 
 
-# ---------------------------------------------------------------------------
-# selftest / main / CLI
-# ---------------------------------------------------------------------------
 def test_selftest_passes(capsys):
     assert mod._selftest() == 0
     assert "selftest: 11/11" in capsys.readouterr().out

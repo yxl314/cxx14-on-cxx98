@@ -1,15 +1,3 @@
-/// \file
-// Range v3 library
-//
-//  Copyright Eric Niebler 2014-present
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-//
 #ifndef RANGES_V3_ITERATOR_OPERATIONS_HPP
 #define RANGES_V3_ITERATOR_OPERATIONS_HPP
 
@@ -28,14 +16,9 @@
 
 namespace ranges
 {
-    /// \addtogroup group-iterator
-    /// @{
 
-    /// \cond
     template<typename I>
-        // requires input_or_output_iterator<I>
     struct counted_iterator;
-    /// \endcond
 
     struct advance_fn
     {
@@ -43,7 +26,6 @@ namespace ranges
         template(typename I)(
             requires input_or_output_iterator<I>)
         constexpr void operator()(I & i, iter_difference_t<I> n) const
-        // [[expects: n >= 0 || bidirectional_iterator<I>]]
         {
             if constexpr(random_access_iterator<I>)
             {
@@ -63,7 +45,6 @@ namespace ranges
         template(typename I, typename S)(
             requires sentinel_for<S, I>)
         constexpr void operator()(I & i, S bound) const
-        // [[expects axiom: reachable(i, bound)]]
         {
             if constexpr(assignable_from<I &, S>)
             {
@@ -82,12 +63,8 @@ namespace ranges
 
         template(typename I, typename S)(
             requires sentinel_for<S, I>)
-        constexpr iter_difference_t<I> //
+        constexpr iter_difference_t<I>
         operator()(I & i, iter_difference_t<I> n, S bound) const
-        // [[expects axiom: 0 == n ||
-        //     (0 < n && reachable(i, bound)) ||
-        //     (0 > n && same_as<I, S> && bidirectional_iterator<I> && reachable(bound,
-        //     i))]]
         {
             if constexpr(sized_sentinel_for<S, I>)
             {
@@ -153,9 +130,9 @@ namespace ranges
         template<typename I, typename S>
         static constexpr void to_impl_(I & i, S s, sized_sentinel_tag);
         template<typename I, typename S>
-        static constexpr void to_(I & i, S s, ranges::cxx14_port::true_type); // assignable
+        static constexpr void to_(I & i, S s, ranges::cxx14_port::true_type);
         template<typename I, typename S>
-        static constexpr void to_(I & i, S s, ranges::cxx14_port::false_type); // !assignable
+        static constexpr void to_(I & i, S s, ranges::cxx14_port::false_type);
         template<typename I, typename S>
         static constexpr iter_difference_t<I> bounded_(I & it, iter_difference_t<I> n,
                                                        S bound, sentinel_tag,
@@ -170,14 +147,12 @@ namespace ranges
                                                        Concept);
 
     public:
-        // Advance a certain number of steps:
         template(typename I)(
             requires input_or_output_iterator<I>)
         constexpr void operator()(I & i, iter_difference_t<I> n) const
         {
             advance_fn::n_(i, n, iterator_tag_of<I>{});
         }
-        // Advance to a certain position:
         template(typename I, typename S)(
             requires sentinel_for<S, I>)
         constexpr void operator()(I & i, S s) const
@@ -185,10 +160,9 @@ namespace ranges
             advance_fn::to_(
                 i, static_cast<S &&>(s), meta::bool_<assignable_from<I &, S>>());
         }
-        // Advance a certain number of times, with a bound:
         template(typename I, typename S)(
             requires sentinel_for<S, I>)
-        constexpr iter_difference_t<I> //
+        constexpr iter_difference_t<I>
         operator()(I & it, iter_difference_t<I> n, S bound) const
         {
             return advance_fn::bounded_(it,
@@ -204,7 +178,6 @@ namespace ranges
         constexpr void operator()(counted_iterator<I> & i, iter_difference_t<I> n) const;
     };
 
-    /// \sa `advance_fn`
     RANGES_INLINE_VARIABLE(advance_fn, advance)
 
 #if RANGES_CXX_IF_CONSTEXPR < RANGES_CXX_IF_CONSTEXPR_17
@@ -245,7 +218,6 @@ namespace ranges
         RANGES_EXPECT(0 <= d);
         advance(i, d);
     }
-    // Advance to a certain position:
     template<typename I, typename S>
     constexpr void advance_fn::to_(I & i, S s, ranges::cxx14_port::true_type)
     {
@@ -330,7 +302,6 @@ namespace ranges
         }
     };
 
-    /// \sa `next_fn`
     RANGES_INLINE_VARIABLE(next_fn, next)
 
     struct prev_fn
@@ -357,15 +328,14 @@ namespace ranges
         }
     };
 
-    /// \sa `prev_fn`
     RANGES_INLINE_VARIABLE(prev_fn, prev)
 
     struct iter_enumerate_fn
     {
     private:
         template(typename I, typename S)(
-            requires (!sized_sentinel_for<I, I>)) //
-        static constexpr std::pair<iter_difference_t<I>, I> //
+            requires (!sized_sentinel_for<I, I>))
+        static constexpr std::pair<iter_difference_t<I>, I>
         impl_i(I first, S last, sentinel_tag)
         {
             iter_difference_t<I> d = 0;
@@ -375,7 +345,7 @@ namespace ranges
         }
         template(typename I, typename S)(
             requires sized_sentinel_for<I, I>)
-        static constexpr std::pair<iter_difference_t<I>, I> //
+        static constexpr std::pair<iter_difference_t<I>, I>
         impl_i(I first, S end_, sentinel_tag)
         {
             I last = ranges::next(first, end_);
@@ -384,7 +354,7 @@ namespace ranges
             return {n, last};
         }
         template<typename I, typename S>
-        static constexpr std::pair<iter_difference_t<I>, I> //
+        static constexpr std::pair<iter_difference_t<I>, I>
         impl_i(I first, S last, sized_sentinel_tag)
         {
             auto n = static_cast<iter_difference_t<I>>(last - first);
@@ -403,7 +373,6 @@ namespace ranges
         }
     };
 
-    /// \sa `iter_enumerate_fn`
     RANGES_INLINE_VARIABLE(iter_enumerate_fn, iter_enumerate)
 
     struct iter_distance_fn
@@ -434,7 +403,6 @@ namespace ranges
         }
     };
 
-    /// \sa `iter_distance_fn`
     RANGES_INLINE_VARIABLE(iter_distance_fn, iter_distance)
 
     struct iter_distance_compare_fn
@@ -476,15 +444,13 @@ namespace ranges
         }
     };
 
-    /// \sa `iter_distance_compare_fn`
     RANGES_INLINE_VARIABLE(iter_distance_compare_fn, iter_distance_compare)
 
-    // Like distance(b,e), but guaranteed to be O(1)
     struct iter_size_fn
     {
         template(typename I, typename S)(
             requires sized_sentinel_for<S, I>)
-        constexpr meta::_t<cxx14::make_unsigned<iter_difference_t<I>>> //
+        constexpr meta::_t<cxx14::make_unsigned<iter_difference_t<I>>>
         operator()(I const & first, S last) const
         {
             using size_type = meta::_t<cxx14::make_unsigned<iter_difference_t<I>>>;
@@ -494,10 +460,8 @@ namespace ranges
         }
     };
 
-    /// \sa `iter_size_fn`
     RANGES_INLINE_VARIABLE(iter_size_fn, iter_size)
 
-    /// \cond
     namespace adl_uncounted_recounted_detail
     {
         template<typename I>
@@ -530,8 +494,7 @@ namespace ranges
                 return recounted((I &&) i, (J &&) j, n);
             }
         };
-    } // namespace adl_uncounted_recounted_detail
-    /// \endcond
+    }
 
     RANGES_INLINE_VARIABLE(adl_uncounted_recounted_detail::uncounted_fn, uncounted)
     RANGES_INLINE_VARIABLE(adl_uncounted_recounted_detail::recounted_fn, recounted)
@@ -559,14 +522,12 @@ namespace ranges
             requires range<Rng>)
         constexpr std::pair<range_difference_t<Rng>, iterator_t<Rng>> operator()(Rng && rng) const
         {
-            // Better not be trying to compute the distance of an infinite range:
             RANGES_EXPECT(!is_infinite<Rng>::value);
             return enumerate_fn::impl_r(
                 rng, common_range_tag_of<Rng>(), sized_range_tag_of<Rng>());
         }
     };
 
-    /// \sa `enumerate_fn`
     RANGES_INLINE_VARIABLE(enumerate_fn, enumerate)
 
     struct distance_fn : iter_distance_fn
@@ -590,23 +551,19 @@ namespace ranges
             requires range<Rng>)
         constexpr range_difference_t<Rng> operator()(Rng && rng) const
         {
-            // Better not be trying to compute the distance of an infinite range:
             RANGES_EXPECT(!is_infinite<Rng>::value);
             return distance_fn::impl_r(rng, sized_range_tag_of<Rng>());
         }
     };
 
-    /// \sa `distance_fn`
     RANGES_INLINE_VARIABLE(distance_fn, distance)
 
-    // The interface of distance_compare is taken from Util.listLengthCmp in the GHC API.
     struct distance_compare_fn : iter_distance_compare_fn
     {
     private:
         template<typename Rng>
         static constexpr int impl_r(Rng & rng, range_difference_t<Rng> n, range_tag)
         {
-            // Infinite ranges are always compared to be larger than a finite number.
             return is_infinite<Rng>::value
                        ? 1
                        : iter_distance_compare(begin(rng), end(rng), n);
@@ -614,7 +571,7 @@ namespace ranges
         template<typename Rng>
         static constexpr int impl_r(Rng & rng, range_difference_t<Rng> n, sized_range_tag)
         {
-            auto dist = distance(rng); // O(1) since rng is a sized_range
+            auto dist = distance(rng);
             if(dist > n)
                 return 1;
             else if(dist < n)
@@ -634,7 +591,6 @@ namespace ranges
         }
     };
 
-    /// \sa `distance_compare_fn`
     RANGES_INLINE_VARIABLE(distance_compare_fn, distance_compare)
 
     namespace cpp20
@@ -643,10 +599,9 @@ namespace ranges
         using ranges::distance;
         using ranges::next;
         using ranges::prev;
-    } // namespace cpp20
-    /// @}
-} // namespace ranges
+    }
+}
 
 #include <range/v3/detail/epilogue.hpp>
 
-#endif // RANGES_V3_ITERATOR_OPERATIONS_HPP
+#endif

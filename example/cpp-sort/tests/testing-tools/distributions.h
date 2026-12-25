@@ -1,13 +1,6 @@
-/*
- * Copyright (c) 2015-2022 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #ifndef CPPSORT_TESTSUITE_DISTRIBUTIONS_H_
 #define CPPSORT_TESTSUITE_DISTRIBUTIONS_H_
 
-////////////////////////////////////////////////////////////
-// Headers
-////////////////////////////////////////////////////////////
 #include <random>
 #include <cpp-sort/detail/bitops.h>
 #include "random.h"
@@ -28,7 +21,6 @@ namespace dist
             };
         }
 
-        // Make it easier to specify explicit template parameters
         template<typename T=long long int, typename OutputIterator>
         auto call(OutputIterator out, long long int size) const
             -> decltype(auto)
@@ -114,9 +106,6 @@ namespace dist
     struct ascending_duplicates:
         distribution<ascending_duplicates>
     {
-        // Ascending (sorted) distribution with series of 10
-        // times the same integer value, used to test specific
-        // algorithms against inputs with duplicate values
 
         template<typename T=long long int, typename OutputIterator>
         auto operator()(OutputIterator out, long long int size) const
@@ -245,9 +234,6 @@ namespace dist
     struct inversions:
         distribution<inversions>
     {
-        // Percentage of chances that an "out-of-place" value
-        // is produced for each position, the goal is to test
-        // Inv-adaptive algorithms
         double factor;
 
         constexpr explicit inversions(double factor) noexcept:
@@ -258,9 +244,7 @@ namespace dist
         auto operator()(OutputIterator out, long long int size) const
             -> void
         {
-            // Generate a percentage of error
             std::uniform_real_distribution<double> percent_dis(0.0, 1.0);
-            // Generate a random value
             std::uniform_int_distribution<long long int> value_dis(0, size - 1);
 
             for (long long int i = 0; i < size; ++i) {
@@ -276,9 +260,6 @@ namespace dist
     struct median_of_3_killer:
         distribution<median_of_3_killer>
     {
-        // This distribution comes from *A Killer Adversary for Quicksort*
-        // by M. D. McIlroy, and is supposed to trick several quicksort
-        // implementations with common pivot selection methods go quadratic
 
         template<typename T=long long int, typename OutputIterator>
         auto operator()(OutputIterator out, long long int size) const
@@ -299,4 +280,4 @@ namespace dist
     };
 }
 
-#endif // CPPSORT_TESTSUITE_DISTRIBUTIONS_H_
+#endif

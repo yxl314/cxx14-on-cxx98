@@ -1,15 +1,3 @@
-// Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
-// 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
-// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
-
-// move 模块单元测试：move 感知的泛型 swap（契约 #2/#20/#21）。
-//
-// 只使用公开接口：<cxx14/move/move.hpp> + 共享辅助类型。
-// 覆盖三档分派（tag 构造+tag 赋值 / 仅 tag 构造+拷贝赋值 / 无 tag 构造=拷贝三交换）、
-// union、二维数组递归、自交换保护与 addressof 绕过用户 operator&。
-
 #include <gtest/gtest.h>
 
 #include <cxx14/move/move.hpp>
@@ -31,9 +19,8 @@ union union_value
 	double real;
 };
 
-} // namespace
+}
 
-// CONTRACT: move:20 —— 档① 有 tag 移动构造 + tag 移动赋值：三次 tag 移动（零拷贝）
 TEST(MoveSwap, TagCtorTagAssignUsesMovePath)
 {
 	movable::reset();
@@ -56,7 +43,6 @@ TEST(MoveSwap, TagCtorTagAssignUsesMovePath)
 	EXPECT_TRUE(all_constructions_destroyed(movable::count()));
 }
 
-// CONTRACT: move:20 —— 档② 只有 tag 构造、没有 tag 赋值：拷贝赋值回退混合路径
 TEST(MoveSwap, TagCtorCopyAssignUsesCopyAssignFallback)
 {
 	tag_ctor_copy_assign::reset();
@@ -75,7 +61,6 @@ TEST(MoveSwap, TagCtorCopyAssignUsesCopyAssignFallback)
 	EXPECT_TRUE(all_constructions_destroyed(tag_ctor_copy_assign::count()));
 }
 
-// CONTRACT: move:20 —— 档③ 无 tag 构造：三次拷贝交换
 TEST(MoveSwap, CopyOnlyUsesCopyTripleSwap)
 {
 	copy_only::reset();
@@ -94,7 +79,6 @@ TEST(MoveSwap, CopyOnlyUsesCopyTripleSwap)
 	EXPECT_TRUE(all_constructions_destroyed(copy_only::count()));
 }
 
-// CONTRACT: move:20 —— union 是 class type：必须可 swap（BUG-MOVE-002 回归）
 TEST(MoveSwap, UnionCanBeSwapped)
 {
 	union_value first;
@@ -120,7 +104,6 @@ TEST(MoveSwap, UnionCanBeSwapped)
 	EXPECT_EQ(11, second_array[1].integer);
 }
 
-// CONTRACT: move:20 —— 自交换不做任何移动/拷贝
 TEST(MoveSwap, SelfSwapIsNoOp)
 {
 	movable::reset();
@@ -136,21 +119,19 @@ TEST(MoveSwap, SelfSwapIsNoOp)
 	EXPECT_EQ(0, movable::count().live);
 }
 
-// CONTRACT: move:2 —— 自交换保护与 addressof 绕过重载 operator&（BUG-MOVE-001 回归）
 TEST(MoveSwap, AddressOfBypassKeepsSelfSwapGuardCorrect)
 {
 	hijack_address first(1);
 	hijack_address second(2);
 
-	cxx14::swap(first, second);         // 若用裸 & 取址，两者都被判成“同一对象”而不交换
+	cxx14::swap(first, second);
 	EXPECT_EQ(2, first.value);
 	EXPECT_EQ(1, second.value);
 
-	cxx14::swap(first, first);          // 真正的自交换仍然 no-op
+	cxx14::swap(first, first);
 	EXPECT_EQ(2, first.value);
 }
 
-// CONTRACT: move:21 —— 数组重载逐元素交换（标量 / 类元素 / 二维递归）
 TEST(MoveSwap, PredefinedArrayOverloadSwapsElementwise)
 {
 	int first[3] = { 1, 2, 3 };
@@ -191,7 +172,6 @@ TEST(MoveSwap, PredefinedArrayOverloadSwapsElementwise)
 	EXPECT_EQ(4, grid_second[1][1]);
 }
 
-// CONTRACT: move:21 —— 数组自交换 no-op
 TEST(MoveSwap, SelfArraySwapIsNoOp)
 {
 	int values[3] = { 1, 2, 3 };

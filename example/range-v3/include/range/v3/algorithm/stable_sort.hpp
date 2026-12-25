@@ -1,38 +1,3 @@
-/// \file
-// Range v3 library
-//
-//  Copyright Eric Niebler 2013-present
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-//
-//  Copyright (c) 1994
-//  Hewlett-Packard Company
-//
-//  Permission to use, copy, modify, distribute and sell this software
-//  and its documentation for any purpose is hereby granted without fee,
-//  provided that the above copyright notice appear in all copies and
-//  that both that copyright notice and this permission notice appear
-//  in supporting documentation.  Hewlett-Packard Company makes no
-//  representations about the suitability of this software for any
-//  purpose.  It is provided "as is" without express or implied warranty.
-//
-//  Copyright (c) 1996
-//  Silicon Graphics Computer Systems, Inc.
-//
-//  Permission to use, copy, modify, distribute and sell this software
-//  and its documentation for any purpose is hereby granted without fee,
-//  provided that the above copyright notice appear in all copies and
-//  that both that copyright notice and this permission notice appear
-//  in supporting documentation.  Silicon Graphics makes no
-//  representations about the suitability of this software for any
-//  purpose.  It is provided "as is" without express or implied warranty.
-//
-
 #ifndef RANGES_V3_ALGORITHM_STABLE_SORT_HPP
 #define RANGES_V3_ALGORITHM_STABLE_SORT_HPP
 
@@ -63,10 +28,7 @@
 
 namespace ranges
 {
-    /// \addtogroup group-algorithms
-    /// @{
 
-    /// \cond
     namespace detail
     {
         template<typename I, typename C, typename P>
@@ -131,8 +93,6 @@ namespace ranges
             detail::insertion_sort(first, last, pred, proj);
         }
 
-        // buffer points to raw memory, we create objects, and then restore the buffer to
-        // raw memory by destroying the objects on return.
         template<typename I, typename V, typename C, typename P>
         void merge_sort_with_buffer(I first, I last, V * buffer, C & pred, P & proj)
         {
@@ -141,8 +101,6 @@ namespace ranges
             detail::chunk_insertion_sort(first, last, step_size, pred, proj);
             if(step_size >= len)
                 return;
-            // The first call to merge_sort_loop moves into raw storage. Construct
-            // on-demand and keep track of how many objects we need to destroy.
             V * buffer_end = buffer + static_cast<std::ptrdiff_t>(len);
             auto tmpbuf = make_raw_buffer(buffer);
             detail::merge_sort_loop(first, last, tmpbuf.begin(), step_size, pred, proj);
@@ -158,7 +116,6 @@ namespace ranges
             goto loop;
         }
 
-        // buffer points to raw memory
         template<typename I, typename V, typename C, typename P>
         void stable_sort_adaptive(I first, I last, V * buffer, std::ptrdiff_t buffer_size,
                                   C & pred, P & proj)
@@ -187,12 +144,10 @@ namespace ranges
                                    std::ref(pred),
                                    std::ref(proj));
         }
-    } // namespace detail
-    /// \endcond
+    }
 
     RANGES_FUNC_BEGIN(stable_sort)
 
-        /// \brief function template \c stable_sort
         template(typename I, typename S, typename C = less, typename P = identity)(
             requires sortable<I, C, P> AND random_access_iterator<I> AND
             sentinel_for<S, I>)
@@ -213,11 +168,10 @@ namespace ranges
             return last;
         }
 
-        /// \overload
         template(typename Rng, typename C = less, typename P = identity)(
             requires sortable<iterator_t<Rng>, C, P> AND random_access_range<Rng>)
-        borrowed_iterator_t<Rng> //
-        RANGES_FUNC(stable_sort)(Rng && rng, C pred = C{}, P proj = P{}) //
+        borrowed_iterator_t<Rng>
+        RANGES_FUNC(stable_sort)(Rng && rng, C pred = C{}, P proj = P{})
         {
             return (*this)(begin(rng), end(rng), std::move(pred), std::move(proj));
         }
@@ -228,8 +182,7 @@ namespace ranges
     {
         using ranges::stable_sort;
     }
-    /// @}
-} // namespace ranges
+}
 
 #include <range/v3/detail/epilogue.hpp>
 

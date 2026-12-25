@@ -1,16 +1,3 @@
-/// \file
-// Range v3 library
-//
-//  Copyright Eric Niebler 2013-present
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-//
-
 #ifndef RANGES_V3_VIEW_ADJACENT_REMOVE_IF_HPP
 #define RANGES_V3_VIEW_ADJACENT_REMOVE_IF_HPP
 
@@ -34,8 +21,6 @@
 
 namespace ranges
 {
-    /// \addtogroup group-views
-    /// @{
     template<typename Rng, typename Pred>
     struct RANGES_EMPTY_BASES adjacent_remove_if_view
       : view_adaptor<adjacent_remove_if_view<Rng, Pred>, Rng,
@@ -71,7 +56,7 @@ namespace ranges
                 rng_->satisfy_forward(++it);
             }
             CPP_member
-            constexpr auto prev(iterator_t<Rng> & it) const //
+            constexpr auto prev(iterator_t<Rng> & it) const
                 -> CPP_ret(void)(
                     requires bidirectional_range<Rng>)
             {
@@ -86,7 +71,7 @@ namespace ranges
             return {this};
         }
         CPP_member
-        constexpr auto end_adaptor() //
+        constexpr auto end_adaptor()
             -> CPP_ret(adaptor)(
                 requires common_range<Rng>)
         {
@@ -95,7 +80,7 @@ namespace ranges
             return {this};
         }
         CPP_member
-        constexpr auto end_adaptor() noexcept //
+        constexpr auto end_adaptor() noexcept
             -> CPP_ret(adaptor_base)(
                 requires (!common_range<Rng>))
         {
@@ -153,7 +138,7 @@ namespace ranges
             template(typename Rng, typename Pred)(
                 requires viewable_range<Rng> AND forward_range<Rng> AND
                     indirect_binary_predicate_<Pred, iterator_t<Rng>, iterator_t<Rng>>)
-            constexpr adjacent_remove_if_view<all_t<Rng>, Pred> //
+            constexpr adjacent_remove_if_view<all_t<Rng>, Pred>
             operator()(Rng && rng, Pred pred) const
             {
                 return {all(static_cast<Rng &&>(rng)), std::move(pred)};
@@ -172,12 +157,9 @@ namespace ranges
             }
         };
 
-        /// \relates adjacent_remove_if_fn
-        /// \ingroup group-views
         RANGES_INLINE_VARIABLE(adjacent_remove_if_fn, adjacent_remove_if)
-    } // namespace views
-    /// @}
-} // namespace ranges
+    }
+}
 
 #include <range/v3/detail/epilogue.hpp>
 #include <range/v3/detail/satisfy_boost_range.hpp>

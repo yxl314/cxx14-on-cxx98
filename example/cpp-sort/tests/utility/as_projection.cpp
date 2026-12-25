@@ -1,7 +1,3 @@
-/*
- * Copyright (c) 2016-2022 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #include <algorithm>
 #include <functional>
 #include <iterator>
@@ -24,7 +20,6 @@ namespace
             noexcept(noexcept(static_cast<T&&>(lhs) > static_cast<U&&>(rhs)))
             -> decltype(static_cast<T&&>(lhs) > static_cast<U&&>(rhs))
         {
-            // Compare values in reverse order
             return static_cast<T&&>(lhs) > static_cast<U&&>(rhs);
         }
 

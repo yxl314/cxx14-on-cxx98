@@ -1,9 +1,6 @@
 #!/bin/bash
 set -eux
 
-#g++ ../jtest/jtest.cpp -o jtest_release.exe -Wall -D_DEBUG -O2
-#g++ ../ntest/ntest.cpp -o ntest_release.exe -Wall -D_DEBUG -O2
-#g++ ../../example/peterson/peterson.cpp -o peterson_release.exe -Wall -D_DEBUG -O2
 g++ ../../example/proxy_collector/proxy_collector.cpp -o proxy_collector_release.exe -Wall -D_DEBUG -O2
 g++ ../../example/ref_counting/ref_counting.cpp -o ref_counting_release.exe -Wall -D_DEBUG -O2
 g++ ../../example/smr/smr.cpp -o smr_release.exe -Wall -D_DEBUG -O2

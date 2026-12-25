@@ -1,17 +1,3 @@
-/// \file
-// Range v3 library
-//
-//  Copyright Eric Niebler 2013-present
-//  Copyright Casey Carter 2017
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-//
-
 #ifndef RANGES_V3_VIEW_STRIDE_HPP
 #define RANGES_V3_VIEW_STRIDE_HPP
 
@@ -39,7 +25,6 @@
 
 namespace ranges
 {
-    /// \cond
     template<typename Rng>
     struct stride_view;
 
@@ -50,18 +35,12 @@ namespace ranges
             view_adaptor<stride_view<Rng>, Rng,
                          is_finite<Rng>::value ? finite : range_cardinality<Rng>::value>;
 
-        // Bidirectional stride views need to remember the distance between
-        // the penultimate iterator and the last iterator - which may be less
-        // than the stride - so that decrementing an last iterator properly
-        // produces the penultimate iterator. stride_view_base specializes on
-        // that distinction so that only Bidirectional stride views have the
-        // data member "offset_".
         template<typename Rng, bool BidiRange>
         struct stride_view_base_;
         template<typename Rng>
         using stride_view_base = stride_view_base_<Rng, (bool)bidirectional_range<Rng>>;
 
-        template<typename Rng, bool /*= bidirectional_range<Rng>*/>
+        template<typename Rng, bool >
         struct stride_view_base_ : stride_view_adaptor<Rng>
         {
             stride_view_base_() = default;
@@ -124,31 +103,20 @@ namespace ranges
 
             range_difference_t<Rng> stride_;
         };
-    } // namespace detail
-    /// \endcond
+    }
 
-    /// \addtogroup group-views
-    /// @{
     template<typename Rng>
     struct stride_view : detail::stride_view_base<Rng>
     {
     private:
         friend range_access;
 
-        // stride_view const models Range if Rng const models Range, and
-        // either (1) Rng is sized, so we can pre-calculate offset_, or (2)
-        // Rng is !Bidirectional, so it does not need offset_.
         static constexpr bool const_iterable() noexcept
         {
             return range<Rng const> &&
                    (sized_range<Rng const> || !bidirectional_range<Rng const>);
         }
 
-        // If the underlying range doesn't model common_range, then we can't
-        // decrement the last and there's no reason to adapt the sentinel. Strictly
-        // speaking, we don't have to adapt the last iterator of input and forward
-        // ranges, but in the interests of making the resulting stride view model
-        // common_range, adapt it anyway.
         template<bool Const>
         static constexpr bool can_bound() noexcept
         {
@@ -172,7 +140,7 @@ namespace ranges
               : rng_(rng)
             {}
             template(bool Other)(
-                requires Const AND CPP_NOT(Other)) //
+                requires Const AND CPP_NOT(Other))
             adaptor(adaptor<Other> that)
               : rng_(that.rng_)
             {}
@@ -187,7 +155,7 @@ namespace ranges
                 }
             }
             CPP_member
-            constexpr auto prev(iterator_t<CRng> & it) //
+            constexpr auto prev(iterator_t<CRng> & it)
                 -> CPP_ret(void)(
                     requires bidirectional_range<CRng>)
             {
@@ -213,7 +181,7 @@ namespace ranges
                 return delta / rng_->stride_;
             }
             CPP_member
-            constexpr auto advance(iterator_t<CRng> & it, range_difference_t<Rng> n) //
+            constexpr auto advance(iterator_t<CRng> & it, range_difference_t<Rng> n)
                 -> CPP_ret(void)(
                     requires random_access_range<CRng>)
             {
@@ -232,7 +200,6 @@ namespace ranges
                     auto delta = ranges::advance(it, n, last);
                     if(it == last)
                     {
-                        // advance hit the last of the base range.
                         rng_->set_offset(delta % rng_->stride_);
                     }
                 }
@@ -260,13 +227,13 @@ namespace ranges
             return adaptor<true>{this};
         }
 
-        constexpr meta::if_c<can_bound<false>(), adaptor<false>, adaptor_base> //
+        constexpr meta::if_c<can_bound<false>(), adaptor<false>, adaptor_base>
         end_adaptor() noexcept
         {
             return {this};
         }
         CPP_member
-        constexpr auto end_adaptor() const noexcept //
+        constexpr auto end_adaptor() const noexcept
             -> CPP_ret(meta::if_c<can_bound<true>(), adaptor<true>, adaptor_base>)(
                 requires (const_iterable()))
         {
@@ -288,7 +255,7 @@ namespace ranges
                    static_cast<size_type>(this->stride_);
         }
         CPP_auto_member
-        constexpr auto CPP_fun(size)()(const //
+        constexpr auto CPP_fun(size)()(const
             requires sized_range<Rng const>)
         {
             using size_type = range_size_t<Rng const>;
@@ -310,7 +277,7 @@ namespace ranges
         {
             template(typename Rng)(
                 requires viewable_range<Rng> AND input_range<Rng>)
-            constexpr stride_view<all_t<Rng>> //
+            constexpr stride_view<all_t<Rng>>
             operator()(Rng && rng, range_difference_t<Rng> step) const
             {
                 return stride_view<all_t<Rng>>{all(static_cast<Rng &&>(rng)), step};
@@ -329,12 +296,9 @@ namespace ranges
             }
         };
 
-        /// \relates stride_fn
-        /// \ingroup group-views
         RANGES_INLINE_VARIABLE(stride_fn, stride)
-    } // namespace views
-    /// @}
-} // namespace ranges
+    }
+}
 
 #include <range/v3/detail/epilogue.hpp>
 #include <range/v3/detail/satisfy_boost_range.hpp>

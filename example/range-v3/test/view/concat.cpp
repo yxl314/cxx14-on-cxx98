@@ -1,14 +1,3 @@
-// Range v3 library
-//
-//  Copyright Eric Niebler 2014-present
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-
 #include <array>
 #include <vector>
 #include <range/v3/core.hpp>
@@ -87,7 +76,6 @@ int main()
         check_equal(views::concat(f_rng0, f_rng1), {0, 2, 4});
     }
 
-    // Regression test for http://github.com/ericniebler/range-v3/issues/395.
     {
         int i = 0;
         auto rng = ranges::views::concat(ranges::views::generate([&]{ return i++; }))

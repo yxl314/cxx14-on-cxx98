@@ -1,27 +1,3 @@
-// Range v3 library
-//
-//  Copyright Eric Niebler 2014-present
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-//
-//  Copyright 2005 - 2007 Adobe Systems Incorporated
-//  Distributed under the MIT License(see accompanying file LICENSE_1_0_0.txt
-//  or a copy at http://stlab.adobe.com/licenses.html)
-
-//===----------------------------------------------------------------------===//
-//
-//                     The LLVM Compiler Infrastructure
-//
-// This file is dual licensed under the MIT and the University of Illinois Open
-// Source Licenses. See LICENSE.TXT for details.
-//
-//===----------------------------------------------------------------------===//
-
 #include <tuple>
 #include <vector>
 #include <range/v3/core.hpp>
@@ -94,7 +70,6 @@ struct S
 
 void test_proj()
 {
-    // Test projections
     const S ia[] = {S{1}, S{2}, S{3}, S{4}, S{6}, S{8}, S{5}, S{7}};
     S r1[10] = {S{0}};
     S r2[10] = {S{0}};
@@ -115,7 +90,6 @@ void test_proj()
 
 void test_rvalue()
 {
-    // Test rvalue ranges
     const S ia[] = {S{1}, S{2}, S{3}, S{4}, S{6}, S{8}, S{5}, S{7}};
     S r1[10] = {};
     S r2[10] = {};

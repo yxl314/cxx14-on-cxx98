@@ -1,14 +1,3 @@
-// Range v3 library
-//
-//  Copyright Andrey Diduh 2019
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-
 #include <vector>
 #include <cstdlib>
 #include <ctime>
@@ -30,76 +19,65 @@ void logic_test()
         return {1,2,3,4,5};
     };
 
-    // empty
     {
         std::vector<int> vec;
         vec |= actions::unstable_remove_if([](int) { return true; });
         CHECK(vec.empty());
     }
 
-    // all stay
     {
         std::vector<int> vec = make_vector();
         vec |= actions::unstable_remove_if([](int) { return false; });
         check_equal(vec, {1,2,3,4,5});
     }
 
-    // all remove
     {
         std::vector<int> vec = make_vector();
         vec |= actions::unstable_remove_if([](int) { return true; });
         CHECK(vec.empty());
     }
 
-    // remove one in the middle
     {
         std::vector<int> vec = make_vector();
         vec |= actions::unstable_remove_if([](int i) { return i == 2; });
         check_equal(vec, {1,5,3,4});
     }
 
-    // remove first
     {
         std::vector<int> vec = make_vector();
         vec |= actions::unstable_remove_if([](int i) { return i == 1; });
         check_equal(vec, {5,2,3,4});
     }
 
-    // remove last
     {
         std::vector<int> vec = make_vector();
         vec |= actions::unstable_remove_if([](int i) { return i == 5; });
         check_equal(vec, {1,2,3,4});
     }
 
-    // remove group in the middle
     {
         std::vector<int> vec = make_vector();
         vec |= actions::unstable_remove_if([](int i) { return i == 2 || i == 3 || i == 4; });
         check_equal(vec, {1,5});
     }
 
-    // remove group in the begin
     {
         std::vector<int> vec = make_vector();
         vec |= actions::unstable_remove_if([](int i) { return i == 1 || i == 2 || i == 3; });
         check_equal(vec, {5,4});
     }
 
-    // remove group in the end
     {
         std::vector<int> vec = make_vector();
         vec |= actions::unstable_remove_if([](int i) { return i == 3 || i == 4 || i == 5; });
         check_equal(vec, {1,2});
     }
 
-    // remains one in the middle
     {
         std::vector<int> vec = make_vector();
         vec |= actions::unstable_remove_if([](int i) { return i != 3; });
         check_equal(vec, {3});
     }
-    // remains group in the middle
     {
         std::vector<int> vec = make_vector();
         vec |= actions::unstable_remove_if([](int i) { return (i != 3) && (i != 4); });
@@ -109,10 +87,6 @@ void logic_test()
 
 void num_pred_calls_test()
 {
-    // std::ranges::remove_if requires:
-    // "Exactly N applications of the corresponding predicate and any projection, where N = (last - first)"
-    // https://en.cppreference.com/w/cpp/algorithm/ranges/remove
-    // so expect the same of unstable_remove_if
     using namespace ranges;
 
     int pred_invocation_counter = 0;
@@ -241,14 +215,12 @@ public:
         std::vector<Int> ordered_list;
         std::vector<Int> unordered_list;
 
-        // fill
         for(int i=0; i < size; ++i)
         {
             ordered_list.emplace_back(i);
             unordered_list.emplace_back(i);
         }
 
-        // erase
         const int erase_count = distr(eng);
         for(int i=0; i < erase_count; ++i)
         {
@@ -258,7 +230,6 @@ public:
             ordered_list |= actions::remove_if(pred);
         }
 
-        // compare
         unordered_list |= actions::sort;
         CHECK(ordered_list == unordered_list);
     }

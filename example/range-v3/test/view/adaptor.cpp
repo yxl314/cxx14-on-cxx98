@@ -1,14 +1,3 @@
-// Range v3 library
-//
-//  Copyright Eric Niebler 2014-present
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-
 #include <list>
 #include <vector>
 #include <sstream>
@@ -47,7 +36,6 @@ private:
 
         int t = 20;
 
-        // Cross-wire begin and end.
         base_iterator_t begin(my_reverse_view const &rng) const
         {
             return ranges::end(rng.base());
@@ -143,7 +131,6 @@ int main()
     CPP_assert(random_access_iterator<decltype(retro.begin())>);
     ::check_equal(retro, {4, 3, 2, 1});
 
-    // test cursor mixin
     CHECK( retro.begin().mixin_int == 120 );
     CHECK( *((retro.begin()+1).base()) == 4 );
     CHECK( (retro.begin()+1).base_plus_adaptor() == 24 );
@@ -164,7 +151,6 @@ int main()
     CPP_assert(!forward_iterator<decltype(r.begin())>);
     ::check_equal(r, {1, 2, 3, 4, 5, 6, 7, 8, 9, 1, 2, 3, 4, 5, 6, 7, 8, 9, 1, 2, 3, 4});
 
-    // test sentinel mixin
     CHECK(r.end().mixin_int == 120);
     CHECK(r.end().adaptor_access_test() == 20);
 

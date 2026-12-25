@@ -1,18 +1,6 @@
-/*
- * Copyright (c) 2017-2022 Morwenn
- * SPDX-License-Identifier: MIT
- */
-
-//          Copyright Malte Skarupke 2016.
-// Distributed under the Boost Software License, Version 1.0.
-//    (See http://www.boost.org/LICENSE_1_0.txt)
-//
 #ifndef CPPSORT_DETAIL_SKA_SORT_H_
 #define CPPSORT_DETAIL_SKA_SORT_H_
 
-////////////////////////////////////////////////////////////
-// Headers
-////////////////////////////////////////////////////////////
 #include <climits>
 #include <cstddef>
 #include <cstdint>
@@ -24,7 +12,7 @@
 #include <cpp-sort/utility/as_function.h>
 #include <cpp-sort/utility/iter_move.h>
 #include "attributes.h"
-#include "iterator_traits.h" // projected_t
+#include "iterator_traits.h"
 #include "memcpy_cast.h"
 #include "partition.h"
 #include "pdqsort.h"
@@ -35,13 +23,11 @@ namespace cppsort
 {
 namespace detail
 {
-    ////////////////////////////////////////////////////////////
-    // ska_sort algorithm
 
     template<typename Unsigned>
     auto to_unsigned_or_bool(Unsigned value)
         -> detail::enable_if_t<
-            detail::is_unsigned<Unsigned>::value, // also covers bool
+            detail::is_unsigned<Unsigned>::value,
             Unsigned
         >
     {
@@ -926,9 +912,6 @@ namespace detail
                                               static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
     }
 
-    ////////////////////////////////////////////////////////////
-    // Whether a type is sortable with ska_sort
-
     template<typename T>
     struct is_ska_sortable;
 
@@ -939,7 +922,6 @@ namespace detail
     template<template<typename...> class Op, typename... Args>
     using is_index_ska_sortable = is_ska_sortable<detected_t<Op, Args...>>;
 
-    // A bit hackish, but I'm bad at workarounds...
     template<>
     struct is_ska_sortable<nonesuch>:
         cxx14::false_type
@@ -982,10 +964,6 @@ namespace detail
         >
     {};
 
-    // Port adaptation: cxx14::tuple is not a variadic template (the pure C++98
-    // port uses 8 defaulted parameters padded with null_type), so the std-style
-    // `tuple<Args...>` partial specialization cannot be expressed.  Spell the
-    // fixed arity and treat null_type padding as trivially ska-sortable.
     template<>
     struct is_ska_sortable<cxx14::null_type>:
         cxx14::true_type
@@ -1011,4 +989,4 @@ namespace detail
     constexpr bool is_ska_sortable_v = is_ska_sortable<T>::value;
 }}
 
-#endif // CPPSORT_DETAIL_SKA_SORT_H_
+#endif

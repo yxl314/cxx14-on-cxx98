@@ -1,17 +1,3 @@
-// Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
-// 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
-// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
-
-// smart_ptr 1.1.9 跨 TU 链接/ODR 用例（第二翻译单元）：
-// - 对公开 inline 函数模板/运算符模板/成员函数取同一特化地址，与主 TU
-//   比较，验证多个 TU 中地址一致（单一实体，无内部链接副本）；
-// - 在第二 TU 以默认实参/模板默认实参调用公开 API，验证声明跨 TU 可见且
-//   与主 TU 解析到同一实体；
-// - 以基类成员指针取 owner_before，验证 P0-2 后其继承自 __shared_ptr
-//   基类的两个重载（GCC 6.4 shared_ptr.h 同形）。
-
 #include "smart_ptr_cxx14_linkage_shared.hpp"
 
 #include <cstddef>
@@ -90,4 +76,4 @@ bool tu2_owner_before(const cxx14::shared_ptr<int>& __a,
   return __a.owner_before(__b);
 }
 
-} // namespace smart_ptr_linkage_test
+}

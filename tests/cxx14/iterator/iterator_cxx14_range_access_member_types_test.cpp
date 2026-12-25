@@ -1,27 +1,3 @@
-// Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
-// 授权，并依 GCC Runtime Exception v3.1 授予额外许可；
-// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
-
-// iterator · C++14 标准模式 · 1.1.10 类型/成员/模板属性复核：成员-only range
-// 访问器返回类型精确化（B9 成员兜底的 C++11+ 档）。
-//
-// 1.1.10 审计结论：C++14 档成员-only range 的 begin/end/cbegin/cend/rbegin/
-// rend/crbegin/crend 返回类型由平台推导改为 `decltype(成员调用)`（与
-// [iterator.range] 24.7 及 GCC 6.4 `bits/range_access.h` 一致）；C++98 档保持
-// `CXX14_TYPEOF` + 逗号 `sizeof` 探针。修复前 C++14 档成员 begin() 返回
-// `void` 或按值不完整类型时，`sizeof(void)`/表达式探针导致硬错误/无匹配；
-// 修复后：
-//   * 成员返回 `void`：8 个访问器均可用，decltype 为 void；
-//   * 成员按值返回不完整类型：8 个访问器的 decltype 均精确给出该不完整类型
-//     （[expr.call] 允许未求值调用；实际调用仍要求完整类型，负向 #16/#17 锁定）；
-//   * 成员返回引用：decltype 保留引用（非 const 访问器得 `T*&`，const 访问器
-//     得 `T* const&`）；
-//   * 嵌套 `iterator` typedef 仍优先于成员兜底（既有 B9 语义不变）。
-// 契约：`docs/test-contract/iterator.md`（#13、#45）；证据见
-// `docs/验证/1.1.10/iterator.md`。
-
 #include <cxx14/iterator/iterator.hpp>
 #include <cxx14/type_traits/type_traits.hpp>
 
@@ -33,7 +9,6 @@
 namespace
 {
 
-// 成员全返回 void 的 range（8 个访问器各一成员重载；调用计数用 mutable）。
 struct void_member_range
 {
   mutable int begin_calls;
@@ -61,7 +36,6 @@ struct void_member_range
   void rend() const { ++crend_calls; }
 };
 
-// 成员按值返回不完整类型的 range（类型不需要完整即可参与 decltype/探测）。
 struct incomplete_element;
 struct incomplete_member_range
 {
@@ -75,7 +49,6 @@ struct incomplete_member_range
   incomplete_element rend() const;
 };
 
-// 成员返回引用的 range：非 const 成员返回 int*&，const 成员返回 int* const&。
 struct ref_member_range
 {
   int *data;
@@ -91,7 +64,6 @@ struct ref_member_range
   int *const &rend() const { return last; }
 };
 
-// 同时有嵌套 typedef 与成员：typedef 优先（既有 B9 语义）。
 struct typedef_priority_range
 {
   typedef int *iterator;
@@ -99,7 +71,6 @@ struct typedef_priority_range
   long *end();
 };
 
-// 仅 begin 成员的 range：begin 可命中但 end 无匹配（既有负向 #6 语义）。
 struct begin_only_range
 {
   int *data;
@@ -126,7 +97,6 @@ struct type_tag
   typedef int type;
 };
 
-// 任意类型（含 void/引用/不完整类型）均可绑定到 type_tag<T>::type*。
 template <typename T>
 probe_yes has_begin(int,
                     typename type_tag<decltype(cxx14::begin(*(T *)0))>::type * = 0);
@@ -150,8 +120,6 @@ probe_yes has_crend(int,
                     typename type_tag<decltype(cxx14::crend(*(const T *)0))>::type * = 0);
 template <typename T>
 probe_no has_crend(...);
-
-// --- 成员返回 void：decltype 精确为 void -----------------------------------
 
 static_assert(
     std::is_same<decltype(cxx14::begin(*(void_member_range *)0)), void>::value,
@@ -177,8 +145,6 @@ static_assert(std::is_same<decltype(cxx14::crbegin(*(void_member_range *)0)),
 static_assert(std::is_same<decltype(cxx14::crend(*(void_member_range *)0)),
                            void>::value,
               "1.1.10: 成员 const rend() 返回 void 时 cxx14::crend 返回 void");
-
-// --- 成员按值返回不完整类型：decltype 精确给出该类型且不要求完整 ----------
 
 static_assert(
     std::is_same<decltype(cxx14::begin(*(incomplete_member_range *)0)),
@@ -213,7 +179,6 @@ static_assert(
                  incomplete_element>::value,
     "1.1.10: 成员按值返回不完整类型时 cxx14::crend 的 decltype 精确");
 
-// SFINAE 探测：不完整返回类型可探测（不硬错误），非 range 仍为无匹配。
 static_assert(sizeof(has_begin<incomplete_member_range>(0)) == 2,
               "1.1.10: 不完整按值返回的成员 begin 可被探测");
 static_assert(sizeof(has_end<incomplete_member_range>(0)) == 2,
@@ -235,8 +200,6 @@ static_assert(sizeof(has_begin<begin_only_range>(0)) == 2,
 static_assert(sizeof(has_end<begin_only_range>(0)) == 1,
               "B9: 缺 end 成员时 cxx14::end 保持无匹配");
 
-// --- 成员返回引用：保留引用 -------------------------------------------------
-
 static_assert(std::is_same<decltype(cxx14::begin(*(ref_member_range *)0)),
                            int *&>::value,
               "1.1.10: 成员 begin() 返回 int*& 时 decltype 保留引用");
@@ -256,7 +219,6 @@ static_assert(std::is_same<decltype(cxx14::crbegin(*(ref_member_range *)0)),
                            int *const &>::value,
               "1.1.10: 成员 const rbegin() 返回 int* const& 时 decltype 保留引用");
 
-// 嵌套 typedef 优先：即使成员 begin 返回 long*，返回类型取 typedef iterator。
 static_assert(std::is_same<decltype(cxx14::begin(*(typedef_priority_range *)0)),
                            int *>::value,
               "B9: 嵌套 iterator typedef 优先于成员 begin 返回类型");
@@ -264,10 +226,8 @@ static_assert(std::is_same<decltype(cxx14::end(*(typedef_priority_range *)0)),
                            int *>::value,
               "B9: 嵌套 iterator typedef 优先于成员 end 返回类型");
 
-} // namespace
+}
 
-// CONTRACT: iterator:45
-// CONTRACT: iterator:28
 TEST(IteratorCxx14RangeMemberTypes, VoidMemberReturnsAreCallableAndVoid)
 {
   void_member_range nonconst;
@@ -290,7 +250,6 @@ TEST(IteratorCxx14RangeMemberTypes, VoidMemberReturnsAreCallableAndVoid)
   cxx14::crbegin(const_range);
   cxx14::crend(const_range);
 
-  // 非 const 对象：8 个访问器各命中一次非 const 成员或 const 成员（c*/cr*）。
   EXPECT_EQ(1, nonconst.begin_calls);
   EXPECT_EQ(1, nonconst.end_calls);
   EXPECT_EQ(1, nonconst.rbegin_calls);
@@ -303,7 +262,6 @@ TEST(IteratorCxx14RangeMemberTypes, VoidMemberReturnsAreCallableAndVoid)
   EXPECT_EQ(0, const_range.end_calls);
   EXPECT_EQ(0, const_range.rbegin_calls);
   EXPECT_EQ(0, const_range.rend_calls);
-  // const 对象：begin/end/rbegin/rend 也落到 const 成员重载。
   EXPECT_EQ(2, const_range.cbegin_calls);
   EXPECT_EQ(2, const_range.cend_calls);
   EXPECT_EQ(2, const_range.crbegin_calls);
@@ -312,8 +270,6 @@ TEST(IteratorCxx14RangeMemberTypes, VoidMemberReturnsAreCallableAndVoid)
   EXPECT_EQ(0, const_range.end_calls);
 }
 
-// CONTRACT: iterator:45
-// CONTRACT: iterator:28
 TEST(IteratorCxx14RangeMemberTypes, ReferenceMemberReturnsKeepReferenceAndValue)
 {
   int values[3] = {11, 22, 33};
@@ -339,7 +295,6 @@ TEST(IteratorCxx14RangeMemberTypes, ReferenceMemberReturnsKeepReferenceAndValue)
   EXPECT_EQ(values, crb);
   EXPECT_EQ(values + 3, cre);
 
-  // 引用语义：经返回引用改写成员。
   int other[3] = {44, 55, 66};
   cxx14::begin(range) = other;
   cxx14::end(range) = other + 3;
@@ -348,8 +303,6 @@ TEST(IteratorCxx14RangeMemberTypes, ReferenceMemberReturnsKeepReferenceAndValue)
   EXPECT_EQ(44, *cxx14::begin(range));
 }
 
-// CONTRACT: iterator:45
-// CONTRACT: iterator:28
 TEST(IteratorCxx14RangeMemberTypes, NonRangeAndMissingMembersStaySfinaeFriendly)
 {
   not_a_range value;

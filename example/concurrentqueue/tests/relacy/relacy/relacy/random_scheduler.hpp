@@ -1,12 +1,3 @@
-/*  Relacy Race Detector
- *  Copyright (c) 2008-2013, Dmitry S. Vyukov
- *  All rights reserved.
- *  This software is provided AS-IS with no warranty, either express or implied.
- *  This software is distributed under a license and may not be copied,
- *  modified or distributed except as expressly authorized under the
- *  terms of the license contained in the file LICENSE in this distribution.
- */
-
 #ifndef RL_RANDOM_SCHEDULER_HPP
 #define RL_RANDOM_SCHEDULER_HPP
 #ifdef _MSC_VER
@@ -51,7 +42,7 @@ public:
         return this->iter_ == this->params_.iteration_count;
     }
 
-    thread_id_t schedule_impl(unpark_reason& reason, unsigned /*yield*/)
+    thread_id_t schedule_impl(unpark_reason& reason, unsigned )
     {
         thread_id_t const running_thread_count = this->running_threads_count;
 
@@ -100,7 +91,6 @@ public:
     {
         (void)t;
         unsigned r = rand_.rand() % limit;
-        ///!!!
 #ifdef RL_MY_TEST
         if (this->iter_ == 8761115)
         {
@@ -117,15 +107,15 @@ public:
         return this->params_.iteration_count;
     }
 
-    void get_state_impl(std::ostream& /*ss*/)
+    void get_state_impl(std::ostream& )
     {
     }
 
-    void set_state_impl(std::istream& /*ss*/)
+    void set_state_impl(std::istream& )
     {
     }
 
-    void on_thread_block(thread_id_t /*th*/, bool /*yield*/)
+    void on_thread_block(thread_id_t , bool )
     {
     }
 

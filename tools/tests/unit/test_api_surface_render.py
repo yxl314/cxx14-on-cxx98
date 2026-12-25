@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """tools/api_surface_lib/render.py 单元测试。
 
 用合成 rows 覆盖 Markdown 转义/签名/约束渲染、按模块分表、
@@ -21,9 +20,6 @@ def _row(module="algorithm", **kwargs):
     return row
 
 
-# ---------------------------------------------------------------------------
-# 单行渲染
-# ---------------------------------------------------------------------------
 def test_md_cell_escapes_and_truncates():
     assert render._md_cell("a|b") == "a\\|b"
     assert render._md_cell("a\nb") == "a b"
@@ -67,9 +63,6 @@ def test_constraints_variants():
     assert render._constraints({}) == ""
 
 
-# ---------------------------------------------------------------------------
-# Markdown 分模块表
-# ---------------------------------------------------------------------------
 def test_write_markdown(tmp_path):
     rows = [
         _row("algorithm", kind="function", name="f", qualname="cxx14::f",
@@ -103,9 +96,6 @@ def test_write_markdown_empty(tmp_path):
     assert os.listdir(base) == []
 
 
-# ---------------------------------------------------------------------------
-# 摘要
-# ---------------------------------------------------------------------------
 def test_surface_counts():
     rows = [
         {"module": "algorithm", "kind": "function"},

@@ -1,13 +1,6 @@
-/*
- * Copyright (c) 2016-2025 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #ifndef CPPSORT_PROBES_OSC_H_
 #define CPPSORT_PROBES_OSC_H_
 
-////////////////////////////////////////////////////////////
-// Headers
-////////////////////////////////////////////////////////////
 #include <algorithm>
 #include <functional>
 #include <iterator>
@@ -40,7 +33,6 @@ namespace probe
                               Compare compare, Projection projection)
             -> ::cppsort::detail::difference_type_t<ForwardIterator>
         {
-            // Deprecated in-place O(n^2) algorithm
 
             using difference_type = cppsort::detail::difference_type_t<ForwardIterator>;
             auto&& comp = utility::as_function(compare);
@@ -83,39 +75,15 @@ namespace probe
                 return 0;
             }
 
-            ////////////////////////////////////////////////////////////
-            // Indirectly sort the iterators
-
-            // Copy the iterators in a vector
             cppsort::detail::immovable_vector<ForwardIterator> iterators(size);
             for (auto it = first; it != last; ++it) {
                 iterators.emplace_back(it);
             }
 
-            // Sort the iterators on pointed values
             cppsort::detail::pdqsort(
                 iterators.begin(), iterators.end(),
                 compare, utility::indirect{} | projection
             );
-
-            ////////////////////////////////////////////////////////////
-            // Compute the oscillation
-
-            // This algorithm was proposed by Control and works as follow:
-            // initialize a vector of N 0, then for each pair of elements
-            // in the collection (ex: (a,b), (b,c), (c,d), etc.), find the
-            // position of the elements of the pair in the sorted collection
-            // (pos_min and pos_max), increment cross[pos_min + 1] and
-            // decrement cross[pos_max - 1]. Then compute the prefix sum of
-            // cross, the oscillation is the sum of that prefix sum.
-
-            // Note: in the following algorithm, all upper_bound calls are
-            //       performed on the full iterator sequence without taking
-            //       advantage of the information we already have to reduce
-            //       the search space. This is because benchmarks reported
-            //       that reducing the search space made the algorithm up to
-            //       twice as slow. Comments in the code contain the lines
-            //       required to reduce the search space again.
 
             cxx14::vector<difference_type> cross(size, 0);
 
@@ -128,7 +96,6 @@ namespace probe
                 difference_type min_idx, max_idx;
                 if (comp(proj(*prev), proj(*current))) {
                     auto current_bounds = cppsort::detail::equal_range(
-                        //prev_bounds.second, cxx14::prev(iterators.end()), proj(*current),
                         iterators.begin(), iterators.end(), proj(*current),
                         compare, utility::indirect{} | projection
                     );
@@ -137,7 +104,6 @@ namespace probe
                     prev_bounds = current_bounds;
                 } else if (comp(proj(*current), proj(*prev))) {
                     auto current_bounds = cppsort::detail::equal_range(
-                        //iterators.begin(), prev_bounds.first, proj(*current),
                         iterators.begin(), iterators.end(), proj(*current),
                         compare, utility::indirect{} | projection
                     );
@@ -145,7 +111,6 @@ namespace probe
                     max_idx = prev_bounds.first - iterators.begin();
                     prev_bounds = current_bounds;
                 } else {
-                    // *prev == *current, bounds don't change
                     continue;
                 }
 
@@ -229,4 +194,4 @@ namespace probe
     }
 }}
 
-#endif // CPPSORT_PROBES_OSC_H_
+#endif

@@ -1,16 +1,3 @@
-/// \file
-// Range v3 library
-//
-//  Copyright Johel Guerrero 2019
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-//
-
 #ifndef RANGES_V3_VIEW_TRIM_HPP
 #define RANGES_V3_VIEW_TRIM_HPP
 
@@ -37,8 +24,6 @@
 
 namespace ranges
 {
-    /// \addtogroup group-views
-    /// @{
     template<typename Rng, typename Pred>
     struct trim_view : view_interface<trim_view<Rng, Pred>>
     {
@@ -88,12 +73,12 @@ namespace ranges
     };
 
     template<typename Rng, typename Pred>
-    RANGES_INLINE_VAR constexpr bool enable_borrowed_range<trim_view<Rng, Pred>> = //
+    RANGES_INLINE_VAR constexpr bool enable_borrowed_range<trim_view<Rng, Pred>> =
         enable_borrowed_range<Rng>;
 
 #if RANGES_CXX_DEDUCTION_GUIDES >= RANGES_CXX_DEDUCTION_GUIDES_17
     template<typename Rng, typename Pred>
-    trim_view(Rng &&, Pred) //
+    trim_view(Rng &&, Pred)
         -> trim_view<views::all_t<Rng>, Pred>;
 #endif
 
@@ -108,8 +93,8 @@ namespace ranges
                 requires viewable_range<Rng> AND bidirectional_range<Rng> AND
                     indirect_unary_predicate<Pred, iterator_t<Rng>> AND
                         common_range<Rng>)
-            constexpr trim_view<all_t<Rng>, Pred> //
-            operator()(Rng && rng, Pred pred) const //
+            constexpr trim_view<all_t<Rng>, Pred>
+            operator()(Rng && rng, Pred pred) const
             {
                 return {all(static_cast<Rng &&>(rng)), std::move(pred)};
             }
@@ -117,7 +102,7 @@ namespace ranges
                 requires viewable_range<Rng> AND bidirectional_range<Rng> AND
                     indirect_unary_predicate<composed<Pred, Proj>, iterator_t<Rng>> AND
                     common_range<Rng>)
-            constexpr trim_view<all_t<Rng>, composed<Pred, Proj>> //
+            constexpr trim_view<all_t<Rng>, composed<Pred, Proj>>
             operator()(Rng && rng, Pred pred, Proj proj) const
             {
                 return {all(static_cast<Rng &&>(rng)),
@@ -128,12 +113,12 @@ namespace ranges
         struct trim_bind_fn
         {
             template<typename Pred>
-            constexpr auto operator()(Pred pred) const // TODO: underconstrained
+            constexpr auto operator()(Pred pred) const
             {
                 return make_view_closure(bind_back(trim_base_fn{}, std::move(pred)));
             }
             template(typename Pred, typename Proj)(
-                requires (!range<Pred>)) // TODO: underconstrained
+                requires (!range<Pred>))
             constexpr auto operator()(Pred && pred, Proj proj) const
             {
                 return make_view_closure(bind_back(
@@ -148,15 +133,12 @@ namespace ranges
             using trim_bind_fn::operator();
         };
 
-        /// \relates trim_fn
-        /// \ingroup group-views
         RANGES_INLINE_VARIABLE(trim_fn, trim)
-    } // namespace views
-    /// @}
-} // namespace ranges
+    }
+}
 
 #include <range/v3/detail/epilogue.hpp>
 #include <range/v3/detail/satisfy_boost_range.hpp>
 RANGES_SATISFY_BOOST_RANGE(::ranges::trim_view)
 
-#endif // RANGES_V3_VIEW_TRIM_HPP
+#endif

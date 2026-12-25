@@ -1,18 +1,3 @@
-/*
- * Distributed under the Boost Software License, Version 1.0.
- * (See accompanying file LICENSE_1_0.txt or copy at
- * http://www.boost.org/LICENSE_1_0.txt)
- *
- * Copyright (c) 2009 Helge Bahmann
- * Copyright (c) 2012 Tim Blechmann
- * Copyright (c) 2014 Andrey Semashev
- */
-/*!
- * \file   atomic/detail/ops_gcc_x86.hpp
- *
- * This header contains implementation of the \c operations template.
- */
-
 #ifndef BOOST_ATOMIC_DETAIL_OPS_GCC_X86_HPP_INCLUDED_
 #define BOOST_ATOMIC_DETAIL_OPS_GCC_X86_HPP_INCLUDED_
 
@@ -477,7 +462,7 @@ struct operations< 16u, Signed > :
 {
 };
 
-#endif // defined(BOOST_ATOMIC_DETAIL_X86_HAS_CMPXCHG16B)
+#endif
 
 BOOST_FORCEINLINE void thread_fence(memory_order order) BOOST_NOEXCEPT
 {
@@ -505,10 +490,10 @@ BOOST_FORCEINLINE void signal_fence(memory_order order) BOOST_NOEXCEPT
         __asm__ __volatile__ ("" ::: "memory");
 }
 
-} // namespace detail
-} // namespace atomics
-} // namespace boost
+}
+}
+}
 
 #undef BOOST_ATOMIC_DETAIL_TEMP_CAS_REGISTER
 
-#endif // BOOST_ATOMIC_DETAIL_OPS_GCC_X86_HPP_INCLUDED_
+#endif

@@ -1,18 +1,3 @@
-/// \file cycle.hpp
-// Range v3 library
-//
-//  Copyright Eric Niebler 2013-present
-//  Copyright Gonzalo Brito Gadeschi 2015
-//  Copyright Casey Carter 2015
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-//
-
 #ifndef RANGES_V3_VIEW_CYCLE_HPP
 #define RANGES_V3_VIEW_CYCLE_HPP
 
@@ -43,9 +28,7 @@
 
 namespace ranges
 {
-    /// \addtogroup group-views
-    /// @{
-    template<typename Rng, bool /* = (bool) is_infinite<Rng>() */>
+    template<typename Rng, bool >
     struct RANGES_EMPTY_BASES cycled_view
       : view_facade<cycled_view<Rng>, infinite>
       , private detail::non_propagating_cache<iterator_t<Rng>, cycled_view<Rng>,
@@ -103,19 +86,17 @@ namespace ranges
               , it_(ranges::begin(rng->rng_))
             {}
             template(bool Other)(
-                requires IsConst AND CPP_NOT(Other)) //
+                requires IsConst AND CPP_NOT(Other))
             cursor(cursor<Other> that)
               : rng_(that.rng_)
               , it_(std::move(that.it_))
             {}
-            // clang-format off
             auto CPP_auto_fun(read)()(const)
             (
                 return *it_
             )
-            // clang-format on
             CPP_member
-            auto equal(cursor const & pos) const //
+            auto equal(cursor const & pos) const
                 -> CPP_ret(bool)(
                     requires equality_comparable<iterator>)
             {
@@ -134,13 +115,13 @@ namespace ranges
                 }
             }
             CPP_member
-            auto prev() //
+            auto prev()
                 -> CPP_ret(void)(
                     requires bidirectional_range<CRng>)
             {
                 if(it_ == ranges::begin(rng_->rng_))
                 {
-                    RANGES_EXPECT(n_ > 0); // decrementing the begin iterator?!
+                    RANGES_EXPECT(n_ > 0);
                     --n_;
                     it_ = this->get_end_(meta::bool_<(bool)common_range<CRng>>{});
                 }
@@ -163,7 +144,7 @@ namespace ranges
                 it_ = first + static_cast<D>(off < 0 ? off + dist : off);
             }
             CPP_auto_member
-            auto CPP_fun(distance_to)(cursor const & that)(const //
+            auto CPP_fun(distance_to)(cursor const & that)(const
                 requires sized_sentinel_for<iterator, iterator>)
             {
                 RANGES_EXPECT(that.rng_ == rng_);
@@ -176,14 +157,14 @@ namespace ranges
         };
 
         CPP_member
-        auto begin_cursor() //
+        auto begin_cursor()
             -> CPP_ret(cursor<false>)(
                 requires (!simple_view<Rng>() || !common_range<Rng const>))
         {
             return {this};
         }
         CPP_member
-        auto begin_cursor() const //
+        auto begin_cursor() const
             -> CPP_ret(cursor<true>)(
                 requires common_range<Rng const>)
         {
@@ -196,7 +177,6 @@ namespace ranges
 
     public:
         cycled_view() = default;
-        /// \pre <tt>!empty(rng)</tt>
         explicit cycled_view(Rng rng)
           : rng_(std::move(rng))
         {
@@ -213,17 +193,14 @@ namespace ranges
 
 #if RANGES_CXX_DEDUCTION_GUIDES >= RANGES_CXX_DEDUCTION_GUIDES_17
     template<typename Rng>
-    cycled_view(Rng &&) //
+    cycled_view(Rng &&)
         -> cycled_view<views::all_t<Rng>>;
 #endif
 
     namespace views
     {
-        /// Returns an infinite range that endlessly repeats the source
-        /// range.
         struct cycle_fn
         {
-            /// \pre <tt>!empty(rng)</tt>
             template(typename Rng)(
                 requires viewable_range<Rng> AND forward_range<Rng>)
             cycled_view<all_t<Rng>> operator()(Rng && rng) const
@@ -232,12 +209,9 @@ namespace ranges
             }
         };
 
-        /// \relates cycle_fn
-        /// \ingroup group-views
         RANGES_INLINE_VARIABLE(view_closure<cycle_fn>, cycle)
-    } // namespace views
-      /// @}
-} // namespace ranges
+    }
+}
 
 #include <range/v3/detail/epilogue.hpp>
 

@@ -1,14 +1,3 @@
-// Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
-// 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
-// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
-
-// smart_ptr 单元测试：shared_ptr 的删除器/分配器构造、get_deleter、allocate_shared 钩子。
-//
-// 契约行：S3、S13、S15（S15 的 0~8 元全档见 shared_ptr_make_test.cpp）。
-// 只使用公开接口：<cxx14/smart_ptr/smart_ptr.hpp> 与 "unit/smart_ptr/support_smart_ptr_types.hpp"。
-// 无平台/编译器分支；断言对象 = 删除器调用、分配器 allocate/deallocate/construct/destroy 计次。
 #include <gtest/gtest.h>
 
 #include <cxx14/smart_ptr/smart_ptr.hpp>
@@ -28,10 +17,8 @@ using smart_ptr_test_support::one_arg;
 using smart_ptr_test_support::throwing_ctor;
 using smart_ptr_test_support::tracking_allocator;
 
-} // namespace
+}
 
-// CONTRACT: smart_ptr:S3
-// shared_ptr(Y*, D)：接管指针 + 删除器；最后 owner 析构时删除器恰好调用 1 次。
 TEST(SharedPtrDeleter, pointer_with_deleter)
 {
   del_stats stats;
@@ -45,7 +32,6 @@ TEST(SharedPtrDeleter, pointer_with_deleter)
   EXPECT_EQ(1, stats.nonnull_calls);
   EXPECT_EQ(0, stats.null_calls);
 
-  // 多个 owner：最后一个释放时才调用删除器。
   del_stats stats2;
   cxx14::shared_ptr<int> keep;
   {
@@ -60,8 +46,6 @@ TEST(SharedPtrDeleter, pointer_with_deleter)
   EXPECT_EQ(1, stats2.calls);
 }
 
-// CONTRACT: smart_ptr:S3
-// shared_ptr(Y*, D, A)：删除器 + 分配器；分配器为控制块分配/释放各 1 次。
 TEST(SharedPtrDeleter, pointer_with_deleter_and_allocator)
 {
   del_stats stats;
@@ -79,9 +63,6 @@ TEST(SharedPtrDeleter, pointer_with_deleter_and_allocator)
   EXPECT_EQ(1L, allocs.deallocate_calls);
 }
 
-// CONTRACT: smart_ptr:S3
-// nullptr_t + 删除器（BUG-SMARTPTR-003 回归）：get()==0、use_count()==1，
-// 最后 owner 析构时删除器收到空指针恰好 1 次。
 TEST(SharedPtrDeleter, null_pointer_with_deleter)
 {
   del_stats stats;
@@ -109,8 +90,6 @@ TEST(SharedPtrDeleter, null_pointer_with_deleter)
   EXPECT_EQ(1L, allocs.deallocate_calls);
 }
 
-// CONTRACT: smart_ptr:S3
-// 引用删除器形态：删除器以 reference_wrapper 传入，调用记录写回原对象。
 TEST(SharedPtrDeleter, reference_deleter)
 {
   del_stats stats;
@@ -124,8 +103,6 @@ TEST(SharedPtrDeleter, reference_deleter)
   EXPECT_EQ(1, stats.nonnull_calls);
 }
 
-// CONTRACT: smart_ptr:S13
-// get_deleter<T>：类型匹配返回删除器地址；不匹配/空 shared_ptr 返回 0。
 TEST(SharedPtrDeleter, get_deleter_matches_type)
 {
   del_stats stats;
@@ -134,16 +111,13 @@ TEST(SharedPtrDeleter, get_deleter_matches_type)
   ASSERT_NE(static_cast<int_deleter*>(0), matched);
   EXPECT_EQ(&stats, matched->stats);
 
-  // 不匹配的删除器类型：返回 0（未产生副作用）。
   object_deleter<int>* mismatched = cxx14::get_deleter<object_deleter<int> >(p);
   EXPECT_EQ(static_cast<object_deleter<int>*>(0), mismatched);
 
-  // 空 shared_ptr：返回 0。
   cxx14::shared_ptr<int> empty;
   EXPECT_EQ(static_cast<int_deleter*>(0),
             cxx14::get_deleter<int_deleter>(empty));
 
-  // 别名 shared_ptr 共享 owner 的删除器。
   cxx14::shared_ptr<int> alias(p, p.get());
   int_deleter* from_alias = cxx14::get_deleter<int_deleter>(alias);
   EXPECT_EQ(matched, from_alias);
@@ -153,8 +127,6 @@ TEST(SharedPtrDeleter, get_deleter_matches_type)
   EXPECT_EQ(1, stats.calls);
 }
 
-// CONTRACT: smart_ptr:S13
-// 无删除器（make_shared 的控制块）时 get_deleter 返回 0。
 TEST(SharedPtrDeleter, get_deleter_absent_on_inplace_block)
 {
   cxx14::shared_ptr<int> made = cxx14::make_shared<int>(8);
@@ -163,9 +135,6 @@ TEST(SharedPtrDeleter, get_deleter_absent_on_inplace_block)
   EXPECT_EQ(8, *made);
 }
 
-// CONTRACT: smart_ptr:S15
-// allocate_shared 必须调用用户分配器：allocate/deallocate 各 1 次，
-// construct/destroy 钩子各 1 次；单次分配（inplace 控制块）。
 TEST(SharedPtrDeleter, allocate_shared_uses_allocator_hooks)
 {
   alloc_stats allocs;
@@ -175,7 +144,7 @@ TEST(SharedPtrDeleter, allocate_shared_uses_allocator_hooks)
     ASSERT_NE(static_cast<one_arg*>(0), p.get());
     EXPECT_EQ(9, p->value);
     EXPECT_EQ(1L, p.use_count());
-    EXPECT_EQ(1L, allocs.allocate_calls);      // rebind 后仍共享同一统计
+    EXPECT_EQ(1L, allocs.allocate_calls);
     EXPECT_EQ(1L, allocs.construct_calls);
     EXPECT_EQ(0L, allocs.deallocate_calls);
     EXPECT_EQ(0L, allocs.destroy_calls);
@@ -184,8 +153,6 @@ TEST(SharedPtrDeleter, allocate_shared_uses_allocator_hooks)
   EXPECT_EQ(1L, allocs.destroy_calls);
 }
 
-// CONTRACT: smart_ptr:S15
-// 分配器 allocate 抛出：异常向调用方传播，不泄漏对象。
 TEST(SharedPtrDeleter, allocate_shared_allocation_failure_propagates)
 {
   bool threw = false;
@@ -202,8 +169,6 @@ TEST(SharedPtrDeleter, allocate_shared_allocation_failure_propagates)
   EXPECT_TRUE(threw);
 }
 
-// CONTRACT: smart_ptr:S15
-// 元素构造抛出：分配回滚（分配器 deallocate 被调用），对象不被创建。
 TEST(SharedPtrDeleter, allocate_shared_ctor_throw_rolls_back)
 {
   alloc_stats allocs;
@@ -225,9 +190,6 @@ TEST(SharedPtrDeleter, allocate_shared_ctor_throw_rolls_back)
   EXPECT_EQ(1L, allocs.deallocate_calls);
 }
 
-// CONTRACT: smart_ptr:S15
-// allocate_shared 的 1 元裸非 const 左值引用转发（HUNT-MEMORY-REF-001）：
-// 目标构造需要 T& 时仍可工厂构造，且绑定的是原左值。
 TEST(SharedPtrDeleter, allocate_shared_forwards_bare_lvalue_to_mutable_ref)
 {
   int referred = 13;
@@ -241,8 +203,6 @@ TEST(SharedPtrDeleter, allocate_shared_forwards_bare_lvalue_to_mutable_ref)
   EXPECT_EQ(&referred, p->referred);
 }
 
-// CONTRACT: smart_ptr:S13
-// 无删除器的控制块（裸指针构造 _Sp_counted_ptr）：get_deleter 必须返回 0。
 TEST(SharedPtrDeleter, get_deleter_absent_on_plain_control_block)
 {
   cxx14::shared_ptr<int> plain(new int(4));
@@ -251,9 +211,6 @@ TEST(SharedPtrDeleter, get_deleter_absent_on_plain_control_block)
   EXPECT_EQ(4, *plain);
 }
 
-// CONTRACT: smart_ptr:S3
-// 控制块分配抛出（分配器 allocate 抛）：删除器对已接管指针恰好调用 1 次，
-// 异常转发给调用方（不泄漏）。
 TEST(SharedPtrDeleter, deleter_ctor_allocator_failure_calls_deleter)
 {
   del_stats stats;
@@ -272,7 +229,6 @@ TEST(SharedPtrDeleter, deleter_ctor_allocator_failure_calls_deleter)
   EXPECT_EQ(1, stats.calls);
   EXPECT_EQ(1, stats.nonnull_calls);
 
-  // nullptr + 删除器 + 分配器失败：同样把空指针交给删除器 1 次。
   del_stats stats2;
   threw = false;
   try

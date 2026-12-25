@@ -1,7 +1,3 @@
-// ©2013 Cameron Desrochers.
-// Distributed under the simplified BSD license (see the LICENSE file that
-// should have come with this file).
-
 #include "model-checker/include/threads.h"
 #include "corealgo.h"
 
@@ -40,8 +36,6 @@ int user_main(int, char**)
 {
 	init();
 	
-	// Start out as thread IDs, but are re-used by the threads
-	// to indicate the number of elements each one dequeued
 	int w = 1, x = 2, y = 3, z = 4;
 	
 	thrd_t a, b, c, d;

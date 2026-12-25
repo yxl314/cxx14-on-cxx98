@@ -1,34 +1,5 @@
-// Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
-// 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
-// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
-
-// 回归：HUNT-EX-B13 —— 定宽整型 / 尺寸·对齐类型必须有公开头。
-//
-// 缺陷原貌（B 类：公开面缺口，非运行期功能损坏）：
-//   `uint32_t/int32_t/uint8_t/max_align_t` 等只存在于 `cxx14::detail`
-//   （detail/platform/compiler/stdint.hpp 头注释明示「内部 detail，不新增公开头」），
-//   公开面只有 atomic/chrono 顺手 `using` 的少数别名（int_least*_t /
-//   int_fast*_t / intptr_t / int64_t / intmax_t / size_t / ptrdiff_t 可用，
-//   exact-width 的 int8_t/int32_t/uint32_t 与 max_align_t 无公开路径）。
-//   消费方（ConcurrentQueue 等）被迫整组保留宿主 <cstdint>/<cstddef>。
-//
-// 收口方式：新增公开头 <cxx14/cstdint.hpp> / <cxx14/cstddef.hpp>，由伞头聚合。
-// 本用例锁定：
-//   1) 只 include 伞头即可使用全部定宽整型 / 尺寸·对齐类型（不再需要宿主头）；
-//   2) 与宿主 <stdint.h>/<stddef.h> 的类型同一与取值一致（**含 fast 族**：
-//      B13-AUDIT-01 修正后类型与宏统一取宿主 <stdint.h>，clang 上不再出现
-//      int_fast16/32_t 与 std 不同型）；
-//   3) 公开定宽整型宏可用且取值正确（宏取值由宿主 <stdint.h> 提供，B13-AUDIT-01）。
-//
-// 纯 C++98、只用 gtest 断言、无平台/编译器/标准版本分支；旧 glibc C++98 的
-// 宏门控由库内部临时处理并恢复，本 TU 不在测试侧触碰该门控宏，也不引用任何
-// 库内部实现宏。
-
 #include <gtest/gtest.h>
 
-// 宏字符串化（用于公开宏可用性观察；本地助手，不依赖库内部宏）。
 #define HUNT_B13_STRINGIZE_RAW(x) #x
 #define HUNT_B13_STRINGIZE(x) HUNT_B13_STRINGIZE_RAW(x)
 
@@ -52,16 +23,13 @@ struct same_type<A, A>
   enum { value = 1 };
 };
 
-// 公开宏是否可用：未定义时字符串化回拼写本身。
 #define HUNT_B13_EXPECT_MACRO_DEFINED(expr) \
   EXPECT_STRNE(#expr, HUNT_B13_STRINGIZE(expr))
 
-} // namespace
+}
 
-// REGRESSION: HUNT-EX-B13
 TEST(Cxx14Regression, HuntExB13FixedWidthTypesArePublic)
 {
-  // 精确宽度整型（原缺陷：只有 detail 路径，公开面缺失）。
   EXPECT_TRUE((bool)(same_type<cxx14::int8_t, ::int8_t>::value));
   EXPECT_TRUE((bool)(same_type<cxx14::int16_t, ::int16_t>::value));
   EXPECT_TRUE((bool)(same_type<cxx14::int32_t, ::int32_t>::value));
@@ -71,7 +39,6 @@ TEST(Cxx14Regression, HuntExB13FixedWidthTypesArePublic)
   EXPECT_TRUE((bool)(same_type<cxx14::uint32_t, ::uint32_t>::value));
   EXPECT_TRUE((bool)(same_type<cxx14::uint64_t, ::uint64_t>::value));
 
-  // 最小/最快宽度族与指针/最大宽度族：全族与宿主同一。
   EXPECT_TRUE((bool)(same_type<cxx14::int_least8_t, ::int_least8_t>::value));
   EXPECT_TRUE((bool)(same_type<cxx14::int_least16_t, ::int_least16_t>::value));
   EXPECT_TRUE((bool)(same_type<cxx14::int_least32_t, ::int_least32_t>::value));
@@ -80,8 +47,6 @@ TEST(Cxx14Regression, HuntExB13FixedWidthTypesArePublic)
   EXPECT_TRUE((bool)(same_type<cxx14::uint_least16_t, ::uint_least16_t>::value));
   EXPECT_TRUE((bool)(same_type<cxx14::uint_least32_t, ::uint_least32_t>::value));
   EXPECT_TRUE((bool)(same_type<cxx14::uint_least64_t, ::uint_least64_t>::value));
-  // B13-AUDIT-01 回归：clang 的 __INT_FAST16/32_TYPE__ 与 glibc fast16/32 不同型
-  // （short/int vs long/long）；统一取宿主 typedef 后必须全同型。
   EXPECT_TRUE((bool)(same_type<cxx14::int_fast8_t, ::int_fast8_t>::value));
   EXPECT_TRUE((bool)(same_type<cxx14::int_fast16_t, ::int_fast16_t>::value));
   EXPECT_TRUE((bool)(same_type<cxx14::int_fast32_t, ::int_fast32_t>::value));
@@ -96,12 +61,8 @@ TEST(Cxx14Regression, HuntExB13FixedWidthTypesArePublic)
   EXPECT_TRUE((bool)(same_type<cxx14::uintmax_t, ::uintmax_t>::value));
 }
 
-// REGRESSION: HUNT-EX-B13（B13-AUDIT-02/05）—— 宏面来源与临时宏恢复
 TEST(Cxx14Regression, HuntExB13MacroSourceAndTempMacroRestore)
 {
-  // B13-AUDIT-02：旧 glibc C++98 的 STDC 门控宏由库内部临时处理并恢复；
-  // 本回归只锁公开宏可用性（门控内部细节不在测试侧断言）。
-  // 55 个定宽 limits/常量宏必须全部可用（类型与宏同源宿主，fast 族宏不再跨族）。
   HUNT_B13_EXPECT_MACRO_DEFINED((INT8_MIN));
   HUNT_B13_EXPECT_MACRO_DEFINED((UINT64_MAX));
   HUNT_B13_EXPECT_MACRO_DEFINED((INT_LEAST8_MIN));
@@ -123,14 +84,11 @@ TEST(Cxx14Regression, HuntExB13MacroSourceAndTempMacroRestore)
   HUNT_B13_EXPECT_MACRO_DEFINED(UINTMAX_C(1));
 }
 
-// REGRESSION: HUNT-EX-B13
 TEST(Cxx14Regression, HuntExB13SizeAndAlignTypesArePublic)
 {
-  // 尺寸/差值类型与宿主同型（原缺陷：只有 detail 路径）。
   EXPECT_TRUE((bool)(same_type<cxx14::size_t, ::size_t>::value));
   EXPECT_TRUE((bool)(same_type<cxx14::ptrdiff_t, ::ptrdiff_t>::value));
 
-  // max_align_t（原缺陷：无任何公开路径，也没有任何别名）。
   struct probe
   {
     char prefix;
@@ -145,21 +103,13 @@ TEST(Cxx14Regression, HuntExB13SizeAndAlignTypesArePublic)
   EXPECT_GE(sizeof(cxx14::max_align_t), sizeof(long double));
 }
 
-// REGRESSION: HUNT-EX-B13
 TEST(Cxx14Regression, HuntExB13MinMaxMacrosUsableUnderUmbrella)
 {
-  // MIN/MAX（伞头 include 后即可用；与宿主同值）。
   EXPECT_EQ(INT8_MIN, -128);
   EXPECT_EQ(INT16_MIN, -32768);
   EXPECT_EQ(INT32_MAX, 2147483647);
   EXPECT_EQ(UINT32_MAX, 4294967295u);
-  // SIZE_MAX 在 LLP64（Windows）下展开为宿主头文件的 64 位字面量；与下面的
-  // INT64_MAX/UINTMAX_MAX 同属「C++98 -pedantic 下不可展开的宿主边界」。
-  // 此处只锁已定义（见上）；其值与 size_t(-1) 的一致性由
-  // tests/cxx14/cstdint/cstdint_macro_cxx14_test.cpp 在 C++14 模式覆盖。
 
-  // 64 位/最大宽度族：只锁已定义（展开 64 位字面量在 ILP32 + C++98 -pedantic
-  // 下与宿主 <stdint.h> 同源地产生 -Wlong-long，本 TU 保持严格档 0 告警）。
   HUNT_B13_EXPECT_MACRO_DEFINED((INT64_MAX));
   HUNT_B13_EXPECT_MACRO_DEFINED((INT64_MIN));
   HUNT_B13_EXPECT_MACRO_DEFINED((UINT64_MAX));

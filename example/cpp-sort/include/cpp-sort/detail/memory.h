@@ -1,22 +1,6 @@
-/*
- * Copyright (c) 2016-2022 Morwenn
- * SPDX-License-Identifier: MIT
- */
-
-//===----------------------------------------------------------------------===//
-//
-// Part of the LLVM Project, under the Apache License v2.0 with LLVM Exceptions.
-// See https://llvm.org/LICENSE.txt for license information.
-// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-//
-//===----------------------------------------------------------------------===//
-
 #ifndef CPPSORT_DETAIL_MEMORY_H_
 #define CPPSORT_DETAIL_MEMORY_H_
 
-////////////////////////////////////////////////////////////
-// Headers
-////////////////////////////////////////////////////////////
 #include <cstddef>
 #include <limits>
 #include <memory>
@@ -30,14 +14,11 @@ namespace cppsort
 {
 namespace detail
 {
-    ////////////////////////////////////////////////////////////
-    // C++17 std::destroy and friends
 
     template<typename T>
     auto destroy_at(T* ptr)
         -> void
     {
-        // TODO: implement if needed
         static_assert(not cxx14::is_array<T>::value, "destroy_at() does no handle arrays");
         ptr->~T();
     }
@@ -60,9 +41,6 @@ namespace detail
             ++first;
         }
     }
-
-    ////////////////////////////////////////////////////////////
-    // Deleter for ::operator new(std::size_t)
 
     struct operator_deleter
     {
@@ -90,9 +68,6 @@ namespace detail
         }
 #endif
     };
-
-    ////////////////////////////////////////////////////////////
-    // Deleter for placement new-allocated memory
 
     struct destruct_n_trivial
     {
@@ -126,7 +101,6 @@ namespace detail
             detail::destroy_n(pointer, size);
         }
 
-        // Number of allocated objects to destroy
         std::size_t size;
     };
 
@@ -137,34 +111,17 @@ namespace detail
         destruct_n_impl<T>
     >;
 
-    ////////////////////////////////////////////////////////////
-    // Reimplement the functions get_temporary_buffer and
-    // return_temporary_buffer because of their removal in C++20
-
-    /*
-     * @brief std::get_temporary_buffer on hormones
-     * @param count Desired number of objects
-     * @param min_count Number of objects small enough to give up
-     *
-     * This functions tries to allocate enough storage for at least
-     * \a count objects. Failing that it will try to allocate storage
-     * for fewer objects and will give up if it can't allocate more
-     * than \a min_count objects.
-     */
     template<typename T>
     auto get_temporary_buffer(std::ptrdiff_t count, std::ptrdiff_t min_count) noexcept
         -> cxx14::pair<T*, std::ptrdiff_t>
     {
         cxx14::pair<T*, std::ptrdiff_t> res(nullptr, 0);
 
-        // Don't allocate more than possible
         constexpr ptrdiff_t max = std::numeric_limits<std::ptrdiff_t>::max() / sizeof(T);
         if (count > max) {
             count = max;
         }
 
-        // Try to gradually allocate less memory until we get a valid buffer
-        // or until the amount of memory to allocate reaches 0
         while (count > min_count) {
             res.first = static_cast<T*>(::operator new(count * sizeof(T), std::nothrow));
             if (res.first) {
@@ -188,22 +145,13 @@ namespace detail
 #endif
     }
 
-    ////////////////////////////////////////////////////////////
-    // Thin wrapper around get/return_temporary_buffer
-
     template<typename T>
     class temporary_buffer
     {
         public:
 
-            ////////////////////////////////////////////////////////////
-            // Member types
-
             using pointer = T*;
             using element_type = T;
-
-            ////////////////////////////////////////////////////////////
-            // Construction & destruction
 
             temporary_buffer() = default;
             temporary_buffer(const temporary_buffer&) = delete;
@@ -230,9 +178,6 @@ namespace detail
                 return_temporary_buffer<T>(buffer, buffer_size);
             }
 
-            ////////////////////////////////////////////////////////////
-            // Assignment operator
-
             temporary_buffer& operator=(const temporary_buffer&) = delete;
 
             auto operator=(temporary_buffer&& other) noexcept
@@ -243,9 +188,6 @@ namespace detail
                 swap(buffer_size, other.buffer_size);
                 return *this;
             }
-
-            ////////////////////////////////////////////////////////////
-            // Data access
 
             auto data() const noexcept
                 -> pointer
@@ -259,18 +201,13 @@ namespace detail
                 return buffer_size;
             }
 
-            ////////////////////////////////////////////////////////////
-            // Modifiers
-
             auto try_grow(std::ptrdiff_t count) noexcept
                 -> bool
             {
                 auto tmp = get_temporary_buffer<T>(count, buffer_size);
                 if (not tmp.first) {
-                    // If it failed to allocate a bigger buffer, keep the old one
                     return false;
                 }
-                // If the allocated buffer is big enough, replace the previous one
                 return_temporary_buffer(buffer, buffer_size);
                 buffer = tmp.first;
                 buffer_size = tmp.second;
@@ -284,4 +221,4 @@ namespace detail
     };
 }}
 
-#endif // CPPSORT_DETAIL_MEMORY_H_
+#endif

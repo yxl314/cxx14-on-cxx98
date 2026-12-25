@@ -1,7 +1,3 @@
-/*
- * Copyright (c) 2025 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #include <algorithm>
 #include <deque>
 #include <forward_list>

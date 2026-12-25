@@ -1,13 +1,6 @@
-/*
- * Copyright (c) 2015-2022 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #ifndef CPPSORT_ADAPTERS_H_
 #define CPPSORT_ADAPTERS_H_
 
-////////////////////////////////////////////////////////////
-// Headers
-////////////////////////////////////////////////////////////
 #include <cpp-sort/adapters/container_aware_adapter.h>
 #include <cpp-sort/adapters/counting_adapter.h>
 #include <cpp-sort/adapters/drop_merge_adapter.h>
@@ -21,4 +14,4 @@
 #include <cpp-sort/adapters/stable_adapter.h>
 #include <cpp-sort/adapters/verge_adapter.h>
 
-#endif // CPPSORT_ADAPTERS_H_
+#endif

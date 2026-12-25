@@ -30,7 +30,6 @@ NORMALIZE_BLOCK = '''    // Adapt: host std::string is kept (cxx14 has no string
         typename cxx14::iterator_traits<Iterator>::iterator_category>::type;'''
 
 RULES = [
-    # file suffix, exact old text, new text
     ('detail/iterator_traits.h',
      "    template<typename Iterator>\n"
      "    using iterator_category_t = typename cxx14::iterator_traits<Iterator>::iterator_category;",
@@ -61,11 +60,7 @@ def main():
 
 
 
-# ---- appended rules (second batch) ----
 EXTRA = [
-    # A-class library gap: cxx14::is_integral/is_signed/is_unsigned do not cover
-    # C++11 char16_t/char32_t (see repro r_is_integral_char16.cpp). The trait
-    # wrappers that exist precisely to extend the trait keep the host std base.
     ('detail/type_traits.h',
      '    struct is_integral:\n        cxx14::is_integral<T>::type',
      '    struct is_integral:\n        std::is_integral<T>::type'),
@@ -89,8 +84,6 @@ EXTRA = [
      '            return *this = static_cast<move_only&&>(other.get());\n'
      '        }\n\n'
      '        // Whether the value can be read\n        bool can_read = false;'),
-    # test helper: span only exposes begin()/end(); cxx14::begin/end need the
-    # nested iterator typedefs (A/B class gap, see repro r_begin_member_only.cpp)
     ('testing-tools/span.h',
      '        auto begin() const { return _begin; }\n        auto end() const { return _end; }',
      '        using iterator = Iterator;\n        using const_iterator = Iterator;\n\n'

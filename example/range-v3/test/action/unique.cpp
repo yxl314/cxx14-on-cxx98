@@ -1,12 +1,3 @@
-// Range v3 library
-//
-//  Copyright Eric Niebler 2014-present
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-
 #include <random>
 #include <vector>
 #include <range/v3/core.hpp>
@@ -28,7 +19,6 @@ int main()
     using namespace ranges;
     std::mt19937 gen;
 
-    // [1,2,2,3,3,3,4,4,4,4,5,5,5,5,5,...]
     auto v =
         views::for_each(views::ints(1,100), [](int i){
             return yield_from(views::repeat_n(i,i));

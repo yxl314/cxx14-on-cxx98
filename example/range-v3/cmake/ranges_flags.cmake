@@ -1,17 +1,5 @@
-# Copyright Louis Dionne 2015
-# Copyright Gonzalo Brito Gadeschi 2015
-# Distributed under the Boost Software License, Version 1.0.
-# (See accompanying file LICENSE.md or copy at http://boost.org/LICENSE_1_0.txt)
-#
-# Setup compiler flags (more can be set on a per-target basis or in
-# subdirectories)
-
-# Compilation flags
 include(CheckCXXCompilerFlag)
 macro(ranges_append_flag testname flag)
-  # As -Wno-* flags do not lead to build failure when there are no other
-  # diagnostics, we check positive option to determine their applicability.
-  # Of course, we set the original flag that is requested in the parameters.
   string(REGEX REPLACE "^-Wno-" "-W" alt ${flag})
   check_cxx_compiler_flag(${alt} ${testname})
   if (${testname})
@@ -51,7 +39,6 @@ endfunction()
 
 if(CMAKE_CXX_STANDARD)
   if(NOT "x${RANGES_CXX_STD}" STREQUAL "xdefault")
-    # Normalize RANGES_CXX_STD
     cxx_standard_normalize( ${RANGES_CXX_STD} ranges_cxx_std )
     if(NOT "x${ranges_cxx_std}" STREQUAL "x${CMAKE_CXX_STANDARD}")
       message(FATAL_ERROR "[range-v3]: Cannot specify both CMAKE_CXX_STANDARD and RANGES_CXX_STD, or they must match.")
@@ -67,25 +54,18 @@ elseif("x${RANGES_CXX_STD}" STREQUAL "xdefault")
   endif()
 endif()
 
-# All compilation flags
-# Language flag: version of the C++ standard to use
 message(STATUS "[range-v3]: C++ std=${RANGES_CXX_STD}")
 if (RANGES_CXX_COMPILER_CLANGCL OR RANGES_CXX_COMPILER_MSVC)
   ranges_append_flag(RANGES_HAS_CXXSTDCOLON "/std:c++${RANGES_CXX_STD}")
   set(RANGES_STD_FLAG "/std:c++${RANGES_CXX_STD}")
   if (RANGES_CXX_COMPILER_CLANGCL)
-    # The MSVC STL before VS 2019v16.6 with Clang 10 requires -fms-compatibility in C++17 mode, and
-    # doesn't support C++20 mode at all. Let's drop this flag until AppVeyor updates to VS2016v16.6.
-    # ranges_append_flag(RANGES_HAS_FNO_MS_COMPATIBIILITY "-fno-ms-compatibility")
     ranges_append_flag(RANGES_HAS_FNO_DELAYED_TEMPLATE_PARSING "-fno-delayed-template-parsing")
   endif()
-  # Enable "normal" warnings and make them errors:
   ranges_append_flag(RANGES_HAS_W3 /W3)
   ranges_append_flag(RANGES_HAS_WX /WX)
 else()
   ranges_append_flag(RANGES_HAS_CXXSTD "-std=c++${RANGES_CXX_STD}")
   set(RANGES_STD_FLAG "-std=c++${RANGES_CXX_STD}")
-  # Enable "normal" warnings and make them errors:
   ranges_append_flag(RANGES_HAS_WALL -Wall)
   ranges_append_flag(RANGES_HAS_WEXTRA -Wextra)
   if (RANGES_ENABLE_WERROR)
@@ -94,16 +74,9 @@ else()
 endif()
 
 if (RANGES_ENV_LINUX AND RANGES_CXX_COMPILER_CLANG)
-  # On linux libc++ re-exports the system math headers. The ones from libstdc++
-  # use the GCC __extern_always_inline intrinsic which is not supported by clang
-  # versions 3.6, 3.7, 3.8, 3.9, 4.0, and current trunk 5.0 (as of 2017.04.13).
-  #
-  # This works around it by replacing __extern_always_inline with inline using a
-  # macro:
   ranges_append_flag(RANGES_HAS_D__EXTERN_ALWAYS_INLINE -D__extern_always_inline=inline)
 endif()
 
-# Deep integration support
 if (RANGES_DEEP_STL_INTEGRATION)
   if (RANGES_CXX_COMPILER_MSVC)
     add_compile_options(/I "${PROJECT_SOURCE_DIR}/include/std")
@@ -115,12 +88,10 @@ if (RANGES_DEEP_STL_INTEGRATION)
   add_compile_options(-DRANGES_DEEP_STL_INTEGRATION=1)
 endif()
 
-# Template diagnostic flags
 ranges_append_flag(RANGES_HAS_FDIAGNOSTIC_SHOW_TEMPLATE_TREE -fdiagnostics-show-template-tree)
 ranges_append_flag(RANGES_HAS_FTEMPLATE_BACKTRACE_LIMIT "-ftemplate-backtrace-limit=0")
 ranges_append_flag(RANGES_HAS_FMACRO_BACKTRACE_LIMIT "-fmacro-backtrace-limit=1")
 
-# Clang modules support
 if (RANGES_MODULES)
   ranges_append_flag(RANGES_HAS_MODULES -fmodules)
   ranges_append_flag(RANGES_HAS_MODULE_MAP_FILE "-fmodule-map-file=${PROJECT_SOURCE_DIR}/include/module.modulemap")
@@ -136,7 +107,6 @@ if (RANGES_MODULES)
   endif()
 endif()
 
-# Sanitizer support: detect incompatible sanitizer combinations
 if (RANGES_ASAN AND RANGES_MSAN)
   message(FATAL_ERROR "[range-v3 error]: AddressSanitizer and MemorySanitizer are both enabled at the same time!")
 endif()
@@ -145,13 +115,10 @@ if (RANGES_MSAN AND RANGES_ENV_MACOSX)
   message(FATAL_ERROR "[range-v3 error]: MemorySanitizer is not supported on MacOSX!")
 endif()
 
-# AddressSanitizer support
 if (RANGES_ASAN)
-  # This policy enables passing the linker flags to the linker when trying to
-  # test the features, which is required to successfully link ASan binaries
   cmake_policy(SET CMP0056 NEW)
   set (ASAN_FLAGS "")
-  if (RANGES_ENV_MACOSX) # LeakSanitizer not supported on MacOSX
+  if (RANGES_ENV_MACOSX)
     set (ASAN_FLAGS "-fsanitize=address,signed-integer-overflow,shift,integer-divide-by-zero,implicit-signed-integer-truncation,implicit-integer-sign-change,undefined,nullability")
   else()
     if (RANGES_CXX_COMPILER_CLANG AND CMAKE_CXX_COMPILER_VERSION VERSION_LESS "4.0")
@@ -161,17 +128,14 @@ if (RANGES_ASAN)
     endif()
   endif()
   ranges_append_flag(RANGES_HAS_ASAN "${ASAN_FLAGS}")
-  if (RANGES_HAS_ASAN) #ASAN flags must be passed to the linker:
+  if (RANGES_HAS_ASAN)
     set(CMAKE_EXE_LINKER_FLAGS  "${CMAKE_EXE_LINKER_FLAGS} ${ASAN_FLAGS}")
   endif()
   ranges_append_flag(RANGES_HAS_SANITIZE_NO_RECOVER "-fno-sanitize-recover=all")
   ranges_append_flag(RANGES_HAS_NO_OMIT_FRAME_POINTER -fno-omit-frame-pointer)
 endif()
 
-# MemorySanitizer support
 if (RANGES_MSAN)
-  # This policy enables passing the linker flags to the linker when trying to
-  # compile the examples, which is required to successfully link MSan binaries
   cmake_policy(SET CMP0056 NEW)
   ranges_append_flag(RANGES_HAS_MSAN "-fsanitize=memory")
   ranges_append_flag(RANGES_HAS_MSAN_TRACK_ORIGINS -fsanitize-memory-track-origins)
@@ -179,7 +143,6 @@ if (RANGES_MSAN)
   ranges_append_flag(RANGES_HAS_NO_OMIT_FRAME_POINTER -fno-omit-frame-pointer)
 endif()
 
-# Build types:
 if (RANGES_DEBUG_BUILD AND RANGES_RELEASE_BUILD)
   message(FATAL_ERROR "[range-v3 error] Cannot simultaneously generate debug and release builds!")
 endif()
@@ -188,7 +151,6 @@ if (RANGES_DEBUG_BUILD)
   ranges_append_flag(RANGES_HAS_NO_INLINE -fno-inline)
   ranges_append_flag(RANGES_HAS_STACK_PROTECTOR_ALL -fstack-protector-all)
   ranges_append_flag(RANGES_HAS_G3 -g3)
-  # Clang can generate debug info tuned for LLDB or GDB
   if (RANGES_CXX_COMPILER_CLANG)
     if (RANGES_ENV_MACOSX)
       ranges_append_flag(RANGES_HAS_GLLDB -glldb)
@@ -203,8 +165,6 @@ if (RANGES_RELEASE_BUILD)
     ranges_append_flag(RANGES_HAS_DNDEBUG -DNDEBUG)
   endif()
   if (NOT RANGES_ASAN AND NOT RANGES_MSAN)
-    # The quality of ASan and MSan error messages suffers if we disable the
-    # frame pointer, so leave it enabled when compiling with either of them:
     ranges_append_flag(RANGES_HAS_OMIT_FRAME_POINTER -fomit-frame-pointer)
   endif()
 
@@ -218,7 +178,6 @@ if (RANGES_RELEASE_BUILD)
   ranges_append_flag(RANGES_HAS_VECTORIZE -fvectorize)
 
   if (NOT RANGES_ENV_MACOSX)
-    # Sized deallocation is not available in MacOSX:
     ranges_append_flag(RANGES_HAS_SIZED_DEALLOCATION -fsized-deallocation)
   endif()
 
@@ -239,7 +198,6 @@ endif()
 include(CheckCXXSourceCompiles)
 
 set(CMAKE_REQUIRED_FLAGS ${RANGES_STD_FLAG})
-# Probe for library and compiler support for aligned new
 file(READ "${CMAKE_CURRENT_SOURCE_DIR}/cmake/aligned_new_probe.cpp" RANGE_V3_PROBE_CODE)
 check_cxx_source_compiles("${RANGE_V3_PROBE_CODE}" RANGE_V3_ALIGNED_NEW_PROBE)
 unset(RANGE_V3_PROBE_CODE)
@@ -248,7 +206,6 @@ if (NOT RANGE_V3_ALIGNED_NEW_PROBE)
   add_compile_options("-DRANGES_CXX_ALIGNED_NEW=0")
 endif()
 
-# Probe for coroutine TS support
 file(READ "${CMAKE_CURRENT_SOURCE_DIR}/cmake/coro_test_code.cpp" RANGE_V3_PROBE_CODE)
 if(RANGES_CXX_COMPILER_MSVC)
   set(CMAKE_REQUIRED_FLAGS "/await")
@@ -269,7 +226,6 @@ if (RANGE_V3_COROUTINE_FLAGS)
   add_compile_options(${RANGE_V3_COROUTINE_FLAGS})
 endif()
 
-# Test for concepts support
 file(READ "${CMAKE_CURRENT_SOURCE_DIR}/cmake/concepts_test_code.cpp" RANGE_V3_PROBE_CODE)
 if(RANGES_CXX_COMPILER_GCC OR RANGES_CXX_COMPILER_CLANG)
   set(CMAKE_REQUIRED_FLAGS "-fconcepts ${RANGES_STD_FLAG}")

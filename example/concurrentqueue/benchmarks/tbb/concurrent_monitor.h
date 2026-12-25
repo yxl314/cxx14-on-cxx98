@@ -1,23 +1,3 @@
-/*
-    Copyright 2005-2014 Intel Corporation.  All Rights Reserved.
-
-    This file is part of Threading Building Blocks. Threading Building Blocks is free software;
-    you can redistribute it and/or modify it under the terms of the GNU General Public License
-    version 2  as  published  by  the  Free Software Foundation.  Threading Building Blocks is
-    distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the
-    implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
-    See  the GNU General Public License for more details.   You should have received a copy of
-    the  GNU General Public License along with Threading Building Blocks; if not, write to the
-    Free Software Foundation, Inc.,  51 Franklin St,  Fifth Floor,  Boston,  MA 02110-1301 USA
-
-    As a special exception,  you may use this file  as part of a free software library without
-    restriction.  Specifically,  if other files instantiate templates  or use macros or inline
-    functions from this file, or you compile this file and link it with other files to produce
-    an executable,  this file does not by itself cause the resulting executable to be covered
-    by the GNU General Public License. This exception does not however invalidate any other
-    reasons why the executable file might be covered by the GNU General Public License.
-*/
-
 #ifndef __TBB_concurrent_monitor_H
 #define __TBB_concurrent_monitor_H
 
@@ -32,8 +12,6 @@
 namespace tbb {
 namespace internal {
 
-//! Circular doubly-linked list with sentinel
-/** head.next points to the front and head.prev points to the back */
 class circular_doubly_linked_list_with_sentinel : no_copy {
 public:
     struct node_t {
@@ -42,9 +20,7 @@ public:
         explicit node_t() : next((node_t*)(uintptr_t)0xcdcdcdcd), prev((node_t*)(uintptr_t)0xcdcdcdcd) {}
     };
 
-    // ctor
     circular_doubly_linked_list_with_sentinel() {clear();}
-    // dtor
     ~circular_doubly_linked_list_with_sentinel() {__TBB_ASSERT( head.next==&head && head.prev==&head, "the list is not empty" );}
 
     inline size_t  size()  const {return count;}
@@ -54,7 +30,6 @@ public:
     inline node_t* begin() const {return front();}
     inline const node_t* end() const {return &head;}
 
-    //! add to the back of the list
     inline void add( node_t* n ) {
         __TBB_store_relaxed(count, __TBB_load_relaxed(count) + 1);
         n->prev = head.prev;
@@ -63,14 +38,12 @@ public:
         head.prev = n;
     }
 
-    //! remove node 'n'
     inline void remove( node_t& n ) {
         __TBB_store_relaxed(count, __TBB_load_relaxed(count) - 1);
         n.prev->next = n.next;
         n.next->prev = n.prev;
     }
 
-    //! move all elements to 'lst' and initialize the 'this' list
     inline void flush_to( circular_doubly_linked_list_with_sentinel& lst ) {
         if( const size_t l_count = __TBB_load_relaxed(count) ) {
             __TBB_store_relaxed(lst.count, l_count);
@@ -92,11 +65,8 @@ typedef circular_doubly_linked_list_with_sentinel waitset_t;
 typedef circular_doubly_linked_list_with_sentinel dllist_t;
 typedef circular_doubly_linked_list_with_sentinel::node_t waitset_node_t;
 
-//! concurrent_monitor
-/** fine-grained concurrent_monitor implementation */
 class concurrent_monitor : no_copy {
 public:
-    /** per-thread descriptor for concurrent_monitor */
     class thread_context : waitset_node_t, no_copy {
         friend class concurrent_monitor;
     public:
@@ -112,9 +82,6 @@ public:
         }
         binary_semaphore& semaphore() { return *sema.begin(); }
     private:
-        //! The method for lazy initialization of the thread_context's semaphore.
-        //  Inlining of the method is undesirable, due to extra instructions for
-        //  exception support added at caller side.
         __TBB_NOINLINE( void init() );
         tbb::aligned_space<binary_semaphore> sema;
         __TBB_atomic unsigned epoch;
@@ -125,20 +92,14 @@ public:
         uintptr_t context;
     };
 
-    //! ctor
     concurrent_monitor() {__TBB_store_relaxed(epoch, 0);}
 
-    //! dtor
     ~concurrent_monitor() ; 
 
-    //! prepare wait by inserting 'thr' into the wait queue
     void prepare_wait( thread_context& thr, uintptr_t ctx = 0 );
 
-    //! Commit wait if event count has not changed; otherwise, cancel wait.
-    /** Returns true if committed, false if canceled. */
     inline bool commit_wait( thread_context& thr ) {
         const bool do_it = thr.epoch == __TBB_load_relaxed(epoch);
-        // this check is just an optimization
         if( do_it ) {
             __TBB_ASSERT( thr.ready, "use of commit_wait() without prior prepare_wait()");
             thr.semaphore().P();
@@ -150,35 +111,25 @@ public:
         }
         return do_it;
     }
-    //! Cancel the wait. Removes the thread from the wait queue if not removed yet.
     void cancel_wait( thread_context& thr );
 
-    //! Wait for a condition to be satisfied with waiting-on context
     template<typename WaitUntil, typename Context>
     void wait( WaitUntil until, Context on );
 
-    //! Notify one thread about the event
     void notify_one() {atomic_fence(); notify_one_relaxed();}
 
-    //! Notify one thread about the event. Relaxed version.
     void notify_one_relaxed();
 
-    //! Notify all waiting threads of the event
     void notify_all() {atomic_fence(); notify_all_relaxed();}
 
-    //! Notify all waiting threads of the event; Relaxed version
     void notify_all_relaxed();
 
-    //! Notify waiting threads of the event that satisfies the given predicate
     template<typename P> void notify( const P& predicate ) {atomic_fence(); notify_relaxed( predicate );}
 
-    //! Notify waiting threads of the event that satisfies the given predicate; Relaxed version
     template<typename P> void notify_relaxed( const P& predicate );
 
-    //! Abort any sleeping threads at the time of the call
     void abort_all() {atomic_fence(); abort_all_relaxed(); }
  
-    //! Abort any sleeping threads at the time of the call; Relaxed version
     void abort_all_relaxed();
 
 private:
@@ -235,7 +186,7 @@ void concurrent_monitor::notify_relaxed( const P& predicate ) {
 #endif
 }
 
-} // namespace internal
-} // namespace tbb
+}
+}
 
-#endif /* __TBB_concurrent_monitor_H */
+#endif

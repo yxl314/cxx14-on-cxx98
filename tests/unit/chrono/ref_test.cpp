@@ -1,31 +1,3 @@
-// Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
-// 授权，并依 GCC Runtime Exception v3.1 授予额外许可；
-// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
-
-// chrono 单元测试：1.1.2 属性族「ref 限定 / 左右值调用」。
-//
-// 覆盖目标（只 include 公开模块聚合头，黑盒、纯 C++98）：
-//   * 成员函数指针精确签名：锁住 duration/time_point 的成员**没有** `&`/`&&`
-//     ref 限定（C++14 标准 <chrono> 本身也没有）；同时锁住 const 性、
-//     返回类型（observer 按值返回 rep/duration、mutator 返回左值引用）；
-//   * 右值对象上的成员调用（C++14 合法：非 ref 限定成员可在右值上调用）：
-//     observer、一元/二元算术、比较、复合赋值、自增自减、拷贝赋值；
-//   * 右值实参进入 const& 形参：duration_cast / time_point_cast / 转换构造 /
-//     拷贝构造 / 隐式安全转换 / 自由运算符 / 时钟函数；
-//   * const 引用绑定临时量、静态 const 成员（is_steady / ratio::num）作为左值；
-//   * 左值路径回归：同一批成员在普通左值对象上调用/写回；
-//   * rvalue/move 相关 traits（C++98 档 cxx14 traits 与 C++14 语义对齐）。
-//
-// 说明（对照见 docs/验证/1.1.2/chrono.md）：
-//   * C++14 <chrono>/<ratio> 公开面无任何 `T&&` 形参、无 ref-qualified 成员
-//     （`grep '&&'` 命中全部为逻辑与）；C++98 不可表达 ref 限定，因而本模块
-//     没有「可近似实现的 ref 限定」需要补——本文件固化右值调用可用性与
-//     「无 ref 限定」事实，防后续改动引入 ref 限定而破坏右值调用。
-//   * C++98 语法不可拼写 `T&&`；右值引用绑定/`std::move` 形态属 C++14 语言
-//     模式测试（tests/cxx14/ 口径），本文件用「临时量直接调用」表达右值。
-
 #include <gtest/gtest.h>
 
 #include <cxx14/chrono/chrono.hpp>
@@ -52,7 +24,6 @@ struct test_clock
 typedef time_point<test_clock> test_time_point;
 typedef time_point<test_clock, seconds> test_time_point_sec;
 
-// 产生右值（临时量）的工厂：用于验证「临时量上的成员调用 / 临时量作实参」。
 seconds make_seconds(int value)
 {
   return seconds(value);
@@ -63,10 +34,8 @@ test_time_point make_time_point(int value)
   return test_time_point(milliseconds(value));
 }
 
-} // namespace
+}
 
-// 成员函数指针精确签名：无 ref 限定（`&`/`&&`）、const 性、返回类型。
-// 若后续给成员加 ref 限定，本测试的函数指针类型将不匹配而编译失败。
 TEST(ChronoRef, MemberPointerSignatures)
 {
   typedef duration<int> plain_duration;
@@ -131,7 +100,6 @@ TEST(ChronoRef, MemberPointerSignatures)
   EXPECT_TRUE(point_minus_assign_pointer != 0);
 }
 
-// 右值（临时量）上的 observer / 算术 / 比较调用：C++14 合法（成员无 ref 限定）。
 TEST(ChronoRef, RvalueObserverAndArithmeticCalls)
 {
   EXPECT_EQ(1, seconds(1).count());
@@ -153,11 +121,9 @@ TEST(ChronoRef, RvalueObserverAndArithmeticCalls)
   EXPECT_TRUE(seconds(2) > seconds(1));
   EXPECT_TRUE(seconds(2) >= seconds(1));
 
-  // 右值结果继续参与成员/自由函数调用（链式临时量）。
   EXPECT_EQ(3, (seconds(1) + seconds(2)).count());
 }
 
-// 右值实参进入 const& 形参：cast / 转换构造 / 隐式安全转换 / 拷贝。
 TEST(ChronoRef, RvalueCastsAndConversions)
 {
   const milliseconds cast = duration_cast<milliseconds>(seconds(2));
@@ -183,12 +149,10 @@ TEST(ChronoRef, RvalueCastsAndConversions)
   assigned = seconds(7);
   EXPECT_EQ(7, assigned.count());
 
-  // 临时量绑定 const 引用（C++98 语法可表达）。
   const seconds &bound = seconds(8);
   EXPECT_EQ(8, bound.count());
 }
 
-// 右值上的 mutator 调用：C++14 允许对临时量调用非 ref 限定成员（值被丢弃）。
 TEST(ChronoRef, RvalueMutatorCalls)
 {
   make_seconds(1) += make_seconds(2);
@@ -203,13 +167,11 @@ TEST(ChronoRef, RvalueMutatorCalls)
   make_time_point(1) += milliseconds(2);
   make_time_point(1) -= milliseconds(2);
 
-  // 临时量 mutator 调用的可观察语义由左值路径覆盖（见 LvalueCallsUnchanged）。
   seconds value = make_seconds(10);
   value += make_seconds(5);
   EXPECT_EQ(15, value.count());
 }
 
-// const time_point 右值：observer / 加减 / 比较 / cast / 安全转换。
 TEST(ChronoRef, RvalueTimePointCalls)
 {
   EXPECT_EQ(0, test_time_point().time_since_epoch().count());
@@ -230,7 +192,6 @@ TEST(ChronoRef, RvalueTimePointCalls)
   EXPECT_EQ(0, bound.time_since_epoch().count());
 }
 
-// 右值时钟函数调用：now() 结果直接进成员/时钟转换，from_time_t 结果直接取成员。
 TEST(ChronoRef, RvalueClockFunctions)
 {
   const cxx14::int64_t whole = system_clock::to_time_t(
@@ -250,7 +211,6 @@ TEST(ChronoRef, RvalueClockFunctions)
   EXPECT_TRUE(cxx14::chrono::steady_clock::now().time_since_epoch().count() >= 0);
 }
 
-// 静态 const 成员是左值（可取地址、可绑定 const 引用）；右值不能绑定非 const 引用。
 TEST(ChronoRef, StaticConstMemberLvalueBoundaries)
 {
   const bool &steady_flag = system_clock::is_steady;
@@ -267,7 +227,6 @@ TEST(ChronoRef, StaticConstMemberLvalueBoundaries)
   EXPECT_EQ(2, (cxx14::ratio<1, 2>::den));
 }
 
-// 左值路径回归：普通对象上的同一批成员调用与写回不被右值适配破坏。
 TEST(ChronoRef, LvalueCallsUnchanged)
 {
   seconds value(10);
@@ -301,7 +260,6 @@ TEST(ChronoRef, LvalueCallsUnchanged)
   EXPECT_EQ(1000, point.time_since_epoch().count());
 }
 
-// 右值/移动相关 traits（C++98 档 cxx14 traits；与 C++14 语义对齐）。
 TEST(ChronoRef, RvalueTraitMatrix)
 {
   EXPECT_TRUE((cxx14::is_move_constructible<seconds>::value));
@@ -327,7 +285,6 @@ TEST(ChronoRef, RvalueTraitMatrix)
                                       test_time_point_sec>::value));
 }
 
-// 自由运算符 / cast / 时钟函数指针的 const 引用形参签名，并以右值调用验证可用。
 TEST(ChronoRef, FreeFunctionConstReferenceParameters)
 {
   seconds (*add_pointer)(const seconds &, const seconds &) =
@@ -361,7 +318,6 @@ TEST(ChronoRef, FreeFunctionConstReferenceParameters)
   EXPECT_TRUE(from_time_t_pointer != 0);
   EXPECT_TRUE(now_pointer != 0);
 
-  // 右值实参直接进入 const& 形参（C++14 合法路径）。
   EXPECT_EQ(7, add_pointer(seconds(3), seconds(4)).count());
   EXPECT_EQ(7, cast_pointer(milliseconds(7500)).count());
 }

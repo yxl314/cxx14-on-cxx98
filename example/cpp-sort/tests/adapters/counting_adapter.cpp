@@ -1,7 +1,3 @@
-/*
- * Copyright (c) 2015-2022 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #include <algorithm>
 #include <cstddef>
 #include <functional>
@@ -23,21 +19,16 @@ using wrapper = generic_wrapper<int>;
 TEST_CASE( "basic counting_adapter tests",
            "[counting_adapter][selection_sorter]" )
 {
-    // Selection sort always makes the same number of comparisons
-    // for a given size of arrays, allowing to deterministically
-    // check that number of comparisons
     cppsort::counting_adapter<
         cppsort::selection_sorter
     > sorter;
 
     SECTION( "without projections" )
     {
-        // Fill the collection
         cxx14::list<int> collection;
         auto distribution = dist::shuffled{};
         distribution(cxx14::back_inserter(collection), 65);
 
-        // Sort and check it's sorted
         std::size_t res = sorter(collection);
         CHECK( res == 2080 );
         CHECK( cxx14::is_sorted(collection.begin(), collection.end()) );
@@ -45,12 +36,10 @@ TEST_CASE( "basic counting_adapter tests",
 
     SECTION( "with projections" )
     {
-        // Fill the collection
         cxx14::list<wrapper> collection;
         auto distribution = dist::shuffled{};
         distribution(cxx14::back_inserter(collection), 80);
 
-        // Sort and check it's sorted
         std::size_t res = sorter(collection, &wrapper::value);
         CHECK( res == 3160 );
         CHECK( helpers::is_sorted(collection.begin(), collection.end(),
@@ -67,12 +56,10 @@ TEST_CASE( "counting_adapter tests with std_sorter",
 
     SECTION( "without projections" )
     {
-        // Fill the collection
         cxx14::vector<int> collection; collection.reserve(65);
         auto distribution = dist::shuffled{};
         distribution(cxx14::back_inserter(collection), 65, 0);
 
-        // Sort and check it's sorted
         sorter(collection);
         CHECK( cxx14::is_sorted(collection.begin(), collection.end()) );
     }
@@ -87,12 +74,10 @@ TEST_CASE( "counting_adapter with span",
 
     SECTION( "without projections" )
     {
-        // Fill the collection
         cxx14::list<int> collection;
         auto distribution = dist::shuffled{};
         distribution(cxx14::back_inserter(collection), 65, 0);
 
-        // Sort and check it's sorted
         std::size_t res = sorter(make_span(collection));
         CHECK( res == 2080 );
         CHECK( cxx14::is_sorted(collection.begin(), collection.end()) );
@@ -100,12 +85,10 @@ TEST_CASE( "counting_adapter with span",
 
     SECTION( "with projections" )
     {
-        // Fill the collection
         cxx14::list<wrapper> collection;
         auto distribution = dist::shuffled{};
         distribution(cxx14::back_inserter(collection), 80, 0);
 
-        // Sort and check it's sorted
         std::size_t res = sorter(make_span(collection), &wrapper::value);
         CHECK( res == 3160 );
         CHECK( helpers::is_sorted(collection.begin(), collection.end(),

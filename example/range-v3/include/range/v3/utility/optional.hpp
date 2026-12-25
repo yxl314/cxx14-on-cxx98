@@ -1,16 +1,3 @@
-/// \file
-// Range v3 library
-//
-//  Copyright Casey Carter 2017
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-//
-
 #ifndef RANGES_V3_UTILITY_OPTIONAL_HPP
 #define RANGES_V3_UTILITY_OPTIONAL_HPP
 
@@ -54,7 +41,6 @@ namespace ranges
 #if RANGES_CXX_INLINE_VARIABLES >= RANGES_CXX_INLINE_VARIABLES_17
     inline constexpr nullopt_t nullopt{nullopt_t::tag{}};
 #else
-    /// \cond
     namespace detail
     {
         template<typename>
@@ -64,15 +50,13 @@ namespace ranges
         };
         template<typename T>
         constexpr nullopt_t nullopt_holder<T>::nullopt;
-    } // namespace detail
-    /// \endcond
+    }
     namespace
     {
         constexpr auto & nullopt = detail::nullopt_holder<void>::nullopt;
     }
 #endif
 
-    /// \cond
     namespace detail
     {
         template<typename = void>
@@ -102,7 +86,7 @@ namespace ranges
                 template(typename... Args)(
                     requires constructible_from<T, Args...>)
                     constexpr explicit optional_storage(in_place_t,
-                                                        Args &&... args) //
+                                                        Args &&... args)
                     noexcept(ranges::cxx14_port::is_nothrow_constructible<T, Args...>::value)
                   : data_(static_cast<Args &&>(args)...)
                   , engaged_{true}
@@ -147,7 +131,7 @@ namespace ranges
                 template(typename... Args)(
                     requires constructible_from<T, Args...>)
                     constexpr explicit optional_storage(in_place_t,
-                                                        Args &&... args) //
+                                                        Args &&... args)
                     noexcept(ranges::cxx14_port::is_nothrow_constructible<T, Args...>::value)
                   : data_(static_cast<Args &&>(args)...)
                   , engaged_{true}
@@ -202,9 +186,9 @@ namespace ranges
                     return RANGES_EXPECT(engaged_), detail::addressof(data_);
                 }
                 CPP_member
-                constexpr auto swap(optional_base & that) //
+                constexpr auto swap(optional_base & that)
                     noexcept(ranges::cxx14_port::is_nothrow_move_constructible<T>::value &&
-                             is_nothrow_swappable<T>::value) //
+                             is_nothrow_swappable<T>::value)
                     -> CPP_ret(void)(
                         requires move_constructible<T> && swappable<T>)
                 {
@@ -291,7 +275,7 @@ namespace ranges
                 optional_base() = default;
                 template(typename Arg)(
                     requires constructible_from<T &, Arg>)
-                constexpr explicit optional_base(in_place_t, Arg && arg) noexcept //
+                constexpr explicit optional_base(in_place_t, Arg && arg) noexcept
                   : ptr_(detail::addressof(arg))
                 {}
                 constexpr bool has_value() const noexcept
@@ -311,8 +295,8 @@ namespace ranges
                     ptr_ = nullptr;
                 }
                 CPP_member
-                constexpr auto swap(optional_base & that) //
-                    noexcept(is_nothrow_swappable<T>::value) //
+                constexpr auto swap(optional_base & that)
+                    noexcept(is_nothrow_swappable<T>::value)
                     -> CPP_ret(void)(
                         requires swappable<T>)
                 {
@@ -396,7 +380,7 @@ namespace ranges
                 optional_copy_assign() = default;
                 optional_copy_assign(optional_copy_assign const &) = default;
                 optional_copy_assign(optional_copy_assign &&) = default;
-                optional_copy_assign & operator=(optional_copy_assign const & that) //
+                optional_copy_assign & operator=(optional_copy_assign const & that)
                     noexcept(ranges::cxx14_port::is_nothrow_copy_constructible<T>::value &&
                                  ranges::cxx14_port::is_nothrow_copy_assignable<T>::value)
                 {
@@ -467,13 +451,9 @@ namespace ranges
                                  detail::is_trivially_move_assignable_v<T>),
                            optional_move_assign<T>, copy_assign_layer<T>>,
                 deleted_move_assign<T>>;
-        } // namespace optional_adl
-    }     // namespace detail
-    /// \endcond
+        }
+    }
 
-    // clang-format off
-    /// \concept optional_should_convert
-    /// \brief The \c optional_should_convert concept
     template<typename U, typename T>
     CPP_concept optional_should_convert =
         !(
@@ -487,8 +467,6 @@ namespace ranges
             convertible_to<optional<U> const &&, T>
         );
 
-    /// \concept optional_should_convert_assign
-    /// \brief The \c optional_should_convert_assign concept
     template<typename U, typename T>
     CPP_concept optional_should_convert_assign =
         optional_should_convert<U, T> &&
@@ -496,7 +474,6 @@ namespace ranges
         assignable_from<T &, optional<U> &&> ||
         assignable_from<T &, optional<U> const &> ||
         assignable_from<T &, optional<U> const &&>);
-    // clang-format on
 
     template<typename T>
     struct optional : detail::optional_adl::move_assign_layer<T>
@@ -524,7 +501,7 @@ namespace ranges
         template(typename E, typename... Args)(
             requires constructible_from<T, std::initializer_list<E> &, Args...>)
         constexpr explicit optional(in_place_t, std::initializer_list<E> il,
-                                    Args &&... args) //
+                                    Args &&... args)
             noexcept(ranges::cxx14_port::is_nothrow_constructible<T, std::initializer_list<E> &,
                                                    Args...>::value)
           : base_t(in_place, il, static_cast<Args &&>(args)...)
@@ -595,7 +572,7 @@ namespace ranges
         }
         template(typename U)(
             requires optional_should_convert<U, T> AND constructible_from<T, U> AND
-            (!convertible_to<U, T>)) //
+            (!convertible_to<U, T>))
         explicit optional(optional<U> && that)
         {
             if(that.has_value())
@@ -717,7 +694,6 @@ namespace ranges
         using base_t::reset;
     };
 
-    /// \cond
     namespace detail
     {
         namespace optional_adl
@@ -727,51 +703,49 @@ namespace ranges
                 return b;
             }
 
-            // Relational operators [optional.relops]
             template<typename T, typename U>
-            constexpr auto operator==(optional<T> const & x, optional<U> const & y) //
+            constexpr auto operator==(optional<T> const & x, optional<U> const & y)
                 noexcept(noexcept(convert_bool(*x == *y)))
                     -> decltype(convert_bool(*x == *y))
             {
                 return x.has_value() == y.has_value() && (!x || convert_bool(*x == *y));
             }
             template<typename T, typename U>
-            constexpr auto operator!=(optional<T> const & x, optional<U> const & y) //
+            constexpr auto operator!=(optional<T> const & x, optional<U> const & y)
                 noexcept(noexcept(convert_bool(*x != *y)))
                     -> decltype(convert_bool(*x != *y))
             {
                 return x.has_value() != y.has_value() || (x && convert_bool(*x != *y));
             }
             template<typename T, typename U>
-            constexpr auto operator<(optional<T> const & x, optional<U> const & y) //
+            constexpr auto operator<(optional<T> const & x, optional<U> const & y)
                 noexcept(noexcept(convert_bool(*x < *y)))
                     -> decltype(convert_bool(*x < *y))
             {
                 return y && (!x || convert_bool(*x < *y));
             }
             template<typename T, typename U>
-            constexpr auto operator>(optional<T> const & x, optional<U> const & y) //
+            constexpr auto operator>(optional<T> const & x, optional<U> const & y)
                 noexcept(noexcept(convert_bool(*x > *y)))
                     -> decltype(convert_bool(*x > *y))
             {
                 return x && (!y || convert_bool(*x > *y));
             }
             template<typename T, typename U>
-            constexpr auto operator<=(optional<T> const & x, optional<U> const & y) //
+            constexpr auto operator<=(optional<T> const & x, optional<U> const & y)
                 noexcept(noexcept(convert_bool(*x <= *y)))
                     -> decltype(convert_bool(*x <= *y))
             {
                 return !x || (y && convert_bool(*x <= *y));
             }
             template<typename T, typename U>
-            constexpr auto operator>=(optional<T> const & x, optional<U> const & y) //
+            constexpr auto operator>=(optional<T> const & x, optional<U> const & y)
                 noexcept(noexcept(convert_bool(*x >= *y)))
                     -> decltype(convert_bool(*x >= *y))
             {
                 return !y || (x && convert_bool(*x >= *y));
             }
 
-            // Comparisons with nullopt [optional.nullops]
             template<typename T>
             constexpr bool operator==(optional<T> const & x, nullopt_t) noexcept
             {
@@ -833,103 +807,98 @@ namespace ranges
                 return !x;
             }
 
-            // Comparisons with T [optional.comp_with_t]
             template<typename T, typename U>
-            constexpr auto operator==(optional<T> const & x, U const & y) //
-                noexcept(noexcept(convert_bool(*x == y)))                 //
+            constexpr auto operator==(optional<T> const & x, U const & y)
+                noexcept(noexcept(convert_bool(*x == y)))
                 -> decltype(convert_bool(*x == y))
             {
                 return x && convert_bool(*x == y);
             }
             template<typename T, typename U>
-            constexpr auto operator==(T const & x, optional<U> const & y) //
-                noexcept(noexcept(convert_bool(x == *y)))                 //
+            constexpr auto operator==(T const & x, optional<U> const & y)
+                noexcept(noexcept(convert_bool(x == *y)))
                 -> decltype(convert_bool(x == *y))
             {
                 return y && convert_bool(x == *y);
             }
             template<typename T, typename U>
-            constexpr auto operator!=(optional<T> const & x, U const & y) //
-                noexcept(noexcept(convert_bool(*x != y)))                 //
+            constexpr auto operator!=(optional<T> const & x, U const & y)
+                noexcept(noexcept(convert_bool(*x != y)))
                 -> decltype(convert_bool(*x != y))
             {
                 return !x || convert_bool(*x != y);
             }
             template<typename T, typename U>
-            constexpr auto operator!=(T const & x, optional<U> const & y) //
-                noexcept(noexcept(convert_bool(x != *y)))                 //
+            constexpr auto operator!=(T const & x, optional<U> const & y)
+                noexcept(noexcept(convert_bool(x != *y)))
                 -> decltype(convert_bool(x != *y))
             {
                 return !y || convert_bool(x != *y);
             }
             template<typename T, typename U>
-            constexpr auto operator<(optional<T> const & x, U const & y) //
-                noexcept(noexcept(convert_bool(*x < y)))                 //
+            constexpr auto operator<(optional<T> const & x, U const & y)
+                noexcept(noexcept(convert_bool(*x < y)))
                 -> decltype(convert_bool(*x < y))
             {
                 return !x || convert_bool(*x < y);
             }
             template<typename T, typename U>
-            constexpr auto operator<(T const & x, optional<U> const & y) //
-                noexcept(noexcept(convert_bool(x < *y)))                 //
+            constexpr auto operator<(T const & x, optional<U> const & y)
+                noexcept(noexcept(convert_bool(x < *y)))
                 -> decltype(convert_bool(x < *y))
             {
                 return y && convert_bool(x < *y);
             }
             template<typename T, typename U>
-            constexpr auto operator>(optional<T> const & x, U const & y) //
+            constexpr auto operator>(optional<T> const & x, U const & y)
                 noexcept(noexcept(convert_bool(*x > y))) -> decltype(convert_bool(*x > y))
             {
                 return x && convert_bool(*x > y);
             }
             template<typename T, typename U>
-            constexpr auto operator>(T const & x, optional<U> const & y) //
-                noexcept(noexcept(convert_bool(x > *y)))                 //
+            constexpr auto operator>(T const & x, optional<U> const & y)
+                noexcept(noexcept(convert_bool(x > *y)))
                 -> decltype(convert_bool(x > *y))
             {
                 return !y || convert_bool(x > *y);
             }
             template<typename T, typename U>
-            constexpr auto operator<=(optional<T> const & x, U const & y) //
-                noexcept(noexcept(convert_bool(*x <= y)))                 //
+            constexpr auto operator<=(optional<T> const & x, U const & y)
+                noexcept(noexcept(convert_bool(*x <= y)))
                 -> decltype(convert_bool(*x <= y))
             {
                 return !x || convert_bool(*x <= y);
             }
             template<typename T, typename U>
-            constexpr auto operator<=(T const & x, optional<U> const & y) //
-                noexcept(noexcept(convert_bool(x <= *y)))                 //
+            constexpr auto operator<=(T const & x, optional<U> const & y)
+                noexcept(noexcept(convert_bool(x <= *y)))
                 -> decltype(convert_bool(x <= *y))
             {
                 return y && convert_bool(x <= *y);
             }
             template<typename T, typename U>
-            constexpr auto operator>=(optional<T> const & x, U const & y) //
-                noexcept(noexcept(convert_bool(*x >= y)))                 //
+            constexpr auto operator>=(optional<T> const & x, U const & y)
+                noexcept(noexcept(convert_bool(*x >= y)))
                 -> decltype(convert_bool(*x >= y))
             {
                 return x && convert_bool(*x >= y);
             }
             template<typename T, typename U>
-            constexpr auto operator>=(T const & x, optional<U> const & y) //
-                noexcept(noexcept(convert_bool(x >= *y)))                 //
+            constexpr auto operator>=(T const & x, optional<U> const & y)
+                noexcept(noexcept(convert_bool(x >= *y)))
                 -> decltype(convert_bool(x >= *y))
             {
                 return !y || convert_bool(x >= *y);
             }
 
-            // clang-format off
             template<typename T>
             auto CPP_auto_fun(swap)(optional<T> &x, optional<T> &y)
             (
                 return x.swap(y)
             )
-            // clang-format on
-        } // namespace optional_adl
-    } // namespace detail
-    /// \endcond
+        }
+    }
 
-    // clang-format off
     template<typename T>
     constexpr auto CPP_auto_fun(make_optional)(T &&t)
     (
@@ -946,9 +915,7 @@ namespace ranges
     (
         return optional<T>{in_place, il, static_cast<Args &&>(args)...}
     )
-    // clang-format on
 
-    /// \cond
     namespace detail
     {
         template<typename T, typename Tag = void, bool Enable = true>
@@ -989,9 +956,8 @@ namespace ranges
         template<typename T, typename Tag>
         struct non_propagating_cache<T, Tag, false>
         {};
-    } // namespace detail
-    /// \endcond
-} // namespace ranges
+    }
+}
 
 #include <range/v3/detail/epilogue.hpp>
 

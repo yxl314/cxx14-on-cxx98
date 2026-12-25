@@ -1,15 +1,3 @@
-/// \file
-// Range v3 library
-//
-//  Copyright Eric Niebler 2014-present
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-//
 #ifndef RANGES_V3_ALGORITHM_SHUFFLE_HPP
 #define RANGES_V3_ALGORITHM_SHUFFLE_HPP
 
@@ -35,11 +23,8 @@
 
 namespace ranges
 {
-    /// \addtogroup group-algorithms
-    /// @{
     RANGES_FUNC_BEGIN(shuffle)
 
-        /// \brief function template \c shuffle
         template(typename I, typename S, typename Gen = detail::default_random_engine &)(
             requires random_access_iterator<I> AND sentinel_for<S, I> AND
                 permutable<I> AND
@@ -47,7 +32,7 @@ namespace ranges
                 convertible_to<invoke_result_t<Gen &>, iter_difference_t<I>>)
         I RANGES_FUNC(shuffle)(I const first,
                                S const last,
-                               Gen && gen = detail::get_random_engine()) //
+                               Gen && gen = detail::get_random_engine())
         {
             auto mid = first;
             if(mid == last)
@@ -66,14 +51,13 @@ namespace ranges
             return mid;
         }
 
-        /// \overload
         template(typename Rng, typename Gen = detail::default_random_engine &)(
             requires random_access_range<Rng> AND permutable<iterator_t<Rng>> AND
                 uniform_random_bit_generator<ranges::cxx14_port::remove_reference_t<Gen>> AND
                 convertible_to<invoke_result_t<Gen &>,
                                iter_difference_t<iterator_t<Rng>>>)
-        borrowed_iterator_t<Rng> //
-        RANGES_FUNC(shuffle)(Rng && rng, Gen && rand = detail::get_random_engine()) //
+        borrowed_iterator_t<Rng>
+        RANGES_FUNC(shuffle)(Rng && rng, Gen && rand = detail::get_random_engine())
         {
             return (*this)(begin(rng), end(rng), static_cast<Gen &&>(rand));
         }
@@ -84,8 +68,7 @@ namespace ranges
     {
         using ranges::shuffle;
     }
-    /// @}
-} // namespace ranges
+}
 
 #include <range/v3/detail/epilogue.hpp>
 

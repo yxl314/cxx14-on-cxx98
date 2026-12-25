@@ -1,15 +1,3 @@
-// Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
-// 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
-// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
-
-// container 单元测试：第二轮 Bug 狩猎新增边界（max_size 溢出契约/vector<bool> 代理/
-// move-only 序列操作/关联容器异常安全/自赋值与空容器边界）。
-//
-// 契约来源：docs/test-contract/container-sequences.md、container-associative.md
-// （max_size 溢出 → length_error；vector<bool> 代理语义；异常保证；move-only 载体）。
-// 只使用模块聚合头；纯 C++98 + gtest。
 #include <gtest/gtest.h>
 
 #include <cxx14/container/container.hpp>
@@ -26,8 +14,6 @@ namespace
 typedef cxx14::vector<seq_support::MoveOnly> MoveOnlyVector;
 typedef cxx14::list<seq_support::MoveOnly> MoveOnlyList;
 
-// 阻断 max_size()+1 的常量传播（避免 -Walloc-size-larger-than 对库内分配表达式的
-// 静态误报；该路径运行期先抛 length_error，不会真的分配）。
 std::size_t next_size(std::size_t value)
 {
   volatile std::size_t stored = value;
@@ -86,9 +72,8 @@ struct throwing_hash
 int throwing_hash::calls = 0;
 int throwing_hash::throw_after = 1000000;
 
-} // namespace
+}
 
-// CONTRACT: container-sequences:66
 TEST(ContainerHuntRound2, VectorMaxSizeOverflowThrowsLengthError)
 {
   cxx14::vector<int> values;
@@ -99,7 +84,6 @@ TEST(ContainerHuntRound2, VectorMaxSizeOverflowThrowsLengthError)
                std::length_error);
 }
 
-// CONTRACT: container-sequences:104
 TEST(ContainerHuntRound2, VectorBoolMaxSizeOverflowThrowsLengthError)
 {
   cxx14::vector<bool> values;
@@ -108,7 +92,6 @@ TEST(ContainerHuntRound2, VectorBoolMaxSizeOverflowThrowsLengthError)
   EXPECT_THROW(values.resize(next_size(limit)), std::length_error);
 }
 
-// CONTRACT: container-sequences:81
 TEST(ContainerHuntRound2, VectorBoolProxyAliasingAndCrossWordEdges)
 {
   cxx14::vector<bool> values(8, false);
@@ -136,7 +119,6 @@ TEST(ContainerHuntRound2, VectorBoolProxyAliasingAndCrossWordEdges)
   EXPECT_TRUE(cross != reference_bits);
 }
 
-// CONTRACT: container-sequences:83
 TEST(ContainerHuntRound2, VectorBoolFlipAndLargeBits)
 {
   cxx14::vector<bool> values(1000000, false);
@@ -151,7 +133,6 @@ TEST(ContainerHuntRound2, VectorBoolFlipAndLargeBits)
   EXPECT_EQ(std::size_t(500000), values.size());
 }
 
-// CONTRACT: container-sequences:74
 TEST(ContainerHuntRound2, MoveOnlySequenceOperations)
 {
   MoveOnlyVector values;
@@ -192,7 +173,7 @@ TEST(ContainerHuntRound2, MoveOnlySequenceOperations)
   first.merge(second, move_only_less());
   EXPECT_EQ(std::size_t(7), first.size());
   EXPECT_TRUE(second.empty());
-  first.splice(first.end(), first); // C++14 口径：整表自 splice no-op
+  first.splice(first.end(), first);
   EXPECT_EQ(std::size_t(7), first.size());
 }
 
@@ -268,7 +249,6 @@ TEST(ContainerHuntRound2, SelfAssignmentSwapAndEmptyContainerEdges)
 
   cxx14::vector<int> empty;
   empty.swap(empty);
-  /* 经别名做自赋值：避免字面自赋值触发的告警（语义仍是自赋值）。 */
   cxx14::vector<int>& empty_self = empty;
   empty = empty_self;
   empty.erase(empty.begin(), empty.end());

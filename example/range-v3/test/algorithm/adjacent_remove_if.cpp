@@ -1,28 +1,3 @@
-/// \file
-// Range v3 library
-//
-//  Copyright Eric Niebler
-//  Copyright Christopher Di Bella
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-//
-//  Copyright 2005 - 2007 Adobe Systems Incorporated
-//  Distributed under the MIT License(see accompanying file LICENSE_1_0_0.txt
-//  or a copy at http://stlab.adobe.com/licenses.html)
-
-//===----------------------------------------------------------------------===//
-//
-//                     The LLVM Compiler Infrastructure
-//
-// This file is dual licensed under the MIT and the University of Illinois Open
-// Source Licenses. See LICENSE.TXT for details.
-//
-//===----------------------------------------------------------------------===//
 #include <range/v3/algorithm/adjacent_remove_if.hpp>
 #include <range/v3/core.hpp>
 #include "../simple_test.hpp"
@@ -180,7 +155,6 @@ int main()
     test_range_rvalue<RandomAccessIterator<std::unique_ptr<int>*>, Sentinel<std::unique_ptr<int>*>>();
 
     {
-        // Check projection
         S ia[] = {S{0}, S{1}, S{1}, S{1}, S{4}, S{2}, S{2}, S{4}, S{2}};
         constexpr auto sa = ranges::size(ia);
         S* r = ranges::adjacent_remove_if(ia, ranges::equal_to{}, &S::i);
@@ -194,7 +168,6 @@ int main()
     }
 
     {
-        // Check rvalue range
         S ia[] = {S{0}, S{1}, S{1}, S{2}, S{3}, S{5}, S{8}, S{13}, S{21}};
         constexpr auto sa = ranges::size(ia);
         using namespace std::placeholders;

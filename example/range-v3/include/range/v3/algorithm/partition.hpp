@@ -1,23 +1,3 @@
-/// \file
-// Range v3 library
-//
-//  Copyright Eric Niebler 2014-present
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-//
-//===-------------------------- algorithm ---------------------------------===//
-//
-//                     The LLVM Compiler Infrastructure
-//
-// This file is dual licensed under the MIT and the University of Illinois Open
-// Source Licenses. See LICENSE.TXT for details.
-//
-//===----------------------------------------------------------------------===//
 #ifndef RANGES_V3_ALGORITHM_PARTITION_HPP
 #define RANGES_V3_ALGORITHM_PARTITION_HPP
 
@@ -41,10 +21,7 @@
 
 namespace ranges
 {
-    /// \addtogroup group-algorithms
-    /// @{
 
-    /// \cond
     namespace detail
     {
         template<typename I, typename S, typename C, typename P>
@@ -92,12 +69,10 @@ namespace ranges
                 ++first;
             }
         }
-    } // namespace detail
-    /// \endcond
+    }
 
     RANGES_FUNC_BEGIN(partition)
 
-        /// \brief function template \c partition
         template(typename I, typename S, typename C, typename P = identity)(
             requires permutable<I> AND sentinel_for<S, I> AND
             indirect_unary_predicate<C, projected<I, P>>)
@@ -110,7 +85,6 @@ namespace ranges
                                           iterator_tag_of<I>());
         }
 
-        /// \overload
         template(typename Rng, typename C, typename P = identity)(
             requires forward_range<Rng> AND permutable<iterator_t<Rng>> AND
             indirect_unary_predicate<C, projected<iterator_t<Rng>, P>>)
@@ -129,8 +103,7 @@ namespace ranges
     {
         using ranges::partition;
     }
-    /// @}
-} // namespace ranges
+}
 
 #include <range/v3/detail/epilogue.hpp>
 

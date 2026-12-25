@@ -1,13 +1,6 @@
-/*
- * Copyright (c) 2018-2020 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #ifndef CPPSORT_DETAIL_SYMMERGE_H_
 #define CPPSORT_DETAIL_SYMMERGE_H_
 
-////////////////////////////////////////////////////////////
-// Headers
-////////////////////////////////////////////////////////////
 #include <cstddef>
 #include <utility>
 #include <cpp-sort/utility/as_function.h>
@@ -21,8 +14,6 @@ namespace cppsort
 {
 namespace detail
 {
-    ////////////////////////////////////////////////////////////
-    // Random-access algorithm using symmerge
 
     template<typename RandomAccessIterator, typename Compare, typename Projection>
     auto symmerge_bsearch(RandomAccessIterator arr,
@@ -78,7 +69,6 @@ namespace detail
             symmerge(arr, first, start, m, compare, projection,
                      start - first, m - start, buff, buff_size);
 
-            // Unrolled tail recursion, last doesn't change
             first = m;
             middle = end;
             len1 = middle - first;
@@ -87,4 +77,4 @@ namespace detail
     }
 }}
 
-#endif // CPPSORT_DETAIL_SYMMERGE_H_
+#endif

@@ -1,13 +1,3 @@
-// Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
-// 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
-// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
-
-// algorithm 单元测试：去重 / 划分族（docs/test-contract/algorithm.md 第 48–54 行）。
-//
-// 契约驱动：稳定性、返回的新尾/划分点、谓词调用次数（partition_point 的
-// O(log n) 契约）、move-only 元素支持；不依赖未承诺的相对顺序。
 #include <gtest/gtest.h>
 
 #include "unit/algorithm/support_algorithm_fixtures.hpp"
@@ -47,7 +37,6 @@ void fill_move_only(move_only* first, const int* values, int count)
     }
 }
 
-// 划分点必须满足：前缀全真、后缀全假（划分的可观察不变量）。
 bool satisfies_partition(cxx14::vector<int>& sequence,
                          cxx14::vector<int>::iterator point)
 {
@@ -61,9 +50,8 @@ bool satisfies_partition(cxx14::vector<int>& sequence,
   return true;
 }
 
-} // namespace
+}
 
-// CONTRACT: algorithm:48
 TEST(AlgorithmUniquePartition, UniqueStableDedup)
 {
   int values[] = { 1, 1, 2, 2, 2, 3, 1 };
@@ -77,20 +65,17 @@ TEST(AlgorithmUniquePartition, UniqueStableDedup)
   EXPECT_EQ(3, sequence[2]);
   EXPECT_EQ(1, sequence[3]);
 
-  // 严格递增：无相邻等价，返回 last。
   int increasing_values[] = { 1, 2, 3, 4 };
   cxx14::vector<int> increasing(increasing_values, increasing_values + 4);
   EXPECT_EQ(increasing.end(), cxx14::unique(increasing.begin(),
                                             increasing.end()));
 
-  // 全同 / 空 / 单元素。
   int same_values[] = { 9, 9, 9 };
   cxx14::vector<int> same(same_values, same_values + 3);
   EXPECT_EQ(same.begin() + 1, cxx14::unique(same.begin(), same.end()));
   EXPECT_EQ(same.begin(), cxx14::unique(same.begin(), same.begin()));
   EXPECT_EQ(same.begin() + 1, cxx14::unique(same.begin(), same.begin() + 1));
 
-  // 谓词版：同奇偶为等价关系 → 保留每组首个。
   int parity_values[] = { 1, 3, 2, 4, 5 };
   cxx14::vector<int> parity(parity_values, parity_values + 5);
   cxx14::vector<int>::iterator parity_tail = cxx14::unique(
@@ -100,7 +85,6 @@ TEST(AlgorithmUniquePartition, UniqueStableDedup)
   EXPECT_EQ(2, parity[1]);
   EXPECT_EQ(5, parity[2]);
 
-  // move-only 元素：全不重复原样保留；前导重复组压缩。
   move_only distinct[3];
   const int distinct_values[] = { 1, 2, 3 };
   fill_move_only(distinct, distinct_values, 3);
@@ -116,7 +100,6 @@ TEST(AlgorithmUniquePartition, UniqueStableDedup)
   EXPECT_EQ(7, repeated[1].value());
   EXPECT_EQ(8, repeated[2].value());
 
-  // move-only 元素 + 谓词版。
   move_only parity_elements[5];
   const int parity_element_values[] = { 1, 3, 2, 4, 5 };
   fill_move_only(parity_elements, parity_element_values, 5);
@@ -129,7 +112,6 @@ TEST(AlgorithmUniquePartition, UniqueStableDedup)
   EXPECT_EQ(5, parity_elements[2].value());
 }
 
-// CONTRACT: algorithm:49
 TEST(AlgorithmUniquePartition, UniqueCopyDedupAndPredicate)
 {
   int values[] = { 1, 1, 2, 3, 3, 3 };
@@ -142,7 +124,6 @@ TEST(AlgorithmUniquePartition, UniqueCopyDedupAndPredicate)
   EXPECT_EQ(2, target[1]);
   EXPECT_EQ(3, target[2]);
 
-  // 空 / 全同。
   int untouched[6] = { 0, 0, 0, 0, 0, 0 };
   EXPECT_EQ(untouched, cxx14::unique_copy(sequence.begin(), sequence.begin(),
                                           untouched));
@@ -153,7 +134,6 @@ TEST(AlgorithmUniquePartition, UniqueCopyDedupAndPredicate)
                                                 same_target));
   EXPECT_EQ(4, same_target[0]);
 
-  // 谓词版（同奇偶等价）。
   int parity_values[] = { 1, 3, 2, 4, 5 };
   cxx14::vector<int> parity(parity_values, parity_values + 5);
   int parity_target[5] = { 0, 0, 0, 0, 0 };
@@ -165,7 +145,6 @@ TEST(AlgorithmUniquePartition, UniqueCopyDedupAndPredicate)
   EXPECT_EQ(5, parity_target[2]);
 }
 
-// CONTRACT: algorithm:50
 TEST(AlgorithmUniquePartition, PartitionReturnsBoundary)
 {
   int values[] = { 1, 2, 3, 4, 5, 6 };
@@ -181,7 +160,6 @@ TEST(AlgorithmUniquePartition, PartitionReturnsBoundary)
   EXPECT_EQ(point, cxx14::partition_point(sequence.begin(), sequence.end(),
                                           is_even()));
 
-  // 全真 / 全假 / 无匹配 / 空区间。
   int all_values[] = { 2, 4, 6 };
   cxx14::vector<int> all(all_values, all_values + 3);
   EXPECT_EQ(all.end(), cxx14::partition(all.begin(), all.end(), is_even()));
@@ -195,7 +173,6 @@ TEST(AlgorithmUniquePartition, PartitionReturnsBoundary)
                                                sequence.begin(), is_even()));
 }
 
-// CONTRACT: algorithm:51
 TEST(AlgorithmUniquePartition, StablePartitionPreservesRelativeOrder)
 {
   int values[] = { 1, 2, 3, 4, 5, 6 };
@@ -205,7 +182,6 @@ TEST(AlgorithmUniquePartition, StablePartitionPreservesRelativeOrder)
       sequence.begin(), sequence.end(), is_even());
   EXPECT_EQ(sequence.begin() + 3, point);
   EXPECT_TRUE(satisfies_partition(sequence, point));
-  // 稳定性：偶数 2,4,6 与奇数 1,3,5 各自保持原相对顺序。
   EXPECT_EQ(2, sequence[0]);
   EXPECT_EQ(4, sequence[1]);
   EXPECT_EQ(6, sequence[2]);
@@ -213,7 +189,6 @@ TEST(AlgorithmUniquePartition, StablePartitionPreservesRelativeOrder)
   EXPECT_EQ(3, sequence[4]);
   EXPECT_EQ(5, sequence[5]);
 
-  // 全真 / 全假 / 交替 / 前段满足 / 后段满足。
   int all_values[] = { 2, 4, 6 };
   cxx14::vector<int> all(all_values, all_values + 3);
   EXPECT_EQ(all.end(), cxx14::stable_partition(all.begin(), all.end(),
@@ -245,13 +220,11 @@ TEST(AlgorithmUniquePartition, StablePartitionPreservesRelativeOrder)
                                                         suffix.end(),
                                                         is_even()));
 
-  // 单元素满足谓词必须返回 end（BUG-ALGO-004 回归）。
   int single_values[] = { 2 };
   cxx14::vector<int> single(single_values, single_values + 1);
   EXPECT_EQ(single.end(), cxx14::stable_partition(single.begin(),
                                                   single.end(), is_even()));
 
-  // move-only 元素：稳定划分。
   move_only elements[6];
   const int element_values[] = { 1, 2, 3, 4, 5, 6 };
   fill_move_only(elements, element_values, 6);
@@ -266,7 +239,6 @@ TEST(AlgorithmUniquePartition, StablePartitionPreservesRelativeOrder)
   EXPECT_EQ(5, elements[5].value());
 }
 
-// CONTRACT: algorithm:52
 TEST(AlgorithmUniquePartition, PartitionCopyReturnsTwoTails)
 {
   int values[] = { 1, 2, 3, 4, 5, 6 };
@@ -283,7 +255,6 @@ TEST(AlgorithmUniquePartition, PartitionCopyReturnsTwoTails)
   EXPECT_EQ(1, false_output[0]);
   EXPECT_EQ(5, false_output[2]);
 
-  // 全真 / 全假 / 空区间。
   int all_values[] = { 2, 4 };
   cxx14::vector<int> all(all_values, all_values + 2);
   int all_true_output[2] = { 0, 0 };
@@ -300,7 +271,6 @@ TEST(AlgorithmUniquePartition, PartitionCopyReturnsTwoTails)
   EXPECT_EQ(all_false_output, empty_tails.second);
 }
 
-// CONTRACT: algorithm:53
 TEST(AlgorithmUniquePartition, IsPartitionedStates)
 {
   int partitioned_values[] = { 2, 4, 6, 1, 3 };
@@ -328,7 +298,6 @@ TEST(AlgorithmUniquePartition, IsPartitionedStates)
                                     is_even()));
 }
 
-// CONTRACT: algorithm:54
 TEST(AlgorithmUniquePartition, PartitionPointLogarithmicBoundaries)
 {
   int values[] = { 2, 4, 6, 8, 1, 3, 5 };
@@ -337,7 +306,6 @@ TEST(AlgorithmUniquePartition, PartitionPointLogarithmicBoundaries)
   EXPECT_EQ(sequence.begin() + 4, cxx14::partition_point(sequence.begin(),
                                                          sequence.end(),
                                                          is_even()));
-  // 空 → first；全真 → last；全假 → first。
   EXPECT_EQ(sequence.begin(), cxx14::partition_point(sequence.begin(),
                                                      sequence.begin(),
                                                      is_even()));
@@ -351,7 +319,6 @@ TEST(AlgorithmUniquePartition, PartitionPointLogarithmicBoundaries)
                                                       all_false.end(),
                                                       is_even()));
 
-  // 复杂度契约：O(log n) 谓词调用（≤ ceil(log2(n))+1）。
   operation_counters counters;
   counting_predicate predicate(&counters);
   const int n = 1023;

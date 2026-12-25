@@ -1,5 +1,3 @@
-// Copyright (C) 2003  Davis E. King (davis@dlib.net)
-// License: Boost Software License   See LICENSE.txt for the full license.
 #ifndef DLIB_SEt_
 #define DLIB_SEt_
 
@@ -39,24 +37,17 @@ namespace dlib
 
     public:
         
-        //----------- kernels ---------------
-
-        // kernel_1a
         typedef     set_kernel_1<T,binary_search_tree_1,mem_manager>
                     kernel_1a;
         typedef     set_kernel_c<kernel_1a>
                     kernel_1a_c;
 
-        // kernel_1b
         typedef     set_kernel_1<T,binary_search_tree_2,mem_manager>
                     kernel_1b;
         typedef     set_kernel_c<kernel_1b>
                     kernel_1b_c;
 
 
-        //---------- extensions ------------
-
-        // compare extensions
         typedef     set_compare_1<kernel_1a>
                     compare_1a;
         typedef     set_compare_1<kernel_1a_c>
@@ -70,5 +61,5 @@ namespace dlib
     };
 }
 
-#endif // DLIB_SEt_
+#endif
 

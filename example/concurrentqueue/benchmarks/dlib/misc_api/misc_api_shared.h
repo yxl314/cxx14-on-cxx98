@@ -1,5 +1,3 @@
-// Copyright (C) 2014  Davis E. King (davis@dlib.net)
-// License: Boost Software License   See LICENSE.txt for the full license.
 #ifndef DLIB_MISC_API_ShARED_Hh_
 #define DLIB_MISC_API_ShARED_Hh_
 
@@ -8,8 +6,6 @@
 
 namespace dlib
 {
-
-// ----------------------------------------------------------------------------------------
 
     class locally_change_current_dir : noncopyable
     {
@@ -49,9 +45,7 @@ namespace dlib
         std::string _old_dir;
     };
 
-// ----------------------------------------------------------------------------------------
-
 }
 
-#endif // DLIB_MISC_API_ShARED_Hh_
+#endif
 

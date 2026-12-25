@@ -1,16 +1,3 @@
-/// \file
-// Range v3 library
-//
-//  Copyright Eric Niebler 2013-present
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-//
-
 #ifndef RANGES_V3_VIEW_INTERSPERSE_HPP
 #define RANGES_V3_VIEW_INTERSPERSE_HPP
 
@@ -35,8 +22,6 @@
 
 namespace ranges
 {
-    /// \addtogroup group-views
-    /// @{
     template<typename Rng>
     struct intersperse_view
       : view_adaptor<intersperse_view<Rng>, Rng,
@@ -50,7 +35,7 @@ namespace ranges
           , val_(detail::move(val))
         {}
         CPP_auto_member
-        constexpr auto CPP_fun(size)()(const //
+        constexpr auto CPP_fun(size)()(const
             requires sized_range<Rng const>)
         {
             auto const n = ranges::size(this->base());
@@ -81,7 +66,7 @@ namespace ranges
               : val_{val}
             {}
             template(bool Other)(
-                requires Const AND CPP_NOT(Other)) //
+                requires Const AND CPP_NOT(Other))
             cursor_adaptor(cursor_adaptor<Other> that)
               : toggle_(that.toggle_)
               , val_(std::move(that.val_))
@@ -100,7 +85,7 @@ namespace ranges
             CPP_member
             constexpr auto equal(iterator_t<CRng> const & it0,
                                  iterator_t<CRng> const & it1,
-                                 cursor_adaptor const & other) const //
+                                 cursor_adaptor const & other) const
                 -> CPP_ret(bool)(
                     requires sentinel_for<iterator_t<CRng>, iterator_t<CRng>>)
             {
@@ -113,7 +98,7 @@ namespace ranges
                 toggle_ = !toggle_;
             }
             CPP_member
-            constexpr auto prev(iterator_t<CRng> & it) //
+            constexpr auto prev(iterator_t<CRng> & it)
                 -> CPP_ret(void)(
                     requires bidirectional_range<CRng>)
             {
@@ -131,7 +116,7 @@ namespace ranges
                 return (other_it - it) * 2 + (other.toggle_ - toggle_);
             }
             CPP_member
-            constexpr auto advance(iterator_t<CRng> & it, range_difference_t<CRng> n) //
+            constexpr auto advance(iterator_t<CRng> & it, range_difference_t<CRng> n)
                 -> CPP_ret(void)(
                     requires random_access_range<CRng>)
             {
@@ -149,7 +134,7 @@ namespace ranges
         public:
             sentinel_adaptor() = default;
             template(bool Other)(
-                requires Const AND CPP_NOT(Other)) //
+                requires Const AND CPP_NOT(Other))
             sentinel_adaptor(sentinel_adaptor<Other>)
             {}
             static constexpr bool empty(iterator_t<CRng> const & it,
@@ -164,21 +149,21 @@ namespace ranges
             return cursor_adaptor<false>{val_};
         }
         CPP_member
-        constexpr auto begin_adaptor() const //
+        constexpr auto begin_adaptor() const
             -> CPP_ret(cursor_adaptor<true>)(
                 requires range<Rng const>)
         {
             return cursor_adaptor<true>{val_};
         }
         CPP_member
-        constexpr auto end_adaptor() //
+        constexpr auto end_adaptor()
             -> CPP_ret(cursor_adaptor<false>)(
                 requires common_range<Rng> && (!single_pass_iterator_<iterator_t<Rng>>))
         {
             return cursor_adaptor<false>{val_};
         }
         CPP_member
-        constexpr auto end_adaptor() noexcept //
+        constexpr auto end_adaptor() noexcept
             -> CPP_ret(sentinel_adaptor<false>)(
                 requires (!common_range<Rng>) || single_pass_iterator_<iterator_t<Rng>>)
         {
@@ -187,7 +172,7 @@ namespace ranges
         template(bool Const = true)(
             requires Const AND range<meta::const_if_c<Const, Rng>> AND
                 common_range<meta::const_if_c<Const, Rng>> AND
-            (!single_pass_iterator_<iterator_t<meta::const_if_c<Const, Rng>>>)) //
+            (!single_pass_iterator_<iterator_t<meta::const_if_c<Const, Rng>>>))
         constexpr cursor_adaptor<Const> end_adaptor() const
         {
             return cursor_adaptor<true>{val_};
@@ -195,7 +180,7 @@ namespace ranges
         template(bool Const = true)(
             requires Const AND range<meta::const_if_c<Const, Rng>> AND
                 (!common_range<meta::const_if_c<Const, Rng>> ||
-                 single_pass_iterator_<iterator_t<meta::const_if_c<Const, Rng>>>)) //
+                 single_pass_iterator_<iterator_t<meta::const_if_c<Const, Rng>>>))
         constexpr sentinel_adaptor<Const> end_adaptor() const noexcept
         {
             return {};
@@ -205,7 +190,7 @@ namespace ranges
     };
 
     template<typename Rng>
-    RANGES_INLINE_VAR constexpr bool enable_borrowed_range<intersperse_view<Rng>> = //
+    RANGES_INLINE_VAR constexpr bool enable_borrowed_range<intersperse_view<Rng>> =
         enable_borrowed_range<Rng>;
 
 #if RANGES_CXX_DEDUCTION_GUIDES >= RANGES_CXX_DEDUCTION_GUIDES_17
@@ -222,7 +207,7 @@ namespace ranges
                 requires viewable_range<Rng> AND input_range<Rng> AND
                     convertible_to<range_reference_t<Rng>, range_value_t<Rng>> AND
                         semiregular<range_value_t<Rng>>)
-            constexpr intersperse_view<all_t<Rng>> //
+            constexpr intersperse_view<all_t<Rng>>
             operator()(Rng && rng, range_value_t<Rng> val) const
             {
                 return {all(static_cast<Rng &&>(rng)), std::move(val)};
@@ -241,11 +226,9 @@ namespace ranges
             }
         };
 
-        /// \relates intersperse_fn
-        /// \ingroup group-views
         RANGES_INLINE_VARIABLE(intersperse_fn, intersperse)
-    } // namespace views
-} // namespace ranges
+    }
+}
 
 #include <range/v3/detail/epilogue.hpp>
 #include <range/v3/detail/satisfy_boost_range.hpp>

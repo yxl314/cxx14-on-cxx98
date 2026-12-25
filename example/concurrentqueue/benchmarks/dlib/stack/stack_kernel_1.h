@@ -1,5 +1,3 @@
-// Copyright (C) 2003  Davis E. King (davis@dlib.net)
-// License: Boost Software License   See LICENSE.txt for the full license.
 #ifndef DLIB_STACK_KERNEl_1_
 #define DLIB_STACK_KERNEl_1_
 
@@ -20,34 +18,6 @@ namespace dlib
                            public remover<T>
     {
 
-        /*!
-            INITIAL VALUE
-                stack_size == 0 
-                top == 0
-                current_element == 0
-                _at_start == true
-
-
-            CONVENTION
-                at_start() == _at_start
-                current_element_valid() == (current_element != 0)
-                if (current_element != 0) then
-                    element() == current_element->item
-
-                stack_size == the number of elements in the stack. 
-                Each node points to the next node to be poped off the stack.
-                The last node in the list has its next pointer is set to 0.
-                
-                if (size == 0)
-                {
-                    top == 0
-                }
-                else
-                {
-                    top == pointer to the last element added to the stack
-                }
-        !*/
-        
         struct node
         {
             node* next;
@@ -91,12 +61,10 @@ namespace dlib
                 stack_kernel_1& item
             );
         
-            // functions from the remover interface
             inline void remove_any (
                 T& item
             ); 
 
-            // functions from the enumerable interface
             inline size_t size (
             ) const;
 
@@ -123,16 +91,8 @@ namespace dlib
             void delete_elements_in_stack(
                 node*& top
             );
-            /*!
-                requires
-                    - top points to the top of the stack
-                ensures
-                    - all memory has been freed 
-                    - #top = 0
-            !*/
 
 
-            // data members
             typename mem_manager::template rebind<node>::other pool;
             node* top;
             unsigned long stack_size;
@@ -140,9 +100,8 @@ namespace dlib
             mutable bool _at_start;
 
 
-            // restricted functions
-            stack_kernel_1(stack_kernel_1&);        // copy constructor
-            stack_kernel_1& operator=(stack_kernel_1&); // assignment operator
+            stack_kernel_1(stack_kernel_1&);
+            stack_kernel_1& operator=(stack_kernel_1&);
 
     };
 
@@ -190,12 +149,6 @@ namespace dlib
         }
     }
 
-// ----------------------------------------------------------------------------------------
-// ----------------------------------------------------------------------------------------
-    // member function definitions
-// ----------------------------------------------------------------------------------------
-// ----------------------------------------------------------------------------------------
-    
     template <
         typename T,
         typename mem_manager
@@ -206,8 +159,6 @@ namespace dlib
     {
         delete_elements_in_stack(top);
     }
-
-// ----------------------------------------------------------------------------------------
 
     template <
         typename T,
@@ -225,8 +176,6 @@ namespace dlib
         reset();
     }
 
-// ----------------------------------------------------------------------------------------
-
     template <
         typename T,
         typename mem_manager
@@ -237,8 +186,6 @@ namespace dlib
     {
         return top->item;
     }
-
-// ----------------------------------------------------------------------------------------
 
     template <
         typename T,
@@ -251,8 +198,6 @@ namespace dlib
         return top->item;
     }
 
-// ----------------------------------------------------------------------------------------
-
     template <
         typename T,
         typename mem_manager
@@ -264,16 +209,13 @@ namespace dlib
     {
         pool.swap(item.pool);
 
-        // declare temp variables
         node* top_temp;
         unsigned long stack_size_temp;
 
-        // swap stack_size variables
         stack_size_temp = item.stack_size;
         item.stack_size = stack_size;
         stack_size = stack_size_temp;
 
-        // swap top pointers
         top_temp = item.top;
         item.top = top;
         top = top_temp;
@@ -281,8 +223,6 @@ namespace dlib
         exchange(current_element,item.current_element);
         exchange(_at_start,item._at_start);
     }
-
-// ----------------------------------------------------------------------------------------
 
     template <
         typename T,
@@ -293,21 +233,16 @@ namespace dlib
         T& item
     )
     {
-        // allocate memory for new node
         node* new_node = pool.allocate();
 
-        // swap item into new_node
         exchange(new_node->item,item);
         
-        // put new_node into stack
         new_node->next = top;
         top = new_node;
         ++stack_size;
 
         reset();
     }
-
-// ----------------------------------------------------------------------------------------
 
     template <
         typename T,
@@ -321,21 +256,13 @@ namespace dlib
         node* old_node = top;
         top = top->next;
 
-        // swap the item from the stack into item
         exchange(old_node->item,item);
         
-        // free the memory
         pool.deallocate(old_node);
         --stack_size;
 
         reset();
     }
-
-// ----------------------------------------------------------------------------------------
-// ----------------------------------------------------------------------------------------
-    // private member function definitions
-// ----------------------------------------------------------------------------------------
-// ----------------------------------------------------------------------------------------
 
     template <
         typename T,
@@ -355,12 +282,6 @@ namespace dlib
         }
     }
 
-// ----------------------------------------------------------------------------------------
-// ----------------------------------------------------------------------------------------
-    // enumerable function definitions
-// ----------------------------------------------------------------------------------------
-// ----------------------------------------------------------------------------------------
-   
     template <
         typename T,
         typename mem_manager
@@ -372,8 +293,6 @@ namespace dlib
         return stack_size;
     }
 
-// ----------------------------------------------------------------------------------------
-
     template <
         typename T,
         typename mem_manager
@@ -384,8 +303,6 @@ namespace dlib
     {
         return _at_start;
     }
-
-// ----------------------------------------------------------------------------------------
 
     template <
         typename T,
@@ -399,8 +316,6 @@ namespace dlib
         current_element = 0;
     }
 
-// ----------------------------------------------------------------------------------------
-
     template <
         typename T,
         typename mem_manager
@@ -411,8 +326,6 @@ namespace dlib
     {
         return current_element != 0;
     }
-
-// ----------------------------------------------------------------------------------------
 
     template <
         typename T,
@@ -425,8 +338,6 @@ namespace dlib
         return current_element->item;
     }
 
-// ----------------------------------------------------------------------------------------
-
     template <
         typename T,
         typename mem_manager
@@ -437,8 +348,6 @@ namespace dlib
     {
         return current_element->item;
     }
-
-// ----------------------------------------------------------------------------------------
 
     template <
         typename T,
@@ -478,12 +387,6 @@ namespace dlib
         }
     }
 
-// ----------------------------------------------------------------------------------------
-// ----------------------------------------------------------------------------------------
-    // remover function definitions
-// ----------------------------------------------------------------------------------------
-// ----------------------------------------------------------------------------------------
-
     template <
         typename T,
         typename mem_manager
@@ -496,9 +399,7 @@ namespace dlib
         pop(item);
     }
 
-// ----------------------------------------------------------------------------------------
-
 }
 
-#endif // DLIB_STACK_KERNEl_1_
+#endif
 

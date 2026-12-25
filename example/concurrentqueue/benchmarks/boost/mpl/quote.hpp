@@ -1,22 +1,8 @@
 
 #if !defined(BOOST_PP_IS_ITERATING)
 
-///// header body
-
 #ifndef BOOST_MPL_QUOTE_HPP_INCLUDED
 #define BOOST_MPL_QUOTE_HPP_INCLUDED
-
-// Copyright Aleksey Gurtovoy 2000-2008
-//
-// Distributed under the Boost Software License, Version 1.0. 
-// (See accompanying file LICENSE_1_0.txt or copy at 
-// http://www.boost.org/LICENSE_1_0.txt)
-//
-// See http://www.boost.org/libs/mpl for documentation.
-
-// $Id$
-// $Date$
-// $Revision$
 
 #if !defined(BOOST_MPL_PREPROCESSING_MODE)
 #   include <boost/mpl/void.hpp>
@@ -62,8 +48,6 @@ namespace boost { namespace mpl {
 
 template< typename T, bool has_type_ >
 struct quote_impl
-// GCC has a problem with metafunction forwarding when T is a
-// specialization of a template called 'type'.
 # if BOOST_WORKAROUND(__GNUC__, BOOST_TESTED_AT(4)) \
     && BOOST_WORKAROUND(__GNUC_MINOR__, BOOST_TESTED_AT(0)) \
     && BOOST_WORKAROUND(__GNUC_PATCHLEVEL__, BOOST_TESTED_AT(2))
@@ -82,7 +66,7 @@ struct quote_impl<T,false>
     typedef T type;
 };
 
-#else // BOOST_NO_TEMPLATE_PARTIAL_SPECIALIZATION
+#else
 
 template< bool > struct quote_impl
 {
@@ -108,12 +92,10 @@ template<> struct quote_impl<false>
 
 }}
 
-#endif // BOOST_MPL_CFG_NO_QUOTE_TEMPLATE
+#endif
 
-#endif // BOOST_MPL_CFG_NO_PREPROCESSED_HEADERS
-#endif // BOOST_MPL_QUOTE_HPP_INCLUDED
-
-///// iteration
+#endif
+#endif
 
 #else
 #define i_ BOOST_PP_FRAME_ITERATION(1)
@@ -148,4 +130,4 @@ struct BOOST_PP_CAT(quote,i_)
 };
 
 #undef i_
-#endif // BOOST_PP_IS_ITERATING
+#endif

@@ -1,15 +1,3 @@
-// Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
-// 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
-// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
-
-// utility 单元测试：pair 的类型面 / 构造 / 赋值 / swap / 比较。
-//
-// 来源：docs/test-contract/utility.md §1 的 A/B 契约行（#1–#8、#13–#16、#20）。
-// 只使用公开接口：<cxx14/utility/utility.hpp>（本库把 pair 提升为公开 <utility> 面）
-// 与 <cxx14/type_traits/type_traits.hpp>（traits 断言）。不依赖实现差异。
-
 #include <gtest/gtest.h>
 
 #include <cxx14/utility/utility.hpp>
@@ -22,16 +10,11 @@
 
 namespace
 {
-// 宿主 std::string 仅作输入类型/数据；断言经本别名书写。
 typedef ::std::string host_string;
 }
 
-// CONTRACT: utility:1
-// CONTRACT: utility:15
-// CONTRACT: utility:16
 TEST(UtilityPair, TypesAndTupleInterface)
 {
-  // #1：两个公开元素，类型/顺序严格（first_type/second_type/first/second）。
   EXPECT_TRUE((cxx14::is_same<cxx14::pair<int, host_string>::first_type,
                               int>::value));
   EXPECT_TRUE((cxx14::is_same<cxx14::pair<int, host_string>::second_type,
@@ -46,38 +29,28 @@ TEST(UtilityPair, TypesAndTupleInterface)
   EXPECT_EQ(1, p.first);
   EXPECT_EQ(&c, p.second);
 
-  // #15：tuple_size<pair<T1,T2>>::value 恒为 2（常量类型为 size_t 的常量）。
   EXPECT_EQ(2u, (cxx14::tuple_size<cxx14::pair<int, host_string> >::value));
   EXPECT_TRUE((cxx14::is_same<
                cxx14::tuple_size<cxx14::pair<int, host_string> >::value_type,
                cxx14::size_t>::value));
 
-  // #16：tuple_element<0/1, pair<T1,T2>>::type 分别等于 T1/T2。
   EXPECT_TRUE((cxx14::is_same<
                cxx14::tuple_element<0, cxx14::pair<int, host_string> >::type,
                int>::value));
   EXPECT_TRUE((cxx14::is_same<
                cxx14::tuple_element<1, cxx14::pair<int, host_string> >::type,
                host_string>::value));
-  // 引用元素由 pair 的元素类型直接给出（不折叠成值）。
   EXPECT_TRUE((cxx14::is_same<
                cxx14::tuple_element<0, cxx14::pair<int&, int> >::type,
                int&>::value));
 
-  // first/second 的实际类型与顺序（用不同类型区分，赋值后读回）。
   cxx14::pair<long, host_string> q(7, "seven");
   EXPECT_EQ(7, q.first);
   EXPECT_EQ("seven", q.second);
 }
 
-// CONTRACT: utility:2
-// CONTRACT: utility:3
-// CONTRACT: utility:4
-// CONTRACT: utility:5
-// CONTRACT: utility:6
 TEST(UtilityPair, Constructors)
 {
-  // #2 默认构造：值初始化两个元素（不是未初始化）。
   cxx14::pair<int, double> d;
   EXPECT_EQ(0, d.first);
   EXPECT_EQ(0.0, d.second);
@@ -85,7 +58,6 @@ TEST(UtilityPair, Constructors)
   EXPECT_EQ(0, ds.first);
   EXPECT_TRUE(ds.second.empty());
 
-  // #3 二参构造：逐元素构造，引用元素绑定原对象（C++98 参数折叠，BUG-UTILITY-001）。
   int x = 1;
   cxx14::pair<int&, int> ref_pair(x, 2);
   EXPECT_EQ(&x, &ref_pair.first);
@@ -99,20 +71,18 @@ TEST(UtilityPair, Constructors)
   EXPECT_EQ(3, cref_pair.first);
   EXPECT_EQ(4, cref_pair.second);
 
-  // #4 拷贝构造：逐元素拷贝；引用元素绑定同一 referent。
   cxx14::pair<host_string, int> a("alpha", 1);
   cxx14::pair<host_string, int> b(a);
   EXPECT_EQ("alpha", b.first);
   EXPECT_EQ(1, b.second);
   b.first = "beta";
-  EXPECT_EQ("alpha", a.first); // 副本与源相互独立
+  EXPECT_EQ("alpha", a.first);
 
   cxx14::pair<int&, int> r1(x, 6);
   cxx14::pair<int&, int> r2(r1);
   EXPECT_EQ(&x, &r2.first);
   EXPECT_EQ(6, r2.second);
 
-  // #5 隐式转换构造：元素可隐式构造且可隐式转换时可行。
   cxx14::pair<short, int> small(1, 2);
   cxx14::pair<long, double> widened = small;
   EXPECT_EQ(1, widened.first);
@@ -121,64 +91,35 @@ TEST(UtilityPair, Constructors)
   EXPECT_EQ(1, widened_direct.first);
   EXPECT_EQ(2.0, widened_direct.second);
 
-  // #6 显式转换构造：可构造但不可隐式转换时仍可显式构造（BUG-UTILITY-007）。
   const cxx14::pair<int, int> plain(7, 8);
   cxx14::pair<utility_test::explicit_int, int> explicit_result(plain);
   EXPECT_EQ(7, explicit_result.first.value);
   EXPECT_EQ(8, explicit_result.second);
 }
 
-// CONTRACT: utility:2
-// CONTRACT: utility:4
-// CONTRACT: utility:5
-// CONTRACT: utility:6
 TEST(UtilityPair, TraitsConstraints)
 {
-  // 类目标 is_default_constructible / is_constructible 的精确 trait 值在 C++14
-  // 档与本库 public trait 及 std 对拍（tests/cxx14/utility/utility_cxx14_type_attr_matrix_test.cpp）；
-  // C++98 侧只断言可实例化行为、转换探针与负向约束。
   cxx14::pair<int, host_string> defaulted;
   defaulted = cxx14::pair<int, host_string>(5, "y");
   EXPECT_EQ(5, defaulted.first);
   EXPECT_EQ("y", defaulted.second);
 
-  // #4：元素不可拷贝时拷贝构造重载不参与重载（负向编译行为由
-  // tests/negative/utility/pair_noncopy_copy_ctor.cpp 覆盖；copy_only 可拷贝由
-  // Constructors 与 cxx14 对拍覆盖）。
-
-  // #5：隐式转换构造参与时 is_convertible 为真（转换探针）。
   EXPECT_TRUE(static_cast<bool>(cxx14::is_convertible<
                                 cxx14::pair<short, int>,
                                 cxx14::pair<long, double> >::value));
 
-  // #6：显式转换构造可构造但不可隐式转换（与 #5 互补）；显式构造的真实可用性
-  // 由 Constructors 的 `pair<explicit_int,int> explicit_result(plain)` 覆盖。
   EXPECT_FALSE(static_cast<bool>(cxx14::is_convertible<
                                  cxx14::pair<int, int>,
                                  cxx14::pair<utility_test::explicit_int, int>
                                  >::value));
 
-  // #3：二参构造要求元素可由对应参数构造；非法形态不可构造（引用元素参数折叠
-  // 为 A&，const int& 不能绑定 int&）。
   EXPECT_FALSE((cxx14::is_constructible<
                 cxx14::pair<int&, int>, const int&, int>::value));
 
-  // #2 / K1（C++98 档残留边界）：C++98 无法表达函数模板默认实参约束，pair()
-  // 保持无条件声明；现代 C++98 档以默认构造探针判真，而旧 C++98 编译器
-  // （GCC 4.4 / Clang 3.4）仅以 __is_pod/__has_trivial_constructor 近似而对
-  // 非平凡默认构造的 pair<no_default,int>/pair<int&,int> 判假——两者都无法
-  // 对齐 std=0、C++14 本库=0 的精确值。故 C++98 单元测试不断言该精确 trait
-  // 值（pair<int&,int> 的引用绑定运行期行为由 Constructors/Assignment 覆盖）；
-  // 精确矩阵由 tests/cxx14/utility/utility_cxx14_type_attr_matrix_test.cpp
-  // （default_ctor_parity 对拍 std）与负向
-  // neg_cxx14_pair_default_ctor_no_default_element.cpp 锁定。
 }
 
-// CONTRACT: utility:7
-// CONTRACT: utility:8
 TEST(UtilityPair, Assignment)
 {
-  // #7 拷贝赋值：逐元素赋值、返回 *this。
   cxx14::pair<int, host_string> a(1, "a");
   cxx14::pair<int, host_string> b(2, "b");
   cxx14::pair<int, host_string>& returned = (a = b);
@@ -186,9 +127,8 @@ TEST(UtilityPair, Assignment)
   EXPECT_EQ(2, a.first);
   EXPECT_EQ("b", a.second);
   b.second = "c";
-  EXPECT_EQ("b", a.second); // 赋值是值拷贝
+  EXPECT_EQ("b", a.second);
 
-  // #7 引用元素：赋值写穿所指对象，绑定关系不变。
   int x = 1;
   int y = 2;
   int u = 3;
@@ -201,14 +141,12 @@ TEST(UtilityPair, Assignment)
   EXPECT_EQ(&x, &pa.first);
   EXPECT_EQ(&y, &pa.second);
 
-  // #8 转换赋值：元素可赋值时逐元素赋值。
   cxx14::pair<short, int> from(1, 2);
   cxx14::pair<long, double> to(0, 0.0);
   to = from;
   EXPECT_EQ(1, to.first);
   EXPECT_EQ(2.0, to.second);
 
-  // #8 值类型元素逐元素赋值（string 走赋值而非构造）。
   cxx14::pair<host_string, int> sa("x", 1);
   cxx14::pair<host_string, int> sb("y", 2);
   sb = sa;
@@ -216,11 +154,8 @@ TEST(UtilityPair, Assignment)
   EXPECT_EQ(1, sb.second);
 }
 
-// CONTRACT: utility:13
-// CONTRACT: utility:14
 TEST(UtilityPair, Swap)
 {
-  // #13/#14：成员 swap 与非成员 swap 交换两元素。
   cxx14::pair<int, host_string> a(1, "a");
   cxx14::pair<int, host_string> b(2, "b");
   a.swap(b);
@@ -229,17 +164,16 @@ TEST(UtilityPair, Swap)
   EXPECT_EQ(1, b.first);
   EXPECT_EQ("a", b.second);
 
-  cxx14::swap(a, b);            // 非成员（#14）转发成员 swap
+  cxx14::swap(a, b);
   EXPECT_EQ(1, a.first);
   EXPECT_EQ("a", a.second);
   EXPECT_EQ(2, b.first);
   EXPECT_EQ("b", b.second);
 
-  swap(a, b);                   // ADL：pair 在 cxx14 命名空间，非成员 swap 可发现
+  swap(a, b);
   EXPECT_EQ(2, a.first);
   EXPECT_EQ(1, b.first);
 
-  // #13 引用元素：交换所指对象的值，绑定关系不变（BUG-UTILITY-003 回归）。
   int x = 1;
   int y = 2;
   int u = 10;
@@ -256,8 +190,6 @@ TEST(UtilityPair, Swap)
   EXPECT_EQ(&u, &rb.first);
   EXPECT_EQ(&v, &rb.second);
 
-  // #13 引用元素别名：两个 pair 的 first 指向同一对象时，交换不得破坏该对象
-  // （BUG-UTILITY-003：三拷贝实现必须用去引用临时量）。
   int alias = 7;
   cxx14::pair<int&, int> aa(alias, 100);
   cxx14::pair<int&, int> bb(alias, 200);
@@ -268,13 +200,11 @@ TEST(UtilityPair, Swap)
   EXPECT_EQ(&alias, &aa.first);
   EXPECT_EQ(&alias, &bb.first);
 
-  // #13 自交换保护：swap(a, a) 不改变任何可观察值。
   cxx14::pair<int, host_string> self(5, "self");
   self.swap(self);
   EXPECT_EQ(5, self.first);
   EXPECT_EQ("self", self.second);
 
-  // #13 移动能力档 1：tag 构造 + tag 赋值的 pair 走三次 tag 移动（零拷贝）。
   utility_test::counted_movable m1(1);
   utility_test::counted_movable m2(2);
   cxx14::tag<utility_test::counted_movable> tm1(m1);
@@ -288,10 +218,9 @@ TEST(UtilityPair, Swap)
   EXPECT_EQ(1, mp2.first.value);
   EXPECT_EQ(0, utility_test::copy_ctor_count());
   EXPECT_EQ(0, utility_test::copy_assign_count());
-  EXPECT_EQ(1, utility_test::tag_ctor_count()); // 三次 tag 移动 = 1 构造 + 2 赋值
+  EXPECT_EQ(1, utility_test::tag_ctor_count());
   EXPECT_EQ(2, utility_test::tag_assign_count());
 
-  // #13 移动能力档 3：无 tag 入口的可拷贝元素走三次拷贝。
   utility_test::copy_only c1(3);
   utility_test::copy_only c2(4);
   cxx14::pair<utility_test::copy_only, int> cp1(c1, 1);
@@ -305,7 +234,6 @@ TEST(UtilityPair, Swap)
   EXPECT_TRUE(utility_test::copy_ctor_count() +
               utility_test::copy_assign_count() > 0);
 
-  // #13/#14 move-only 元素：pair 的 swap 可用（契约 #14 的转发面对 move-only 成立）。
   utility_test::move_only k1(5);
   utility_test::move_only k2(6);
   cxx14::tag<utility_test::move_only> tk1(k1);
@@ -319,11 +247,8 @@ TEST(UtilityPair, Swap)
   EXPECT_EQ(1, kp2.second);
 }
 
-// CONTRACT: utility:13
 TEST(UtilityPair, SwapExplicitTagCopyAssign)
 {
-  // #13 移动能力档 2：元素只有 explicit tag 构造、只有拷贝赋值时，swap 走
-  // “标签构造临时量 + 拷贝赋值”混合路径（FIND-UTILITY-001 修复后的分支）。
   utility_test::tag_ctor_copy_assign a1(1);
   utility_test::tag_ctor_copy_assign a2(2);
   cxx14::tag<utility_test::tag_ctor_copy_assign> ta1(a1);
@@ -337,21 +262,17 @@ TEST(UtilityPair, SwapExplicitTagCopyAssign)
   EXPECT_EQ(1, p2.first.value);
   EXPECT_EQ(20, p1.second);
   EXPECT_EQ(10, p2.second);
-  // 混合档必须用到标签构造（临时量），且不得用标签赋值（元素无该入口）。
   EXPECT_TRUE(utility_test::tag_ctor_count() > 0);
   EXPECT_EQ(0, utility_test::tag_assign_count());
   EXPECT_TRUE(utility_test::copy_assign_count() > 0);
 
-  // 该元素类型也能配对使用成员/非成员 swap 的两种入口。
   cxx14::swap(p1, p2);
   EXPECT_EQ(1, p1.first.value);
   EXPECT_EQ(2, p2.first.value);
 }
 
-// CONTRACT: utility:20
 TEST(UtilityPair, Comparisons)
 {
-  // #20 字典序：先 first，first 相等再 second。
   cxx14::pair<int, int> a(1, 5);
   cxx14::pair<int, int> b(1, 7);
   cxx14::pair<int, int> c(2, 0);
@@ -367,18 +288,15 @@ TEST(UtilityPair, Comparisons)
   EXPECT_FALSE(a == b);
   EXPECT_TRUE((c == cxx14::pair<int, int>(2, 0)));
 
-  // first 主导：second 再小也排在后面。
   EXPECT_TRUE(a < c);
   EXPECT_FALSE(c < a);
 
-  // 三歧 + 等价关系。
   EXPECT_EQ(a < b, b > a);
   EXPECT_EQ(a <= b, b >= a);
   EXPECT_EQ(a < b, !(b <= a));
   EXPECT_TRUE((a == cxx14::pair<int, int>(1, 5)));
   EXPECT_FALSE((a != cxx14::pair<int, int>(1, 5)));
 
-  // #20 短路：first 已决定结果时不得比较 second（second 的比较会抛异常）。
   cxx14::pair<int, utility_test::throwing_compare> t1(
     1, utility_test::throwing_compare(0));
   cxx14::pair<int, utility_test::throwing_compare> t2(
@@ -396,7 +314,6 @@ TEST(UtilityPair, Comparisons)
   EXPECT_NO_THROW(greater = (t1 > t2));
   EXPECT_FALSE(greater);
 
-  // first 相等时才比较 second：second 比较必须真的发生（会抛 -> 观察为真）。
   cxx14::pair<int, utility_test::throwing_compare> t3(
     1, utility_test::throwing_compare(0));
   bool threw = false;

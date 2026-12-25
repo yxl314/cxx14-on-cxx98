@@ -1,7 +1,3 @@
-/*
- * Copyright (c) 2015-2023 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #include <algorithm>
 #include <array>
 #include <cassert>
@@ -22,23 +18,16 @@
 
 using namespace std::chrono_literals;
 
-// Choose the best clock type (always steady)
 using clock_type = std::conditional_t<
     std::chrono::high_resolution_clock::is_steady,
     std::chrono::high_resolution_clock,
     std::chrono::steady_clock
 >;
 
-// Maximum time to let the benchmark run for a given size before giving up
 auto max_run_time = 5s;
-// Maximum number of benchmark runs per size
 std::size_t max_runs_per_size = 300;
 
-// Poor seed, yet enough for our benchmarks
 std::uint_fast32_t seed = std::time(nullptr);
-
-////////////////////////////////////////////////////////////
-// Timing functions
 
 template<
     typename T,
@@ -51,13 +40,10 @@ auto time_it(Sorter sorter, Dist distribution)
 {
     static_assert(N > 0, "this benchmark does not support zero-sized arrays");
 
-    // Seed the distribution manually to ensure that all algorithms
-    // sort the same collections when there is randomness
     distributions_prng.seed(seed);
 
     std::vector<std::uint64_t> cycles;
 
-    // Generate and sort arrays of size N thanks to distribution
     auto total_start = clock_type::now();
     auto total_end = clock_type::now();
     while (total_end - total_start < max_run_time && cycles.size() < max_runs_per_size) {
@@ -70,7 +56,6 @@ auto time_it(Sorter sorter, Dist distribution)
         total_end = clock_type::now();
     }
 
-    // Return the median number of cycles per element
     auto cycles_median = cycles.begin() + cycles.size() / 2;
     std::nth_element(cycles.begin(), cycles_median, cycles.end());
     return *cycles_median;
@@ -97,7 +82,6 @@ auto time_distribution(std::index_sequence<Ind...>)
         cppsort::sorting_network_sorter
     >;
 
-    // Compute results for the different sorting algorithms
     std::pair<const char*, std::array<std::uint64_t, sizeof...(Ind)>> results[] = {
         { "insertion_sorter",               { time_it<T, Ind + 1>(cppsort::insertion_sort,          Dist{})... } },
         { "selection_sorter",               { time_it<T, Ind + 1>(cppsort::selection_sort,          Dist{})... } },
@@ -107,7 +91,6 @@ auto time_distribution(std::index_sequence<Ind...>)
         { "sorting_network_sorter",         { time_it<T, Ind + 1>(sorting_network_sorter{},         Dist{})... } },
     };
 
-    // Output the results to their respective files
     std::ofstream output(std::string(Dist::name) + ".txt");
     for (auto&& sort_result: results) {
         output << std::get<0>(sort_result) << ',';
@@ -128,7 +111,6 @@ auto time_distributions()
 {
     using indices = std::make_index_sequence<N - 1>;
 
-    // Variadic dispatch only works with expressions
     int dummy[] = {
         (time_distribution<T, Distributions>(indices{}), 0)...
     };

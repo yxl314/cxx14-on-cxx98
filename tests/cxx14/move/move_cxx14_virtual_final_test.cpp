@@ -1,28 +1,3 @@
-// Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
-// 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
-// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
-
-// move · C++14 标准模式 virtual/override/final 属性审查（1.1.7）
-//
-// 审查口径：
-//   * move 是 C++98 移动语义兼容载体模块（公开类别 tag/rvalue/tag<void>、
-//     公开 trait move_traits/is_tag/is_rvalue，及 move/move_if_noexcept/fwd/
-//     forward/swap/exchange 自由函数）；C++14 标准与 GCC 6.4 在
-//     <utility>/<bits/move.h> 中只有自由函数/模板，没有对应的公开类层次。
-//   * 公开类别按 C++14 核心语言 trait 约束：非多态、无虚析构、非抽象、非 final、
-//     析构公开且不抛；公开继承仅 rvalue<T> : public tag<T>（非多态、非 final）。
-//   * Move 语义 oracle 取 std::move/std::forward/std::move_if_noexcept/
-//     std::swap/std::exchange 的可观察行为（与 1.1.6 测试同口径）；不写宿主
-//     std 实现定义差异断言，只比较搬移结果与移动次数。
-//   * 本模块不定义虚函数/虚析构、不引用 override/final 属性；T0 override_spec.hpp
-//     仅经 platform.hpp 聚合。负向证据见 tests/negative/move/（dynamic_cast
-//     非多态错误与 tag<void> 私有构造）。
-//
-// 编译标准：-std=c++14（tests/CMakeLists.txt 源文件级 COMPILE_FLAGS）；只经公开
-// 聚合头 <cxx14/move/move.hpp>。
-
 #include <cxx14/move/move.hpp>
 
 #include <gtest/gtest.h>
@@ -33,8 +8,6 @@
 
 namespace cxx14_std_mode_selfcheck
 {
-// 纯语言设施自检：循环体 constexpr 为 C++14 新增（C++11 不允许），
-// 不依赖任何配置宏；旧标准模式编译即失败。
 constexpr int sum_to_seven()
 {
   int total = 0;
@@ -43,12 +16,11 @@ constexpr int sum_to_seven()
   return total == 10 ? 7 : 0;
 }
 static_assert(sum_to_seven() == 7, "必须以 C++14 标准模式编译");
-} // namespace cxx14_std_mode_selfcheck
+}
 
 namespace
 {
 
-// 非多态类层次：验证 tag<Derived> -> tag<Base> 的上行转换（继承对 tag 的语义）。
 struct Animal
 {
   int legs;
@@ -61,7 +33,6 @@ struct Dog : Animal
   Dog() : bark(1) {}
 };
 
-// cxx14 侧 tag 移动类型（移动构造/赋值由 const tag<T>& 形参触发）。
 struct Tracked
 {
   int value;
@@ -86,7 +57,6 @@ struct Tracked
   }
 };
 
-// std 侧对应类型：用 `&&` 移动作为 Move 语义 oracle。
 struct StdTracked
 {
   int value;
@@ -111,7 +81,6 @@ struct StdTracked
   }
 };
 
-// 用户侧多态层次与 final 类：include move 聚合头后 override/final 仍有效。
 struct UserBase
 {
   virtual ~UserBase() {}
@@ -128,7 +97,6 @@ struct UserOther : UserBase
   int id() const override { return 2; }
 };
 
-// final 用户类型 + tag 移动入口：final 不妨碍 move 载体正常工作。
 struct FinalCarrier final
 {
   int value;
@@ -153,10 +121,8 @@ struct FinalCarrier final
   }
 };
 
-} // namespace
+}
 
-// 编译期断言分组 -----------------------------------------------------------
-// 用户属性（include 后用户 override/final 有效）。
 static_assert(std::is_polymorphic<UserBase>::value, "UserBase 应为多态");
 static_assert(std::has_virtual_destructor<UserBase>::value, "UserBase 应有虚析构");
 static_assert(std::is_final<UserFinal>::value, "UserFinal 应为 final");
@@ -164,7 +130,6 @@ static_assert(!std::is_final<UserOther>::value, "UserOther 非 final");
 static_assert(std::is_final<FinalCarrier>::value, "FinalCarrier 应为 final");
 static_assert(!std::is_polymorphic<FinalCarrier>::value, "FinalCarrier 应非多态");
 
-// 非多态（公开类别）。
 static_assert(!std::is_polymorphic<cxx14::tag<int>>::value, "tag<int> 应非多态");
 static_assert(!std::is_polymorphic<cxx14::tag<void>>::value, "tag<void> 应非多态");
 static_assert(!std::is_polymorphic<cxx14::rvalue<int>>::value, "rvalue<int> 应非多态");
@@ -172,7 +137,6 @@ static_assert(!std::is_polymorphic<cxx14::move_traits<int>>::value, "move_traits
 static_assert(!std::is_polymorphic<cxx14::is_tag<int>>::value, "is_tag 应非多态");
 static_assert(!std::is_polymorphic<cxx14::is_rvalue<int>>::value, "is_rvalue 应非多态");
 
-// 无虚析构。
 static_assert(!std::has_virtual_destructor<cxx14::tag<int>>::value, "tag<int> 无虚析构");
 static_assert(!std::has_virtual_destructor<cxx14::tag<void>>::value, "tag<void> 无虚析构");
 static_assert(!std::has_virtual_destructor<cxx14::rvalue<int>>::value, "rvalue<int> 无虚析构");
@@ -180,7 +144,6 @@ static_assert(!std::has_virtual_destructor<cxx14::move_traits<int>>::value, "mov
 static_assert(!std::has_virtual_destructor<cxx14::is_tag<int>>::value, "is_tag 无虚析构");
 static_assert(!std::has_virtual_destructor<cxx14::is_rvalue<int>>::value, "is_rvalue 无虚析构");
 
-// 非抽象。
 static_assert(!std::is_abstract<cxx14::tag<int>>::value, "tag<int> 非抽象");
 static_assert(!std::is_abstract<cxx14::tag<void>>::value, "tag<void> 非抽象");
 static_assert(!std::is_abstract<cxx14::rvalue<int>>::value, "rvalue<int> 非抽象");
@@ -188,7 +151,6 @@ static_assert(!std::is_abstract<cxx14::move_traits<int>>::value, "move_traits �
 static_assert(!std::is_abstract<cxx14::is_tag<int>>::value, "is_tag 非抽象");
 static_assert(!std::is_abstract<cxx14::is_rvalue<int>>::value, "is_rvalue 非抽象");
 
-// 非 final（公开类别可继续派生）。
 static_assert(!std::is_final<cxx14::tag<int>>::value, "tag<int> 非 final");
 static_assert(!std::is_final<cxx14::tag<void>>::value, "tag<void> 非 final");
 static_assert(!std::is_final<cxx14::rvalue<int>>::value, "rvalue<int> 非 final");
@@ -196,7 +158,6 @@ static_assert(!std::is_final<cxx14::move_traits<int>>::value, "move_traits 非 f
 static_assert(!std::is_final<cxx14::is_tag<int>>::value, "is_tag 非 final");
 static_assert(!std::is_final<cxx14::is_rvalue<int>>::value, "is_rvalue 非 final");
 
-// 析构公开且不抛。
 static_assert(std::is_nothrow_destructible<cxx14::tag<int>>::value, "tag<int> 析构不抛");
 static_assert(std::is_nothrow_destructible<cxx14::tag<void>>::value, "tag<void> 析构不抛");
 static_assert(std::is_nothrow_destructible<cxx14::rvalue<int>>::value, "rvalue<int> 析构不抛");
@@ -204,7 +165,6 @@ static_assert(std::is_nothrow_destructible<cxx14::move_traits<int>>::value, "mov
 static_assert(std::is_nothrow_destructible<cxx14::is_tag<int>>::value, "is_tag 析构不抛");
 static_assert(std::is_nothrow_destructible<cxx14::is_rvalue<int>>::value, "is_rvalue 析构不抛");
 
-// 公开继承与访问控制（rvalue 公开派生自 tag；tag<void> 占位不可构造）。
 static_assert(std::is_class<cxx14::tag<int>>::value, "tag<int> 是类");
 static_assert(std::is_class<cxx14::tag<void>>::value, "tag<void> 是类");
 static_assert(std::is_class<cxx14::rvalue<int>>::value, "rvalue<int> 是类");
@@ -233,7 +193,6 @@ static_assert(!cxx14::is_rvalue<cxx14::tag<int>>::value, "is_rvalue 不识别 ta
 static_assert(cxx14::move_traits<int>::nothrow_move == 0, "平凡类型无 tag 移动入口");
 static_assert(cxx14::move_traits<Tracked>::nothrow_move == 1, "tag 移动类型申报不抛");
 
-// 1. 公开类别非多态/无虚析构/非抽象/非 final/析构不抛（C++14 核心 trait 约束）。
 TEST(MoveCxx14VirtualFinal, PublicTypesAreNonPolymorphicLikeStdOracle)
 {
   EXPECT_FALSE(std::is_polymorphic<cxx14::tag<int>>::value);
@@ -271,7 +230,6 @@ TEST(MoveCxx14VirtualFinal, PublicTypesAreNonPolymorphicLikeStdOracle)
   EXPECT_TRUE(std::is_nothrow_destructible<cxx14::is_tag<int>>::value);
   EXPECT_TRUE(std::is_nothrow_destructible<cxx14::is_rvalue<int>>::value);
 
-  // 用户侧对照：同样的 trait 对多态基类/final 类给出相反结果，排除恒假。
   EXPECT_TRUE(std::is_polymorphic<UserBase>::value);
   EXPECT_TRUE(std::has_virtual_destructor<UserBase>::value);
   EXPECT_TRUE(std::is_final<UserFinal>::value);
@@ -280,10 +238,8 @@ TEST(MoveCxx14VirtualFinal, PublicTypesAreNonPolymorphicLikeStdOracle)
   EXPECT_FALSE(std::has_virtual_destructor<FinalCarrier>::value);
 }
 
-// 2. 公开类别可派生/可访问，且 move 自由函数与载体行为与 std 对拍。
 TEST(MoveCxx14VirtualFinal, PublicTypesRemainDerivableAndAccessible)
 {
-  // tag 公开构造与 get() 引用访问；tag<const int> 与上行转换。
   int value = 5;
   cxx14::tag<int> tagged(value);
   ASSERT_EQ(5, tagged.get());
@@ -305,7 +261,6 @@ TEST(MoveCxx14VirtualFinal, PublicTypesRemainDerivableAndAccessible)
   EXPECT_EQ(4, animal_tag.get().legs);
   EXPECT_EQ(1, dog_tag.get().bark);
 
-  // 数组/平凡左值 move 与 std 一致（返回原引用 / 独立副本）。
   int arr[3] = {1, 2, 3};
   int(&moved_arr)[3] = cxx14::move(arr);
   EXPECT_EQ(&arr[0], &moved_arr[0]);
@@ -314,7 +269,6 @@ TEST(MoveCxx14VirtualFinal, PublicTypesRemainDerivableAndAccessible)
   EXPECT_EQ(4, plain_copy);
   EXPECT_EQ(4, plain);
 
-  // exchange 与 std 一致（入口 1：T& 返回旧值）。
   int std_ex = 3;
   int std_old = std::exchange(std_ex, 9);
   int cxx_ex = 3;
@@ -322,12 +276,10 @@ TEST(MoveCxx14VirtualFinal, PublicTypesRemainDerivableAndAccessible)
   EXPECT_EQ(std_old, cxx_old);
   EXPECT_EQ(std_ex, cxx_ex);
 
-  // fwd/forward 用户入口：裸左值转发为 const 引用。
   int fwd_target = 10;
   const int& fwd_ref = cxx14::forward(fwd_target);
   EXPECT_EQ(&fwd_target, &fwd_ref);
 
-  // tag 移动类型：move / move_if_noexcept 与 std 对拍。
   Tracked tracked(21);
   StdTracked std_tracked(21);
   Tracked moved(cxx14::move(tracked));
@@ -347,7 +299,6 @@ TEST(MoveCxx14VirtualFinal, PublicTypesRemainDerivableAndAccessible)
   EXPECT_EQ(-1, noex_src.value);
   EXPECT_EQ(-1, std_noex_src.value);
 
-  // swap 与 std 对拍（三交换结果一致）。
   Tracked swap_a(1);
   Tracked swap_b(2);
   StdTracked std_swap_a(1);
@@ -359,7 +310,6 @@ TEST(MoveCxx14VirtualFinal, PublicTypesRemainDerivableAndAccessible)
   EXPECT_EQ(2, swap_a.value);
   EXPECT_EQ(1, swap_b.value);
 
-  // exchange 入口 2（tag 新值）：旧值进入 rvalue 载体，新值移动赋值进目标。
   Tracked ex_a(4);
   Tracked ex_b(5);
   cxx14::rvalue<Tracked> ex_old = cxx14::exchange(ex_a, cxx14::move(ex_b));
@@ -367,7 +317,6 @@ TEST(MoveCxx14VirtualFinal, PublicTypesRemainDerivableAndAccessible)
   EXPECT_EQ(5, ex_a.value);
   EXPECT_EQ(-1, ex_b.value);
 
-  // rvalue 载体：构造/转基类引用/release/转移/空载/由堆对象接管。
   int carrier_value = 11;
   cxx14::rvalue<int> carrier(carrier_value);
   EXPECT_FALSE(carrier.empty());
@@ -398,7 +347,6 @@ TEST(MoveCxx14VirtualFinal, PublicTypesRemainDerivableAndAccessible)
   EXPECT_EQ(-1, carrier_src.value);
 }
 
-// 3. include move 聚合头后用户 override/final 仍有效；final 不妨碍 tag 移动。
 TEST(MoveCxx14VirtualFinal, UserOverrideAndFinalWorkAfterInclude)
 {
   UserFinal final_impl;
@@ -406,7 +354,7 @@ TEST(MoveCxx14VirtualFinal, UserOverrideAndFinalWorkAfterInclude)
   EXPECT_EQ(7, base_ref.id());
   UserBase* heap = new UserFinal();
   EXPECT_EQ(7, heap->id());
-  delete heap; // 经基类指针删除：基类虚析构保证派生析构被调用。
+  delete heap;
   UserOther other;
   UserBase& other_ref = other;
   EXPECT_EQ(2, other_ref.id());

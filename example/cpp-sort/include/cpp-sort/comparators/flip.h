@@ -1,13 +1,6 @@
-/*
- * Copyright (c) 2021-2024 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #ifndef CPPSORT_COMPARATORS_FLIP_H_
 #define CPPSORT_COMPARATORS_FLIP_H_
 
-////////////////////////////////////////////////////////////
-// Headers
-////////////////////////////////////////////////////////////
 #include <type_traits>
 #include <utility>
 #include <cpp-sort/utility/as_function.h>
@@ -23,9 +16,6 @@ namespace cppsort
     template<typename F1, typename F2>
     class projection_compare;
 
-    ////////////////////////////////////////////////////////////
-    // flip_t
-
     template<typename F>
     struct flip_t:
         detail::raw_check_is_transparent<F>
@@ -36,9 +26,6 @@ namespace cppsort
 
         public:
 
-            ////////////////////////////////////////////////////////////
-            // Construction
-
             flip_t() = default;
 
             explicit constexpr flip_t(const F& func):
@@ -48,9 +35,6 @@ namespace cppsort
             explicit constexpr flip_t(F&& func):
                 func(static_cast<typename std::remove_reference<decltype((func))>::type&&>(func))
             {}
-
-            ////////////////////////////////////////////////////////////
-            // Call
 
             template<typename T1, typename T2>
             constexpr auto operator()(T1&& x, T2&& y) &
@@ -84,9 +68,6 @@ namespace cppsort
                 return utility::as_function(static_cast<typename std::remove_reference<decltype((func))>::type&&>(func))(static_cast<T2&&>(y), static_cast<T1&&>(x));
             }
 
-            ////////////////////////////////////////////////////////////
-            // Accessor
-
             CPPSORT_ATTRIBUTE_NODISCARD
             constexpr auto base() const
                 -> F
@@ -94,9 +75,6 @@ namespace cppsort
                 return func;
             }
     };
-
-    ////////////////////////////////////////////////////////////
-    // Helper for flip_t construction
 
     namespace detail
     {
@@ -172,22 +150,12 @@ namespace cppsort
         };
     }
 
-    ////////////////////////////////////////////////////////////
-    // flip
-    //
-    // Name taken from Haskell flip function from the Prelude
-    // module: it takes a binary Callable and returns another
-    // Callable with its arguments flipped.
-
     template<typename F>
     constexpr auto flip(F&& func)
         -> typename detail::flip_impl<std::decay_t<F>>::type
     {
         return detail::flip_impl<std::decay_t<F>>::construct(static_cast<F&&>(func));
     }
-
-    ////////////////////////////////////////////////////////////
-    // Branchless traits
 
     namespace utility
     {
@@ -198,4 +166,4 @@ namespace cppsort
     }
 }
 
-#endif // CPPSORT_COMPARATORS_FLIP_H_
+#endif

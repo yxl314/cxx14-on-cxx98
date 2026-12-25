@@ -1,35 +1,3 @@
-// Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
-// 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
-// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
-//
-// cstddef · 1.1.6 属性审计（C++14 标准模式）· constexpr / auto / 返回类型
-//
-// 目标：在 C++14 标准模式下，对 `<cxx14/cstddef.hpp>` 的公开面逐项锁定
-// 1.1.6 属性族的三条可观察面：
-//   1. 类型别名 `cxx14::size_t` / `cxx14::ptrdiff_t` 与宿主 `std::` 同型，
-//      可作为 `constexpr` 变量/函数参数/返回类型与常量表达式操作数；
-//   2. `cxx14::max_align_t` 是字面类型（C++14 聚合 POD），可 `constexpr`
-//      聚合初始化（空/满参/拷贝/常量函数返回），`alignof`/`sizeof` 为整数
-//      常量表达式；`offsetof` 由宿主 C 标准宏透传，作用于含 `max_align_t`
-//      的标准布局聚合；
-//   3. 调用侧 `auto` / `const auto&` / `decltype(auto)` / `auto` 返回类型推导
-//      / 尾置返回类型从公开别名、常量与宏表达式的推导结果，与 C++14 规则
-//      及宿主 `std::` 对拍一致。
-//
-// 对拍口径（本 TU 只经公开头 `<cxx14/cstddef.hpp>` + 标准 oracle 头 + gtest；
-// 无平台/编译器/标准探测宏、无能力分档宏、无 `tests/support` 依赖）：
-//   * 同型断言直接对拍 `::std::size_t` / `::std::ptrdiff_t`；
-//   * `max_align_t` 布局为 B 类实现定义（成员数/`sizeof` 不与 `std::` 比较），
-//     只断言契约保证的性质：POD / 字面类型 / 对齐 >= 各标量与 `std::max_align_t`；
-//   * `offsetof` 在编译期常量上下文的可用性是宿主宏属性；本 TU 只在运行期
-//     求值 `offsetof`（保持 MSVC 跨平台可移植），GNU/Clang 探针已另行验证
-//     其整数常量表达式可用（见 `docs/验证/1.1.6/cstddef.md` §6）。
-//
-// `CXX14_DETAIL_CONSTEXPR` 在本模块无适用 API：公开面 0 个用户声明函数/类，
-// 不存在可携带 `constexpr` 限定的声明对象（§3 P0=N/A 的结构性原因）。
-
 #include <cxx14/cstddef.hpp>
 
 #include <cstddef>
@@ -40,18 +8,13 @@
 
 namespace {
 
-/* ── 1. 常量锚点：公开别名上的 C++14 常量表达式 ─────────────────────────── */
 constexpr cxx14::size_t kSizeAnchor = 64;
 constexpr cxx14::ptrdiff_t kDiffAnchor = -12;
 
-/* 公开面 max_align_t 的常量表达式对象：空聚合、满参聚合、拷贝。 */
 constexpr cxx14::max_align_t kAlignEmpty = {};
 constexpr cxx14::max_align_t kAlignFull = {1.0L, 2LL, nullptr, nullptr};
 constexpr cxx14::max_align_t kAlignCopy = kAlignFull;
 
-/* ── 2. constexpr 函数：显式返回类型 / 循环分支 / 聚合返回 ──────────────── */
-
-/* 显式返回类型 + 多语句循环（C++14 放宽后的 constexpr 函数体）。 */
 constexpr cxx14::size_t count_set_bits(cxx14::size_t value)
 {
 	cxx14::size_t count = 0;
@@ -63,29 +26,24 @@ constexpr cxx14::size_t count_set_bits(cxx14::size_t value)
 	return count;
 }
 
-/* 分支（三目）在 ptrdiff_t 域上的 constexpr 函数。 */
 constexpr cxx14::ptrdiff_t clamp_diff(cxx14::ptrdiff_t value, cxx14::ptrdiff_t low,
                                       cxx14::ptrdiff_t high)
 {
 	return value < low ? low : (value > high ? high : value);
 }
 
-/* 显式返回类型 + 负值归一化。 */
 constexpr cxx14::size_t diff_to_size(cxx14::ptrdiff_t value)
 {
 	return value < 0 ? static_cast<cxx14::size_t>(0)
 	                 : static_cast<cxx14::size_t>(value);
 }
 
-/* 聚合返回：C++14 constexpr 函数内局部聚合初始化 + return。 */
 constexpr cxx14::max_align_t make_align(long double ld, long long ll, void *ptr,
                                         void (*fn)())
 {
 	cxx14::max_align_t result = {ld, ll, ptr, fn};
 	return result;
 }
-
-/* ── 3. `auto` 返回类型推导 / 尾置返回类型（C++14 调用侧推导对拍） ──────── */
 
 constexpr auto size_sum(cxx14::size_t a, cxx14::size_t b)
 {
@@ -108,7 +66,6 @@ constexpr auto diff_to_size_trailing(cxx14::ptrdiff_t value) -> cxx14::size_t
 	                 : static_cast<cxx14::size_t>(value);
 }
 
-/* 从 `constexpr` 常量返回：`auto` 去顶层 const → `cxx14::size_t`。 */
 constexpr auto anchor_copy()
 {
 	return kSizeAnchor;
@@ -119,7 +76,6 @@ constexpr auto anchor_cref() -> const cxx14::size_t &
 	return kSizeAnchor;
 }
 
-/* `auto` 返回 `max_align_t`：值返回与尾置返回值返回。 */
 constexpr auto make_align_value()
 {
 	return cxx14::max_align_t();
@@ -130,9 +86,6 @@ constexpr auto make_align_full() -> cxx14::max_align_t
 	return cxx14::max_align_t {1.0L, 2LL, nullptr, nullptr};
 }
 
-/* ── 4. `decltype(auto)` 返回类型推导 ──────────────────────────────────── */
-
-/* 括号左值 → 引用；非括号 id → 声明类型。 */
 constexpr decltype(auto) size_cref(const cxx14::size_t &value)
 {
 	return (value);
@@ -163,13 +116,11 @@ constexpr decltype(auto) align_lref(cxx14::max_align_t &value)
 	return (value);
 }
 
-/* 形参按值：非括号 id 的声明类型即 `cxx14::max_align_t` → 值返回。 */
 constexpr decltype(auto) align_value(cxx14::max_align_t value)
 {
 	return value;
 }
 
-/* 通用转发 helper：与调用侧 `auto` / `decltype(auto)` 对照。 */
 template <class T>
 constexpr T decay_copy(T value)
 {
@@ -188,8 +139,6 @@ constexpr const T &as_cref(const T &value)
 	return value;
 }
 
-/* ── 5. offsetof 透传：含 max_align_t 的标准布局聚合 ───────────────────── */
-
 struct offset_probe
 {
 	char lead;
@@ -197,9 +146,6 @@ struct offset_probe
 	char tail;
 };
 
-/* ── 6. 编译期断言：类型身份 / 字面类型 / 对齐常量 ──────────────────────── */
-
-/* 6.1 别名与宿主 std 同型、cv 身份一致。 */
 static_assert(std::is_same<cxx14::size_t, ::std::size_t>::value,
               "size_t 必须与 std::size_t 同型（using 转发）");
 static_assert(std::is_same<cxx14::ptrdiff_t, ::std::ptrdiff_t>::value,
@@ -213,7 +159,6 @@ static_assert(std::is_same<cxx14::size_t, decltype(sizeof(int))>::value,
 static_assert(std::is_same<cxx14::ptrdiff_t, decltype(static_cast<int *>(nullptr) - static_cast<int *>(nullptr))>::value,
               "ptrdiff_t 必须是同型指针相减的结果类型");
 
-/* 6.2 别名都是标量字面类型（可进常量表达式 / 可作 constexpr 变量与参数）。 */
 static_assert(std::is_literal_type<cxx14::size_t>::value,
               "size_t 必须是字面类型");
 static_assert(std::is_literal_type<cxx14::ptrdiff_t>::value,
@@ -227,7 +172,6 @@ static_assert(std::is_unsigned<cxx14::size_t>::value,
 static_assert(std::is_signed<cxx14::ptrdiff_t>::value,
               "ptrdiff_t 必须是有符号整型");
 
-/* 6.3 max_align_t：C++14 字面类型 + POD / 标准布局 / 平凡可拷贝。 */
 static_assert(std::is_literal_type<cxx14::max_align_t>::value,
               "max_align_t 必须是字面类型（C++14 聚合）");
 static_assert(std::is_pod<cxx14::max_align_t>::value,
@@ -243,7 +187,6 @@ static_assert(std::is_trivially_destructible<cxx14::max_align_t>::value,
 static_assert(!std::is_empty<cxx14::max_align_t>::value,
               "max_align_t 不得是空类型（必须携带标量成员）");
 
-/* 6.4 max_align_t 对齐常量：>= 各类标量 + 宿主 std::max_align_t（契约 B 类口径）。 */
 static_assert(alignof(cxx14::max_align_t) >= alignof(long double),
               "max_align_t 对齐必须覆盖 long double");
 static_assert(alignof(cxx14::max_align_t) >= alignof(long long),
@@ -265,7 +208,6 @@ static_assert(sizeof(cxx14::max_align_t) % alignof(cxx14::max_align_t) == 0,
 static_assert(sizeof(cxx14::max_align_t) >= sizeof(long double),
               "max_align_t 必须足以承载最宽标量成员");
 
-/* 6.5 常量表达式初始化：空/满参/拷贝聚合与从常量函数返回的聚合。 */
 static_assert(sizeof(kAlignEmpty) == sizeof(cxx14::max_align_t),
               "空聚合 constexpr 对象尺寸必须一致");
 static_assert(sizeof(kAlignFull) == sizeof(cxx14::max_align_t),
@@ -275,7 +217,6 @@ static_assert(sizeof(kAlignCopy) == sizeof(cxx14::max_align_t),
 static_assert(sizeof(make_align(1.0L, 2LL, nullptr, nullptr)) == sizeof(cxx14::max_align_t),
               "常量函数返回的聚合尺寸必须一致");
 
-/* 6.6 常量表达式函数：循环/分支/负值极限的可观察结果。 */
 static_assert(count_set_bits(static_cast<cxx14::size_t>(0)) == static_cast<cxx14::size_t>(0),
               "空位集必须计 0");
 static_assert(count_set_bits(static_cast<cxx14::size_t>(0xF0u)) == static_cast<cxx14::size_t>(4),
@@ -300,7 +241,6 @@ static_assert(diff_to_size(static_cast<cxx14::ptrdiff_t>(-1)) == static_cast<cxx
 static_assert(diff_to_size(static_cast<cxx14::ptrdiff_t>(9)) == static_cast<cxx14::size_t>(9),
               "正差必须原样转为 size_t");
 
-/* 6.7 返回类型推导：`auto` 返回 / 尾置返回 / 引用返回的静态类型。 */
 static_assert(std::is_same<decltype(size_sum(1, 2)), cxx14::size_t>::value,
               "auto 返回 size_t 域表达式必须推导为 size_t");
 static_assert(std::is_same<decltype(size_mul_trailing(1, 2)), cxx14::size_t>::value,
@@ -318,7 +258,6 @@ static_assert(std::is_same<decltype(make_align_value()), cxx14::max_align_t>::va
 static_assert(std::is_same<decltype(make_align_full()), cxx14::max_align_t>::value,
               "尾置返回值返回必须为 max_align_t");
 
-/* 6.8 decltype(auto) 返回类型推导：括号左值 → 引用，非括号 id → 声明类型。 */
 static_assert(std::is_same<decltype(size_cref(kSizeAnchor)), const cxx14::size_t &>::value,
               "decltype(auto) 括号常量左值必须推导为 const 引用");
 static_assert(std::is_same<decltype(size_value(kSizeAnchor)), cxx14::size_t>::value,
@@ -330,7 +269,6 @@ static_assert(std::is_same<decltype(align_cref(kAlignFull)), const cxx14::max_al
 static_assert(std::is_same<decltype(align_value(kAlignFull)), cxx14::max_align_t>::value,
               "decltype(auto) 按值 max_align_t 形参必须推导为值类型");
 
-/* 6.9 通用 helper 的推导对照。 */
 static_assert(std::is_same<decltype(as_lvalue(kSizeAnchor)), const cxx14::size_t &>::value,
               "as_lvalue 常量实参必须保留 const 引用");
 static_assert(std::is_same<decltype(as_cref(kSizeAnchor)), const cxx14::size_t &>::value,
@@ -342,7 +280,6 @@ static_assert(std::is_same<decltype(as_lvalue(kAlignFull)), const cxx14::max_ali
 static_assert(std::is_same<decltype(decay_copy(kAlignFull)), cxx14::max_align_t>::value,
               "decay_copy 对 max_align_t 必须按值返回");
 
-/* 6.10 offsetof 透传：结果类型、标准布局与对齐契约。 */
 static_assert(std::is_standard_layout<offset_probe>::value,
               "offset_probe 必须是标准布局（offsetof 前提）");
 static_assert(alignof(offset_probe) >= alignof(cxx14::max_align_t),
@@ -355,11 +292,8 @@ static_assert(std::is_same<decltype(offsetof(offset_probe, aligned)), cxx14::siz
 static_assert(std::is_same<decltype(offsetof(offset_probe, tail)), cxx14::size_t>::value,
               "offsetof 尾成员表达式类型必须是 size_t");
 
-} // namespace
+}
 
-/* ══════════════════════════════════════════════════════════════════════════
- * 用例 1：size_t / ptrdiff_t 与宿主同型且可作 C++14 常量表达式操作数
- * ══════════════════════════════════════════════════════════════════════════ */
 TEST(CstddefConstexprAuto, AliasesAreHostTypesAndConstexprUsable)
 {
   static_assert(std::is_same<cxx14::size_t, ::std::size_t>::value,
@@ -382,7 +316,6 @@ TEST(CstddefConstexprAuto, AliasesAreHostTypesAndConstexprUsable)
   EXPECT_TRUE((std::is_unsigned<cxx14::size_t>::value));
   EXPECT_TRUE((std::is_signed<cxx14::ptrdiff_t>::value));
 
-  /* 常量表达式算术与函数：结果与运行期同表达式一致。 */
   constexpr cxx14::size_t summed = size_sum(anchor, static_cast<cxx14::size_t>(8));
   constexpr cxx14::ptrdiff_t clamped = clamp_diff(negative,
                                                   static_cast<cxx14::ptrdiff_t>(-20),
@@ -391,7 +324,6 @@ TEST(CstddefConstexprAuto, AliasesAreHostTypesAndConstexprUsable)
   EXPECT_EQ(clamped, static_cast<cxx14::ptrdiff_t>(-12));
   EXPECT_EQ(size_sum(anchor, static_cast<cxx14::size_t>(0)), anchor);
 
-  /* 宿主 std 同型可互换：size_t 版本与 std::size_t 版本互相赋值。 */
   ::std::size_t host_size = anchor;
   cxx14::size_t lib_size = host_size;
   ::std::ptrdiff_t host_diff = negative;
@@ -400,9 +332,6 @@ TEST(CstddefConstexprAuto, AliasesAreHostTypesAndConstexprUsable)
   EXPECT_EQ(lib_diff, static_cast<cxx14::ptrdiff_t>(-12));
 }
 
-/* ══════════════════════════════════════════════════════════════════════════
- * 用例 2：max_align_t 字面类型、常量聚合初始化与对齐/尺寸常量
- * ══════════════════════════════════════════════════════════════════════════ */
 TEST(CstddefConstexprAuto, MaxAlignTypeIsLiteralAndConstexprConstructible)
 {
   static_assert(std::is_literal_type<cxx14::max_align_t>::value,
@@ -420,14 +349,12 @@ TEST(CstddefConstexprAuto, MaxAlignTypeIsLiteralAndConstexprConstructible)
   EXPECT_EQ(sizeof(copy), sizeof(cxx14::max_align_t));
   EXPECT_EQ(sizeof(made), sizeof(cxx14::max_align_t));
 
-  /* 运行期聚合初始化 / 值初始化与常量化形式同尺寸、同对齐。 */
   const cxx14::max_align_t runtime_full = {1.0L, 2LL, nullptr, nullptr};
   const cxx14::max_align_t runtime_value = cxx14::max_align_t();
   EXPECT_EQ(sizeof(runtime_full), sizeof(full));
   EXPECT_EQ(sizeof(runtime_value), sizeof(empty));
   EXPECT_EQ(alignof(cxx14::max_align_t), alignof(decltype(runtime_full)));
 
-  /* 对齐常量：max_align_t >= 四类标量 + std::max_align_t + size_t/ptrdiff_t。 */
   EXPECT_GE(alignof(cxx14::max_align_t), alignof(long double));
   EXPECT_GE(alignof(cxx14::max_align_t), alignof(long long));
   EXPECT_GE(alignof(cxx14::max_align_t), alignof(void *));
@@ -438,7 +365,6 @@ TEST(CstddefConstexprAuto, MaxAlignTypeIsLiteralAndConstexprConstructible)
   EXPECT_EQ(static_cast<cxx14::size_t>(0),
             sizeof(cxx14::max_align_t) % alignof(cxx14::max_align_t));
 
-  /* 运行期可观察的"字面类型"性质：constexpr 对象可拷贝、可赋值。 */
   cxx14::max_align_t mutable_obj = full;
   const cxx14::max_align_t const_obj = mutable_obj;
   mutable_obj = const_obj;
@@ -446,9 +372,6 @@ TEST(CstddefConstexprAuto, MaxAlignTypeIsLiteralAndConstexprConstructible)
   EXPECT_EQ(sizeof(const_obj), sizeof(cxx14::max_align_t));
 }
 
-/* ══════════════════════════════════════════════════════════════════════════
- * 用例 3：offsetof 透传 + 标准布局聚合的偏移/对齐语义
- * ══════════════════════════════════════════════════════════════════════════ */
 TEST(CstddefConstexprAuto, MaxAlignAlignmentAndOffsetofForwarding)
 {
   static_assert(std::is_standard_layout<offset_probe>::value,
@@ -466,20 +389,16 @@ TEST(CstddefConstexprAuto, MaxAlignAlignmentAndOffsetofForwarding)
   EXPECT_GE(sizeof(offset_probe), tail_off + sizeof(char));
   EXPECT_LT(aligned_off, tail_off);
 
-  /* 偏移与实际对象布局一致（运行期自洽性）。 */
   const offset_probe probe = {0, cxx14::max_align_t(), 0};
   const char *base = reinterpret_cast<const char *>(&probe);
   const char *aligned_addr = reinterpret_cast<const char *>(&probe.aligned);
   const char *tail_addr = reinterpret_cast<const char *>(&probe.tail);
   EXPECT_EQ(aligned_off, static_cast<cxx14::size_t>(aligned_addr - base));
   EXPECT_EQ(tail_off, static_cast<cxx14::size_t>(tail_addr - base));
-  /* 相对 base 的偏移必须满足 max_align_t 对齐；不假设宿主栈帧本身按
-   * max_align_t 对齐（MSVC x86 栈帧仅 4 字节对齐时绝对地址可落在 4 mod 8）。 */
   EXPECT_EQ(static_cast<cxx14::size_t>(0),
             static_cast<cxx14::size_t>(aligned_addr - base) %
                 alignof(cxx14::max_align_t));
 
-  /* 调用侧 auto 从 offsetof 推导：结果类型必须是 size_t。 */
   auto deduced_offset = offsetof(offset_probe, aligned);
   static_assert(std::is_same<decltype(deduced_offset), cxx14::size_t>::value,
                 "auto 从 offsetof 表达式必须推导为 size_t");
@@ -487,9 +406,6 @@ TEST(CstddefConstexprAuto, MaxAlignAlignmentAndOffsetofForwarding)
   EXPECT_EQ(offsetof(offset_probe, tail), tail_off);
 }
 
-/* ══════════════════════════════════════════════════════════════════════════
- * 用例 4：C++14 constexpr 函数（循环 / 分支 / 极限值）与常量变量
- * ══════════════════════════════════════════════════════════════════════════ */
 TEST(CstddefConstexprAuto, ConstexprFunctionsWithLoopsAndBranches)
 {
   constexpr cxx14::size_t bits_zero =
@@ -527,7 +443,6 @@ TEST(CstddefConstexprAuto, ConstexprFunctionsWithLoopsAndBranches)
   EXPECT_EQ(normalized_pos, static_cast<cxx14::size_t>(9));
   EXPECT_EQ(absolute, static_cast<cxx14::size_t>(12));
 
-  /* 常量表达式函数的运行期调用与编译期结果一致（两侧真实求值）。 */
   cxx14::size_t runtime_bits = count_set_bits(kSizeAnchor);
   EXPECT_EQ(runtime_bits, static_cast<cxx14::size_t>(1));
   EXPECT_EQ(count_set_bits(static_cast<cxx14::size_t>(0xFFu)),
@@ -537,16 +452,12 @@ TEST(CstddefConstexprAuto, ConstexprFunctionsWithLoopsAndBranches)
                        static_cast<cxx14::ptrdiff_t>(50)),
             static_cast<cxx14::ptrdiff_t>(-50));
 
-  /* 常量表达式 max_align_t 聚合构造（循环内聚合初始化）。 */
   constexpr cxx14::max_align_t made = make_align(1.5L, 3LL, nullptr, nullptr);
   EXPECT_EQ(sizeof(made), sizeof(cxx14::max_align_t));
   cxx14::max_align_t runtime_made = make_align(1.5L, 3LL, nullptr, nullptr);
   EXPECT_EQ(sizeof(runtime_made), sizeof(made));
 }
 
-/* ══════════════════════════════════════════════════════════════════════════
- * 用例 5：auto 返回类型推导 / 尾置返回类型的调用侧对照
- * ══════════════════════════════════════════════════════════════════════════ */
 TEST(CstddefConstexprAuto, AutoAndTrailingReturnDeductionOnSizeTypes)
 {
   auto deduced_sum = size_sum(kSizeAnchor, static_cast<cxx14::size_t>(8));
@@ -580,7 +491,6 @@ TEST(CstddefConstexprAuto, AutoAndTrailingReturnDeductionOnSizeTypes)
   EXPECT_EQ(sizeof(deduced_align), sizeof(cxx14::max_align_t));
   EXPECT_EQ(sizeof(deduced_full), sizeof(cxx14::max_align_t));
 
-  /* 调用侧 auto& / const auto& / auto 对引用返回函数的推导。 */
   auto &sum_ref = deduced_sum;
   static_assert(std::is_same<decltype(sum_ref), cxx14::size_t &>::value,
                 "auto& 从局部 size_t 左值必须推导为非 const 引用");
@@ -601,9 +511,6 @@ TEST(CstddefConstexprAuto, AutoAndTrailingReturnDeductionOnSizeTypes)
   EXPECT_EQ(copied_from_cref, static_cast<cxx14::size_t>(64));
 }
 
-/* ══════════════════════════════════════════════════════════════════════════
- * 用例 6：decltype(auto) 推导 + auto 常量/引用形态的完整对照
- * ══════════════════════════════════════════════════════════════════════════ */
 TEST(CstddefConstexprAuto, DecltypeAutoDeductionOnSizeAndAlignTypes)
 {
   constexpr cxx14::size_t size_anchor = kSizeAnchor;
@@ -611,7 +518,6 @@ TEST(CstddefConstexprAuto, DecltypeAutoDeductionOnSizeAndAlignTypes)
   cxx14::size_t mutable_size = size_anchor;
   cxx14::max_align_t mutable_align = cxx14::max_align_t();
 
-  /* auto 对常量/非常量的顶层 const 处理。 */
   auto size_copy = size_anchor;
   const auto size_const_copy = size_anchor;
   auto &size_ref = mutable_size;
@@ -627,7 +533,6 @@ TEST(CstddefConstexprAuto, DecltypeAutoDeductionOnSizeAndAlignTypes)
   size_ref += 2;
   EXPECT_EQ(mutable_size, static_cast<cxx14::size_t>(66));
 
-  /* decltype(auto) 引用返回：括号左值 → 引用并保留 const。 */
   decltype(auto) size_cref_result = size_cref(size_anchor);
   static_assert(std::is_same<decltype(size_cref_result), const cxx14::size_t &>::value,
                 "decltype(auto) 必须保留 const size_t 引用");
@@ -640,7 +545,6 @@ TEST(CstddefConstexprAuto, DecltypeAutoDeductionOnSizeAndAlignTypes)
   size_lref_result = static_cast<cxx14::size_t>(9);
   EXPECT_EQ(mutable_size, static_cast<cxx14::size_t>(9));
 
-  /* decltype(auto) 值返回：非括号 id-expression → 声明类型（值）。 */
   decltype(auto) size_value_result = size_value(size_anchor);
   static_assert(std::is_same<decltype(size_value_result), cxx14::size_t>::value,
                 "decltype(auto) 非括号 id 必须推导为 size_t 值");
@@ -651,7 +555,6 @@ TEST(CstddefConstexprAuto, DecltypeAutoDeductionOnSizeAndAlignTypes)
                 "decltype(auto) 从 ptrdiff_t 形参必须推导为 ptrdiff_t 值");
   EXPECT_EQ(diff_value_result, static_cast<cxx14::ptrdiff_t>(-12));
 
-  /* decltype(auto) 对 max_align_t 的 const 引用 / 非 const 引用 / 值。 */
   decltype(auto) align_cref_result = align_cref(kAlignFull);
   static_assert(std::is_same<decltype(align_cref_result), const cxx14::max_align_t &>::value,
                 "decltype(auto) 必须保留 const max_align_t 引用");
@@ -670,7 +573,6 @@ TEST(CstddefConstexprAuto, DecltypeAutoDeductionOnSizeAndAlignTypes)
                 "decltype(auto) 从按值 max_align_t 形参必须推导为值");
   EXPECT_EQ(sizeof(align_value_result), sizeof(cxx14::max_align_t));
 
-  /* 通用 helper：auto / auto& / decltype(auto) 三方对照。 */
   auto helper_copy = decay_copy(size_anchor);
   static_assert(std::is_same<decltype(helper_copy), cxx14::size_t>::value,
                 "decay_copy 结果必须是 size_t 值");
@@ -697,7 +599,6 @@ TEST(CstddefConstexprAuto, DecltypeAutoDeductionOnSizeAndAlignTypes)
                 "decltype(auto) 从返回 const 引用的 helper 必须保留 const 引用");
   EXPECT_EQ(&helper_decl_cref, &size_anchor);
 
-  /* decltype(auto) 与 auto 从 offsetof 推导结果一致。 */
   decltype(auto) offset_decl = (offsetof(offset_probe, aligned));
   static_assert(std::is_same<decltype(offset_decl), cxx14::size_t>::value,
                 "decltype(auto) 从 offsetof 纯右值必须推导为 size_t 值");

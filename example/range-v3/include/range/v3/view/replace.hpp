@@ -1,16 +1,3 @@
-/// \file
-// Range v3 library
-//
-//  Copyright Eric Niebler 2013-present
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-//
-
 #ifndef RANGES_V3_VIEW_REPLACE_HPP
 #define RANGES_V3_VIEW_REPLACE_HPP
 
@@ -33,7 +20,6 @@
 
 namespace ranges
 {
-    /// \cond
     namespace detail
     {
         template<typename Val1, typename Val2>
@@ -79,11 +65,8 @@ namespace ranges
                 return ((decltype(x) &&)x);
             }
         };
-    } // namespace detail
-    /// \endcond
+    }
 
-    /// \addtogroup group-views
-    /// @{
     namespace views
     {
         struct replace_base_fn
@@ -103,12 +86,12 @@ namespace ranges
                     common_reference_with<
                         unwrap_reference_t<Val2 const &>,
                         range_rvalue_reference_t<Rng>>)
-            constexpr replace_view< //
-                all_t<Rng>, //
-                detail::decay_t<Val1>, //
-                detail::decay_t<Val2>> //
+            constexpr replace_view<
+                all_t<Rng>,
+                detail::decay_t<Val1>,
+                detail::decay_t<Val2>>
             operator()(Rng && rng, Val1 && old_value,
-                                      Val2 && new_value) const //
+                                      Val2 && new_value) const
             {
                 return {
                     all(static_cast<Rng &&>(rng)),
@@ -130,12 +113,9 @@ namespace ranges
             }
         };
 
-        /// \relates replace_fn
-        /// \ingroup group-views
         RANGES_INLINE_VARIABLE(replace_fn, replace)
-    } // namespace views
-    /// @}
-} // namespace ranges
+    }
+}
 
 #include <range/v3/detail/epilogue.hpp>
 

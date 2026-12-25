@@ -2,19 +2,6 @@
 #ifndef BOOST_MPL_ITER_FOLD_IF_HPP_INCLUDED
 #define BOOST_MPL_ITER_FOLD_IF_HPP_INCLUDED
 
-// Copyright Aleksey Gurtovoy 2003-2004
-// Copyright Eric Friedman 2003
-//
-// Distributed under the Boost Software License, Version 1.0. 
-// (See accompanying file LICENSE_1_0.txt or copy at 
-// http://www.boost.org/LICENSE_1_0.txt)
-//
-// See http://www.boost.org/libs/mpl for documentation.
-
-// $Id$
-// $Date$
-// $Revision$
-
 #include <boost/mpl/begin_end.hpp>
 #include <boost/mpl/logical.hpp>
 #include <boost/mpl/always.hpp>
@@ -54,7 +41,7 @@ struct iter_fold_if_pred
     };
 };
 
-} // namespace aux
+}
 
 template<
       typename BOOST_MPL_AUX_NA_PARAM(Sequence)
@@ -76,7 +63,6 @@ struct iter_fold_if
         , identity<BackwardPredicate>
         >::type backward_pred_;
 
-// cwpro8 doesn't like 'cut-off' type here (use typedef instead)
 #if !BOOST_WORKAROUND(__MWERKS__, BOOST_TESTED_AT(0x3003)) && !BOOST_WORKAROUND(__IBMCPP__, BOOST_TESTED_AT(600))
     struct result_ :
 #else
@@ -114,4 +100,4 @@ BOOST_MPL_AUX_NA_SPEC(6, iter_fold_if)
 
 }}
 
-#endif // BOOST_MPL_ITER_FOLD_IF_HPP_INCLUDED
+#endif

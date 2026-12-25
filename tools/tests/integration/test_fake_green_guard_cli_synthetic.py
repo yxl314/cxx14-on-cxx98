@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Integration CLI tests: tools/fake_green_guard.py（合成仓库/构建目录，真子进程）。
 
 不运行 cmake/编译器：本门禁纯文本对账，合成 CTestTestfile.cmake + CMakeCache.txt

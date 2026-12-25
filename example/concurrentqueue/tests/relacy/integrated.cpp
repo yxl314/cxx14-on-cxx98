@@ -1,10 +1,3 @@
-// ©2015 Cameron Desrochers
-
-// Tests various parts of the queue using the actual
-// full implementation itself, instead of isolated
-// components. This is much slower, but provides much
-// better coverage too.
-
 #define MCDBGQ_USE_RELACY
 #include "../../concurrentqueue.h"
 
@@ -136,7 +129,6 @@ struct enqueue_explicit_many : rl::test_suite<enqueue_explicit_many, 3>
 };
 
 
-// This one caught a bug with the memory ordering in the core dequeue algorithm
 struct dequeue_some_explicit : rl::test_suite<dequeue_some_explicit, 3>
 {
 	ConcurrentQueue<int, SmallConstantTraits> q;
@@ -176,7 +168,6 @@ struct dequeue_some_explicit : rl::test_suite<dequeue_some_explicit, 3>
 };
 
 
-// Causes blocks to be reused
 struct recycle_blocks_explicit : rl::test_suite<recycle_blocks_explicit, 3>
 {
 	ConcurrentQueue<int, SmallConstantTraits> q;
@@ -228,7 +219,6 @@ struct recycle_blocks_explicit : rl::test_suite<recycle_blocks_explicit, 3>
 	}
 };
 
-// Causes the explicit producer's block index to expand
 struct expand_block_index_explicit : rl::test_suite<expand_block_index_explicit, 4>
 {
 	ConcurrentQueue<int, SmallConstantTraits> q;
@@ -281,7 +271,6 @@ struct expand_block_index_explicit : rl::test_suite<expand_block_index_explicit,
 };
 
 
-// Tests that implicit producers work at a very basic level
 struct enqueue_implicit_one : rl::test_suite<enqueue_implicit_one, 2>
 {
 	ConcurrentQueue<int, SmallConstantTraits> q;
@@ -315,7 +304,6 @@ struct enqueue_implicit_one : rl::test_suite<enqueue_implicit_one, 2>
 	}
 };
 
-// Tests implicit producer at a simple level
 struct implicit_simple : rl::test_suite<implicit_simple, 3>
 {
 	ConcurrentQueue<int, SmallConstantTraits> q;
@@ -366,7 +354,6 @@ struct implicit_simple : rl::test_suite<implicit_simple, 3>
 };
 
 
-// Tests multiple implicit producers being created (stresses the implicit producer hash map)
 struct many_implicit_producers : rl::test_suite<many_implicit_producers, 6>
 {
 	ConcurrentQueue<int, SmallConstantTraits> q;
@@ -413,7 +400,6 @@ struct many_implicit_producers : rl::test_suite<many_implicit_producers, 6>
 	}
 };
 
-// Tests multiple implicit producers being created (stresses the implicit producer hash map)
 struct implicit_producer_reuse : rl::test_suite<implicit_producer_reuse, 9>
 {
 	ConcurrentQueue<int, SmallConstantTraits> q;
@@ -450,7 +436,6 @@ struct implicit_producer_reuse : rl::test_suite<implicit_producer_reuse, 9>
 	}
 };
 
-// Tests implicit producer block recycling
 struct implicit_block_reuse : rl::test_suite<implicit_block_reuse, 4>
 {
 	ConcurrentQueue<int, SmallConstantTraits> q;
@@ -498,7 +483,6 @@ struct implicit_block_reuse : rl::test_suite<implicit_block_reuse, 4>
 	}
 };
 
-// Tests consumption from mixed producers
 struct mixed : rl::test_suite<mixed, 4>
 {
 	ConcurrentQueue<int, SmallConstantTraits> q;
@@ -564,7 +548,6 @@ struct mixed : rl::test_suite<mixed, 4>
 	}
 };
 
-// Test leftovers are being properly destroyed
 struct leftovers_destroyed_explicit : rl::test_suite<leftovers_destroyed_explicit, 3>
 {
 	ConcurrentQueue<Foo, MediumConstantTraits>* q;
@@ -626,7 +609,6 @@ struct leftovers_destroyed_explicit : rl::test_suite<leftovers_destroyed_explici
 	}
 };
 
-// implicit
 struct leftovers_destroyed_implicit : rl::test_suite<leftovers_destroyed_implicit, 3>
 {
 	ConcurrentQueue<Foo, MediumConstantTraits>* q;
@@ -690,11 +672,6 @@ struct leftovers_destroyed_implicit : rl::test_suite<leftovers_destroyed_implici
 template<typename TTest>
 void simulate(int iterations)
 {
-	// Note: There's no point using the full search params
-	// Even with the simple enqueue_explicit_one test, it
-	// would take a few millenia to complete(!)
-	//rl::test_params fullParams;
-	//fullParams.search_type = rl::sched_full;
 	
 	rl::test_params randomParams;
 	randomParams.search_type = rl::sched_random;

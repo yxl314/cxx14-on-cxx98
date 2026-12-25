@@ -1,7 +1,3 @@
-/*
- * Copyright (c) 2015-2022 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #include <functional>
 #include <vector>
 #include <catch2/catch_test_macros.hpp>
@@ -85,16 +81,6 @@ namespace
 TEST_CASE( "cxx14::less<> forwarding to sorters",
            "[sorter_facade][comparison]" )
 {
-    // Check that sorter_facade only creates the overloads for
-    // cxx14::less when the original sorter does not support
-    // custom comparison functions
-
-    // Make sure the iterator overload calls the operator() from
-    // the sorter for iterators, and that the iterable overload
-    // calls the original sorter's iterable operator() overload
-
-    // Equivalent tests are done for the automatic overloads
-    // of operator() for utility::identity
 
     cxx14::vector<int> vec(3);
 

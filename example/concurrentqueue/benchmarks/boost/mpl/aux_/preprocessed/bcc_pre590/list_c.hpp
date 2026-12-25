@@ -1,14 +1,4 @@
 
-// Copyright Aleksey Gurtovoy 2000-2004
-//
-// Distributed under the Boost Software License, Version 1.0. 
-// (See accompanying file LICENSE_1_0.txt or copy at 
-// http://www.boost.org/LICENSE_1_0.txt)
-//
-
-// *Preprocessed* version of the main "list_c.hpp" header
-// -- DO NOT modify by hand!
-
 namespace boost { namespace mpl {
 
 template<
@@ -307,8 +297,6 @@ struct list_c<
 {
     typedef typename list19_c< T,C0,C1,C2,C3,C4,C5,C6,C7,C8,C9,C10,C11,C12,C13,C14,C15,C16,C17,C18 >::type type;
 };
-
-/// primary template (not a specialization!)
 
 template<
       typename T, long C0, long C1, long C2, long C3, long C4, long C5

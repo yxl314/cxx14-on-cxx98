@@ -1,21 +1,3 @@
-// Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
-// 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
-// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
-
-// iterator 单元测试 · 1.1.5 异常规范审计（纯 C++98）。
-//
-// 契约：`docs/test-contract/iterator.md`；证据见
-// `docs/验证/1.1.5/iterator.md`。本 TU 只锁跨档稳定值：
-//   * `istreambuf_iterator` 拷贝构造、析构宣称为不抛；
-//   * `ostreambuf_iterator` 拷贝构造、析构不抛，`failed()` 不抛；
-//     该类无默认构造（`is_nothrow_default_constructible` 假）；
-//   * 行为不因异常规范标注而改变（streambuf 迭代器读写、数组/容器 range 访问）。
-// 默认/流/缓冲构造的类类型 trait 精确值（is_nothrow_*）由 C++14 精确档 TU
-// tests/cxx14/iterator/iterator_cxx14_exact_traits_test.cpp 无条件断言。
-// 只使用公开接口；纯 C++98，无平台/编译器/语言标准分支。
-
 #include <gtest/gtest.h>
 
 #include <cxx14/iterator/iterator.hpp>
@@ -33,7 +15,7 @@ namespace
 typedef cxx14::istreambuf_iterator<char> unit_istreambuf;
 typedef cxx14::ostreambuf_iterator<char> unit_ostreambuf;
 
-} // namespace
+}
 
 TEST(IteratorNoexceptSpec, StreambufIteratorNothrowTraits)
 {

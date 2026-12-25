@@ -1,16 +1,3 @@
-/// \file
-// Range v3 library
-//
-//  Copyright Mitsutaka Takeda 2018-present
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-//
-
 #ifndef RANGES_V3_VIEW_EXCLUSIVE_SCAN_HPP
 #define RANGES_V3_VIEW_EXCLUSIVE_SCAN_HPP
 
@@ -30,25 +17,17 @@
 
 namespace ranges
 {
-    // clang-format off
-    /// \concept exclusive_scan_constraints_
-    /// \brief The \c exclusive_scan_constraints_ concept
     template(typename Rng, typename T, typename Fun)(
     concept (exclusive_scan_constraints_)(Rng, T, Fun),
         invocable<Fun &, T, range_reference_t<Rng>> AND
         assignable_from<T &, invoke_result_t<Fun &, T, range_reference_t<Rng>>>
     );
-    /// \concept exclusive_scan_constraints
-    /// \brief The \c exclusive_scan_constraints concept
     template<typename Rng, typename T, typename Fun>
     CPP_concept exclusive_scan_constraints =
         viewable_range<Rng> && input_range<Rng> &&
         copy_constructible<T> &&
         CPP_concept_ref(ranges::exclusive_scan_constraints_, Rng, T, Fun);
-    // clang-format on
 
-    /// \addtogroup group-views
-    /// @{
     template<typename Rng, typename T, typename Fun>
     struct exclusive_scan_view : view_adaptor<exclusive_scan_view<Rng, T, Fun>, Rng>
     {
@@ -71,25 +50,22 @@ namespace ranges
             semiregular_box_t<T> sum_;
             exclusive_scan_view_t * rng_;
 
-            // clang-format off
             auto CPP_auto_fun(move_or_copy_init)(ranges::cxx14_port::false_type)
             (
                 return (rng_->init_)
             )
 
-            // If the base range is single-pass, we can move the init value.
             auto CPP_auto_fun(move_or_copy_init)(ranges::cxx14_port::true_type)
             (
                 return std::move(rng_->init_)
             )
-                // clang-format on
                 public : using single_pass = exclusive_scan_view::single_pass;
             adaptor() = default;
             adaptor(exclusive_scan_view_t * rng)
               : rng_(rng)
             {}
             template(bool Other)(
-                requires IsConst AND CPP_NOT(Other)) //
+                requires IsConst AND CPP_NOT(Other))
             adaptor(adaptor<Other> that)
               : rng_(that.rng_)
             {}
@@ -120,7 +96,7 @@ namespace ranges
             return {this};
         }
         CPP_member
-        auto begin_adaptor() const //
+        auto begin_adaptor() const
             -> CPP_ret(adaptor<true>)(
                 requires exclusive_scan_constraints<Rng const, T, Fun const>)
         {
@@ -158,7 +134,7 @@ namespace ranges
 #if RANGES_CXX_DEDUCTION_GUIDES >= RANGES_CXX_DEDUCTION_GUIDES_17
     template(typename Rng, typename T, typename Fun)(
         requires copy_constructible<T> AND copy_constructible<Fun>)
-    exclusive_scan_view(Rng &&, T, Fun) //
+    exclusive_scan_view(Rng &&, T, Fun)
         -> exclusive_scan_view<views::all_t<Rng>, T, Fun>;
 #endif
 
@@ -168,7 +144,7 @@ namespace ranges
         {
             template(typename Rng, typename T, typename Fun = plus)(
                 requires exclusive_scan_constraints<Rng, T, Fun>)
-            constexpr exclusive_scan_view<all_t<Rng>, T, Fun> //
+            constexpr exclusive_scan_view<all_t<Rng>, T, Fun>
             operator()(Rng && rng, T init, Fun fun = Fun{}) const
             {
                 return {all(static_cast<Rng &&>(rng)), std::move(init), std::move(fun)};
@@ -187,13 +163,10 @@ namespace ranges
             }
         };
 
-        /// \relates exclusive_scan_fn
-        /// \ingroup group-views
         RANGES_INLINE_VARIABLE(exclusive_scan_fn, exclusive_scan)
-    } // namespace views
-    /// @}
-} // namespace ranges
+    }
+}
 
 #include <range/v3/detail/epilogue.hpp>
 
-#endif // RANGES_V3_VIEW_EXCLUSIVE_SCAN_HPP
+#endif

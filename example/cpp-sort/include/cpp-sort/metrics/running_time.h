@@ -1,13 +1,6 @@
-/*
- * Copyright (c) 2023 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #ifndef CPPSORT_METRICS_RUNNING_TIME_H_
 #define CPPSORT_METRICS_RUNNING_TIME_H_
 
-////////////////////////////////////////////////////////////
-// Headers
-////////////////////////////////////////////////////////////
 #include <chrono>
 #include <utility>
 #include <cpp-sort/fwd.h>
@@ -21,13 +14,8 @@ namespace cppsort
 {
 namespace metrics
 {
-    ////////////////////////////////////////////////////////////
-    // Tag
 
     struct running_time_tag {};
-
-    ////////////////////////////////////////////////////////////
-    // Metric
 
     template<typename Sorter, typename DurationType>
     struct running_time:
@@ -61,8 +49,6 @@ namespace metrics
 
 namespace cppsort
 {
-    ////////////////////////////////////////////////////////////
-    // is_stable specialization
 
     template<typename Sorter, typename DurationType, typename... Args>
     struct is_stable<metrics::running_time<Sorter, DurationType>(Args...)>:
@@ -70,4 +56,4 @@ namespace cppsort
     {};
 }
 
-#endif // CPPSORT_METRICS_RUNNING_TIME_H_
+#endif

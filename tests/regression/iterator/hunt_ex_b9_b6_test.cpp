@@ -1,30 +1,3 @@
-// Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
-// 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
-// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
-
-// tests/regression/iterator/hunt_ex_b9_b6_test.cpp
-//
-// HUNT-EX-B9 / HUNT-EX-B6：example 移植（cpp-sort / range-v3）暴露的两个
-// iterator 模块 B 类边界，本轮按纯 C++98 修复后的防回退用例。
-//
-// B9（`example/移植问题发现.md` B9）：容器泛型 begin/end/cbegin/cend/rbegin/
-// rend/crbegin/crend 的返回类型直接要求嵌套 typedef，C++98 无法推导成员调用
-// 返回类型；cpp-sort 的 span / sized_range / string_wrapper 是「只有成员
-// begin/end、没有嵌套 typedef」的 range，修复前不满足 cxx14::begin/end
-// （消费方只能保留宿主 std::begin/end）。修复后按 std [iterator.range] 语义
-// 优先成员、无成员再退回数组/容器重载链，且缺成员时仍是 SFINAE 失败。
-//
-// B6（同文档 B6）：iterator_traits 对宿主迭代器原样返回宿主 std tag；库内
-// algorithm/distance/advance 入口已归一，但消费方自身按 tag 分派没有公开入口，
-// 只能各自手写 normalize_iterator_tag + iterator_category_t 绕行。修复后公开
-// normalize_iterator_tag / iterator_category_t / normalize_iterator_category，
-// 与库内入口同一口径。
-//
-// 判据：修复前必然失败的编译/行为在修复后成立；既有 exact-tag、派生 cxx14
-// tag、宿主 std 迭代器行为不回退。纯 C++98、只用公开聚合头/伞头。
-
 #include <gtest/gtest.h>
 
 #include <cxx14/cstddef.hpp>
@@ -38,9 +11,6 @@
 namespace hunt_ex_iterator
 {
 
-// ---------------------------------------------------------------------------
-// B9：成员-only range（无嵌套 typedef）——修复前 cxx14::begin/end 无匹配。
-// ---------------------------------------------------------------------------
 struct member_only_range
 {
   int data[3];
@@ -69,7 +39,6 @@ struct member_only_const_range
   const int* end() const { return data + 3; }
 };
 
-// 自定义迭代器（非指针）返回形态：C++98 下返回类型只能靠成员调用推导。
 struct member_only_custom_iterator
 {
   typedef cxx14::random_access_iterator_tag iterator_category;
@@ -167,7 +136,6 @@ struct member_only_custom_range
   }
 };
 
-// 只有反向成员、没有嵌套 typedef 的 range。
 struct member_only_reverse_range
 {
   int data[3];
@@ -195,13 +163,6 @@ struct member_only_reverse_range
   }
 };
 
-// 非 range 的 SFINAE 探针（原 B9 SFINAE 用例）依赖 C++14 decltype 精确
-// 语法，已迁入 tests/cxx14/iterator/iterator_cxx14_range_sfinae_test.cpp
-// 无条件断言；本 TU 只保留跨档稳定的行为与别名断言。
-// ---------------------------------------------------------------------------
-// B6：消费方按归一类别 tag 分派（cpp-sort detail 的 normalize_iterator_tag +
-// iterator_category_t 绕行的替代形态）。
-// ---------------------------------------------------------------------------
 struct derived_host_category : public ::std::random_access_iterator_tag
 {
 };
@@ -243,12 +204,8 @@ int category_rank(cxx14::forward_iterator_tag) { return 2; }
 int category_rank(cxx14::input_iterator_tag) { return 1; }
 int category_rank(cxx14::output_iterator_tag) { return 0; }
 
-} // namespace hunt_ex_iterator
+}
 
-// ---------------------------------------------------------------------------
-// B9：成员-only range 的 8 个 range access 入口按成员语义可用。
-// ---------------------------------------------------------------------------
-// REGRESSION: HUNT-EX-B9
 TEST(IteratorRegression, HuntExB9MemberOnlyRangeAccess)
 {
   using namespace hunt_ex_iterator;
@@ -280,7 +237,6 @@ TEST(IteratorRegression, HuntExB9MemberOnlyRangeAccess)
   EXPECT_TRUE(cfirst == writeable.data);
   EXPECT_TRUE(clast == writeable.data + 3);
 
-  // 成员返回自定义迭代器（非指针）：返回类型由成员调用推导。
   member_only_custom_range custom;
   member_only_custom_iterator custom_first = cxx14::begin(custom);
   member_only_custom_iterator custom_last = cxx14::end(custom);
@@ -288,7 +244,6 @@ TEST(IteratorRegression, HuntExB9MemberOnlyRangeAccess)
   EXPECT_EQ(3, static_cast<int>(cxx14::distance(custom_first, custom_last)));
   EXPECT_EQ(8, *cxx14::next(custom_first));
 
-  // 反向成员-only range。
   member_only_reverse_range reversed;
   cxx14::reverse_iterator<int*> rfirst = cxx14::rbegin(reversed);
   cxx14::reverse_iterator<int*> rlast = cxx14::rend(reversed);
@@ -300,7 +255,6 @@ TEST(IteratorRegression, HuntExB9MemberOnlyRangeAccess)
   EXPECT_EQ(3, *crfirst);
   EXPECT_TRUE(crlast.base() == const_reversed.data);
 
-  // 既有精确形态不回退：数组 / 宿主 std 容器 / 本库容器。
   int native[3] = {1, 2, 3};
   EXPECT_TRUE(cxx14::begin(native) == native);
   EXPECT_EQ(3, cxx14::end(native) - cxx14::begin(native));
@@ -312,21 +266,15 @@ TEST(IteratorRegression, HuntExB9MemberOnlyRangeAccess)
   EXPECT_TRUE(cxx14::end(own) == own.end());
 }
 
-// ---------------------------------------------------------------------------
-// B6：消费方公开归一入口可用，替代手写 normalize_iterator_tag 绕行。
-// ---------------------------------------------------------------------------
-// REGRESSION: HUNT-EX-B6
 TEST(IteratorRegression, HuntExB6ConsumerNormalizedTagDispatch)
 {
   using namespace hunt_ex_iterator;
 
-  // 宿主类型仅用于输入数据与类型转发观察；断言只出现以下别名与 cxx14 类型。
   typedef ::std::vector<int>::iterator host_vector_iterator;
   typedef ::std::list<int>::iterator host_list_iterator;
   typedef ::std::istream_iterator<int> host_istream_iterator;
   typedef ::std::random_access_iterator_tag host_random_access_category;
 
-  // 宿主 std 迭代器：iterator_category_t<It>::type 归一为 cxx14 tag。
   EXPECT_TRUE((cxx14::is_same<
                cxx14::iterator_category_t< host_vector_iterator>::type,
                cxx14::random_access_iterator_tag>::value));
@@ -337,7 +285,6 @@ TEST(IteratorRegression, HuntExB6ConsumerNormalizedTagDispatch)
                cxx14::iterator_category_t< host_istream_iterator >::type,
                cxx14::input_iterator_tag>::value));
 
-  // tag 层入口：exact 宿主 tag → cxx14 tag；派生宿主 tag → 最派生类别。
   EXPECT_TRUE((cxx14::is_same<
                cxx14::normalize_iterator_tag<
                  host_random_access_category>::type,
@@ -346,7 +293,6 @@ TEST(IteratorRegression, HuntExB6ConsumerNormalizedTagDispatch)
                cxx14::normalize_iterator_tag<derived_host_category>::type,
                cxx14::random_access_iterator_tag>::value));
 
-  // 消费方按归一 tag 分派（修复前需各自手写 normalize_iterator_tag）。
   std::vector<int> host_vector(3);
   std::list<int> host_list;
   host_list.push_back(1);
@@ -359,11 +305,9 @@ TEST(IteratorRegression, HuntExB6ConsumerNormalizedTagDispatch)
   EXPECT_EQ(4, category_rank(cxx14::normalize_iterator_category(
                  tag_carrier_iterator<derived_cxx_category>())));
 
-  // 归一结果与 distance 入口一致。
   EXPECT_EQ(3, static_cast<int>(
                 cxx14::distance(host_vector.begin(), host_vector.end())));
 
-  // 本库迭代器（cxx14 tag）不被误归一：保持 cxx14 tag（同 #38 边界不受影响）。
   typedef cxx14::iterator_category_t<cxx14::vector<int>::iterator>::type
     own_category;
   EXPECT_TRUE((cxx14::is_same<own_category,

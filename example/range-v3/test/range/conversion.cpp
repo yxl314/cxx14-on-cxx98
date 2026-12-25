@@ -1,14 +1,3 @@
-// Range v3 library
-//
-//  Copyright Eric Niebler 2014-present
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-
 #include <list>
 #include <map>
 #include <vector>
@@ -105,9 +94,9 @@ void test_zip_to_map(Rng && rng, int)
     using namespace ranges;
 #ifdef RANGES_WORKAROUND_MSVC_779708
     auto m = static_cast<Rng &&>(rng) | to<std::map>();
-#else  // ^^^ workaround / no workaround vvv
+#else
     auto m = static_cast<Rng &&>(rng) | to<std::map>;
-#endif // RANGES_WORKAROUND_MSVC_779708
+#endif
     CPP_assert(same_as<decltype(m), std::map<int, int>>);
 }
 #endif
@@ -141,15 +130,14 @@ int main()
         ::check_equal(lst0, {0, 1, 4, 9, 16, 25, 36, 49, 64, 81});
     }
 
-#ifndef RANGES_WORKAROUND_MSVC_779708 // "workaround" is a misnomer; there's no
-                                      // workaround.
+#ifndef RANGES_WORKAROUND_MSVC_779708
     {
         auto lst1 = views::ints | views::transform([](int i) { return i * i; }) |
                     views::take(10) | to<std::list>;
         CPP_assert(same_as<decltype(lst1), std::list<int>>);
         ::check_equal(lst1, {0, 1, 4, 9, 16, 25, 36, 49, 64, 81});
     }
-#endif // RANGES_WORKAROUND_MSVC_779708
+#endif
 
     {
         auto vec0 = views::ints | views::transform([](int i) { return i * i; }) |
@@ -174,7 +162,7 @@ int main()
         CPP_assert(same_as<decltype(vec2), std::vector<long>>);
         ::check_equal(vec2, {81, 64, 49, 36, 25, 16, 9, 4, 1, 0});
     }
-#endif // RANGES_WORKAROUND_MSVC_779708
+#endif
 
     {
         const std::size_t N = 4096;
@@ -184,20 +172,18 @@ int main()
         CHECK(vl.last_reservation == N);
     }
 
-    // https://github.com/ericniebler/range-v3/issues/1145
     {
         auto r1 = views::indices(std::uintmax_t{100});
         auto r2 = views::zip(r1, r1);
 
 #ifdef RANGES_WORKAROUND_MSVC_779708
         auto m = r2 | ranges::to<std::map<std::uintmax_t, std::uintmax_t>>();
-#else // ^^^ workaround / no workaround vvv
+#else
         auto m = r2 | ranges::to<std::map<std::uintmax_t, std::uintmax_t>>;
-#endif // RANGES_WORKAROUND_MSVC_779708
+#endif
         CPP_assert(same_as<decltype(m), std::map<std::uintmax_t, std::uintmax_t>>);
     }
 
-    // Transform a range-of-ranges into a container of containers
     {
         auto r = views::ints(1, 4) |
                  views::transform([](int i) { return views::ints(i, i + 3); });
@@ -210,13 +196,12 @@ int main()
         check_equal(m[2], {3, 4, 5});
     }
 
-    // Use ranges::to in a closure with an action
     {
 #ifdef RANGES_WORKAROUND_MSVC_779708
         auto closure = ranges::to<std::vector>() | actions::sort;
-#else // ^^^ workaround / no workaround vvv
+#else
         auto closure = ranges::to<std::vector> | actions::sort;
-#endif // RANGES_WORKAROUND_MSVC_779708
+#endif
 
         auto r = views::ints(1, 4) | views::reverse;
         auto m = r | closure;
@@ -228,7 +213,6 @@ int main()
 
     test_zip_to_map(views::zip(views::ints, views::iota(0, 10)), 0);
 
-    // https://github.com/ericniebler/range-v3/issues/1544
     {
         std::vector<std::vector<int>> d;
         auto m = views::transform(d, views::all);

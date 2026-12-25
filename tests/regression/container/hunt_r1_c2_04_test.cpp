@@ -1,13 +1,3 @@
-// Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
-// 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
-// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
-
-// 回归用例：HUNT-R1-C2-04 —— unordered_* 的 tag 移动赋值（allocator 实例
-// 不等路径）必须把源的 hash_function / key_equal / max_load_factor 搬移/复制
-// 到目标（C++14 [unord.req]/10），并保持桶/加载因子自洽。当前实现曾只搬元素，
-// 哈希器/谓词保持目标值。
 #include <gtest/gtest.h>
 
 #include <cxx14/container/container.hpp>
@@ -37,14 +27,12 @@ typedef cxx14::unordered_multiset<int, hunt_r1_c2::SaltHash,
                                   hunt_r1_c2::TagEqual, SetAlloc>
     SaltUnorderedMultiSet;
 
-} // namespace
+}
 
-// REGRESSION: HUNT-R1-C2-04
 TEST(ContainerRegression, HuntR1C204MoveAssignmentCopiesHashAndEqual)
 {
   hunt_r1_c2::Ledger::reset();
   {
-    // 分配器实例不等（id 1 vs 2）：走逐元素重建路径。
     SaltUnorderedMap source(0, hunt_r1_c2::SaltHash(111),
                             hunt_r1_c2::TagEqual(222), MapAlloc(1));
     source.max_load_factor(0.25f);
@@ -57,12 +45,11 @@ TEST(ContainerRegression, HuntR1C204MoveAssignmentCopiesHashAndEqual)
     EXPECT_EQ(111, target.hash_function().salt);
     EXPECT_EQ(222, target.key_eq().tag);
     EXPECT_FLOAT_EQ(0.25f, target.max_load_factor());
-    EXPECT_EQ(2, target.get_allocator().id()); // POC-MA=false：实例不变
+    EXPECT_EQ(2, target.get_allocator().id());
     EXPECT_EQ(static_cast<std::size_t>(2), target.size());
     EXPECT_TRUE(target.find(1) != target.end());
     EXPECT_TRUE(target.find(9) == target.end());
     EXPECT_TRUE(source.empty());
-    // 容器自洽：桶索引 = 哈希 % 桶数，加载因子不超上限。
     EXPECT_TRUE(target.bucket_count() > 0);
     EXPECT_LE(target.load_factor(), target.max_load_factor());
     EXPECT_EQ(static_cast<std::size_t>(target.hash_function()(1)
@@ -118,10 +105,8 @@ TEST(ContainerRegression, HuntR1C204MoveAssignmentCopiesHashAndEqual)
   EXPECT_TRUE(hunt_r1_c2::Ledger::balanced());
 }
 
-// REGRESSION: HUNT-R1-C2-04
 TEST(ContainerRegression, HuntR1C204MoveAssignmentCopiesHashOnEqualAllocator)
 {
-  // 分配器实例相等（id 7 == 7）：O(1) 接管路径同样搬移 hash/eq/mlf。
   hunt_r1_c2::Ledger::reset();
   {
     SaltUnorderedMap source(0, hunt_r1_c2::SaltHash(111),

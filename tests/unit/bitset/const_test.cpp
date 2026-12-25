@@ -1,23 +1,3 @@
-// Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
-// 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
-// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
-
-// bitset 单元测试：1.1.1 属性轮 —— const / volatile / mutable 矩阵。
-//
-// 覆盖（docs/验证/1.1.1/bitset.md）：
-//   * const bitset 对象全观察者 API（size/count/all/any/none/test/operator[]/
-//     to_ulong/to_ullong/to_string 全重载族/流输出/hash/拷贝/位运算）；
-//   * const 重载对：operator[] 非 const -> reference 代理，const -> bool；
-//   * const reference 代理：读/取反/转 bool/拷贝构造/从 const 代理赋值（值拷贝）；
-//   * const 对象的异常形态（test 越界、数值转换溢出、字符串构造）；
-//   * N=0 空集的 const 全 API 与 SGI 扩展 _Find_first/_Find_next。
-//
-// 否定形态（const 对象写、const 代理写、volatile bitset 调用）无法在 gtest 内表达，
-// 由桌面 tmp 探针 neg/*.cpp 与 C++14 std 对照锁定（见验证报告 §6）。
-//
-// 只经公开聚合头；无平台/编译器分支；64 位值一律经 bstest::u64_t 载体（契约 #3/#29）。
 #include <cxx14/bitset/bitset.hpp>
 #include <cxx14/cstddef.hpp>
 #include <cxx14/container/container.hpp>
@@ -32,17 +12,12 @@
 
 #include "unit/bitset/support_bitset_types.hpp"
 
-// CONTRACT: bitset:8
-// CONTRACT: bitset:9
-// CONTRACT: bitset:10
-// CONTRACT: bitset:11
-// CONTRACT: bitset:12
 TEST(BitsetConst, ConstObjectObservers)
 {
   const cxx14::bitset<0> empty;
   EXPECT_EQ(0u, empty.size());
   EXPECT_EQ(0u, empty.count());
-  EXPECT_TRUE(empty.all());      // N=0 vacuous true
+  EXPECT_TRUE(empty.all());
   EXPECT_FALSE(empty.any());
   EXPECT_TRUE(empty.none());
 
@@ -66,8 +41,6 @@ TEST(BitsetConst, ConstObjectObservers)
   EXPECT_TRUE(full.all());
 }
 
-// CONTRACT: bitset:14
-// CONTRACT: bitset:15
 TEST(BitsetConst, ConstSubscriptReturnsBool)
 {
   cxx14::bitset<100> bits;
@@ -78,7 +51,6 @@ TEST(BitsetConst, ConstSubscriptReturnsBool)
   bits[64] = true;
   bits[99] = true;
 
-  /* const 对象/const 引用视角：operator[] 返回 bool，与 test() 一致 */
   const cxx14::bitset<100>& view = bits;
   EXPECT_TRUE(view[0]);
   EXPECT_TRUE(view[31]);
@@ -92,11 +64,6 @@ TEST(BitsetConst, ConstSubscriptReturnsBool)
   EXPECT_TRUE(bits.test(99) == view[99]);
 }
 
-// CONTRACT: bitset:28
-// CONTRACT: bitset:29
-// CONTRACT: bitset:30
-// CONTRACT: bitset:36
-// CONTRACT: bitset:37
 TEST(BitsetConst, ConstObjectConversions)
 {
   const cxx14::bitset<8> byte(bstest::u64_t(0xA5UL));
@@ -116,23 +83,18 @@ TEST(BitsetConst, ConstObjectConversions)
   EXPECT_TRUE(empty.to_string().empty());
 }
 
-// CONTRACT: bitset:13
-// CONTRACT: bitset:28
-// CONTRACT: bitset:29
 TEST(BitsetConst, ConstObjectExceptions)
 {
   const cxx14::bitset<8> byte(bstest::u64_t(0x5AUL));
   EXPECT_THROW(byte.test(8), bstest::out_of_range);
   EXPECT_THROW(byte.test(100), bstest::out_of_range);
 
-  /* const 对象数值转换溢出：N=128 置高位 */
   cxx14::bitset<128> wide;
   wide.set(127);
   const cxx14::bitset<128>& view = wide;
   EXPECT_THROW(view.to_ulong(), bstest::overflow_error);
   EXPECT_THROW(view.to_ullong(), bstest::overflow_error);
 
-  /* const 字符串源构造（const 输入）+ const 对象的构造期异常 */
   const bstest::string text("10101010");
   const cxx14::bitset<8> from_string(text);
   EXPECT_EQ(0xAAUL, from_string.to_ulong());
@@ -149,14 +111,6 @@ TEST(BitsetConst, ConstObjectExceptions)
   EXPECT_EQ(0x0CUL, from_chars.to_ulong());
 }
 
-// CONTRACT: bitset:27
-// CONTRACT: bitset:43
-// CONTRACT: bitset:44
-// CONTRACT: bitset:45
-// CONTRACT: bitset:46
-// CONTRACT: bitset:47
-// CONTRACT: bitset:48
-// CONTRACT: bitset:49
 TEST(BitsetConst, ConstObjectBitwiseOperators)
 {
   const cxx14::bitset<8> a(bstest::u64_t(0x0FUL));
@@ -169,20 +123,18 @@ TEST(BitsetConst, ConstObjectBitwiseOperators)
   EXPECT_EQ(bstest::u64_t(0xFFUL), (a | b).to_ullong());
   EXPECT_EQ(bstest::u64_t(0xFFUL), (a ^ b).to_ullong());
   const cxx14::bitset<8> same_a(bstest::u64_t(0x0FUL));
-  EXPECT_TRUE(a == same_a);            // 相等对象（独立构造，非恒真表达式）
+  EXPECT_TRUE(a == same_a);
   EXPECT_TRUE(a != b);
   EXPECT_FALSE(a == b);
 
-  /* const 对象上的复合赋值与变异成员不可用由负向探针锁定（不在此表达）。 */
 }
 
-// CONTRACT: bitset:52
 TEST(BitsetConst, ConstObjectCopyAndHash)
 {
   const cxx14::bitset<8> source(bstest::u64_t(0xA5UL));
-  cxx14::bitset<8> copied(source);      // 从 const 源拷贝构造
+  cxx14::bitset<8> copied(source);
   cxx14::bitset<8> assigned;
-  assigned = source;                    // 从 const 源拷贝赋值
+  assigned = source;
   EXPECT_EQ(source, copied);
   EXPECT_EQ(source, assigned);
 
@@ -199,7 +151,6 @@ TEST(BitsetConst, ConstObjectCopyAndHash)
   EXPECT_EQ(0u, const_empty_hasher(empty));
 }
 
-// CONTRACT: bitset:51
 TEST(BitsetConst, ConstObjectStreamOutput)
 {
   const cxx14::bitset<8> byte(bstest::u64_t(0xA5UL));
@@ -213,15 +164,13 @@ TEST(BitsetConst, ConstObjectStreamOutput)
   EXPECT_TRUE(empty_out.str().empty());
 }
 
-// CONTRACT: bitset:18
-// CONTRACT: bitset:19
 TEST(BitsetConst, ConstReferenceProxyReads)
 {
   cxx14::bitset<8> bits;
   bits.set(1);
 
   const cxx14::bitset<8>::reference proxy = bits[1];
-  const cxx14::bitset<8>::reference copied(proxy);   // 拷贝构造 const 代理
+  const cxx14::bitset<8>::reference copied(proxy);
   EXPECT_TRUE(static_cast<bool>(proxy));
   EXPECT_TRUE(static_cast<bool>(copied));
   EXPECT_FALSE(~proxy);
@@ -229,7 +178,6 @@ TEST(BitsetConst, ConstReferenceProxyReads)
   EXPECT_TRUE(!(~proxy));
 }
 
-// CONTRACT: bitset:17
 TEST(BitsetConst, ConstReferenceAssignCopiesValue)
 {
   cxx14::bitset<8> bits;
@@ -237,14 +185,13 @@ TEST(BitsetConst, ConstReferenceAssignCopiesValue)
 
   const cxx14::bitset<8>::reference source = bits[1];
   cxx14::bitset<8>::reference target5 = bits[5];
-  target5 = source;                    // 从 const 代理赋值：拷贝位值
+  target5 = source;
   EXPECT_TRUE(bits.test(5));
 
   cxx14::bitset<8>::reference target0 = bits[0];
   target0 = source;
   EXPECT_TRUE(bits.test(0));
 
-  /* 代理赋值是位值拷贝，不重绑定、不共享；源位移除后目标保持 */
   bits.reset(1);
   EXPECT_TRUE(bits.test(5));
   EXPECT_TRUE(bits.test(0));
@@ -254,26 +201,22 @@ TEST(BitsetConst, ConstReferenceAssignCopiesValue)
 namespace
 {
 
-// const 重载选择探针：reference 代理与 bool 两条路径。
 struct reference_selection
 {
   static int kind(cxx14::bitset<8>::reference) { return 1; }
   static int kind(bool) { return 2; }
 };
 
-} // namespace
+}
 
-// CONTRACT: bitset:14
-// CONTRACT: bitset:15
 TEST(BitsetConst, ConstOverloadSelection)
 {
 
   cxx14::bitset<8> bits;
   const cxx14::bitset<8>& view = bits;
-  EXPECT_EQ(1, reference_selection::kind(bits[0]));   // 非 const：reference 代理
-  EXPECT_EQ(2, reference_selection::kind(view[0]));   // const：bool
+  EXPECT_EQ(1, reference_selection::kind(bits[0]));
+  EXPECT_EQ(2, reference_selection::kind(view[0]));
 
-  /* 写经非 const 代理，const 视角可见；const 视角只读 bool。 */
   bits[3] = true;
   EXPECT_TRUE(view[3]);
   bits[3] = false;
@@ -286,10 +229,6 @@ TEST(BitsetConst, ConstOverloadSelection)
   EXPECT_FALSE(view[4]);
 }
 
-// CONTRACT: bitset:1
-// CONTRACT: bitset:8
-// CONTRACT: bitset:53
-// CONTRACT: bitset:54
 TEST(BitsetConst, ConstZeroWidthAndFindExtensions)
 {
   const cxx14::bitset<0> empty;
@@ -314,10 +253,6 @@ TEST(BitsetConst, ConstZeroWidthAndFindExtensions)
   EXPECT_EQ(100u, view._Find_next(99));
 }
 
-// CONTRACT: bitset:4
-// CONTRACT: bitset:5
-// CONTRACT: bitset:6
-// CONTRACT: bitset:7
 TEST(BitsetConst, ConstStringConstruction)
 {
   const bstest::string text("10101010");

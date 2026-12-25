@@ -1,40 +1,3 @@
-// Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
-// 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
-// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
-//
-// 1.1.8 属性审查（标准属性 / 对齐 / TLS）· error · C++14 标准模式测试
-//
-// 审计结论（证据化；详见 docs/验证/1.1.8/error.md）：
-//   1. 标准属性（B1-B3）：error 模块的公开声明点全部经 CXX14_NORETURN，T0 在
-//      C++14 映射为标准 [[noreturn]]（GCC 6.4 基准：bits/nested_exception.h
-//      rethrow_nested/throw_with_nested、bits/exception_ptr.h rethrow_exception、
-//      bits/functexcept.h __throw_* 均为 [[noreturn]]/__attribute__((__noreturn__))）。
-//      本 TU 以 12 个非 void 探针函数直接调用 12 个 noreturn 声明点且不写 return：
-//      仅当 [[noreturn]] 真实生效时 -Wreturn-type（-Werror）才不报错；运行期逐一
-//      触发确认它们确实抛出对应动态类型。[[deprecated]] / [[carries_dependency]]
-//      在公开面无消费点（B2/B3 登记），本 TU 完整消费公开面且 -Werror 编译通过，
-//      作为「无误加 deprecated」的编译期哨兵。
-//   2. 对齐（B4）：公开类均为自然对齐（exception_ptr/nested_exception/error_code/
-//      error_condition/error_category == 指针对齐，<= max_align_t，非 over-aligned）；
-//      用户可 alignas(64) 派生 error_category 或构造 over-aligned 异常对象（基类自然
-//      对齐不被削弱）；aligned_storage 与 operator new 承载自然对齐类型；C++14 无
-//      aligned new，over-aligned 堆对象不由库保证（见报告 B4/B5 与 clang
-//      -Wunderaligned-exception-object 边界）。
-//   3. TLS（B6）：公开 API 无 thread_local 声明、无内部 TLS 载体；C++14 用户可自建
-//      thread_local cxx14::error_code / exception_ptr，本 TU 锁定每线程独立实例、
-//      current_exception / exception_ptr 每线程互不串扰；C++98 无 thread_local
-//      （见负向 neg_error_thread_local_abstract_category.cpp 与报告 §3）。
-//
-// 本文件只 include 公开聚合头与标准库/gtest；不引用 CXX14_DETAIL_* 宏或
-// cxx14::detail:: 命名空间（测试纯度 R14）。
-// CONTRACT: error:4
-// CONTRACT: error:12
-// CONTRACT: error:14
-// CONTRACT: error:15
-// CONTRACT: error:27
-
 #include <cxx14/error/error.hpp>
 #include <gtest/gtest.h>
 
@@ -53,7 +16,7 @@ namespace {
 namespace cxx14_std_mode_selfcheck {
 constexpr int sum_to_six() { return 1 + 2 + 3; }
 static_assert(sum_to_six() == 6, "必须以 C++14 标准模式编译");
-} // namespace cxx14_std_mode_selfcheck
+}
 
 typedef ::cxx14::exception_ptr cxx14_ep;
 typedef ::cxx14::nested_exception cxx14_ne;
@@ -61,7 +24,6 @@ typedef ::cxx14::error_code cxx14_ec;
 typedef ::cxx14::error_condition cxx14_econd;
 typedef ::cxx14::error_category cxx14_cat;
 
-// ---- 对齐（B4）：自然对齐断言，全部相对宿主 std / 指针对齐，不写绝对 sizeof ----
 static_assert(alignof(cxx14_ep) == alignof(::std::exception_ptr),
               "exception_ptr 对齐须与宿主 std::exception_ptr 一致（GCC 6.4: 单 void*）");
 static_assert(alignof(cxx14_ne) == alignof(::std::nested_exception),
@@ -95,10 +57,6 @@ static_assert(sizeof(cxx14_ep) == sizeof(::std::exception_ptr),
 static_assert(alignof(::cxx14::errc) == 1,
               "errc 为 C++98 兼容空 struct（内嵌 enum），自然对齐 1（GCC 6.4 基准）");
 
-// ---- 标准属性（B1）：非 void 探针函数，直调 noreturn 声明点且不写 return ----
-// 若任一公开声明的 CXX14_NORETURN 未在 C++14 映射为 [[noreturn]]，编译器在
-// -Wreturn-type（-Wall -Werror）下报「control reaches end of non-void function」，
-// 本 TU 编译失败；运行期测试再逐一调用，确认它们以对应动态类型抛出而非返回。
 struct attr_plain_error : ::std::runtime_error
 {
   explicit attr_plain_error(const char *__what) : ::std::runtime_error(__what) { }
@@ -111,7 +69,6 @@ struct attr_nested_error : ::std::runtime_error, ::cxx14::nested_exception
 
 struct over_aligned_error : ::std::runtime_error
 {
-  /* 显式前置填充到 32 边界，避免 MSVC /W4 C4324。 */
   char cxx14_pre_pad_[32 - sizeof(::std::runtime_error) % 32];
   alignas(32) char cxx14_align_pad_ = 0;
   explicit over_aligned_error(const char *__what) : ::std::runtime_error(__what) { }
@@ -169,15 +126,11 @@ int probe_throw_logic_error(const char *__what)
   ::cxx14::__throw_logic_error(__what);
 }
 
-// 走 throw_with_nested 路径的 noreturn 探针（wrapper 动态类型为 nested_exception）。
 int probe_throw_with_nested_attr(const attr_plain_error &__err)
 {
   ::cxx14::throw_with_nested(__err);
 }
 
-// 编译期实例化哨兵：over-aligned 异常类型经 make_exception_ptr / throw_with_nested
-// 实例化。clang 的 -Wunderaligned-exception-object 由 exception.hpp 的诊断窗口
-// （R23）收口；g++/clang++ 严格档均须编译通过（仅实例化，不触发运行期 ABI 对齐边界）。
 template <typename T>
 void instantiate_nested_throw(const T &__value)
 {
@@ -190,7 +143,6 @@ void instantiate_make_exception_ptr(const T &__value)
   (void)::cxx14::make_exception_ptr(__value);
 }
 
-// ---- 对齐测试用类型 ----
 bool is_aligned_to(const void *__p, ::std::size_t __alignment)
 {
   return reinterpret_cast<::std::uintptr_t>(__p) % __alignment == 0;
@@ -199,8 +151,6 @@ bool is_aligned_to(const void *__p, ::std::size_t __alignment)
 class over_aligned_category : public cxx14_cat
 {
  public:
-  // 对齐垫片字段必须保持可见：AppleClang 的 -Wunused-private-field 会把
-  // 仅用于实例化布局的私有字段判为 -Werror（字段本身仍只服务对齐布局）。
   char cxx14_pre_pad_[64 - sizeof(cxx14_cat) % 64];
   alignas(64) char cxx14_align_pad_ = 0;
   const char *name() const noexcept override
@@ -214,7 +164,6 @@ class over_aligned_category : public cxx14_cat
   }
 };
 
-// ---- TLS 测试用每线程对象 ----
 thread_local cxx14_ec tls_error_code = ::cxx14::make_error_code(::cxx14::errc::invalid_argument);
 thread_local int tls_counter = 0;
 thread_local cxx14_ep tls_exception;
@@ -234,7 +183,6 @@ cxx14_ep &tls_exception_ref()
   return tls_exception;
 }
 
-// 在 catch 内捕获当前内层异常到 nested_exception（切片拷贝只保留 _M_ptr）。
 cxx14_ne capture_nested_from_inner()
 {
   try
@@ -255,11 +203,8 @@ cxx14_ne capture_nested_from_inner()
   return cxx14_ne();
 }
 
-} // namespace
+}
 
-// ===========================================================================
-// 1. 标准属性（B1）：12 个 noreturn 公开声明点「不返回」的编译期+运行期证据
-// ===========================================================================
 TEST(ErrorCxx14AttrAlignTls,
      NoreturnPublicDeclarationsDoNotReturnAndThrowExpectedDynamicTypes) {
   const cxx14_ep ep = ::cxx14::make_exception_ptr(::std::runtime_error("attr-rethrow"));
@@ -283,11 +228,7 @@ TEST(ErrorCxx14AttrAlignTls,
   EXPECT_THROW(probe_throw_logic_error("attr-logic"), ::std::logic_error);
 }
 
-// ===========================================================================
-// 2. 对齐（B4）：自然对齐载体、aligned_storage、operator new 与 over-aligned 用户派生类
-// ===========================================================================
 TEST(ErrorCxx14AttrAlignTls, NaturalAndOverAlignedErrorObjectsRespectAlignment) {
-  // 2.1 自然对齐类型：aligned_storage 与普通 operator new 均满足自然对齐
   typedef ::std::aligned_storage<sizeof(cxx14_ec), alignof(cxx14_ec)>::type
     error_code_storage;
   static_assert(alignof(error_code_storage) >= alignof(cxx14_ec),
@@ -308,7 +249,6 @@ TEST(ErrorCxx14AttrAlignTls, NaturalAndOverAlignedErrorObjectsRespectAlignment) 
   heap_placed->~error_code();
   ::operator delete(raw);
 
-  // 2.2 over-aligned 用户派生 error_category：alignas(64) 生效，基类自然对齐保留
   over_aligned_category cat;
   EXPECT_TRUE(is_aligned_to(&cat, 64));
   EXPECT_TRUE(is_aligned_to(&cat, alignof(over_aligned_category)));
@@ -326,8 +266,6 @@ TEST(ErrorCxx14AttrAlignTls, NaturalAndOverAlignedErrorObjectsRespectAlignment) 
   EXPECT_TRUE(&cond.category() == &cat);
   EXPECT_TRUE(code == cond);
 
-  // 2.3 over-aligned 异常类型：复制进 exception_ptr 并重抛保留动态类型（B5 边界：
-  // 异常 ABI 存储只保证基础对齐，wrap 后的地址不承诺 64 对齐，见报告）。
   const cxx14_ep over_ep = ::cxx14::make_exception_ptr(over_aligned_error("over-64"));
   bool caught = false;
   try
@@ -343,8 +281,6 @@ TEST(ErrorCxx14AttrAlignTls, NaturalAndOverAlignedErrorObjectsRespectAlignment) 
   EXPECT_TRUE(caught);
   EXPECT_TRUE(static_cast<bool>(over_ep));
 
-  // 2.4 编译期实例化哨兵：over-aligned 类型进 throw_with_nested / make_exception_ptr
-  // 不产生硬错误（诊断窗口收口 clang -Wunderaligned-exception-object）。
   void (*nested_sentinel)(const over_aligned_error &) =
     &instantiate_nested_throw<over_aligned_error>;
   void (*make_sentinel)(const over_aligned_error &) =
@@ -353,16 +289,10 @@ TEST(ErrorCxx14AttrAlignTls, NaturalAndOverAlignedErrorObjectsRespectAlignment) 
   EXPECT_TRUE(make_sentinel != 0);
 }
 
-// ===========================================================================
-// 3. 公开面：无 [[deprecated]] 误加；异常语义与 GCC 6.4 基准一致
-// ===========================================================================
 TEST(ErrorCxx14AttrAlignTls,
      PublicSurfaceCompilesCleanAndPreservesExceptionSemantics) {
-  // B2/B3：公开面完整消费且 -Werror 编译通过 → 无公开 [[deprecated]] 误加；
-  // [[carries_dependency]] 无公开消费点（B3 登记）。
   EXPECT_FALSE(static_cast<bool>(::cxx14::current_exception()));
 
-  // make_exception_ptr + rethrow_exception 保留动态类型与 what()
   const cxx14_ep ep = ::cxx14::make_exception_ptr(attr_plain_error("made"));
   EXPECT_TRUE(static_cast<bool>(ep));
   EXPECT_FALSE(!ep);
@@ -378,7 +308,6 @@ TEST(ErrorCxx14AttrAlignTls,
   }
   EXPECT_TRUE(saw_made);
 
-  // catch 内 current_exception 非空，catch 外为空
   cxx14_ep captured;
   try
   {
@@ -391,7 +320,6 @@ TEST(ErrorCxx14AttrAlignTls,
   EXPECT_TRUE(static_cast<bool>(captured));
   EXPECT_FALSE(static_cast<bool>(::cxx14::current_exception()));
 
-  // nested_exception：默认构造捕获当前异常；拷贝/赋值共享同一异常对象
   try
   {
     throw ::std::runtime_error("inner");
@@ -417,7 +345,6 @@ TEST(ErrorCxx14AttrAlignTls,
     EXPECT_TRUE(saw_inner);
   }
 
-  // throw_with_nested + rethrow_if_nested：外层类型派生自用户异常与 nested_exception
   bool saw_outer = false;
   bool saw_inner_via_if = false;
   try
@@ -450,7 +377,6 @@ TEST(ErrorCxx14AttrAlignTls,
   EXPECT_TRUE(saw_outer);
   EXPECT_TRUE(saw_inner_via_if);
 
-  // 非类类型原样抛出；已派生 nested_exception 的类型原样抛出（不二次包装）
   bool saw_int = false;
   try
   {
@@ -477,16 +403,12 @@ TEST(ErrorCxx14AttrAlignTls,
   catch (const attr_nested_error &e)
   {
     ++already_nested_count;
-    // 已派生 nested_exception → 原样抛出，动态类型就是 attr_nested_error（未被再包一层）
     EXPECT_TRUE(dynamic_cast<const cxx14_ne *>(&e) != 0);
     EXPECT_STREQ("already-outer", e.what());
   }
   EXPECT_EQ(1, already_nested_count);
 }
 
-// ===========================================================================
-// 4. 异常助手（B1 异常类型 + 契约 #27）：抛出正确标准异常与错误码载荷
-// ===========================================================================
 TEST(ErrorCxx14AttrAlignTls, ThrowHelpersThrowExpectedStandardExceptionPayloads) {
   bool sys_ok = false;
   try
@@ -550,11 +472,7 @@ TEST(ErrorCxx14AttrAlignTls, ThrowHelpersThrowExpectedStandardExceptionPayloads)
   EXPECT_TRUE(logic_ok);
 }
 
-// ===========================================================================
-// 5. TLS（B6）：用户自建 thread_local error 对象与 exception_ptr 每线程独立
-// ===========================================================================
 TEST(ErrorCxx14AttrAlignTls, ThreadLocalErrorObjectsAndExceptionPtrArePerThread) {
-  // 每线程动态初始化 + 默认值独立
   EXPECT_EQ(static_cast<int>(::cxx14::errc::invalid_argument),
             tls_error_code_ref().value());
   EXPECT_TRUE(&tls_error_code_ref().category() == &::cxx14::generic_category());
@@ -575,7 +493,6 @@ TEST(ErrorCxx14AttrAlignTls, ThreadLocalErrorObjectsAndExceptionPtrArePerThread)
   cxx14_ep worker_captured;
 
   ::std::thread worker([&]() {
-    // 新线程看到各自默认/初始值，不继承主线程写入
     worker_code_value = tls_error_code_ref().value();
     worker_code_is_generic =
       &tls_error_code_ref().category() == &::cxx14::generic_category();
@@ -583,7 +500,6 @@ TEST(ErrorCxx14AttrAlignTls, ThreadLocalErrorObjectsAndExceptionPtrArePerThread)
     worker_exception_empty = !static_cast<bool>(tls_exception_ref());
     worker_current_empty = !static_cast<bool>(::cxx14::current_exception());
 
-    // 子线程写自己的 TLS 槽并捕获自己的当前异常
     tls_counter_ref() = 7;
     tls_error_code_ref() = cxx14_ec(9, ::cxx14::system_category());
     tls_exception_ref() = ::cxx14::make_exception_ptr(
@@ -599,14 +515,12 @@ TEST(ErrorCxx14AttrAlignTls, ThreadLocalErrorObjectsAndExceptionPtrArePerThread)
   });
   worker.join();
 
-  // 子线程初始值与主线程写入隔离
   EXPECT_EQ(static_cast<int>(::cxx14::errc::invalid_argument), worker_code_value);
   EXPECT_TRUE(worker_code_is_generic);
   EXPECT_EQ(0, worker_counter);
   EXPECT_TRUE(worker_exception_empty);
   EXPECT_TRUE(worker_current_empty);
 
-  // 主线程 TLS 槽未被 worker 覆盖
   EXPECT_EQ(5, tls_counter_ref());
   EXPECT_EQ(7, tls_error_code_ref().value());
   EXPECT_TRUE(&tls_error_code_ref().category() == &::cxx14::system_category());

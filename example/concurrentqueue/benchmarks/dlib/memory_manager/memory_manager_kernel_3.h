@@ -1,5 +1,3 @@
-// Copyright (C) 2004  Davis E. King (davis@dlib.net)
-// License: Boost Software License   See LICENSE.txt for the full license.
 #ifndef DLIB_MEMORY_MANAGER_KERNEl_3_
 #define DLIB_MEMORY_MANAGER_KERNEl_3_
 
@@ -20,44 +18,6 @@ namespace dlib
         >
     class memory_manager_kernel_3
     {
-        /*!            
-            INITIAL VALUE
-                allocations == 0
-                next == 0
-                first_chunk == 0
-                bst_of_arrays == 0
-
-            REQUIREMENTS ON chunk_size
-                chunk_size is the number of items of type T we will allocate at a time. so
-                it must be > 0.
-
-            CONVENTION
-                This memory manager implementation allocates memory in blocks of chunk_size*sizeof(T)
-                bytes.  All the sizeof(T) subblocks are kept in a linked list of free memory blocks
-                and are given out whenever an allocation request occurs.  Also, memory is not freed
-                until this object is destructed.  
-                
-
-
-                allocations == get_number_of_allocations()
-
-                - if (next != 0) then
-                    - next == the next pointer to return from allocate()
-                      and next == pointer to the first node in a linked list.  each node
-                      is one item in the memory pool.    
-                    - the last node in the linked list has next set to 0
-                - else
-                    - we need to call new to get the next pointer to return from allocate()
-
-                - if (arrays != 0) then
-                    - someone has called allocate_array()
-                    - (*arrays)[size] == an array of size bytes of memory  
-
-                - if (first_chunk != 0) then
-                    - first_chunk == the first node in a linked list that contains pointers 
-                      to all the chunks we have ever allocated.  The last link in the list
-                      has its next pointer set to 0.
-        !*/
 
         union node
         {
@@ -95,7 +55,6 @@ namespace dlib
             first_chunk(0),
             arrays(0)
         {
-            // You FOOL!  You can't have a zero chunk_size.
             COMPILE_TIME_ASSERT(chunk_size > 0);
         }
 
@@ -108,9 +67,7 @@ namespace dlib
                 {
                     chunk_node* temp = first_chunk;
                     first_chunk = first_chunk->next;
-                    // delete the memory chunk 
                     ::operator delete ( static_cast<void*>(temp->chunk));
-                    // delete the chunk_node
                     delete temp;
                 }
             }
@@ -135,7 +92,6 @@ namespace dlib
         {
             size_t block_size = sizeof(T)*size + sizeof(size_t)*2;
 
-            // make sure we have initialized the arrays object.
             if (arrays == 0)
             {
                 arrays = new bst_of_arrays;
@@ -143,11 +99,9 @@ namespace dlib
 
             char* temp;
 
-            // see if we have a suitable block of memory already.
             arrays->position_enumerator(block_size);
             if (arrays->current_element_valid())
             {
-                // we have a suitable block of memory already so use that one.
                 arrays->remove_current_element(block_size,temp); 
             }
             else
@@ -165,8 +119,6 @@ namespace dlib
             }
             catch (...)
             {
-                // something was thrown while we were initializing the array so
-                // stick our memory block into arrays and rethrow the exception
                 temp -= sizeof(size_t)*2;
                 arrays->add(block_size,temp);
                 throw;
@@ -203,7 +155,6 @@ namespace dlib
 
                 try
                 {
-                    // construct this new T object with placement new.
                     new (static_cast<void*>(temp))T();
                 }
                 catch (...)
@@ -216,25 +167,20 @@ namespace dlib
             }
             else
             {
-                // the linked list is empty so we need to allocate some more memory
                 node* block = static_cast<node*>(::operator new (sizeof(node)*chunk_size));
 
-                // the first part of this block can be our new object
                 temp = reinterpret_cast<T*>(block);
 
                 try
                 {
-                    // construct this new T object with placement new.
                     new (static_cast<void*>(temp))T();
                 }
                 catch (...)
                 {
-                    // construction of the new object threw so delete the block of memory
                     ::operator delete ( static_cast<void*>(block));
                     throw;
                 }
 
-                // allocate a new chunk_node
                 chunk_node* chunk;
                 try {chunk = new chunk_node; }
                 catch (...) 
@@ -244,14 +190,12 @@ namespace dlib
                     throw;
                 }
 
-                // add this block into the chunk list
                 chunk->chunk = block;
                 chunk->next = first_chunk;
                 first_chunk = chunk;
 
 
                 ++block;
-                // now add the rest of the block into the linked list of free nodes.
                 for (size_t i = 0; i < chunk_size-1; ++i)
                 {
                     block->next = next;
@@ -273,7 +217,6 @@ namespace dlib
             --allocations;  
             item->~T();
 
-            // add this memory into our linked list.
             node* temp = reinterpret_cast<node*>(item);
             temp->next = next;
             next = temp;                
@@ -291,7 +234,6 @@ namespace dlib
 
     private:
 
-        // data members
         size_t allocations;
         node* next;
 
@@ -309,15 +251,11 @@ namespace dlib
             {
                 for (i = 0; i < size; ++i)
                 {
-                    // construct this new T object with placement new.
                     new (static_cast<void*>(array+i))T();
                 }
             }
             catch (...)
             {
-                // Catch any exceptions thrown during the construction process
-                // and then destruct any T objects that actually were successfully
-                // constructed.
                 for (size_t j = 0; j < i; ++j)
                 {
                     array[i].~T();
@@ -337,7 +275,6 @@ namespace dlib
             }
         }
 
-        // don't do any initialization for the built in types
         void initialize_array(unsigned char*, size_t) {} 
         void deinitialize_array(unsigned char*, size_t) {}
         void initialize_array(signed char*, size_t) {} 
@@ -363,9 +300,8 @@ namespace dlib
 
 
 
-        // restricted functions
-        memory_manager_kernel_3(memory_manager_kernel_3&);        // copy constructor
-        memory_manager_kernel_3& operator=(memory_manager_kernel_3&);    // assignment operator
+        memory_manager_kernel_3(memory_manager_kernel_3&);
+        memory_manager_kernel_3& operator=(memory_manager_kernel_3&);
     };
 
     template <
@@ -377,9 +313,7 @@ namespace dlib
         memory_manager_kernel_3<T,chunk_size>& b 
     ) { a.swap(b); }   
 
-// ----------------------------------------------------------------------------------------
-
 }
 
-#endif // DLIB_MEMORY_MANAGER_KERNEl_3_
+#endif
 

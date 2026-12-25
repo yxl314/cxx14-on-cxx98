@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# -*- coding: utf-8 -*-
 """platform_guard.py —— 平台差异边界静态扫描门禁（规则分层 + 小型显式例外表）。
 
 detail/platform/ 是唯一允许出现平台差异的地方；业务头只消费归一化能力宏 /
@@ -43,22 +42,17 @@ import os
 import re
 import sys
 
-# 复用共享框架层 gate：Result 的统一 PASS/FAIL 输出与 summary、strip_code 的
-# 去注释/字符串（全仓单一实现口径）。
 _HERE = os.path.dirname(os.path.abspath(__file__))
 if _HERE not in sys.path:
     sys.path.insert(0, _HERE)
-from gate.console import configure_stdio  # noqa: E402
-from gate import profile                          # noqa: E402
-from gate.layout import resolve_repo              # noqa: E402
-from gate.results import Results as Result        # noqa: E402
-from gate.source import strip_comments, strip_code  # noqa: E402
+from gate.console import configure_stdio
+from gate import profile
+from gate.layout import resolve_repo
+from gate.results import Results as Result
+from gate.source import strip_comments, strip_code
 
 PROF = profile.load()
 
-# ---------------------------------------------------------------------------
-# 1. 规则 token（R1–R8）
-# ---------------------------------------------------------------------------
 RULES = ("raw_macro", "system_header", "attribute", "inline_asm",
          "dialect_if", "identity_branch", "single_owner", "dead_macro")
 
@@ -73,33 +67,25 @@ RULE_LABEL = {
     "dead_macro": "R7 死宏（定义后零引用）",
 }
 
-# 原始 OS/编译器/架构/ABI 事实宏：只允许出现在 detail/platform/detect.hpp
-# （探针）与各后端轴；业务头必须改用 detect.hpp 归一化出来的 CXX14_* 宏/ID。
 RAW_PLATFORM_MACROS = (
-    # OS
     "_WIN32", "_WIN64", "__APPLE__", "__MACH__", "__linux__", "__unix__",
     "__FreeBSD__", "__CYGWIN__", "__MINGW32__", "__MINGW64__", "__MSYS__",
     "__ANDROID__", "_POSIX_TIMERS",
-    # 编译器
     "__GNUC__", "__GNUC_MINOR__", "__GNUC_PATCHLEVEL__",
     "__clang__", "__clang_major__", "__clang_minor__",
     "_MSC_VER", "__INTEL_COMPILER",
-    # 架构
     "__i386__", "__x86_64__", "_M_IX86", "_M_X64",
     "__aarch64__", "_M_ARM64", "__arm__", "_M_ARM",
     "__LP64__", "_LP64", "__ILP32__",
-    # 数据模型/ABI
     "__BYTE_ORDER__", "__ORDER_LITTLE_ENDIAN__", "__ORDER_BIG_ENDIAN__",
     "__SIZEOF_POINTER__", "__SIZEOF_LONG__",
     "__GXX_ABI_VERSION", "__EXCEPTIONS", "_CPPUNWIND", "_CPPRTTI",
-    # 编译器特性查询（收进 platform/compiler/）
     "__has_builtin", "__has_include", "__has_feature", "__has_attribute",
     "__has_cpp_attribute", "__has_declspec_attribute",
 )
 RAW_PLATFORM_MACRO_RE = re.compile(
     r"\b(?:" + "|".join(re.escape(n) for n in RAW_PLATFORM_MACROS) + r")\b")
 
-# 平台/编译器系统头：detail/platform/ 之外禁止；后端轴允许。
 SYSTEM_HEADER_NAMES = frozenset("""
 windows.h pthread.h sched.h unistd.h semaphore.h dlfcn.h fcntl.h dirent.h
 process.h intrin.h immintrin.h x86intrin.h emmintrin.h arm_neon.h
@@ -111,16 +97,10 @@ SYSTEM_HEADER_PREFIXES = ("sys/", "linux/", "mach/", "IOKit/", "Carbon/",
 ATTRIBUTE_RE = re.compile(r"\b(?:__attribute__|__declspec)\b")
 INLINE_ASM_RE = re.compile(r"\b(?:__asm__|__asm|asm)\b")
 
-# 平台核心/select 的预处理能力分支（不得 #if CXX14_PLATFORM_*/CXX14_HAS_*，
-# 需要能力时走 platform_traits；公共业务头见 R5+ 白名单）。
 CAPABILITY_MACRO_RE = re.compile(
     r"\bCXX14_(?:PLATFORM_[A-Za-z0-9_]+|HAS_[A-Za-z0-9_]+)\b")
 CONDITIONAL_LINE_RE = re.compile(
     r"^[ \t]*#[ \t]*(?:if|ifdef|ifndef|elif)\b(.*)$")
-# R5：语言标准版本宏——纯 C++98 单标准库里任何库头都不允许据此分支。
-# 预处理指令除条件行外还必须覆盖 `#define/#undef`：直接重定义宏、或定义
-# “别名宏”（宏体含 __cplusplus 等）同样能绕开条件行扫描被 #if 消费，故一并
-# 零容忍；`#else` 无宏体，纳入匹配只为统一逻辑行口径（不会产生误报）。
 PREPROC_DIRECTIVE_RE = re.compile(
     r"^[ \t]*#[ \t]*(?P<dir>if|ifdef|ifndef|elif|else|define|undef)\b"
     r"(?P<body>.*)$")
@@ -139,30 +119,20 @@ def is_system_header(name):
     return name in SYSTEM_HEADER_NAMES or name.startswith(SYSTEM_HEADER_PREFIXES)
 
 
-# ---------------------------------------------------------------------------
-# 2. 目录分层规则
-# ---------------------------------------------------------------------------
 PLATFORM_ROOT = PROF.package + "/detail/platform/"
 DETECT_HPP = PLATFORM_ROOT + "detect.hpp"
-# 类型萃取标准版本分支探测头：R5 的唯一合法 owner（用户裁决的政策例外）。
 TT_LANGUAGE_HPP = PLATFORM_ROOT + "compiler/type_traits_language.hpp"
 BACKEND_PREFIXES = tuple(
     PLATFORM_ROOT + axis + "/" for axis in ("compiler", "os", "arch", "abi"))
 SELECT_PREFIX = PLATFORM_ROOT + "select/"
 
-# 规则 owner 表：每条规则列出声明的 owner zone（路径所有权，不是白名单）。
-# 命中只有在“该规则声明的 owner zone”内才合法；其它 zone 一律违规。
 RULE_OWNER_ZONES = {
     "raw_macro": ("detect", "backend"),
     "system_header": ("backend",),
     "attribute": ("backend",),
     "inline_asm": ("backend",),
-    # R5 语言版本：默认所有路径禁止；唯一 owner zone 是 type_traits 语言探测头
-    # （用户裁决 A1/A2/A3/A4/B5 的政策例外，精确到单文件，不做目录通配）。
     "dialect_if": ("tt_language",),
-    # R5+ 只对公共业务头生效（见 scan_header 的 zone 判断）。
     "identity_branch": (),
-    # R6/R7 是仓库级规则（跨文件），不走 per-file owner。
     "single_owner": (),
     "dead_macro": (),
 }
@@ -191,7 +161,6 @@ def is_public_business(rel):
     """
     if not rel.startswith(PROF.package + "/"):
         return False
-    # HUNT-R3 硬化：伞头与顶层基础公开头同样是公共面，不得按身份/后端分支。
     if rel == PROF.umbrella:
         return True
     for name in PROF.top_allowed_files:
@@ -204,44 +173,24 @@ def is_public_business(rel):
     return "detail" not in parts[:-1]
 
 
-# ---------------------------------------------------------------------------
-# 3. R5+ 常量：禁止身份宏 / 允许能力宏 / 显式例外表
-# ---------------------------------------------------------------------------
-# 公共业务头条件分支禁止出现的“编译器身份/后端选择”宏（精确名前缀）。
 BUSINESS_FORBIDDEN_IDENTITY_PATTERNS = tuple(re.compile(p) for p in (
     r"^CXX14_COMPILER_(?:MSVC|GNU|CLANG|OTHER|VERSION)$",
     r"^CXX14_GTHREAD_",
     r"^CXX14_ABI_",
     r"^CXX14_ATOMIC_BACKEND",
     r"^CXX14_PLATFORM_",
-    # 架构身份宏（platform/arch/）：公共业务头不得按架构分支，能力判断走
-    # traits/能力宏。R2 狩猎补登记（原列表遗漏 → 静默放行，gate 假阴性）。
     r"^CXX14_ARCH_",
 ))
 
-# 允许的能力宏（白名单；集中一处、加注释）。新增能力宏时在此登记。
 BUSINESS_ALLOWED_CAPABILITY_PATTERNS = tuple(re.compile(p) for p in (
-    # 编译器能力（platform/compiler/traits.hpp）
     r"^CXX14_COMPILER_HAS_",
-    # 版本阈值能力（platform/compiler/version.hpp；公共头禁止直写版本比较）
     r"^CXX14_COMPILER_(?:GNU|CLANG|MSVC)_(?:BEFORE|AT_LEAST)_[0-9]+$",
-    # 时钟能力（os/backend.hpp 单次派生）
     r"^CXX14_CHRONO_HAS_",
-    # 类型萃取内建能力（platform/compiler/type_traits_probe.hpp）
     r"^CXX14_TT_",
-    # 编译器“已识别”能力位（platform/compiler/version.hpp）：chrono 仅在已知
-    # 编译器上展开 push/pop 诊断窗口；是能力位而非编译器身份（身份宏见上方
-    # CXX14_COMPILER_MSVC/GNU/... 禁用列表）。R2 狩猎显式登记，消除“未分类即
-    # 放行”的静默行为。
     r"^CXX14_COMPILER_KNOWN$",
-    # 平台层归一化能力宏（CXX14_HAS_RTTI / _ITANIUM_EH / _MSVC_EH / ...）
     r"^CXX14_HAS_[A-Za-z0-9_]+$",
 ))
 
-# R5+ 显式例外表（文件, 宏, 理由）：只登记逐条可审计的残留分支，禁止目录级/前缀
-# 通配。当前仅 atomic 模块公开头：它就是 GCC 原文的后端实现体（原子操作按单值
-# ID/能力宏在同一 TU 内分派），把分派下沉到 detail/ 属于模块布局重构，不在本次
-# 「宏分支重构」范围；ID/能力宏本身仍由 detail/platform/ 唯一探测/单值化。
 _R5_ATOMIC_REASON = (
     "atomic 模块公开头即后端实现体（GCC 原文代码路径）：原子操作按 "
     "CXX14_ATOMIC_BACKEND_ID 在同一 TU 内分派；选择事实仍由 "
@@ -257,10 +206,6 @@ R5_IDENTITY_EXCEPTIONS = tuple(
 _R5_EXCEPTION_MAP = frozenset((f, m) for f, m, _r in R5_IDENTITY_EXCEPTIONS)
 
 
-# ---------------------------------------------------------------------------
-# 3b. R6/R7 常量
-# ---------------------------------------------------------------------------
-# 选择宏：单值 ID / 后端选择（只允许一个文件 #define）。
 SELECTION_MACRO_PATTERNS = tuple(re.compile(p) for p in (
     r"^CXX14_GTHREAD_(?:PTHREAD|WIN32|SINGLE)$",
     r"^CXX14_[A-Z0-9_]+_ID$",
@@ -268,19 +213,10 @@ SELECTION_MACRO_PATTERNS = tuple(re.compile(p) for p in (
     r"^CXX14_CLOCK_SOURCE_[A-Z_]+$",
     r"^CXX14_EP_(?:BACKEND|LIBCXX_ABI)_[A-Z_]+$",
 ))
-# include-window 选择宏例外（当前为空：选择宏都只有一个定义文件；新增窗口选择
-# 宏时必须在此登记 (宏名, 理由)，R6 才允许其在多个文件 define/undef 配对）。
 SINGLE_OWNER_WINDOW_EXCEPTIONS = (
-    # ("CXX14_EXAMPLE_SELECT", "理由：..."),
 )
 
-# R7 死宏的结构性契约例外（显式 (宏名, 理由)）：只登记“定义后无消费但属于平台层
-# 文档化导出契约”的宏；每次新增都必须改本表并在 README 记录原因。
 DEAD_MACRO_CONTRACT_EXCEPTIONS = (
-    # 旧名兼容族必须**整族**保留：CXX14_ATOMIC_BACKEND == CXX14_ATOMIC_BACKEND_<X>
-    # 是既有测试/历史调用方的比较写法；若只保留被引用的成员，缺失成员在 #if 里
-    # 按 0 展开会静默改变分支（0 == 0 恒真，真事故：atomic_backend 测试曾因此
-    # 误入 LOCK 分支）。族内无单独消费的成员在此显式登记。
     ("CXX14_ATOMIC_BACKEND_ATOMIC",
      "旧名兼容族完整成员（前向映射到 CXX14_ATOMIC_BACKEND_ID_ATOMIC；"
      "缺失会让 #if 比较静默按 0 展开）"),
@@ -294,9 +230,6 @@ def _matches_any(patterns, name):
     return any(p.match(name) for p in patterns)
 
 
-# ---------------------------------------------------------------------------
-# 4. 单文件扫描（R1–R5 + R5+）
-# ---------------------------------------------------------------------------
 def _logical_lines(lines):
     """把反斜杠续行合并为 (起始行号, 逻辑行文本) 序列。"""
     out, buf, start = [], [], None
@@ -458,8 +391,6 @@ def scan_header(rel, raw_text):
     logical = _logical_lines(lines)
     if "dialect_if" not in owned:
         violations.extend(_scan_dialect_directives(rel, logical))
-    # R5+：公共业务头的身份/选择分支；select/ 与平台核心仍按旧 R5 纪律
-    # （不得 #if CXX14_PLATFORM_*/CXX14_HAS_*，能力判断走 platform_traits）。
     if is_public_business(rel):
         violations.extend(_scan_business_identity(rel, logical))
     elif zone in ("select", "platform_core"):
@@ -467,9 +398,6 @@ def scan_header(rel, raw_text):
     return violations
 
 
-# ---------------------------------------------------------------------------
-# 5. 仓库级扫描（R6 单 owner / R7 死宏 / R9 建议）
-# ---------------------------------------------------------------------------
 def _iter_repo_texts(repo_root, include_root):
     """返回 {rel(posix, 相对 repo_root): 去注释代码文本}，覆盖 include/tests/src。
 
@@ -718,9 +646,6 @@ def resolve_scan_root(repo):
     return r.src, r.include
 
 
-# ---------------------------------------------------------------------------
-# 6. 自检：合成违规必须被检出（--selftest）
-# ---------------------------------------------------------------------------
 SELFTEST_BUSINESS_BAD = """\
 #ifndef _DEMO_BAD_HPP
 #define _DEMO_BAD_HPP 1
@@ -1094,9 +1019,6 @@ def selftest():
     return results.summary()
 
 
-# ---------------------------------------------------------------------------
-# 7. 报告 / CLI
-# ---------------------------------------------------------------------------
 def report(scan, include_root):
     stats = scan.by_rule()
     results = Result()
@@ -1109,7 +1031,6 @@ def report(scan, include_root):
                     st["unallowed"] == 0,
                     "；".join("%s:%d %s" % (v["file"], v["line"], v["token"])
                              for v in st["examples"]))
-    # R9 建议级：只输出清单，不参与 PASS/FAIL。
     results.add("R9 复合条件重复（建议级，不 FAIL）",
                 "建议 %d 条" % len(scan.r9_suggestions), True, "")
     platform_bad = [v for v in scan.violations

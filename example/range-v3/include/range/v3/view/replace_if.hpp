@@ -1,16 +1,3 @@
-/// \file
-// Range v3 library
-//
-//  Copyright Eric Niebler 2013-present
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-//
-
 #ifndef RANGES_V3_VIEW_REPLACE_IF_HPP
 #define RANGES_V3_VIEW_REPLACE_IF_HPP
 
@@ -36,7 +23,6 @@
 
 namespace ranges
 {
-    /// \cond
     namespace detail
     {
         template<typename Pred, typename Val>
@@ -63,21 +49,21 @@ namespace ranges
 
             template(typename I)(
                 requires (!invocable<Pred const &, iter_reference_t<I>>))
-            common_reference_t<unwrap_reference_t<Val const &>, iter_reference_t<I>> //
+            common_reference_t<unwrap_reference_t<Val const &>, iter_reference_t<I>>
             operator()(I const & i)
             {
                 auto && x = *i;
-                if(invoke(first(), (decltype(x) &&)x)) //
+                if(invoke(first(), (decltype(x) &&)x))
                     return unwrap_reference(second());
                 return (decltype(x) &&)x;
             }
             template(typename I)(
                 requires invocable<Pred const &, iter_reference_t<I>>)
-            common_reference_t<unwrap_reference_t<Val const &>, iter_reference_t<I>> //
+            common_reference_t<unwrap_reference_t<Val const &>, iter_reference_t<I>>
             operator()(I const & i) const
             {
                 auto && x = *i;
-                if(invoke(first(), (decltype(x) &&)x)) //
+                if(invoke(first(), (decltype(x) &&)x))
                     return unwrap_reference(second());
                 return (decltype(x) &&)x;
             }
@@ -85,33 +71,30 @@ namespace ranges
             template(typename I)(
                 requires (!invocable<Pred const &, iter_rvalue_reference_t<I>>))
             common_reference_t<
-                unwrap_reference_t<Val const &>, //
-                iter_rvalue_reference_t<I>> //
+                unwrap_reference_t<Val const &>,
+                iter_rvalue_reference_t<I>>
             operator()(move_tag, I const & i)
             {
                 auto && x = iter_move(i);
-                if(invoke(first(), (decltype(x) &&)x)) //
+                if(invoke(first(), (decltype(x) &&)x))
                     return unwrap_reference(second());
                 return (decltype(x) &&)x;
             }
             template(typename I)(
                 requires invocable<Pred const &, iter_rvalue_reference_t<I>>)
-            common_reference_t< //
-                unwrap_reference_t<Val const &>, //
-                iter_rvalue_reference_t<I>> //
+            common_reference_t<
+                unwrap_reference_t<Val const &>,
+                iter_rvalue_reference_t<I>>
             operator()(move_tag, I const & i) const
             {
                 auto && x = iter_move(i);
-                if(invoke(first(), (decltype(x) &&)x)) //
+                if(invoke(first(), (decltype(x) &&)x))
                     return unwrap_reference(second());
                 return (decltype(x) &&)x;
             }
         };
-    } // namespace detail
-    /// \endcond
+    }
 
-    /// \addtogroup group-views
-    /// @{
     namespace views
     {
         struct replace_if_base_fn
@@ -125,7 +108,7 @@ namespace ranges
                                           range_reference_t<Rng>> AND
                     common_reference_with<unwrap_reference_t<Val const &>,
                                           range_rvalue_reference_t<Rng>>)
-            constexpr replace_if_view<all_t<Rng>, Pred, Val> //
+            constexpr replace_if_view<all_t<Rng>, Pred, Val>
             operator()(Rng && rng, Pred pred, Val new_value) const
             {
                 return {all(static_cast<Rng &&>(rng)),
@@ -145,12 +128,9 @@ namespace ranges
             }
         };
 
-        /// \relates replace_if_fn
-        /// \ingroup group-views
         RANGES_INLINE_VARIABLE(replace_if_fn, replace_if)
-    } // namespace views
-    /// @}
-} // namespace ranges
+    }
+}
 
 #include <range/v3/detail/epilogue.hpp>
 

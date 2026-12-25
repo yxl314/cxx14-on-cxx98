@@ -1,13 +1,3 @@
-// Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
-// 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
-// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
-
-// container 序列容器半区：`vector` 修改器 / emplace / resize / swap / 比较。
-//
-// 契约来源：docs/test-contract/container-sequences.md §1.2（行 36–47，A/B 类）。
-// 只使用公开聚合头；纯 C++98 + gtest。
 #include <gtest/gtest.h>
 
 #include <cxx14/container/container.hpp>
@@ -25,11 +15,8 @@ typedef cxx14::vector<seq_support::Tracked> TrackedVector;
 typedef cxx14::vector<seq_support::Multi> MultiVector;
 typedef cxx14::vector<seq_support::Thrower> ThrowerVector;
 typedef cxx14::vector<seq_support::DefaultThrower> DefaultThrowerVector;
-} // namespace
+}
 
-// CONTRACT: container-sequences:36
-// insert(const_iterator pos, const T&)：末尾/中间插入；返回指向新元素的 iterator；
-// 单元素插入提供强异常保证。
 TEST(SeqVector, InsertSingle)
 {
   IntVector values;
@@ -44,22 +31,21 @@ TEST(SeqVector, InsertSingle)
   EXPECT_EQ(3, values[1]);
   EXPECT_EQ(4, values[2]);
 
-  inserted = values.insert(values.end(), 5); // 末尾插入
+  inserted = values.insert(values.end(), 5);
   EXPECT_EQ(5, *inserted);
   EXPECT_EQ(values.end() - 1, inserted);
   EXPECT_EQ(static_cast<std::size_t>(4), values.size());
 
-  inserted = values.insert(values.cbegin(), 0); // const_iterator 形态
+  inserted = values.insert(values.cbegin(), 0);
   EXPECT_EQ(0, *inserted);
   EXPECT_EQ(0, inserted - values.begin());
 
-  // 强异常保证：新元素拷贝构造抛出时，容器内容不变。
   seq_support::Thrower::reset(1000, 1000);
   ThrowerVector guarded;
   guarded.reserve(4);
   guarded.push_back(seq_support::Thrower(1));
   guarded.push_back(seq_support::Thrower(2));
-  seq_support::Thrower::reset(0, 0); // 任何拷贝都抛
+  seq_support::Thrower::reset(0, 0);
   seq_support::Thrower probe(9);
   EXPECT_THROW(guarded.insert(guarded.begin() + 1, probe), std::runtime_error);
   EXPECT_EQ(static_cast<std::size_t>(2), guarded.size());
@@ -68,8 +54,6 @@ TEST(SeqVector, InsertSingle)
   seq_support::Thrower::reset(1000, 1000);
 }
 
-// CONTRACT: container-sequences:37
-// insert(pos, tag<T>)：C++98 载体移动插入，与 const T& / (n,v) 重载不二义。
 TEST(SeqVector, InsertTagCarrier)
 {
   seq_support::Tracked::reset();
@@ -87,21 +71,18 @@ TEST(SeqVector, InsertTagCarrier)
   EXPECT_EQ(1, values[0].value);
   EXPECT_EQ(2, values[1].value);
   EXPECT_EQ(3, values[2].value);
-  EXPECT_TRUE(seq_support::Tracked::moves() - moves_before >= 1); // 走载体入口
+  EXPECT_TRUE(seq_support::Tracked::moves() - moves_before >= 1);
   EXPECT_EQ(seq_support::Tracked::moved_from, carrier.value);
 
-  // 末尾 tag 插入同样可用（不二义）。
   seq_support::Tracked tail(4);
   inserted = values.insert(values.cend(), cxx14::move(tail));
   EXPECT_EQ(4, inserted->value);
   EXPECT_EQ(seq_support::Tracked::moved_from, tail.value);
 
   values.clear();
-  EXPECT_EQ(2, seq_support::Tracked::alive()); // carrier/tail 是被移走的源对象
+  EXPECT_EQ(2, seq_support::Tracked::alive());
 }
 
-// CONTRACT: container-sequences:38
-// insert(pos, n, v)：返回首个插入元素；n==0 返回原 pos；扩容路径与两侧分支。
 TEST(SeqVector, InsertFillReturnValue)
 {
   IntVector values;
@@ -117,13 +98,11 @@ TEST(SeqVector, InsertFillReturnValue)
   EXPECT_EQ(9, values[2]);
   EXPECT_EQ(4, values[3]);
 
-  // n==0：返回原 pos，容器不变。
   const std::size_t before = values.size();
   inserted = values.insert(values.begin() + 2, 0, 7);
   EXPECT_EQ(values.begin() + 2, inserted);
   EXPECT_EQ(before, values.size());
 
-  // 扩容路径：中间 fill 插入触发重新分配。
   IntVector growing;
   growing.push_back(1);
   inserted = growing.insert(growing.begin() + 1, 10, 5);
@@ -134,8 +113,6 @@ TEST(SeqVector, InsertFillReturnValue)
   EXPECT_EQ(5, growing[10]);
 }
 
-// CONTRACT: container-sequences:39
-// insert(pos, first, last)：返回首个插入元素；空区间返回 pos；区间搬运正确。
 TEST(SeqVector, InsertRangeReturnValue)
 {
   IntVector values;
@@ -153,12 +130,10 @@ TEST(SeqVector, InsertRangeReturnValue)
   EXPECT_EQ(8, values[2]);
   EXPECT_EQ(2, values[3]);
 
-  // 空区间：no-op 且返回 pos。
   inserted = values.insert(values.begin() + 2, extra, extra);
   EXPECT_EQ(values.begin() + 2, inserted);
   EXPECT_EQ(static_cast<std::size_t>(4), values.size());
 
-  // 另一容器迭代器区间。
   IntVector other;
   other.push_back(5);
   other.push_back(6);
@@ -169,8 +144,6 @@ TEST(SeqVector, InsertRangeReturnValue)
   EXPECT_EQ(2, values[5]);
 }
 
-// CONTRACT: container-sequences:40
-// emplace(pos, 0~8 元)：原位构造，返回新元素 iterator；末尾/中间两路径。
 TEST(SeqVector, EmplaceArityMatrix)
 {
   MultiVector values;
@@ -196,7 +169,6 @@ TEST(SeqVector, EmplaceArityMatrix)
   EXPECT_EQ(8, it->v7);
   EXPECT_EQ(static_cast<std::size_t>(9), values.size());
 
-  // 中间位置 emplace：返回指向新元素（数组插入后 10 个元素）。
   it = values.emplace(values.begin() + 1, 41, 42);
   EXPECT_EQ(2, it->argc);
   EXPECT_EQ(41, it->v0);
@@ -205,52 +177,45 @@ TEST(SeqVector, EmplaceArityMatrix)
   EXPECT_EQ(static_cast<std::size_t>(10), values.size());
 }
 
-// CONTRACT: container-sequences:41
-// erase(pos) / erase(first, last)：单点/区间删除，返回后继 iterator。
 TEST(SeqVector, Erase)
 {
   IntVector values;
   for (int i = 1; i <= 5; ++i)
     values.push_back(i);
 
-  IntVector::iterator next = values.erase(values.begin() + 1); // 删 2
+  IntVector::iterator next = values.erase(values.begin() + 1);
   EXPECT_EQ(3, *next);
   EXPECT_EQ(static_cast<std::size_t>(4), values.size());
   EXPECT_EQ(1, values[0]);
   EXPECT_EQ(3, values[1]);
 
-  next = values.erase(values.end() - 1); // 删尾部，返回 end
+  next = values.erase(values.end() - 1);
   EXPECT_EQ(values.end(), next);
   EXPECT_EQ(static_cast<std::size_t>(3), values.size());
 
-  next = values.erase(values.cbegin()); // const_iterator 形态
+  next = values.erase(values.cbegin());
   EXPECT_EQ(3, *next);
   EXPECT_EQ(static_cast<std::size_t>(2), values.size());
 
-  // 区间删除（中间段）。
   IntVector range;
   for (int i = 1; i <= 6; ++i)
     range.push_back(i);
-  next = range.erase(range.begin() + 1, range.begin() + 4); // 删 2,3,4
+  next = range.erase(range.begin() + 1, range.begin() + 4);
   EXPECT_EQ(5, *next);
   EXPECT_EQ(static_cast<std::size_t>(3), range.size());
   EXPECT_EQ(1, range[0]);
   EXPECT_EQ(5, range[1]);
   EXPECT_EQ(6, range[2]);
 
-  // 空区间 erase：no-op。
   next = range.erase(range.begin(), range.begin());
   EXPECT_EQ(range.begin(), next);
   EXPECT_EQ(static_cast<std::size_t>(3), range.size());
 
-  // 全区间 erase 清空。
   next = range.erase(range.begin(), range.end());
   EXPECT_EQ(range.end(), next);
   EXPECT_TRUE(range.empty());
 }
 
-// CONTRACT: container-sequences:42
-// push_back(const T&) / push_back(tag<T>)：追加元素（拷贝 / 载体移动）；强异常保证。
 TEST(SeqVector, PushBackCopyAndTag)
 {
   seq_support::Tracked::reset();
@@ -269,9 +234,8 @@ TEST(SeqVector, PushBackCopyAndTag)
   EXPECT_EQ(seq_support::Tracked::moved_from, source.value);
 
   values.clear();
-  EXPECT_EQ(1, seq_support::Tracked::alive()); // source 被移走后仍存活
+  EXPECT_EQ(1, seq_support::Tracked::alive());
 
-  // push_back 强异常保证：扩容拷贝抛出时容器不变。
   seq_support::Thrower::reset(1000, 1000);
   ThrowerVector guarded;
   guarded.reserve(1);
@@ -284,8 +248,6 @@ TEST(SeqVector, PushBackCopyAndTag)
   seq_support::Thrower::reset(1000, 1000);
 }
 
-// CONTRACT: container-sequences:43
-// emplace_back(0~8 元)：尾部原位构造；0 次元素自身拷贝（含扩容路径）。
 TEST(SeqVector, EmplaceBackArityAndZeroCopies)
 {
   MultiVector values;
@@ -303,7 +265,6 @@ TEST(SeqVector, EmplaceBackArityAndZeroCopies)
     EXPECT_EQ(argc, values[static_cast<std::size_t>(argc)].argc);
   EXPECT_EQ(8, values[8].v7);
 
-  // 0 次元素自身拷贝：Tracked 只有 tag 入口，扩容走载体转移。
   seq_support::Tracked::reset();
   {
     TrackedVector tracked;
@@ -311,15 +272,13 @@ TEST(SeqVector, EmplaceBackArityAndZeroCopies)
     for (int i = 0; i < 16; ++i)
       tracked.emplace_back(i);
     EXPECT_EQ(static_cast<std::size_t>(16), tracked.size());
-    EXPECT_EQ(0, seq_support::Tracked::copies()); // 扩容不拷贝元素
-    EXPECT_TRUE(seq_support::Tracked::moves() > 0); // 扩容确实走载体转移
+    EXPECT_EQ(0, seq_support::Tracked::copies());
+    EXPECT_TRUE(seq_support::Tracked::moves() > 0);
     EXPECT_EQ(16, seq_support::Tracked::alive());
   }
   EXPECT_EQ(0, seq_support::Tracked::alive());
 }
 
-// CONTRACT: container-sequences:44
-// pop_back()：删除末尾元素并析构。
 TEST(SeqVector, PopBack)
 {
   seq_support::Tracked::reset();
@@ -338,8 +297,6 @@ TEST(SeqVector, PopBack)
   EXPECT_EQ(0, seq_support::Tracked::alive());
 }
 
-// CONTRACT: container-sequences:45
-// resize(n) / resize(n, v)：增长/缩小/等长；缩小不改容量；失败时强保证。
 TEST(SeqVector, Resize)
 {
   IntVector values;
@@ -347,42 +304,39 @@ TEST(SeqVector, Resize)
   values.push_back(2);
   const std::size_t capacity = values.capacity();
 
-  values.resize(static_cast<std::size_t>(5)); // 默认填充 0
+  values.resize(static_cast<std::size_t>(5));
   EXPECT_EQ(static_cast<std::size_t>(5), values.size());
   EXPECT_EQ(1, values[0]);
   EXPECT_EQ(2, values[1]);
   EXPECT_EQ(0, values[2]);
   EXPECT_EQ(0, values[4]);
   EXPECT_TRUE(values.capacity() >= values.size());
-  EXPECT_TRUE(values.capacity() >= capacity); // 增长不缩小既有容量
+  EXPECT_TRUE(values.capacity() >= capacity);
 
   const std::size_t grown_capacity = values.capacity();
-  values.resize(static_cast<std::size_t>(2)); // 缩小
+  values.resize(static_cast<std::size_t>(2));
   EXPECT_EQ(static_cast<std::size_t>(2), values.size());
   EXPECT_EQ(1, values[0]);
   EXPECT_EQ(2, values[1]);
-  EXPECT_EQ(grown_capacity, values.capacity()); // 缩小不改容量
+  EXPECT_EQ(grown_capacity, values.capacity());
 
-  values.resize(static_cast<std::size_t>(2)); // 等长 no-op
+  values.resize(static_cast<std::size_t>(2));
   EXPECT_EQ(static_cast<std::size_t>(2), values.size());
 
-  values.resize(static_cast<std::size_t>(4), 7); // 拷贝填充
+  values.resize(static_cast<std::size_t>(4), 7);
   EXPECT_EQ(static_cast<std::size_t>(4), values.size());
   EXPECT_EQ(7, values[2]);
   EXPECT_EQ(7, values[3]);
 
-  // 强异常保证：默认构造抛出时容器不变。
   DefaultThrowerVector fixed;
   fixed.reserve(8);
-  seq_support::DefaultThrower::reset(1); // 允许 1 次默认构造
-  fixed.push_back(seq_support::DefaultThrower()); // 消耗预算
-  seq_support::DefaultThrower::reset(0);          // 后续默认构造全部抛出
+  seq_support::DefaultThrower::reset(1);
+  fixed.push_back(seq_support::DefaultThrower());
+  seq_support::DefaultThrower::reset(0);
   EXPECT_THROW(fixed.resize(static_cast<std::size_t>(4)), std::runtime_error);
   EXPECT_EQ(static_cast<std::size_t>(1), fixed.size());
 }
 
-// CONTRACT: container-sequences:46
-// swap(vector&) / 自由 swap：交换缓冲（内容互换）。
 TEST(SeqVector, Swap)
 {
   IntVector lhs;
@@ -411,8 +365,6 @@ TEST(SeqVector, Swap)
   EXPECT_TRUE(full.empty());
 }
 
-// CONTRACT: container-sequences:47
-// 比较运算：逐元素字典序，六个运算符。
 TEST(SeqVector, Comparisons)
 {
   IntVector abc;
@@ -434,7 +386,7 @@ TEST(SeqVector, Comparisons)
   EXPECT_TRUE(abc != abd);
 
   EXPECT_TRUE(abc < abd);
-  EXPECT_TRUE(prefix < abc); // 前缀更短 -> 更小
+  EXPECT_TRUE(prefix < abc);
   EXPECT_TRUE(abc > prefix);
   EXPECT_FALSE(abd < abc);
 

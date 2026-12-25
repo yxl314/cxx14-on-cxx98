@@ -1,18 +1,3 @@
-// Range v3 library
-//
-//  Copyright Eric Niebler 2013-present
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Acknowledgements: Thanks for Paul Fultz for the suggestions that
-//                   concepts can be ordinary Boolean metafunctions.
-//
-// Project home: https://github.com/ericniebler/range-v3
-//
-
 #include <iostream>
 #include <tuple>
 #include <memory>
@@ -49,7 +34,6 @@ int main()
     CHECK(c == 42);
     CHECK(d == 0);
 
-    // Swap pairs of tuple proxies
     int e=1,f=2,g=3,h=4;
     ranges::swap(std::make_pair(std::tie(a,b), std::tie(c,d)), std::make_pair(std::tie(e,f), std::tie(g,h)));
     CHECK(a == 1);
@@ -62,7 +46,6 @@ int main()
     CHECK(h == 0);
 
 #ifndef _LIBCPP_VERSION
-    // Swap tuples of pair proxies
     ranges::swap(std::make_tuple(std::make_pair(std::ref(a),std::ref(b)), std::make_pair(std::ref(c),std::ref(d))),
                  std::make_tuple(std::make_pair(std::ref(e),std::ref(f)), std::make_pair(std::ref(g),std::ref(h))));
     CHECK(a == 24);

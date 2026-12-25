@@ -1,7 +1,3 @@
-/*
- * Copyright (c) 2016-2022 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #include <algorithm>
 #include <functional>
 #include <iterator>
@@ -25,7 +21,6 @@ namespace
             noexcept(noexcept(static_cast<T&&>(lhs) > static_cast<U&&>(rhs)))
             -> decltype(static_cast<T&&>(lhs) > static_cast<U&&>(rhs))
         {
-            // Compare values in reverse order
             return static_cast<T&&>(lhs) > static_cast<U&&>(rhs);
         }
 
@@ -86,7 +81,6 @@ namespace
         auto operator()(Iterator first, Iterator last, Projection projection={}) const
             -> call
         {
-            // Use as_projection to make an actual projection-only sorter
             cppsort::selection_sort(first, last, cppsort::utility::as_projection(projection));
             return call::iterator;
         }
@@ -101,7 +95,6 @@ namespace
         auto operator()(Iterable& iterable, Projection projection={}) const
             -> call
         {
-            // Use as_projection to make an actual projection-only sorter
             cppsort::selection_sort(iterable, cppsort::utility::as_projection(projection));
             return call::iterable;
         }
@@ -119,9 +112,6 @@ namespace
 TEST_CASE( "sorter_facade with sorters overloaded for iterables and mixed comparison/projection",
            "[sorter_facade][comparison][projection][as_projection]" )
 {
-    // Test the intersection between mixed comparison/projection functions,
-    // as_projection, as_comparison and some additional sorter_facade
-    // overloads
 
     cxx14::vector<int> collection;
     auto distribution = dist::shuffled{};

@@ -1,16 +1,3 @@
-/// \file
-// Range v3 library
-//
-//  Copyright Eric Niebler 2013-2014.
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-//
-
 #ifndef RANGES_V3_VIEW_CONCAT_HPP
 #define RANGES_V3_VIEW_CONCAT_HPP
 
@@ -42,7 +29,6 @@
 
 namespace ranges
 {
-    /// \cond
     namespace detail
     {
         template<typename State, typename Value>
@@ -61,11 +47,8 @@ namespace ranges
             meta::fold<meta::list<range_cardinality<Rngs>...>,
                        ranges::cxx14_port::integral_constant<cardinality, static_cast<cardinality>(0)>,
                        meta::quote<concat_cardinality_>>;
-    } // namespace detail
-    /// \endcond
+    }
 
-    /// \addtogroup group-views
-    /// @{
     template<typename... Rngs>
     struct concat_view
       : view_facade<concat_view<Rngs...>, detail::concat_cardinality<Rngs...>::value>
@@ -96,7 +79,7 @@ namespace ranges
               : end_(end(std::get<cranges - 1>(rng->rngs_)))
             {}
             template(bool Other)(
-                requires IsConst AND CPP_NOT(Other)) //
+                requires IsConst AND CPP_NOT(Other))
             sentinel(sentinel<Other> that)
               : end_(std::move(that.end_))
             {}
@@ -182,10 +165,6 @@ namespace ranges
                 void operator()(indexed_element<I, N> it) const
                 {
                     auto last = ranges::end(std::get<N>(pos->rng_->rngs_));
-                    // BUGBUG If distance(it, last) > n, then using bounded advance
-                    // is O(n) when it need not be since the last iterator position
-                    // is actually not interesting. Only the "rest" is needed, which
-                    // can sometimes be O(1).
                     auto rest = ranges::advance(it.get(), n, std::move(last));
                     pos->satisfy(meta::size_t<N>{});
                     if(rest != 0)
@@ -253,7 +232,6 @@ namespace ranges
             }
 
         public:
-            // BUGBUG what about rvalue_reference and common_reference?
             using reference = common_reference_t<range_reference_t<constify_if<Rngs>>...>;
             using single_pass = meta::or_c<single_pass_iterator_<iterator_t<Rngs>>...>;
             cursor() = default;
@@ -268,14 +246,13 @@ namespace ranges
               , its_{emplaced_index<cranges - 1>, end(std::get<cranges - 1>(rng->rngs_))}
             {}
             template(bool Other)(
-                requires IsConst && CPP_NOT(Other)) //
+                requires IsConst && CPP_NOT(Other))
             cursor(cursor<Other> that)
               : rng_(that.rng_)
               , its_(std::move(that.its_))
             {}
             reference read() const
             {
-                // Kind of a dumb implementation. Surely there's a better way.
                 return ranges::get<0>(unique_variant(its_.visit(
                     compose(convert_to<reference>{}, detail::dereference_fn{}))));
             }
@@ -284,9 +261,9 @@ namespace ranges
                 its_.visit_i(next_fun{this});
             }
             CPP_member
-            auto equal(cursor const & pos) const //
+            auto equal(cursor const & pos) const
                 -> CPP_ret(bool)(
-                    requires //
+                    requires
                         equality_comparable<variant<iterator_t<constify_if<Rngs>>...>>)
             {
                 return its_ == pos.its_;
@@ -297,14 +274,14 @@ namespace ranges
                        ranges::get<cranges - 1>(its_) == pos.end_;
             }
             CPP_member
-            auto prev() //
+            auto prev()
                 -> CPP_ret(void)(
                     requires and_v<bidirectional_range<Rngs>...>)
             {
                 its_.visit_i(prev_fun{this});
             }
             CPP_member
-            auto advance(difference_type n) //
+            auto advance(difference_type n)
                 -> CPP_ret(void)(
                     requires and_v<random_access_range<Rngs>...>)
             {
@@ -314,7 +291,7 @@ namespace ranges
                     its_.visit_i(advance_rev_fun{this, n});
             }
             CPP_member
-            auto distance_to(cursor const & that) const //
+            auto distance_to(cursor const & that) const
                 -> CPP_ret(difference_type)(
                     requires and_v<sized_sentinel_for<iterator_t<Rngs>,
                                                       iterator_t<Rngs>>...>)
@@ -336,17 +313,17 @@ namespace ranges
             return {this, end_tag{}};
         }
         CPP_member
-        auto begin_cursor() const //
+        auto begin_cursor() const
             -> CPP_ret(cursor<true>)(
                 requires and_v<range<Rngs const>...>)
         {
             return {this, begin_tag{}};
         }
         CPP_member
-        auto end_cursor() const //
+        auto end_cursor() const
             -> CPP_ret(
-                meta::if_<meta::and_c<(bool)common_range<Rngs const>...>, //
-                          cursor<true>, //
+                meta::if_<meta::and_c<(bool)common_range<Rngs const>...>,
+                          cursor<true>,
                           sentinel<true>>)(
             requires and_v<range<Rngs const>...>)
         {
@@ -359,14 +336,14 @@ namespace ranges
           : rngs_{std::move(rngs)...}
         {}
         CPP_member
-        constexpr auto size() const //
+        constexpr auto size() const
             -> CPP_ret(std::size_t)(
                 requires (detail::concat_cardinality<Rngs...>::value >= 0))
         {
             return static_cast<std::size_t>(detail::concat_cardinality<Rngs...>::value);
         }
         CPP_auto_member
-        constexpr auto CPP_fun(size)()(const //
+        constexpr auto CPP_fun(size)()(const
             requires(detail::concat_cardinality<Rngs...>::value < 0) &&
                 and_v<sized_range<Rngs const>...>)
         {
@@ -393,7 +370,7 @@ namespace ranges
 
 #if RANGES_CXX_DEDUCTION_GUIDES >= RANGES_CXX_DEDUCTION_GUIDES_17
     template<typename... Rng>
-    concat_view(Rng &&...) //
+    concat_view(Rng &&...)
         -> concat_view<views::all_t<Rng>...>;
 #endif
 
@@ -409,11 +386,10 @@ namespace ranges
             }
             template(typename Rng)(
                 requires viewable_range<Rng> AND input_range<Rng>)
-            all_t<Rng> operator()(Rng && rng) const //
+            all_t<Rng> operator()(Rng && rng) const
             {
                 return all(static_cast<Rng &&>(rng));
             }
-            // MSVC doesn't like variadics in operator() for some reason
 #if defined(_MSC_VER)
             template(typename Rng0, typename Rng1)(
                 requires viewable_range<Rng0> AND input_range<Rng0> AND
@@ -429,7 +405,7 @@ namespace ranges
                 requires viewable_range<Rng0> AND input_range<Rng0> AND
                     viewable_range<Rng1> AND input_range<Rng1> AND
                     viewable_range<Rng2> AND input_range<Rng2>)
-            concat_view<all_t<Rng0>, all_t<Rng1>, all_t<Rng2>> //
+            concat_view<all_t<Rng0>, all_t<Rng1>, all_t<Rng2>>
             operator()(Rng0 && rng0, Rng1 && rng1, Rng2 && rng2) const
             {
                 return concat_view<all_t<Rng0>, all_t<Rng1>, all_t<Rng2>>{
@@ -440,12 +416,9 @@ namespace ranges
 #endif
         };
 
-        /// \relates concat_fn
-        /// \ingroup group-views
         RANGES_INLINE_VARIABLE(concat_fn, concat)
-    } // namespace views
-    /// @}
-} // namespace ranges
+    }
+}
 
 #include <range/v3/detail/epilogue.hpp>
 #include <range/v3/detail/satisfy_boost_range.hpp>

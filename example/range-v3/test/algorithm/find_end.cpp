@@ -1,23 +1,3 @@
-// Range v3 library
-//
-//  Copyright Eric Niebler 2014-present
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-
-//===----------------------------------------------------------------------===//
-//
-//                     The LLVM Compiler Infrastructure
-//
-// This file is dual licensed under the MIT and the University of Illinois Open
-// Source Licenses. See LICENSE.TXT for details.
-//
-//===----------------------------------------------------------------------===//
-
 #include <utility>
 #include <range/v3/core.hpp>
 #include <range/v3/algorithm/find_end.hpp>
@@ -282,64 +262,6 @@ test_proj()
 int main()
 {
     test<ForwardIterator<const int*>, ForwardIterator<const int*> >();
-    // test<ForwardIterator<const int*>, BidirectionalIterator<const int*> >();
-    // test<ForwardIterator<const int*>, RandomAccessIterator<const int*> >();
-    // test<BidirectionalIterator<const int*>, ForwardIterator<const int*> >();
-    // test<BidirectionalIterator<const int*>, BidirectionalIterator<const int*> >();
-    // test<BidirectionalIterator<const int*>, RandomAccessIterator<const int*> >();
-    // test<RandomAccessIterator<const int*>, ForwardIterator<const int*> >();
-    // test<RandomAccessIterator<const int*>, BidirectionalIterator<const int*> >();
-    // test<RandomAccessIterator<const int*>, RandomAccessIterator<const int*> >();
-
-    // test<ForwardIterator<const int*>, ForwardIterator<const int*>, Sentinel<const int*>, Sentinel<const int *> >();
-    // test<ForwardIterator<const int*>, BidirectionalIterator<const int*>, Sentinel<const int*>, Sentinel<const int *> >();
-    // test<ForwardIterator<const int*>, RandomAccessIterator<const int*>, Sentinel<const int*>, Sentinel<const int *> >();
-    // test<BidirectionalIterator<const int*>, ForwardIterator<const int*>, Sentinel<const int*>, Sentinel<const int *> >();
-    // test<BidirectionalIterator<const int*>, BidirectionalIterator<const int*>, Sentinel<const int*>, Sentinel<const int *> >();
-    // test<BidirectionalIterator<const int*>, RandomAccessIterator<const int*>, Sentinel<const int*>, Sentinel<const int *> >();
-    // test<RandomAccessIterator<const int*>, ForwardIterator<const int*>, Sentinel<const int*>, Sentinel<const int *> >();
-    // test<RandomAccessIterator<const int*>, BidirectionalIterator<const int*>, Sentinel<const int*>, Sentinel<const int *> >();
-    // test<RandomAccessIterator<const int*>, RandomAccessIterator<const int*>, Sentinel<const int*>, Sentinel<const int *> >();
-
-    // test_pred<ForwardIterator<const int*>, ForwardIterator<const int*> >();
-    // test_pred<ForwardIterator<const int*>, BidirectionalIterator<const int*> >();
-    // test_pred<ForwardIterator<const int*>, RandomAccessIterator<const int*> >();
-    // test_pred<BidirectionalIterator<const int*>, ForwardIterator<const int*> >();
-    // test_pred<BidirectionalIterator<const int*>, BidirectionalIterator<const int*> >();
-    // test_pred<BidirectionalIterator<const int*>, RandomAccessIterator<const int*> >();
-    // test_pred<RandomAccessIterator<const int*>, ForwardIterator<const int*> >();
-    // test_pred<RandomAccessIterator<const int*>, BidirectionalIterator<const int*> >();
-    // test_pred<RandomAccessIterator<const int*>, RandomAccessIterator<const int*> >();
-
-    // test_pred<ForwardIterator<const int*>, ForwardIterator<const int*>, Sentinel<const int*>, Sentinel<const int *> >();
-    // test_pred<ForwardIterator<const int*>, BidirectionalIterator<const int*>, Sentinel<const int*>, Sentinel<const int *> >();
-    // test_pred<ForwardIterator<const int*>, RandomAccessIterator<const int*>, Sentinel<const int*>, Sentinel<const int *> >();
-    // test_pred<BidirectionalIterator<const int*>, ForwardIterator<const int*>, Sentinel<const int*>, Sentinel<const int *> >();
-    // test_pred<BidirectionalIterator<const int*>, BidirectionalIterator<const int*>, Sentinel<const int*>, Sentinel<const int *> >();
-    // test_pred<BidirectionalIterator<const int*>, RandomAccessIterator<const int*>, Sentinel<const int*>, Sentinel<const int *> >();
-    // test_pred<RandomAccessIterator<const int*>, ForwardIterator<const int*>, Sentinel<const int*>, Sentinel<const int *> >();
-    // test_pred<RandomAccessIterator<const int*>, BidirectionalIterator<const int*>, Sentinel<const int*>, Sentinel<const int *> >();
-    // test_pred<RandomAccessIterator<const int*>, RandomAccessIterator<const int*>, Sentinel<const int*>, Sentinel<const int *> >();
-
-    // test_proj<ForwardIterator<const S*>, ForwardIterator<const int*> >();
-    // test_proj<ForwardIterator<const S*>, BidirectionalIterator<const int*> >();
-    // test_proj<ForwardIterator<const S*>, RandomAccessIterator<const int*> >();
-    // test_proj<BidirectionalIterator<const S*>, ForwardIterator<const int*> >();
-    // test_proj<BidirectionalIterator<const S*>, BidirectionalIterator<const int*> >();
-    // test_proj<BidirectionalIterator<const S*>, RandomAccessIterator<const int*> >();
-    // test_proj<RandomAccessIterator<const S*>, ForwardIterator<const int*> >();
-    // test_proj<RandomAccessIterator<const S*>, BidirectionalIterator<const int*> >();
-    // test_proj<RandomAccessIterator<const S*>, RandomAccessIterator<const int*> >();
-
-    // test_proj<ForwardIterator<const S*>, ForwardIterator<const int*>, Sentinel<const S*>, Sentinel<const int *> >();
-    // test_proj<ForwardIterator<const S*>, BidirectionalIterator<const int*>, Sentinel<const S*>, Sentinel<const int *> >();
-    // test_proj<ForwardIterator<const S*>, RandomAccessIterator<const int*>, Sentinel<const S*>, Sentinel<const int *> >();
-    // test_proj<BidirectionalIterator<const S*>, ForwardIterator<const int*>, Sentinel<const S*>, Sentinel<const int *> >();
-    // test_proj<BidirectionalIterator<const S*>, BidirectionalIterator<const int*>, Sentinel<const S*>, Sentinel<const int *> >();
-    // test_proj<BidirectionalIterator<const S*>, RandomAccessIterator<const int*>, Sentinel<const S*>, Sentinel<const int *> >();
-    // test_proj<RandomAccessIterator<const S*>, ForwardIterator<const int*>, Sentinel<const S*>, Sentinel<const int *> >();
-    // test_proj<RandomAccessIterator<const S*>, BidirectionalIterator<const int*>, Sentinel<const S*>, Sentinel<const int *> >();
-    // test_proj<RandomAccessIterator<const S*>, RandomAccessIterator<const int*>, Sentinel<const S*>, Sentinel<const int *> >();
 
     {
         STATIC_CHECK(test_constexpr());

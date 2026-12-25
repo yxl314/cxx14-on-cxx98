@@ -1,16 +1,3 @@
-/// \file
-// Range v3 library
-//
-//  Copyright Eric Niebler 2013-present
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-//
-
 #ifndef RANGES_V3_ACTION_REMOVE_IF_HPP
 #define RANGES_V3_ACTION_REMOVE_IF_HPP
 
@@ -30,10 +17,7 @@
 
 namespace ranges
 {
-    // TODO Look at all the special cases handled by erase_if in Library Fundamentals 2
 
-    /// \addtogroup group-actions
-    /// @{
     namespace actions
     {
         struct remove_if_fn
@@ -59,11 +43,9 @@ namespace ranges
             }
         };
 
-        /// \relates actions::remove_if_fn
         RANGES_INLINE_VARIABLE(remove_if_fn, remove_if)
-    } // namespace actions
-    /// @}
-} // namespace ranges
+    }
+}
 
 #include <range/v3/detail/epilogue.hpp>
 

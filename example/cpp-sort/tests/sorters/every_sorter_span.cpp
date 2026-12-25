@@ -1,7 +1,3 @@
-/*
- * Copyright (c) 2016-2022 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #include <algorithm>
 #include <iterator>
 #include <vector>
@@ -49,9 +45,6 @@ TEMPLATE_TEST_CASE( "test every sorter with temporary span", "[sorters][span]",
                         cppsort::utility::dynamic_buffer<cppsort::utility::half>
                     > )
 {
-    // General test to make sure that every sorter compiles fine
-    // and is able to sort a temporary span referencing a vector
-    // of numbers
 
     cxx14::vector<long int> collection; collection.reserve(491);
     auto distribution = dist::shuffled{};

@@ -1,5 +1,3 @@
-// Copyright (C) 2003  Davis E. King (davis@dlib.net)
-// License: Boost Software License   See LICENSE.txt for the full license.
 #ifndef DLIB_SET_KERNEl_1_
 #define DLIB_SET_KERNEl_1_
 
@@ -20,20 +18,6 @@ namespace dlib
     class set_kernel_1 : public enumerable<const T>,
                          public asc_remover<T,typename bst_base::compare_type>
     {
-
-        /*!
-            REQUIREMENTS ON bst_base
-                bst_base is instantiated with <domain=T,range=char> and
-                implements binray_search_tree/binary_search_tree_kernel_abstract.h
-
-            INITIAL VALUE
-                bst has its initial value
-
-            CONVENTION
-                bst.size() == the number of elements in the set and
-                the elements in the set are stored in bst
-        !*/
-        
 
         public:
 
@@ -74,12 +58,10 @@ namespace dlib
                 set_kernel_1& item
             );
 
-            // functions from the remover interface
             inline void remove_any (
                 T& item
             );
 
-            // functions from the enumerable interface
             inline size_t size (
             ) const;
 
@@ -108,7 +90,6 @@ namespace dlib
             bst_base bst;
             char junk;
 
-            // restricted functions
             set_kernel_1(set_kernel_1&);        
             set_kernel_1& operator=(set_kernel_1&); 
 
@@ -153,12 +134,6 @@ namespace dlib
         }
     }
 
-// ----------------------------------------------------------------------------------------
-// ----------------------------------------------------------------------------------------
-    // member function definitions
-// ----------------------------------------------------------------------------------------
-// ----------------------------------------------------------------------------------------
-
     template <
         typename T,
         typename bst_base,
@@ -170,8 +145,6 @@ namespace dlib
     {
         bst.clear();
     }
-
-// ----------------------------------------------------------------------------------------
 
     template <
         typename T,
@@ -186,8 +159,6 @@ namespace dlib
         bst.add(item,junk);
     }
 
-// ----------------------------------------------------------------------------------------
-
     template <
         typename T,
         typename bst_base,
@@ -201,8 +172,6 @@ namespace dlib
         return (bst[item] != 0);
     }
 
-// ----------------------------------------------------------------------------------------
-
     template <
         typename T,
         typename bst_base,
@@ -215,8 +184,6 @@ namespace dlib
     {
         bst.remove_any(item,junk);
     }
-
-// ----------------------------------------------------------------------------------------
 
     template <
         typename T,
@@ -232,8 +199,6 @@ namespace dlib
         bst.remove(item,item_copy,junk);
     }
 
-// ----------------------------------------------------------------------------------------
-
     template <
         typename T,
         typename bst_base,
@@ -247,8 +212,6 @@ namespace dlib
         bst.destroy(item);
     }
 
-// ----------------------------------------------------------------------------------------
-
     template <
         typename T,
         typename bst_base,
@@ -260,8 +223,6 @@ namespace dlib
     {
         return bst.size();
     }
-
-// ----------------------------------------------------------------------------------------
 
     template <
         typename T,
@@ -276,12 +237,6 @@ namespace dlib
         bst.swap(item.bst);
     }
 
-// ----------------------------------------------------------------------------------------
-// ----------------------------------------------------------------------------------------
-    // enumerable function definitions
-// ----------------------------------------------------------------------------------------
-// ----------------------------------------------------------------------------------------
-
     template <
         typename T,
         typename bst_base,
@@ -293,8 +248,6 @@ namespace dlib
     {
         return bst.at_start();
     }
-
-// ----------------------------------------------------------------------------------------
 
     template <
         typename T,
@@ -308,8 +261,6 @@ namespace dlib
         bst.reset();
     }
 
-// ----------------------------------------------------------------------------------------
-
     template <
         typename T,
         typename bst_base,
@@ -322,8 +273,6 @@ namespace dlib
         return bst.current_element_valid();
     }
 
-// ----------------------------------------------------------------------------------------
-
     template <
         typename T,
         typename bst_base,
@@ -335,8 +284,6 @@ namespace dlib
     {
         return bst.element().key();
     }
-
-// ----------------------------------------------------------------------------------------
 
     template <
         typename T,
@@ -350,8 +297,6 @@ namespace dlib
         return bst.element().key();
     }
 
-// ----------------------------------------------------------------------------------------
-
     template <
         typename T,
         typename bst_base,
@@ -364,9 +309,7 @@ namespace dlib
         return bst.move_next();
     }
 
-// ----------------------------------------------------------------------------------------
-
 }
 
-#endif // DLIB_SET_KERNEl_1_
+#endif
 

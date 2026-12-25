@@ -1,14 +1,3 @@
-// Range v3 library
-//
-//  Copyright Casey Carter 2017
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-//
 #include <range/v3/detail/config.hpp>
 #include <iostream>
 #include <vector>
@@ -278,7 +267,7 @@ int main()
         auto rng = f(20) | views::filter(even);
         ::check_equal(rng, {0,2,4,6,8,10,12,14,16,18});
     }
-#endif // RANGES_WORKAROUND_MSVC_835948
+#endif
 
     {
         auto square = [](int i) { return i * i; };

@@ -1,16 +1,3 @@
-// Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
-// 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
-// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
-
-// tuple 单元测试：构造 / 赋值 / 转换 / pair 互操作 / 异常安全。
-// 从 docs/test-contract/tuple.md 的 A/B 契约行出发（#1~#9、#26）。
-//
-// 只使用公开聚合头：<cxx14/tuple/tuple.hpp>（含 pair 互操作）、
-// <cxx14/move/move.hpp>（tag 移动载体）、<cxx14/type_traits/type_traits.hpp>。
-// 纯 C++98；gtest_main 提供入口。
-
 #include <gtest/gtest.h>
 
 #include <cxx14/move/move.hpp>
@@ -40,18 +27,17 @@ typedef cxx14::tuple<long, long, long, long, long, long> l6;
 typedef cxx14::tuple<long, long, long, long, long, long, long> l7;
 typedef cxx14::tuple<long, long, long, long, long, long, long, long> l8;
 
-} // namespace
+}
 
-// CONTRACT: tuple:1 —— 0 元特化：默认/拷贝构造、拷贝赋值、成员/自由 swap、比较
 TEST(TupleConstruct, ZeroArityValueSemantics)
 {
   cxx14::tuple<> a;
   cxx14::tuple<> b;
-  a = b;                        // 拷贝赋值
-  cxx14::tuple<> c(a);          // 拷贝构造
-  a.swap(c);                    // 成员 swap
-  cxx14::swap(a, b);            // 自由 swap
-  a.swap(a);                    // 自交换安全
+  a = b;
+  cxx14::tuple<> c(a);
+  a.swap(c);
+  cxx14::swap(a, b);
+  a.swap(a);
 
   EXPECT_EQ(1u, sizeof(cxx14::tuple<>));
   EXPECT_TRUE(a == b);
@@ -62,13 +48,10 @@ TEST(TupleConstruct, ZeroArityValueSemantics)
   EXPECT_TRUE(a >= b);
 }
 
-// CONTRACT: tuple:2 —— 默认构造 0~8 元：元素值初始化（内建为 0）
-// CONTRACT: tuple:3 —— explicit 逐元素构造 1~8 元：逐元素拷贝构造
 TEST(TupleConstruct, DefaultAndElementwiseArities)
 {
-  // 默认构造：内建元素值初始化为 0
   cxx14::tuple<> d0;
-  (void)d0; // 0 元默认构造本身即被测行为（值语义见 ZeroArityValueSemantics）
+  (void)d0;
   t1 d1;
   t2 d2;
   t3 d3;
@@ -88,7 +71,6 @@ TEST(TupleConstruct, DefaultAndElementwiseArities)
   EXPECT_EQ(0, cxx14::get<7>(d8));
   EXPECT_EQ(0, cxx14::get<0>(d8));
 
-  // 逐元素构造：1~8 元
   t1 e1(1);
   t2 e2(1, 2);
   t3 e3(1, 2, 3);
@@ -109,15 +91,12 @@ TEST(TupleConstruct, DefaultAndElementwiseArities)
   EXPECT_EQ(1, cxx14::get<0>(e8));
 }
 
-// CONTRACT: tuple:4 —— 转发构造（B 类：按值定长形参；可隐式转换的 1 元形态）
 TEST(TupleConstruct, ForwardingConstructorBoundary)
 {
-  // 1 元隐式转换构造（C++14 条件 explicit 的 C++98 近似，B 类边界）
   cxx14::tuple<int> implicit_value = 5;
   EXPECT_EQ(5, cxx14::get<0>(implicit_value));
   EXPECT_TRUE((cxx14::is_convertible<int, cxx14::tuple<int> >::value));
 
-  // 短整型实参：模板转发入口（精确匹配优先于 const int& 元素逐元素构造）
   cxx14::tuple<int> forwarded(short(9));
   EXPECT_EQ(9, cxx14::get<0>(forwarded));
 
@@ -133,7 +112,6 @@ TEST(TupleConstruct, ForwardingConstructorBoundary)
   EXPECT_TRUE(cxx14::get<7>(forwarded8));
 }
 
-// CONTRACT: tuple:5 —— 拷贝构造 / 拷贝赋值：逐元素拷贝；自赋值安全
 TEST(TupleConstruct, CopyConstructionAndAssignment)
 {
   t8 src(1, 2, 3, 4, 5, 6, 7, 8);
@@ -146,24 +124,21 @@ TEST(TupleConstruct, CopyConstructionAndAssignment)
   EXPECT_TRUE(assigned == src);
 
   t8 &self = assigned;
-  assigned = self;                      // 自赋值安全
+  assigned = self;
   EXPECT_TRUE(assigned == src);
   EXPECT_EQ(7, cxx14::get<6>(assigned));
 
-  // 引用元素拷贝后仍绑定同一对象
   int x = 1;
   cxx14::tuple<int &> ref_tuple(x);
   cxx14::tuple<int &> ref_copy(ref_tuple);
   cxx14::get<0>(ref_copy) = 9;
   EXPECT_EQ(9, x);
 
-  // 0 元拷贝
   cxx14::tuple<> empty_source;
   cxx14::tuple<> empty_copy(empty_source);
   EXPECT_TRUE(empty_copy == empty_source);
 }
 
-// CONTRACT: tuple:6 —— 转换拷贝构造 / 转换拷贝赋值（同元数 1~8 元）
 TEST(TupleConstruct, ConvertingCopyAndAssignment)
 {
   t1 s1(1);
@@ -238,29 +213,26 @@ TEST(TupleConstruct, ConvertingCopyAndAssignment)
   EXPECT_EQ(8, cxx14::get<7>(ci8));
   EXPECT_EQ(8, cxx14::get<7>(a8));
 
-  // 转换构造的拷贝初始化（恒非 explicit 近似）：make_tuple 结果可赋给不同元素类型
   cxx14::tuple<long> from_make = cxx14::make_tuple(42);
   EXPECT_EQ(42, cxx14::get<0>(from_make));
 }
 
-// CONTRACT: tuple:7 —— 移动构造 / 移动赋值（tag 载体）：源元素被搬空
 TEST(TupleConstruct, TagMoveConstructors)
 {
   tuple_test_support::move_only source(5);
   cxx14::tuple<tuple_test_support::move_only> moved_from(cxx14::move(source));
   EXPECT_EQ(5, cxx14::get<0>(moved_from).value);
-  EXPECT_EQ(-1, source.value);                     // 源被搬空
+  EXPECT_EQ(-1, source.value);
 
   cxx14::tuple<tuple_test_support::move_only> target(cxx14::move(moved_from));
   EXPECT_EQ(5, cxx14::get<0>(target).value);
-  EXPECT_EQ(-1, cxx14::get<0>(moved_from).value);  // 源被搬空
+  EXPECT_EQ(-1, cxx14::get<0>(moved_from).value);
 
   cxx14::tuple<tuple_test_support::move_only> assigned;
   assigned = cxx14::move(target);
   EXPECT_EQ(5, cxx14::get<0>(assigned).value);
   EXPECT_EQ(-1, cxx14::get<0>(target).value);
 
-  // 8 元 tag 移动构造/赋值：递归移动整条元素链
   t8 src8(1, 2, 3, 4, 5, 6, 7, 8);
   t8 moved8(cxx14::move(src8));
   EXPECT_EQ(8, cxx14::get<7>(moved8));
@@ -270,7 +242,6 @@ TEST(TupleConstruct, TagMoveConstructors)
   EXPECT_EQ(1, cxx14::get<0>(assigned8));
 }
 
-// CONTRACT: tuple:8 —— 转换移动构造 / 转换移动赋值（同元数，元素可转换）
 TEST(TupleConstruct, ConvertingMoveConstructors)
 {
   t1 s1(1);
@@ -330,7 +301,6 @@ TEST(TupleConstruct, ConvertingMoveConstructors)
   EXPECT_EQ(8, cxx14::get<7>(ma8));
 }
 
-// CONTRACT: tuple:9 —— tuple<T1,T2> 的 pair 互操作（构造 / 赋值 / tag 载体 / 拷贝初始化）
 TEST(TupleConstruct, PairInteroperability)
 {
   cxx14::pair<int, double> p(1, 2.5);
@@ -357,7 +327,6 @@ TEST(TupleConstruct, PairInteroperability)
   EXPECT_EQ(1, cxx14::get<0>(tag_assigned));
   EXPECT_EQ(2.5, cxx14::get<1>(tag_assigned));
 
-  // tie(...) = make_pair(...)（pair -> tuple 赋值，写穿实参）
   long first = 0;
   double second = 0.0;
   cxx14::tie(first, second) = cxx14::make_pair(7, 8.5);
@@ -365,7 +334,6 @@ TEST(TupleConstruct, PairInteroperability)
   EXPECT_EQ(8.5, second);
 }
 
-// CONTRACT: tuple:26 —— 构造异常安全：第 k 个元素抛出 -> 已构造元素全部析构
 TEST(TupleConstruct, ExceptionSafetyDestroysConstructedElements)
 {
   tuple_test_support::throwing_value::reset();
@@ -374,7 +342,6 @@ TEST(TupleConstruct, ExceptionSafetyDestroysConstructedElements)
     tuple_test_support::throwing_value tail(2);
     const int baseline = tuple_test_support::throwing_value::live();
 
-    // 尾基类（_Inherited）先构造并抛出：无元素被构造，无泄漏
     tuple_test_support::throwing_value::copies() = 0;
     tuple_test_support::throwing_value::throw_at() = 1;
     EXPECT_THROW((
@@ -383,7 +350,6 @@ TEST(TupleConstruct, ExceptionSafetyDestroysConstructedElements)
       tuple_test_support::test_error);
     EXPECT_EQ(baseline, tuple_test_support::throwing_value::live());
 
-    // 头基类（_Base）后构造并抛出：已构造的尾元素必须析构
     tuple_test_support::throwing_value::copies() = 0;
     tuple_test_support::throwing_value::throw_at() = 2;
     EXPECT_THROW((

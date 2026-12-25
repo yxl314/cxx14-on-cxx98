@@ -1,13 +1,6 @@
 #ifndef BOOST_ATOMIC_DETAIL_INTERLOCKED_HPP
 #define BOOST_ATOMIC_DETAIL_INTERLOCKED_HPP
 
-//  Copyright (c) 2009 Helge Bahmann
-//  Copyright (c) 2012 - 2014 Andrey Semashev
-//
-//  Distributed under the Boost Software License, Version 1.0.
-//  See accompanying file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-
 #include <boost/atomic/detail/config.hpp>
 
 #ifdef BOOST_HAS_PRAGMA_ONCE
@@ -26,7 +19,7 @@ extern "C" long __cdecl _InterlockedExchange( long volatile *, long );
 #define BOOST_ATOMIC_INTERLOCKED_EXCHANGE_ADD(dest, addend) _InterlockedExchangeAdd((long*)(dest), (long)(addend))
 #define BOOST_ATOMIC_INTERLOCKED_EXCHANGE(dest, newval) _InterlockedExchange((long*)(dest), (long)(newval))
 
-#else // _WIN32_WCE >= 0x600
+#else
 
 extern "C" long __cdecl InterlockedCompareExchange( long*, long, long );
 extern "C" long __cdecl InterlockedExchangeAdd( long*, long );
@@ -36,7 +29,7 @@ extern "C" long __cdecl InterlockedExchange( long*, long );
 #define BOOST_ATOMIC_INTERLOCKED_EXCHANGE_ADD(dest, addend) InterlockedExchangeAdd((long*)(dest), (long)(addend))
 #define BOOST_ATOMIC_INTERLOCKED_EXCHANGE(dest, newval) InterlockedExchange((long*)(dest), (long)(newval))
 
-#endif // _WIN32_WCE >= 0x600
+#endif
 
 #define BOOST_ATOMIC_INTERLOCKED_COMPARE_EXCHANGE_POINTER(dest, exchange, compare) ((void*)BOOST_ATOMIC_INTERLOCKED_COMPARE_EXCHANGE((long*)(dest), (long)(exchange), (long)(compare)))
 #define BOOST_ATOMIC_INTERLOCKED_EXCHANGE_POINTER(dest, exchange) ((void*)BOOST_ATOMIC_INTERLOCKED_EXCHANGE((long*)(dest), (long)(exchange)))
@@ -62,7 +55,7 @@ extern "C" long __cdecl _InterlockedExchange( long volatile *, long );
 #define BOOST_ATOMIC_INTERLOCKED_COMPARE_EXCHANGE_POINTER(dest, exchange, compare) ((void*)BOOST_ATOMIC_INTERLOCKED_COMPARE_EXCHANGE((long*)(dest), (long)(exchange), (long)(compare)))
 #define BOOST_ATOMIC_INTERLOCKED_EXCHANGE_POINTER(dest, exchange) ((void*)BOOST_ATOMIC_INTERLOCKED_EXCHANGE((long*)(dest), (long)(exchange)))
 
-#else // _MSC_VER < 1400
+#else
 
 #include <intrin.h>
 
@@ -98,10 +91,6 @@ extern "C" long __cdecl _InterlockedExchange( long volatile *, long );
 
 #if _MSC_VER >= 1600
 
-// MSVC 2010 and later provide intrinsics for 8 and 16 bit integers.
-// Note that for each bit count these macros must be either all defined or all not defined.
-// Otherwise atomic<> operations will be implemented inconsistently.
-
 #if defined(BOOST_MSVC)
 #pragma intrinsic(_InterlockedCompareExchange8)
 #pragma intrinsic(_InterlockedExchangeAdd8)
@@ -134,7 +123,7 @@ extern "C" long __cdecl _InterlockedExchange( long volatile *, long );
 #define BOOST_ATOMIC_INTERLOCKED_OR16(dest, arg) _InterlockedOr16((short*)(dest), (short)(arg))
 #define BOOST_ATOMIC_INTERLOCKED_XOR16(dest, arg) _InterlockedXor16((short*)(dest), (short)(arg))
 
-#endif // _MSC_VER >= 1600
+#endif
 
 #if defined(_M_AMD64) || defined(_M_IA64)
 
@@ -387,11 +376,11 @@ extern "C" long __cdecl _InterlockedExchange( long volatile *, long );
 #define BOOST_ATOMIC_INTERLOCKED_XOR64_ACQUIRE(dest, arg) _InterlockedXor64_acq((__int64*)(dest), (__int64)(arg))
 #define BOOST_ATOMIC_INTERLOCKED_XOR64_RELEASE(dest, arg) _InterlockedXor64_rel((__int64*)(dest), (__int64)(arg))
 
-#endif // _MSC_VER >= 1700 && defined(_M_ARM)
+#endif
 
-#endif // _MSC_VER < 1400
+#endif
 
-#else // defined(_MSC_VER) && _MSC_VER >= 1310
+#else
 
 #if defined(BOOST_USE_WINDOWS_H)
 
@@ -411,15 +400,15 @@ extern "C" long __cdecl _InterlockedExchange( long volatile *, long );
 #define BOOST_ATOMIC_INTERLOCKED_EXCHANGE_POINTER(dest, newval) InterlockedExchangePointer((void**)(dest), (void*)(newval))
 #define BOOST_ATOMIC_INTERLOCKED_EXCHANGE_ADD_POINTER(dest, byte_offset) ((void*)BOOST_ATOMIC_INTERLOCKED_EXCHANGE_ADD64(dest, byte_offset))
 
-#else // defined(_WIN64)
+#else
 
 #define BOOST_ATOMIC_INTERLOCKED_COMPARE_EXCHANGE_POINTER(dest, exchange, compare) ((void*)BOOST_ATOMIC_INTERLOCKED_COMPARE_EXCHANGE(dest, exchange, compare))
 #define BOOST_ATOMIC_INTERLOCKED_EXCHANGE_POINTER(dest, newval) ((void*)BOOST_ATOMIC_INTERLOCKED_EXCHANGE(dest, newval))
 #define BOOST_ATOMIC_INTERLOCKED_EXCHANGE_ADD_POINTER(dest, byte_offset) ((void*)BOOST_ATOMIC_INTERLOCKED_EXCHANGE_ADD(dest, byte_offset))
 
-#endif // defined(_WIN64)
+#endif
 
-#else // defined(BOOST_USE_WINDOWS_H)
+#else
 
 #if defined(__MINGW64__)
 #define BOOST_ATOMIC_INTERLOCKED_IMPORT
@@ -458,24 +447,24 @@ BOOST_ATOMIC_INTERLOCKED_IMPORT void* __stdcall InterlockedExchangePointer(void*
 #define BOOST_ATOMIC_INTERLOCKED_EXCHANGE_POINTER(dest, newval) boost::atomics::detail::InterlockedExchangePointer((void**)(dest), (void*)(newval))
 #define BOOST_ATOMIC_INTERLOCKED_EXCHANGE_ADD_POINTER(dest, byte_offset) ((void*)BOOST_ATOMIC_INTERLOCKED_EXCHANGE_ADD64(dest, byte_offset))
 
-#else // defined(_WIN64)
+#else
 
 #define BOOST_ATOMIC_INTERLOCKED_COMPARE_EXCHANGE_POINTER(dest, exchange, compare) ((void*)BOOST_ATOMIC_INTERLOCKED_COMPARE_EXCHANGE(dest, exchange, compare))
 #define BOOST_ATOMIC_INTERLOCKED_EXCHANGE_POINTER(dest, newval) ((void*)BOOST_ATOMIC_INTERLOCKED_EXCHANGE(dest, newval))
 #define BOOST_ATOMIC_INTERLOCKED_EXCHANGE_ADD_POINTER(dest, byte_offset) ((void*)BOOST_ATOMIC_INTERLOCKED_EXCHANGE_ADD(dest, byte_offset))
 
-#endif // defined(_WIN64)
+#endif
 
-} // extern "C"
+}
 
-} // namespace detail
-} // namespace atomics
-} // namespace boost
+}
+}
+}
 
 #undef BOOST_ATOMIC_INTERLOCKED_IMPORT
 
-#endif // defined(BOOST_USE_WINDOWS_H)
+#endif
 
-#endif // defined(_MSC_VER)
+#endif
 
 #endif

@@ -1,15 +1,7 @@
-//  tagged pointer, for aba prevention
-//
-//  Copyright (C) 2008, 2009 Tim Blechmann, based on code by Cory Nelson
-//
-//  Distributed under the Boost Software License, Version 1.0. (See
-//  accompanying file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-
 #ifndef BOOST_LOCKFREE_TAGGED_PTR_PTRCOMPRESSION_HPP_INCLUDED
 #define BOOST_LOCKFREE_TAGGED_PTR_PTRCOMPRESSION_HPP_INCLUDED
 
-#include <cstddef>              /* for std::size_t */
+#include <cstddef>
 #include <limits>
 
 #include <boost/cstdint.hpp>
@@ -37,7 +29,7 @@ private:
     };
 
     static const int tag_index = 3;
-    static const compressed_ptr_t ptr_mask = 0xffffffffffffUL; //(1L<<48L)-1;
+    static const compressed_ptr_t ptr_mask = 0xffffffffffffUL;
 
     static T* extract_ptr(volatile compressed_ptr_t const & i)
     {
@@ -60,11 +52,9 @@ private:
     }
 
 public:
-    /** uninitialized constructor */
-    tagged_ptr(void) BOOST_NOEXCEPT//: ptr(0), tag(0)
+    tagged_ptr(void) BOOST_NOEXCEPT
     {}
 
-    /** copy constructor */
 #ifdef BOOST_NO_CXX11_DEFAULTED_FUNCTIONS
     tagged_ptr(tagged_ptr const & p):
         ptr(p.ptr)
@@ -77,8 +67,6 @@ public:
         ptr(pack_ptr(p, t))
     {}
 
-    /** unsafe set operation */
-    /* @{ */
 #ifdef BOOST_NO_CXX11_DEFAULTED_FUNCTIONS
     tagged_ptr & operator= (tagged_ptr const & p)
     {
@@ -93,10 +81,7 @@ public:
     {
         ptr = pack_ptr(p, t);
     }
-    /* @} */
 
-    /** comparing semantics */
-    /* @{ */
     bool operator== (volatile tagged_ptr const & p) const
     {
         return (ptr == p.ptr);
@@ -106,10 +91,7 @@ public:
     {
         return !operator==(p);
     }
-    /* @} */
 
-    /** pointer access */
-    /* @{ */
     T * get_ptr() const
     {
         return extract_ptr(ptr);
@@ -120,10 +102,7 @@ public:
         tag_t tag = get_tag();
         ptr = pack_ptr(p, tag);
     }
-    /* @} */
 
-    /** tag access */
-    /* @{ */
     tag_t get_tag() const
     {
         return extract_tag(ptr);
@@ -140,10 +119,7 @@ public:
         T * p = get_ptr();
         ptr = pack_ptr(p, t);
     }
-    /* @} */
 
-    /** smart pointer support  */
-    /* @{ */
     T & operator*() const
     {
         return *get_ptr();
@@ -158,7 +134,6 @@ public:
     {
         return get_ptr() != 0;
     }
-    /* @} */
 
 protected:
     compressed_ptr_t ptr;
@@ -167,8 +142,8 @@ protected:
 #error unsupported platform
 #endif
 
-} /* namespace detail */
-} /* namespace lockfree */
-} /* namespace boost */
+}
+}
+}
 
-#endif /* BOOST_LOCKFREE_TAGGED_PTR_PTRCOMPRESSION_HPP_INCLUDED */
+#endif

@@ -1,27 +1,6 @@
-/*
- * Copyright (c) 2015-2026 Morwenn
- * SPDX-License-Identifier: MIT
- */
-
-// Details for templated Spreadsort-based float_sort.
-
-//          Copyright Steven J. Ross 2001 - 2014.
-// Distributed under the Boost Software License, Version 1.0.
-//    (See accompanying file LICENSE_1_0.txt or copy at
-//          http://www.boost.org/LICENSE_1_0.txt)
-
-// See http://www.boost.org/libs/sort for library home page.
-
-/*
-Some improvements suggested by:
-Phil Endecott and Frank Gennari
-*/
 #ifndef CPPSORT_DETAIL_SPREADSORT_DETAIL_FLOAT_SORT_H_
 #define CPPSORT_DETAIL_SPREADSORT_DETAIL_FLOAT_SORT_H_
 
-////////////////////////////////////////////////////////////
-// Headers
-////////////////////////////////////////////////////////////
 #include <cstddef>
 #include <cstdint>
 #include <functional>
@@ -48,7 +27,6 @@ namespace spreadsort
 {
 namespace detail
 {
-    //Specialized swap loops for floating-point casting
     template<typename RandomAccessIter, typename Div_type, typename Projection>
     auto inner_float_swap_loop(RandomAccessIter * bins,
                                const RandomAccessIter & nextbinstart, unsigned ii,
@@ -71,8 +49,6 @@ namespace detail
           ++(*target_bin);
           RandomAccessIter * b_bin = bins + ((memcpy_cast<Div_type>(proj(*b)) >> log_divisor)
                                           - div_min);
-          //Three-way swap; if the item to be swapped doesn't belong in the
-          //current bin, swap it to where it belongs
           if (b_bin != local_bin) {
             RandomAccessIter c = *b_bin;
             ++(*b_bin);
@@ -103,8 +79,6 @@ namespace detail
         (bins, nextbinstart, ii, log_divisor, div_min, projection);
     }
 
-    // Return true if the list is sorted.  Otherwise, find the minimum and
-    // maximum.  Values are cast to Cast_type before comparison.
     template<typename RandomAccessIter, typename Cast_type, typename Projection>
     auto is_sorted_or_find_extremes(RandomAccessIter current, RandomAccessIter last,
                                     Cast_type & max, Cast_type & min,
@@ -128,7 +102,6 @@ namespace detail
       return sorted;
     }
 
-    //Special-case sorting of positive floats with casting
     template<typename RandomAccessIter, typename Div_type,
              typename Size_type, typename Projection>
     auto positive_float_sort_rec(RandomAccessIter first, RandomAccessIter last,
@@ -152,7 +125,6 @@ namespace detail
       RandomAccessIter * bins = size_bins(bin_sizes, bin_cache, cache_offset,
                                           cache_end, bin_count);
 
-      //Calculating the size of each bin
       for (RandomAccessIter current = first; current != last;) {
         bin_sizes[unsigned((memcpy_cast<Div_type>(
             proj(*current)) >> log_divisor) - div_min)]++;
@@ -163,18 +135,15 @@ namespace detail
         bins[u + 1] = bins[u] + bin_sizes[u];
 
 
-      //Swap into place
       RandomAccessIter nextbinstart = first;
       for (unsigned u = 0; u < bin_count - 1; ++u)
         float_swap_loop<RandomAccessIter, Div_type>
           (bins, nextbinstart, u, bin_sizes, log_divisor, div_min, projection);
       bins[bin_count - 1] = last;
 
-      //Return if we've completed bucketsorting
       if (!log_divisor)
         return;
 
-      //Recursing
       std::size_t max_count = get_min_count<float_log_mean_bin_size,
                                             float_log_min_split_count,
                                             float_log_finishing_count>(log_divisor);
@@ -192,8 +161,6 @@ namespace detail
       }
     }
 
-    //Sorting negative floats
-    //Bins are iterated in reverse because max_neg_float = min_neg_int
     template<typename RandomAccessIter, typename Div_type,
              typename Size_type, typename Projection>
     auto negative_float_sort_rec(RandomAccessIter first, RandomAccessIter last,
@@ -218,7 +185,6 @@ namespace detail
       RandomAccessIter * bins = size_bins(bin_sizes, bin_cache, cache_offset,
                                           cache_end, bin_count);
 
-      //Calculating the size of each bin
       for (RandomAccessIter current = first; current != last;) {
         bin_sizes[unsigned((memcpy_cast<Div_type>(
             proj(*current)) >> log_divisor) - div_min)]++;
@@ -228,20 +194,15 @@ namespace detail
       for (int ii = bin_count - 2; ii >= 0; --ii)
         bins[ii] = bins[ii + 1] + bin_sizes[ii + 1];
 
-      //Swap into place
       RandomAccessIter nextbinstart = first;
-      //The last bin will always have the correct elements in it
       for (int ii = bin_count - 1; ii > 0; --ii)
         float_swap_loop<RandomAccessIter, Div_type>
           (bins, nextbinstart, ii, bin_sizes, log_divisor, div_min, projection);
-      //Update the end position because we don't process the last bin
       bin_cache[cache_offset] = last;
 
-      //Return if we've completed bucketsorting
       if (!log_divisor)
         return;
 
-      //Recursing
       std::size_t max_count = get_min_count<float_log_mean_bin_size,
                                             float_log_min_split_count,
                                             float_log_finishing_count>(log_divisor);
@@ -259,7 +220,6 @@ namespace detail
       }
     }
 
-    //Casting special-case for floating-point sorting
     template<typename RandomAccessIter, typename Div_type,
              typename Size_type, typename Projection>
     auto float_sort_rec(RandomAccessIter first, RandomAccessIter last,
@@ -283,29 +243,20 @@ namespace detail
       RandomAccessIter * bins = size_bins(bin_sizes, bin_cache, cache_offset,
                                           cache_end, bin_count);
 
-      //Calculating the size of each bin
       for (RandomAccessIter current = first; current != last;) {
         bin_sizes[unsigned((memcpy_cast<Div_type>(
             proj(*current)) >> log_divisor) - div_min)]++;
         ++current;
       }
-      //The index of the first positive bin
-      //Must be divided small enough to fit into an integer
       unsigned first_positive = (div_min < 0) ? unsigned(-div_min) : 0;
-      //Resetting if all bins are negative
       if (cache_offset + first_positive > cache_end)
         first_positive = cache_end - cache_offset;
-      //Reversing the order of the negative bins
-      //Note that because of the negative/positive ordering direction flip
-      //We can not depend upon bin order and positions matching up
-      //so bin_sizes must be reused to contain the end of the bin
       if (first_positive > 0) {
         bins[first_positive - 1] = first;
         for (int ii = first_positive - 2; ii >= 0; --ii) {
           bins[ii] = first + bin_sizes[ii + 1];
           bin_sizes[ii] += bin_sizes[ii + 1];
         }
-        //Handling positives following negatives
         if (first_positive < bin_count) {
           bins[first_positive] = first + bin_sizes[0];
           bin_sizes[first_positive] += bin_sizes[0];
@@ -318,7 +269,6 @@ namespace detail
         bin_sizes[u + 1] += bin_sizes[u];
       }
 
-      //Swap into place
       RandomAccessIter nextbinstart = first;
       for (unsigned u = 0; u < bin_count; ++u) {
         nextbinstart = first + bin_sizes[u];
@@ -329,7 +279,6 @@ namespace detail
       if (!log_divisor)
         return;
 
-      //Handling negative values first
       std::size_t max_count = get_min_count<float_log_mean_bin_size,
                                             float_log_min_split_count,
                                             float_log_finishing_count>(log_divisor);
@@ -342,7 +291,6 @@ namespace detail
           continue;
         if (count < max_count)
           pdqsort(lastPos, bin_cache[ii], cxx14::less<>{}, projection);
-        //sort negative values using reversed-bin spreadsort
         else
           negative_float_sort_rec<RandomAccessIter, Div_type, Size_type>
             (lastPos, bin_cache[ii], bin_cache, cache_end, bin_sizes, projection);
@@ -355,14 +303,12 @@ namespace detail
           continue;
         if (count < max_count)
           pdqsort(lastPos, bin_cache[u], cxx14::less<>{}, projection);
-        //sort positive values using normal spreadsort
         else
           positive_float_sort_rec<RandomAccessIter, Div_type, Size_type>
             (lastPos, bin_cache[u], bin_cache, cache_end, bin_sizes, projection);
       }
     }
 
-    //Checking whether the value type is a float, and trying a 32-bit integer
     template<typename RandomAccessIter, typename Projection>
     auto float_sort(RandomAccessIter first, RandomAccessIter last, Projection projection)
         -> cppsort::detail::enable_if_t<
@@ -377,7 +323,6 @@ namespace detail
         (first, last, bin_cache, 0, bin_sizes, projection);
     }
 
-    //Checking whether the value type is a double, and using a 64-bit integer
     template<typename RandomAccessIter, typename Projection>
     auto float_sort(RandomAccessIter first, RandomAccessIter last, Projection projection)
         -> cppsort::detail::enable_if_t<
@@ -393,4 +338,4 @@ namespace detail
     }
 }}}}
 
-#endif // CPPSORT_DETAIL_SPREADSORT_DETAIL_FLOAT_SORT_H_
+#endif

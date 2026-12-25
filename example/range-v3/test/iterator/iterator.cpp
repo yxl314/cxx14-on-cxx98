@@ -1,15 +1,3 @@
-// Range v3 library
-//
-//  Copyright Eric Niebler 2014, 2016
-//  Copyright Casey Carter 2016
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-
 #include <list>
 #include <ostream>
 #include <sstream>
@@ -84,8 +72,6 @@ using RI = std::reverse_iterator<I>;
 
 void issue_420_regression()
 {
-    // Verify that sized_sentinel_for<std::reverse_iterator<S>, std::reverse_iterator<I>>
-    // properly requires sized_sentinel_for<I, S>
     CPP_assert(sized_sentinel_for<RI<int*>, RI<int*>>);
     CPP_assert(!sized_sentinel_for<RI<int*>, RI<float*>>);
     using BI = BidirectionalIterator<int*>;
@@ -108,14 +94,12 @@ struct with_value_type { using value_type = T; };
 template<typename T>
 struct with_element_type { using element_type = T; };
 
-// arrays of known bound
 CPP_assert(same_as<int, ranges::indirectly_readable_traits<int[4]>::value_type>);
 CPP_assert(same_as<int, ranges::indirectly_readable_traits<const int[4]>::value_type>);
 CPP_assert(same_as<int*, ranges::indirectly_readable_traits<int*[4]>::value_type>);
 CPP_assert(same_as<with_value_type<int>, ranges::indirectly_readable_traits<with_value_type<int>[4]>::value_type>);
 
 #if !defined(__GNUC__) || defined(__clang__)
-// arrays of unknown bound
 CPP_assert(same_as<int, ranges::indirectly_readable_traits<int[]>::value_type>);
 CPP_assert(same_as<int, ranges::indirectly_readable_traits<const int[]>::value_type>);
 #endif
@@ -125,7 +109,6 @@ using readable_traits_value_type_t = typename ranges::indirectly_readable_traits
 template<typename T>
 using readable_traits_value_type = meta::defer<readable_traits_value_type_t, T>;
 
-// object pointer types
 CPP_assert(same_as<int, ranges::indirectly_readable_traits<int*>::value_type>);
 CPP_assert(same_as<int, ranges::indirectly_readable_traits<int*const>::value_type>);
 CPP_assert(same_as<int, ranges::indirectly_readable_traits<int const*>::value_type>);
@@ -137,7 +120,6 @@ CPP_assert(same_as<incomplete, ranges::indirectly_readable_traits<incomplete*>::
 static_assert(!meta::is_trait<readable_traits_value_type<void*>>::value, "");
 static_assert(!meta::is_trait<readable_traits_value_type<void const*>>::value, "");
 
-// class types with member value_type
 CPP_assert(same_as<int, ranges::indirectly_readable_traits<with_value_type<int>>::value_type>);
 CPP_assert(same_as<int, ranges::indirectly_readable_traits<with_value_type<int> const>::value_type>);
 CPP_assert(same_as<int, ranges::indirectly_readable_traits<value_type_tester_thingy>::value_type>);
@@ -148,7 +130,6 @@ static_assert(!meta::is_trait<readable_traits_value_type<with_value_type<void>>>
 static_assert(!meta::is_trait<readable_traits_value_type<with_value_type<int(int)>>>::value, "");
 static_assert(!meta::is_trait<readable_traits_value_type<with_value_type<int&>>>::value, "");
 
-// class types with member element_type
 CPP_assert(same_as<int, ranges::indirectly_readable_traits<with_element_type<int>>::value_type>);
 CPP_assert(same_as<int, ranges::indirectly_readable_traits<with_element_type<int> const>::value_type>);
 CPP_assert(same_as<int, ranges::indirectly_readable_traits<with_element_type<int const>>::value_type>);
@@ -161,10 +142,8 @@ static_assert(!meta::is_trait<readable_traits_value_type<with_element_type<void>
 static_assert(!meta::is_trait<readable_traits_value_type<with_element_type<int(int)>>>::value, "");
 static_assert(!meta::is_trait<readable_traits_value_type<with_element_type<int&>>>::value, "");
 
-// cv-void
 static_assert(!meta::is_trait<readable_traits_value_type<void>>::value, "");
 static_assert(!meta::is_trait<readable_traits_value_type<void const>>::value, "");
-// reference types
 static_assert(!meta::is_trait<readable_traits_value_type<int&>>::value, "");
 static_assert(!meta::is_trait<readable_traits_value_type<int&&>>::value, "");
 static_assert(!meta::is_trait<readable_traits_value_type<int*&>>::value, "");
@@ -179,30 +158,26 @@ CPP_assert(!indirectly_movable<int const *, int const *>);
 
 namespace Boost
 {
-    struct S {}; // just to have a type from Boost namespace
+    struct S {};
     template<typename I, typename D>
     void advance(I&, D)
     {}
 }
 
-// Regression test for https://github.com/ericniebler/range-v3/issues/845
 void test_845()
 {
     std::list<std::pair<Boost::S, int>> v = { {Boost::S{}, 0} };
     auto itr = v.begin();
-    ranges::advance(itr, 1); // Should not create ambiguity
+    ranges::advance(itr, 1);
 }
 
-// Test for https://github.com/ericniebler/range-v3/issues/1110
 void test_1110()
 {
-    // this should not trigger assertation error
     std::vector<int> v = {1,2,3};
     auto e = ranges::end(v);
     ranges::advance(e, 0, ranges::begin(v));
 }
 
-// Test the deep integration with the STL
 #if defined(RANGES_DEEP_STL_INTEGRATION) && RANGES_DEEP_STL_INTEGRATION
 
 struct X
@@ -260,8 +235,6 @@ namespace ranges
     };
 }
 
-// Looks like an STL2 forward iterator, but the conformance beyond
-// input is "accidental".
 struct WouldBeFwd
 {
     using value_type = struct S{ };
@@ -269,7 +242,6 @@ struct WouldBeFwd
     S & operator*() const;
     WouldBeFwd& operator++();
     WouldBeFwd operator++(int);
-    //S* operator->() const;
     bool operator==(WouldBeFwd) const;
     bool operator!=(WouldBeFwd) const;
 };
@@ -283,25 +255,19 @@ namespace std
         using difference_type = ::WouldBeFwd::difference_type;
         using reference = iter_reference_t<::WouldBeFwd>;
         using pointer = add_pointer_t<reference>;
-        // Explicit opt-out of stl2's forward_iterator concept:
-        using iterator_category = std::input_iterator_tag; // STL1-style iterator category
+        using iterator_category = std::input_iterator_tag;
     };
 }
 
-// Looks like an STL2 bidirectional iterator, but the conformance beyond
-// forward is "accidental".
 struct WouldBeBidi
 {
     using value_type = struct S{ };
     using difference_type = std::ptrdiff_t;
-    // using iterator_category = std::input_iterator_tag;
-    // using iterator_concept = std::forward_iterator_tag;
-    S operator*() const; // by value!
+    S operator*() const;
     WouldBeBidi& operator++();
     WouldBeBidi operator++(int);
     WouldBeBidi& operator--();
     WouldBeBidi operator--(int);
-    //S* operator->() const;
     bool operator==(WouldBeBidi) const;
     bool operator!=(WouldBeBidi) const;
 };
@@ -315,9 +281,8 @@ namespace std
         using difference_type = ::WouldBeBidi::difference_type;
         using reference = value_type;
         using pointer = value_type*;
-        using iterator_category = std::input_iterator_tag; // STL1-style iterator category
-        // Explicit opt-out of stl2's bidirectional_iterator concept:
-        using iterator_concept = std::forward_iterator_tag; // STL2-style iterator category
+        using iterator_category = std::input_iterator_tag;
+        using iterator_concept = std::forward_iterator_tag;
     };
 }
 
@@ -330,7 +295,6 @@ struct OutIter
     OutIter& operator++(int);
 };
 
-// proxy iterator
 struct bool_iterator
 {
     using value_type = bool;
@@ -376,10 +340,7 @@ void deep_integration_test()
     static_assert(is_same<iterator_traits<Y>::value_type, int>::value, "");
     static_assert(is_same<iter_value_t<Y>, int>::value, "");
 
-    // libc++ has a broken std::iterator_traits primary template
-    // https://bugs.llvm.org/show_bug.cgi?id=39619
 #ifndef _LIBCPP_VERSION
-    // iterator_traits uses specializations of ranges::indirectly_readable_traits:
     static_assert(!detail::is_std_iterator_traits_specialized_v<Z>, "");
     static_assert(is_same<iterator_traits<Z>::value_type, int>::value, "");
     static_assert(is_same<iter_value_t<Z>, int>::value, "");
@@ -409,21 +370,7 @@ void deep_integration_test()
     static_assert(ranges::forward_iterator<bool_iterator>, "");
     static_assert(is_same<iterator_traits<bool_iterator>::iterator_category,
                           std::input_iterator_tag>::value, "");
-    // static_assert(_Cpp98InputIterator<int volatile*>);
-    // static_assert(_Cpp98InputIterator<bool_iterator>);
 
-    // // Test subsumption:
-    // test(WouldBeFwd{});
-    // test(WouldBeBidi{});
-    // test(meta::detail::nullptr_v<int>);
-
-    // // Test subsumption:
-    // test2(OutIter{});
-    // test2(meta::detail::nullptr_v<int>);
-
-    // // Test subsumption:
-    // test3(WouldBeFwd{}, WouldBeFwd{});
-    // test3(meta::detail::nullptr_v<int>, meta::detail::nullptr_v<int>);
 }
 
 #endif

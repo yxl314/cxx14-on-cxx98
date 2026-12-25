@@ -1,16 +1,3 @@
-// Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
-// 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
-// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
-
-// type_traits C++14 标准模式测试 · 类/枚举/函数类型 B 族精确 std 对拍矩阵
-//
-// 口径：C++14 标准模式下本库 trait 必须与 std 逐值/逐类型一致（无条件断言，
-// 无能力分档/平台宏/运行时分支）。契约 B01-B36 中依赖精确类类型路径的断言
-// 自 tests/unit/type_traits/ 迁入此文件；unit 只保留 C++98 可严格判定的基础
-// 类型与语言契约断言。
-
 #include <gtest/gtest.h>
 
 #include <cxx14/type_traits/type_traits.hpp>
@@ -24,7 +11,6 @@
 namespace
 {
 
-// ── 异常规范夹具（B03/B06/B09/B12/B15/B18/B21/B24）────────────────────────
 struct NothrowDefault { NothrowDefault() noexcept {} };
 struct ThrowDefault { ThrowDefault() noexcept(false) {} };
 struct NothrowCopy { NothrowCopy() noexcept {} NothrowCopy(const NothrowCopy&) noexcept {} NothrowCopy& operator=(const NothrowCopy&) noexcept { return *this; } };
@@ -37,7 +23,6 @@ struct NothrowDtor { ~NothrowDtor() noexcept {} };
 struct ThrowDtor { ~ThrowDtor() noexcept(false) {} };
 struct NothrowDtorArrayElem { ~NothrowDtorArrayElem() noexcept {} };
 
-// ── 私有/保护/默认化特殊成员（1.1.3 回归面）──────────────────────────────
 struct PrivDefault { private: PrivDefault(); public: int pad; };
 struct PrivCtorArg { private: PrivCtorArg(int); public: int pad; };
 struct PrivTwoArg { private: PrivTwoArg(int, int); public: int pad; };
@@ -51,7 +36,6 @@ struct AbstractProtCtor { protected: AbstractProtCtor() {} public: virtual void 
 struct NonTrivialDtor { NonTrivialDtor() {} ~NonTrivialDtor() { pad = 0; } int pad; };
 struct MutableBox { MutableBox() : pad(0) {} mutable int pad; };
 
-// ── 转换 / safe-bool 夹具（B30/B01/B13）───────────────────────────────────
 struct ConvToBox { operator MutableBox&() const; };
 struct HasOp { MutableBox& operator*() const; };
 struct SafeBool { typedef void (SafeBool::*safe_bool)(); operator safe_bool() const { return 0; } bool operator!() const { return true; } };
@@ -67,7 +51,6 @@ struct ExplicitCopy { ExplicitCopy() {} explicit ExplicitCopy(const ExplicitCopy
 struct Copyable { Copyable() {} Copyable(const Copyable&) {} Copyable& operator=(const Copyable&) { return *this; } };
 struct Base98 { }; struct Derived98 : Base98 { };
 
-// ── abominable（cv 限定函数类型）夹具（BUG-TT-ABOMINABLE 回归）─────────────
 typedef void PlainVoidFn();
 typedef void ConstVoidFn() const;
 typedef void VolatileVoidFn() volatile;
@@ -77,9 +60,8 @@ typedef int ConstIntFn(int) const;
 typedef int Arg16Fn(int, int, int, int, int, int, int, int, int, int, int, int, int, int, int, int);
 typedef int ConstArg16Fn(int, int, int, int, int, int, int, int, int, int, int, int, int, int, int, int) const;
 
-} // namespace
+}
 
-// 逐值一致：类/枚举/函数/数组/引用/指针形态的 B 族判定（B01-B36）。
 STRICT_VALUE_EQ(is_default_constructible, ttfix::Empty);
 STRICT_VALUE_EQ(is_default_constructible, ttfix::NonEmpty);
 STRICT_VALUE_EQ(is_default_constructible, ttfix::WithDefaultCtor);
@@ -779,10 +761,6 @@ STRICT_VALUE_EQ(is_trivially_constructible, AbstractProtCtor);
 STRICT_VALUE_EQ(is_trivially_constructible, NonTrivialDtor);
 STRICT_VALUE_EQ(is_trivially_constructible, PrivDtor[2]);
 STRICT_VALUE_EQ(is_trivially_constructible, NonTrivialDtor[2]);
-// C 组（引用目标判定）：is_trivially_constructible<T&, A1> 的引用绑定形态。
-// 两条编译器上 std 与本库均逐值一致；<const MutableBox&, MutableBox> 为
-// const 引用绑定 mutable 成员（不可转换 → 0）。ConvToBox/HasOp 为两类
-// 「可转换/可解引用但引用绑定不成立」的否定形态。
 STRICT_VALUE_EQ(is_trivially_constructible, MutableBox&, MutableBox&);
 STRICT_VALUE_EQ(is_trivially_constructible, const MutableBox&, MutableBox&);
 STRICT_VALUE_EQ(is_trivially_constructible, const Base98&, Derived98&);
@@ -1758,7 +1736,6 @@ STRICT_VALUE_EQ(is_abstract, ttfix::ImplicitIntCtor);
 STRICT_VALUE_EQ(is_abstract, ttfix::ExplicitIntCtor);
 STRICT_VALUE_EQ(is_abstract, int[2][3]);
 
-// 二元判定矩阵：构造/赋值/转换（含访问控制、显式、safe-bool、abominable、数组退化）。
 STRICT_VALUE_EQ(is_constructible, ttfix::Derived*, ttfix::Base*);
 STRICT_VALUE_EQ(is_constructible, ttfix::Base*, ttfix::Derived*);
 STRICT_VALUE_EQ(is_constructible, ttfix::Derived&, ttfix::Base&);
@@ -2428,7 +2405,6 @@ STRICT_VALUE_EQ(is_convertible, ExplicitCtor&, ExplicitCtor);
 STRICT_VALUE_EQ(is_convertible, ImplicitCtor&, int);
 STRICT_VALUE_EQ(is_convertible, int, ExplicitCopy);
 
-// 变换类：add_rvalue_reference / underlying_type / common_type（B34/B35/B36）。
 STRICT_TYPE_EQ(add_rvalue_reference, int);
 STRICT_TYPE_EQ(add_rvalue_reference, int*);
 STRICT_TYPE_EQ(add_rvalue_reference, int&);
@@ -2449,7 +2425,6 @@ STRICT_TYPE_EQ(common_type, int, long);
 STRICT_TYPE_EQ(common_type, void, void);
 STRICT_TYPE_EQ(common_type, int, const int);
 
-// 对齐（B31-B33）：类类型 AlignmentOf / aligned_union 与 std 语义一致。
 STRICT_VALUE_EQ(alignment_of, ttfix::Empty);
 STRICT_VALUE_EQ(alignment_of, ttfix::NonEmpty);
 STRICT_VALUE_EQ(alignment_of, ttfix::Poly);
@@ -2463,7 +2438,6 @@ static_assert(sizeof(cxx14::aligned_union<0, ttfix::Abstract>::type) >= sizeof(t
 static_assert(sizeof(cxx14::aligned_union<0, ttfix::Abstract>::type) % cxx14::aligned_union<0, ttfix::Abstract>::alignment_value == 0, "aligned_union 尺寸对齐");
 static_assert((cxx14::aligned_union<0, ttfix::Abstract>::alignment_value == std::alignment_of<ttfix::Abstract>::value), "aligned_union 对齐一致");
 
-// 1.1.3 回归：trivial/nothrow ⇒ 可行（与 std 逐值一致即覆盖）；数组递归形态。
 STRICT_VALUE_EQ(is_destructible, PrivDtor[2]);
 STRICT_VALUE_EQ(is_trivially_destructible, PrivDtor[2]);
 STRICT_VALUE_EQ(is_nothrow_destructible, PrivDtor[2]);
@@ -2483,37 +2457,25 @@ STRICT_VALUE_EQ(is_destructible, ttfix::UserDtor[2]);
 STRICT_VALUE_EQ(is_trivially_destructible, ttfix::UserDtor[2]);
 STRICT_VALUE_EQ(is_nothrow_destructible, ttfix::UserDtor[2]);
 
-// 自 tests/unit/typeindex/special_member_access_test.cpp 迁入：std::type_info 的
-// 不可拷贝/不可默认构造（C++98 近似档无法严格判定的类类型精确断言）。
 STRICT_VALUE_EQ(is_copy_constructible, std::type_info);
 STRICT_VALUE_EQ(is_default_constructible, std::type_info);
 
 TEST(TypeTraitsCxx14ClassMatrix, ClassAndAbominableTraitsMatchStd)
 {
-  // 精确矩阵在文件作用域 static_assert 完成；TEST 入口再做两处运行期复核，
-  // 确认真值随类型变化（非同义反复），并给 gtest 目标一个非空用例。
   EXPECT_TRUE((cxx14::is_same<int, int>::value));
   EXPECT_FALSE((cxx14::is_same<int, long>::value));
 }
 
-// 宿主 std 实现分裂项（不做 std 对拍，统一锁本库的保守判定；详见
-// docs/验证/1.1.5/type_traits.md 的 A/B 组登记）。
 TEST(TypeTraitsCxx14ClassMatrix, HostSplitAbominableAndArrayCasesAreConservative)
 {
-  // A 组：cv 限定（abominable）函数类型 → 函数指针转换仅在成员函数/模板实参
-  // 语境有意义；libstdc++13 的 std::is_convertible 返回 1，libc++/clang 内建
-  // 返回 0。本库取保守 0（与 clang 一致），不声称标准强制值。
   EXPECT_FALSE((cxx14::is_convertible<ConstVoidFn, void (*)()>::value));
   EXPECT_FALSE((cxx14::is_convertible<VolatileVoidFn, void (*)()>::value));
   EXPECT_FALSE((cxx14::is_convertible<ConstVolatileVoidFn, void (*)()>::value));
   EXPECT_FALSE((cxx14::is_convertible<ConstIntFn, int (*)(int)>::value));
 
-  // B 组：数组默认构造 / 构造性是否检查元素析构可访问性——libstdc++13 返回 1，
-  // libc++/clang 返回 0；本库统一取 0（保守），不声称标准强制值。
   EXPECT_FALSE((cxx14::is_default_constructible<PrivDtor[2]>::value));
   EXPECT_FALSE((cxx14::is_constructible<PrivDtor[2]>::value));
 
-  // 标量 PrivDtor：两编译器 std 均为 0，本库一致（对拍行见文件上部）。
   EXPECT_FALSE((cxx14::is_default_constructible<PrivDtor>::value));
   EXPECT_FALSE((cxx14::is_constructible<PrivDtor>::value));
 }

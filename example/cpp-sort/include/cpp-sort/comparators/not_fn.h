@@ -1,13 +1,6 @@
-/*
- * Copyright (c) 2021-2023 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #ifndef CPPSORT_COMPARATORS_NOT_FN_H_
 #define CPPSORT_COMPARATORS_NOT_FN_H_
 
-////////////////////////////////////////////////////////////
-// Headers
-////////////////////////////////////////////////////////////
 #include <type_traits>
 #include <utility>
 #include <cpp-sort/utility/as_function.h>
@@ -22,9 +15,6 @@ namespace cppsort
     template<typename F1, typename F2>
     class projection_compare;
 
-    ////////////////////////////////////////////////////////////
-    // not_fn_t
-
     template<typename F>
     struct not_fn_t:
         detail::raw_check_is_transparent<F>
@@ -35,9 +25,6 @@ namespace cppsort
 
         public:
 
-            ////////////////////////////////////////////////////////////
-            // Construction
-
             not_fn_t() = default;
 
             explicit constexpr not_fn_t(const F& func):
@@ -47,9 +34,6 @@ namespace cppsort
             explicit constexpr not_fn_t(F&& func):
                 func(static_cast<typename std::remove_reference<decltype((func))>::type&&>(func))
             {}
-
-            ////////////////////////////////////////////////////////////
-            // Call
 
             template<typename... Args>
             constexpr auto operator()(Args&&... args) &
@@ -83,9 +67,6 @@ namespace cppsort
                 return not utility::as_function(static_cast<typename std::remove_reference<decltype((func))>::type&&>(func))(static_cast<Args&&>(args)...);
             }
 
-            ////////////////////////////////////////////////////////////
-            // Accessor
-
             CPPSORT_ATTRIBUTE_NODISCARD
             constexpr auto base() const
                 -> F
@@ -93,9 +74,6 @@ namespace cppsort
                 return func;
             }
     };
-
-    ////////////////////////////////////////////////////////////
-    // Helper for not_fn_t construction
 
     namespace detail
     {
@@ -171,9 +149,6 @@ namespace cppsort
         };
     }
 
-    ////////////////////////////////////////////////////////////
-    // C++17 std::not_fn equivalent
-
     template<typename F>
     constexpr auto not_fn(F&& func)
         -> typename detail::not_fn_impl<std::decay_t<F>>::type
@@ -182,4 +157,4 @@ namespace cppsort
     }
 }
 
-#endif // CPPSORT_COMPARATORS_NOT_FN_H_
+#endif

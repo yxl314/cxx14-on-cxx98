@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """端到端 CLI 测试：`tools/api_inventory_gate.py`。
 
 依赖探测通过子进程假 `clang` 包验证 SKIP；完整 PASS/FAIL 流程使用
@@ -92,7 +91,6 @@ def test_api_inventory_gate_cli_pass_and_internal_error(tmp_path, monkeypatch,
 
     monkeypatch.setattr(gate, "_run_inventory", run_inventory)
 
-    # 先按 gate 的口径（--umbrella）生成报告。
     reported = api_diff.main([
         "--repo", str(repo), "--config", str(config_path),
         "--out-dir", "build/api-inventory", "--umbrella",
@@ -107,7 +105,6 @@ def test_api_inventory_gate_cli_pass_and_internal_error(tmp_path, monkeypatch,
     captured = capsys.readouterr()
     assert "API INVENTORY GATE PASS" in captured.out
 
-    # 空 target 清单属于工具内部数据错误：FAIL(2)，不是 SKIP。
     state["target"] = {"module": "m", "surface": "target", "count": 0,
                        "symbols": []}
     assert gate.main([
@@ -119,7 +116,6 @@ def test_api_inventory_gate_cli_pass_and_internal_error(tmp_path, monkeypatch,
     assert "SKIP:" not in captured.out
     assert "SKIP:" not in captured.err
 
-    # 恢复数据后删掉报告：报告陈旧/缺失按 FAIL(1) 处理。
     state.update(surfaces)
     (repo / api_diff.REPORT_REL).unlink()
     assert gate.main([

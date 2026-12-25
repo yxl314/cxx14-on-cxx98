@@ -1,16 +1,3 @@
-/// \file
-// Range v3 library
-//
-//  Copyright Eric Niebler 2013-present
-//  Copyright Gonzalo Brito Gadeschi 2014
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-//
 #ifndef RANGES_V3_NUMERIC_PARTIAL_SUM_HPP
 #define RANGES_V3_NUMERIC_PARTIAL_SUM_HPP
 
@@ -34,13 +21,9 @@
 
 namespace ranges
 {
-    /// \addtogroup group-numerics
-    /// @{
 
-    /// \cond
     namespace detail
     {
-        // Only needed for type-checking purposes:
         struct as_lvalue_fn
         {
             template<typename T>
@@ -51,13 +34,8 @@ namespace ranges
         };
         template<typename I>
         using as_value_type_t = composed<as_lvalue_fn, coerce<iter_value_t<I>>>;
-    } // namespace detail
-      /// \endcond
+    }
 
-    // axiom: BOp is associative over values of I.
-    // clang-format off
-    /// \concept indirect_semigroup_
-    /// \brief The \c indirect_semigroup_ concept
     template(typename I, typename BOp)(
     concept (indirect_semigroup_)(I, BOp),
         copyable<iter_value_t<I>> AND
@@ -65,15 +43,11 @@ namespace ranges
             composed<coerce<iter_value_t<I>>, BOp>,
             iter_value_t<I>*, I>
     );
-    /// \concept indirect_semigroup
-    /// \brief The \c indirect_semigroup concept
     template<typename I, typename BOp>
     CPP_concept indirect_semigroup =
         indirectly_readable<I> &&
         CPP_concept_ref(ranges::indirect_semigroup_, I, BOp);
 
-    /// \concept partial_sum_constraints_
-    /// \brief The \c partial_sum_constraints_ concept
     template(typename I, typename O, typename BOp, typename P)(
     concept (partial_sum_constraints_)(I, O, BOp, P),
         indirect_semigroup<
@@ -84,13 +58,10 @@ namespace ranges
             iter_value_t<
                 projected<projected<I, detail::as_value_type_t<I>>, P>> const &>
     );
-    /// \concept partial_sum_constraints
-    /// \brief The \c partial_sum_constraints concept
     template<typename I, typename O, typename BOp = plus, typename P = identity>
     CPP_concept partial_sum_constraints =
         input_iterator<I> &&
         CPP_concept_ref(ranges::partial_sum_constraints_, I, O, BOp, P);
-    // clang-format on
 
     template<typename I, typename O>
     using partial_sum_result = detail::in_out_result<I, O>;
@@ -130,7 +101,7 @@ namespace ranges
         template(typename I, typename S, typename O, typename BOp = plus,
                  typename P = identity)(
             requires sentinel_for<S, I> AND partial_sum_constraints<I, O, BOp, P>)
-        partial_sum_result<I, O> //
+        partial_sum_result<I, O>
         operator()(I first, S last, O result, BOp bop = BOp{}, P proj = P{}) const
         {
             return (*this)(std::move(first),
@@ -144,7 +115,7 @@ namespace ranges
         template(typename Rng, typename ORef, typename BOp = plus, typename P = identity,
                  typename I = iterator_t<Rng>, typename O = uncvref_t<ORef>)(
             requires range<Rng> AND partial_sum_constraints<I, O, BOp, P>)
-        partial_sum_result<borrowed_iterator_t<Rng>, O> //
+        partial_sum_result<borrowed_iterator_t<Rng>, O>
         operator()(Rng && rng, ORef && result, BOp bop = BOp{}, P proj = P{}) const
         {
             return (*this)(begin(rng),
@@ -157,7 +128,7 @@ namespace ranges
         template(typename Rng, typename ORng, typename BOp = plus, typename P = identity,
                  typename I = iterator_t<Rng>, typename O = iterator_t<ORng>)(
             requires range<Rng> AND range<ORng> AND partial_sum_constraints<I, O, BOp, P>)
-        partial_sum_result<borrowed_iterator_t<Rng>, borrowed_iterator_t<ORng>> //
+        partial_sum_result<borrowed_iterator_t<Rng>, borrowed_iterator_t<ORng>>
         operator()(Rng && rng, ORng && result, BOp bop = BOp{}, P proj = P{}) const
         {
             return (*this)(begin(rng),
@@ -170,8 +141,7 @@ namespace ranges
     };
 
     RANGES_INLINE_VARIABLE(partial_sum_fn, partial_sum)
-    /// @}
-} // namespace ranges
+}
 
 #include <range/v3/detail/epilogue.hpp>
 

@@ -1,16 +1,3 @@
-// Range v3 library
-//
-//  Copyright Eric Niebler 2013-present
-//  Copyright Gonzalo Brito Gadeschi 2015
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-//
-
 #include <range/v3/detail/config.hpp>
 
 #if RANGES_CXX_RETURN_TYPE_DEDUCTION >= RANGES_CXX_RETURN_TYPE_DEDUCTION_14 && \
@@ -31,8 +18,6 @@ RANGES_DIAGNOSTIC_IGNORE_SIGN_CONVERSION
 
 namespace
 {
-  /// Creates an geometric infinite sequence starting at 1 where the
-  /// successor is multiplied by \p V
   auto geometric_sequence(std::size_t V) {
     std::size_t N = 1;
     return ranges::views::generate([N, V]() mutable {
@@ -42,14 +27,11 @@ namespace
     });
   }
 
-  /// Creates an geometric infinite sequence starting at 1 where the
-  /// successor is multiplied by \p V
   auto geometric_sequence_n(std::size_t V, std::size_t limit) {
     return geometric_sequence(V) |
       ranges::views::take_while([limit](std::size_t n) { return n <= limit; });
   }
 
-  /// Random uniform integer sequence
   struct random_uniform_integer_sequence {
     std::default_random_engine gen;
     std::uniform_int_distribution<> dist;
@@ -100,7 +82,6 @@ namespace
     }
   }
 
-  /// Returns the duration of a computation
   using clock_t = std::chrono::high_resolution_clock;
   using duration_t = clock_t::duration;
 
@@ -229,7 +210,7 @@ namespace
                 << setw(20) << to_millis(ss.mean_t) << '\n';
     }
   }
-} // unnamed namespace
+}
 
 int main()
 {

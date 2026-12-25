@@ -1,21 +1,3 @@
-/*
- * Copyright (c) 2019-2021 Morwenn
- * SPDX-License-Identifier: MIT
- */
-
-//----------------------------------------------------------------------------
-/// @file spinsort.hpp
-/// @brief Spin Sort algorithm
-///
-/// @author Copyright (c) 2016 Francisco José Tapia (fjtapia@gmail.com )
-///         Distributed under the Boost Software License, Version 1.0.
-///         ( See accompanying file LICENSE_1_0.txt or copy at
-///           http://www.boost.org/LICENSE_1_0.txt  )
-/// @version 0.1
-///
-/// @remarks
-//-----------------------------------------------------------------------------
-
 #ifndef CPPSORT_DETAIL_SPINSORT_H_
 #define CPPSORT_DETAIL_SPINSORT_H_
 
@@ -55,17 +37,6 @@ namespace detail
                              Compare compare, Projection projection)
             -> void;
 
-        //-----------------------------------------------------------------------------
-        // function : insert_partial_sort
-        // @brief : Insertion sort of elements sorted
-        // @param first: iterator to the first element of the range
-        // @param mid : last pointer of the sorted data, and first pointer to the
-        //               elements to insert
-        // @param last : iterator to the next element of the last in the range
-        // @param compare : comparison function
-        // @param projection : projection function
-        // @comments : the two ranges are sorted
-        //-----------------------------------------------------------------------------
         template<typename RandomAccessIterator1, typename RandomAccessIterator2, typename Compare, typename Projection>
         auto insert_partial_sort(RandomAccessIterator1 first, RandomAccessIterator1 mid, RandomAccessIterator1 last,
                                  Compare compare, Projection projection,
@@ -82,11 +53,6 @@ namespace detail
 
             auto&& proj = utility::as_function(projection);
 
-            //------------------------------------------------------------------------
-            // creation of the vector of elements to insert and their position in the
-            // sorted part
-            // the data are inserted in rng_aux
-            //-----------------------------------------------------------------------
             auto data = rng_aux.first;
             detail::move(mid, last, data);
 
@@ -102,7 +68,6 @@ namespace detail
             }
             viter.emplace_back(mid);
 
-            // moving the elements
             for (auto i = ndata; i != 0; --i) {
                 auto src = viter[i];
                 auto limit = viter[i - 1];
@@ -114,22 +79,6 @@ namespace detail
             }
         }
 
-        //-----------------------------------------------------------------------------
-        //  function : check_stable_sort
-        // @brief check if the elements between first and last are sorted or reverse
-        //        sorted. If the number of elements not sorted is small, insert in
-        //        the sorted part
-        // @param range_input : range with the elements to sort
-        // @param range_buffer : range with the elements sorted
-        // @param comp : object for to compare two elements
-        // @param level : when is 1, sort with the insertion sort algorithm
-        //                if not make a recursive call splitting the ranges
-        //
-        // @comments : if the number of levels is odd, the data are in the first
-        // parameter of range_sort, and the results appear in the second parameter
-        // If the number of levels is even, the data are in the second
-        // parameter of range_sort, and the results are in the same parameter
-        //-----------------------------------------------------------------------------
         template<typename RandomAccessIterator1, typename RandomAccessIterator2, typename Compare, typename Projection>
         auto check_stable_sort(const range<RandomAccessIterator1>& rng_data, const range<RandomAccessIterator2>& rng_aux,
                                Compare compare, Projection projection)
@@ -141,24 +90,19 @@ namespace detail
                 return true;
             }
 
-            // Maximum number of elements not ordered, for to be inserted in the
-            // sorted part
             auto min_insert_partial_sort = (ndata / 8 < 33) ? 32 : ndata / 8;
 
-            // check if sorted
             auto it = detail::is_sorted_until(rng_data.first, rng_data.last, compare, projection);
             if (it == rng_data.last) {
                 return true;
             }
 
-            // insert the elements between it1 and last
             if (rng_data.last - it < min_insert_partial_sort) {
                 sort_range_sort(range<RandomAccessIterator1>(it, rng_data.last), rng_aux, compare, projection);
                 insert_partial_sort(rng_data.first, it, rng_data.last, compare, projection, rng_aux);
                 return true;
             }
 
-            // check if reverse sorted
             if (it != cxx14::next(rng_data.first)) {
                 return false;
             }
@@ -168,12 +112,10 @@ namespace detail
                 return false;
             }
 
-            // reverse the elements between first and it1
             auto nreverse = it - rng_data.first;
             auto mid = rng_data.first + nreverse / 2;
             detail::swap_ranges_overlap(rng_data.first, mid, cxx14::make_reverse_iterator(it));
 
-            // insert the elements between it1 and last
             if (it != rng_data.last) {
                 sort_range_sort(range<RandomAccessIterator1>(it, rng_data.last), rng_aux, compare, projection);
                 insert_partial_sort(rng_data.first, it, rng_data.last, compare, projection, rng_aux);
@@ -181,22 +123,6 @@ namespace detail
             return true;
         }
 
-        //-----------------------------------------------------------------------------
-        //  function : range_sort
-        // @brief this function divide r_input in two parts, sort it,and merge moving
-        //        the elements to range_buf
-        // @param range_input : range with the elements to sort
-        // @param range_buffer : range with the elements sorted
-        // @param comp : object for to compare two elements
-        // @param level : when is 1, sort with the insertionsort algorithm
-        //                if not make a recursive call splitting the ranges
-        //
-        // @comments : if the number of levels is odd, the data are in the first
-        // parameter of range_sort, and the results appear in the second parameter
-        // If the number of levels is even, the data are in the second
-        // parameter of range_sort, and the results are in the same parameter
-        // The two ranges must have the same size
-        //-----------------------------------------------------------------------------
         template<typename RandomAccessIterator1, typename RandomAccessIterator2, typename Compare, typename Projection>
         auto range_sort(const range<RandomAccessIterator1>& range1, const range<RandomAccessIterator2>& range2,
                         Compare compare, Projection projection,
@@ -207,7 +133,6 @@ namespace detail
             using range_it2 = range<RandomAccessIterator2>;
             CPPSORT_ASSERT(range1.size() == range2.size() && level != 0);
 
-            //------------------- check if sort --------------------------------------
             if (range1.size() > 1024) {
                 if ((level & 1) == 0) {
                     if (check_stable_sort(range2, range1, compare, projection)) return;
@@ -219,7 +144,6 @@ namespace detail
                 }
             }
 
-            //------------------- normal process -----------------------------------
             auto nelem1 = (range1.size() + 1) / 2;
             range_it1 range_input1(range1.first, range1.first + nelem1),
                                    range_input2(range1.first + nelem1, range1.last);
@@ -239,15 +163,6 @@ namespace detail
                   static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
         }
 
-        //-----------------------------------------------------------------------------
-        //  function : sort_range_sort
-        // @brief this sort elements using the range_sort function and receiving a
-        //        buffer of initialized memory
-        // @param rng_data : range with the elements to sort
-        // @param rng_aux : range of at least the same memory than rng_data used as
-        //                  auxiliary memory in the sorting
-        // @param comp : object for to compare two elements
-        //-----------------------------------------------------------------------------
         template<typename RandomAccessIterator1, typename RandomAccessIterator2, typename Compare, typename Projection>
         auto sort_range_sort(const range<RandomAccessIterator1>& rng_data, const range<RandomAccessIterator2>& rng_aux,
                              Compare compare, Projection projection)
@@ -255,7 +170,6 @@ namespace detail
         {
             using difference_type = difference_type_t<RandomAccessIterator1>;
 
-            // minimal number of element before to jump to insertionsort
             constexpr difference_type sort_min = 32;
             if (rng_data.size() <= sort_min) {
                 insertion_sort(rng_data.first, rng_data.last, compare, projection);
@@ -276,14 +190,6 @@ namespace detail
             }
         }
 
-        ////////////////////////////////////////////////////////////
-        // spinsort
-
-        //---------------------------------------------------------------------------
-        // @struct spin_sort
-        // @brief  This class implement s stable sort algorithm with 1 thread, with
-        //         an auxiliary memory of N/2 elements
-        //----------------------------------------------------------------------------
         template<typename RandomAccessIterator, typename Compare, typename Projection>
         class spinsort
         {
@@ -294,22 +200,10 @@ namespace detail
                 using difference_type = difference_type_t<RandomAccessIterator>;
                 using range_buf = range<rvalue_type*>;
 
-                // When the number of elements to sort is smaller than Sort_min, are sorted
-                // by the insertion sort algorithm
                 static constexpr difference_type Sort_min = 36;
 
             public:
 
-                //-------------------------------------------------------------------------
-                //  function : spinsort
-                // @brief constructor
-                //
-                // @param first : iterator to the first element of the range to sort
-                // @param last : iterator after the last element to the range to sort
-                // @param compare : object for to compare two elements pointed by RandomAccessIterator
-                //                  iterators
-                // @param projection : projection object
-                //------------------------------------------------------------------------
                 spinsort(RandomAccessIterator first, RandomAccessIterator last,
                          Compare compare, Projection projection)
                 {
@@ -328,7 +222,6 @@ namespace detail
                     auto nelem_1 = (size + 1) / 2;
                     auto nelem_2 = size - nelem_1;
 
-                    // Buffer used by the merge operations
                     auto buffer_size = nelem_1;
                     cxx14::unique_ptr<rvalue_type, operator_deleter> buffer(
                         static_cast<rvalue_type*>(::operator new(buffer_size * sizeof(rvalue_type))),
@@ -339,18 +232,10 @@ namespace detail
                     destruct_n<rvalue_type> d(0);
                     cxx14::unique_ptr<rvalue_type, destruct_n<rvalue_type>&> h2(buffer.get(), d);
 
-                    //---------------------------------------------------------------------
-                    //                  Process
-                    //---------------------------------------------------------------------
                     auto nlevel = as_unsigned(detail::log2(((size + Sort_min - 1) / Sort_min) - 1));
                     CPPSORT_ASSERT(nlevel != 0);
 
                     if ((nlevel & 1) == 1) {
-                        //----------------------------------------------------------------
-                        // if the number of levels is odd, the data are in the first
-                        // parameter of range_sort, and the results appear in the second
-                        // parameter
-                        //----------------------------------------------------------------
                         range_it range_1(first, first + nelem_2), range_2(first + nelem_2, last);
                         range_aux.last = uninitialized_move(range_2.first, range_2.last, range_aux.first, d);
 
@@ -360,11 +245,6 @@ namespace detail
                         range_sort(range_1, rng_bx, compare, projection, nlevel);
                         merge_half(range_input, rng_bx, range_2, compare, projection);
                     } else {
-                        //----------------------------------------------------------------
-                        // If the number of levels is even, the data are in the second
-                        // parameter of range_sort, and the results are in the same
-                        //  parameter
-                        //----------------------------------------------------------------
                         range_it range_1(first, first + nelem_1);
                         range_it range_2(first + nelem_1, last);
                         range_aux.last = uninitialized_move(range_1.first, range_1.last, range_aux.first, d);
@@ -378,15 +258,6 @@ namespace detail
         };
     }
 
-    //-----------------------------------------------------------------------------
-    //  function : spinsort
-    // @brief this function implement a single thread stable sort
-    //
-    // @param first : iterator to the first element of the range to sort
-    // @param last : iterator after the last element to the range to sort
-    // @param comp : object for to compare two elements pointed by RandomAccessIterator
-    //               iterators
-    //-----------------------------------------------------------------------------
     template<typename RandomAccessIterator, typename Compare, typename Projection>
     auto spinsort(RandomAccessIterator first, RandomAccessIterator last,
                   Compare compare, Projection projection)
@@ -399,4 +270,4 @@ namespace detail
     }
 }}
 
-#endif // CPPSORT_DETAIL_SPINSORT_H_
+#endif

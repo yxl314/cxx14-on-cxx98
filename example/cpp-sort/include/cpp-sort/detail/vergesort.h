@@ -1,13 +1,6 @@
-/*
- * Copyright (c) 2015-2024 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #ifndef CPPSORT_DETAIL_VERGESORT_H_
 #define CPPSORT_DETAIL_VERGESORT_H_
 
-////////////////////////////////////////////////////////////
-// Headers
-////////////////////////////////////////////////////////////
 #include <iterator>
 #include <list>
 #include <type_traits>
@@ -32,9 +25,6 @@ namespace detail
 {
 namespace verge
 {
-    ////////////////////////////////////////////////////////////
-    // Run helper class, represents a non-decreasing run with
-    // its size and end iterator
 
     template<typename Iterator>
     struct run
@@ -42,9 +32,6 @@ namespace verge
         Iterator end;
         difference_type_t<Iterator> size;
     };
-
-    ////////////////////////////////////////////////////////////
-    // Merge a list of runs with a k-way merge
 
     template<typename BidirectionalIterator, typename Compare, typename Projection>
     auto merge_runs(BidirectionalIterator first, cxx14::list<verge::run<BidirectionalIterator>>& runs,
@@ -56,14 +43,11 @@ namespace verge
         auto&& comp = utility::as_function(compare);
         auto&& proj = utility::as_function(projection);
 
-        // Merge runs pairwise until there are no runs left
         do {
             auto begin = first;
             for (auto it = runs.begin() ; it != runs.end() && it != cxx14::prev(runs.end()) ; ++it) {
                 auto next_it = cxx14::next(it);
 
-                // Merge the runs, micro-optimize for size 1 because it can happen,
-                // and the generic inplace_merge algorithm cares not
                 if (it->size == 1) {
                     auto&& target = proj(*begin);
                     if (comp(proj(*it->end), target)) {
@@ -82,18 +66,12 @@ namespace verge
                                           it->size, next_it->size);
                 }
 
-                // Compute the size of the new merged run
                 next_it->size += it->size;
-                // Remove the middle iterator to order to fuse the two
-                // consecutive runs, and advance to the next pair
                 it = runs.erase(it);
                 begin = it->end;
             }
         } while (runs.size() > 1);
     }
-
-    ////////////////////////////////////////////////////////////
-    // Vergesort main algorithms
 
     template<
         bool Stable,
@@ -109,7 +87,6 @@ namespace verge
         -> void
     {
         if (size < 128) {
-            // vergesort is inefficient for small collections
             fallback(make_sized_range(first, last, size),
                      static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
             return;
@@ -119,34 +96,17 @@ namespace verge
         auto&& comp = utility::as_function(compare);
         auto&& proj = utility::as_function(projection);
 
-        // Limit under which fallback is used
         int minrun_limit = size / log2(size);
 
-        // Vergesort detects big runs in ascending or descending order,
-        // and remembers where each run ends by storing the end iterator
-        // of each run in this list, then it performs a k-way merge
         cxx14::list<verge::run<BidirectionalIterator>> runs;
 
-        // Beginning of an "unsorted" partition, last if the previous
-        // partition is sorted: as long as the algorithm does not find a
-        // big enough run, it "accumulates" contiguous unsorted elements,
-        // and sorts them all at once when it reaches the end of such a
-        // partition, to ensure that a minimal number of calls to the
-        // fallback algorithm are performed
         auto begin_unsorted = last;
 
-        // Size of the current unsorted partition
         difference_type size_unsorted = 0;
 
-        // Pair of iterators to iterate through the collection
         auto current = first;
         auto next = cxx14::next(current);
 
-        // Choose whether to look for an ascending or descending
-        // run depending on the value of the first two elements;
-        // when comparing equivalent there is a bias towards
-        // ascending runs because they don't have to be reversed,
-        // and is always the right thing to do when sorting stably
         if (comp(proj(*next), proj(*current))) {
             goto find_descending;
         } else {
@@ -155,36 +115,6 @@ namespace verge
 
         while (true) {
 
-            // This main loop uses goto here and there, but it is written in such
-            // a way that gotos are not part of the hot path: there are O(log n)
-            // gotos performed while the loop itself is O(n).
-            //
-            // The job of this loop is to find ascending and descending runs that
-            // are big enough according to vergesort's heuristic. In order to do
-            // that we perform a linear scan with the following intuition: when we
-            // reach two elements whose order does not match that of the run we are
-            // currently trying to identify, we know that we have reached the limit
-            // of the current run. When it happens, there are two possible scenarios:
-            // - The run we found is big enough, we add it whole to the list of runs
-            //   to merge later. We take the next two elements and compare them to
-            //   decide whether we should start looking for an ascending or for a
-            //   descending run next.
-            // - The run we found is not big enough, so we consider the last *two*
-            //   elements to be potentially part of the next run. We then start
-            //   looking for a run whose direction matches that of the two elements
-            //   we just compared.
-            //
-            // The result is that the hot path it the one that constantly fails to
-            // find big enough runs, and it naturally performs a kind of ping-pong
-            // between looking for ascending and descending runs. So this loop is
-            // optimized for this scenario: when we start looking for a run we
-            // already know the order of the first two elements. However when we
-            // find a big enough run we only consider the last compared element to
-            // be part of the next run, and not the last two like we do in the hot
-            // path. This break the ping-pong pattern, so we use goto to jump directly
-            // to the run detection code corresponding to the order of the new two
-            // elements.
-
             find_ascending: {
                 CPPSORT_ASSERT(not comp(proj(*next), proj(*current)));
 
@@ -192,7 +122,6 @@ namespace verge
                 ++current;
                 ++next;
 
-                // Find a non-descending run
                 difference_type run_size = 2;
                 while (next != last) {
                     if (comp(proj(*next), proj(*current))) break;
@@ -214,7 +143,6 @@ namespace verge
                     }
                     if (next == last) break;
 
-                    // Find and start a new run
                     ++current;
                     ++next;
                     if (next == last) {
@@ -246,7 +174,6 @@ namespace verge
 
                 difference_type run_size = 2;
                 if (Stable) {
-                    // Find a strictly descending run
                     while (next != last) {
                         if (not comp(proj(*next), proj(*current))) break;
                         ++current;
@@ -254,7 +181,6 @@ namespace verge
                         ++run_size;
                     }
                 } else {
-                    // Find a non-ascending run
                     while (next != last) {
                         if (comp(proj(*current), proj(*next))) break;
                         ++current;
@@ -277,7 +203,6 @@ namespace verge
                         runs.push_back({ next, run_size });
                     }
 
-                    // Find and start a new run
                     if (next == last) break;
                     ++current;
                     ++next;
@@ -303,9 +228,6 @@ namespace verge
         }
 
         if (begin_unsorted != last) {
-            // When run_size is added to size_unsorted, we retrieve one from
-            // it because it assumes that the last element is part of the
-            // next run, so we add one back here to compensate
             ++size_unsorted;
             if (size_unsorted > 1) {
                 fallback(make_sized_range(begin_unsorted, last, size_unsorted),
@@ -314,7 +236,6 @@ namespace verge
             runs.push_back({ last, size_unsorted });
         }
 
-        // Last step: merge the runs
         verge::merge_runs(first, runs, static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
     }
 
@@ -332,19 +253,15 @@ namespace verge
         -> void
     {
         if (size < 128) {
-            // Vergesort is inefficient for small collections
             fallback(static_cast<typename std::remove_reference<decltype((first))>::type&&>(first), static_cast<typename std::remove_reference<decltype((last))>::type&&>(last),
                      static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
             return;
         }
 
-        // See the bidirectional overload for the description of
-        // the following variables
         const difference_type_t<RandomAccessIterator> minrun_limit = size / log2(size);
         cxx14::list<verge::run<RandomAccessIterator>> runs;
         auto begin_unsorted = last;
 
-        // Pair of iterators to iterate through the collection
         auto current = first;
         auto next = cxx14::next(first);
 
@@ -353,21 +270,8 @@ namespace verge
 
         while (true) {
 
-            // The random-access version of vergesort does not have to perform a linear
-            // scan over the whole collection like the bidirectional version does:
-            // instead it "jumps" n / log n elements at the same time, and start scanning
-            // to the left and to the right of the position to check whether it landed in
-            // a big enough run. In a collection that is truly shuffled, checking that
-            // there is no such partition in the scanning area should be really fast, and
-            // vergesort will perform log n jumps through the collection before falling
-            // back to the adapted sorting algorithm, making it a cheap preprocessing
-            // step.
-
-            // Beginning of the current sequence
             auto begin_range = current;
 
-            // If the last part of the collection to sort is not
-            // big enough, consider that it is an unsorted sequence
             if (last - next <= minrun_limit) {
                 if (begin_unsorted == last) {
                     begin_unsorted = begin_range;
@@ -375,20 +279,14 @@ namespace verge
                 break;
             }
 
-            // Set backward iterators
             current += minrun_limit;
             next += minrun_limit;
 
-            // Set forward iterators
             auto current2 = current;
             auto next2 = next;
 
             if (comp(proj(*next), proj(*current))) {
-                // Found a descending run, scan to the left and to the right
-                // until the limits of the run are reached
                 if (Stable) {
-                    // Find a strictly descending run to avoid breaking
-                    // the stability of the algorithm with reverse()
                     do {
                         --current;
                         --next;
@@ -406,7 +304,6 @@ namespace verge
                         ++next2;
                     }
                 } else {
-                    // Find a non-ascending sequence
                     do {
                         --current;
                         --next;
@@ -425,7 +322,6 @@ namespace verge
                     }
                 }
 
-                // Check whether we found a big enough sorted sequence
                 if (next2 - current >= minrun_limit) {
                     detail::reverse(current, next2);
                     if ((current - begin_range) && begin_unsorted == last) {
@@ -438,14 +334,11 @@ namespace verge
                     }
                     runs.push_back({ next2, next2 - current });
                 } else {
-                    // Remember the beginning of the unsorted sequence
                     if (begin_unsorted == last) {
                         begin_unsorted = begin_range;
                     }
                 }
             } else {
-                // Found an non-descending run, scan to the left and to
-                // the right until the limits of the run are reached
                 do {
                     --current;
                     --next;
@@ -461,7 +354,6 @@ namespace verge
                     ++next2;
                 }
 
-                // Check whether we found a big enough sorted sequence
                 if (next2 - current >= minrun_limit) {
                     if ((current - begin_range) && begin_unsorted == last) {
                         begin_unsorted = begin_range;
@@ -473,7 +365,6 @@ namespace verge
                     }
                     runs.push_back({ next2, next2 - current });
                 } else {
-                    // Remember the beginning of the unsorted sequence
                     if (begin_unsorted == last) {
                         begin_unsorted = begin_range;
                     }
@@ -487,17 +378,12 @@ namespace verge
         }
 
         if (begin_unsorted != last) {
-            // If there are unsorted elements left, sort them
             fallback(begin_unsorted, last, compare, projection);
             runs.push_back({ last, last - begin_unsorted });
         }
 
-        // Last step: merge the runs
         verge::merge_runs(first, runs, static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
     }
-
-    ////////////////////////////////////////////////////////////
-    // Vergesort main interface
 
     template<typename Sorter>
     auto get_maybe_stable(cxx14::true_type, Sorter&& sorter)
@@ -525,8 +411,6 @@ namespace verge
               Compare compare, Projection projection, Fallback fallback)
         -> void
     {
-        // Adapt the fallback sorter depending on whether a stable
-        // or an unstable sort is wanted
         verge::sort<Stable>(iterator_category_t<BidirectionalIterator>{},
                             static_cast<typename std::remove_reference<decltype((first))>::type&&>(first), static_cast<typename std::remove_reference<decltype((last))>::type&&>(last), size,
                             static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection),
@@ -534,4 +418,4 @@ namespace verge
     }
 }}}
 
-#endif // CPPSORT_DETAIL_VERGESORT_H_
+#endif

@@ -1,13 +1,6 @@
-/*
- * Copyright (c) 2016-2021 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #ifndef CPPSORT_DETAIL_IS_P_SORTED_H_
 #define CPPSORT_DETAIL_IS_P_SORTED_H_
 
-////////////////////////////////////////////////////////////
-// Headers
-////////////////////////////////////////////////////////////
 #include <cpp-sort/utility/as_function.h>
 #include "iterator_traits.h"
 #include <cxx14/cxx14.hpp>
@@ -24,8 +17,6 @@ namespace detail
         auto&& comp = utility::as_function(compare);
         auto&& proj = utility::as_function(projection);
 
-        // pth is the iterator such as pth - first == p
-
         auto max_it = first;
         for (auto it1 = cxx14::next(pth); it1 != last; ++it1) {
             if (comp(proj(*max_it), proj(*first))) {
@@ -40,4 +31,4 @@ namespace detail
     }
 }}
 
-#endif // CPPSORT_DETAIL_IS_P_SORTED_H_
+#endif

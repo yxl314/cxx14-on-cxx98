@@ -1,21 +1,3 @@
-// Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
-// 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
-// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
-
-// 1.1.5 异常规范审计 · atomic 模块 C++14 标准模式测试（noexcept/throw() 对拍）。
-//
-// 口径：本库以 C++98 `throw()` 声明公开操作（C++14 起等价 noexcept(true)），
-// 以 std::atomic 为裁判，逐 API 对拍 `noexcept(表达式)` 与 `is_nothrow_*` trait：
-//   1) 12 个整型特化 + bool：构造/析构/各 cv 转换/赋值/is_lock_free/store/load/
-//      exchange/compare_exchange_{weak,strong}/fetch_*/算符（含 volatile 形态、
-//      自由函数与 6 个 trait）；
-//   2) atomic<T*>（int*、const int*、long* 全套 + void* 基础形态）；
-//   3) atomic_flag（成员与自由函数，含 volatile）。
-// 编译期 static_assert 即对拍断言：任何一处不一致都会使本 TU 编译失败。
-// 只经公开聚合头；无平台/标准版本条件分支。
-
 #include <cxx14/atomic/atomic.hpp>
 
 #include <gtest/gtest.h>
@@ -27,9 +9,6 @@
 
 namespace {
 
-// 编译期对拍断言（失败信息带 API 名）。
-// 用模板承载两侧 noexcept 值再比较：GCC 15 的 -Wtautological-compare 会
-// 把直接书写的 `noexcept(S()) == noexcept(C())` 误报为 self-comparison。
 template <bool A, bool B>
 struct noexcept_match
 {
@@ -65,8 +44,6 @@ struct nothrow_traits_match_from
 	    std::is_nothrow_assignable<S&, const S&>::value ==
 		std::is_nothrow_assignable<C&, const C&>::value;
 };
-
-// ---------------------------------------------------------------- 整型特化 --
 
 template <typename T>
 void check_integral_ops(const T v)
@@ -228,7 +205,6 @@ void check_integral_ops(const T v)
 	              "atomic C++14 noexcept 对拍失败: " "operator^=(T) volatile");
 
 
-	// 自由函数（非 volatile / volatile 指针重载）。
 		static_assert(noexcept_match<noexcept(std::atomic_is_lock_free(&std::declval<const S&>())), noexcept(cxx14::atomic_is_lock_free(&std::declval<const C&>()))>::value,
 	              "atomic C++14 noexcept 对拍失败: " "atomic_is_lock_free");
 
@@ -297,7 +273,6 @@ void check_integral_ops(const T v)
 	              "atomic C++14 noexcept 对拍失败: " "atomic_fetch_xor volatile");
 
 
-	// 运行期行为对拍（确认抛/不抛与值语义一致）。
 	S s(v);
 	C c(v);
 	EXPECT_EQ(s.load(), c.load());
@@ -322,8 +297,6 @@ void check_integral_ops(const T v)
 	const C& cc = c;
 	EXPECT_EQ(static_cast<T>(cs), static_cast<T>(cc));
 }
-
-// ------------------------------------------------------------------ bool --
 
 void check_bool_ops(const bool v)
 {
@@ -393,8 +366,6 @@ void check_bool_ops(const bool v)
 	EXPECT_EQ(s.load(), c.load());
 	EXPECT_EQ(static_cast<bool>(s), static_cast<bool>(c));
 }
-
-// -------------------------------------------------------------- atomic<T*> --
 
 template <typename P>
 void check_pointer_ops(P p0, P p1, P p2)
@@ -558,7 +529,6 @@ void check_pointer_ops(P p0, P p1, P p2)
 	EXPECT_EQ(s.load(), c.load());
 }
 
-// atomic<void*>：无指针算术成员，只对拍构造/转换/存储/CAS/自由函数。
 void check_void_pointer_ops(void *p0, void *p1)
 {
 	typedef std::atomic<void*> S;
@@ -604,8 +574,6 @@ void check_void_pointer_ops(void *p0, void *p1)
 	          c.compare_exchange_strong(ec, p0));
 	EXPECT_EQ(s.load(), c.load());
 }
-
-// ------------------------------------------------------------ atomic_flag --
 
 void check_flag_ops()
 {
@@ -658,7 +626,7 @@ void check_flag_ops()
 	EXPECT_EQ(s.test_and_set(), c.test_and_set());
 }
 
-}  // namespace
+}
 
 TEST(AtomicCxx14Noexcept, IntegralSpecializationsMatchStd)
 {

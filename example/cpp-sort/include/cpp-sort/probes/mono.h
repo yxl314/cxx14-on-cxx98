@@ -1,13 +1,6 @@
-/*
- * Copyright (c) 2018-2022 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #ifndef CPPSORT_PROBES_MONO_H_
 #define CPPSORT_PROBES_MONO_H_
 
-////////////////////////////////////////////////////////////
-// Headers
-////////////////////////////////////////////////////////////
 #include <functional>
 #include <iterator>
 #include <cpp-sort/sorter_facade.h>
@@ -50,18 +43,11 @@ namespace probe
                 auto current = first;
                 auto next = cxx14::next(first);
 
-                // The result of mono is the number of ascending runs founds +
-                // the number of descending runs founds minus one (that minus
-                // one is needed to make mono a proper measure of presortedness,
-                // returning 0 when the collection is sorted), so the whole
-                // algorithm is designed in a way that it will be "late by one"
-                // on the count of runs
                 difference_type count = 0;
 
                 while (next != last) {
 
                     if (comp(proj(*current), proj(*next))) {
-                        // Look for an ascending run
                         do {
                             current = next;
                             ++next;
@@ -72,7 +58,6 @@ namespace probe
                         ++count;
 
                     } else if (comp(proj(*next), proj(*current))) {
-                        // Look for a descending run
                         do {
                             current = next;
                             ++next;
@@ -83,16 +68,6 @@ namespace probe
                         ++count;
                     }
 
-                    //
-                    // When we have reached the end of an ascending or descending run,
-                    // we need to increase the current and next iterators in order to
-                    // reach the next pair to compute
-                    //
-                    // We also try to avoid being biased towards either ascending or
-                    // descending runs: when two values compare equivalent, increment the
-                    // iterators and wait until two elements compare unequal or until the
-                    // end of the collection has been reached
-                    //
                     current = next;
                     ++next;
                 }
@@ -116,4 +91,4 @@ namespace probe
     }
 }}
 
-#endif // CPPSORT_PROBES_MONO_H_
+#endif

@@ -1,7 +1,3 @@
-/*
- * Copyright (c) 2016-2022 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #include <algorithm>
 #include <testing-tools/cxx14_init.h>
 #include <vector>
@@ -38,8 +34,6 @@ TEMPLATE_TEST_CASE( "test every sorter with small collections", "[sorters]",
                     cppsort::verge_sorter,
                     cppsort::wiki_sorter<> )
 {
-    // Test that all sorters are able to sort empty collections or
-    // collections with very few elements
     TestType sorter;
 
     SECTION( "empty collection" )

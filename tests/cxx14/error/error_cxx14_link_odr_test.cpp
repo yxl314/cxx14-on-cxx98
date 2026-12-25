@@ -1,23 +1,3 @@
-// Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
-// 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
-// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
-
-// cxx14 error 模块 1.1.9 声明与链接（2-TU ODR）C++14 测试：主翻译单元。
-//
-// 与 error_cxx14_link_odr_test_tu2.cpp 由 tests/CMakeLists.txt 的
-// `<stem>_test_*.cpp` 自动链接成同一可执行文件（不改 CMake）。只包含公开
-// 聚合头 <cxx14/error/error.hpp>、标准头与 gtest；不引用 detail/、不写
-// 平台/编译器/标准宏。
-//
-// 两张证据面：
-//  * 1.1.9 B1：默认实参约束（P0）——C++14 下 `error_condition(errc, 0)`、
-//    `error_condition(errc, {})`、`error_code(user_errc, 0)` 必须与
-//    GCC 6.4/std 一样不可构造；合法单参、隐式转换、默认实参保持可行。
-//  * 1.1.9 B2/B3：裸指针类别序关系 + C++98 声明/链接载体跨 TU 唯一性；
-//    C++14 宿主 std 作为标准可观察语义补充对拍。
-
 #include <gtest/gtest.h>
 
 #include <cxx14/error/error.hpp>
@@ -46,7 +26,7 @@ inline cxx14::error_code
 make_error_code(probe_errc __e) noexcept
 { return cxx14::error_code(static_cast<int>(__e), cxx14::generic_category()); }
 
-} // namespace cxx14_test_user_enum
+}
 
 namespace cxx14
 {
@@ -56,11 +36,8 @@ struct is_error_code_enum<cxx14_test_user_enum::probe_errc>
   : public true_type
 { };
 
-} // namespace cxx14
+}
 
-// ---------------------------------------------------------------------------
-// 辅助 TU 的声明（与 error_cxx14_link_odr_test_tu2.cpp 严格一致）。
-// ---------------------------------------------------------------------------
 namespace cxx14_test_error_cxx14_link
 {
 
@@ -108,16 +85,8 @@ bool tu2_exception_ptr_has_value(const cxx14::exception_ptr &__a);
 int tu2_nested_flow();
 void tu2_throw_runtime_error(const char *__what);
 
-} // namespace cxx14_test_error_cxx14_link
+}
 
-// ---------------------------------------------------------------------------
-// 1.1.9 B1：默认实参约束（P0 修复）与标准对拍静态矩阵。
-//
-// GCC 6.4 把枚举模板构造约束写在模板默认实参上，C++98 载体不得用指针默认值
-// 0 放开越权二参调用；改为类类型默认实参后，C++14 的 is_constructible 必须与
-// std::error_code/error_condition 观察一致。
-// CONTRACT: error:B1
-// ---------------------------------------------------------------------------
 static_assert(!cxx14::is_error_code_enum<cxx14::errc::_enum>::value,
 	      "errc 不是 error_code 枚举（B 类；同 GCC 6.4）");
 static_assert(cxx14::is_error_condition_enum<cxx14::errc::_enum>::value,
@@ -129,7 +98,6 @@ static_assert(!std::is_error_code_enum<std::errc>::value,
 static_assert(std::is_error_condition_enum<std::errc>::value,
 	      "std 参照：std::errc 是 error_condition 枚举");
 
-// 合法单参构造/隐式转换。
 static_assert(std::is_constructible<cxx14::error_condition,
 				    cxx14::errc::_enum>::value,
 	      "error_condition(errc) 合法");
@@ -153,7 +121,6 @@ static_assert(!std::is_convertible<cxx14::errc::_enum,
 static_assert(!std::is_convertible<std::errc, std::error_code>::value,
 	      "std 参照：errc 不可隐式转 error_code");
 
-// P0 核心：越权二参 (errc, 0/nullptr/int/void*/double) 必须不可构造。
 static_assert(!std::is_constructible<cxx14::error_condition,
 				     cxx14::errc::_enum, int>::value,
 	      "P0：error_condition(errc, 0) 必须被拒绝");
@@ -191,7 +158,6 @@ static_assert(!std::is_constructible<std::error_code,
 				     std::errc, int>::value,
 	      "std 参照：error_code(errc, 0) 被拒绝");
 
-// 用户枚举特化 is_error_code_enum：单参合法，越权二参同样拒绝。
 static_assert(cxx14::is_error_code_enum<
 		cxx14_test_user_enum::probe_errc>::value,
 	      "用户枚举特化 is_error_code_enum 生效");
@@ -218,7 +184,6 @@ static_assert(!std::is_constructible<cxx14::error_code,
 				     double>::value,
 	      "P0：error_code(user_errc, 0.0) 必须被拒绝");
 
-// 合法多参构造与默认实参面。
 static_assert(std::is_constructible<cxx14::error_code, int,
 				    cxx14::error_category>::value,
 	      "error_code(int, category) 合法");
@@ -286,8 +251,6 @@ static_assert(noexcept(cxx14::system_category()) ==
 	      noexcept(std::system_category()),
 	      "system_category noexcept 与 std 一致");
 
-// system_error 继承/构造面（error_code 与 error_condition 之间无隐式构造，
-// 经 default_error_condition()/make_error_* 转换，与 GCC 6.4/std 一致）。
 static_assert(std::is_base_of<std::runtime_error,
 			      cxx14::system_error>::value,
 	      "system_error 继承宿主 runtime_error");
@@ -295,8 +258,6 @@ static_assert(std::is_base_of<std::exception, cxx14::system_error>::value,
 	      "system_error 间接继承宿主 exception");
 static_assert(std::is_default_constructible<cxx14::system_error>::value,
 	      "system_error 默认实参 error_code() 使默认构造合法");
-/* AppleClang + libc++ 的 std::system_error 无默认构造（仅锁 GCC 6.4 基准）；
-   此处只断言 cxx14::system_error 默认构造合法，不与宿主 std 对拍。 */
 static_assert(std::is_convertible<cxx14::error_code,
 				  cxx14::system_error>::value,
 	      "error_code -> system_error 隐式转换（非 explicit 默认实参构造）");
@@ -330,7 +291,6 @@ static_assert(std::is_nothrow_destructible<cxx14::system_error>::value ==
 static_assert(std::is_polymorphic<cxx14::system_error>::value,
 	      "system_error 多态（虚析构）");
 
-// 类别与 exception_ptr/nested_exception 公开面。
 static_assert(std::is_abstract<cxx14::error_category>::value,
 	      "error_category 抽象（name/message 纯虚）");
 static_assert(std::is_polymorphic<cxx14::error_category>::value,
@@ -402,11 +362,8 @@ namespace
 as_string(const char *__p)
 { return __p != 0 ? ::std::string(__p) : ::std::string("<null>"); }
 
-} // namespace
+}
 
-// 1.1.9 B3：C++98 载体在 C++14 下仍保持跨 TU 唯一实体：类别单例、inline
-// 函数/成员函数指针、integral_constant 静态成员地址、用户枚举 trait 特化。
-// CONTRACT: error:B3
 TEST(ErrorCxx14LinkOdr, InlineFunctionsAndSingletonsAreOneEntityAcrossTUs)
 {
   using namespace cxx14_test_error_cxx14_link;
@@ -445,11 +402,6 @@ TEST(ErrorCxx14LinkOdr, InlineFunctionsAndSingletonsAreOneEntityAcrossTUs)
   EXPECT_TRUE(tu2_user_enum_code() == tu2_user_enum_make_code());
 }
 
-// 1.1.9 B2：operator< 为裸指针类别序（同类别 value 序、跨类别 &category
-// 指针序）；与 std::error_code/error_condition 的 <、message、ostream、
-// system_error::what 对拍（标准可观察语义补充；实现定义项锁 GCC 6.4/宿主
-// libstdc++）。
-// CONTRACT: error:B2
 TEST(ErrorCxx14LinkOdr, DefaultArgumentsAndMakeHelpersFollowGcc64)
 {
   using namespace cxx14_test_error_cxx14_link;
@@ -471,7 +423,6 @@ TEST(ErrorCxx14LinkOdr, DefaultArgumentsAndMakeHelpersFollowGcc64)
   EXPECT_EQ(&cxx14::system_category(), &cxx14::error_code().category());
   EXPECT_EQ(&cxx14::generic_category(), &cxx14::error_condition().category());
 
-  // errc 值/make 辅助与 std 对拍。
   EXPECT_EQ(static_cast<int>(std::errc::invalid_argument),
 	    static_cast<int>(cxx14::errc::invalid_argument));
   const cxx14::error_code code_a = tu2_make_error_code(cxx14::errc::invalid_argument);
@@ -497,22 +448,14 @@ TEST(ErrorCxx14LinkOdr, DefaultArgumentsAndMakeHelpersFollowGcc64)
   EXPECT_TRUE(cond_a == cond_b);
   EXPECT_EQ(&cond_a.category(), &cond_b.category());
 
-  // message() 文本：cxx14 走 ::std::strerror（GCC 6.4/glibc 与 MSVC CRT 均为
-  // "Invalid argument"）；MSVC 宿主 std::error_category 自带表为小写
-  // "invalid argument"，故不对拍宿主文本，固定 GCC 6.4 口径。
   EXPECT_EQ(::std::string("Invalid argument"),
 	    cxx14::error_code(EINVAL, cxx14::generic_category()).message());
   EXPECT_EQ(::std::string("Invalid argument"),
 	    cxx14::error_condition(EINVAL, cxx14::generic_category()).message());
 
-  // system_error 默认实参/默认 what 与 std 对拍。
   const cxx14::system_error se_default;
   EXPECT_EQ(0, se_default.code().value());
   EXPECT_EQ(&cxx14::system_category(), &se_default.code().category());
-  /* 宿主 libc++ 的 std::system_error 无默认构造（AppleClang 实机）；默认构造
-     语义仅锁 GCC 6.4 基准：error_code() → 0 / system_category / what() 为
-     error_code().message()（GCC 6.4 system_error:339-340 以 __ec.message()
-     构造 runtime_error；不依赖宿主 std::system_error 或字面 strerror 文本）。 */
   EXPECT_EQ(se_default.code().message(), ::std::string(se_default.what()));
 
   const cxx14::system_error se_int = tu2_system_error_from_int(22);
@@ -530,7 +473,6 @@ TEST(ErrorCxx14LinkOdr, DefaultArgumentsAndMakeHelpersFollowGcc64)
   EXPECT_EQ(::std::string("ctx: ") + ec22.message(),
 	    ::std::string(se_what.what()));
 
-  // operator<：同类别按 value；跨类别按 &category 指针序——与 std 同关系。
   const cxx14::error_category &a = cxx14::generic_category();
   const cxx14::error_category &b = cxx14::system_category();
   const cxx14::error_code lo(1, a);
@@ -560,7 +502,6 @@ TEST(ErrorCxx14LinkOdr, DefaultArgumentsAndMakeHelpersFollowGcc64)
   EXPECT_TRUE(clo == cxx14::error_condition(1, a));
   EXPECT_TRUE(clo != chi);
 
-  // operator<< 文本对拍（name:value）。
   ::std::ostringstream ours_code;
   ::std::ostringstream std_code;
   ours_code << cxx14::error_code(22, cxx14::generic_category());
@@ -568,7 +509,6 @@ TEST(ErrorCxx14LinkOdr, DefaultArgumentsAndMakeHelpersFollowGcc64)
   EXPECT_EQ(std_code.str(), ours_code.str());
 
 
-  // 用户枚举特化：单参模板构造取 ADL make_error_code，值 35、generic 类别。
   const cxx14::error_code user_code = tu2_user_enum_code();
   EXPECT_EQ(35, user_code.value());
   EXPECT_EQ(&cxx14::generic_category(), &user_code.category());
@@ -576,9 +516,6 @@ TEST(ErrorCxx14LinkOdr, DefaultArgumentsAndMakeHelpersFollowGcc64)
   EXPECT_EQ(cxx14::error_code(35, cxx14::generic_category()), user_code);
 }
 
-// 1.1.9 B3/B1：exception_ptr 跨 TU 生命周期/比较/swap/重抛；C++14 nullptr
-// 比较与 static_cast<bool>；与 std::exception_ptr 的可观察行为对拍。
-// CONTRACT: error:B3
 TEST(ErrorCxx14LinkOdr, ExceptionPtrLinkAndComparisonsAcrossTUs)
 {
   using namespace cxx14_test_error_cxx14_link;
@@ -683,7 +620,6 @@ TEST(ErrorCxx14LinkOdr, ExceptionPtrLinkAndComparisonsAcrossTUs)
     { ADD_FAILURE() << "expected 44 after member swap"; }
   EXPECT_TRUE(caught_44);
 
-  // current_exception() 在 catch 内捕获；跨 TU 比较/重抛身份保持。
   try
     {
       throw cxx14::system_error(55, cxx14::generic_category(), "cur");
@@ -716,17 +652,12 @@ TEST(ErrorCxx14LinkOdr, ExceptionPtrLinkAndComparisonsAcrossTUs)
   EXPECT_TRUE(from_null == nullptr);
 }
 
-// 1.1.9 B3：嵌套异常跨 TU 重抛；在 catch 内 throw_with_nested 捕获当前
-// 处理中的异常（7）；外层 9 经 rethrow_if_nested 重抛内层。与 std 同流程
-// 对拍；普通多态异常上 rethrow_if_nested 为 no-op。
-// CONTRACT: error:B3
 TEST(ErrorCxx14LinkOdr, NestedExceptionRethrowAcrossTUs)
 {
   using namespace cxx14_test_error_cxx14_link;
 
   EXPECT_EQ(97, tu2_nested_flow());
 
-  // std::throw_with_nested/std::rethrow_if_nested 同流程返回 97（行为对拍）。
   int std_flow = -2;
   try
     {
@@ -783,7 +714,6 @@ TEST(ErrorCxx14LinkOdr, NestedExceptionRethrowAcrossTUs)
     { ADD_FAILURE() << "expected inner 5"; }
   EXPECT_TRUE(caught_inner);
 
-  // nested_exception() 默认构造在 catch 内捕获当前正处理的异常。
   cxx14::exception_ptr cur;
   try
     {
@@ -806,7 +736,6 @@ TEST(ErrorCxx14LinkOdr, NestedExceptionRethrowAcrossTUs)
     { ADD_FAILURE() << "expected current 8"; }
   EXPECT_TRUE(caught_current);
 
-  // 普通（非嵌套）多态异常上 rethrow_if_nested 是空操作：不抛、不终止。
   try
     {
       throw cxx14::system_error(12, cxx14::generic_category(), "plain");
@@ -831,9 +760,6 @@ TEST(ErrorCxx14LinkOdr, NestedExceptionRethrowAcrossTUs)
   EXPECT_TRUE(static_cast<bool>(std_nested));
 }
 
-// 1.1.9 B3：using 别名与宿主同实体（类型/函数/对象地址）、异常层级跨 TU；
-// 与 std 的 nothrow 观察对拍。
-// CONTRACT: error:B3
 TEST(ErrorCxx14LinkOdr, UsingAliasesShareStdEntitiesAndHierarchy)
 {
   using namespace cxx14_test_error_cxx14_link;
@@ -859,7 +785,6 @@ TEST(ErrorCxx14LinkOdr, UsingAliasesShareStdEntitiesAndHierarchy)
   catch (const ::std::exception &__e)
     { EXPECT_EQ(::std::string("tu2 boom 2"), as_string(__e.what())); }
 
-  // system_error 经宿主 runtime_error/exception 继承面被标准基类捕获。
   try
     {
       throw cxx14::system_error(2, cxx14::generic_category(), "sys");
@@ -873,7 +798,6 @@ TEST(ErrorCxx14LinkOdr, UsingAliasesShareStdEntitiesAndHierarchy)
   catch (const ::std::exception &__e)
     { EXPECT_EQ(0u, ::std::string(__e.what()).find("sys2")); }
 
-  // bad_exception/bad_alloc 等由宿主异常基类接住（类型同一）。
   try
     {
       throw cxx14::bad_alloc();

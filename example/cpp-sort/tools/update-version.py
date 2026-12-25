@@ -1,8 +1,3 @@
-# -*- coding: utf-8 -*-
-
-# Copyright (c) 2022-2024 Morwenn
-# SPDX-License-Identifier: MIT
-
 import argparse
 import datetime
 import fileinput
@@ -59,7 +54,6 @@ def replace_version_number(paths: list[Path], old_version: str, new_version: str
 
 
 def main():
-    # Declare and parse arguments
     parser = argparse.ArgumentParser(description="Script to update relevant files with a new version number")
     parser.add_argument("new_version", help="new library version")
     parser.add_argument("--root", help="root of the library", default=Path(__file__).parents[1])
@@ -68,14 +62,10 @@ def main():
     root = Path(args.root)
     version_file = root / 'include' / 'cpp-sort' / 'version.h'
 
-    # Isolate old and new version numbers
     old_version = read_version_number(version_file)
     new_version = args.new_version
     print(old_version, new_version)
 
-    # TODO: error if new version < old version unless --force/-f
-
-    # Replace the version number in appropriate files
     write_version_h(version_file, new_version)
     paths = [
         root / 'conanfile.py',

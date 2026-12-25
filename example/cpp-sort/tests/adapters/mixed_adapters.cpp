@@ -1,7 +1,3 @@
-/*
- * Copyright (c) 2016-2025 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #include <algorithm>
 #include <functional>
 #include <iterator>
@@ -53,10 +49,6 @@ namespace
 TEST_CASE( "hybrid_adapter over adapters that change iterator category",
            "[hybrid_adapter][indirect_adapter][out_of_place_adapter]" )
 {
-    // In these tests we sort an instance of cxx14::list with a sorter
-    // that can only sort random-access iterators wrapped in an adapter
-    // that changes that property: typically the adapter performs some
-    // kind of out-of-place sort over a memory buffer
 
     cxx14::list<int> li;
     auto distribution = dist::shuffled{};
@@ -154,7 +146,6 @@ TEST_CASE( "indirect sort with Schwartzian transform",
 TEST_CASE( "stability of counting_adapter over self_sort_adapter",
            "[counting_adapter][self_sort_adapter][is_stable]" )
 {
-    // Big checks to ensure that mixed sorters have a valid stability
 
     using sorter1 = cppsort::counting_adapter<
         cppsort::self_sort_adapter<
@@ -210,8 +201,6 @@ TEST_CASE( "stability of counting_adapter over self_sort_adapter",
 
 TEST_CASE( "stable_adapter over stable_adapter", "[stable_adapter]" )
 {
-    // Wrap/nest stable_adapter several times and check that
-    // stable_t always returns the most nested stable sorter
 
     SECTION( "over unstable sorter" )
     {
@@ -227,7 +216,6 @@ TEST_CASE( "stable_adapter over stable_adapter", "[stable_adapter]" )
 
     SECTION( "over stable sorter" )
     {
-        // Wrap/nest stable_adapter several times
         using sorter = cppsort::insertion_sorter;
         using nested1 = cppsort::stable_adapter<sorter>;
         using nested2 = cppsort::stable_adapter<nested1>;

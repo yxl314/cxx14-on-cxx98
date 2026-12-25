@@ -1,8 +1,6 @@
 #include "stdafx.h"
 #include "../../relacy/relacy_std.hpp"
 
-// THE TEST IS EXPECTED TO FAIL WITH "DEADLOCK"
-
 class CondVar
 {
 public:

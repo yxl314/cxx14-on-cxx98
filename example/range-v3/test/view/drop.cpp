@@ -1,14 +1,3 @@
-// Range v3 library
-//
-//  Copyright Eric Niebler 2014-present
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-
 #include <list>
 #include <vector>
 #include <range/v3/core.hpp>
@@ -101,7 +90,6 @@ int main()
     }
 
     {
-        // Regression test for https://github.com/ericniebler/range-v3/issues/413
         auto skips = [](std::vector<int> xs) {
             return views::ints(0, (int)xs.size())
                 | views::transform([&](int n) {
@@ -137,7 +125,6 @@ int main()
     }
 
     {
-        // regression test for #728
         auto rng1 = views::iota(1) | views::chunk(6) | views::take(3);
         int i = 2;
         RANGES_FOR(auto o1, rng1)
@@ -149,7 +136,6 @@ int main()
     }
 
     {
-        // regression test for #813
         static int const some_ints[] = {0,1,2,3};
         auto rng = some_ints | views::drop(10);
         CHECK(empty(rng));

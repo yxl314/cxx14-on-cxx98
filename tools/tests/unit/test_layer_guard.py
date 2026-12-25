@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """layer_guard.py 单元测试。
 
 覆盖：规则装载、include 解析（去注释/字符串/续行/宏间接）、目标解析、
@@ -19,9 +18,6 @@ from support import write_text as _write
 import layer_guard
 
 
-# ---------------------------------------------------------------------------
-# fixture 辅助
-# ---------------------------------------------------------------------------
 RULES = {
     "version": 1,
     "layers": [
@@ -81,9 +77,6 @@ def build_repo(tmp_path, rules=RULES):
     return str(repo), rules_path
 
 
-# ---------------------------------------------------------------------------
-# 规则装载 / 路径
-# ---------------------------------------------------------------------------
 def test_include_root_ok(tmp_path):
     repo = tmp_path / "repo"
     (repo / "include").mkdir(parents=True)
@@ -119,9 +112,6 @@ def test_load_rules_missing_keys(tmp_path):
     assert "缺少字段" in str(exc.value)
 
 
-# ---------------------------------------------------------------------------
-# include 解析 / 目标解析
-# ---------------------------------------------------------------------------
 def test_parse_includes_basic():
     assert layer_guard.parse_includes(
         "#include <cxx14/a.hpp>\n#include <cxx14/b.hpp>\n") == [
@@ -164,9 +154,6 @@ def test_resolve_target_package_and_relative():
         "cxx14/demo/a.hpp", "vector") is None
 
 
-# ---------------------------------------------------------------------------
-# 分层 / owner 规则
-# ---------------------------------------------------------------------------
 def test_classify_first_match_wins():
     layers = RULES["layers"]
     assert layer_guard.classify(
@@ -197,9 +184,6 @@ def test_in_owner_scope():
         "cxx14/detail/platform/os/backend.hpp", "platform_select", layers)
 
 
-# ---------------------------------------------------------------------------
-# 仓库扫描
-# ---------------------------------------------------------------------------
 def test_scan_repo_detects_all_cases(tmp_path):
     repo, rules_path = build_repo(tmp_path)
     rules, _path = layer_guard.load_rules(repo, rules_path)
@@ -210,7 +194,6 @@ def test_scan_repo_detects_all_cases(tmp_path):
     rels = [rel for rel, _path in headers]
     assert rels == sorted(rels)
     assert "cxx14/bad/bad.hpp" in rels
-    # <cstddef> 非本库头：不产生边；缺失目标进 missing。
     assert len(edges) == 9
     assert all("cstddef" not in e["target"] for e in edges)
     assert missing == [
@@ -223,12 +206,10 @@ def test_scan_repo_detects_all_cases(tmp_path):
         ("cxx14/detail/other.hpp", 1, "L10_detail_to_public"),
         ("cxx14/detail/platform/platform.hpp", 1, "L9_facade_to_backend"),
     ]
-    # 边字段口径。
     edge = [e for e in edges
             if e["file"] == "cxx14/bad/bad.hpp" and e["line"] == 1][0]
     assert edge["from"] == "public_module"
     assert edge["to"] == "platform_backend"
-    # owner 路径内部委派：os/backend.hpp -> os/posix/。
     assert owner_allowed == [{
         "rule": "L9_facade_to_backend",
         "file": "cxx14/detail/platform/os/backend.hpp",
@@ -238,7 +219,6 @@ def test_scan_repo_detects_all_cases(tmp_path):
         "to": "platform_backend",
         "owner_root": "cxx14/detail/platform/os/",
     }]
-    # 未命中 deny 的边不产生违规（platform.hpp -> select/）。
     assert not any(v["target"] == "cxx14/detail/platform/select/backend.hpp"
                    and v["file"] == "cxx14/detail/platform/platform.hpp"
                    for v in violations)
@@ -265,9 +245,6 @@ def test_scan_repo_clean_tree(tmp_path):
     assert owner_allowed == []
 
 
-# ---------------------------------------------------------------------------
-# 结果 / 报告
-# ---------------------------------------------------------------------------
 def test_scan_result_defaults_and_json(tmp_path):
     headers = [("cxx14/a.hpp", "/x/a.hpp")]
     edges = [{"file": "cxx14/a.hpp", "line": 1, "target": "t",
@@ -333,9 +310,6 @@ def test_print_report_fail_verbose(capsys):
     assert "FAIL" in out
 
 
-# ---------------------------------------------------------------------------
-# selftest
-# ---------------------------------------------------------------------------
 def test_selftest_runs(capsys):
     assert layer_guard.selftest() == 0
     out = capsys.readouterr().out
@@ -348,9 +322,6 @@ def test_selftest_verbose(capsys):
     assert "owner:" in out
 
 
-# ---------------------------------------------------------------------------
-# CLI
-# ---------------------------------------------------------------------------
 def test_main_selftest(monkeypatch):
     monkeypatch.setattr(layer_guard, "configure_stdio", lambda: None)
     monkeypatch.setattr(sys, "argv", ["layer_guard.py", "--selftest"])

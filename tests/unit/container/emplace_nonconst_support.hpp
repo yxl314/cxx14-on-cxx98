@@ -1,17 +1,3 @@
-// Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
-// 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
-// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
-
-// container 测试辅助：emplace 非 const 左值引用转发（B8）的可观察构造来源载体。
-//
-// 目的：把“元素到底用什么 value category 的实参构造”变成可断言量——
-//   * 非 const 左值引用构造（下称“引用构造”）记录被绑定实参的地址；
-//   * const 左值/临时量走拷贝构造（记录拷贝次数）；
-//   * 引用成员载体记录成员最终绑定的对象地址；
-//   * 抛异常构造器记录存活对象数，证明异常路径无泄漏。
-// 纯 C++98，只依赖公开聚合头。
 #ifndef CXX14_TESTS_UNIT_CONTAINER_EMPLACE_NONCONST_SUPPORT_HPP
 #define CXX14_TESTS_UNIT_CONTAINER_EMPLACE_NONCONST_SUPPORT_HPP
 
@@ -20,12 +6,6 @@
 namespace emplace_probe
 {
 
-// ---------------------------------------------------------------------------
-// Probe：0~8 元定长构造的“可观察构造来源”载体。
-//   * Probe(Probe&...) 记录绑定源地址与元数（引用构造）；
-//   * Probe(const Probe&) 记录拷贝（const 左值 / 临时量 / 容器搬运）；
-//   * 其余实参为 int&，参与加和以便区分不同元数。
-// ---------------------------------------------------------------------------
 class Probe
 {
 public:
@@ -130,10 +110,6 @@ struct ProbeEqual
   { return lhs.value == rhs.value; }
 };
 
-// ---------------------------------------------------------------------------
-// Pool / Pooled：模拟“节点池”——元素构造函数要求 **非 const 引用** 的池对象，
-// 并把池引用存为成员；非 const 引用成员场景由 &element.pool == &pool 断言。
-// ---------------------------------------------------------------------------
 class Pool
 {
 public:
@@ -151,9 +127,6 @@ public:
   int key;
 };
 
-// ---------------------------------------------------------------------------
-// ThrowProbe：引用构造在预算耗尽时抛异常，存活计数证明异常路径无泄漏。
-// ---------------------------------------------------------------------------
 class ThrowProbe
 {
 public:
@@ -235,6 +208,6 @@ struct ThrowProbeEqual
   { return lhs.value == rhs.value; }
 };
 
-} // namespace emplace_probe
+}
 
-#endif // CXX14_TESTS_UNIT_CONTAINER_EMPLACE_NONCONST_SUPPORT_HPP
+#endif

@@ -1,15 +1,4 @@
 
-// Copyright Peter Dimov 2001
-// Copyright Aleksey Gurtovoy 2001-2004
-//
-// Distributed under the Boost Software License, Version 1.0. 
-// (See accompanying file LICENSE_1_0.txt or copy at 
-// http://www.boost.org/LICENSE_1_0.txt)
-//
-
-// Preprocessed version of "boost/mpl/aux_/basic_bind.hpp" header
-// -- DO NOT modify by hand!
-
 namespace boost { namespace mpl {
 
 namespace aux {
@@ -95,7 +84,7 @@ template< typename T > struct is_bind_template
 {
 };
 
-} // namespace aux
+}
 
 template<
       typename F
@@ -127,7 +116,7 @@ template<
 aux::yes_tag
 is_bind_helper(bind0<F>*);
 
-} // namespace aux
+}
 
 BOOST_MPL_AUX_ARITY_SPEC(1, bind0)
 BOOST_MPL_AUX_TEMPLATE_ARITY_SPEC(1, bind0)
@@ -147,7 +136,7 @@ struct bind_chooser<0>
     };
 };
 
-} // namespace aux
+}
 
 template<
       typename F, typename T1
@@ -181,7 +170,7 @@ template<
 aux::yes_tag
 is_bind_helper(bind1< F,T1 >*);
 
-} // namespace aux
+}
 
 BOOST_MPL_AUX_ARITY_SPEC(2, bind1)
 BOOST_MPL_AUX_TEMPLATE_ARITY_SPEC(2, bind1)
@@ -201,7 +190,7 @@ struct bind_chooser<1>
     };
 };
 
-} // namespace aux
+}
 
 template<
       typename F, typename T1, typename T2
@@ -236,7 +225,7 @@ template<
 aux::yes_tag
 is_bind_helper(bind2< F,T1,T2 >*);
 
-} // namespace aux
+}
 
 BOOST_MPL_AUX_ARITY_SPEC(3, bind2)
 BOOST_MPL_AUX_TEMPLATE_ARITY_SPEC(3, bind2)
@@ -256,7 +245,7 @@ struct bind_chooser<2>
     };
 };
 
-} // namespace aux
+}
 
 template<
       typename F, typename T1, typename T2, typename T3
@@ -292,7 +281,7 @@ template<
 aux::yes_tag
 is_bind_helper(bind3< F,T1,T2,T3 >*);
 
-} // namespace aux
+}
 
 BOOST_MPL_AUX_ARITY_SPEC(4, bind3)
 BOOST_MPL_AUX_TEMPLATE_ARITY_SPEC(4, bind3)
@@ -312,7 +301,7 @@ struct bind_chooser<3>
     };
 };
 
-} // namespace aux
+}
 
 template<
       typename F, typename T1, typename T2, typename T3, typename T4
@@ -350,7 +339,7 @@ template<
 aux::yes_tag
 is_bind_helper(bind4< F,T1,T2,T3,T4 >*);
 
-} // namespace aux
+}
 
 BOOST_MPL_AUX_ARITY_SPEC(5, bind4)
 BOOST_MPL_AUX_TEMPLATE_ARITY_SPEC(5, bind4)
@@ -370,7 +359,7 @@ struct bind_chooser<4>
     };
 };
 
-} // namespace aux
+}
 
 template<
       typename F, typename T1, typename T2, typename T3, typename T4
@@ -411,7 +400,7 @@ template<
 aux::yes_tag
 is_bind_helper(bind5< F,T1,T2,T3,T4,T5 >*);
 
-} // namespace aux
+}
 
 BOOST_MPL_AUX_ARITY_SPEC(6, bind5)
 BOOST_MPL_AUX_TEMPLATE_ARITY_SPEC(6, bind5)
@@ -431,7 +420,7 @@ struct bind_chooser<5>
     };
 };
 
-} // namespace aux
+}
 
 namespace aux {
 

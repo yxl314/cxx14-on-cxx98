@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """gate.profile：项目档案默认值、候选路径与加载/失败语义。"""
 
 import json
@@ -27,8 +26,6 @@ def isolated_profiles(tmp_path, monkeypatch):
     return builtin
 
 
-# -- Profile ---------------------------------------------------------------
-
 def test_profile_defaults_and_accessors():
     prof = Profile("demo", {"package": "pkgx"}, "/p/pkgx.json")
     assert prof.name == "demo"
@@ -38,7 +35,7 @@ def test_profile_defaults_and_accessors():
     assert prof.get("missing") is None
     assert prof.get("missing", "dflt") == "dflt"
     assert prof.modules == []
-    assert prof.modules is not prof.modules  # 返回副本
+    assert prof.modules is not prof.modules
     assert prof.umbrella == ""
     assert prof.detail_dir == "detail"
     assert prof.top_allowed_files == set()
@@ -79,8 +76,6 @@ def test_profile_overrides_and_test_subtable():
     assert prof.test("missing") is None
 
 
-# -- _candidate_paths ------------------------------------------------------
-
 def test_candidate_paths_without_special_name(isolated_profiles, tmp_path):
     builtin = str(isolated_profiles)
     repo = str(tmp_path / "repo")
@@ -96,9 +91,7 @@ def test_candidate_paths_json_name_and_separator(isolated_profiles, tmp_path,
                                                  monkeypatch):
     monkeypatch.chdir(tmp_path)
     builtin = str(isolated_profiles)
-    # 仅以 .json 结尾（无路径分隔符）：先试 cwd 下的相对文件
     assert _candidate_paths("rel.json", None)[0] == str(tmp_path / "rel.json")
-    # 含路径分隔符：先试显式路径，再加 repo/builtin 候选
     sep_name = "sub" + os.sep + "prof"
     repo = str(tmp_path / "repo")
     paths = _candidate_paths(sep_name, repo)
@@ -107,8 +100,6 @@ def test_candidate_paths_json_name_and_separator(isolated_profiles, tmp_path,
                                     sep_name + ".json")
     assert paths[2] == os.path.join(builtin, sep_name + ".json")
 
-
-# -- load ------------------------------------------------------------------
 
 def test_load_explicit_absolute_path(isolated_profiles, tmp_path):
     path = _write_profile(tmp_path / "custom.json",
@@ -154,11 +145,9 @@ def test_load_uses_env_var_then_default_profile(isolated_profiles, monkeypatch):
                    {"package": "builtin-default"})
     _write_profile(isolated_profiles / "envp.json", {"package": "envpkg"})
     assert DEFAULT_PROFILE == "cxx14"
-    # 未设环境变量 -> 内置默认档案名
     prof = load()
     assert prof.name == DEFAULT_PROFILE
     assert prof.package == "builtin-default"
-    # 设环境变量 -> 环境变量指定档案
     monkeypatch.setenv(ENV_VAR, "envp")
     prof = load()
     assert prof.name == "envp"

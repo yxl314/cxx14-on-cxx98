@@ -1,12 +1,3 @@
-/*  Relacy Race Detector
- *  Copyright (c) 2008-2013, Dmitry S. Vyukov
- *  All rights reserved.
- *  This software is provided AS-IS with no warranty, either express or implied.
- *  This software is distributed under a license and may not be copied,
- *  modified or distributed except as expressly authorized under the
- *  terms of the license contained in the file LICENSE in this distribution.
- */
-
 #ifndef RL_MEMORY_HPP
 #define RL_MEMORY_HPP
 #ifdef _MSC_VER
@@ -32,14 +23,6 @@ public:
 
     ~memory_mgr()
     {
-        /*
-        while (allocs_.size())
-        {
-            size_t* p = (size_t*)(allocs_.begin()->first);
-            free(p - 1, false);
-            allocs_.erase(allocs_.begin());
-        }
-        */
     }
 
 #ifndef RL_GC

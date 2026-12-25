@@ -1,18 +1,11 @@
-# /* **************************************************************************
-#  *                                                                          *
-#  *     (C) Copyright Paul Mensonides 2002.
-#  *     Distributed under the Boost Software License, Version 1.0. (See
-#  *     accompanying file LICENSE_1_0.txt or copy at
-#  *     http://www.boost.org/LICENSE_1_0.txt)
-#  *                                                                          *
-#  ************************************************************************** */
 #
-# /* See http://www.boost.org for most recent version. */
+#
+#
 #
 # ifndef BOOST_PREPROCESSOR_SLOT_DETAIL_DEF_HPP
 # define BOOST_PREPROCESSOR_SLOT_DETAIL_DEF_HPP
 #
-# /* BOOST_PP_SLOT_OFFSET_x */
+#
 #
 # define BOOST_PP_SLOT_OFFSET_10(x) (x) % 1000000000UL
 # define BOOST_PP_SLOT_OFFSET_9(x) BOOST_PP_SLOT_OFFSET_10(x) % 100000000UL
@@ -24,7 +17,7 @@
 # define BOOST_PP_SLOT_OFFSET_3(x) BOOST_PP_SLOT_OFFSET_4(x) % 100UL
 # define BOOST_PP_SLOT_OFFSET_2(x) BOOST_PP_SLOT_OFFSET_3(x) % 10UL
 #
-# /* BOOST_PP_SLOT_CC_x */
+#
 #
 # define BOOST_PP_SLOT_CC_2(a, b) BOOST_PP_SLOT_CC_2_D(a, b)
 # define BOOST_PP_SLOT_CC_3(a, b, c) BOOST_PP_SLOT_CC_3_D(a, b, c)

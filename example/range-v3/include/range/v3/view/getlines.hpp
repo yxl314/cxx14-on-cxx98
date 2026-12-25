@@ -1,16 +1,3 @@
-/// \file
-// Range v3 library
-//
-//  Copyright Eric Niebler 2013-present
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-//
-
 #ifndef RANGES_V3_VIEW_GETLINES_HPP
 #define RANGES_V3_VIEW_GETLINES_HPP
 
@@ -29,8 +16,6 @@
 
 namespace ranges
 {
-    /// \addtogroup group-views
-    /// @{
     struct getlines_view : view_facade<getlines_view, unknown>
     {
     private:
@@ -84,7 +69,7 @@ namespace ranges
           , str_{}
           , delim_(delim)
         {
-            this->next(); // prime the pump
+            this->next();
         }
         std::string & cached() noexcept
         {
@@ -92,10 +77,8 @@ namespace ranges
         }
     };
 
-    /// \cond
     using getlines_range RANGES_DEPRECATED(
         "getlines_range has been renamed getlines_view") = getlines_view;
-    /// \endcond
 
     struct getlines_fn
     {
@@ -106,8 +89,7 @@ namespace ranges
     };
 
     RANGES_INLINE_VARIABLE(getlines_fn, getlines)
-    /// @}
-} // namespace ranges
+}
 
 #include <range/v3/detail/epilogue.hpp>
 

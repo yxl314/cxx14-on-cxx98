@@ -1,5 +1,3 @@
-// Copyright (C) 2006  Davis E. King (davis@dlib.net)
-// License: Boost Software License   See LICENSE.txt for the full license.
 #ifndef DLIB_AUTO_UNLOCK_EXTENSIOn_
 #define DLIB_AUTO_UNLOCK_EXTENSIOn_
 
@@ -11,29 +9,9 @@
 namespace dlib
 {
 
-// ----------------------------------------------------------------------------------------
-
     class auto_unlock
     {
-        /*!
-            INITIAL VALUE
-                - if (m != 0) then
-                    - the mutex pointed to by m is locked
-                - if (r != 0) then
-                    - the mutex pointed to by r is locked
-                - if (rw != 0) then
-                    - the mutex pointed to by rw is locked
-                - exactly one of r, m, or rw is not 0.
 
-            CONVENTION
-                - if (m != 0) then
-                    - the mutex pointed to by m is locked
-                - if (r != 0) then
-                    - the mutex pointed to by r is locked
-                - if (rw != 0) then
-                    - the mutex pointed to by rw is locked
-                - exactly one of r, m, or rw is not 0.
-        !*/
     public:
 
         explicit auto_unlock (
@@ -74,12 +52,9 @@ namespace dlib
         const rmutex* r;
         const read_write_mutex* rw;
 
-        // restricted functions
-        auto_unlock(auto_unlock&);        // copy constructor
-        auto_unlock& operator=(auto_unlock&);    // assignment operator
+        auto_unlock(auto_unlock&);
+        auto_unlock& operator=(auto_unlock&);
     };
-
-// ----------------------------------------------------------------------------------------
 
     class auto_unlock_readonly
     {
@@ -102,15 +77,12 @@ namespace dlib
 
         const read_write_mutex& rw;
 
-        // restricted functions
-        auto_unlock_readonly(auto_unlock_readonly&);        // copy constructor
-        auto_unlock_readonly& operator=(auto_unlock_readonly&);    // assignment operator
+        auto_unlock_readonly(auto_unlock_readonly&);
+        auto_unlock_readonly& operator=(auto_unlock_readonly&);
     };
-
-// ----------------------------------------------------------------------------------------
 
 }
 
-#endif // DLIB_AUTO_UNLOCK_EXTENSIOn_
+#endif
 
 

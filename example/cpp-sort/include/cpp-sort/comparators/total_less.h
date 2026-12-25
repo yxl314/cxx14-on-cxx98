@@ -1,13 +1,6 @@
-/*
- * Copyright (c) 2016-2026 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #ifndef CPPSORT_COMPARATORS_TOTAL_LESS_H_
 #define CPPSORT_COMPARATORS_TOTAL_LESS_H_
 
-////////////////////////////////////////////////////////////
-// Headers
-////////////////////////////////////////////////////////////
 #include <type_traits>
 #include <utility>
 #include <version>
@@ -27,8 +20,6 @@ namespace cppsort
 {
     namespace detail
     {
-        ////////////////////////////////////////////////////////////
-        // Total order for integral types
 
         template<typename T>
         constexpr auto total_less(T lhs, T rhs) noexcept
@@ -37,18 +28,13 @@ namespace cppsort
             return lhs < rhs;
         }
 
-        ////////////////////////////////////////////////////////////
-        // Total order for floating point types
-
         template<typename T>
         auto total_less(T lhs, T rhs)
             -> detail::enable_if_t<cxx14::is_floating_point<T>::value, bool>
         {
 #if defined(__cpp_lib_three_way_comparison)
-            // Full implementation of totalOrder
             return std::is_lt(std::strong_order(lhs, rhs));
 #else
-            // Approximation, unable to differentiate NaNs
             if (std::isfinite(lhs) && std::isfinite(rhs)) {
                 if (lhs == 0 && rhs == 0) {
                     return std::signbit(lhs) && not std::signbit(rhs);
@@ -61,9 +47,6 @@ namespace cppsort
             return lhs_weight < rhs_weight;
 #endif
         }
-
-        ////////////////////////////////////////////////////////////
-        // Customization point
 
         struct total_less_fn
         {
@@ -88,8 +71,6 @@ namespace cppsort
         >::value;
     }
 
-    // Branchless traits
-
     namespace utility
     {
         template<typename T>
@@ -99,4 +80,4 @@ namespace cppsort
     }
 }
 
-#endif // CPPSORT_COMPARATORS_TOTAL_LESS_H_
+#endif

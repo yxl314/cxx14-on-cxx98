@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """gate.source：逻辑行/include 解析、去注释、文件遍历与读写。"""
 
 import os
@@ -9,8 +8,6 @@ from gate.source import (iter_files, iter_headers, line_of, logical_lines,
                          parse_includes, read_text, rel_posix, strip_code,
                          strip_comments, write_text)
 
-
-# -- logical_lines ---------------------------------------------------------
 
 def test_logical_lines_merges_backslash_continuations():
     text = (
@@ -31,22 +28,20 @@ def test_logical_lines_without_continuations_and_empty_text():
     assert logical_lines("") == []
 
 
-# -- parse_includes --------------------------------------------------------
-
 def test_parse_includes_direct_defines_and_macro_forms():
     text = (
-        "#include <a.hpp>\n"                 # 1
-        "  # include \"b.hpp\"  \n"          # 2
-        "#define H <c.hpp>\n"                # 3
-        "#define Q \"d.hpp\"\n"              # 4
-        "#define NOHEADER\n"                 # 5 非头文件宏
-        "#include H\n"                       # 6 宏间接
-        "#include Q\n"                       # 7 宏间接（仍记 <）
-        "#include LATE\n"                    # 8 宏在后面才定义
-        "#include UNKNOWN\n"                 # 9 未定义宏不登记
-        "#include <plain.hpp> // tail\n"     # 10 行尾注释
-        "int x = 0;\n"                       # 11 非 include
-        "#define LATE <late.hpp>\n"          # 12
+        "#include <a.hpp>\n"
+        "  # include \"b.hpp\"  \n"
+        "#define H <c.hpp>\n"
+        "#define Q \"d.hpp\"\n"
+        "#define NOHEADER\n"
+        "#include H\n"
+        "#include Q\n"
+        "#include LATE\n"
+        "#include UNKNOWN\n"
+        "#include <plain.hpp> // tail\n"
+        "int x = 0;\n"
+        "#define LATE <late.hpp>\n"
     )
     assert parse_includes(text) == [
         (1, "a.hpp", "<"),
@@ -71,8 +66,6 @@ def test_parse_includes_merges_continuation_lines():
         (5, "mac.hpp", "<"),
     ]
 
-
-# -- strip_code / line_of --------------------------------------------------
 
 def test_strip_code_removes_comments_and_strings_preserving_newlines():
     text = (
@@ -107,12 +100,10 @@ def test_strip_comments_keeps_quoted_include_strings():
 def test_line_of_maps_character_offsets_to_line_numbers():
     text = "abc\ndef\nghi"
     assert line_of(text, 0) == 1
-    assert line_of(text, 3) == 1  # 换行符本身算上一行
+    assert line_of(text, 3) == 1
     assert line_of(text, 4) == 2
     assert line_of(text, text.index("ghi")) == 3
 
-
-# -- read_text / write_text ------------------------------------------------
 
 def test_read_text_reads_utf8_and_replaces_invalid_bytes(tmp_path):
     good = tmp_path / "good.txt"
@@ -150,13 +141,10 @@ def test_write_text_overwrites_existing_and_handles_empty_parent(
     existing.write_text("old", encoding="utf-8")
     write_text(str(existing), "new")
     assert existing.read_text(encoding="utf-8") == "new"
-    # 相对文件名 -> dirname 为空，不创建目录
     monkeypatch.chdir(tmp_path)
     write_text("plain.txt", "plain")
     assert (tmp_path / "plain.txt").read_text(encoding="utf-8") == "plain"
 
-
-# -- rel_posix / iter_files / iter_headers ---------------------------------
 
 def test_rel_posix_uses_forward_slashes(tmp_path):
     base = tmp_path / "repo"

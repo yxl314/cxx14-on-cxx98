@@ -1,14 +1,3 @@
-// Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
-// 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
-// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
-
-// algorithm 单元测试：第二轮 Bug 狩猎新增边界（空区间/空针/并列语义/四迭代器重载/
-// n<=0 计数/move-only 元素算法路径/vector<bool> 代理）。
-//
-// 契约来源：docs/test-contract/algorithm.md（返回值/区间内容/并列语义/异常透传）。
-// 只使用模块聚合头；无平台/编译器分支；纯 C++98 + gtest 1.8.1。
 #include <gtest/gtest.h>
 
 #include <cxx14/cxx14.hpp>
@@ -40,9 +29,8 @@ struct is_nonzero
   bool operator()(int value) const { return value != 0; }
 };
 
-} // namespace
+}
 
-// CONTRACT: algorithm:39
 TEST(AlgorithmHuntRound2, FourIteratorMismatchStopsWhenEitherRangeEnds)
 {
   int first[3] = {1, 2, 3};
@@ -58,7 +46,6 @@ TEST(AlgorithmHuntRound2, FourIteratorMismatchStopsWhenEitherRangeEnds)
   EXPECT_EQ(shorter + 2, shorter_pair.second);
 }
 
-// CONTRACT: algorithm:41
 TEST(AlgorithmHuntRound2, FourIteratorEqualChecksBothLengths)
 {
   int first[3] = {1, 2, 3};
@@ -68,7 +55,6 @@ TEST(AlgorithmHuntRound2, FourIteratorEqualChecksBothLengths)
   EXPECT_FALSE(cxx14::equal(first, first + 3, longer, longer + 4));
 }
 
-// CONTRACT: algorithm:42
 TEST(AlgorithmHuntRound2, FourIteratorIsPermutationChecksLengthThenMultiset)
 {
   int first[3] = {1, 2, 2};
@@ -84,7 +70,6 @@ TEST(AlgorithmHuntRound2, SearchAndFindEndWithEmptyNeedle)
   int needle[1] = {0};
   EXPECT_EQ(haystack, cxx14::search(haystack, haystack + 5, needle, needle));
   EXPECT_EQ(haystack + 5, cxx14::find_end(haystack, haystack + 5, needle, needle));
-  // 自重叠模式：aa 在 aaaa 中，search 取首个、find_end 取最后
   int text[4] = {1, 1, 1, 1};
   int pattern[2] = {1, 1};
   EXPECT_EQ(text, cxx14::search(text, text + 4, pattern, pattern + 2));
@@ -101,16 +86,12 @@ TEST(AlgorithmHuntRound2, SearchNNonPositiveCountReturnsFirst)
 
 TEST(AlgorithmHuntRound2, MinMaxElementTieSemantics)
 {
-  // 并列语义：min_element 取首个最小；max_element 取首个最大；
-  // minmax_element 取首个最小 + 最后一个最大（[alg.min.max]）。
   int values[6] = {3, 1, 1, 3, 2, 3};
   EXPECT_EQ(values + 1, cxx14::min_element(values, values + 6));
   EXPECT_EQ(values, cxx14::max_element(values, values + 6));
   cxx14::pair<int*, int*> result = cxx14::minmax_element(values, values + 6);
   EXPECT_EQ(values + 1, result.first);
   EXPECT_EQ(values + 5, result.second);
-  // minmax 两值形态（1.1.1 起与 C++14 一致，返回 pair<const T&,const T&>）：
-  // 并列时返回 (a, b)，转成按值 pair 后值相同。
   cxx14::pair<int, int> pair_result = cxx14::minmax(5, 5);
   EXPECT_EQ(5, pair_result.first);
   EXPECT_EQ(5, pair_result.second);
@@ -154,8 +135,6 @@ TEST(AlgorithmHuntRound2, NonPositiveCountsDoNotWrite)
 
 TEST(AlgorithmHuntRound2, EmptyRangeAlgorithmsAreNoOps)
 {
-  /* R2b：空区间 sort 的边界指针算术仍按实现路径求值；测试用足够大的数组
-     承载该指针（不越界访问），空区间语义不变。 */
   int storage[32] = {0};
   int* first = storage;
   int* last = storage;

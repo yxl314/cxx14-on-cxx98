@@ -1,15 +1,3 @@
-// Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
-// 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
-// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
-
-// algorithm 1.1.9 跨 TU 链接 / ODR 用例（第二翻译单元）：
-// - 对公开函数模板与 inline 两值极值函数取同一特化/函数地址，与主 TU 比较，
-//   验证多个 TU 中地址一致（单一实体，无内部链接副本、无强符号重复定义）；
-// - 在第二 TU 独立执行共享流水线，实例化全部公开算法模板并与主 TU 对照。
-// 仅包含公开聚合头与本地共享声明；不注册 TEST 用例（由主 TU 的 TEST 调用）。
-
 #include "algorithm_cxx14_linkage_shared.hpp"
 
 #include <cxx14/algorithm/algorithm.hpp>
@@ -79,4 +67,4 @@ int tu2_pipeline(int (&__output)[8])
   return run_pipeline(__output);
 }
 
-} // namespace algorithm_linkage_test
+}

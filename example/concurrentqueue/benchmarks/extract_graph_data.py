@@ -1,17 +1,10 @@
 #!/usr/bin/python
 
-# A simple script that reads the last run from the benchmark log file,
-# and creates two CSV files containing the data required to make pretty
-# performance graphs for enqueuing and dequeueing.
-# The x-axis of the graph is meant to be the number of threads (first column), with
-# the y-axis representing thousands of operations/second/thread (one column per queue).
-
 import sys
 import re
 
 
 def extract(bench, log, data, hasBulk = True):
-	# data = { thread_count: [ locked, boost, tbb, moodycamel, moodycamel_tok, moodycamel_bulk ], ... }
 	
 	def do_extract(bench, queue_header):
 		block = re.search(r'^' + bench + r':.*?' + queue_header + r'\s*(.*?)\s*^\s*Operations per second', log, re.S | re.M | re.I).group(1)

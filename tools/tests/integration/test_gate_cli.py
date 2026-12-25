@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """CLI 入口集成测试：gate_skip 子进程与 gate.cli.guard_main 驱动脚本。
 
 只使用 Python 解释器 + 临时目录，不依赖任何外部工具/网络。
@@ -28,8 +27,6 @@ def _run(args, cwd=None, env=None, timeout=60):
         timeout=timeout,
     )
 
-
-# -- gate_skip.py 子进程 CLI -----------------------------------------------
 
 def test_gate_skip_script_default_exit_77(tmp_path):
     proc = _run([GATE_SKIP_SCRIPT, "--gate", "ci_gate",
@@ -69,8 +66,6 @@ def test_gate_skip_script_help_exit_0(tmp_path):
     for option in ("--gate", "--reason", "--pass"):
         assert option in proc.stdout
 
-
-# -- gate.cli.guard_main 驱动脚本 ------------------------------------------
 
 DRIVER = '''# -*- coding: utf-8 -*-
 import sys
@@ -162,8 +157,6 @@ def test_guard_main_driver_cleanup_on_run_error(tmp_path):
     assert lines[1] == "CLEANUP"
     assert "RuntimeError: run failed" in proc.stderr
 
-
-# -- gate.proc.run 真实子进程（仅 Python 解释器，无外部工具） ---------------
 
 def test_proc_run_real_subprocess():
     from gate.proc import run

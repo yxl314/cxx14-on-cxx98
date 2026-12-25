@@ -1,13 +1,6 @@
-/*
- * Copyright (c) 2021-2022 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #ifndef CPPSORT_DETAIL_SLABSORT_H_
 #define CPPSORT_DETAIL_SLABSORT_H_
 
-////////////////////////////////////////////////////////////
-// Headers
-////////////////////////////////////////////////////////////
 #include <iterator>
 #include <utility>
 #include <vector>
@@ -33,10 +26,6 @@ namespace cppsort
 {
 namespace detail
 {
-    // Basically list_node, except that the internal union contains
-    // either a value or an iterator pointing to that value. This
-    // allows to perform operations indirectly in a first time, then
-    // to move the values inside the list at some point.
 
     template<typename Iterator>
     struct slabsort_list_node:
@@ -71,18 +60,11 @@ namespace detail
     {
         using difference_type = difference_type_t<BidirectionalIterator>;
 
-        ////////////////////////////////////////////////////////////
-        // Indirectly partition the iterators
-
-        // Copy the iterators in a vector
         iterators_buffer.clear();
         for (difference_type count = 0; count != size; ++count) {
             iterators_buffer.emplace_back(first);
             ++first;
         }
-
-        ////////////////////////////////////////////////////////////
-        // Run nth_element indirectly
 
         return *nth_element(
             iterators_buffer.begin(), iterators_buffer.end(), size / 2, size,
@@ -101,24 +83,15 @@ namespace detail
         auto&& comp = utility::as_function(compare);
         auto&& proj = utility::as_function(projection);
 
-        // Note: the partition algorithm is supposed to partition stably in
-        //       order to preserve the presortedness that is suitable for
-        //       melsort, however we don't fully partition stably here: the
-        //       last element and pivot will not be ordered stably, but that
-        //       difference should not have any noticeable impact on the
-        //       adaptivity to presortedness
-
         auto median_it = slabsort_get_median(first, size, iterators_buffer, compare, projection);
         auto last_1 = cxx14::prev(last);
 
-        // Put the pivot at position cxx14::prev(last) and partition
         iter_swap(median_it, last_1);
         auto&& pivot = proj(*last_1);
         auto middle = detail::stable_partition(
             first, last_1, size - 1,
             [&](auto&& elem) { return comp(proj(elem), pivot); }
         );
-        // Put the pivot back in its final position
         iter_swap(middle, last_1);
         return middle;
     }
@@ -142,22 +115,17 @@ namespace detail
             return true;
         }
 
-        // Encroaching lists
         cxx14::vector<fixed_size_list<node_type>> lists;
         { fixed_size_list<node_type> new_list(node_pool, destroy_node_contents<BidirectionalIterator, node_type, &node_type::it>); lists.push_back(cxx14::move(new_list)); }
         lists.back().push_back([&first](node_type* node) {
             ::new (&node->it) BidirectionalIterator(first);
         });
 
-        ////////////////////////////////////////////////////////////
-        // Create encroaching lists
-
         for (auto it = cxx14::next(first) ; it != last ; ++it) {
             auto&& value = proj(*it);
 
             auto& last_list = lists.back();
             if (not comp(value, proj(*cxx14::prev(last_list.end()).base()->it))) {
-                // Element belongs to the tails (bigger elements)
                 auto insertion_point = detail::lower_bound(
                     lists.begin(), cxx14::prev(lists.end()), value, cppsort::flip(compare),
                     [&proj](auto& list) -> decltype(auto) {
@@ -168,7 +136,6 @@ namespace detail
                     ::new (&node->it) BidirectionalIterator(it);
                 });
             } else if (not comp(proj(*last_list.begin().base()->it), value)) {
-                // Element belongs to the heads (smaller elements)
                 auto insertion_point = detail::lower_bound(
                     lists.begin(), cxx14::prev(lists.end()), value, compare,
                     [&proj](auto& list) -> decltype(auto) {
@@ -179,28 +146,19 @@ namespace detail
                     ::new (&node->it) BidirectionalIterator(it);
                 });
             } else {
-                // Element does not belong to the existing encroaching lists,
-                // create a new list for it
                 { fixed_size_list<node_type> new_list(node_pool, destroy_node_contents<BidirectionalIterator, node_type, &node_type::it>); lists.push_back(cxx14::move(new_list)); }
                 lists.back().push_back([&it](node_type* node) {
                     ::new (&node->it) BidirectionalIterator(it);
                 });
             }
 
-            // Too many encroaching lists have been created (Enc > p),
-            // give up, the elements of the collection remain in their
-            // order of creation
             using difference_type = difference_type_t<BidirectionalIterator>;
             if (difference_type(lists.size()) >= p) {
                 return false;
             }
         }
 
-        ////////////////////////////////////////////////////////////
-        // Reify encroaching lists
-
         for (auto& list : lists) {
-            // TODO: handle destruction when an exception is thrown during the loop
             for (auto it = list.begin(), end = list.end() ; it != end ; ++it) {
                 auto node = it.base();
                 auto value_it = node->it;
@@ -210,12 +168,6 @@ namespace detail
             list.set_node_destructor(destroy_node_contents<rvalue_type, node_type, &node_type::value>);
         }
 
-        ////////////////////////////////////////////////////////////
-        // Merge encroaching lists
-
-        // We only ever reach this point in the algorithm when only
-        // a few encroaching lists have been created, therefore the
-        // edges extraction optimization can never be worth it
         merge_encroaching_lists(lists, first, false, static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
         return true;
     }
@@ -240,14 +192,11 @@ namespace detail
         CPPSORT_ASSERT(size_left <= size / 2);
 
         if (current_p > 2) {
-            // Partition further until the partitions are small enough
             slabsort_impl(first, middle, size_left, original_p, current_p / 2,
                           iterators_buffer, node_pool, compare, projection);
             slabsort_impl(middle, last, size_right, original_p, current_p / 2,
                           iterators_buffer, node_pool, compare, projection);
         } else {
-            // The partitions are small enough, try to use melsort on them,
-            // if too many encroaching lists are created, cancel and recurse
             bool done = try_melsort(first, middle, size_left, original_p, node_pool, compare, projection);
             if (not done) {
                 slabsort_impl(first, middle, size_left,
@@ -273,20 +222,15 @@ namespace detail
             return;
         }
 
-        // Node pool used by all try_melsort invocations
         using node_type = slabsort_list_node<BidirectionalIterator>;
         fixed_size_list_node_pool<node_type> node_pool(size);
 
-        // Take advantage of existing presortedness once before the partitioning
-        // partly gets rid of it, this makes a difference for collections with
-        // a few bigs runs
         bool done = try_melsort(first, last, size, 2 * detail::log2(size),
                                 node_pool, compare, projection);
         if (done) {
             return;
         }
 
-        // Allocate a buffer that will be used for median finding
         immovable_vector<BidirectionalIterator> iterators_buffer(size);
 
         difference_type_t<BidirectionalIterator> original_p = 2;
@@ -298,4 +242,4 @@ namespace detail
     }
 }}
 
-#endif // CPPSORT_DETAIL_SLABSORT_H_
+#endif

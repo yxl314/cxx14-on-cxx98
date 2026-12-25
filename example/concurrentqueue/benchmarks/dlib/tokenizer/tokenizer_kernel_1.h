@@ -1,5 +1,3 @@
-// Copyright (C) 2005  Davis E. King (davis@dlib.net)
-// License: Boost Software License   See LICENSE.txt for the full license.
 #ifndef DLIB_TOKENIZER_KERNEl_1_
 #define DLIB_TOKENIZER_KERNEl_1_
 
@@ -14,48 +12,9 @@ namespace dlib
 
     class tokenizer_kernel_1 
     {
-        /*!
-            INITIAL VALUE
-                - in == 0
-                - streambuf == 0
-                - have_peeked == false
-                - head == "_" + lowercase_letters() + uppercase_letters()
-                - body == "_" + lowercase_letters() + uppercase_letters() + numbers()
-                - headset == pointer to an array of UCHAR_MAX bools and set according 
-                  to the CONVENTION.
-                - bodyset == pointer to an array of UCHAR_MAX bools and set according 
-                  to the CONVENTION.
-
-            CONVENTION  
-                - if (stream_is_set()) then
-                    - get_stream() == *in
-                    - streambuf == in->rdbuf()
-                - else
-                    - in == 0
-                    - streambuf == 0
-
-                - body == get_identifier_body()
-                - head == get_identifier_head()
-
-                - if (the char x appears in head) then
-                    - headset[static_cast<unsigned char>(x)] == true
-                - else
-                    - headset[static_cast<unsigned char>(x)] == false
-
-                - if (the char x appears in body) then
-                    - bodyset[static_cast<unsigned char>(x)] == true
-                - else
-                    - bodyset[static_cast<unsigned char>(x)] == false
-
-                - if (have_peeked) then
-                    - next_token == the next token to be returned from get_token()
-                    - next_type == the type of token in peek_token
-        !*/
 
     public:
 
-        // The name of this enum is irrelevant but on some compilers (gcc on MAC OS X) not having it named
-        // causes an error for whatever reason
         enum some_random_name
         {
             END_OF_LINE,
@@ -122,12 +81,10 @@ namespace dlib
 
     private:
 
-        // restricted functions
-        tokenizer_kernel_1(const tokenizer_kernel_1&);        // copy constructor
-        tokenizer_kernel_1& operator=(const tokenizer_kernel_1&);    // assignment operator
+        tokenizer_kernel_1(const tokenizer_kernel_1&);
+        tokenizer_kernel_1& operator=(const tokenizer_kernel_1&);
 
 
-        // data members
         std::istream* in;
         std::streambuf* streambuf;
         std::string head;
@@ -151,5 +108,5 @@ namespace dlib
 #include "tokenizer_kernel_1.cpp"
 #endif
 
-#endif // DLIB_TOKENIZER_KERNEl_1
+#endif
 

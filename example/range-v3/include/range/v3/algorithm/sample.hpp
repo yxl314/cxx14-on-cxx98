@@ -1,16 +1,3 @@
-/// \file
-// Range v3 library
-//
-//  Copyright Eric Niebler 2014-present
-//  Copyright Casey Carter 2016
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-//
 #ifndef RANGES_V3_ALGORITHM_SAMPLE_HPP
 #define RANGES_V3_ALGORITHM_SAMPLE_HPP
 
@@ -35,12 +22,9 @@
 
 namespace ranges
 {
-    /// \addtogroup group-algorithms
-    /// @{
     template<typename I, typename O>
     using sample_result = detail::in_out_result<I, O>;
 
-    /// \cond
     namespace detail
     {
         template<typename I, typename S, typename O, typename Gen>
@@ -72,12 +56,10 @@ namespace ranges
 
             return {std::move(first), std::move(out)};
         }
-    } // namespace detail
-    /// \endcond
+    }
 
     RANGES_FUNC_BEGIN(sample)
 
-        /// \brief function template \c sample
         template(typename I,
                  typename S,
                  typename O,
@@ -93,7 +75,7 @@ namespace ranges
                                                 iter_difference_t<O> const n,
                                                 Gen && gen = detail::get_random_engine())
         {
-            if(RANGES_CONSTEXPR_IF(forward_iterator<I> || sized_sentinel_for<S, I>)) //
+            if(RANGES_CONSTEXPR_IF(forward_iterator<I> || sized_sentinel_for<S, I>))
             {
                 auto const k = distance(first, last);
                 return detail::sample_sized_impl(std::move(first),
@@ -105,8 +87,6 @@ namespace ranges
             }
             else
             {
-                // out is random-access here; calls to advance(out,n) and
-                // next(out,n) are O(1).
                 if(n > 0)
                 {
                     for(iter_difference_t<O> i = 0; i < n; (void)++i, ++first)
@@ -135,7 +115,6 @@ namespace ranges
             }
         }
 
-        /// \overload
         template(typename I,
                  typename S,
                  typename ORng,
@@ -151,9 +130,9 @@ namespace ranges
             I first,
             S last,
             ORng && out,
-            Gen && gen = detail::get_random_engine()) //
+            Gen && gen = detail::get_random_engine())
         {
-            if(RANGES_CONSTEXPR_IF(forward_iterator<I> || sized_sentinel_for<S, I>)) //
+            if(RANGES_CONSTEXPR_IF(forward_iterator<I> || sized_sentinel_for<S, I>))
             {
                 auto k = distance(first, last);
                 return detail::sample_sized_impl(std::move(first),
@@ -173,7 +152,6 @@ namespace ranges
             }
         }
 
-        /// \overload
         template(typename Rng,
                  typename O,
                  typename Gen = detail::default_random_engine &)(
@@ -185,9 +163,9 @@ namespace ranges
             Rng && rng,
             O out,
             iter_difference_t<O> const n,
-            Gen && gen = detail::get_random_engine()) //
+            Gen && gen = detail::get_random_engine())
         {
-            if(RANGES_CONSTEXPR_IF(forward_range<Rng> || sized_range<Rng>)) //
+            if(RANGES_CONSTEXPR_IF(forward_range<Rng> || sized_range<Rng>))
             {
                 return detail::sample_sized_impl(begin(rng),
                                                  end(rng),
@@ -203,7 +181,6 @@ namespace ranges
             }
         }
 
-        /// \overload
         template(typename IRng,
                  typename ORng,
                  typename Gen = detail::default_random_engine &)(
@@ -213,12 +190,12 @@ namespace ranges
                 (random_access_iterator<iterator_t<ORng>> || forward_range<IRng> ||
                     sized_range<IRng>) AND
                 (forward_range<ORng> || sized_range<ORng>))
-        sample_result<borrowed_iterator_t<IRng>, borrowed_iterator_t<ORng>> //
+        sample_result<borrowed_iterator_t<IRng>, borrowed_iterator_t<ORng>>
         RANGES_FUNC(sample)(IRng && rng,
                             ORng && out,
                             Gen && gen = detail::get_random_engine())
         {
-            if(RANGES_CONSTEXPR_IF(forward_range<IRng> || sized_range<IRng>)) //
+            if(RANGES_CONSTEXPR_IF(forward_range<IRng> || sized_range<IRng>))
             {
                 return detail::sample_sized_impl(begin(rng),
                                                  end(rng),
@@ -244,8 +221,7 @@ namespace ranges
         using ranges::sample_result;
         using ranges::sample;
     }
-    /// @}
-} // namespace ranges
+}
 
 #include <range/v3/detail/epilogue.hpp>
 

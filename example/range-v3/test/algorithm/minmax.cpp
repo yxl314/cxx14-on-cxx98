@@ -1,24 +1,3 @@
-// Range v3 library
-//
-//  Copyright Eric Niebler 2014-present
-//  Copyright Casey Carter 2015
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-
-//===----------------------------------------------------------------------===//
-//
-//                     The LLVM Compiler Infrastructure
-//
-// This file is dual licensed under the MIT and the University of Illinois Open
-// Source Licenses. See LICENSE.TXT for details.
-//
-//===----------------------------------------------------------------------===//
-
 #include <range/v3/algorithm/minmax.hpp>
 #include <range/v3/view/subrange.hpp>
 #include <memory>
@@ -156,7 +135,6 @@ int main()
     test_iter_comp<BidirectionalIterator<const int*>, Sentinel<const int*>>();
     test_iter_comp<RandomAccessIterator<const int*>, Sentinel<const int*>>();
 
-    // Works with projections?
     S s[] = {S{1,0},S{2,1},S{3,2},S{4,3},S{-4,4},S{40,5},S{-4,6},S{40,7},S{7,8},S{8,9},S{9,10}};
     auto res = ranges::minmax(s, std::less<int>{}, &S::value);
     CHECK(res.min.value == -4);
@@ -164,7 +142,6 @@ int main()
     CHECK(res.max.value == 40);
     CHECK(res.max.index == 7);
 
-    // Works with initializer_lists? (Regression test for #1004)
     CHECK(ranges::minmax({4,3,1,2,6,5}) == ranges::minmax_result<int>{1,6});
 
     return test_result();

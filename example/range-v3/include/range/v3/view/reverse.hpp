@@ -1,16 +1,3 @@
-/// \file
-// Range v3 library
-//
-//  Copyright Eric Niebler 2014-present
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-//
-
 #ifndef RANGES_V3_VIEW_REVERSE_HPP
 #define RANGES_V3_VIEW_REVERSE_HPP
 
@@ -40,8 +27,6 @@
 
 namespace ranges
 {
-    /// \addtogroup group-views
-    /// @{
     template<typename Rng>
     struct RANGES_EMPTY_BASES reverse_view
       : view_interface<reverse_view<Rng>, range_cardinality<Rng>::value>
@@ -111,7 +96,7 @@ namespace ranges
             return ranges::size(rng_);
         }
         CPP_auto_member
-        constexpr auto CPP_fun(size)()(const //
+        constexpr auto CPP_fun(size)()(const
             requires sized_range<Rng const>)
         {
             return ranges::size(rng_);
@@ -143,7 +128,7 @@ namespace ranges
 
 #if RANGES_CXX_DEDUCTION_GUIDES >= RANGES_CXX_DEDUCTION_GUIDES_17
     template<typename Rng>
-    reverse_view(Rng &&) //
+    reverse_view(Rng &&)
         -> reverse_view<views::all_t<Rng>>;
 
     template<typename Rng>
@@ -163,10 +148,8 @@ namespace ranges
             }
         };
 
-        /// \relates reverse_fn
-        /// \ingroup group-views
         RANGES_INLINE_VARIABLE(view_closure<reverse_fn>, reverse)
-    } // namespace views
+    }
 
     namespace cpp20
     {
@@ -177,9 +160,8 @@ namespace ranges
         template(typename Rng)(
             requires view_<Rng> AND bidirectional_range<Rng>)
         using reverse_view = ranges::reverse_view<Rng>;
-    } // namespace cpp20
-    /// @}
-} // namespace ranges
+    }
+}
 
 #include <range/v3/detail/epilogue.hpp>
 #include <range/v3/detail/satisfy_boost_range.hpp>

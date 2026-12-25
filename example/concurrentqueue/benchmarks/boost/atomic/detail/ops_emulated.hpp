@@ -1,16 +1,3 @@
-/*
- * Distributed under the Boost Software License, Version 1.0.
- * (See accompanying file LICENSE_1_0.txt or copy at
- * http://www.boost.org/LICENSE_1_0.txt)
- *
- * Copyright (c) 2014 Andrey Semashev
- */
-/*!
- * \file   atomic/detail/ops_emulated.hpp
- *
- * This header contains lockpool-based implementation of the \c operations template.
- */
-
 #ifndef BOOST_ATOMIC_DETAIL_OPS_EMULATED_HPP_INCLUDED_
 #define BOOST_ATOMIC_DETAIL_OPS_EMULATED_HPP_INCLUDED_
 
@@ -91,8 +78,6 @@ struct emulated_operations
     static BOOST_FORCEINLINE bool compare_exchange_weak(
         storage_type volatile& storage, storage_type& expected, storage_type desired, memory_order success_order, memory_order failure_order) BOOST_NOEXCEPT
     {
-        // Note: This function is the exact copy of compare_exchange_strong. The reason we're not just forwarding the call
-        // is that MSVC-12 ICEs in this case.
         storage_type& s = const_cast< storage_type& >(storage);
         lockpool::scoped_lock lock(&storage);
         storage_type old_val = s;
@@ -154,8 +139,8 @@ struct operations :
     typedef typename make_storage_type< Size, Signed >::aligned aligned_storage_type;
 };
 
-} // namespace detail
-} // namespace atomics
-} // namespace boost
+}
+}
+}
 
-#endif // BOOST_ATOMIC_DETAIL_OPS_EMULATED_HPP_INCLUDED_
+#endif

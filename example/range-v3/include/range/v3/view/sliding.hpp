@@ -1,18 +1,3 @@
-/// \file
-// Range v3 library
-//
-//  Copyright Eric Niebler 2013-present
-//  Copyright Tobias Mayer 2016
-//  Copyright Casey Carter 2016
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-//
-
 #ifndef RANGES_V3_VIEW_SLIDING_HPP
 #define RANGES_V3_VIEW_SLIDING_HPP
 
@@ -40,7 +25,6 @@
 
 namespace ranges
 {
-    /// \cond
     namespace sliding_view_detail
     {
         enum class cache
@@ -56,14 +40,12 @@ namespace ranges
                        ? cache::none
                        : bidirectional_range<Rng> && common_range<Rng> ? cache::last
                                                                        : cache::first>;
-    } // namespace sliding_view_detail
-    /// \endcond
+    }
 
     template<typename Rng,
              sliding_view_detail::cache = sliding_view_detail::caching<Rng>::value>
     struct sliding_view;
 
-    /// \cond
     namespace sliding_view_detail
     {
         template<typename Rng>
@@ -87,7 +69,7 @@ namespace ranges
                 ++it_;
             }
             CPP_member
-            auto prev() //
+            auto prev()
                 -> CPP_ret(void)(
                     requires bidirectional_range<Rng>)
             {
@@ -131,7 +113,7 @@ namespace ranges
                 RANGES_ASSERT(0 < n_);
             }
             CPP_auto_member
-            auto CPP_fun(size)()(const //
+            auto CPP_fun(size)()(const
                 requires sized_range<Rng const>)
             {
                 auto const count = ranges::size(this->base());
@@ -162,11 +144,8 @@ namespace ranges
         private:
             using cache_t = detail::non_propagating_cache<iterator_t<Rng>, sv_base<Rng>>;
         };
-    } // namespace sliding_view_detail
-    /// \endcond
+    }
 
-    /// \addtogroup group-views
-    /// @{
     template<typename Rng>
     struct sliding_view<Rng, sliding_view_detail::cache::first>
       : sliding_view_detail::sv_base<Rng>
@@ -214,7 +193,7 @@ namespace ranges
                 base_t::next();
             }
             CPP_member
-            auto prev(iterator_t<Rng> & it) //
+            auto prev(iterator_t<Rng> & it)
                 -> CPP_ret(void)(
                     requires bidirectional_range<Rng>)
             {
@@ -316,7 +295,7 @@ namespace ranges
               : n_(n)
             {}
             template(bool Other)(
-                requires Const AND CPP_NOT(Other)) //
+                requires Const AND CPP_NOT(Other))
             adaptor(adaptor<Other> that)
               : n_(that.n_)
             {}
@@ -338,7 +317,7 @@ namespace ranges
             return {this->n_};
         }
         CPP_member
-        auto begin_adaptor() const //
+        auto begin_adaptor() const
             -> CPP_ret(adaptor<true>)(
                 requires range<Rng const>)
         {
@@ -349,7 +328,7 @@ namespace ranges
             return {this->n_};
         }
         CPP_member
-        auto end_adaptor() const //
+        auto end_adaptor() const
             -> CPP_ret(adaptor<true>)(
                 requires range<Rng const>)
         {
@@ -361,7 +340,7 @@ namespace ranges
     };
 
     template<typename Rng>
-    RANGES_INLINE_VAR constexpr bool enable_borrowed_range<sliding_view<Rng>> = //
+    RANGES_INLINE_VAR constexpr bool enable_borrowed_range<sliding_view<Rng>> =
         enable_borrowed_range<Rng>;
 
 #if RANGES_CXX_DEDUCTION_GUIDES >= RANGES_CXX_DEDUCTION_GUIDES_17
@@ -372,13 +351,11 @@ namespace ranges
 
     namespace views
     {
-        // In:  range<T>
-        // Out: range<range<T>>, where each inner range has $n$ elements.
         struct sliding_base_fn
         {
             template(typename Rng)(
                 requires viewable_range<Rng> AND forward_range<Rng>)
-            constexpr sliding_view<all_t<Rng>> //
+            constexpr sliding_view<all_t<Rng>>
             operator()(Rng && rng, range_difference_t<Rng> n) const
             {
                 return {all(static_cast<Rng &&>(rng)), n};
@@ -390,19 +367,16 @@ namespace ranges
             using sliding_base_fn::operator();
 
             template<typename Int>
-            constexpr auto CPP_fun(operator())(Int n)(const //
+            constexpr auto CPP_fun(operator())(Int n)(const
                                                       requires detail::integer_like_<Int>)
             {
                 return make_view_closure(bind_back(sliding_base_fn{}, n));
             }
         };
 
-        /// \relates sliding_fn
-        /// \ingroup group-views
         RANGES_INLINE_VARIABLE(sliding_fn, sliding)
-    } // namespace views
-    /// @}
-} // namespace ranges
+    }
+}
 
 #include <range/v3/detail/epilogue.hpp>
 

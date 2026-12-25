@@ -5,7 +5,6 @@ import sys, os, re
 
 CONTAINERS = ('vector|list|forward_list|deque|map|multimap|set|multiset|'
               'unordered_map|unordered_multimap|unordered_set|unordered_multiset')
-# optional const, container, <balanced args>, name, =, {balanced}, ;
 PAT = re.compile(r'(?P<const>const\s+)?cxx14::(?P<cont>' + CONTAINERS + r')<')
 HELPER_INC = '#include <testing-tools/cxx14_init.h>'
 
@@ -33,12 +32,10 @@ def process(text):
         if not m:
             out.append(text[i:])
             break
-        # container template args
         tstart = m.end() - 1
         tend = find_match(text, tstart, '<', '>')
         if tend < 0:
             out.append(text[i:m.end()]); i = m.end(); continue
-        # expect: name = { ... };
         j = tend
         while j < n and text[j] in ' \t':
             j += 1
@@ -59,7 +56,6 @@ def process(text):
         bend = find_match(text, k, '{', '}')
         if bend < 0:
             out.append(text[i:tend]); i = tend; continue
-        # require ';' after
         e = bend
         while e < n and text[e] in ' \t\n':
             e += 1
@@ -88,7 +84,6 @@ def main():
             nt, c = process(t)
             if c:
                 if HELPER_INC not in nt:
-                    # insert after first include line
                     lines = nt.split('\n')
                     for idx, ln in enumerate(lines):
                         if ln.startswith('#include'):

@@ -1,16 +1,3 @@
-/// \file
-// Range v3 library
-//
-//  Copyright Eric Niebler 2014-present
-//  Copyright Casey Carter 2016
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-//
 #ifndef RANGES_V3_ITERATOR_BASIC_ITERATOR_HPP
 #define RANGES_V3_ITERATOR_BASIC_ITERATOR_HPP
 
@@ -41,27 +28,24 @@ RANGES_DIAGNOSTIC_IGNORE_MULTIPLE_ASSIGNMENT_OPERATORS
 
 namespace ranges
 {
-    /// \addtogroup group-iterator Iterator
-    /// @{
-    ///
     template<typename T>
     struct basic_mixin : private box<T>
     {
         CPP_member
-        constexpr CPP_ctor(basic_mixin)()(                            //
-            noexcept(ranges::cxx14_port::is_nothrow_default_constructible<T>::value) //
+        constexpr CPP_ctor(basic_mixin)()(
+            noexcept(ranges::cxx14_port::is_nothrow_default_constructible<T>::value)
                 requires default_constructible<T>)
           : box<T>{}
         {}
         CPP_member
-        constexpr explicit CPP_ctor(basic_mixin)(T && t)(          //
-            noexcept(ranges::cxx14_port::is_nothrow_move_constructible<T>::value) //
+        constexpr explicit CPP_ctor(basic_mixin)(T && t)(
+            noexcept(ranges::cxx14_port::is_nothrow_move_constructible<T>::value)
                 requires move_constructible<T>)
           : box<T>(detail::move(t))
         {}
         CPP_member
-        constexpr explicit CPP_ctor(basic_mixin)(T const & t)(     //
-            noexcept(ranges::cxx14_port::is_nothrow_copy_constructible<T>::value) //
+        constexpr explicit CPP_ctor(basic_mixin)(T const & t)(
+            noexcept(ranges::cxx14_port::is_nothrow_copy_constructible<T>::value)
                 requires copy_constructible<T>)
           : box<T>(t)
         {}
@@ -70,14 +54,12 @@ namespace ranges
         using box<T>::get;
     };
 
-    /// \cond
     namespace detail
     {
         template<typename Cur>
         using cursor_reference_t =
             decltype(range_access::read(cxx14::declval<Cur const &>()));
 
-        // Compute the rvalue reference type of a cursor
         template<typename Cur>
         auto cursor_move(Cur const & cur, int) -> decltype(range_access::move(cur));
         template<typename Cur>
@@ -87,9 +69,6 @@ namespace ranges
         using cursor_rvalue_reference_t =
             decltype(detail::cursor_move(cxx14::declval<Cur const &>(), 42));
 
-        // Define conversion operators from the proxy reference type
-        // to the common reference types, so that basic_iterator can model readable
-        // even with getters/setters.
         template<typename Derived, typename Head>
         struct proxy_reference_conversion
         {
@@ -100,7 +79,6 @@ namespace ranges
             }
         };
 
-        // Collect the reference types associated with cursors
         template<typename Cur, bool IsReadable>
         struct cursor_traits_
         {
@@ -148,14 +126,9 @@ namespace ranges
         using basic_proxy_reference =
             basic_proxy_reference_<Cur, (bool)readable_cursor<Cur>>;
 
-        // The One Proxy Reference type to rule them all. basic_iterator uses this
-        // as the return type of operator* when the cursor type has a set() member
-        // function of the correct signature (i.e., if it can accept a value_type &&).
-        template<typename Cur, bool IsReadable /*= (bool) readable_cursor<Cur>*/>
+        template<typename Cur, bool IsReadable >
         struct RANGES_EMPTY_BASES basic_proxy_reference_
           : cursor_traits<Cur>
-          // The following adds conversion operators to the common reference
-          // types, so that basic_proxy_reference can model readable
           , meta::inherit<meta::transform<
                 typename cursor_traits<Cur>::common_refs,
                 meta::bind_front<meta::quote<proxy_reference_conversion>,
@@ -174,7 +147,6 @@ namespace ranges
                           "Your readable and writable cursor must have a value type and "
                           "a reference type that share a common reference type. See the "
                           "ranges::common_reference type trait.");
-            // BUGBUG make these private:
         public:
             constexpr reference_t_ read_() const noexcept(
                 noexcept(reference_t_(range_access::read(cxx14::declval<Cur const &>()))))
@@ -186,7 +158,6 @@ namespace ranges
             {
                 range_access::write(*cur_, (T &&) t);
             }
-            // public:
             basic_proxy_reference_() = default;
             basic_proxy_reference_(basic_proxy_reference_ const &) = default;
             template(typename OtherCur)(
@@ -231,7 +202,7 @@ namespace ranges
             template(typename OtherCur)(
                 requires readable_cursor<OtherCur> AND
                     writable_cursor<Cur, cursor_reference_t<OtherCur>>)
-            constexpr basic_proxy_reference_ & //
+            constexpr basic_proxy_reference_ &
             operator=(basic_proxy_reference<OtherCur> && that)
             {
                 return *this = that;
@@ -239,7 +210,7 @@ namespace ranges
             template(typename OtherCur)(
                 requires readable_cursor<OtherCur> AND
                     writable_cursor<Cur, cursor_reference_t<OtherCur>>)
-            constexpr basic_proxy_reference_ & //
+            constexpr basic_proxy_reference_ &
             operator=(basic_proxy_reference<OtherCur> const & that)
             {
                 this->write_(that.read_());
@@ -248,7 +219,7 @@ namespace ranges
             template(typename OtherCur)(
                 requires readable_cursor<OtherCur> AND
                     writable_cursor<Cur, cursor_reference_t<OtherCur>>)
-            constexpr basic_proxy_reference_ const & //
+            constexpr basic_proxy_reference_ const &
             operator=(basic_proxy_reference<OtherCur> && that) const
             {
                 return *this = that;
@@ -256,7 +227,7 @@ namespace ranges
             template(typename OtherCur)(
                 requires readable_cursor<OtherCur> AND
                     writable_cursor<Cur, cursor_reference_t<OtherCur>>)
-            constexpr basic_proxy_reference_ const & //
+            constexpr basic_proxy_reference_ const &
             operator=(basic_proxy_reference<OtherCur> const & that) const
             {
                 this->write_(that.read_());
@@ -264,7 +235,7 @@ namespace ranges
             }
             template(typename T)(
                 requires writable_cursor<Cur, T>)
-            constexpr basic_proxy_reference_ & operator=(T && t) //
+            constexpr basic_proxy_reference_ & operator=(T && t)
             {
                 this->write_((T &&) t);
                 return *this;
@@ -322,57 +293,45 @@ namespace ranges
         }
 
         template<typename Cur>
-        using cpp20_iter_cat_of_t =                             //
-            cxx14::enable_if_t<                                   //
-                input_cursor<Cur>,                              //
-                meta::conditional_t<                            //
-                    contiguous_cursor<Cur>,                     //
-                    ranges::contiguous_iterator_tag,            //
-                    meta::conditional_t<                        //
-                        random_access_cursor<Cur>,              //
-                        std::random_access_iterator_tag,        //
-                        meta::conditional_t<                    //
-                            bidirectional_cursor<Cur>,          //
-                            std::bidirectional_iterator_tag,    //
-                            meta::conditional_t<                //
-                                forward_cursor<Cur>,            //
-                                std::forward_iterator_tag,      //
+        using cpp20_iter_cat_of_t =
+            cxx14::enable_if_t<
+                input_cursor<Cur>,
+                meta::conditional_t<
+                    contiguous_cursor<Cur>,
+                    ranges::contiguous_iterator_tag,
+                    meta::conditional_t<
+                        random_access_cursor<Cur>,
+                        std::random_access_iterator_tag,
+                        meta::conditional_t<
+                            bidirectional_cursor<Cur>,
+                            std::bidirectional_iterator_tag,
+                            meta::conditional_t<
+                                forward_cursor<Cur>,
+                                std::forward_iterator_tag,
                                 std::input_iterator_tag>>>>>;
 
-        // clang-format off
-        /// \concept cpp17_input_cursor_
-        /// \brief The \c cpp17_input_cursor_ concept
         template(typename C)(
         concept (cpp17_input_cursor_)(C),
-            // Either it is not single-pass, or else we can create a
-            // proxy for postfix increment.
             !range_access::single_pass_t<uncvref_t<C>>::value ||
             (move_constructible<range_access::cursor_value_t<C>> &&
              constructible_from<range_access::cursor_value_t<C>, cursor_reference_t<C>>)
         );
 
-        /// \concept cpp17_input_cursor
-        /// \brief The \c cpp17_input_cursor concept
         template<typename C>
         CPP_concept cpp17_input_cursor =
             input_cursor<C> &&
             sentinel_for_cursor<C, C> &&
             CPP_concept_ref(cpp17_input_cursor_, C);
 
-        /// \concept cpp17_forward_cursor_
-        /// \brief The \c cpp17_forward_cursor_ concept
         template(typename C)(
         concept (cpp17_forward_cursor_)(C),
             ranges::cxx14_port::is_reference<cursor_reference_t<C>>::value
         );
 
-        /// \concept cpp17_forward_cursor
-        /// \brief The \c cpp17_forward_cursor concept
         template<typename C>
         CPP_concept cpp17_forward_cursor =
             forward_cursor<C> &&
             CPP_concept_ref(cpp17_forward_cursor_, C);
-        // clang-format on
 
         template<typename Category, typename Base = void>
         struct with_iterator_category : Base
@@ -387,18 +346,18 @@ namespace ranges
         };
 
         template<typename Cur>
-        using cpp17_iter_cat_of_t =                      //
-            cxx14::enable_if_t<                            //
-                cpp17_input_cursor<Cur>,                 //
-                meta::conditional_t<                       //
-                    random_access_cursor<Cur>,           //
-                    std::random_access_iterator_tag,     //
-                    meta::conditional_t<                   //
-                        bidirectional_cursor<Cur>,       //
-                        std::bidirectional_iterator_tag, //
-                        meta::conditional_t<               //
-                            cpp17_forward_cursor<Cur>,   //
-                            std::forward_iterator_tag,   //
+        using cpp17_iter_cat_of_t =
+            cxx14::enable_if_t<
+                cpp17_input_cursor<Cur>,
+                meta::conditional_t<
+                    random_access_cursor<Cur>,
+                    std::random_access_iterator_tag,
+                    meta::conditional_t<
+                        bidirectional_cursor<Cur>,
+                        std::bidirectional_iterator_tag,
+                        meta::conditional_t<
+                            cpp17_forward_cursor<Cur>,
+                            std::forward_iterator_tag,
                             std::input_iterator_tag>>>>;
 
         template<typename Cur, typename = void>
@@ -430,11 +389,9 @@ namespace ranges
             {}
         };
 
-        template<typename Cur, bool IsReadable /*= (bool) readable_cursor<Cur>*/>
+        template<typename Cur, bool IsReadable >
         struct iterator_associated_types_base_ : range_access::mixin_base_t<Cur>
         {
-            // BUGBUG
-            // protected:
             using iter_reference_t = basic_proxy_reference<Cur>;
             using const_reference_t = basic_proxy_reference<Cur const>;
 
@@ -459,8 +416,6 @@ namespace ranges
         struct iterator_associated_types_base_<Cur, true>
           : readable_iterator_associated_types_base<Cur>
         {
-            // BUGBUG
-            // protected:
             using iter_reference_t =
                 meta::conditional_t<is_writable_cursor_v<Cur const>,
                           basic_proxy_reference<Cur const>,
@@ -513,8 +468,7 @@ namespace ranges
                 return cache_;
             }
         };
-    } // namespace detail
-    /// \endcond
+    }
 
 #if RANGES_BROKEN_CPO_LOOKUP
     namespace _basic_iterator_
@@ -522,7 +476,7 @@ namespace ranges
         template<typename>
         struct adl_hook
         {};
-    } // namespace _basic_iterator_
+    }
 #endif
 
     template<typename Cur>
@@ -560,7 +514,6 @@ namespace ranges
         constexpr basic_iterator(basic_iterator<OtherCur> that)
           : base_t{std::move(that.pos())}
         {}
-        // Mix in any additional constructors provided by the mixin
         using base_t::base_t;
 
         explicit basic_iterator(Cur && cur)
@@ -589,8 +542,8 @@ namespace ranges
             return range_access::read(pos());
         }
         CPP_member
-        constexpr auto operator*() //
-            noexcept(noexcept(iter_reference_t{cxx14::declval<Cur &>()})) //
+        constexpr auto operator*()
+            noexcept(noexcept(iter_reference_t{cxx14::declval<Cur &>()}))
             -> CPP_ret(iter_reference_t)(
                 requires detail::has_cursor_next<Cur> &&
                     detail::is_writable_cursor_v<Cur>)
@@ -607,14 +560,13 @@ namespace ranges
             return const_reference_t{pos()};
         }
         CPP_member
-        constexpr auto operator*() noexcept //
+        constexpr auto operator*() noexcept
             -> CPP_ret(basic_iterator &)(
                 requires (!detail::has_cursor_next<Cur>))
         {
             return *this;
         }
 
-        // Use cursor's arrow() member, if any.
         template(typename C = Cur)(
             requires detail::has_cursor_arrow<C>)
         constexpr detail::cursor_arrow_t<C> operator-> () const
@@ -622,8 +574,6 @@ namespace ranges
         {
             return range_access::arrow(pos());
         }
-        // Otherwise, if iter_reference_t is an lvalue reference to cv-qualified
-        // iter_value_t, return the address of **this.
         template(typename C = Cur)(
             requires (!detail::has_cursor_arrow<C>) AND detail::readable_cursor<C> AND
                 ranges::cxx14_port::is_lvalue_reference<const_reference_t>::value AND
@@ -636,7 +586,7 @@ namespace ranges
         }
 
         CPP_member
-        constexpr auto operator++() //
+        constexpr auto operator++()
             -> CPP_ret(basic_iterator &)(
                 requires detail::has_cursor_next<Cur>)
         {
@@ -644,7 +594,7 @@ namespace ranges
             return *this;
         }
         CPP_member
-        constexpr auto operator++() noexcept //
+        constexpr auto operator++() noexcept
             -> CPP_ret(basic_iterator &)(
                 requires (!detail::has_cursor_next<Cur>))
         {
@@ -658,12 +608,10 @@ namespace ranges
             ++*this;
             return tmp;
         }
-        // Attempt to satisfy the C++17 iterator requirements by returning a
-        // proxy from postfix increment:
         template(typename A = assoc_types_, typename V = typename A::value_type)(
             requires constructible_from<V, typename A::reference> AND
                 move_constructible<V>)
-        constexpr auto post_increment_(ranges::cxx14_port::true_type, int) //
+        constexpr auto post_increment_(ranges::cxx14_port::true_type, int)
             -> detail::postfix_increment_proxy<V>
         {
             detail::postfix_increment_proxy<V> p{**this};
@@ -693,7 +641,7 @@ namespace ranges
             return *this;
         }
         CPP_member
-        constexpr auto operator--(int) //
+        constexpr auto operator--(int)
             -> CPP_ret(basic_iterator)(
                 requires detail::bidirectional_cursor<Cur>)
         {
@@ -702,7 +650,7 @@ namespace ranges
             return tmp;
         }
         CPP_member
-        constexpr auto operator+=(difference_type n) //
+        constexpr auto operator+=(difference_type n)
             -> CPP_ret(basic_iterator &)(
                 requires detail::random_access_cursor<Cur>)
         {
@@ -710,7 +658,7 @@ namespace ranges
             return *this;
         }
         CPP_member
-        constexpr auto operator-=(difference_type n) //
+        constexpr auto operator-=(difference_type n)
             -> CPP_ret(basic_iterator &)(
                 requires detail::random_access_cursor<Cur>)
         {
@@ -718,7 +666,7 @@ namespace ranges
             return *this;
         }
         CPP_member
-        constexpr auto operator[](difference_type n) const //
+        constexpr auto operator[](difference_type n) const
             -> CPP_ret(const_reference_t)(
                 requires detail::random_access_cursor<Cur>)
         {
@@ -726,8 +674,6 @@ namespace ranges
         }
 
 #if !RANGES_BROKEN_CPO_LOOKUP
-        // Optionally support hooking iter_move when the cursor sports a
-        // move() member function.
         template<typename C = Cur>
         friend constexpr auto iter_move(basic_iterator const & it) noexcept(
             noexcept(range_access::move(cxx14::declval<C const &>())))
@@ -785,7 +731,7 @@ namespace ranges
 
     template(typename Cur)(
         requires detail::random_access_cursor<Cur>)
-    constexpr basic_iterator<Cur> //
+    constexpr basic_iterator<Cur>
     operator+(basic_iterator<Cur> left, typename basic_iterator<Cur>::difference_type n)
     {
         left += n;
@@ -793,7 +739,7 @@ namespace ranges
     }
     template(typename Cur)(
         requires detail::random_access_cursor<Cur>)
-    constexpr basic_iterator<Cur> //
+    constexpr basic_iterator<Cur>
     operator+(typename basic_iterator<Cur>::difference_type n, basic_iterator<Cur> right)
     {
         right += n;
@@ -801,7 +747,7 @@ namespace ranges
     }
     template(typename Cur)(
         requires detail::random_access_cursor<Cur>)
-    constexpr basic_iterator<Cur> //
+    constexpr basic_iterator<Cur>
     operator-(basic_iterator<Cur> left, typename basic_iterator<Cur>::difference_type n)
     {
         left -= n;
@@ -809,7 +755,7 @@ namespace ranges
     }
     template(typename Cur2, typename Cur)(
         requires detail::sized_sentinel_for_cursor<Cur2, Cur>)
-    constexpr typename basic_iterator<Cur>::difference_type //
+    constexpr typename basic_iterator<Cur>::difference_type
     operator-(basic_iterator<Cur2> const & left, basic_iterator<Cur> const & right)
     {
         return range_access::distance_to(range_access::pos(right),
@@ -817,19 +763,18 @@ namespace ranges
     }
     template(typename S, typename Cur)(
         requires detail::sized_sentinel_for_cursor<S, Cur>)
-    constexpr typename basic_iterator<Cur>::difference_type //
+    constexpr typename basic_iterator<Cur>::difference_type
     operator-(S const & left, basic_iterator<Cur> const & right)
     {
         return range_access::distance_to(range_access::pos(right), left);
     }
     template(typename Cur, typename S)(
         requires detail::sized_sentinel_for_cursor<S, Cur>)
-    constexpr typename basic_iterator<Cur>::difference_type //
+    constexpr typename basic_iterator<Cur>::difference_type
     operator-(basic_iterator<Cur> const & left, S const & right)
     {
         return -(right - left);
     }
-    // Asymmetric comparisons
     template(typename Left, typename Right)(
         requires detail::sized_sentinel_for_cursor<Right, Left>)
     constexpr bool operator<(basic_iterator<Left> const & left,
@@ -862,8 +807,6 @@ namespace ranges
 #if RANGES_BROKEN_CPO_LOOKUP
     namespace _basic_iterator_
     {
-        // Optionally support hooking iter_move when the cursor sports a
-        // move() member function.
         template<typename Cur>
         constexpr auto iter_move(basic_iterator<Cur> const & it) noexcept(
             noexcept(range_access::move(cxx14::declval<Cur const &>())))
@@ -873,10 +816,9 @@ namespace ranges
         {
             return range_access::move(range_access::pos(it));
         }
-    } // namespace _basic_iterator_
+    }
 #endif
 
-    /// Get a cursor from a basic_iterator
     struct get_cursor_fn
     {
         template<typename Cur>
@@ -897,15 +839,11 @@ namespace ranges
         }
     };
 
-    /// \sa `get_cursor_fn`
     RANGES_INLINE_VARIABLE(get_cursor_fn, get_cursor)
-    /// @}
-} // namespace ranges
+}
 
-/// \cond
 namespace concepts
 {
-    // common_reference specializations for basic_proxy_reference
     template<typename Cur, typename U, template<typename> class TQual,
              template<typename> class UQual>
     struct basic_common_reference<::ranges::detail::basic_proxy_reference_<Cur, true>, U,
@@ -927,7 +865,6 @@ namespace concepts
                                ::ranges::detail::cursor_reference_t<Cur2>, TQual, UQual>
     {};
 
-    // common_type specializations for basic_proxy_reference
     template<typename Cur, typename U>
     struct common_type<::ranges::detail::basic_proxy_reference_<Cur, true>, U>
       : common_type<::ranges::range_access::cursor_value_t<Cur>, U>
@@ -942,7 +879,7 @@ namespace concepts
       : common_type<::ranges::range_access::cursor_value_t<Cur1>,
                     ::ranges::range_access::cursor_value_t<Cur2>>
     {};
-} // namespace concepts
+}
 
 #if RANGES_CXX_VER > RANGES_CXX_STD_17
 RANGES_DIAGNOSTIC_PUSH
@@ -952,7 +889,6 @@ RANGES_BEGIN_NAMESPACE_VERSION
     template<typename, typename, template <typename> class, template<typename> class>
     struct basic_common_reference;
 
-    // common_reference specializations for basic_proxy_reference
     template<typename Cur, typename U, template<typename> class TQual,
              template<typename> class UQual>
     struct basic_common_reference<::ranges::detail::basic_proxy_reference_<Cur, true>, U,
@@ -977,7 +913,6 @@ RANGES_BEGIN_NAMESPACE_VERSION
     template<typename...>
     struct common_type;
 
-    // common_type specializations for basic_proxy_reference
     template<typename Cur, typename U>
     struct common_type<::ranges::detail::basic_proxy_reference_<Cur, true>, U>
       : common_type<::ranges::range_access::cursor_value_t<Cur>, U>
@@ -995,11 +930,10 @@ RANGES_BEGIN_NAMESPACE_VERSION
 RANGES_END_NAMESPACE_VERSION
 RANGES_END_NAMESPACE_STD
 RANGES_DIAGNOSTIC_POP
-#endif // RANGES_CXX_VER > RANGES_CXX_STD_17
+#endif
 
 namespace ranges
 {
-    /// \cond
     namespace detail
     {
         template<typename Cur, bool IsReadable>
@@ -1020,9 +954,8 @@ namespace ranges
 
         template<typename Cur>
         using std_iterator_traits = std_iterator_traits_<Cur, (bool)readable_cursor<Cur>>;
-    } // namespace detail
-    /// \endcond
-} // namespace ranges
+    }
+}
 
 namespace std
 {
@@ -1030,8 +963,7 @@ namespace std
     struct iterator_traits<::ranges::basic_iterator<Cur>>
       : ::ranges::detail::std_iterator_traits<Cur>
     {};
-} // namespace std
-/// \endcond
+}
 
 RANGES_DIAGNOSTIC_POP
 

@@ -1,13 +1,6 @@
-/*
- * Copyright (c) 2016-2022 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #ifndef CPPSORT_DETAIL_MERGE_INSERTION_SORT_H_
 #define CPPSORT_DETAIL_MERGE_INSERTION_SORT_H_
 
-////////////////////////////////////////////////////////////
-// Headers
-////////////////////////////////////////////////////////////
 #include <iterator>
 #include <utility>
 #include <cpp-sort/utility/as_function.h>
@@ -28,16 +21,11 @@ namespace cppsort
 {
 namespace detail
 {
-    ////////////////////////////////////////////////////////////
-    // Iterator used to sort groups
 
     template<typename Iterator>
     class group_iterator
     {
         public:
-
-            ////////////////////////////////////////////////////////////
-            // Public types
 
             using iterator_category = iterator_category_t<Iterator>;
             using iterator_type     = Iterator;
@@ -46,18 +34,12 @@ namespace detail
             using pointer           = pointer_t<Iterator>;
             using reference         = reference_t<Iterator>;
 
-            ////////////////////////////////////////////////////////////
-            // Constructors
-
             group_iterator() = default;
 
             group_iterator(Iterator it, difference_type size):
                 _it(static_cast<typename std::remove_reference<decltype((it))>::type&&>(it)),
                 _size(size)
             {}
-
-            ////////////////////////////////////////////////////////////
-            // Members access
 
             CPPSORT_ATTRIBUTE_NODISCARD
             auto base() const
@@ -73,9 +55,6 @@ namespace detail
                 return _size;
             }
 
-            ////////////////////////////////////////////////////////////
-            // Element access
-
             CPPSORT_ATTRIBUTE_NODISCARD
             auto operator*() const
                 -> reference
@@ -89,9 +68,6 @@ namespace detail
             {
                 return &(operator*());
             }
-
-            ////////////////////////////////////////////////////////////
-            // Increment/decrement operators
 
             auto operator++()
                 -> group_iterator&
@@ -121,9 +97,6 @@ namespace detail
                 return *this;
             }
 
-            ////////////////////////////////////////////////////////////
-            // Comparison operators
-
             CPPSORT_ATTRIBUTE_NODISCARD
             friend auto operator==(const group_iterator& lhs, const group_iterator& rhs)
                 -> bool
@@ -137,9 +110,6 @@ namespace detail
             {
                 return lhs.base() != rhs.base();
             }
-
-            ////////////////////////////////////////////////////////////
-            // Relational operators
 
             CPPSORT_ATTRIBUTE_NODISCARD
             friend auto operator<(const group_iterator& lhs, const group_iterator& rhs)
@@ -168,9 +138,6 @@ namespace detail
             {
                 return lhs.base() >= rhs.base();
             }
-
-            ////////////////////////////////////////////////////////////
-            // Arithmetic operators
 
             CPPSORT_ATTRIBUTE_NODISCARD
             friend auto operator+(group_iterator it, difference_type size)
@@ -203,9 +170,6 @@ namespace detail
                 return (lhs.base() - rhs.base()) / lhs.size();
             }
 
-            ////////////////////////////////////////////////////////////
-            // iter_swap
-
             friend auto iter_swap(group_iterator lhs, group_iterator rhs)
                 -> void
             {
@@ -217,9 +181,6 @@ namespace detail
             Iterator _it;
             difference_type _size;
     };
-
-    ////////////////////////////////////////////////////////////
-    // Construction function
 
     template<typename Iterator>
     CPPSORT_ATTRIBUTE_NODISCARD
@@ -238,9 +199,6 @@ namespace detail
         return { it.base(), size };
     }
 
-    ////////////////////////////////////////////////////////////
-    // Merge-insertion sort
-
     template<typename RandomAccessIterator, typename NodeType, typename Compare, typename Projection>
     auto merge_insertion_sort_impl(group_iterator<RandomAccessIterator> first,
                                    group_iterator<RandomAccessIterator> last,
@@ -253,20 +211,12 @@ namespace detail
 
         auto&& proj = utility::as_function(projection);
 
-        // Whether there is a stray element not in a pair
-        // at the end of the chain
         bool has_stray = (size % 2 != 0);
-
-        ////////////////////////////////////////////////////////////
-        // Group elements by pairs
 
         auto end = has_stray ? cxx14::prev(last) : last;
         for (auto it = first ; it != end ; it += 2) {
             iter_swap_if(it, cxx14::next(it), compare, projection);
         }
-
-        ////////////////////////////////////////////////////////////
-        // Recursively sort the pairs by max
 
         merge_insertion_sort_impl(
             make_group_iterator(first, 2),
@@ -274,16 +224,8 @@ namespace detail
             node_pool, compare, projection
         );
 
-        ////////////////////////////////////////////////////////////
-        // Separate main chain and pend elements
-
         using list_t = fixed_size_list<list_node<group_iterator<RandomAccessIterator>>>;
 
-        // Reusing the node pool allows to halve the number of nodes
-        // allocated by the algorithm, but we need to reset the links
-        // between the nodes so that the future allocations remain
-        // somewhat cache-friendly - it is theoretically more work,
-        // but benchmarks proved that it made a huge difference
         auto node_pool_reset = make_scope_exit([&node_pool, size, group_size=first.size()] {
             if (group_size > 1) {
                 node_pool.reset_nodes(size);
@@ -291,14 +233,10 @@ namespace detail
         });
         node_pool_reset.deactivate();
 
-        // The first pend element is always part of the main chain,
-        // so we can safely initialize the list with the first two
-        // elements of the sequence
         list_t chain(node_pool);
         chain.push_back(first);
         chain.push_back(cxx14::next(first));
 
-        // Upper bounds for the insertion of pend elements
         immovable_vector<typename list_t::iterator> pend((size + 1) / 2 - 1);
 
         for (auto it = first + 2 ; it != end ; it += 2) {
@@ -306,39 +244,13 @@ namespace detail
             pend.emplace_back(tmp);
         }
 
-        // Add the last element to pend if it exists; when it
-        // exists, it always has to be inserted in the full chain,
-        // so giving it chain.end() as end insertion point is ok
         if (has_stray) {
             pend.emplace_back(chain.end());
         }
 
-        ////////////////////////////////////////////////////////////
-        // Binary insertion into the main chain
-
         auto current_it = first;
         auto current_pend = pend.begin();
 
-        // At each cycle, we need to find the optimal pend element where to
-        // start the insertion cycle again in a way that minimizes the number
-        // of comparisons performed. The indices of the optimal sequence of
-        // pend elements happens to follow a sequence known as Jacobsthal
-        // numbers: https://oeis.org/A001045
-        //
-        // Due to the element-per-element nature of the algorithm we are using,
-        // we don't need to know the position of a pend element, but its
-        // relative position to the previous one, in other words we don't need
-        // J(n+1), but J(n+1) - J(n). Thanks to the following equivalence it
-        // can be computed fairly cheaply:
-        // J(n+1) = 2^n - J(n)
-        // J(n+2) - J(n+1) = 2^(n+1) - J(n+1) - J(n+1)
-        //                 = 2^(n+1) - 2J(n+1)
-        //                 = 2(2^n - J(n+1))
-        //                 = 2(2^n - (2^n - J(n)))
-        //                 = 2(2^n - 2^n + Jn)
-        //                 = 2J(n)
-        // By keeping track of powers of two and J(n), J(n+1) - J(n) can thus
-        // be computed with two shifts and a subtraction.
         for (typename list_t::difference_type pow2 = 1, jn = 0, dist = 2;
              dist <= pend.end() - current_pend;
              pow2 *= 2, jn = pow2 - jn, dist = 2 * jn) {
@@ -363,9 +275,6 @@ namespace detail
             current_pend += dist;
         }
 
-        // If there are pend elements left, insert them into the main
-        // chain, the order of insertion does not matter so forward
-        // traversal is ok
         while (current_pend != pend.end()) {
             current_it += 2;
             auto insertion_point = detail::upper_bound(
@@ -376,10 +285,6 @@ namespace detail
             ++current_pend;
         }
 
-        ////////////////////////////////////////////////////////////
-        // Move values in order to a cache then back to origin
-
-        // Number of sub-iterators
         auto full_size = size * first.size();
 
         immovable_vector<rvalue_type_t<RandomAccessIterator>> cache(full_size);
@@ -390,7 +295,6 @@ namespace detail
         }
         detail::move(cache.begin(), cache.end(), first.base());
 
-        // Everything else worked, it's now safe to reset the node pool
         node_pool_reset.activate();
     }
 
@@ -408,7 +312,6 @@ namespace detail
             return;
         }
 
-        // Make a node pool big enough to hold all the values
         using node_type = list_node<group_iterator<RandomAccessIterator>>;
         fixed_size_list_node_pool<node_type> node_pool(size);
 
@@ -421,4 +324,4 @@ namespace detail
     }
 }}
 
-#endif // CPPSORT_DETAIL_MERGE_INSERTION_SORT_H_
+#endif

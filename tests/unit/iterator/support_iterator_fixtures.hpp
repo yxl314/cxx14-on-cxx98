@@ -1,23 +1,3 @@
-// Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
-// 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
-// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
-
-// iterator 单元测试共享夹具（辅助头，不是 *_test.cpp，不单独注册 CTest）。
-//
-// 只使用公开接口：<cxx14/iterator/iterator.hpp>、<cxx14/move/move.hpp>、
-// <cxx14/type_traits/type_traits.hpp>。全部定义在测试命名空间内、类内联或 inline
-// 函数，可安全被多个测试 TU 包含（无跨 TU 可变全局状态）。
-//
-// 夹具分工：
-//   * counting 迭代器族：四类 cxx14 tag（input/forward/bidirectional/random_access），
-//     记录 ++ / -- / / - / += 次数，用于锁定 distance/advance 的类别最优路径；
-//   * 宿主 std tag 迭代器：std::input / std::forward 派生 tag，用于锁定归一互操作；
-//   * movable + tag_sequence：C++98 tag<T> 移动载体与插入迭代器的容器地址绕过；
-//   * proxy_reference/proxy_iterator：代理引用迭代器（reference 非引用类型）；
-//   * 三种 operator& 劫持元素：reverse_iterator / istream_iterator 的 DR 2188 回归；
-//   * streambuf 夹具：单字符、区间、写失败——流迭代器的缓存/失败边界。
 #ifndef CXX14_TESTS_UNIT_ITERATOR_SUPPORT_ITERATOR_FIXTURES_HPP
 #define CXX14_TESTS_UNIT_ITERATOR_SUPPORT_ITERATOR_FIXTURES_HPP 1
 
@@ -33,15 +13,12 @@
 namespace iterator_test_support
 {
 
-// ---------------------------------------------------------------------------
-// 操作计次：distance/advance 的“类别最优路径”可观察量。
-// ---------------------------------------------------------------------------
 struct counters
 {
   int increments;
   int decrements;
-  int subtractions;   // random access distance 用 operator-
-  int advances;       // random access advance 用 operator+=
+  int subtractions;
+  int advances;
   counters() : increments(0), decrements(0), subtractions(0), advances(0) {}
   void reset()
   {
@@ -52,7 +29,6 @@ struct counters
   }
 };
 
-// input 类别：只支持单遍 ++/*/==/!=。
 class input_counting_iterator
 {
 public:
@@ -88,7 +64,6 @@ private:
   counters* _counter;
 };
 
-// forward 类别：派生自 input，用于验证 distance/advance 走 input 路径。
 class forward_counting_iterator
 {
 public:
@@ -124,7 +99,6 @@ private:
   counters* _counter;
 };
 
-// bidirectional 类别：正负 advance、distance 的线性回退路径。
 class bidirectional_counting_iterator
 {
 public:
@@ -174,7 +148,6 @@ private:
   counters* _counter;
 };
 
-// random_access 类别：distance 用一次 operator-，advance 用一次 operator+=。
 class random_counting_iterator
 {
 public:
@@ -254,8 +227,6 @@ private:
   counters* _counter;
 };
 
-// 宿主 std tag 迭代器：类别 typedef 是 ::std::*_iterator_tag（不是 cxx14 tag）。
-// 宿主 input tag 与宿主 forward tag（派生自 input）用于锁定 tag 归一互操作。
 class host_input_counting_iterator
 {
 public:
@@ -330,10 +301,6 @@ private:
   counters* _counter;
 };
 
-// ---------------------------------------------------------------------------
-// C++98 移动语义载体：类类型由 tag<T> 表达“可被搬空”，供 move_iterator 与
-// 插入迭代器的 B 类边界（C++14 T&& 的 C++98 载体）使用。
-// ---------------------------------------------------------------------------
 class movable
 {
 public:
@@ -358,8 +325,6 @@ public:
   int value;
 };
 
-// 支持 push_back / push_front / insert 且**重载 operator&** 的容器：
-// 插入迭代器必须绕过 operator& 取容器真实地址（取到 0 指针即崩/失败）。
 class tag_sequence
 {
 public:
@@ -404,10 +369,6 @@ private:
   ::std::vector<movable> _items;
 };
 
-// ---------------------------------------------------------------------------
-// 代理引用迭代器：iterator_traits<It>::reference 是**非引用**的值类型（代理）。
-// move_iterator 必须原样保留代理（C++14 conditional 语义），写穿透仍可用。
-// ---------------------------------------------------------------------------
 class proxy_reference
 {
 public:
@@ -486,18 +447,12 @@ private:
   int* _p;
 };
 
-// ---------------------------------------------------------------------------
-// operator& 劫持元素（DR 2188 / LWG 1052 / BUG-ITERATOR-002/003 回归）：
-// 取真实地址必须用 addressof 语义，裸 & 会得到代理地址 / 空指针 / const 指针。
-// 真实地址一律由数组指针算术给出（不经过 operator&）。
-// ---------------------------------------------------------------------------
 inline int* hijack_sentinel_address()
 {
   static int sentinel = 20141210;
   return &sentinel;
 }
 
-// 形态一：operator& 返回“代理地址”（既非空也非元素真实地址）。
 class address_hijack_proxy
 {
 public:
@@ -506,7 +461,6 @@ public:
   int value;
 };
 
-// 形态二：operator& 返回空指针。
 class address_hijack_null
 {
 public:
@@ -514,7 +468,6 @@ public:
   int value;
 };
 
-// 形态三：只有 const 限定 operator&（裸 & 会得到 const 指针）。
 class address_hijack_const_only
 {
 public:
@@ -523,7 +476,6 @@ public:
   int value;
 };
 
-// istream_iterator<T> 的元素类型：读入后 operator-> 必须给真实地址。
 class stream_read_trap
 {
 public:
@@ -535,11 +487,6 @@ public:
 inline ::std::istream& operator>>(::std::istream& in, stream_read_trap& trap)
 { return in >> trap.value; }
 
-// ---------------------------------------------------------------------------
-// streambuf 夹具。
-// ---------------------------------------------------------------------------
-
-// 单字符输入缓冲：读一个字符后 sbumpc/underflow 返回 eof。
 class one_char_streambuf : public ::std::streambuf
 {
 public:
@@ -550,14 +497,12 @@ private:
   char _ch;
 };
 
-// 区间输入缓冲：由调用方提供可写 char 数组 [begin, end)。
 class range_streambuf : public ::std::streambuf
 {
 public:
   range_streambuf(char* begin, char* end) { this->setg(begin, begin, end); }
 };
 
-// 写出失败缓冲：无可用 put 区，overflow 恒返回 eof → sputc 失败。
 class failing_write_streambuf : public ::std::streambuf
 {
 protected:
@@ -565,6 +510,6 @@ protected:
   { return traits_type::eof(); }
 };
 
-} // namespace iterator_test_support
+}
 
 #endif

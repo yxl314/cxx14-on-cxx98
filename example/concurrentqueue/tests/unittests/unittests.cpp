@@ -1,20 +1,11 @@
-// ©2013-2014 Cameron Desrochers.
-// Distributed under the simplified BSD license (see the LICENSE file that
-// should have come with this file).
-
-// Unit tests for moodycamel::ConcurrentQueue
-
 #define likely MAKE_SURE_LIKELY_MACRO_CAN_PEACEFULLY_COEXIST
 #define unlikely MAKE_SURE_UNLIKELY_MACRO_CAN_PEACEFULLY_COEXIST
 
 #include <cstdio>
-#include <cxx14/cxx14.hpp>   // 消费方侧也统一用 cxx14 并发/原子/chrono 设施
+#include <cxx14/cxx14.hpp>
 #include <cstdlib>
 #include <cstring>
 #include <string>
-/* B13：定宽/尺寸类型改用本仓公开头。`<cstddef>` 因 B13/M3 例外（max_align_t
- * 对齐 shim，PORTING §14.5）显式保留；`<cstdint>` **仅**供下方 B13 同型
- * static_assert（迁移等价性证据）使用，不属于 CQ 代码迁移面。 */
 #include <cstddef>
 #include <cstdint>
 #include <cxx14/cstddef.hpp>
@@ -22,11 +13,6 @@
 #include <string>
 #include <iterator>
 
-/* ── B13 迁移等价性证据（M1/M2）────────────────────────────────────────────
- * cxx14 定宽整型/尺寸类型与宿主 std 同型 ⇒ 迁移只是拼写替换，不改 ABI、重载
- * 决议与语义。本块按设计保留 `std::` 拼写（仅此块），不参与“迁移面 grep”。
- * 注意：`max_align_t` 不在此列——B13/M3 的 B 类例外（对齐语义不可 1:1，CQ
- * 继续使用宿主 std::max_align_t，见 PORTING §14.5）。 */
 static_assert(::cxx14::is_same< ::cxx14::uint8_t,   ::std::uint8_t >::value,   "B13: uint8_t must be same type");
 static_assert(::cxx14::is_same< ::cxx14::uint16_t,  ::std::uint16_t >::value,  "B13: uint16_t must be same type");
 static_assert(::cxx14::is_same< ::cxx14::uint32_t,  ::std::uint32_t >::value,  "B13: uint32_t must be same type");
@@ -48,7 +34,7 @@ void operator delete(void* ptr, MakeSureCustomNewCanPeacefullyCoexist* x);
 #ifndef NOMINMAX
 #define NOMINMAX
 #endif
-#include <windows.h>		// Not because we need it, but to ensure no conflicts arise with the queue's declarations
+#include <windows.h>
 #endif
 
 #include "minitest.h"
@@ -63,13 +49,10 @@ namespace {
 	{
 		union tag {
 			cxx14::size_t size;
-			/* B13/M3（B 类例外）：max_align_t 保留宿主类型——本 shim 用平台
-			 * max_align_t 校验跟踪分配器返回块的对齐参照；cxx14::max_align_t
-			 * 只承诺“对齐不更小”，不可 1:1 替代（PORTING §14.5）。 */
 #ifdef __GNUC__
-			max_align_t dummy;		// GCC forgot to add it to std:: for a while
+			max_align_t dummy;
 #else
-			std::max_align_t dummy;	// Others (e.g. MSVC) insist it can *only* be accessed via std::
+			std::max_align_t dummy;
 #endif
 		};
 		
@@ -176,7 +159,6 @@ struct LargerImplicitIndexTraits : public MallocTrackingTraits
 	static const size_t IMPLICIT_INITIAL_INDEX_SIZE = 16;
 };
 
-// Note: Not thread safe!
 struct Foo
 {
 	static int& nextId() { static int i; return i; }
@@ -193,7 +175,6 @@ struct Foo
 	{
 		++destroyCount();
 		if (id == -2) {
-			// Double free!
 			destroyedInOrder() = false;
 		}
 		else if (id != -1) {
@@ -227,10 +208,6 @@ struct Moveable {
 	int id;
 
 #if defined(_MSC_VER) && _MSC_VER < 1800
-	// VS2012's std::is_nothrow_[move_]constructible is broken, so the queue never attempts to
-	// move objects with that compiler. In this case, we don't know whether it's really a copy
-	// or not being done, so give the benefit of the doubt (given the tests pass on other platforms)
-	// and assume it would have done a move if it could have (don't set copied to true).
 	Moveable(Moveable const& o) MOODYCAMEL_NOEXCEPT : moved(o.moved), copied(o.copied), id(o.id) { }
 	void operator=(Moveable const& o) MOODYCAMEL_NOEXCEPT { moved = o.moved; copied = o.copied; id = o.id; }
 #else
@@ -319,7 +296,7 @@ public:
 
 #ifdef _MSC_VER
 #pragma warning(push)
-#pragma warning(disable: 4324)  // structure was padded due to alignment specifier
+#pragma warning(disable: 4324)
 #endif
 
 struct MOODYCAMEL_ALIGNAS(SUPER_ALIGNMENT) VeryAligned {
@@ -397,17 +374,14 @@ public:
 		REGISTER_TEST(blocking_wrappers);
 		REGISTER_TEST(timed_blocking_wrappers);
 
-		//c_api/concurrentqueue
 		REGISTER_TEST(c_api_create);
 		REGISTER_TEST(c_api_enqueue);
 		REGISTER_TEST(c_api_try_dequeue);
 		REGISTER_TEST(c_api_destroy);
 		
-		// Semaphore
 		REGISTER_TEST(acquire_and_signal);
 		REGISTER_TEST(try_acquire_and_signal);
 		
-		// Core algos
 		REGISTER_TEST(core_add_only_list);
 		REGISTER_TEST(core_thread_local);
 		REGISTER_TEST(core_free_list);
@@ -421,7 +395,6 @@ public:
 	bool postTest(bool testSucceeded) override
 	{
 		if (testSucceeded) {
-			// If this assertion fails, there's necessarily a memory leak somewhere!
 			ASSERT_OR_FAIL(tracking_allocator::current_usage() == 0);
 		}
 		return true;
@@ -601,7 +574,6 @@ public:
 	
 	bool enqueue_and_dequeue_a_few()
 	{
-		// Fairly straightforward mass enqueue and dequeue
 		{
 			ConcurrentQueue<int, TestTraits<16>> q;
 			ProducerToken tok(q);
@@ -618,7 +590,6 @@ public:
 			ASSERT_OR_FAIL(!q.try_dequeue_from_producer(tok, item));
 		}
 		
-		// Interleaved enqueue and dequeue (though still no threads involved)
 		{
 			ConcurrentQueue<int, TestTraits<16>> q;
 			ProducerToken tok(q);
@@ -638,7 +609,6 @@ public:
 			ASSERT_OR_FAIL(!q.try_dequeue_from_producer(tok, item));
 		}
 		
-		// Implicit usage
 		{
 			ConcurrentQueue<int, TestTraits<16>> q;
 			
@@ -686,12 +656,11 @@ public:
 		
 		Traits2::reset();
 		{
-			// Implicit, block allocation required
 			ConcurrentQueue<int, Traits2> q(2);
 			ASSERT_OR_FAIL(Traits2::malloc_count() == 1);
 			
 			q.enqueue_bulk(arr123, 3);
-			ASSERT_OR_FAIL(Traits2::malloc_count() == 4);		// One for producer, one for block index, one for block
+			ASSERT_OR_FAIL(Traits2::malloc_count() == 4);
 			
 			int item;
 			for (int i = 0; i != 3; ++i) {
@@ -703,12 +672,11 @@ public:
 		
 		Traits4::reset();
 		{
-			// Implicit, block allocation not required (end on block boundary)
 			ConcurrentQueue<int, Traits4> q(2);
 			ASSERT_OR_FAIL(Traits4::malloc_count() == 1);
 			
 			q.enqueue_bulk(arr1234, 4);
-			ASSERT_OR_FAIL(Traits4::malloc_count() == 3);		// One for producer, one for block index
+			ASSERT_OR_FAIL(Traits4::malloc_count() == 3);
 			
 			int item;
 			for (int i = 0; i != 4; ++i) {
@@ -720,12 +688,11 @@ public:
 		
 		Traits2::reset();
 		{
-			// Implicit, allocation fail
 			ConcurrentQueue<int, Traits2> q(2);
 			ASSERT_OR_FAIL(Traits2::malloc_count() == 1);
 			
 			ASSERT_OR_FAIL(!q.try_enqueue_bulk(arr123, 3));
-			ASSERT_OR_FAIL(Traits2::malloc_count() == 3);		// Still has to allocate implicit producer and block index
+			ASSERT_OR_FAIL(Traits2::malloc_count() == 3);
 			
 			int item;
 			ASSERT_OR_FAIL(!q.try_dequeue(item));
@@ -741,12 +708,11 @@ public:
 		
 		Traits2::reset();
 		{
-			// Implicit, block allocation not required
 			ConcurrentQueue<int, Traits2> q(4);
 			ASSERT_OR_FAIL(Traits2::malloc_count() == 1);
 			
 			q.enqueue_bulk(arr1234, 4);
-			ASSERT_OR_FAIL(Traits2::malloc_count() == 3);		// One for producer, one for block index
+			ASSERT_OR_FAIL(Traits2::malloc_count() == 3);
 			
 			int item;
 			for (int i = 0; i != 4; ++i) {
@@ -758,14 +724,13 @@ public:
 		
 		Traits4::reset();
 		{
-			// Implicit, block allocation required (end not on block boundary)
 			ConcurrentQueue<int, Traits4> q(4);
 			ASSERT_OR_FAIL(Traits4::malloc_count() == 1);
 			
 			ASSERT_OR_FAIL(q.enqueue(0));
 			
 			ASSERT_OR_FAIL(q.enqueue_bulk(arr1234, 4));
-			ASSERT_OR_FAIL(Traits4::malloc_count() == 4);		// One for producer, one for block index, one for block
+			ASSERT_OR_FAIL(Traits4::malloc_count() == 4);
 			
 			int item;
 			for (int i = 0; i != 5; ++i) {
@@ -777,14 +742,13 @@ public:
 		
 		Traits4::reset();
 		{
-			// Implicit, block allocation not required (end not on block boundary)
 			ConcurrentQueue<int, Traits4> q(5);
 			ASSERT_OR_FAIL(Traits4::malloc_count() == 1);
 			
 			ASSERT_OR_FAIL(q.enqueue(0));
 			
 			ASSERT_OR_FAIL(q.enqueue_bulk(arr1234, 4));
-			ASSERT_OR_FAIL(Traits4::malloc_count() == 3);		// One for producer, one for block index
+			ASSERT_OR_FAIL(Traits4::malloc_count() == 3);
 			
 			int item;
 			for (int i = 0; i != 5; ++i) {
@@ -796,12 +760,11 @@ public:
 		
 		Traits2::reset();
 		{
-			// Implicit, block allocation fail (end not on block boundary) -- test rewind
 			ConcurrentQueue<int, Traits2> q(4);
 			ASSERT_OR_FAIL(Traits2::malloc_count() == 1);
 			
 			ASSERT_OR_FAIL(q.enqueue(17));
-			ASSERT_OR_FAIL(Traits2::malloc_count() == 3);		// One for producer, one for block index
+			ASSERT_OR_FAIL(Traits2::malloc_count() == 3);
 			
 			ASSERT_OR_FAIL(!q.try_enqueue_bulk(arr123456, 6));
 			ASSERT_OR_FAIL(Traits2::malloc_count() == 3);
@@ -814,30 +777,26 @@ public:
 		
 		Traits2::reset();
 		{
-			// Implicit, enqueue nothing
 			ConcurrentQueue<int, Traits2> q(3);
 			ASSERT_OR_FAIL(Traits2::malloc_count() == 1);
 			
 			ASSERT_OR_FAIL(q.try_enqueue_bulk(arr123, 0));
-			ASSERT_OR_FAIL(Traits2::malloc_count() == 3);		// One for producer, one for block index
+			ASSERT_OR_FAIL(Traits2::malloc_count() == 3);
 			
 			int item;
 			ASSERT_OR_FAIL(!q.try_dequeue(item));
 		}
 		
-		////////
-		
 		Traits2::reset();
 		{
-			// Explicit, block allocation required
 			ConcurrentQueue<int, Traits2> q(2);
 			ASSERT_OR_FAIL(Traits2::malloc_count() == 1);
 			
 			ProducerToken tok(q);
-			ASSERT_OR_FAIL(Traits2::malloc_count() == 3);		// One for producer, one for block index
+			ASSERT_OR_FAIL(Traits2::malloc_count() == 3);
 			
 			q.enqueue_bulk(tok, arr123, 3);
-			ASSERT_OR_FAIL(Traits2::malloc_count() == 4);		// One for block
+			ASSERT_OR_FAIL(Traits2::malloc_count() == 4);
 			
 			int item;
 			for (int i = 0; i != 3; ++i) {
@@ -849,12 +808,11 @@ public:
 		
 		Traits4::reset();
 		{
-			// Explicit, block allocation not required (end on block boundary)
 			ConcurrentQueue<int, Traits4> q(2);
 			ASSERT_OR_FAIL(Traits4::malloc_count() == 1);
 			
 			ProducerToken tok(q);
-			ASSERT_OR_FAIL(Traits4::malloc_count() == 3);		// One for producer, one for block index
+			ASSERT_OR_FAIL(Traits4::malloc_count() == 3);
 			
 			q.enqueue_bulk(tok, arr1234, 4);
 			ASSERT_OR_FAIL(Traits4::malloc_count() == 3);
@@ -869,12 +827,11 @@ public:
 		
 		Traits2::reset();
 		{
-			// Explicit, allocation fail
 			ConcurrentQueue<int, Traits2> q(2);
 			ASSERT_OR_FAIL(Traits2::malloc_count() == 1);
 			
 			ProducerToken tok(q);
-			ASSERT_OR_FAIL(Traits2::malloc_count() == 3);		// One for producer, one for block index
+			ASSERT_OR_FAIL(Traits2::malloc_count() == 3);
 			
 			ASSERT_OR_FAIL(!q.try_enqueue_bulk(tok, arr123, 3));
 			ASSERT_OR_FAIL(Traits2::malloc_count() == 3);
@@ -893,12 +850,11 @@ public:
 		
 		Traits2::reset();
 		{
-			// Explicit, block allocation not required
 			ConcurrentQueue<int, Traits2> q(4);
 			ASSERT_OR_FAIL(Traits2::malloc_count() == 1);
 			
 			ProducerToken tok(q);
-			ASSERT_OR_FAIL(Traits2::malloc_count() == 3);		// One for producer, one for block index
+			ASSERT_OR_FAIL(Traits2::malloc_count() == 3);
 			
 			q.enqueue_bulk(tok, arr1234, 4);
 			ASSERT_OR_FAIL(Traits2::malloc_count() == 3);
@@ -913,17 +869,16 @@ public:
 		
 		Traits4::reset();
 		{
-			// Explicit, block allocation required (end not on block boundary)
 			ConcurrentQueue<int, Traits4> q(4);
 			ASSERT_OR_FAIL(Traits4::malloc_count() == 1);
 			
 			ProducerToken tok(q);
-			ASSERT_OR_FAIL(Traits4::malloc_count() == 3);		// One for producer, one for block index
+			ASSERT_OR_FAIL(Traits4::malloc_count() == 3);
 			
 			ASSERT_OR_FAIL(q.enqueue(tok, 0));
 			
 			ASSERT_OR_FAIL(q.enqueue_bulk(tok, arr1234, 4));
-			ASSERT_OR_FAIL(Traits4::malloc_count() == 4);		// One for block
+			ASSERT_OR_FAIL(Traits4::malloc_count() == 4);
 			
 			int item;
 			for (int i = 0; i != 5; ++i) {
@@ -935,12 +890,11 @@ public:
 		
 		Traits4::reset();
 		{
-			// Explicit, block allocation not required (end not on block boundary)
 			ConcurrentQueue<int, Traits4> q(5);
 			ASSERT_OR_FAIL(Traits4::malloc_count() == 1);
 			
 			ProducerToken tok(q);
-			ASSERT_OR_FAIL(Traits4::malloc_count() == 3);		// One for producer, one for block index
+			ASSERT_OR_FAIL(Traits4::malloc_count() == 3);
 			
 			ASSERT_OR_FAIL(q.enqueue(tok, 0));
 			
@@ -957,12 +911,11 @@ public:
 		
 		Traits2::reset();
 		{
-			// Explicit, block allocation fail (end not on block boundary) -- test rewind
 			ConcurrentQueue<int, Traits2> q(4);
 			ASSERT_OR_FAIL(Traits2::malloc_count() == 1);
 			
 			ProducerToken tok(q);
-			ASSERT_OR_FAIL(Traits2::malloc_count() == 3);		// One for producer, one for block index
+			ASSERT_OR_FAIL(Traits2::malloc_count() == 3);
 			
 			ASSERT_OR_FAIL(q.enqueue(tok, 17));
 			ASSERT_OR_FAIL(Traits2::malloc_count() == 3);
@@ -978,12 +931,11 @@ public:
 		
 		Traits2::reset();
 		{
-			// Explicit, enqueue nothing
 			ConcurrentQueue<int, Traits2> q(3);
 			ASSERT_OR_FAIL(Traits2::malloc_count() == 1);
 			
 			ProducerToken tok(q);
-			ASSERT_OR_FAIL(Traits2::malloc_count() == 3);		// One for producer, one for block index
+			ASSERT_OR_FAIL(Traits2::malloc_count() == 3);
 			
 			ASSERT_OR_FAIL(q.try_enqueue_bulk(tok, arr123, 0));
 			ASSERT_OR_FAIL(Traits2::malloc_count() == 3);
@@ -999,12 +951,11 @@ public:
 		
 		Traits4::reset();
 		{
-			// Explicit, re-use empty blocks
 			ConcurrentQueue<int, Traits4> q(8);
 			ASSERT_OR_FAIL(Traits4::malloc_count() == 1);
 			
 			ProducerToken tok(q);
-			ASSERT_OR_FAIL(Traits4::malloc_count() == 3);		// One for producer, one for block index
+			ASSERT_OR_FAIL(Traits4::malloc_count() == 3);
 			
 			for (int i = 0; i != 5; ++i) {
 				ASSERT_OR_FAIL(q.enqueue(tok, i));
@@ -1038,7 +989,6 @@ public:
 		typedef TestTraits<2, 32, true> RecycleTraits;
 		Traits::reset();
 		
-		// Explicit
 		{
 			ConcurrentQueue<int, Traits> q(7);
 			ASSERT_OR_FAIL(q.initialBlockPoolSize == 4);
@@ -1048,10 +998,9 @@ public:
 			
 			{
 				ProducerToken tok(q);
-				ASSERT_OR_FAIL(Traits::malloc_count() == 3);		// one for producer, one for its block index
+				ASSERT_OR_FAIL(Traits::malloc_count() == 3);
 				ASSERT_OR_FAIL(Traits::free_count() == 0);
 				
-				// Enqueue one item too many (force extra block allocation)
 				for (int i = 0; i != 9; ++i) {
 					ASSERT_OR_FAIL(q.enqueue(tok, i));
 				}
@@ -1059,35 +1008,29 @@ public:
 				ASSERT_OR_FAIL(Traits::malloc_count() == 4);
 				ASSERT_OR_FAIL(Traits::free_count() == 0);
 				
-				// Still room for one more...
 				ASSERT_OR_FAIL(q.enqueue(tok, 9));
 				ASSERT_OR_FAIL(Traits::malloc_count() == 4);
 				ASSERT_OR_FAIL(Traits::free_count() == 0);
 				
-				// No more room without further allocations
 				ASSERT_OR_FAIL(!q.try_enqueue(tok, 10));
 				ASSERT_OR_FAIL(Traits::malloc_count() == 4);
 				ASSERT_OR_FAIL(Traits::free_count() == 0);
 				
-				// Check items were enqueued properly
 				int item;
 				for (int i = 0; i != 10; ++i) {
 					ASSERT_OR_FAIL(q.try_dequeue_from_producer(tok, item));
 					ASSERT_OR_FAIL(item == i);
 				}
 				
-				// Queue should be empty, but not freed
 				ASSERT_OR_FAIL(!q.try_dequeue_from_producer(tok, item));
 				ASSERT_OR_FAIL(Traits::free_count() == 0);
 			}
-			// Explicit producers are recycled, so block should still be allocated
 			ASSERT_OR_FAIL(Traits::free_count() == 0);
 		}
 		
 		ASSERT_OR_FAIL(Traits::malloc_count() == 4);
 		ASSERT_OR_FAIL(Traits::free_count() == 4);
 		
-		// Implicit
 		Traits::reset();
 		{
 			ConcurrentQueue<int, Traits> q(7);
@@ -1095,10 +1038,9 @@ public:
 			
 			ASSERT_OR_FAIL(q.enqueue(39));
 			
-			ASSERT_OR_FAIL(Traits::malloc_count() == 3);		// one for producer, one for its block index
+			ASSERT_OR_FAIL(Traits::malloc_count() == 3);
 			ASSERT_OR_FAIL(Traits::free_count() == 0);
 			
-			// Enqueue one item too many (force extra block allocation)
 			for (int i = 0; i != 8; ++i) {
 				ASSERT_OR_FAIL(q.enqueue(i));
 			}
@@ -1106,17 +1048,14 @@ public:
 			ASSERT_OR_FAIL(Traits::malloc_count() == 4);
 			ASSERT_OR_FAIL(Traits::free_count() == 0);
 			
-			// Still room for one more...
 			ASSERT_OR_FAIL(q.enqueue(8));
 			ASSERT_OR_FAIL(Traits::malloc_count() == 4);
 			ASSERT_OR_FAIL(Traits::free_count() == 0);
 			
-			// No more room without further allocations
 			ASSERT_OR_FAIL(!q.try_enqueue(9));
 			ASSERT_OR_FAIL(Traits::malloc_count() == 4);
 			ASSERT_OR_FAIL(Traits::free_count() == 0);
 			
-			// Check items were enqueued properly
 			int item;
 			ASSERT_OR_FAIL(q.try_dequeue(item));
 			ASSERT_OR_FAIL(item == 39);
@@ -1125,7 +1064,6 @@ public:
 				ASSERT_OR_FAIL(item == i);
 			}
 			
-			// Queue should be empty, and extra block freed
 			ASSERT_OR_FAIL(!q.try_dequeue(item));
 			ASSERT_OR_FAIL(Traits::free_count() == 1);
 		}
@@ -1133,7 +1071,6 @@ public:
 		ASSERT_OR_FAIL(Traits::malloc_count() == 4);
 		ASSERT_OR_FAIL(Traits::free_count() == 4);
 		
-		// Implicit
 		RecycleTraits::reset();
 		{
 			ConcurrentQueue<int, RecycleTraits> q(7);
@@ -1141,10 +1078,9 @@ public:
 			
 			ASSERT_OR_FAIL(q.enqueue(39));
 			
-			ASSERT_OR_FAIL(RecycleTraits::malloc_count() == 3);		// one for producer, one for its block index
+			ASSERT_OR_FAIL(RecycleTraits::malloc_count() == 3);
 			ASSERT_OR_FAIL(RecycleTraits::free_count() == 0);
 			
-			// Enqueue one item too many (force extra block allocation)
 			for (int i = 0; i != 8; ++i) {
 				ASSERT_OR_FAIL(q.enqueue(i));
 			}
@@ -1152,17 +1088,14 @@ public:
 			ASSERT_OR_FAIL(RecycleTraits::malloc_count() == 4);
 			ASSERT_OR_FAIL(RecycleTraits::free_count() == 0);
 			
-			// Still room for one more...
 			ASSERT_OR_FAIL(q.enqueue(8));
 			ASSERT_OR_FAIL(RecycleTraits::malloc_count() == 4);
 			ASSERT_OR_FAIL(RecycleTraits::free_count() == 0);
 			
-			// No more room without further allocations
 			ASSERT_OR_FAIL(!q.try_enqueue(9));
 			ASSERT_OR_FAIL(RecycleTraits::malloc_count() == 4);
 			ASSERT_OR_FAIL(RecycleTraits::free_count() == 0);
 			
-			// Check items were enqueued properly
 			int item;
 			ASSERT_OR_FAIL(q.try_dequeue(item));
 			ASSERT_OR_FAIL(item == 39);
@@ -1171,25 +1104,22 @@ public:
 				ASSERT_OR_FAIL(item == i);
 			}
 			
-			// Queue should be empty, but extra block not freed
 			ASSERT_OR_FAIL(!q.try_dequeue(item));
 			ASSERT_OR_FAIL(RecycleTraits::free_count() == 0);
 		}
 		ASSERT_OR_FAIL(RecycleTraits::malloc_count() == 4);
 		ASSERT_OR_FAIL(RecycleTraits::free_count() == 4);
 
-		// Super-aligned
 		Traits::reset();
 		VeryAligned::errors = 0;
 		{
 			ConcurrentQueue<VeryAligned, Traits> q(7);
 			ASSERT_OR_FAIL(q.enqueue(39));
 
-			ASSERT_OR_FAIL(Traits::malloc_count() == 3);		// one for producer, one for its block index
+			ASSERT_OR_FAIL(Traits::malloc_count() == 3);
 			ASSERT_OR_FAIL(Traits::free_count() == 0);
 			ASSERT_OR_FAIL(VeryAligned::errors == 0);
 
-			// Enqueue one item too many (force extra block allocation)
 			for (int i = 0; i != 8; ++i) {
 				ASSERT_OR_FAIL(q.enqueue(i));
 				ASSERT_OR_FAIL(VeryAligned::errors == 0);
@@ -1198,19 +1128,16 @@ public:
 			ASSERT_OR_FAIL(Traits::malloc_count() == 4);
 			ASSERT_OR_FAIL(Traits::free_count() == 0);
 
-			// Still room for one more...
 			ASSERT_OR_FAIL(q.enqueue(8));
 			ASSERT_OR_FAIL(Traits::malloc_count() == 4);
 			ASSERT_OR_FAIL(Traits::free_count() == 0);
 			ASSERT_OR_FAIL(VeryAligned::errors == 0);
 
-			// No more room without further allocations
 			ASSERT_OR_FAIL(!q.try_enqueue(9));
 			ASSERT_OR_FAIL(Traits::malloc_count() == 4);
 			ASSERT_OR_FAIL(Traits::free_count() == 0);
 			ASSERT_OR_FAIL(VeryAligned::errors == 0);
 
-			// Check items were enqueued properly
 			VeryAligned item;
 			ASSERT_OR_FAIL(q.try_dequeue(item));
 			ASSERT_OR_FAIL(item.value == 39);
@@ -1220,7 +1147,6 @@ public:
 				ASSERT_OR_FAIL(VeryAligned::errors == 0);
 			}
 
-			// Queue should be empty, and extra block freed
 			ASSERT_OR_FAIL(!q.try_dequeue(item));
 			ASSERT_OR_FAIL(Traits::free_count() == 1);
 			ASSERT_OR_FAIL(VeryAligned::errors == 0);
@@ -1263,7 +1189,7 @@ public:
 			ASSERT_OR_FAIL(t0.valid());
 		}
 
-		ASSERT_OR_FAIL(Traits::malloc_count() == 5);		// 2 for each producer + 1 for initial block pool
+		ASSERT_OR_FAIL(Traits::malloc_count() == 5);
 		ASSERT_OR_FAIL(Traits::free_count() == Traits::malloc_count());
 		
 		return true;
@@ -1296,10 +1222,9 @@ public:
 			ASSERT_OR_FAIL(q.try_dequeue_from_producer(t4, item) && item == 4 && !q.try_dequeue_from_producer(t4, item));
 		}
 		
-		ASSERT_OR_FAIL(Traits::malloc_count() == 11);		// 2 for each producer + 1 for initial block pool
+		ASSERT_OR_FAIL(Traits::malloc_count() == 11);
 		ASSERT_OR_FAIL(Traits::free_count() == Traits::malloc_count());
 		
-		// Implicit
 		Traits::reset();
 		{
 			ConcurrentQueue<int, Traits> q;
@@ -1325,8 +1250,6 @@ public:
 				ASSERT_OR_FAIL(success[i].load());
 			}
 			
-			// Cannot rely on order that producers are added (there's a race condition), only that they are all there somewhere.
-			// Also, all items may not be visible to this thread yet.
 			bool itemDequeued[5] = { false, false, false, false, false };
 			int item;
 			for (int i = 0; i != 5;) {
@@ -1340,7 +1263,7 @@ public:
 			}
 		}
 		
-		ASSERT_OR_FAIL(Traits::malloc_count() <= 11 && Traits::malloc_count() >= 3);		// 2 for each producer (depending on thread ID re-use) + 1 for initial block pool
+		ASSERT_OR_FAIL(Traits::malloc_count() <= 11 && Traits::malloc_count() >= 3);
 		ASSERT_OR_FAIL(Traits::free_count() == Traits::malloc_count());
 		
 		return true;
@@ -1352,7 +1275,6 @@ public:
 		
 		Traits::reset();
 		{
-			// Explicit
 			ConcurrentQueue<int, Traits> q;
 			
 			{
@@ -1387,20 +1309,19 @@ public:
 			}
 		}
 		
-		ASSERT_OR_FAIL(Traits::malloc_count() == 9);		// 2 for max number of live producers + 1 for initial block pool
+		ASSERT_OR_FAIL(Traits::malloc_count() == 9);
 		ASSERT_OR_FAIL(Traits::free_count() == Traits::malloc_count());
 		
 #ifdef MOODYCAMEL_CPP11_THREAD_LOCAL_SUPPORTED
 		Traits::reset();
 		{
-			// Implicit
 			const int MAX_THREADS = 48;
 			ConcurrentQueue<int, Traits> q(Traits::BLOCK_SIZE * (MAX_THREADS + 1));
-			ASSERT_OR_FAIL(Traits::malloc_count() == 1);		// Initial block pool
+			ASSERT_OR_FAIL(Traits::malloc_count() == 1);
 			
 			SimpleThread t0([&]() { q.enqueue(0); });
 			t0.join();
-			ASSERT_OR_FAIL(Traits::malloc_count() == 3);		// Implicit producer
+			ASSERT_OR_FAIL(Traits::malloc_count() == 3);
 			
 			SimpleThread t1([&]() { q.enqueue(1); });
 			t1.join();
@@ -1455,7 +1376,6 @@ public:
 		
 		Traits::reset();
 		{
-			// Test many threads and implicit queues being created and destroyed concurrently
 			std::vector<SimpleThread> threads(32);
 			std::vector<bool> success(threads.size(), true);
 			for (cxx14::size_t tid = 0; tid != threads.size(); ++tid) {
@@ -1498,7 +1418,7 @@ public:
 		typedef TestTraits<4> SmallBlocks;
 		SmallBlocks::reset();
 		{
-			ConcurrentQueue<int, SmallBlocks> q(8);		// 2 blocks
+			ConcurrentQueue<int, SmallBlocks> q(8);
 			ProducerToken t(q);
 			
 			for (int j = 0; j != 3; ++j) {
@@ -1536,7 +1456,7 @@ public:
 		typedef TestTraits<8192> HugeBlocks;
 		HugeBlocks::reset();
 		{
-			ConcurrentQueue<int, HugeBlocks> q(8192 * 2);		// 2 blocks
+			ConcurrentQueue<int, HugeBlocks> q(8192 * 2);
 			ProducerToken t(q);
 			
 			for (int j = 0; j != 3; ++j) {
@@ -1571,10 +1491,9 @@ public:
 		ASSERT_OR_FAIL(HugeBlocks::free_count() == HugeBlocks::malloc_count());
 		
 		
-		// Implicit
 		SmallBlocks::reset();
 		{
-			ConcurrentQueue<int, SmallBlocks> q(8);		// 2 blocks
+			ConcurrentQueue<int, SmallBlocks> q(8);
 			
 			for (int j = 0; j != 3; ++j) {
 				for (int i = 0; i != 4; ++i) {
@@ -1609,7 +1528,7 @@ public:
 		
 		HugeBlocks::reset();
 		{
-			ConcurrentQueue<int, HugeBlocks> q(8192 * 2);		// 2 blocks
+			ConcurrentQueue<int, HugeBlocks> q(8192 * 2);
 			
 			for (int j = 0; j != 3; ++j) {
 				for (int i = 0; i != 8192; ++i) {
@@ -1650,7 +1569,7 @@ public:
 		typedef TestTraits<4> SmallBlocks;
 		SmallBlocks::reset();
 		
-		ConcurrentQueue<int, SmallBlocks> q(24);		// 6 blocks
+		ConcurrentQueue<int, SmallBlocks> q(24);
 		SimpleThread threads[4];
 		::cxx14::atomic<bool> success(true);
 		
@@ -1698,7 +1617,7 @@ public:
 		Traits::reset();
 		Foo::reset();
 		{
-			ConcurrentQueue<Foo, Traits> q(4);		// One block
+			ConcurrentQueue<Foo, Traits> q(4);
 			ProducerToken t(q);
 			
 			Foo item;
@@ -1714,7 +1633,7 @@ public:
 		Traits::reset();
 		Foo::reset();
 		{
-			ConcurrentQueue<Foo, Traits> q(4);		// One block
+			ConcurrentQueue<Foo, Traits> q(4);
 			ProducerToken t(q);
 			
 			q.enqueue(t, Foo());
@@ -1729,7 +1648,7 @@ public:
 		Traits::reset();
 		Foo::reset();
 		{
-			ConcurrentQueue<Foo, Traits> q(8);		// Two blocks
+			ConcurrentQueue<Foo, Traits> q(8);
 			ProducerToken t(q);
 			
 			for (int i = 0; i != 8; ++i) {
@@ -1743,15 +1662,13 @@ public:
 		Traits::reset();
 		Foo::reset();
 		{
-			ConcurrentQueue<Foo, Traits> q(12);		// Three blocks
+			ConcurrentQueue<Foo, Traits> q(12);
 			ProducerToken t(q);
 			
-			// Last block only partially full
 			for (int i = 0; i != 10; ++i) {
 				q.enqueue(t, Foo());
 			}
 			
-			// First block only partially full
 			Foo item;
 			ASSERT_OR_FAIL(q.try_dequeue_from_producer(t, item));
 			ASSERT_OR_FAIL(q.try_dequeue_from_producer(t, item));
@@ -1762,11 +1679,10 @@ public:
 		ASSERT_OR_FAIL(Foo::destroyedInOrder());
 		
 		
-		// Implicit
 		Traits::reset();
 		Foo::reset();
 		{
-			ConcurrentQueue<Foo, Traits> q(4);		// One block
+			ConcurrentQueue<Foo, Traits> q(4);
 			
 			Foo item;
 			q.enqueue(Foo());
@@ -1781,7 +1697,7 @@ public:
 		Traits::reset();
 		Foo::reset();
 		{
-			ConcurrentQueue<Foo, Traits> q(4);		// One block
+			ConcurrentQueue<Foo, Traits> q(4);
 			
 			q.enqueue(Foo());
 			q.enqueue(Foo());
@@ -1795,7 +1711,7 @@ public:
 		Traits::reset();
 		Foo::reset();
 		{
-			ConcurrentQueue<Foo, Traits> q(8);		// Two blocks
+			ConcurrentQueue<Foo, Traits> q(8);
 			
 			for (int i = 0; i != 8; ++i) {
 				q.enqueue(Foo());
@@ -1808,14 +1724,12 @@ public:
 		Traits::reset();
 		Foo::reset();
 		{
-			ConcurrentQueue<Foo, Traits> q(12);		// Three blocks
+			ConcurrentQueue<Foo, Traits> q(12);
 			
-			// Last block only partially full
 			for (int i = 0; i != 10; ++i) {
 				q.enqueue(Foo());
 			}
 			
-			// First block only partially full
 			Foo item;
 			ASSERT_OR_FAIL(q.try_dequeue(item));
 			ASSERT_OR_FAIL(q.try_dequeue(item));
@@ -1835,7 +1749,7 @@ public:
 		Foo::reset();
 		
 		{
-			ConcurrentQueue<Foo, Traits> q(8);		// 2 blocks, matches initial index size
+			ConcurrentQueue<Foo, Traits> q(8);
 			ProducerToken t(q);
 			
 			for (int i = 0; i != 1024; ++i) {
@@ -1855,11 +1769,10 @@ public:
 		ASSERT_OR_FAIL(Foo::destroyCount() == 3072);
 		ASSERT_OR_FAIL(Foo::destroyedInOrder());
 		
-		// Implicit
 		Traits::reset();
 		Foo::reset();
 		{
-			ConcurrentQueue<Foo, Traits> q(8);		// 2 blocks
+			ConcurrentQueue<Foo, Traits> q(8);
 			
 			for (int i = 0; i != 1024; ++i) {
 				q.enqueue(Foo());
@@ -1886,7 +1799,6 @@ public:
 		ConcurrentQueue<int, MallocTrackingTraits> q;
 		int item;
 		
-		// Producer token
 		{
 			for (int i = 0; i != 50; ++i) {
 				ProducerToken t(q);
@@ -1905,7 +1817,6 @@ public:
 			ASSERT_OR_FAIL(!q.try_dequeue(item));
 		}
 		
-		// Mixed producer types
 		{
 			for (int i = 0; i != 25; ++i) {
 				for (int j = 0; j != 100; ++j) {
@@ -1932,7 +1843,6 @@ public:
 			ASSERT_OR_FAIL(!q.try_dequeue(item));
 		}
 		
-		// Mixed producer types with consumer token
 		{
 			for (int i = 0; i != 25; ++i) {
 				for (int j = 0; j != 100; ++j) {
@@ -1972,7 +1882,6 @@ public:
 		int item;
 		ConcurrentQueue<int, MallocTrackingTraits> q;
 		
-		// Threaded consumption with tokens
 		{
 			SimpleThread threads[20];
 			for (int i = 0; i != 10; ++i) {
@@ -2004,7 +1913,6 @@ public:
 			ASSERT_OR_FAIL(!q.try_dequeue(item));
 		}
 		
-		// Threaded consumption
 		{
 			SimpleThread threads[20];
 			for (int i = 0; i != 10; ++i) {
@@ -2042,7 +1950,6 @@ public:
 		typedef TestTraits<4> Traits;
 		int items[5];
 		
-		// Explicit producer
 		{
 			Traits::reset();
 			ConcurrentQueue<int, Traits> q;
@@ -2099,7 +2006,6 @@ public:
 			ASSERT_OR_FAIL(!q.try_dequeue(items[0]));
 		}
 		
-		// Implicit producer
 		{
 			Traits::reset();
 			ConcurrentQueue<int, Traits> q;
@@ -2163,7 +2069,6 @@ public:
 		typedef TestTraits<2> Traits;
 		int dummy;
 		
-		// Explicit producer
 		{
 			Traits::reset();
 			ConcurrentQueue<int, Traits> q;
@@ -2172,7 +2077,6 @@ public:
 			for (int i = 0; i != 2; ++i) {
 				if (i == 0) {
 					threads[i] = SimpleThread([&](int) {
-						// Producer
 						ProducerToken tok(q);
 						for (int i = 0; i != 32*1024; ++i) {
 							q.enqueue(tok, i);
@@ -2181,7 +2085,6 @@ public:
 				}
 				else {
 					threads[i] = SimpleThread([&](int) {
-						// Consumer
 						int items[5];
 						int prevItem = -1;
 						for (int i = 0; i != 32*1024;) {
@@ -2212,7 +2115,6 @@ public:
 			ASSERT_OR_FAIL(!q.try_dequeue(dummy));
 		}
 		
-		// Implicit producer
 		{
 			Traits::reset();
 			ConcurrentQueue<int, Traits> q;
@@ -2221,7 +2123,6 @@ public:
 			for (int i = 0; i != 2; ++i) {
 				if (i == 0) {
 					threads[i] = SimpleThread([&](int) {
-						// Producer
 						for (int i = 0; i != 32*1024; ++i) {
 							q.enqueue(i);
 						}
@@ -2229,7 +2130,6 @@ public:
 				}
 				else {
 					threads[i] = SimpleThread([&](int) {
-						// Consumer
 						int items[5];
 						int prevItem = -1;
 						for (int i = 0; i != 32*1024;) {
@@ -2260,7 +2160,6 @@ public:
 			ASSERT_OR_FAIL(!q.try_dequeue(dummy));
 		}
 		
-		// Multithreaded consumption
 		{
 			Traits::reset();
 			ConcurrentQueue<int, Traits> q;
@@ -2367,7 +2266,6 @@ public:
 	bool index_wrapping()
 	{
 		{
-			// Implicit
 			ConcurrentQueue<int, SmallIndexTraits> q(16);
 			int item;
 			
@@ -2384,7 +2282,6 @@ public:
 		}
 		
 		{
-			// Explicit
 			ConcurrentQueue<int, SmallIndexTraits> q(16);
 			ProducerToken tok(q);
 			int item;
@@ -2402,7 +2299,6 @@ public:
 		}
 		
 		{
-			// Implicit extra small
 			ConcurrentQueue<int, ExtraSmallIndexTraits> q(1);
 			int item;
 			
@@ -2415,7 +2311,6 @@ public:
 		}
 		
 		{
-			// Explicit extra small
 			ConcurrentQueue<int, ExtraSmallIndexTraits> q(1);
 			ProducerToken tok(q);
 			int item;
@@ -2434,13 +2329,12 @@ public:
 	struct SizeLimitTraits : public MallocTrackingTraits
 	{
 		static const size_t BLOCK_SIZE = 2;
-		static const size_t MAX_SUBQUEUE_SIZE = 5;		// Will round up to 6 because of block size
+		static const size_t MAX_SUBQUEUE_SIZE = 5;
 	};
 	
 	bool subqueue_size_limit()
 	{
 		{
-			// Explicit
 			ConcurrentQueue<int, SizeLimitTraits> q;
 			ProducerToken t(q);
 			int item;
@@ -2455,7 +2349,7 @@ public:
 			ASSERT_OR_FAIL(!q.enqueue(t, 8));
 			
 			ASSERT_OR_FAIL(q.try_dequeue(item) && item == 1);
-			ASSERT_OR_FAIL(!q.enqueue(t, 7));		// Can't reuse block until it's completely empty
+			ASSERT_OR_FAIL(!q.enqueue(t, 7));
 			ASSERT_OR_FAIL(q.try_dequeue(item) && item == 2);
 			ASSERT_OR_FAIL(q.enqueue(t, 7));
 			ASSERT_OR_FAIL(q.enqueue(t, 8));
@@ -2478,7 +2372,6 @@ public:
 			ASSERT_OR_FAIL(!q.try_enqueue(t, 7));
 			ASSERT_OR_FAIL(!q.enqueue(t, 7));
 			
-			// Bulk
 			int items[6];
 			ASSERT_OR_FAIL(q.try_dequeue_bulk(items, 6) == 6);
 			ASSERT_OR_FAIL(!q.try_enqueue_bulk(t, items, 7));
@@ -2495,7 +2388,6 @@ public:
 		}
 		
 		{
-			// Implicit
 			ConcurrentQueue<int, SizeLimitTraits> q;
 			int item;
 			
@@ -2509,7 +2401,7 @@ public:
 			ASSERT_OR_FAIL(!q.enqueue(8));
 			
 			ASSERT_OR_FAIL(q.try_dequeue(item) && item == 1);
-			ASSERT_OR_FAIL(!q.enqueue(7));		// Can't reuse block until it's completely empty
+			ASSERT_OR_FAIL(!q.enqueue(7));
 			ASSERT_OR_FAIL(q.try_dequeue(item) && item == 2);
 			ASSERT_OR_FAIL(q.enqueue(7));
 			ASSERT_OR_FAIL(q.enqueue(8));
@@ -2532,7 +2424,6 @@ public:
 			ASSERT_OR_FAIL(!q.try_enqueue(7));
 			ASSERT_OR_FAIL(!q.enqueue(7));
 			
-			// Bulk
 			int items[6];
 			ASSERT_OR_FAIL(q.try_dequeue_bulk(items, 6) == 6);
 			ASSERT_OR_FAIL(!q.try_enqueue_bulk(items, 7));
@@ -2556,8 +2447,6 @@ public:
 		typedef TestTraits<4, 2> Traits;
 		
 		{
-			// Explicit, basic
-			// enqueue
 			ConcurrentQueue<ThrowingMovable, Traits> q;
 			ProducerToken tok(q);
 			
@@ -2584,7 +2473,6 @@ public:
 			
 			ASSERT_OR_FAIL(ThrowingMovable::destroyCount() == 3);
 			
-			// dequeue
 			ThrowingMovable::reset();
 			q.enqueue(tok, ThrowingMovable(10));
 			q.enqueue(tok, ThrowingMovable(11, false, true));
@@ -2619,8 +2507,6 @@ public:
 		}
 		
 		{
-			// Explicit, on and off block boundaries
-			// enqueue
 			ConcurrentQueue<ThrowingMovable, Traits> q;
 			ProducerToken tok(q);
 			
@@ -2669,7 +2555,6 @@ public:
 			
 			ASSERT_OR_FAIL(ThrowingMovable::destroyCount() == 12);
 			
-			// dequeue
 			ThrowingMovable::reset();
 			q.enqueue(tok, ThrowingMovable(10, false, true));
 			q.enqueue(tok, ThrowingMovable(11));
@@ -2712,8 +2597,6 @@ public:
 		}
 		
 		{
-			// Explicit bulk
-			// enqueue
 			ConcurrentQueue<ThrowingMovable, Traits> q;
 			ProducerToken tok(q);
 			
@@ -2759,13 +2642,12 @@ public:
 			
 			ASSERT_OR_FAIL(ThrowingMovable::destroyCount() == 15);
 			
-			// dequeue
 			ThrowingMovable::reset();
 			q.enqueue(tok, ThrowingMovable(10));
 			q.enqueue(tok, ThrowingMovable(11));
 			q.enqueue(tok, ThrowingMovable(12));
 			q.enqueue(tok, ThrowingMovable(13));
-			q.enqueue(tok, ThrowingMovable(14, false, true, true));		// std::back_inserter turns an assignment into a ctor call
+			q.enqueue(tok, ThrowingMovable(14, false, true, true));
 			q.enqueue(tok, ThrowingMovable(15));
 			ASSERT_OR_FAIL(q.size_approx() == 6);
 			
@@ -2783,8 +2665,6 @@ public:
 				q.try_dequeue_bulk(std::back_inserter(results), 4);
 			}
 			catch (ThrowingMovable*) {
-				// Note: Can't inspect thrown value since it points to an object whose construction was attempted on the vector and
-				// no longer exists
 				threw = true;
 			}
 			ASSERT_OR_FAIL(threw);
@@ -2801,8 +2681,6 @@ public:
 		
 		
 		{
-			// Implicit, basic
-			// enqueue
 			ConcurrentQueue<ThrowingMovable, Traits> q;
 			
 			ThrowingMovable::reset();
@@ -2828,7 +2706,6 @@ public:
 			
 			ASSERT_OR_FAIL(ThrowingMovable::destroyCount() == 3);
 			
-			// dequeue
 			ThrowingMovable::reset();
 			q.enqueue(ThrowingMovable(10));
 			q.enqueue(ThrowingMovable(11, false, true));
@@ -2863,8 +2740,6 @@ public:
 		}
 		
 		{
-			// Implicit, on and off block boundaries
-			// enqueue
 			ConcurrentQueue<ThrowingMovable, Traits> q;
 			
 			ThrowingMovable::reset();
@@ -2912,7 +2787,6 @@ public:
 			
 			ASSERT_OR_FAIL(ThrowingMovable::destroyCount() == 12);
 			
-			// dequeue
 			ThrowingMovable::reset();
 			q.enqueue(ThrowingMovable(10, false, true));
 			q.enqueue(ThrowingMovable(11));
@@ -2955,8 +2829,6 @@ public:
 		}
 		
 		{
-			// Impplicit bulk
-			// enqueue
 			ConcurrentQueue<ThrowingMovable, Traits> q;
 			
 			ThrowingMovable::reset();
@@ -3001,13 +2873,12 @@ public:
 			
 			ASSERT_OR_FAIL(ThrowingMovable::destroyCount() == 15);
 			
-			// dequeue
 			ThrowingMovable::reset();
 			q.enqueue(ThrowingMovable(10));
 			q.enqueue(ThrowingMovable(11));
 			q.enqueue(ThrowingMovable(12));
 			q.enqueue(ThrowingMovable(13));
-			q.enqueue(ThrowingMovable(14, false, true, true));		// std::back_inserter turns an assignment into a ctor call
+			q.enqueue(ThrowingMovable(14, false, true, true));
 			q.enqueue(ThrowingMovable(15));
 			ASSERT_OR_FAIL(q.size_approx() == 6);
 			
@@ -3040,7 +2911,6 @@ public:
 		}
 		
 		{
-			// Threaded
 			ConcurrentQueue<ThrowingMovable, Traits> q;
 			ThrowingMovable::reset();
 			
@@ -3153,7 +3023,6 @@ public:
 		bool inOrder = true;
 		
 		{
-			// Single producer, single consumer
 			ConcurrentQueue<int, Traits> q;
 			ProducerToken t(q);
 			SimpleThread a([&]() {
@@ -3181,7 +3050,6 @@ public:
 		ASSERT_OR_FAIL(inOrder);
 		
 		{
-			// Single producer, multi consumer
 			ConcurrentQueue<int, Traits> q;
 			ProducerToken t(q);
 			SimpleThread a([&]() {
@@ -3223,7 +3091,6 @@ public:
 	{
 		typedef TestTraits<2> Traits;
 		
-		// Enqueue bulk (implicit)
 		Traits::reset();
 		{
 			ConcurrentQueue<int, Traits> q;
@@ -3235,7 +3102,6 @@ public:
 				success[i] = true;
 				
 				if (i == 0) {
-					// Enqueue bulk
 					threads[i] = SimpleThread([&](int j) {
 						for (int k = 0; k != 2048; ++k) {
 							success[j] = q.enqueue_bulk(stuff, 5) && success[j];
@@ -3243,7 +3109,6 @@ public:
 					}, i);
 				}
 				else {
-					// Dequeue
 					threads[i] = SimpleThread([&](int j) {
 						int item;
 						int prevItem = 0;
@@ -3270,7 +3135,6 @@ public:
 			ASSERT_OR_FAIL(success[1]);
 		}
 		
-		// Enqueue bulk (while somebody is dequeueing (with tokens))
 		Traits::reset();
 		{
 			ConcurrentQueue<int, Traits> q;
@@ -3282,7 +3146,6 @@ public:
 				success[i] = true;
 				
 				if (i == 0) {
-					// Enqueue bulk
 					threads[i] = SimpleThread([&](int j) {
 						ProducerToken tok(q);
 						for (int k = 0; k != 2048; ++k) {
@@ -3291,7 +3154,6 @@ public:
 					}, i);
 				}
 				else {
-					// Dequeue
 					threads[i] = SimpleThread([&](int j) {
 						ConsumerToken tok(q);
 						int item;
@@ -3325,10 +3187,7 @@ public:
 	template<typename Traits>
 	bool full_api()
 	{
-		// A simple test that exercises the full public API (just to make sure every function is implemented
-		// and works on at least the most basic level)
 		
-		// enqueue(T const&)
 		{
 			ConcurrentQueue<Copyable, Traits> q;
 			Copyable original(12345);
@@ -3340,7 +3199,6 @@ public:
 			ASSERT_OR_FAIL(!q.try_dequeue(item));
 		}
 		
-		// enqueue(T&&)
 		{
 			ConcurrentQueue<Moveable, Traits> q;
 			ASSERT_OR_FAIL(q.enqueue(Moveable(12345)));
@@ -3372,7 +3230,6 @@ public:
 			ASSERT_OR_FAIL(!q.try_dequeue(item));
 		}
 		
-		// enqueue(Token, T const&)
 		{
 			ConcurrentQueue<Copyable, Traits> q;
 			ProducerToken t(q);
@@ -3385,7 +3242,6 @@ public:
 			ASSERT_OR_FAIL(!q.try_dequeue(item));
 		}
 		
-		// enqueue(Token, T&&)
 		{
 			ConcurrentQueue<Moveable, Traits> q;
 			ProducerToken t(q);
@@ -3420,7 +3276,6 @@ public:
 			ASSERT_OR_FAIL(!q.try_dequeue(item));
 		}
 		
-		// try_enqueue(T const&)
 		{
 			ConcurrentQueue<Copyable, Traits> q;
 			Copyable original(12345);
@@ -3432,7 +3287,6 @@ public:
 			ASSERT_OR_FAIL(!q.try_dequeue(item));
 		}
 		
-		// try_enqueue(T&&)
 		{
 			ConcurrentQueue<Moveable, Traits> q;
 			ASSERT_OR_FAIL(q.try_enqueue(Moveable(12345)));
@@ -3464,7 +3318,6 @@ public:
 			ASSERT_OR_FAIL(!q.try_dequeue(item));
 		}
 		
-		// try_enqueue(Token, T const&)
 		{
 			ConcurrentQueue<Copyable, Traits> q;
 			ProducerToken t(q);
@@ -3477,7 +3330,6 @@ public:
 			ASSERT_OR_FAIL(!q.try_dequeue(item));
 		}
 		
-		// try_enqueue(Token, T&&)
 		{
 			ConcurrentQueue<Moveable, Traits> q;
 			ProducerToken t(q);
@@ -3512,7 +3364,6 @@ public:
 			ASSERT_OR_FAIL(!q.try_dequeue(item));
 		}
 		
-		// enqueue_bulk(It itemFirst, size_t count)
 		{
 			ConcurrentQueue<Copyable, Traits> q;
 			Copyable original(12345);
@@ -3535,7 +3386,6 @@ public:
 			ASSERT_OR_FAIL(!q.try_dequeue(item));
 		}
 		
-		// enqueue_bulk(Token, It itemFirst, size_t count)
 		{
 			ConcurrentQueue<Copyable, Traits> q;
 			ProducerToken t(q);
@@ -3560,7 +3410,6 @@ public:
 			ASSERT_OR_FAIL(!q.try_dequeue(item));
 		}
 		
-		// try_enqueue_bulk(It itemFirst, size_t count)
 		{
 			ConcurrentQueue<Copyable, Traits> q;
 			Copyable original(12345);
@@ -3583,7 +3432,6 @@ public:
 			ASSERT_OR_FAIL(!q.try_dequeue(item));
 		}
 		
-		// try_enqueue_bulk(Token, It itemFirst, size_t count)
 		{
 			ConcurrentQueue<Copyable, Traits> q;
 			ProducerToken t(q);
@@ -3608,7 +3456,6 @@ public:
 			ASSERT_OR_FAIL(!q.try_dequeue(item));
 		}
 		
-		// try_dequeue(T&)
 		{
 			ConcurrentQueue<Copyable, Traits> q;
 			ASSERT_OR_FAIL(q.enqueue(Copyable(12345)));
@@ -3629,7 +3476,6 @@ public:
 			ASSERT_OR_FAIL(!q.try_dequeue(item));
 		}
 		
-		// try_dequeue(Token, T&)
 		{
 			ConcurrentQueue<Copyable, Traits> q;
 			ASSERT_OR_FAIL(q.enqueue(Copyable(12345)));
@@ -3654,7 +3500,6 @@ public:
 			ASSERT_OR_FAIL(!q.try_dequeue(item));
 		}
 		
-		// try_dequeue_from_producer(Token, T&)
 		{
 			ConcurrentQueue<Copyable, Traits> q;
 			ProducerToken t(q);
@@ -3679,7 +3524,6 @@ public:
 			ASSERT_OR_FAIL(!q.try_dequeue(item));
 		}
 		
-		// try_dequeue_bulk(T&)
 		{
 			ConcurrentQueue<Copyable, Traits> q;
 			ASSERT_OR_FAIL(q.enqueue(Copyable(12345)));
@@ -3700,7 +3544,6 @@ public:
 			ASSERT_OR_FAIL(!q.try_dequeue_bulk(&item, 1));
 		}
 		
-		// try_dequeue_bulk(Token, T&)
 		{
 			ConcurrentQueue<Copyable, Traits> q;
 			ASSERT_OR_FAIL(q.enqueue(Copyable(12345)));
@@ -3725,7 +3568,6 @@ public:
 			ASSERT_OR_FAIL(!q.try_dequeue_bulk(&item, 1));
 		}
 		
-		// try_dequeue_bulk_from_producer(Token, T&)
 		{
 			ConcurrentQueue<Copyable, Traits> q;
 			ProducerToken t(q);
@@ -3750,7 +3592,6 @@ public:
 			ASSERT_OR_FAIL(!q.try_dequeue(item));
 		}
 		
-		// size_approx()
 		{
 			ConcurrentQueue<Foo, Traits> q;
 			for (int i = 0; i != 1234; ++i) {
@@ -3759,7 +3600,6 @@ public:
 			ASSERT_OR_FAIL(q.size_approx() == 1234);
 		}
 		
-		// is_lock_free()
 		{
 			constexpr bool lockFree = ConcurrentQueue<Foo, Traits>::is_lock_free();
 #if defined(__amd64__) || defined(_M_X64) || defined(__x86_64__) || defined(_M_IX86) || defined(__i386__) || defined(_M_PPC) || defined(__powerpc__)
@@ -3769,7 +3609,6 @@ public:
 #endif
 		}
 		
-		// moving
 		{
 			ConcurrentQueue<int, MallocTrackingTraits> q(4);
 			ProducerToken t(q);
@@ -3810,7 +3649,6 @@ public:
 			ASSERT_OR_FAIL(q.size_approx() == 0);
 		}
 		
-		// swapping
 		{
 			ConcurrentQueue<int, MallocTrackingTraits> q1, q2, q3;
 			ProducerToken t1(q1), t2(q2), t3(q3);
@@ -3841,15 +3679,13 @@ public:
 				q1 = std::move(q2);
 				q2 = std::move(temp);
 			}
-			// q1 in q2, q2 in q1
 			
-			swap(q2, q3);	// q1 in q3, q3 in q2
-			q1.swap(q2);	// q2 in q2, q3 in q1
-			q1.swap(q2);	// q3 in q2, q2 in q1
-			q1.swap(q2);	// q2 in q2, q3 in q1
-			q2.swap(q3);	// q1 in q2, q2 in q3
+			swap(q2, q3);
+			q1.swap(q2);
+			q1.swap(q2);
+			q1.swap(q2);
+			q2.swap(q3);
 			
-			// So now q1 is in q2, q2 is in q3, and q3 is in q1
 			int item;
 			for (int i = 30000; i != 35678; ++i) {
 				ASSERT_OR_FAIL(q1.try_dequeue_non_interleaved(item));
@@ -3882,7 +3718,6 @@ public:
 		typedef BlockingConcurrentQueue<int, MallocTrackingTraits> Q;
 		ASSERT_OR_FAIL((Q::is_lock_free() == ConcurrentQueue<int, MallocTrackingTraits>::is_lock_free()));
 		
-		// Moving
 		{
 			Q a, b, c;
 			a = std::move(b);
@@ -3896,7 +3731,6 @@ public:
 			c.swap(c);
 		}
 		
-		// Implicit
 		{
 			Q q;
 			ASSERT_OR_FAIL(q.enqueue(1));
@@ -3919,7 +3753,6 @@ public:
 			ASSERT_OR_FAIL(q.size_approx() == 0);
 		}
 		
-		// Implicit threaded
 		{
 			Q q;
 			const int THREADS = 8;
@@ -3930,7 +3763,6 @@ public:
 				success[i] = true;
 				
 				if (i % 2 == 0) {
-					// Enqueue
 					if (i % 4 == 0) {
 						threads[i] = SimpleThread([&](int j) {
 							int stuff[5];
@@ -3951,7 +3783,6 @@ public:
 					}
 				}
 				else {
-					// Dequeue
 					threads[i] = SimpleThread([&](int j) {
 						int item;
 						std::vector<int> prevItems(THREADS, -1);
@@ -3995,7 +3826,6 @@ public:
 			}
 		}
 		
-		// Implicit threaded, blocking
 		{
 			Q q;
 			const int THREADS = 8;
@@ -4006,7 +3836,6 @@ public:
 				success[i] = true;
 				
 				if (i % 2 == 0) {
-					// Enqueue
 					if (i % 4 == 0) {
 						threads[i] = SimpleThread([&](int j) {
 							int stuff[5];
@@ -4027,7 +3856,6 @@ public:
 					}
 				}
 				else {
-					// Dequeue
 					threads[i] = SimpleThread([&](int j) {
 						int item;
 						std::vector<int> prevItems(THREADS, -1);
@@ -4085,7 +3913,6 @@ public:
 			ASSERT_OR_FAIL(q.size_approx() == 0);
 		}
 		
-		// Explicit
 		{
 			Q q;
 			ProducerToken pt(q);
@@ -4110,7 +3937,6 @@ public:
 			ASSERT_OR_FAIL(q.size_approx() == 0);
 		}
 		
-		// Explicit threaded
 		{
 			Q q;
 			const int THREADS = 8;
@@ -4121,7 +3947,6 @@ public:
 				success[i] = true;
 				
 				if (i % 2 == 0) {
-					// Enqueue
 					if (i % 4 == 0) {
 						threads[i] = SimpleThread([&](int j) {
 							ProducerToken t(q);
@@ -4144,7 +3969,6 @@ public:
 					}
 				}
 				else {
-					// Dequeue
 					threads[i] = SimpleThread([&](int j) {
 						ConsumerToken t(q);
 						int item;
@@ -4189,7 +4013,6 @@ public:
 			}
 		}
 		
-		// Explicit threaded, blocking
 		{
 			Q q;
 			const int THREADS = 8;
@@ -4200,7 +4023,6 @@ public:
 				success[i] = true;
 				
 				if (i % 2 == 0) {
-					// Enqueue
 					if (i % 4 == 0) {
 						threads[i] = SimpleThread([&](int j) {
 							ProducerToken t(q);
@@ -4223,7 +4045,6 @@ public:
 					}
 				}
 				else {
-					// Dequeue
 					threads[i] = SimpleThread([&](int j) {
 						ConsumerToken t(q);
 						int item;
@@ -4289,7 +4110,6 @@ public:
 	{
 		typedef BlockingConcurrentQueue<int, MallocTrackingTraits> Q;
 		
-		// Implicit
 		{
 			Q q;
 			int item;
@@ -4302,7 +4122,6 @@ public:
 			ASSERT_OR_FAIL(item == 123);
 		}
 		
-		// Implicit, threaded
 		{
 			Q q;
 			const int THREADS = 8;
@@ -4313,7 +4132,6 @@ public:
 				success[i] = true;
 				
 				if (i % 2 == 0) {
-					// Enqueue
 					if (i % 4 == 0) {
 						threads[i] = SimpleThread([&](int j) {
 							int stuff[5];
@@ -4334,7 +4152,6 @@ public:
 					}
 				}
 				else {
-					// Dequeue
 					threads[i] = SimpleThread([&](int j) {
 						int item;
 						std::vector<int> prevItems(THREADS, -1);
@@ -4397,7 +4214,6 @@ public:
 			ASSERT_OR_FAIL(!q.wait_dequeue_timed(item, 0));
 		}
 		
-		// Explicit
 		{
 			Q q;
 			ProducerToken ptok(q);
@@ -4412,7 +4228,6 @@ public:
 			ASSERT_OR_FAIL(item == 123);
 		}
 		
-		// Explicit, threaded
 		{
 			Q q;
 			const int THREADS = 8;
@@ -4423,7 +4238,6 @@ public:
 				success[i] = true;
 				
 				if (i % 2 == 0) {
-					// Enqueue
 					if (i % 4 == 0) {
 						threads[i] = SimpleThread([&](int j) {
 							ProducerToken tok(q);
@@ -4446,7 +4260,6 @@ public:
 					}
 				}
 				else {
-					// Dequeue
 					threads[i] = SimpleThread([&](int j) {
 						int item;
 						std::vector<int> prevItems(THREADS, -1);
@@ -4568,12 +4381,11 @@ public:
 
 	bool acquire_and_signal()
 	{
-		const unsigned TIMEOUT_US = 10 * 1000 * 1000;  // 10s
+		const unsigned TIMEOUT_US = 10 * 1000 * 1000;
 
-		// Test resource acquisition from one other thread
 		{
 			LightweightSemaphore s;
-			s.signal(); // Single resource available
+			s.signal();
 
 			auto fnTestSingleAcquire = [&]() {
 				for (cxx14::size_t k = 0; k < 200000; ++k) {
@@ -4591,7 +4403,6 @@ public:
 			ASSERT_OR_FAIL(s.availableApprox() == 1);
 		}
 
-		// Test resource acquisition from multiple threads
 		{
 			const int THREADS = 4;
 			const cxx14::size_t ITERATIONS = 200000;
@@ -4887,7 +4698,6 @@ public:
 	bool core_free_list()
 	{
 		{
-			// Basic
 			corealgos::FreeList<TestNode> freeList;
 			ASSERT_OR_FAIL(freeList.try_get() == nullptr);
 			
@@ -4906,7 +4716,6 @@ public:
 		}
 		
 		{
-			// Multi-threaded. Tests ABA too.
 			for (int rep = 0; rep != 10; ++rep) {
 				corealgos::FreeList<TestNode> freeList;
 				std::vector<SimpleThread> threads(rep < 8 ? 4 : 16);
@@ -4976,7 +4785,6 @@ public:
 						failed[tid] = false;
 						
 						if (tid == 0) {
-							// Producer thread
 							for (int i = 0; i != MAX_ENTRIES; ++i) {
 								values[i] = i;
 								hash.insert(i, &values[i]);
@@ -4984,8 +4792,7 @@ public:
 							}
 						}
 						else {
-							// One of the consumer threads
-							for (int i = MAX_ENTRIES * 2; i != 0; --i) {	// Purposefully off-by-lots
+							for (int i = MAX_ENTRIES * 2; i != 0; --i) {
 								int useCount = -1;
 								if (i < MAX_ENTRIES) {
 									useCount = useCounts[i].fetch_add(-1);
@@ -4995,10 +4802,8 @@ public:
 								if (useCount > 0) {
 									val = hash.find(i);
 									bool isRemoved = removed[i].load();
-									assert(val == nullptr || *val == *val);		// Find segfaults
+									assert(val == nullptr || *val == *val);
 									
-									// We read the use count again; if it's still > 0, the item must have been in
-									// the hash during the entire call to find(), so we can check its value
 									auto currentUseCount = useCounts[i].fetch_add(0);
 									if ((currentUseCount > 0 || (currentUseCount == 0 && useCount == 1)) && (val == nullptr || *val != i || isRemoved)) {
 										failed[tid] = true;
@@ -5050,14 +4855,12 @@ public:
 			threads[tid] = SimpleThread([&](size_t tid) {
 				const size_t ITERATIONS = 100 * 1024;
 				if (tid % 2 == 0) {
-					// Produce
 					ProducerToken t(q);
 					for (size_t i = 0; i != ITERATIONS; ++i) {
 						q.enqueue(t, std::string("banana", i % 6));
 					}
 				}
 				else {
-					// Consume
 					std::string item;
 					for (size_t i = 0; i != ITERATIONS / 2; ++i) {
 						q.try_dequeue(item);
@@ -5074,18 +4877,10 @@ public:
 
 	bool implicit_producer_index_limit()
 	{
-		// Issue #418: try_enqueue() fails around BLOCK_SIZE * IMPLICIT_INITIAL_INDEX_SIZE
-		// elements even when blocks have been pre-allocated, because the block index
-		// (not the blocks themselves) needs to grow, which requires allocation that
-		// try_enqueue refuses to do.
-
-		// SmallImplicitIndexTraits: BLOCK_SIZE=4, IMPLICIT_INITIAL_INDEX_SIZE=4, limit=16
-		// LargerImplicitIndexTraits: BLOCK_SIZE=4, IMPLICIT_INITIAL_INDEX_SIZE=16, limit=64
 
 		{
-			// Demonstrate the limit: try_enqueue fails at BLOCK_SIZE * IMPLICIT_INITIAL_INDEX_SIZE
 			const int limit = (int)(SmallImplicitIndexTraits::BLOCK_SIZE * SmallImplicitIndexTraits::IMPLICIT_INITIAL_INDEX_SIZE);
-			ConcurrentQueue<int, SmallImplicitIndexTraits> q(limit + 64);		// Pre-allocate plenty of blocks
+			ConcurrentQueue<int, SmallImplicitIndexTraits> q(limit + 64);
 
 			int successCount = 0;
 			for (int i = 0; i < limit + 64; ++i) {
@@ -5093,19 +4888,16 @@ public:
 					break;
 				++successCount;
 			}
-			// try_enqueue should stop succeeding at the index limit
 			ASSERT_OR_FAIL(successCount == limit);
 		}
 
 		{
-			// Workaround #1: enqueue() (which can allocate) can grow the index
 			const int limit = (int)(SmallImplicitIndexTraits::BLOCK_SIZE * SmallImplicitIndexTraits::IMPLICIT_INITIAL_INDEX_SIZE);
 			ConcurrentQueue<int, SmallImplicitIndexTraits> q(limit + 64);
 
 			for (int i = 0; i < limit + 64; ++i) {
 				ASSERT_OR_FAIL(q.enqueue(i));
 			}
-			// Verify all elements are dequeued correctly
 			int item;
 			for (int i = 0; i < limit + 64; ++i) {
 				ASSERT_OR_FAIL(q.try_dequeue(item));
@@ -5115,9 +4907,8 @@ public:
 		}
 
 		{
-			// Workaround #2: larger IMPLICIT_INITIAL_INDEX_SIZE allows more try_enqueue calls
-			const int small_limit = (int)(SmallImplicitIndexTraits::BLOCK_SIZE * SmallImplicitIndexTraits::IMPLICIT_INITIAL_INDEX_SIZE);		// 16
-			const int large_limit = (int)(LargerImplicitIndexTraits::BLOCK_SIZE * LargerImplicitIndexTraits::IMPLICIT_INITIAL_INDEX_SIZE);	// 64
+			const int small_limit = (int)(SmallImplicitIndexTraits::BLOCK_SIZE * SmallImplicitIndexTraits::IMPLICIT_INITIAL_INDEX_SIZE);
+			const int large_limit = (int)(LargerImplicitIndexTraits::BLOCK_SIZE * LargerImplicitIndexTraits::IMPLICIT_INITIAL_INDEX_SIZE);
 			ConcurrentQueue<int, LargerImplicitIndexTraits> q(large_limit + 64);
 
 			int successCount = 0;
@@ -5126,7 +4917,6 @@ public:
 					break;
 				++successCount;
 			}
-			// Should succeed well past the old small limit
 			ASSERT_OR_FAIL(successCount > small_limit);
 			ASSERT_OR_FAIL(successCount == large_limit);
 		}
@@ -5144,12 +4934,10 @@ public:
 			threads[tid] = SimpleThread([&](size_t tid) {
 				const size_t ELEMENTS = 5000;
 				if (tid != 0) {
-					// Produce
 					for (cxx14::uint32_t i = 0; i != ELEMENTS; ++i)
 						q.try_enqueue(Elem { ((cxx14::uint32_t)tid << 16) | i });
 				}
 				else {
-					// Consume
 					Elem item[256];
 					for (size_t i = 0; i != ELEMENTS * 200; ++i)
 						q.try_dequeue_bulk(item, sizeof(item) / sizeof(item[0]));
@@ -5179,7 +4967,6 @@ void printTests(ConcurrentQueueTests const& tests)
 }
 
 
-// Basic test harness
 #if !defined(TARGET_OS_IPHONE)
 int main(int argc, char** argv)
 {
@@ -5187,10 +4974,8 @@ int main(int argc, char** argv)
 	unsigned int iterations = 8;
 	std::vector<std::string> selectedTests;
 	
-	// Disable buffering (so that when run in, e.g., Sublime Text, the output appears as it is written)
 	std::setvbuf(stdout, nullptr, _IONBF, 0);
 	
-	// Isolate the executable name
 	std::string progName = argv[0];
 	auto slash = progName.find_last_of("/\\");
 	if (slash != std::string::npos) {
@@ -5199,7 +4984,6 @@ int main(int argc, char** argv)
 	
 	ConcurrentQueueTests tests;
 	
-	// Parse command line options
 	if (argc > 1) {
 		bool printHelp = false;
 		bool printedTests = false;
@@ -5289,11 +5073,9 @@ int main(int argc, char** argv)
 	return exitCode;
 }
 #else
-// Provide entry function that can be invoked
-// by a test host (iOS app / test runner)
 bool runAllTests() {
   unsigned int iterations = 8;
   ConcurrentQueueTests tests;
   return tests.run(iterations);
 }
-#endif // !defined(TARGET_OS_IPHONE)
+#endif

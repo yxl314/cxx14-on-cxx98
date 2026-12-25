@@ -1,23 +1,3 @@
-/*
-    Copyright 2005-2014 Intel Corporation.  All Rights Reserved.
-
-    This file is part of Threading Building Blocks. Threading Building Blocks is free software;
-    you can redistribute it and/or modify it under the terms of the GNU General Public License
-    version 2  as  published  by  the  Free Software Foundation.  Threading Building Blocks is
-    distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the
-    implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
-    See  the GNU General Public License for more details.   You should have received a copy of
-    the  GNU General Public License along with Threading Building Blocks; if not, write to the
-    Free Software Foundation, Inc.,  51 Franklin St,  Fifth Floor,  Boston,  MA 02110-1301 USA
-
-    As a special exception,  you may use this file  as part of a free software library without
-    restriction.  Specifically,  if other files instantiate templates  or use macros or inline
-    functions from this file, or you compile this file and link it with other files to produce
-    an executable,  this file does not by itself cause the resulting executable to be covered
-    by the GNU General Public License. This exception does not however invalidate any other
-    reasons why the executable file might be covered by the GNU General Public License.
-*/
-
 #ifndef __TBB__flow_graph_indexer_impl_H
 #define __TBB__flow_graph_indexer_impl_H
 
@@ -29,11 +9,6 @@
 
 namespace internal {
 
-    // Output of the indexer_node is a tbb::flow::tagged_msg, and will be of
-    // the form  tagged_msg<tag, result>
-    // where the value of tag will indicate which result was put to the
-    // successor.  
-    
     template<typename IndexerNodeBaseType, typename T, size_t K>
     task* do_try_put(const T &v, void *p) {
         typename IndexerNodeBaseType::output_type o(K, v);
@@ -83,36 +58,36 @@ namespace internal {
 #if TBB_PREVIEW_FLOW_GRAPH_FEATURES
         spin_mutex my_pred_mutex;
         edge_container<sender<T> > my_built_predecessors;
-#endif  /* TBB_PREVIEW_FLOW_GRAPH_FEATURES */
+#endif
     public:
 #if TBB_PREVIEW_FLOW_GRAPH_FEATURES
         indexer_input_port() : my_pred_mutex() {}
-        indexer_input_port( const indexer_input_port & /*other*/ ) : receiver<T>(), my_pred_mutex() {
+        indexer_input_port( const indexer_input_port &  ) : receiver<T>(), my_pred_mutex() {
         }
-#endif  /* TBB_PREVIEW_FLOW_GRAPH_FEATURES */
+#endif
         void set_up(void *p, forward_function_ptr f) {
                 my_indexer_ptr = p;
                 my_try_put_task = f;
             }
 #if TBB_PREVIEW_FLOW_GRAPH_FEATURES
         typedef std::vector<sender<T> *> predecessor_vector_type;
-        /*override*/size_t predecessor_count() {
+        size_t predecessor_count() {
             spin_mutex::scoped_lock l(my_pred_mutex);
             return my_built_predecessors.edge_count();
         }
-        /*override*/void internal_add_built_predecessor(sender<T> &p) {
+        void internal_add_built_predecessor(sender<T> &p) {
             spin_mutex::scoped_lock l(my_pred_mutex);
             my_built_predecessors.add_edge(p);
         }
-        /*override*/void internal_delete_built_predecessor(sender<T> &p) {
+        void internal_delete_built_predecessor(sender<T> &p) {
             spin_mutex::scoped_lock l(my_pred_mutex);
             my_built_predecessors.delete_edge(p);
         }
-        /*override*/void copy_predecessors( predecessor_vector_type &v) {
+        void copy_predecessors( predecessor_vector_type &v) {
             spin_mutex::scoped_lock l(my_pred_mutex);
             return my_built_predecessors.copy_edges(v);
         }
-#endif  /* TBB_PREVIEW_FLOW_GRAPH_FEATURES */
+#endif
     protected:
         template< typename R, typename B > friend class run_and_put_task;
         template<typename X, typename Y> friend class internal::broadcast_cache;
@@ -123,11 +98,11 @@ namespace internal {
 
 #if TBB_PREVIEW_FLOW_GRAPH_FEATURES
     public:
-        /*override*/void reset_receiver(__TBB_PFG_RESET_ARG(reset_flags f)) {
+        void reset_receiver(__TBB_PFG_RESET_ARG(reset_flags f)) {
             if(f&rf_extract) my_built_predecessors.receiver_extract(*this);
         }
 #else
-        /*override*/void reset_receiver(__TBB_PFG_RESET_ARG(reset_flags /*f*/)) { }
+        void reset_receiver(__TBB_PFG_RESET_ARG(reset_flags )) { }
 #endif
 
     };
@@ -144,7 +119,6 @@ namespace internal {
         input_type my_inputs;
     };
 
-    //! indexer_node_base
     template<typename InputTuple, typename OutputType, typename StructTypes>
     class indexer_node_base : public graph_node, public indexer_node_FE<InputTuple, OutputType,StructTypes>,
                            public sender<OutputType> {
@@ -161,7 +135,6 @@ namespace internal {
 #endif
 
     private:
-        // ----------- Aggregator ------------
         enum op_type { reg_succ, rem_succ, try__put_task
 #if TBB_PREVIEW_FLOW_GRAPH_FEATURES
             , add_blt_succ, del_blt_succ,
@@ -212,7 +185,7 @@ namespace internal {
                     break;
                 case try__put_task: {
                         current->bypass_t = my_successors.try_put_task(*(current->my_arg));
-                        __TBB_store_with_release(current->status, SUCCEEDED);  // return of try_put_task actual return value
+                        __TBB_store_with_release(current->status, SUCCEEDED);
                     }
                     break;
 #if TBB_PREVIEW_FLOW_GRAPH_FEATURES
@@ -232,11 +205,10 @@ namespace internal {
                     my_successors.copy_successors(*(current->succv));
                     __TBB_store_with_release(current->status, SUCCEEDED);
                     break;
-#endif  /* TBB_PREVIEW_FLOW_GRAPH_FEATURES */
+#endif
                 }
             }
         }
-        // ---------- end aggregator -----------
     public:
         indexer_node_base(graph& g) : graph_node(g), input_ports_type() {
             indexer_helper<StructTypes,N>::set_indexer_node_pointer(this->my_inputs, this);
@@ -290,9 +262,9 @@ namespace internal {
             op_data.succv = &v;
             my_aggregator.execute(&op_data);
         } 
-#endif /* TBB_PREVIEW_FLOW_GRAPH_FEATURES */
+#endif
     protected:
-        /*override*/void reset(__TBB_PFG_RESET_ARG(reset_flags f)) {
+        void reset(__TBB_PFG_RESET_ARG(reset_flags f)) {
 #if TBB_PREVIEW_FLOW_GRAPH_FEATURES
             my_successors.reset(f);
             indexer_helper<StructTypes,N>::reset_inputs(this->my_inputs, f);
@@ -301,7 +273,7 @@ namespace internal {
 
     private:
         broadcast_cache<output_type, null_rw_mutex> my_successors;
-    };  //indexer_node_base
+    };
 
 
     template<int N, typename InputTuple> struct input_types;
@@ -425,7 +397,6 @@ namespace internal {
                                                       tenth_type> type;
     };
 
-    // type generators
     template<typename OutputTuple>
     struct indexer_types : public input_types<tuple_size<OutputTuple>::value, OutputTuple> {
         static const int N = tbb::flow::tuple_size<OutputTuple>::value;
@@ -448,6 +419,6 @@ namespace internal {
         unfolded_indexer_node(const unfolded_indexer_node &other) : base_type(other) {}
     };
 
-} /* namespace internal */
+}
 
-#endif  /* __TBB__flow_graph_indexer_impl_H */
+#endif

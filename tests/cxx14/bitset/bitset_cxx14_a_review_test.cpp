@@ -1,20 +1,3 @@
-// Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
-// 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
-// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
-
-// bitset · C++14 标准模式测试（1.0.7 A 复审）：bitset 成员/代理/位运算/移位/
-// 比较/hash 与 std::bitset 逐位对拍。
-//
-// 对拍口径：同一构造种子/同一操作序列下 cxx14::bitset<N> 与 std::bitset<N>
-// 的可观察 bit 序列（to_string() 或逐位 reference 转换）一致。分类行来源：
-// docs/API分析/api-surface/classification/bitset.csv 的 A 行（含 1.0.5 B→A 的
-// hash 族 4 行）。
-//
-// 编译标准：-std=c++14（tests/CMakeLists.txt 源文件级 COMPILE_FLAGS）；只经
-// 公开聚合头；无平台/编译器分支。
-
 #include <cxx14/bitset/bitset.hpp>
 #include <cxx14/functional/functional.hpp>
 
@@ -37,7 +20,6 @@ void check_bitset_matches_std(unsigned long long seed)
   std::bitset<N> expected(seed);
   const std::string expected_string = expected.to_string();
 
-  // 观察量：成员判定 + size/count + 代理转换。
   EXPECT_EQ(actual.to_string(), expected_string);
   EXPECT_EQ(actual.size(), expected.size());
   EXPECT_EQ(actual.count(), expected.count());
@@ -49,7 +31,6 @@ void check_bitset_matches_std(unsigned long long seed)
     EXPECT_EQ(static_cast<bool>(actual[i]), static_cast<bool>(expected[i]));
   }
 
-  // 位运算（成员与非成员）。
   cxx14::bitset<N> actual_copy(actual);
   std::bitset<N> expected_copy(expected);
   EXPECT_EQ((~actual_copy).to_string(), (~expected_copy).to_string());
@@ -60,7 +41,6 @@ void check_bitset_matches_std(unsigned long long seed)
   EXPECT_EQ((actual_copy ^ actual_copy).to_string(),
             (expected_copy ^ expected_copy).to_string());
 
-  // 移位：覆盖 0、字内、字边界、超过位宽。
   for (std::size_t k = 0; k < sizeof(kShiftCases) / sizeof(kShiftCases[0]);
        ++k)
   {
@@ -71,7 +51,6 @@ void check_bitset_matches_std(unsigned long long seed)
               (expected_copy >> shift).to_string());
   }
 
-  // 修改器与比较。
   cxx14::bitset<N> actual_modified(actual);
   std::bitset<N> expected_modified(expected);
   actual_modified.flip();
@@ -90,7 +69,6 @@ void check_bitset_matches_std(unsigned long long seed)
   EXPECT_EQ((actual == cxx14::bitset<N>()),
             (expected == std::bitset<N>()));
 
-  // 位宽 0 时 test/set 的越界异常类型（std::out_of_range）。
   if (N == 0)
   {
     EXPECT_THROW(actual.set(0), std::out_of_range);
@@ -113,10 +91,8 @@ void check_shift_assign_and_io(unsigned long long seed)
   EXPECT_EQ(actual.to_string(), expected.to_string());
 }
 
-} // namespace
+}
 
-// A 复审：成员函数/代理/位运算/移位/比较在 0、1、7、8、31、32、33、63、64、65、
-// 100、129 位宽上与 std::bitset 逐位一致。
 TEST(BitsetCxx14AReview, MembersAndBitwiseMatchStd)
 {
   check_bitset_matches_std<0>(0);
@@ -136,9 +112,6 @@ TEST(BitsetCxx14AReview, MembersAndBitwiseMatchStd)
             (std::bitset<8>(0xA5ULL).count()));
 }
 
-// A 复审（含 1.0.5 B→A 的 hash 族）：hash<bitset<N>> 的标准可移植语义
-// （[unord.hash]：相等对象同值、程序期内稳定；hash<bitset<0>>==0），不比较
-// 具体数值（标准不规定，且实现载体 FNV-1a 与 libstdc++ Murmur 表示差异）。
 TEST(BitsetCxx14AReview, HashPortableSemanticsMatchStd)
 {
   const cxx14::hash< cxx14::bitset<65> > hash_65 = cxx14::hash< cxx14::bitset<65> >();
@@ -148,18 +121,15 @@ TEST(BitsetCxx14AReview, HashPortableSemanticsMatchStd)
             hash_65(cxx14::bitset<65>(bits_65.to_string())));
   EXPECT_EQ(hash_65(bits_65), hash_65(cxx14::bitset<65>(bits_65)));
 
-  // 与 std 一致的位宽 0 特化语义：恒 0。
   const cxx14::hash< cxx14::bitset<0> > hash_0 = cxx14::hash< cxx14::bitset<0> >();
   EXPECT_EQ(static_cast<std::size_t>(0), hash_0(cxx14::bitset<0>()));
 
-  // 与 std::hash<bitset<N>> 的“相等→同值”等价性（不比较具体数值）。
   const std::hash< std::bitset<65> > std_hash_65 = std::hash< std::bitset<65> >();
   const std::bitset<65> std_bits_65(0x123456789ABCDEF0ULL);
   EXPECT_EQ(hash_65(bits_65) == hash_65(bits_65),
             std_hash_65(std_bits_65) == std_hash_65(std_bits_65));
 }
 
-// A 复审：string/字符串字面量构造、to_string 填充、test()、流输出与 std 一致。
 TEST(BitsetCxx14AReview, ConstructionConversionAndIoMatchStd)
 {
   const cxx14::bitset<8> actual_from_string(std::string("10100101"));

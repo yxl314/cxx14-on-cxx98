@@ -1,16 +1,3 @@
-/// \file
-// Range v3 library
-//
-//  Copyright Eric Niebler 2014-present
-//  Copyright Casey Carter 2016
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-//
 #ifndef RANGES_V3_ITERATOR_COMMON_ITERATOR_HPP
 #define RANGES_V3_ITERATOR_COMMON_ITERATOR_HPP
 
@@ -35,10 +22,7 @@
 
 namespace ranges
 {
-    /// \addtogroup group-iterator
-    /// @{
 
-    /// \cond
     namespace detail
     {
         template<typename I, typename S>
@@ -52,16 +36,15 @@ namespace ranges
         {
             return that.data_;
         }
-    } // namespace detail
+    }
 
 #if RANGES_BROKEN_CPO_LOOKUP
     namespace _common_iterator_
     {
         struct adl_hook
         {};
-    } // namespace _common_iterator_
+    }
 #endif
-    /// \endcond
 
     template<typename I, typename S>
     struct common_iterator
@@ -112,7 +95,7 @@ namespace ranges
             return j;
         }
         template(typename J, typename R = iter_reference_t<J>)(
-            requires ranges::cxx14_port::is_reference<R>::value) //
+            requires ranges::cxx14_port::is_reference<R>::value)
         static meta::_t<ranges::cxx14_port::add_pointer<R>> operator_arrow_(J const & j, long) noexcept
         {
             auto && r = *j;
@@ -149,13 +132,13 @@ namespace ranges
             detail::cidata(that).visit_i(emplace_fn{&data_});
             return *this;
         }
-        iter_reference_t<I> operator*() //
+        iter_reference_t<I> operator*()
             noexcept(noexcept(iter_reference_t<I>(*cxx14::declval<I &>())))
         {
             return *ranges::get<0>(data_);
         }
         CPP_member
-        auto operator*() const //
+        auto operator*() const
             noexcept(noexcept(iter_reference_t<I>(*cxx14::declval<I const &>())))
             -> CPP_ret(iter_reference_t<I>)(
                 requires indirectly_readable<I const>)
@@ -164,7 +147,7 @@ namespace ranges
         }
         template(typename J = I)(
             requires indirectly_readable<J>)
-        auto operator->() const //
+        auto operator->() const
             noexcept(
                 noexcept(common_iterator::operator_arrow_(cxx14::declval<I const &>(), 42)))
             -> decltype(common_iterator::operator_arrow_(cxx14::declval<J const &>(), 42))
@@ -178,23 +161,23 @@ namespace ranges
         }
 #ifdef RANGES_WORKAROUND_MSVC_677925
         template(typename I2 = I)(
-            requires (!forward_iterator<I2>)) //
-        auto operator++(int) //
+            requires (!forward_iterator<I2>))
+        auto operator++(int)
             -> decltype(cxx14::declval<I2 &>()++)
         {
             return ranges::get<0>(data_)++;
         }
-#else  // ^^^ workaround ^^^ / vvv no workaround vvv
+#else
         CPP_member
-        auto operator++(int) //
+        auto operator++(int)
             -> CPP_ret(decltype(cxx14::declval<I &>()++))(
                 requires (!forward_iterator<I>))
         {
             return ranges::get<0>(data_)++;
         }
-#endif // RANGES_WORKAROUND_MSVC_677925
+#endif
         CPP_member
-        auto operator++(int) //
+        auto operator++(int)
             -> CPP_ret(common_iterator)(
                 requires forward_iterator<I>)
         {
@@ -203,7 +186,7 @@ namespace ranges
 
 #if !RANGES_BROKEN_CPO_LOOKUP
         template<typename I_ = I>
-        friend constexpr auto iter_move(common_iterator const & i) //
+        friend constexpr auto iter_move(common_iterator const & i)
             noexcept(detail::has_nothrow_iter_move_v<I>)
             -> CPP_broken_friend_ret(iter_rvalue_reference_t<I>)(
                 requires input_iterator<I_>)
@@ -224,7 +207,6 @@ namespace ranges
 #endif
     };
 
-    /// \cond
 #if RANGES_BROKEN_CPO_LOOKUP
     namespace _common_iterator_
     {
@@ -238,7 +220,7 @@ namespace ranges
         }
         template<typename I1, typename S1, typename I2, typename S2>
         auto iter_swap(common_iterator<I1, S1> const & x,
-                       common_iterator<I2, S2> const & y) //
+                       common_iterator<I2, S2> const & y)
             noexcept(is_nothrow_indirectly_swappable<I1, I2>::value)
                 -> CPP_broken_friend_ret(void)(
                     requires indirectly_swappable<I1, I2>)
@@ -246,13 +228,12 @@ namespace ranges
             return ranges::iter_swap(ranges::get<0>(detail::cidata(x)),
                                      ranges::get<0>(detail::cidata(y)));
         }
-    } // namespace _common_iterator_
+    }
 #endif
-    /// \endcond
 
     template(typename I1, typename I2, typename S1, typename S2)(
         requires sentinel_for<S1, I2> AND sentinel_for<S2, I1> AND
-        (!equality_comparable_with<I1, I2>)) //
+        (!equality_comparable_with<I1, I2>))
     bool operator==(common_iterator<I1, S1> const & x, common_iterator<I2, S2> const & y)
     {
         return detail::cidata(x).index() == 1u ? (detail::cidata(y).index() == 1u ||
@@ -312,7 +293,6 @@ namespace ranges
         meta::nil_>
     {};
 
-    /// \cond
     namespace detail
     {
         template<typename I>
@@ -348,9 +328,6 @@ namespace ranges
             using iterator_category = std::output_iterator_tag;
         };
 
-        // An iterator adaptor that demotes a user-defined difference_type to
-        // std::intmax_t, for use when constructing containers from such
-        // iterators.
         template<typename I>
         struct cpp17_iterator_cursor
         {
@@ -411,21 +388,21 @@ namespace ranges
                 return it_ == that.it_;
             }
             CPP_member
-            auto prev() //
+            auto prev()
                 -> CPP_ret(void)(
                     requires bidirectional_iterator<I>)
             {
                 --it_;
             }
             CPP_member
-            auto advance(std::ptrdiff_t n) //
+            auto advance(std::ptrdiff_t n)
                 -> CPP_ret(void)(
                     requires random_access_iterator<I>)
             {
                 it_ += static_cast<iter_difference_t<I>>(n);
             }
             CPP_member
-            auto distance_to(cpp17_iterator_cursor const & that) //
+            auto distance_to(cpp17_iterator_cursor const & that)
                 -> CPP_ret(std::ptrdiff_t)(
                     requires random_access_iterator<I>)
             {
@@ -434,17 +411,14 @@ namespace ranges
                 return static_cast<std::ptrdiff_t>(d);
             }
         };
-    } // namespace detail
-    /// \endcond
+    }
 
     namespace cpp20
     {
         using ranges::common_iterator;
     }
-    /// @}
-} // namespace ranges
+}
 
-/// \cond
 RANGES_DIAGNOSTIC_PUSH
 RANGES_DIAGNOSTIC_IGNORE_MISMATCHED_TAGS
 
@@ -454,10 +428,9 @@ namespace std
     struct iterator_traits<::ranges::common_iterator<I, S>>
       : ::ranges::detail::common_iterator_std_traits<I>
     {};
-} // namespace std
+}
 
 RANGES_DIAGNOSTIC_POP
-/// \endcond
 
 #include <range/v3/detail/epilogue.hpp>
 

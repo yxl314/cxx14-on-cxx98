@@ -1,7 +1,3 @@
-/*
- * Copyright (c) 2016-2022 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #include <algorithm>
 #include <forward_list>
 #include <functional>
@@ -19,8 +15,6 @@
 TEST_CASE( "container_aware_adapter and cxx14::forward_list",
            "[container_aware_adapter]" )
 {
-    // Tests for the sorters that have container-aware
-    // overloads for cxx14::forward_list
 
     cxx14::vector<double> vec; vec.reserve(187);
     auto distribution = dist::shuffled{};
@@ -44,8 +38,6 @@ TEST_CASE( "container_aware_adapter and cxx14::forward_list",
         collection = { vec.begin(), vec.end() };
         sorter(collection, cxx14::greater<>{}, std::negate<>{});
         CHECK( cxx14::is_sorted(collection.begin(), collection.end()) );
-
-        // Make sure that the generic overload is also called when needed
 
         auto vec_copy = vec;
         sorter(vec_copy);
@@ -71,8 +63,6 @@ TEST_CASE( "container_aware_adapter and cxx14::forward_list",
         sorter(collection, cxx14::greater<>{}, std::negate<>{});
         CHECK( cxx14::is_sorted(collection.begin(), collection.end()) );
 
-        // Make sure that the generic overload is also called when needed
-
         auto vec_copy = vec;
         sorter(vec_copy);
         CHECK( cxx14::is_sorted(vec_copy.begin(), vec_copy.end()) );
@@ -97,8 +87,6 @@ TEST_CASE( "container_aware_adapter and cxx14::forward_list",
         sorter(collection, cxx14::greater<>{}, std::negate<>{});
         CHECK( cxx14::is_sorted(collection.begin(), collection.end()) );
 
-        // Make sure that the generic overload is also called when needed
-
         auto vec_copy = vec;
         sorter(vec_copy);
         CHECK( cxx14::is_sorted(vec_copy.begin(), vec_copy.end()) );
@@ -122,8 +110,6 @@ TEST_CASE( "container_aware_adapter and cxx14::forward_list",
         collection = { vec.begin(), vec.end() };
         sorter(collection, cxx14::greater<>{}, std::negate<>{});
         CHECK( cxx14::is_sorted(collection.begin(), collection.end()) );
-
-        // Make sure that the generic overload is also called when needed
 
         auto vec_copy = vec;
         sorter(vec_copy);

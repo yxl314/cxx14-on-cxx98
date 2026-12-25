@@ -1,13 +1,6 @@
-/*
- * Copyright (c) 2021-2022 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #ifndef CPPSORT_PROBES_BLOCK_H_
 #define CPPSORT_PROBES_BLOCK_H_
 
-////////////////////////////////////////////////////////////
-// Headers
-////////////////////////////////////////////////////////////
 #include <functional>
 #include <iterator>
 #include <utility>
@@ -43,24 +36,15 @@ namespace probe
                 return 0;
             }
 
-            ////////////////////////////////////////////////////////////
-            // Indirectly sort the iterators
-
-            // Copy the iterators in a vector
             cppsort::detail::immovable_vector<ForwardIterator> iterators(size);
             for (auto it = first; it != last; ++it) {
                 iterators.emplace_back(it);
             }
 
-            // Sort the iterators on pointed values
             cppsort::detail::pdqsort(
                 iterators.begin(), iterators.end(),
                 compare, utility::indirect{} | projection
             );
-
-            ////////////////////////////////////////////////////////////
-            // Count the number of consecutive pairs in the original
-            // collection that can't be found in the sorted one
 
             difference_type count = 0;
             auto it_last_1 = cxx14::prev(iterators.end());
@@ -132,4 +116,4 @@ namespace probe
     }
 }}
 
-#endif // CPPSORT_PROBES_BLOCK_H_
+#endif

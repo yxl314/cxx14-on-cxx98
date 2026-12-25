@@ -1,17 +1,3 @@
-/// \file
-// Range v3 library
-//
-//  Copyright Eric Niebler 2013-present
-//  Copyright Casey Carter 2016
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-//
-
 #ifndef RANGES_V3_UTILITY_BOX_HPP
 #define RANGES_V3_UTILITY_BOX_HPP
 
@@ -36,11 +22,7 @@ RANGES_DIAGNOSTIC_IGNORE_DEPRECATED_DECLARATIONS
 
 namespace ranges
 {
-    /// \addtogroup group-utility Utility
-    /// @{
-    ///
 
-    /// \cond
     template<typename T>
     struct RANGES_DEPRECATED("The ranges::mutable_ class template is deprecated") mutable_
     {
@@ -96,25 +78,16 @@ namespace ranges
             return v;
         }
     };
-    /// \endcond
 
-    /// \cond
     namespace detail
     {
-        // "box" has three different implementations that store a T differently:
         enum class box_compress
         {
-            none, // Nothing special: get() returns a reference to a T member subobject
-            ebo,  // Apply Empty Base Optimization: get() returns a reference to a T base
-                  // subobject
-            coalesce // Coalesce all Ts into one T: get() returns a reference to a static
-                     // T singleton
+            none,
+            ebo,
+            coalesce
         };
 
-        // Per N4582, lambda closures are *not*:
-        // - aggregates             ([expr.prim.lambda]/4)
-        // - default constructible_from  ([expr.prim.lambda]/p21)
-        // - copy assignable        ([expr.prim.lambda]/p21)
         template<typename Fn>
         using could_be_lambda = meta::bool_<!ranges::cxx14_port::is_default_constructible<Fn>::value &&
                                             !ranges::cxx14_port::is_copy_assignable<Fn>::value>;
@@ -128,10 +101,6 @@ namespace ranges
                                  cxx14::is_empty<T>,
                                  meta::bool_<!detail::is_final_v<T>>
 #if defined(__GNUC__) && !defined(__clang__) && __GNUC__ == 6 && __GNUC_MINOR__ < 2
-                                 // GCC 6.0 & 6.1 find empty lambdas' implicit conversion
-                                 // to function pointer when doing overload resolution
-                                 // for function calls. That causes hard errors.
-                                 // https://gcc.gnu.org/bugzilla/show_bug.cgi?id=71117
                                  ,
                                  meta::not_<could_be_lambda<T>>
 #endif
@@ -141,8 +110,6 @@ namespace ranges
             return box_compress::ebo;
         }
 #ifndef RANGES_WORKAROUND_MSVC_249830
-        // MSVC pukes passing non-constant-expression objects to constexpr
-        // functions, so do not coalesce.
         template<typename T,
                  typename =
                      meta::if_<meta::strict_and<cxx14::is_empty<T>, detail::is_trivial<T>>>>
@@ -156,8 +123,7 @@ namespace ranges
         {
             return box_compression_<T>(0);
         }
-    } // namespace detail
-    /// \endcond
+    }
 
     template<typename Element, typename Tag = void,
              detail::box_compress = detail::box_compression<Element>()>
@@ -167,8 +133,8 @@ namespace ranges
 
     public:
         CPP_member
-        constexpr CPP_ctor(box)()(                                          //
-            noexcept(ranges::cxx14_port::is_nothrow_default_constructible<Element>::value) //
+        constexpr CPP_ctor(box)()(
+            noexcept(ranges::cxx14_port::is_nothrow_default_constructible<Element>::value)
                 requires ranges::cxx14_port::is_default_constructible<Element>::value)
           : value{}
         {}
@@ -177,7 +143,7 @@ namespace ranges
             requires (!same_as<box, detail::decay_t<E>>) AND
                 constructible_from<Element, E>)
         constexpr explicit(!convertible_to<E, Element>) box(E && e)
-            noexcept(ranges::cxx14_port::is_nothrow_constructible<Element, E>::value) //
+            noexcept(ranges::cxx14_port::is_nothrow_constructible<Element, E>::value)
           : value(static_cast<E &&>(e))
         {}
 #else
@@ -194,7 +160,7 @@ namespace ranges
                 constructible_from<Element, E> AND
                 (!convertible_to<E, Element>))
         constexpr explicit box(E && e)
-            noexcept(ranges::cxx14_port::is_nothrow_constructible<Element, E>::value) //
+            noexcept(ranges::cxx14_port::is_nothrow_constructible<Element, E>::value)
           : value(static_cast<E &&>(e))
         {}
 #endif
@@ -222,8 +188,8 @@ namespace ranges
     {
     public:
         CPP_member
-        constexpr CPP_ctor(box)()(                                          //
-            noexcept(ranges::cxx14_port::is_nothrow_default_constructible<Element>::value) //
+        constexpr CPP_ctor(box)()(
+            noexcept(ranges::cxx14_port::is_nothrow_default_constructible<Element>::value)
                 requires ranges::cxx14_port::is_default_constructible<Element>::value)
           : Element{}
         {}
@@ -232,7 +198,7 @@ namespace ranges
             requires (!same_as<box, detail::decay_t<E>>) AND
                 constructible_from<Element, E>)
         constexpr explicit(!convertible_to<E, Element>) box(E && e)
-            noexcept(ranges::cxx14_port::is_nothrow_constructible<Element, E>::value) //
+            noexcept(ranges::cxx14_port::is_nothrow_constructible<Element, E>::value)
           : Element(static_cast<E &&>(e))
         {}
 #else
@@ -241,7 +207,7 @@ namespace ranges
                 constructible_from<Element, E> AND
                 convertible_to<E, Element>)
         constexpr box(E && e)
-            noexcept(ranges::cxx14_port::is_nothrow_constructible<Element, E>::value) //
+            noexcept(ranges::cxx14_port::is_nothrow_constructible<Element, E>::value)
           : Element(static_cast<E &&>(e))
         {}
         template(typename E)(
@@ -249,7 +215,7 @@ namespace ranges
                 constructible_from<Element, E> AND
                 (!convertible_to<E, Element>))
         constexpr explicit box(E && e)
-            noexcept(ranges::cxx14_port::is_nothrow_constructible<Element, E>::value) //
+            noexcept(ranges::cxx14_port::is_nothrow_constructible<Element, E>::value)
           : Element(static_cast<E &&>(e))
         {}
 #endif
@@ -322,11 +288,8 @@ namespace ranges
     template<typename Element, typename Tag>
     Element box<Element, Tag, detail::box_compress::coalesce>::value{};
 
-    /// \cond
     namespace _get_
     {
-        /// \endcond
-        // Get by tag type
         template<typename Tag, typename Element, detail::box_compress BC>
         constexpr Element & get(box<Element, Tag, BC> & b) noexcept
         {
@@ -342,7 +305,6 @@ namespace ranges
         {
             return detail::move(b).get();
         }
-        // Get by index
         template<std::size_t I, typename Element, detail::box_compress BC>
         constexpr Element & get(box<Element, meta::size_t<I>, BC> & b) noexcept
         {
@@ -359,11 +321,8 @@ namespace ranges
         {
             return detail::move(b).get();
         }
-        /// \cond
-    } // namespace _get_
-    /// \endcond
-    /// @}
-} // namespace ranges
+    }
+}
 
 RANGES_DIAGNOSTIC_POP
 

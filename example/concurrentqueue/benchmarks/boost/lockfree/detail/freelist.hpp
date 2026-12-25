@@ -1,11 +1,3 @@
-//  lock-free freelist
-//
-//  Copyright (C) 2008-2013 Tim Blechmann
-//
-//  Distributed under the Boost Software License, Version 1.0. (See
-//  accompanying file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-
 #ifndef BOOST_LOCKFREE_FREELIST_HPP_INCLUDED
 #define BOOST_LOCKFREE_FREELIST_HPP_INCLUDED
 
@@ -24,8 +16,8 @@
 
 #if defined(_MSC_VER)
 #pragma warning(push)
-#pragma warning(disable: 4100) // unreferenced formal parameter
-#pragma warning(disable: 4127) // conditional expression is constant
+#pragma warning(disable: 4100)
+#pragma warning(disable: 4127)
 #endif
 
 namespace boost    {
@@ -156,7 +148,7 @@ public:
         return NULL;
     }
 
-protected: // allow use from subclasses
+protected:
     template <bool ThreadSafe, bool Bounded>
     T * allocate (void)
     {
@@ -257,11 +249,9 @@ public:
     typedef boost::uint16_t tag_t;
     typedef boost::uint16_t index_t;
 
-    /** uninitialized constructor */
-    tagged_index(void) BOOST_NOEXCEPT //: index(0), tag(0)
+    tagged_index(void) BOOST_NOEXCEPT
     {}
 
-    /** copy constructor */
 #ifdef BOOST_NO_CXX11_DEFAULTED_FUNCTIONS
     tagged_index(tagged_index const & rhs):
         index(rhs.index), tag(rhs.tag)
@@ -274,8 +264,6 @@ public:
         index(i), tag(t)
     {}
 
-    /** index access */
-    /* @{ */
     index_t get_index() const
     {
         return index;
@@ -285,10 +273,7 @@ public:
     {
         index = i;
     }
-    /* @} */
 
-    /** tag access */
-    /* @{ */
     tag_t get_tag() const
     {
         return tag;
@@ -304,7 +289,6 @@ public:
     {
         tag = t;
     }
-    /* @} */
 
     bool operator==(tagged_index const & rhs) const
     {
@@ -325,14 +309,12 @@ template <typename T,
           std::size_t size>
 struct compiletime_sized_freelist_storage
 {
-    // array-based freelists only support a 16bit address space.
     BOOST_STATIC_ASSERT(size < 65536);
 
     boost::array<char, size * sizeof(T)> data;
 
-    // unused ... only for API purposes
     template <typename Allocator>
-    compiletime_sized_freelist_storage(Allocator const & /* alloc */, std::size_t /* count */)
+    compiletime_sized_freelist_storage(Allocator const & , std::size_t )
     {}
 
     T * nodes(void) const
@@ -466,7 +448,7 @@ public:
     {
         index_t index = tagged_index.get_index();
         T * n = NodeStorage::nodes() + index;
-        (void)n; // silence msvc warning
+        (void)n;
         n->~T();
         deallocate<ThreadSafe>(index);
     }
@@ -519,7 +501,7 @@ public:
         return ptr;
     }
 
-protected: // allow use from subclasses
+protected:
     template <bool ThreadSafe>
     index_t allocate (void)
     {
@@ -637,13 +619,13 @@ struct select_tagged_handle
 };
 
 
-} /* namespace detail */
-} /* namespace lockfree */
-} /* namespace boost */
+}
+}
+}
 
 #if defined(_MSC_VER)
 #pragma warning(pop)
 #endif
 
 
-#endif /* BOOST_LOCKFREE_FREELIST_HPP_INCLUDED */
+#endif

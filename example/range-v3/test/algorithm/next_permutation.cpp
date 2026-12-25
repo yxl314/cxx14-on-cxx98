@@ -1,27 +1,3 @@
-// Range v3 library
-//
-//  Copyright Eric Niebler 2014-present
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-//
-//  Copyright 2005 - 2007 Adobe Systems Incorporated
-//  Distributed under the MIT License(see accompanying file LICENSE_1_0_0.txt
-//  or a copy at http://stlab.adobe.com/licenses.html)
-
-//===----------------------------------------------------------------------===//
-//
-//                     The LLVM Compiler Infrastructure
-//
-// This file is dual licensed under the MIT and the University of Illinois Open
-// Source Licenses. See LICENSE.TXT for details.
-//
-//===----------------------------------------------------------------------===//
-
 #include <cstring>
 #include <utility>
 #include <algorithm>
@@ -165,7 +141,6 @@ struct c_str
     }
 };
 
-// For debugging the projection test
 std::ostream &operator<<(std::ostream& sout, std::pair<int, c_str> p)
 {
     return sout << "{" << p.first << "," << p.second.value << "}";
@@ -215,8 +190,6 @@ int main()
     test_range_comp<BidirectionalIterator<int*>, Sentinel<int*> >();
     test_range_comp<RandomAccessIterator<int*>, Sentinel<int*> >();
 
-    // Test projection
-
     using C = std::greater<int>;
     using I = std::initializer_list<std::pair<int, c_str>>;
     std::pair<int, c_str> ia[] = {{6, {"six"}}, {5,{"five"}}, {4,{"four"}}, {3,{"three"}}, {2,{"two"}}, {1,{"one"}}};
@@ -226,7 +199,6 @@ int main()
     ::check_equal(ia, I{{6, {"six"}}, {5,{"five"}}, {4,{"four"}}, {2,{"two"}}, {3,{"three"}}, {1,{"one"}}});
     CHECK(ranges::next_permutation(ia, C(), &std::pair<int,c_str>::first));
     ::check_equal(ia, I{{6, {"six"}}, {5,{"five"}}, {4,{"four"}}, {2,{"two"}}, {1,{"one"}}, {3,{"three"}}});
-    // etc..
 
     {
         STATIC_CHECK(test_constexpr());

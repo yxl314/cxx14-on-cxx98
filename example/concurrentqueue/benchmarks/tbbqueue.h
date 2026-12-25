@@ -17,7 +17,7 @@ public:
 	inline bool enqueue(U&& item)
 	{
 		q.push(std::forward<U>(item));
-		return true;		// assume successful allocation for the sake of the benchmarks
+		return true;
 	}
 	
 	inline bool try_dequeue(T& item)
@@ -25,7 +25,6 @@ public:
 		return q.try_pop(item);
 	}
 	
-	// Dummy token methods (not used)
 	bool enqueue(producer_token_t const&, T const&) { return false; }
 	bool try_enqueue(producer_token_t, T const&) { return false; }
 	bool try_dequeue(consumer_token_t, T& item) { return false; }

@@ -1,35 +1,3 @@
-// Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
-// 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
-// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
-
-// container 单元测试：const / volatile / mutable 属性族与 const 对象 API
-// （1.1.1 const-volatile-mutable 轮次）。
-//
-// 覆盖维度（对齐 docs/验证/1.1.1/container.md）：
-//   * const 对象可调用 C++14 要求的全部只读 API：begin/end/cbegin/cend/
-//     rbegin/rend/crbegin/crend/size/max_size/empty/capacity/operator[]/at/
-//     front/back/data/find/count/equal_range/lower_bound/upper_bound/key_comp/
-//     value_comp/hash_function/key_eq/bucket*/load_factor/局部迭代器/
-//     get_allocator（14 个容器 + 3 个适配器）；
-//   * const/non-const 重载对的返回类型精确性：C++98 无 decltype，用
-//     「成员函数指针目标类型选择重载」在编译期锁死 const 重载存在且返回
-//     const_iterator / const_reference / const_pointer / const_reverse_iterator /
-//     const_local_iterator；同一手段锁死非 const 对象拿到可写的
-//     iterator / reference / pointer / local_iterator；
-//   * const_iterator 单向性（iterator -> const_iterator 可隐式，反向不可）；
-//   * const 对象的拷贝构造/比较运算（operator==/!=/</<=/>/>=）与 get<N>(const array&)；
-//   * const 读取不改变容器状态；
-//   * volatile / mutable：C++14 容器公开面无 volatile 成员函数、无 mutable
-//     数据成员（本库同为 0 命中；volatile 对象调用非 volatile 成员在两侧均
-//     非法，属 N/A，不写运行时用例）。
-//
-// 契约行：container-sequences #1/#2/#9/#10/#11/#14、container-associative
-// #4/#5/#9/#13/#14/#18/#20；证据矩阵见 docs/验证/1.1.1/container.md。
-// 只使用公开聚合头 <cxx14/container/container.hpp> 与
-// <cxx14/type_traits/type_traits.hpp>。
-
 #include <gtest/gtest.h>
 
 #include <cxx14/container/container.hpp>
@@ -55,12 +23,8 @@ typedef cxx14::unordered_multimap<int, int> IntUnorderedMultiMap;
 typedef cxx14::unordered_set<int> IntUnorderedSet;
 typedef cxx14::unordered_multiset<int> IntUnorderedMultiSet;
 
-// 编译期锁：const 重载对存在性 + 返回类型（成员函数指针目标类型选择重载）。
-// 若 const 重载缺失或返回了可写类型，本函数编译失败。
 void const_overload_pair_checks()
 {
-	// vector：const 对象只读入口返回 const_iterator / const_reference /
-	// const_pointer / const_reverse_iterator；非 const 对象返回可写形态。
 	typedef IntVector::const_iterator (IntVector::*vec_const_begin)() const;
 	typedef IntVector::const_reverse_iterator (IntVector::*vec_const_rbegin)() const;
 	typedef IntVector::const_reference (IntVector::*vec_const_sub)(
@@ -122,7 +86,6 @@ void const_overload_pair_checks()
 
 void const_overload_checks_other_containers()
 {
-	// deque / list / forward_list
 	typedef IntDeque::const_iterator (IntDeque::*deq_const_begin)() const;
 	typedef IntDeque::const_reference (IntDeque::*deq_const_sub)(
 		IntDeque::size_type) const;
@@ -155,7 +118,6 @@ void const_overload_checks_other_containers()
 	EXPECT_TRUE(fcw != 0);
 	EXPECT_TRUE(fcf != 0);
 
-	// array：const 对象返回 const_iterator（指针）/const_reference/const_pointer。
 	typedef IntArray::const_iterator (IntArray::*arr_const_begin)() const;
 	typedef IntArray::const_reference (IntArray::*arr_const_sub)(
 		IntArray::size_type) const;
@@ -188,7 +150,6 @@ void const_overload_checks_other_containers()
 
 void const_overload_checks_assoc()
 {
-	// map：const find/at/key_comp/value_comp/equal_range 返回 const 形态。
 	typedef IntMap::const_iterator (IntMap::*map_const_find)(
 		const IntMap::key_type &) const;
 	typedef IntMap::const_iterator (IntMap::*map_const_begin)() const;
@@ -227,7 +188,6 @@ void const_overload_checks_assoc()
 	EXPECT_TRUE(nf != 0);
 	EXPECT_TRUE(ns != 0);
 
-	// set / multimap / multiset 的 const find 形态。
 	typedef IntSet::const_iterator (IntSet::*set_const_find)(
 		const IntSet::key_type &) const;
 	typedef IntMultiMap::const_iterator (IntMultiMap::*mm_const_find)(
@@ -275,7 +235,6 @@ void const_overload_checks_unordered()
 	EXPECT_TRUE(lf != 0);
 	EXPECT_TRUE(ga != 0);
 
-	// 其余三个无序容器的 const find + const 局部迭代器形态。
 	typedef IntUnorderedMultiMap::const_iterator (IntUnorderedMultiMap::*umm_find)(
 		const IntUnorderedMultiMap::key_type &) const;
 	typedef IntUnorderedSet::const_iterator (IntUnorderedSet::*us_find)(
@@ -330,7 +289,7 @@ void const_overload_checks_adapter()
 	EXPECT_TRUE(qn != 0);
 }
 
-} // namespace
+}
 
 TEST(ContainerConstApi, VectorConstObjectReads)
 {
@@ -372,7 +331,6 @@ TEST(ContainerConstApi, ConstOverloadSelection)
 	const_overload_checks_unordered();
 	const_overload_checks_adapter();
 
-	// 类型关系：iterator 与 const_iterator 不同型；const_reference 带 const。
 	EXPECT_FALSE((cxx14::is_same<IntVector::iterator,
 		IntVector::const_iterator>::value));
 	EXPECT_FALSE((cxx14::is_same<IntVector::reference,
@@ -388,7 +346,6 @@ TEST(ContainerConstApi, ConstOverloadSelection)
 	EXPECT_FALSE((cxx14::is_const<
 		cxx14::remove_reference<IntVector::reference>::type>::value));
 
-	// 非 const 对象可写：证明拿到的是可写重载（不是只读降级）。
 	IntVector v(2, 1);
 	*v.begin() = 5;
 	v[1] = 6;
@@ -607,7 +564,7 @@ TEST(ContainerConstApi, AdapterConstObjectReads)
 TEST(ContainerConstApi, ConstIteratorTypesAndConversions)
 {
 	IntVector v(3, 7);
-	IntVector::const_iterator ci = v.begin(); // iterator -> const_iterator 单向
+	IntVector::const_iterator ci = v.begin();
 	EXPECT_EQ(7, *ci);
 	IntVector::const_iterator cci = v.cbegin();
 	EXPECT_EQ(7, *cci);
@@ -626,8 +583,6 @@ TEST(ContainerConstApi, ConstIteratorTypesAndConversions)
 	EXPECT_TRUE(*bci);
 	EXPECT_TRUE(bv.cbegin() != bv.cend());
 
-	// const_iterator 解引用类型带 const（vector<int> 的 const_reference 是
-	// const int&；成员指针返回类型已在 ConstOverloadSelection 锁定）。
 	EXPECT_TRUE((cxx14::is_same<IntVector::const_reference,
 		const int &>::value));
 	EXPECT_TRUE((cxx14::is_same<IntMap::const_reference,
@@ -677,7 +632,6 @@ TEST(ContainerConstApi, ConstReadsDoNotMutateState)
 	v.push_back(1);
 	v.push_back(2);
 	const IntVector &cv = v;
-	// 反复只读访问后容器内容/大小不变。
 	(void)cv.size();
 	(void)cv.max_size();
 	(void)cv.empty();

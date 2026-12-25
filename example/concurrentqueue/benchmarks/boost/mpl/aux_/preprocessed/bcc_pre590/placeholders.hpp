@@ -1,15 +1,4 @@
 
-// Copyright Aleksey Gurtovoy 2001-2004
-// Copyright Peter Dimov 2001-2003
-//
-// Distributed under the Boost Software License, Version 1.0. 
-// (See accompanying file LICENSE_1_0.txt or copy at 
-// http://www.boost.org/LICENSE_1_0.txt)
-//
-
-// *Preprocessed* version of the main "placeholders.hpp" header
-// -- DO NOT modify by hand!
-
 BOOST_MPL_AUX_ADL_BARRIER_NAMESPACE_OPEN
 typedef arg< -1 > _;
 BOOST_MPL_AUX_ADL_BARRIER_NAMESPACE_CLOSE
@@ -23,8 +12,6 @@ using BOOST_MPL_AUX_ADL_BARRIER_NAMESPACE::_;
 
 }}
 
-/// agurt, 17/mar/02: one more placeholder for the last 'apply#' 
-/// specialization
 BOOST_MPL_AUX_ADL_BARRIER_NAMESPACE_OPEN
 typedef arg<1> _1;
 

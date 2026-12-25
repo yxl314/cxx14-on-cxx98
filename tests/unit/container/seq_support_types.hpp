@@ -1,19 +1,3 @@
-// Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
-// 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
-// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
-
-// container 序列容器半区测试辅助类型（纯 C++98，只依赖公开聚合头）。
-//
-// 这些类型用于把契约里「可观察语义」变成断言：
-//   * Tracked     : 非平凡值类型，统计构造/析构/拷贝/载体移动次数（生命周期与泄漏）；
-//   * MoveOnly    : 只有 tag 载体移动入口、无拷贝入口（move-only 边界）；
-//   * Multi       : 0~8 元构造函数（emplace 元数矩阵）；
-//   * Thrower     : 拷贝构造/拷贝赋值在预算用尽时抛异常（异常保证）；无 tag 入口，
-//                   使 move_if_noexcept 回退拷贝（强制走可能抛异常的搬运路径）；
-//   * DefaultThrower : 默认构造在预算用尽时抛异常（resize 增长回滚）；
-//   * CountedLess : 可观察比较次数的严格弱序（sort/merge/比较复杂度）。
 #ifndef CXX14_TESTS_UNIT_CONTAINER_SEQ_SUPPORT_TYPES_HPP
 #define CXX14_TESTS_UNIT_CONTAINER_SEQ_SUPPORT_TYPES_HPP
 
@@ -25,12 +9,6 @@
 namespace seq_support
 {
 
-// ---------------------------------------------------------------------------
-// Tracked：非平凡值类型。
-//   * 拷贝构造/拷贝赋值计数；
-//   * tag 载体构造/赋值是「真实转移」：值搬到新对象，源对象 value 置 -1；
-//   * alive 计数 = 构造 - 析构，用于断言容器不会泄漏/重复析构元素。
-// ---------------------------------------------------------------------------
 class Tracked
 {
 public:
@@ -82,7 +60,7 @@ public:
   {
     ++alive();
     ++moves();
-    other.get().value = moved_from; // 真实转移的可观察痕迹
+    other.get().value = moved_from;
   }
 
   Tracked& operator=(const Tracked& other)
@@ -122,9 +100,6 @@ inline bool operator>(const Tracked& lhs, const Tracked& rhs)
   return rhs < lhs;
 }
 
-// ---------------------------------------------------------------------------
-// MoveOnly：无公开拷贝入口，只能经 tag 载体移动（C++14 move-only 的 C++98 载体）。
-// ---------------------------------------------------------------------------
 class MoveOnly
 {
 public:
@@ -151,9 +126,6 @@ private:
   MoveOnly& operator=(const MoveOnly&);
 };
 
-// ---------------------------------------------------------------------------
-// Multi：0~8 个 int 实参的构造函数族（emplace 元数上限的正向侧）。
-// ---------------------------------------------------------------------------
 struct Multi
 {
   int v0, v1, v2, v3, v4, v5, v6, v7;
@@ -178,10 +150,6 @@ struct Multi
     : v0(a1), v1(a2), v2(a3), v3(a4), v4(a5), v5(a6), v6(a7), v7(a8), argc(8) { }
 };
 
-// ---------------------------------------------------------------------------
-// Thrower：拷贝构造/拷贝赋值在预算用尽时抛 std::runtime_error。
-// 没有 tag 入口 → move_if_noexcept 回退 const T&（搬运走可能抛的拷贝）。
-// ---------------------------------------------------------------------------
 class Thrower
 {
 public:
@@ -231,9 +199,6 @@ inline bool operator<(const Thrower& lhs, const Thrower& rhs)
   return lhs.value < rhs.value;
 }
 
-// ---------------------------------------------------------------------------
-// DefaultThrower：默认构造在预算用尽时抛异常；拷贝正常。
-// ---------------------------------------------------------------------------
 class DefaultThrower
 {
 public:
@@ -256,9 +221,6 @@ public:
   DefaultThrower& operator=(const DefaultThrower&) { return *this; }
 };
 
-// ---------------------------------------------------------------------------
-// TagThrower：tag 载体构造在预算用尽时抛异常（节点构造回滚路径）。
-// ---------------------------------------------------------------------------
 class TagThrower
 {
 public:
@@ -289,9 +251,6 @@ public:
   int value;
 };
 
-// ---------------------------------------------------------------------------
-// ThrowingLess：比较预算用尽时抛异常（sort/merge 异常回滚路径）。
-// ---------------------------------------------------------------------------
 struct ThrowingLess
 {
   static int& budget()
@@ -310,10 +269,6 @@ struct ThrowingLess
   }
 };
 
-// ---------------------------------------------------------------------------
-// ThrowingValue：operator< 在预算用尽时抛异常（list::sort()/merge() 的
-// 默认比较入口异常回滚路径；非模板比较器版本走 operator<）。
-// ---------------------------------------------------------------------------
 class ThrowingValue
 {
 public:
@@ -344,9 +299,6 @@ inline bool operator<(const ThrowingValue& lhs, const ThrowingValue& rhs)
   return lhs.value < rhs.value;
 }
 
-// ---------------------------------------------------------------------------
-// CountedLess：记录比较次数的严格弱序（复杂度/排序稳定性辅助）。
-// ---------------------------------------------------------------------------
 struct CountedLess
 {
   int* calls;
@@ -361,12 +313,11 @@ struct CountedLess
   }
 };
 
-// 适配器用的反向比较器（priority_queue 小顶堆）。
 struct GreaterInt
 {
   bool operator()(int lhs, int rhs) const { return lhs > rhs; }
 };
 
-} // namespace seq_support
+}
 
-#endif // CXX14_TESTS_UNIT_CONTAINER_SEQ_SUPPORT_TYPES_HPP
+#endif

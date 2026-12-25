@@ -1,13 +1,6 @@
-/*
- * Copyright (c) 2018-2021 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #ifndef CPPSORT_DETAIL_NTH_ELEMENT_H_
 #define CPPSORT_DETAIL_NTH_ELEMENT_H_
 
-////////////////////////////////////////////////////////////
-// Headers
-////////////////////////////////////////////////////////////
 #include <iterator>
 #include <utility>
 #include "adaptive_quickselect.h"
@@ -19,8 +12,6 @@ namespace cppsort
 {
 namespace detail
 {
-    ////////////////////////////////////////////////////////////
-    // nth_element for forward iterators with introselect
 
     template<typename ForwardIterator, typename Compare, typename Projection>
     auto nth_element(cxx14::forward_iterator_tag,
@@ -34,28 +25,17 @@ namespace detail
                            static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
     }
 
-    ////////////////////////////////////////////////////////////
-    // nth_element for random-access iterators with Andrei
-    // Alexandrescu's adaptive quickselect
-
     template<typename RandomAccessIterator, typename Compare, typename Projection>
     auto nth_element(cxx14::random_access_iterator_tag,
                      RandomAccessIterator first, RandomAccessIterator last,
                      difference_type_t<RandomAccessIterator> nth_pos,
-                     difference_type_t<RandomAccessIterator>, // unused
+                     difference_type_t<RandomAccessIterator>,
                      Compare compare, Projection projection)
         -> RandomAccessIterator
     {
         return median_of_ninthers_select(first, first + nth_pos, last,
                                          static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
     }
-
-    ////////////////////////////////////////////////////////////
-    // Generic nth_element overload, slightly modified compared
-    // to the standard library one to avoid recomputing sizes
-    // over and over again, which might be too expensive for
-    // forward and bidirectional iterators - also returns the
-    // nth iterator
 
     template<typename ForwardIterator, typename Compare, typename Projection>
     auto nth_element(ForwardIterator first, ForwardIterator last,
@@ -70,4 +50,4 @@ namespace detail
     }
 }}
 
-#endif // CPPSORT_DETAIL_NTH_ELEMENT_H_
+#endif

@@ -1,20 +1,3 @@
-// Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
-// 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
-// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
-
-// 回归用例：HUNT-EX-B8 —— 容器 emplace 族“非 const 左值引用”重载。
-//
-// 缺陷行为（修复前）：vector/deque/list/forward_list 与关联/无序容器的
-// emplace / emplace_back / emplace_front / emplace_after / emplace_hint 只有
-// `const _A1& ...` 定长重载；非 const 左值实参被升级为 const 引用，导致
-// “元素构造函数要求非 const 左值引用形参”的类型（节点池对象、引用成员）
-// 无法就地构造，只能先显式构造再 tag 搬移。
-//
-// 修复后固化：非 const 左值实参按非 const 引用转发（元素构造绑定原对象，
-// 地址一致、无额外拷贝）；const 左值/临时量仍走既有 const& 档；tag 移动与
-// 异常安全不变。只使用公开聚合头；纯 C++98 + gtest。
 #include <gtest/gtest.h>
 
 #include <cxx14/container/container.hpp>
@@ -25,7 +8,6 @@
 namespace
 {
 
-// 可观察构造来源：引用构造记录绑定源地址，拷贝构造只计数。
 class SourceProbe
 {
 public:
@@ -103,7 +85,6 @@ struct SourceProbeEqual
   { return lhs.value == rhs.value; }
 };
 
-// 节点池：元素构造函数要求非 const 引用池对象，并把引用存为成员。
 class NodePool
 {
 public:
@@ -125,7 +106,6 @@ inline bool operator<(const PoolNode& lhs, const PoolNode& rhs)
   return lhs.key < rhs.key;
 }
 
-// 仅 tag 移动入口的类型（C++14 move-only 的 C++98 载体）。
 class TagOnly
 {
 public:
@@ -150,7 +130,6 @@ private:
   TagOnly& operator=(const TagOnly&);
 };
 
-// 构造抛异常 + 存活计数（异常安全回归）。
 class ThrowNode
 {
 public:
@@ -192,16 +171,14 @@ inline bool operator<(const ThrowNode& lhs, const ThrowNode& rhs)
   return lhs.value < rhs.value;
 }
 
-// 断言：恰好一次引用构造，绑定源地址为 source。
 void expect_bound_to(const SourceProbe& source)
 {
   EXPECT_EQ(1, SourceProbe::ref_ctors());
   EXPECT_EQ(static_cast<const void*>(&source), SourceProbe::bound_source());
 }
 
-} // namespace
+}
 
-// REGRESSION: HUNT-EX-B8
 TEST(ContainerRegression, HuntExB8VectorEmplaceForwardsNonConstLvalue)
 {
   SourceProbe source(7);
@@ -215,7 +192,6 @@ TEST(ContainerRegression, HuntExB8VectorEmplaceForwardsNonConstLvalue)
   EXPECT_EQ(0, SourceProbe::copy_ctors());
   EXPECT_EQ(7, fast[0].value);
 
-  // 扩容 aux 路径同样绑定原对象（修复前这里只能拷贝）。
   cxx14::vector<SourceProbe> growing;
   growing.reserve(static_cast<std::size_t>(1));
   growing.emplace_back();
@@ -224,7 +200,6 @@ TEST(ContainerRegression, HuntExB8VectorEmplaceForwardsNonConstLvalue)
   expect_bound_to(source);
   EXPECT_EQ(10, growing[1].value);
 
-  // 中间位置 emplace：临时对象按引用构造（随后按既有语义搬移进容器）。
   cxx14::vector<SourceProbe> middle;
   middle.reserve(static_cast<std::size_t>(8));
   middle.emplace_back();
@@ -234,7 +209,6 @@ TEST(ContainerRegression, HuntExB8VectorEmplaceForwardsNonConstLvalue)
   EXPECT_EQ(7, middle[0].value);
 }
 
-// REGRESSION: HUNT-EX-B8
 TEST(ContainerRegression, HuntExB8DequeEmplaceForwardsNonConstLvalue)
 {
   SourceProbe source(5);
@@ -255,7 +229,6 @@ TEST(ContainerRegression, HuntExB8DequeEmplaceForwardsNonConstLvalue)
   EXPECT_EQ(static_cast<std::size_t>(3), values.size());
 }
 
-// REGRESSION: HUNT-EX-B8
 TEST(ContainerRegression, HuntExB8ListAndForwardListForwardNonConstLvalue)
 {
   SourceProbe source(9);
@@ -282,7 +255,6 @@ TEST(ContainerRegression, HuntExB8ListAndForwardListForwardNonConstLvalue)
   expect_bound_to(source);
 }
 
-// REGRESSION: HUNT-EX-B8
 TEST(ContainerRegression, HuntExB8VectorBoolKeepsValueSemantics)
 {
   cxx14::vector<bool> bits;
@@ -294,7 +266,6 @@ TEST(ContainerRegression, HuntExB8VectorBoolKeepsValueSemantics)
   EXPECT_TRUE(bits[1]);
 }
 
-// REGRESSION: HUNT-EX-B8
 TEST(ContainerRegression, HuntExB8AssociativeEmplaceForwardsNonConstLvalue)
 {
   SourceProbe source(6);
@@ -314,7 +285,6 @@ TEST(ContainerRegression, HuntExB8AssociativeEmplaceForwardsNonConstLvalue)
   repeated.emplace(source);
   expect_bound_to(source);
 
-  // map：mapped_type 的引用构造形参（3 元起）直接绑定原对象。
   cxx14::map<int, SourceProbe> mapped;
   SourceProbe::reset();
   mapped.emplace(key, source, extra);
@@ -328,7 +298,6 @@ TEST(ContainerRegression, HuntExB8AssociativeEmplaceForwardsNonConstLvalue)
   EXPECT_EQ(1, SourceProbe::ref_ctors());
 }
 
-// REGRESSION: HUNT-EX-B8
 TEST(ContainerRegression, HuntExB8UnorderedEmplaceForwardsNonConstLvalue)
 {
   SourceProbe source(8);
@@ -355,7 +324,6 @@ TEST(ContainerRegression, HuntExB8UnorderedEmplaceForwardsNonConstLvalue)
   EXPECT_EQ(1, SourceProbe::ref_ctors());
 }
 
-// REGRESSION: HUNT-EX-B8
 TEST(ContainerRegression, HuntExB8NodePoolReferenceMemberBindsOriginalPool)
 {
   NodePool pool(11);
@@ -384,7 +352,6 @@ TEST(ContainerRegression, HuntExB8NodePoolReferenceMemberBindsOriginalPool)
   EXPECT_EQ(&pool, &set_values.begin()->pool);
 }
 
-// REGRESSION: HUNT-EX-B8
 TEST(ContainerRegression, HuntExB8ConstLvalueAndTemporaryStillUseConstEntry)
 {
   const SourceProbe constant(3);
@@ -408,7 +375,6 @@ TEST(ContainerRegression, HuntExB8ConstLvalueAndTemporaryStillUseConstEntry)
   EXPECT_EQ(1, SourceProbe::copy_ctors());
 }
 
-// REGRESSION: HUNT-EX-B8
 TEST(ContainerRegression, HuntExB8TagMoveStillWorksThroughReferenceEntry)
 {
   TagOnly source(12);
@@ -431,7 +397,6 @@ TEST(ContainerRegression, HuntExB8TagMoveStillWorksThroughReferenceEntry)
   }
 }
 
-// REGRESSION: HUNT-EX-B8
 TEST(ContainerRegression, HuntExB8CtorThrowKeepsContainerAndLeakFree)
 {
   ThrowNode::reset();

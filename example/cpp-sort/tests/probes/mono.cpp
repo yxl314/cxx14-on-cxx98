@@ -1,7 +1,3 @@
-/*
- * Copyright (c) 2018-2022 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #include <forward_list>
 #include <testing-tools/cxx14_init.h>
 #include <vector>
@@ -33,8 +29,6 @@ TEST_CASE( "presortedness measure: mono", "[probe][mono]" )
 
     SECTION( "upper bound" )
     {
-        // The upper bound should correspond to:
-        // size / 2
 
         const auto li = cppsort_test::make<cxx14::forward_list<int>>({ 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0 });
         auto max_n = mono.max_for_size(cppsort::utility::size(li));

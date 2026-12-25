@@ -1,12 +1,4 @@
 
-//  (C) Copyright John Maddock 2005.  
-//  Use, modification and distribution are subject to the Boost Software License,
-//  Version 1.0. (See accompanying file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt).
-//
-//  See http://www.boost.org/libs/type_traits for most recent version including documentation.
-
-
 #ifndef BOOST_TT_IS_UNSIGNED_HPP_INCLUDED
 #define BOOST_TT_IS_UNSIGNED_HPP_INCLUDED
 
@@ -29,11 +21,6 @@ namespace detail{
 template <class T>
 struct is_unsigned_values
 {
-   //
-   // Note that we cannot use BOOST_STATIC_CONSTANT here, using enum's
-   // rather than "real" static constants simply doesn't work or give
-   // the correct answer.
-   //
    typedef typename remove_cv<T>::type no_cv_t;
    static const no_cv_t minus_one = (static_cast<no_cv_t>(-1));
    static const no_cv_t zero = (static_cast<no_cv_t>(0));
@@ -74,7 +61,7 @@ struct is_unsigned
    BOOST_STATIC_CONSTANT(bool, value = type::value);
 };
 
-} // namespace detail
+}
 
 template <class T> struct is_unsigned : public integral_constant<bool, boost::detail::is_unsigned<T>::value> {};
 
@@ -84,7 +71,7 @@ template <class T> struct is_unsigned : public false_type{};
 
 #endif
 
-#else // defined( __CODEGEARC__ )
+#else
 template <class T> struct is_unsigned : public integral_constant<bool, __is_unsigned(T)> {};
 #endif
 
@@ -158,6 +145,6 @@ template <> struct is_unsigned<volatile wchar_t> : public false_type{};
 template <> struct is_unsigned<const volatile wchar_t> : public false_type{};
 #endif
 #endif
-} // namespace boost
+}
 
-#endif // BOOST_TT_IS_MEMBER_FUNCTION_POINTER_HPP_INCLUDED
+#endif

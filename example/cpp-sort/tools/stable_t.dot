@@ -1,9 +1,5 @@
-// Copyright (c) 2021 Morwenn
-// SPDX-License-Identifier: MIT
-
 digraph G {
 
-  // Nodes
   node [fontname="consolas"];
   sorter[label="Sorter"]
   sorter_type[label="Sorter::type"]
@@ -16,7 +12,6 @@ digraph G {
   sorter_type_exists[label="Sorter::type exists?"]
   is_specialization[label="is_specialization_of<Sorter, stable_adapter>"]
 
-  // Flow
   stable_t -> is_always_stable
   is_always_stable -> is_specialization[label="true",fontname="consolas",fontsize="10"]
   is_specialization -> sorter[label="false",fontname="consolas",fontsize="10"]

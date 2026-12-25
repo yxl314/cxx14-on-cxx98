@@ -1,18 +1,3 @@
-/*
- * Distributed under the Boost Software License, Version 1.0.
- * (See accompanying file LICENSE_1_0.txt or copy at
- * http://www.boost.org/LICENSE_1_0.txt)
- *
- * Copyright (c) 2011 Helge Bahmann
- * Copyright (c) 2013 Tim Blechmann
- * Copyright (c) 2014 Andrey Semashev
- */
-/*!
- * \file   atomic/detail/ops_gcc_sync.hpp
- *
- * This header contains implementation of the \c operations template.
- */
-
 #ifndef BOOST_ATOMIC_DETAIL_OPS_GCC_SYNC_HPP_INCLUDED_
 #define BOOST_ATOMIC_DETAIL_OPS_GCC_SYNC_HPP_INCLUDED_
 
@@ -84,9 +69,6 @@ struct gcc_sync_operations :
 
     static BOOST_FORCEINLINE storage_type exchange(storage_type volatile& storage, storage_type v, memory_order order) BOOST_NOEXCEPT
     {
-        // GCC docs mention that not all architectures may support full exchange semantics for this intrinsic. However, GCC's implementation of
-        // std::atomic<> uses this intrinsic unconditionally. We do so as well. In case if some architectures actually don't support this, we can always
-        // add a check here and fall back to a CAS loop.
         if ((order & memory_order_release) != 0)
             __sync_synchronize();
         return __sync_lock_test_and_set(&storage, v);
@@ -263,8 +245,8 @@ BOOST_FORCEINLINE void signal_fence(memory_order order) BOOST_NOEXCEPT
         __asm__ __volatile__ ("" ::: "memory");
 }
 
-} // namespace detail
-} // namespace atomics
-} // namespace boost
+}
+}
+}
 
-#endif // BOOST_ATOMIC_DETAIL_OPS_GCC_SYNC_HPP_INCLUDED_
+#endif

@@ -1,5 +1,3 @@
-// Copyright (C) 2006  Davis E. King (davis@dlib.net)
-// License: Boost Software License   See LICENSE.txt for the full license.
 #ifndef DLIB_SOCKETS_EXTENSIONs_
 #define DLIB_SOCKETS_EXTENSIONs_
 
@@ -15,15 +13,11 @@
 namespace dlib
 {
 
-// ----------------------------------------------------------------------------------------
-
     class invalid_network_address : public dlib::error 
     { 
     public: 
         invalid_network_address(const std::string& msg) : dlib::error(msg) {};
     };
-
-// ----------------------------------------------------------------------------------------
 
     struct network_address
     {
@@ -48,8 +42,6 @@ namespace dlib
         std::string host_address;
         unsigned short port;
     };
-
-// ----------------------------------------------------------------------------------------
 
     inline bool operator < (
         const network_address& a,
@@ -76,8 +68,6 @@ namespace dlib
         const network_address& b
     ) { return !(a == b); }
 
-// ----------------------------------------------------------------------------------------
-
     void serialize(
         const network_address& item,
         std::ostream& out
@@ -98,20 +88,14 @@ namespace dlib
         network_address& item
     );
 
-// ----------------------------------------------------------------------------------------
-
     connection* connect (
         const std::string& host_or_ip,
         unsigned short port
     );
 
-// ----------------------------------------------------------------------------------------
-
     connection* connect (
         const network_address& addr
     );
-
-// ----------------------------------------------------------------------------------------
 
     connection* connect (
         const std::string& host_or_ip,
@@ -119,27 +103,19 @@ namespace dlib
         unsigned long timeout
     );
 
-// ----------------------------------------------------------------------------------------
-
     bool is_ip_address (
         std::string ip
     );
-
-// ----------------------------------------------------------------------------------------
 
     void close_gracefully (
         connection* con,
         unsigned long timeout = 500
     );
 
-// ----------------------------------------------------------------------------------------
-
     void close_gracefully (
         std::unique_ptr<connection>& con,
         unsigned long timeout = 500
     );
-
-// ----------------------------------------------------------------------------------------
 
 }
 
@@ -147,5 +123,5 @@ namespace dlib
 #include "sockets_extensions.cpp"
 #endif
 
-#endif // DLIB_SOCKETS_EXTENSIONs_
+#endif
 

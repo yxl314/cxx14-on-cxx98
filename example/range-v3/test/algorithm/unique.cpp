@@ -1,30 +1,3 @@
-// Range v3 library
-//
-//  Copyright Eric Niebler 2014-present
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-//
-//  Copyright 2005 - 2007 Adobe Systems Incorporated
-//  Distributed under the MIT License(see accompanying file LICENSE_1_0_0.txt
-//  or a copy at http://stlab.adobe.com/licenses.html)
-
-//===----------------------------------------------------------------------===//
-//
-//                     The LLVM Compiler Infrastructure
-//
-// This file is dual licensed under the MIT and the University of Illinois Open
-// Source Licenses. See LICENSE.TXT for details.
-//
-//===----------------------------------------------------------------------===//
-
-// Implementation based on the code in libc++
-//   http://http://libcxx.llvm.org/
-
 #include <vector>
 #include <range/v3/core.hpp>
 #include <range/v3/algorithm/unique.hpp>
@@ -32,7 +5,6 @@
 #include "../test_utils.hpp"
 #include "../test_iterators.hpp"
 
-/// Calls the iterator interface of the algorithm
 template<class Iter>
 struct iter_call
 {
@@ -47,7 +19,6 @@ struct iter_call
     }
 };
 
-/// Calls the range interface of the algorithm
 template<class Iter>
 struct range_call
 {
@@ -161,7 +132,6 @@ int main()
     test<RandomAccessIterator<int*>, range_call>();
     test<int*, range_call>();
 
-    // Test rvalue range
     {
         int a[] = {0, 1, 1, 1, 2, 2, 2};
         auto r = ranges::unique(ranges::views::all(a));
@@ -175,7 +145,7 @@ int main()
         auto r = ranges::unique(std::move(a));
 #ifndef RANGES_WORKAROUND_MSVC_573728
         CHECK(::is_dangling(r));
-#endif // RANGES_WORKAROUND_MSVC_573728
+#endif
         CHECK(a[0] == 0);
         CHECK(a[1] == 1);
         CHECK(a[2] == 2);

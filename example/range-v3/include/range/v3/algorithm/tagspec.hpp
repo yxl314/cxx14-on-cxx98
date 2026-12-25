@@ -1,14 +1,3 @@
-// Range v3 library
-//
-//  Copyright Eric Niebler 2013-present
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-
 #ifndef RANGES_V3_ALGORITHM_TAGSPEC_HPP
 #define RANGES_V3_ALGORITHM_TAGSPEC_HPP
 
@@ -24,7 +13,6 @@ RANGES_DEPRECATED_HEADER(
 
 namespace ranges
 {
-    /// \cond
     RANGES_DEFINE_TAG_SPECIFIER(in)
     RANGES_DEFINE_TAG_SPECIFIER(in1)
     RANGES_DEFINE_TAG_SPECIFIER(in2)
@@ -44,8 +32,7 @@ namespace ranges
 
     RANGES_DEFINE_TAG_SPECIFIER(first)
     RANGES_DEFINE_TAG_SPECIFIER(second)
-    /// \endcond
-} // namespace ranges
+}
 
 #include <range/v3/detail/epilogue.hpp>
 

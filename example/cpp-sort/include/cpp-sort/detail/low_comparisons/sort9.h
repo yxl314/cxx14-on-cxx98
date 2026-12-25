@@ -1,13 +1,6 @@
-/*
- * Copyright (c) 2015-2021 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #ifndef CPPSORT_DETAIL_LOW_COMPARISONS_SORT9_H_
 #define CPPSORT_DETAIL_LOW_COMPARISONS_SORT9_H_
 
-////////////////////////////////////////////////////////////
-// Headers
-////////////////////////////////////////////////////////////
 #include "../rotate_right.h"
 #include <cxx14/cxx14.hpp>
 
@@ -30,23 +23,16 @@ namespace detail
                         Compare compare={}, Projection projection={}) const
             -> void
         {
-            // The algorithm used is an unrolled implementation of a more
-            // space-efficient variant of the Ford-Johnson merge-insertion
-            // sort described by Ayala-Rincón1, de Abreu and de Siqueira
 
             using utility::iter_move;
             using utility::iter_swap;
             auto&& comp = utility::as_function(compare);
             auto&& proj = utility::as_function(projection);
 
-            // Order elements pair-wise
-
             iter_swap_if(first, first + 1u, compare, projection);
             iter_swap_if(first + 2u, first + 3u, compare, projection);
             iter_swap_if(first + 4u, first + 5u, compare, projection);
             iter_swap_if(first + 6u, first + 7u, compare, projection);
-
-            // Make quadruplets and order them by max value
 
             if (comp(proj(first[3u]), proj(first[1u]))) {
                 iter_swap(first, first + 2u);
@@ -64,19 +50,6 @@ namespace detail
                 iter_swap(first + 3u, first + 7u);
             }
 
-            // Merge insertion, initial state of the collection;
-            // note that the initial layout of the elements in
-            // memory is A B C D E F G H I
-
-            //       D -- H
-            //      /|   /|
-            //     B |  F |
-            //     | C  | G  I
-            //     |    |
-            //     A    E
-
-            // First step: insert F into the main chain [A, B, D, H]
-
             if (comp(proj(first[5u]), proj(first[1u]))) {
                 if (comp(proj(first[5u]), proj(first[0u]))) {
                     {
@@ -91,12 +64,6 @@ namespace detail
                         first[2u] = iter_move(first);
                         first[0u] = static_cast<typename std::remove_reference<decltype((tmp))>::type&&>(tmp);
                     }
-
-                    // E -- F -- A -- B -- D -- H
-                    //                     |    |
-                    //                     C    G    I
-
-                    // Second step: insert C into [E, F, A, B]
 
                     if (comp(proj(first[4u]), proj(first[2u]))) {
                         if (comp(proj(first[4u]), proj(first[1u]))) {
@@ -114,20 +81,12 @@ namespace detail
                         }
                     }
 
-                    // No matter where C landed, we can now insert I
-                    // into the chain formed by the first 6 elements
-                    // and H
-
                     {
-                        // Reorder G -- H -- I into H -- I -- G in memory
-                        // to make subsequent operations easier
                         auto tmp = iter_move(first + 6u);
                         first[6u] = iter_move(first + 7u);
                         first[7u] = iter_move(first + 8u);
                         first[8u] = static_cast<typename std::remove_reference<decltype((tmp))>::type&&>(tmp);
                     }
-
-                    // 0 -- 1 -- 2 -- 3 -- 4 -- 5 -- H -- I -- G
 
                     if (comp(proj(first[7u]), proj(first[3u]))) {
                         if (comp(proj(first[7u]), proj(first[1u]))) {
@@ -154,10 +113,7 @@ namespace detail
                             if (comp(proj(first[7u]), proj(first[6u]))) {
                                 rotate_right<2u>(first + 6u);
                             } else {
-                                // Special case: I is greater than H, so we only
-                                // have to insert G into the first 6 elements
                                 {
-                                    // Reorder H -- I -- G into G -- H -- I
                                     auto tmp = iter_move(first + 8u);
                                     first[8u] = iter_move(first + 7u);
                                     first[7u] = iter_move(first + 6u);
@@ -193,8 +149,6 @@ namespace detail
                         }
                     }
 
-                    // No special case: insert G into the first 7 elements,
-                    // swap it with H first to correctly order them again
                     iter_swap(first + 7u, first + 8u);
 
                     if (comp(proj(first[7u]), proj(first[3u]))) {
@@ -232,19 +186,7 @@ namespace detail
                     first[4u] = iter_move(first + 2u);
                     first[2u] = static_cast<typename std::remove_reference<decltype((tmp))>::type&&>(tmp);
 
-                    // A -- F -- B -- D -- H
-                    //      |         |    |
-                    //      E         C    G    I
-
-                    // Second step: insert E into [A]
-
                     iter_swap_if(first, first + 1u, compare, projection);
-
-                    // E -- E -- F -- B -- D -- H
-                    // A    A              |    |
-                    //                     C    G    I
-
-                    // Third step: insert C into [E, A, F, B]
 
                     if (comp(proj(first[4u]), proj(first[2u])) ){
                         if (comp(proj(first[4u]), proj(first[1u]))) {
@@ -262,20 +204,12 @@ namespace detail
                         }
                     }
 
-                    // No matter where C landed, we can now insert I
-                    // into the chain formed by the first 6 elements
-                    // and H
-
                     {
-                        // Reorder G -- H -- I into H -- I -- G in memory
-                        // to make subsequent operations easier
                         auto tmp = iter_move(first + 6u);
                         first[6u] = iter_move(first + 7u);
                         first[7u] = iter_move(first + 8u);
                         first[8u] = static_cast<typename std::remove_reference<decltype((tmp))>::type&&>(tmp);
                     }
-
-                    // 0 -- 1 -- 2 -- 3 -- 4 -- 5 -- H -- I -- G
 
                     if (comp(proj(first[7u]), proj(first[3u]))) {
                         if (comp(proj(first[7u]), proj(first[1u]))) {
@@ -302,10 +236,7 @@ namespace detail
                             if (comp(proj(first[7u]), proj(first[6u]))) {
                                 rotate_right<2u>(first + 6u);
                             } else {
-                                // Special case: I is greater than H, so we only
-                                // have to insert G into the first 6 elements
                                 {
-                                    // Reorder H -- I -- G into G -- H -- I
                                     auto tmp = iter_move(first + 8u);
                                     first[8u] = iter_move(first + 7u);
                                     first[7u] = iter_move(first + 6u);
@@ -341,8 +272,6 @@ namespace detail
                         }
                     }
 
-                    // No special case: insert G into the first 7 elements,
-                    // swap it with H first to correctly order them again
                     iter_swap(first + 7u, first + 8u);
 
                     if (comp(proj(first[7u]), proj(first[3u]))) {
@@ -378,23 +307,7 @@ namespace detail
                     iter_swap(first + 2u, first + 4u);
                     iter_swap(first + 3u, first + 5u);
 
-                    // A -- B -- F -- D -- H
-                    //           |    |    |
-                    //           E    C    G    I
-
-                    // Second step: insert C into [A, B, F]
                 }
-
-                // If the previous branch wasn't taken,
-                // E and F are already in place wrt [A, B, D, H]
-
-                // A -- B -- D -- F -- H
-                //           |    |    |
-                //           C    E    G    I
-
-                // As we can see, now the memory layout has the same
-                // shape no matter the branch, so we can unroll the
-                // same algorithm for both
 
                 bool c_is_small = true;
                 if (comp(proj(first[4u]), proj(first[1u]))) {
@@ -407,24 +320,20 @@ namespace detail
                     if (comp(proj(first[4u]), proj(first[3u]))) {
                         rotate_right<3u>(first + 2u);
                     } else {
-                        // C is already in place wrt [A, B, F]
                         c_is_small = false;
 
-                        // Insert E in [A, B]
                         if (comp(proj(first[2u]), proj(first[1u]))) {
                             if (comp(proj(first[2u]), proj(first[0u]))) {
                                 rotate_right<3u>(first);
                             } else {
                                 rotate_right<2u>(first + 1u);
                             }
-                        } // else E is already in place
+                        }
                     }
                 }
 
                 if (c_is_small) {
-                    // C was lesser than F
 
-                    // Insert E in [A, B, C]
                     if (comp(proj(first[3u]), proj(first[1u]))) {
                         if (comp(proj(first[3u]), proj(first[0u]))) {
                             rotate_right<4u>(first);
@@ -438,24 +347,12 @@ namespace detail
                     }
                 }
 
-                // 0 -- 1 -- 2 -- 3 -- 4 -- 5 -- H
-                //                               |
-                //                               G    I
-
-                // No matter where C landed, we can now insert I
-                // into the chain formed by the first 6 elements
-                // and H
-
                 {
-                    // Reorder G -- H -- I into H -- I -- G in memory
-                    // to make subsequent operations easier
                     auto tmp = iter_move(first + 6u);
                     first[6u] = iter_move(first + 7u);
                     first[7u] = iter_move(first + 8u);
                     first[8u] = static_cast<typename std::remove_reference<decltype((tmp))>::type&&>(tmp);
                 }
-
-                // 0 -- 1 -- 2 -- 3 -- 4 -- 5 -- H -- I -- G
 
                 if (comp(proj(first[7u]), proj(first[3u]))) {
                     if (comp(proj(first[7u]), proj(first[1u]))) {
@@ -482,10 +379,7 @@ namespace detail
                         if (comp(proj(first[7u]), proj(first[6u]))) {
                             rotate_right<2u>(first + 6u);
                         } else {
-                            // Special case: I is greater than H, so we only
-                            // have to insert G into the first 6 elements
                             {
-                                // Reorder H -- I -- G into G -- H -- I
                                 auto tmp = iter_move(first + 8u);
                                 first[8u] = iter_move(first + 7u);
                                 first[7u] = iter_move(first + 6u);
@@ -521,8 +415,6 @@ namespace detail
                     }
                 }
 
-                // No special case: insert G into the first 7 elements,
-                // swap it with H first to correctly order them again
                 iter_swap(first + 7u, first + 8u);
 
                 if (comp(proj(first[7u]), proj(first[3u]))) {
@@ -557,4 +449,4 @@ namespace detail
     };
 }}
 
-#endif // CPPSORT_DETAIL_LOW_COMPARISONS_SORT9_H_
+#endif

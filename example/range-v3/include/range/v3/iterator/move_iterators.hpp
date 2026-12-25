@@ -1,15 +1,3 @@
-/// \file
-// Range v3 library
-//
-//  Copyright Eric Niebler 2014-present
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-//
 #ifndef RANGES_V3_ITERATOR_MOVE_ITERATORS_HPP
 #define RANGES_V3_ITERATOR_MOVE_ITERATORS_HPP
 
@@ -28,8 +16,6 @@
 
 namespace ranges
 {
-    /// \addtogroup group-iterator
-    /// @{
     template<typename I>
     struct move_iterator
     {
@@ -64,12 +50,10 @@ namespace ranges
         {
             return current_;
         }
-        // clang-format off
         auto CPP_auto_fun(operator*)()(const)
         (
             return iter_move(current_)
         )
-            // clang-format on
             move_iterator &
             operator++()
         {
@@ -77,21 +61,21 @@ namespace ranges
             return *this;
         }
         CPP_member
-        auto operator++(int) //
+        auto operator++(int)
             -> CPP_ret(void)(
                 requires (!forward_iterator<I>))
         {
             ++current_;
         }
         CPP_member
-        auto operator++(int) //
+        auto operator++(int)
             -> CPP_ret(move_iterator)(
                 requires forward_iterator<I>)
         {
             return move_iterator(current_++);
         }
         CPP_member
-        auto operator--() //
+        auto operator--()
             -> CPP_ret(move_iterator &)(
                 requires forward_iterator<I>)
         {
@@ -99,14 +83,14 @@ namespace ranges
             return *this;
         }
         CPP_member
-        auto operator--(int) //
+        auto operator--(int)
             -> CPP_ret(move_iterator)(
                 requires bidirectional_iterator<I>)
         {
             return move_iterator(current_--);
         }
         CPP_member
-        auto operator+(difference_type n) const //
+        auto operator+(difference_type n) const
             -> CPP_ret(move_iterator)(
                 requires random_access_iterator<I>)
         {
@@ -121,14 +105,14 @@ namespace ranges
             return *this;
         }
         CPP_member
-        auto operator-(difference_type n) const //
+        auto operator-(difference_type n) const
             -> CPP_ret(move_iterator)(
                 requires random_access_iterator<I>)
         {
             return move_iterator(current_ - n);
         }
         CPP_member
-        auto operator-=(difference_type n) //
+        auto operator-=(difference_type n)
             -> CPP_ret(move_iterator &)(
                 requires random_access_iterator<I>)
         {
@@ -136,7 +120,7 @@ namespace ranges
             return *this;
         }
         CPP_member
-        auto operator[](difference_type n) const //
+        auto operator[](difference_type n) const
             -> CPP_ret(reference)(
                 requires random_access_iterator<I>)
         {
@@ -285,7 +269,7 @@ namespace ranges
         }
 
         template(typename S)(
-            requires semiregular<S> AND (!input_iterator<S>)) //
+            requires semiregular<S> AND (!input_iterator<S>))
         constexpr move_sentinel<S> operator()(S s) const
         {
             return move_sentinel<S>{detail::move(s)};
@@ -294,7 +278,6 @@ namespace ranges
 
     RANGES_INLINE_VARIABLE(make_move_sentinel_fn, make_move_sentinel)
 
-    /// \cond
     namespace detail
     {
         template<typename I, bool IsReadable>
@@ -368,28 +351,28 @@ namespace ranges
                 return *it_;
             }
             CPP_member
-            auto equal(move_into_cursor const & that) const //
+            auto equal(move_into_cursor const & that) const
                 -> CPP_ret(bool)(
                     requires input_iterator<I>)
             {
                 return it_ == that.it_;
             }
             CPP_member
-            auto prev() //
+            auto prev()
                 -> CPP_ret(void)(
                     requires bidirectional_iterator<I>)
             {
                 --it_;
             }
             CPP_member
-            auto advance(iter_difference_t<I> n) //
+            auto advance(iter_difference_t<I> n)
                 -> CPP_ret(void)(
                     requires random_access_iterator<I>)
             {
                 it_ += n;
             }
             CPP_member
-            auto distance_to(move_into_cursor const & that) const //
+            auto distance_to(move_into_cursor const & that) const
                 -> CPP_ret(iter_difference_t<I>)(
                     requires sized_sentinel_for<I, I>)
             {
@@ -397,7 +380,7 @@ namespace ranges
             }
             template(typename II = I const)(
                 requires same_as<I const, II> AND indirectly_readable<II>)
-            constexpr iter_rvalue_reference_t<II> move() const //
+            constexpr iter_rvalue_reference_t<II> move() const
                 noexcept(has_nothrow_iter_move_v<II>)
             {
                 return iter_move(it_);
@@ -406,8 +389,7 @@ namespace ranges
         public:
             constexpr move_into_cursor() = default;
         };
-    } // namespace detail
-    /// \endcond
+    }
 
     struct move_into_fn
     {
@@ -418,7 +400,6 @@ namespace ranges
         }
     };
 
-    /// \sa `move_into_fn`
     RANGES_INLINE_VARIABLE(move_into_fn, move_into)
 
     namespace cpp20
@@ -426,11 +407,9 @@ namespace ranges
         using ranges::make_move_iterator;
         using ranges::move_iterator;
         using ranges::move_sentinel;
-    } // namespace cpp20
-    /// @}
-} // namespace ranges
+    }
+}
 
-/// \cond
 RANGES_DIAGNOSTIC_PUSH
 RANGES_DIAGNOSTIC_IGNORE_MISMATCHED_TAGS
 
@@ -445,11 +424,10 @@ namespace std
         using reference = typename ::ranges::move_iterator<I>::reference;
         using pointer = meta::_t<std::add_pointer<reference>>;
     };
-} // namespace std
+}
 
 RANGES_DIAGNOSTIC_POP
-/// \endcond
 
 #include <range/v3/detail/epilogue.hpp>
 
-#endif // RANGES_V3_ITERATOR_MOVE_ITERATORS_HPP
+#endif

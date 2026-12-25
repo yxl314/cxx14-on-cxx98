@@ -1,38 +1,3 @@
-// Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
-// 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
-// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
-
-// type_traits · C++14 标准模式测试（1.1.7 virtual/override/final 复审）：
-// 正向语言语义（`override` 编译期签名检查、`final` 类正向语义、虚派发、虚析构/
-// 多态删除、异常规范）与 final 类 trait 值对拍。
-//
-// 1.1.7 审计结论（证据见 docs/验证/1.1.7/type_traits.md）：
-//   * P0：0 项。`type_traits` 公开面与实现面均无虚函数/虚析构/`override` 站点、
-//     无用户类型派生、无 `final`/`override` 关键字；`is_polymorphic` /
-//     `is_abstract` / `has_virtual_destructor` 在 C++14 模式经编译器内建精确
-//     判定，对 final 类与 std 逐值一致；公开 `is_final` 维持 C 类明确不提供
-//     （C25；C++14 模式亦不提供），`__is_final` 兼容入口不进入公开面；
-//   * B 类边界：C++98/C++11 模式无 `final`/`override` 关键字
-//     （`CXX14_DETAIL_OVERRIDE/FINAL` 展开为空）；`is_polymorphic`/`is_abstract`
-//     在无内建平台退回 false 近似（B28/B29）；C++98 无 final 语义（C25）；
-//     GCC<4.7 的 `__is_final` 回退只影响库内 final 守卫（tuple/exception/
-//     hashtable/smart_ptr），本模块不调用；
-//   * 本 TU 锁定 C++14 档语言语义与标准强制 trait 值：final 类的虚 traits 与
-//     std 逐值对拍；`override` 编译期签名检查（含协变返回、const 限定、虚析构、
-//     异常规范）；基类引用/指针/成员函数指针虚派发；多态删除；`noexcept`
-//     规格（虚函数覆盖、`declval` 与 `integral_constant` 辅助不回归）。
-//     负向边界（C++14 不提供 `is_final`、override 错签名/非虚函数、final 类
-//     不可派生、错 const 限定 override）见 tests/negative/type_traits/ 的 4 个
-//     `NEG-STD: c++14` 用例。
-//
-// 对拍口径：`is_polymorphic`/`is_abstract`/`has_virtual_destructor`/`is_class`/
-// `is_empty`/`is_base_of`/`is_convertible` 等为 C++14 标准强制语义，与 std 逐值
-// 对拍；不写布局字节数、成员指针表示等实现定义差异断言。
-//
-// 编译标准：-std=c++14；只经公开聚合头。
-
 #include <cxx14/type_traits/type_traits.hpp>
 
 #include "support_strict_checks.hpp"
@@ -45,9 +10,6 @@
 namespace
 {
 
-/* ── 夹具：final 多态类 / 抽象类 / 非多态类 ── */
-
-// final 多态类：虚析构 + 虚函数；mid 用 override 覆盖，final 叶再用 override 覆盖。
 struct poly_base
 {
   virtual ~poly_base() {}
@@ -64,10 +26,6 @@ struct final_poly final : poly_mid
   int id() const override { return 3; }
 };
 
-// 抽象类（纯虚 + 已实现虚函数；用于抽象/虚析构 trait 对拍）。
-// 注：严格档 clang 对「抽象且 final」的类报 -Wabstract-final-class、
-// 对 final 类内新声明 virtual 报 -Wunnecessary-virtual-specifier，故夹具把
-// 新虚函数声明在基类，final 仅以 override 覆盖（见 final_poly / final_abstract）。
 struct abstract_mixed
 {
   virtual ~abstract_mixed() {}
@@ -75,7 +33,6 @@ struct abstract_mixed
   virtual void g() const = 0;
 };
 
-// 抽象基类 + 中间实现 + final 具体叶（final 类可从抽象基类派生，只要实现纯虚）。
 struct abstract_base
 {
   virtual ~abstract_base() {}
@@ -92,7 +49,6 @@ struct final_abstract final : abstract_bridge
   int compute(int x) const override { return x + 20; }
 };
 
-// 多态但非虚析构的基类 + final 叶；非多态 final 类；final 空类；普通类/联合。
 struct poly_nonvirtual_dtor_base
 {
   poly_nonvirtual_dtor_base() : pings(0) {}
@@ -131,8 +87,6 @@ union plain_union
   float f;
 };
 
-/* ── 夹具：override 编译期签名检查（返回/参数/const/协变/虚析构/异常规范）── */
-
 struct override_base
 {
   override_base() : touched(0) {}
@@ -163,8 +117,6 @@ struct override_leaf final : override_mid
   override_leaf* clone() override { return this; }
 };
 
-/* ── 夹具：虚析构 + 多态删除 ── */
-
 struct delete_base
 {
   virtual ~delete_base() {}
@@ -179,8 +131,6 @@ struct delete_leaf final : delete_base
   int* counter_;
 };
 
-/* ── 夹具：noexcept 虚函数覆盖 ── */
-
 struct noexcept_base
 {
   virtual ~noexcept_base() noexcept {}
@@ -192,8 +142,6 @@ struct final_noexcept final : noexcept_base
   ~final_noexcept() noexcept override {}
   int run(int x) const noexcept override { return x + 1; }
 };
-
-/* ── final 类 trait 对拍（编译期，标准强制语义；与 std 逐值/逐型一致）── */
 
 STRICT_VALUE_EQ(is_class, final_poly);
 STRICT_VALUE_EQ(is_class, final_abstract);
@@ -254,10 +202,6 @@ STRICT_TYPE_EQ(decay, const final_poly&);
 STRICT_TYPE_EQ(remove_reference, const final_abstract&);
 STRICT_TYPE_EQ(common_type, final_poly*, poly_base*);
 
-/* ── 虚函数 override 签名的编译期锁定 ── */
-
-// 以下 static_assert 锁定 override 家族在 C++14 档的签名（返回、const、协变、
-// 异常规范），并由 TEST 运行期检查虚派发结果。
 static_assert(noexcept(::std::declval<const final_noexcept&>().run(1)),
               "std oracle：noexcept 虚函数覆盖应保持 noexcept");
 static_assert(noexcept(::cxx14::declval<const final_noexcept&>().run(1)),
@@ -269,7 +213,6 @@ static_assert(noexcept(::cxx14::integral_constant<int, 3>()()),
 static_assert(noexcept(static_cast<int>(::cxx14::integral_constant<int, 3>())),
               "cxx14 integral_constant 转换运算符必须 noexcept");
 
-// 虚 traits 的 value/tag 形状不因 final 改变。
 static_assert(::cxx14::is_polymorphic<final_poly>::value, "final 多态类应判多态");
 static_assert(!::cxx14::is_polymorphic<final_nonpoly>::value, "非多态 final 类不应判多态");
 static_assert(::cxx14::is_abstract<abstract_mixed>::value, "抽象类应判抽象");
@@ -281,11 +224,6 @@ static_assert(::cxx14::has_virtual_destructor<final_noexcept>::value,
 static_assert(!::cxx14::has_virtual_destructor<final_poly_nonvirtual_dtor>::value,
               "非虚析构多态 final 类不应判 has_virtual_destructor");
 
-/* ── TEST：final 类虚 trait 对拍（运行期复核）── */
-
-// CONTRACT: type_traits:A26 —— has_virtual_destructor（final 类 / 非虚析构）
-// CONTRACT: type_traits:B28 —— is_polymorphic（final 类 / 多态非虚析构叶 / 联合）
-// CONTRACT: type_traits:B29 —— is_abstract（抽象类 / 具体 final 叶）
 TEST(Cxx14TypeTraitsVirtualFinal, FinalClassVirtualTraitsMatchStd)
 {
   EXPECT_TRUE((::cxx14::is_polymorphic<final_poly>::value));
@@ -302,15 +240,11 @@ TEST(Cxx14TypeTraitsVirtualFinal, FinalClassVirtualTraitsMatchStd)
   EXPECT_TRUE((::cxx14::is_convertible<final_poly*, poly_base*>::value));
 }
 
-/* ── TEST：override 编译期签名检查 + 运行期虚派发 ── */
-
 TEST(Cxx14TypeTraitsVirtualFinal, OverrideSignaturesAndDispatchWork)
 {
   override_leaf leaf;
   override_base& base = leaf;
 
-  // 返回类型 / const 限定 / 参数列表 / 协变返回指针 / noexcept 均经 override
-  // 编译期检查；运行期经基类引用虚派发到 final 叶覆盖。
   EXPECT_EQ(base.value(), 9);
   EXPECT_EQ(base.scale(21), 42);
   base.touch();
@@ -329,8 +263,6 @@ TEST(Cxx14TypeTraitsVirtualFinal, OverrideSignaturesAndDispatchWork)
   EXPECT_EQ(another.touched, 0);
 }
 
-/* ── TEST：基类引用/指针/成员函数指针虚派发 ── */
-
 TEST(Cxx14TypeTraitsVirtualFinal, PolymorphicDispatchThroughBaseAndMemberPointer)
 {
   const final_poly leaf;
@@ -345,7 +277,6 @@ TEST(Cxx14TypeTraitsVirtualFinal, PolymorphicDispatchThroughBaseAndMemberPointer
   EXPECT_EQ((ref.*pmf)(), 3);
   EXPECT_TRUE(pmf == &poly_base::id);
 
-  // 抽象基类引用经虚派发到 final 叶实现（中间类与叶覆盖不同结果）。
   const final_abstract leaf_abstract;
   const abstract_base& abstract_ref = leaf_abstract;
   const abstract_bridge bridge;
@@ -353,8 +284,6 @@ TEST(Cxx14TypeTraitsVirtualFinal, PolymorphicDispatchThroughBaseAndMemberPointer
   EXPECT_EQ(abstract_ref.compute(5), 25);
   EXPECT_EQ(bridge_ref.compute(5), 15);
 }
-
-/* ── TEST：虚析构与多态删除 ── */
 
 TEST(Cxx14TypeTraitsVirtualFinal, VirtualDestructorRunsOnPolymorphicDelete)
 {
@@ -365,8 +294,6 @@ TEST(Cxx14TypeTraitsVirtualFinal, VirtualDestructorRunsOnPolymorphicDelete)
   delete p;
   EXPECT_EQ(destroyed, 1);
 }
-
-/* ── TEST：noexcept 虚函数覆盖与 declval/integral_constant 异常规范 ── */
 
 TEST(Cxx14TypeTraitsVirtualFinal, NoexceptVirtualOverrideAndHelpers)
 {
@@ -380,8 +307,6 @@ TEST(Cxx14TypeTraitsVirtualFinal, NoexceptVirtualOverrideAndHelpers)
   EXPECT_EQ(noexcept(static_cast<int>(::cxx14::integral_constant<int, 3>())),
             noexcept(static_cast<int>(::std::integral_constant<int, 3>())));
 }
-
-/* ── TEST：final 类经其它 trait 变换/关系仍与 std 一致 ── */
 
 TEST(Cxx14TypeTraitsVirtualFinal, FinalClassTransformAndRelationParity)
 {
@@ -402,4 +327,4 @@ TEST(Cxx14TypeTraitsVirtualFinal, FinalClassTransformAndRelationParity)
   EXPECT_FALSE((::cxx14::is_trivially_destructible<final_nonpoly>::value));
 }
 
-} // namespace
+}

@@ -1,13 +1,3 @@
-// Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
-// 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
-// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
-
-// 回归用例：HUNT-R1-C2-02 —— 有序 4 类（map/multimap/set/multiset）拷贝赋值
-// 必须在 propagate_on_container_copy_assignment=true 时传播分配器实例
-// （C++14 [container.requirements.general]/9）；当前实现曾删除该分支，
-// 目标保持旧分配器，与 unordered 4 类行为不一致。
 #include <gtest/gtest.h>
 
 #include <cxx14/container/container.hpp>
@@ -36,14 +26,12 @@ typedef hunt_r1_c2::PlainAlloc<cxx14::pair<const int, int> > PlainMapAlloc;
 typedef cxx14::map<int, int, cxx14::container::less<int>, PlainMapAlloc>
     PlainMap;
 
-} // namespace
+}
 
-// REGRESSION: HUNT-R1-C2-02
 TEST(ContainerRegression, HuntR1C202CopyAssignmentPropagatesAllocator)
 {
   hunt_r1_c2::Ledger::reset();
   {
-    // 源 id=5，目标 id=3，实例不等：目标必须改用 5（源实例）。
     PropMap source((MapAlloc(5)));
     source.insert(cxx14::make_pair(1, 10));
     source.insert(cxx14::make_pair(2, 20));
@@ -54,7 +42,7 @@ TEST(ContainerRegression, HuntR1C202CopyAssignmentPropagatesAllocator)
     EXPECT_EQ(static_cast<std::size_t>(2), target.size());
     EXPECT_TRUE(target.find(1) != target.end());
     EXPECT_TRUE(target.find(9) == target.end());
-    EXPECT_EQ(static_cast<std::size_t>(2), source.size()); // 源不被修改
+    EXPECT_EQ(static_cast<std::size_t>(2), source.size());
 
     PropMultiMap msource((MapAlloc(6)));
     msource.insert(cxx14::make_pair(1, 10));
@@ -82,16 +70,11 @@ TEST(ContainerRegression, HuntR1C202CopyAssignmentPropagatesAllocator)
     EXPECT_EQ(6, mstarget.get_allocator().id());
     EXPECT_EQ(static_cast<std::size_t>(2), mstarget.size());
   }
-  // 旧存储由旧实例释放、新存储由传播后的实例释放：按 id 分账必须配平
-  // （跨 allocator 释放会破坏本断言）。
   EXPECT_TRUE(hunt_r1_c2::Ledger::balanced());
 }
 
-// REGRESSION: HUNT-R1-C2-02
 TEST(ContainerRegression, HuntR1C202CopyAssignmentKeepsAllocatorWithoutPocca)
 {
-  // 分配器没有 POC-CA 钩子：拷贝赋值保持目标分配器实例（[container.
-  // requirements.general]/9 的 false 分支），元素仍被完整复制。
   hunt_r1_c2::Ledger::reset();
   {
     PlainMap source((PlainMapAlloc(5)));

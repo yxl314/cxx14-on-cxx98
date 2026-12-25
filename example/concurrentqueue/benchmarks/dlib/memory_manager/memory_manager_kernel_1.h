@@ -1,5 +1,3 @@
-// Copyright (C) 2004  Davis E. King (davis@dlib.net)
-// License: Boost Software License   See LICENSE.txt for the full license.
 #ifndef DLIB_MEMORY_MANAGER_KERNEl_1_
 #define DLIB_MEMORY_MANAGER_KERNEl_1_
 
@@ -18,37 +16,6 @@ namespace dlib
         >
     class memory_manager_kernel_1
     {
-        /*!            
-            INITIAL VALUE
-                allocations == 0
-                next == 0
-                pool_size == 0
-
-            REQUIREMENTS ON max_pool_size 
-                max_pool_size is the maximum number of nodes we will keep in our linked list at once.
-                So you can put any value in for this argument.
-
-            CONVENTION
-                This memory manager implementation allocates T objects one at a time when there are
-                allocation requests.  Then when there is a deallocate request the returning T object
-                is place into a list of free blocks if that list has less than max_pool_size 
-                blocks in it.  subsequent allocation requests will be serviced by drawing from the
-                free list whenever it isn't empty.
-
-
-                allocations == get_number_of_allocations()
-
-                - if (next != 0) then
-                    - next == the next pointer to return from allocate()
-                      and next == pointer to the first node in a linked list.  each node
-                      is one item in the memory pool.    
-                    - the last node in the linked list has next set to 0
-                    - pool_size == the number of nodes in the linked list
-                    - pool_size <= max_pool_size
-                - else
-                    - we need to call new to get the next pointer to return from allocate()
-
-        !*/
 
         union node
         {
@@ -118,7 +85,6 @@ namespace dlib
 
                 try
                 {
-                    // construct this new T object with placement new.
                     new (static_cast<void*>(temp))T();
                 }
                 catch (...)
@@ -136,12 +102,10 @@ namespace dlib
                 temp = static_cast<T*>(::operator new(sizeof(node)));
                 try
                 {
-                    // construct this new T object with placement new.
                     new (static_cast<void*>(temp))T();
                 }
                 catch (...)
                 {
-                    // construction of the new object threw so delete the block of memory
                     ::operator delete ( static_cast<void*>(temp));
                     throw;
                 }
@@ -164,7 +128,6 @@ namespace dlib
                 return;
             }
 
-            // add this memory chunk into our linked list.
             node* temp = reinterpret_cast<node*>(item);
             temp->next = next;
             next = temp;                
@@ -182,33 +145,19 @@ namespace dlib
 
     private:
 
-        // data members
         size_t allocations;
         node* next;
         size_t pool_size;
 
-        // restricted functions
-        memory_manager_kernel_1(memory_manager_kernel_1&);        // copy constructor
-        memory_manager_kernel_1& operator=(memory_manager_kernel_1&);    // assignment operator
+        memory_manager_kernel_1(memory_manager_kernel_1&);
+        memory_manager_kernel_1& operator=(memory_manager_kernel_1&);
     };
-
-// ----------------------------------------------------------------------------------------
 
     template <
         typename T
         >
     class memory_manager_kernel_1<T,0>
     {
-        /*!            
-            INITIAL VALUE
-                allocations == 0
-
-            CONVENTION
-                This memory manager just calls new and delete directly so it doesn't 
-                really do anything.
-
-                allocations == get_number_of_allocations()
-        !*/
 
     public:
 
@@ -276,15 +225,11 @@ namespace dlib
 
     private:
 
-        // data members
         size_t allocations;
 
-        // restricted functions
-        memory_manager_kernel_1(memory_manager_kernel_1&);        // copy constructor
-        memory_manager_kernel_1& operator=(memory_manager_kernel_1&);    // assignment operator
+        memory_manager_kernel_1(memory_manager_kernel_1&);
+        memory_manager_kernel_1& operator=(memory_manager_kernel_1&);
     };
-
-// ----------------------------------------------------------------------------------------
 
     template <
         typename T,
@@ -295,11 +240,9 @@ namespace dlib
         memory_manager_kernel_1<T,max_pool_size>& b 
     ) { a.swap(b); }   
 
-// ----------------------------------------------------------------------------------------
-
 }
 
-#endif // DLIB_MEMORY_MANAGER_KERNEl_1_
+#endif
 
 
 

@@ -1,13 +1,6 @@
-/*
- * Copyright (c) 2016-2022 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #ifndef CPPSORT_DETAIL_SWAP_RANGES_H_
 #define CPPSORT_DETAIL_SWAP_RANGES_H_
 
-////////////////////////////////////////////////////////////
-// Headers
-////////////////////////////////////////////////////////////
 #include <algorithm>
 #include <cstddef>
 #include <iterator>
@@ -23,17 +16,7 @@ namespace cppsort
 {
 namespace detail
 {
-    ////////////////////////////////////////////////////////////
-    // swap_ranges_overlap
-    //
-    // Most basic swap_ranges implementation, somehow tolerates
-    // overlapping ranges - at least enough to get some of the
-    // library's algorithms to work
 
-    // Port adaptation: for heterogeneous iterator pairs the host std and cxx14
-    // generic iter_swap templates are ambiguous under ADL (cxx14 iterators vs
-    // std::reverse_iterator); use the ADL-customisation path for homogeneous
-    // pairs and a direct value swap for heterogeneous ones.
     template<typename It1, typename It2>
     auto swap_ranges_overlap_swap(It1 a, It2 b, cxx14::true_type)
         -> void
@@ -63,13 +46,6 @@ namespace detail
         return first2;
     }
 
-    ////////////////////////////////////////////////////////////
-    // swap_ranges_inner
-    //
-    // swap_ranges flavor to use when two ranges belong to the
-    // same collection but can not overlap, might also provide
-    // additional diagnostics when the precondition is violated
-
     template<typename ForwardIterator>
     auto swap_ranges_inner_impl(cxx14::forward_iterator_tag,
                                 ForwardIterator first1, ForwardIterator last1,
@@ -78,7 +54,6 @@ namespace detail
     {
 #ifdef CPPSORT_ENABLE_AUDITS
         bool ranges_overlap = false;
-        // This check assumes that first1 <= last1
         auto last2 = cxx14::next(first2, cxx14::distance(first1, last1));
         for (auto it = first1 ; it != last1 ; ++it) {
             if (it == first2) {
@@ -146,4 +121,4 @@ namespace detail
     }
 }}
 
-#endif // CPPSORT_DETAIL_SWAP_RANGES_H_
+#endif

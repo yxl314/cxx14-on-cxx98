@@ -1,14 +1,3 @@
-// Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
-// 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
-// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
-
-// move 模块单元测试：fwd/forward 单跳转发与 exchange 两入口
-// （契约 #13/#19/#22/#23，含 FIND-MOVE-002 的两档新值赋值分派）。
-//
-// 只使用公开接口：<cxx14/move/move.hpp> + 共享辅助类型。
-
 #include <gtest/gtest.h>
 
 #include <cxx14/move/move.hpp>
@@ -23,7 +12,6 @@ using move_test_support::copy_only;
 using move_test_support::movable;
 using move_test_support::tag_ctor_copy_assign;
 
-// move-only 资源：tag 移动构造 + tag 移动赋值，拷贝被禁用。
 struct move_only
 {
 	int value;
@@ -45,7 +33,6 @@ private:
 	move_only& operator=(const move_only&);
 };
 
-// 赋值违约型：tag 赋值 / 拷贝赋值都抛（契约 #22/#23 的「赋值异常透传」）。
 struct throwing_assign
 {
 	int value;
@@ -68,16 +55,14 @@ struct throwing_assign
 	~throwing_assign() { }
 };
 
-// 工厂返回值形态：载体按值返回（C++98 copy-init 要求可访问载体拷贝构造）。
 cxx14::rvalue<movable> make_movable(int value)
 {
 	movable local(value);
 	return cxx14::rvalue<movable>(local);
 }
 
-} // namespace
+}
 
-// CONTRACT: move:22 —— 拷贝入口：旧值拷贝/移动取出返回，再拷贝赋值新值（int 值语义）
 TEST(MoveExchangeForward, CopyEntryReturnsOldValueAndAssignsNew)
 {
 	int value = 1;
@@ -86,7 +71,6 @@ TEST(MoveExchangeForward, CopyEntryReturnsOldValueAndAssignsNew)
 	EXPECT_EQ(2, value);
 }
 
-// CONTRACT: move:22 —— 拷贝入口：纯拷贝类型（nothrow_move=0）走拷贝取出
 TEST(MoveExchangeForward, CopyEntryUsesCopyForCopyOnlyType)
 {
 	copy_only::reset();
@@ -97,7 +81,7 @@ TEST(MoveExchangeForward, CopyEntryUsesCopyForCopyOnlyType)
 		copy_only old_value = cxx14::exchange(object, replacement);
 		EXPECT_EQ(1, old_value.value);
 		EXPECT_EQ(2, object.value);
-		EXPECT_EQ(2, replacement.value);          // 源不变
+		EXPECT_EQ(2, replacement.value);
 		EXPECT_TRUE(copy_only::count().copy_ctor >= 1);
 		EXPECT_EQ(1, copy_only::count().copy_assign);
 	}
@@ -105,7 +89,6 @@ TEST(MoveExchangeForward, CopyEntryUsesCopyForCopyOnlyType)
 	EXPECT_TRUE(all_constructions_destroyed(copy_only::count()));
 }
 
-// CONTRACT: move:22 —— 拷贝入口自交换：取出旧值后跳过自赋值
 TEST(MoveExchangeForward, CopyEntrySelfExchangeSkipsSelfAssign)
 {
 	movable::reset();
@@ -120,7 +103,6 @@ TEST(MoveExchangeForward, CopyEntrySelfExchangeSkipsSelfAssign)
 	EXPECT_EQ(0, movable::count().live);
 }
 
-// CONTRACT: move:23 —— tag 入口：旧值就地搬进载体（零拷贝），新值经 tag 移动赋值
 TEST(MoveExchangeForward, TagEntryMovesOldIntoCarrier)
 {
 	movable::reset();
@@ -134,13 +116,12 @@ TEST(MoveExchangeForward, TagEntryMovesOldIntoCarrier)
 		EXPECT_FALSE(old_value.empty());
 		EXPECT_EQ(5, old_value.get().value);
 		EXPECT_EQ(6, object.value);
-		EXPECT_EQ(1, movable::count().tag_assign);  // 新值经 tag 移动赋值（零 T 拷贝）
+		EXPECT_EQ(1, movable::count().tag_assign);
 	}
 	EXPECT_EQ(0, movable::count().live);
 	EXPECT_TRUE(all_constructions_destroyed(movable::count()));
 }
 
-// CONTRACT: move:23 —— tag 入口新值分派①：有 tag 赋值 -> 源被搬空（moved-from）
 TEST(MoveExchangeForward, TagEntryTagAssignMovesSource)
 {
 	movable::reset();
@@ -155,14 +136,12 @@ TEST(MoveExchangeForward, TagEntryTagAssignMovesSource)
 		EXPECT_EQ(1, movable::count().tag_assign);
 		EXPECT_EQ(0, movable::count().copy_assign);
 
-		// moved-from 源仍然有效：可赋新值、可析构
 		replacement = movable(9);
 		EXPECT_EQ(9, replacement.value);
 	}
 	EXPECT_EQ(0, movable::count().live);
 }
 
-// CONTRACT: move:23 —— tag 入口新值分派②：无 tag 赋值、可拷贝赋值 -> 源保持原值（B 边界）
 TEST(MoveExchangeForward, TagEntryCopyAssignFallbackKeepsSource)
 {
 	tag_ctor_copy_assign::reset();
@@ -175,14 +154,13 @@ TEST(MoveExchangeForward, TagEntryCopyAssignFallbackKeepsSource)
 
 		EXPECT_EQ(1, old_value.get().value);
 		EXPECT_EQ(2, object.value);
-		EXPECT_EQ(2, replacement.value);       // B 边界：源保持原值而非 moved-from
+		EXPECT_EQ(2, replacement.value);
 		EXPECT_EQ(1, tag_ctor_copy_assign::count().copy_assign);
 		EXPECT_EQ(0, tag_ctor_copy_assign::count().tag_assign);
 	}
 	EXPECT_EQ(0, tag_ctor_copy_assign::count().live);
 }
 
-// CONTRACT: move:23 —— tag 入口赋值异常透传（新值 tag 赋值的异常传到调用点）
 TEST(MoveExchangeForward, TagEntryAssignmentThrowPropagates)
 {
 	throwing_assign object(1);
@@ -200,7 +178,6 @@ TEST(MoveExchangeForward, TagEntryAssignmentThrowPropagates)
 	}
 }
 
-// CONTRACT: move:22 —— 拷贝入口赋值异常透传（新值拷贝赋值的异常传到调用点）
 TEST(MoveExchangeForward, CopyEntryAssignmentThrowPropagates)
 {
 	throwing_assign object(3);
@@ -217,7 +194,6 @@ TEST(MoveExchangeForward, CopyEntryAssignmentThrowPropagates)
 	}
 }
 
-// CONTRACT: move:23 —— tag 入口自交换：只搬旧值、不再赋值
 TEST(MoveExchangeForward, TagEntrySelfExchangeOnlyExtractsOld)
 {
 	movable::reset();
@@ -233,7 +209,6 @@ TEST(MoveExchangeForward, TagEntrySelfExchangeOnlyExtractsOld)
 	EXPECT_EQ(0, movable::count().live);
 }
 
-// CONTRACT: move:23 —— tag 入口支持 move-only（载体交付旧值，C++98 无法按值返回）
 TEST(MoveExchangeForward, TagEntryWithMoveOnlyValueUsesCarrier)
 {
 	move_only object(4);
@@ -246,7 +221,6 @@ TEST(MoveExchangeForward, TagEntryWithMoveOnlyValueUsesCarrier)
 	EXPECT_EQ(5, object.value);
 }
 
-// CONTRACT: move:19 —— fwd/forward：tag -> tag、rvalue -> tag（延迟转移）
 TEST(MoveExchangeForward, TagAndRvalueFormsReturnTag)
 {
 	movable::reset();
@@ -268,12 +242,11 @@ TEST(MoveExchangeForward, TagAndRvalueFormsReturnTag)
 		cxx14::tag<movable> explicit_from_carrier =
 			cxx14::forward<movable>(carrier);
 		EXPECT_EQ(1, explicit_from_carrier.get().value);
-		EXPECT_FALSE(carrier.empty());          // 转发本身不转移
+		EXPECT_FALSE(carrier.empty());
 	}
 	EXPECT_EQ(0, movable::count().live);
 }
 
-// CONTRACT: move:19 —— fwd/forward：其它左值 -> const P&（不标记、不窃取）
 TEST(MoveExchangeForward, PlainLvalueForwardsAsConstReference)
 {
 	movable::reset();
@@ -291,7 +264,6 @@ TEST(MoveExchangeForward, PlainLvalueForwardsAsConstReference)
 	EXPECT_EQ(4, resource.value);
 }
 
-// CONTRACT: move:19 —— 单跳工厂：载体临时量经 move/fwd 后在同一完整表达式内消费
 TEST(MoveExchangeForward, SingleHopFactoryFromMove)
 {
 	movable::reset();

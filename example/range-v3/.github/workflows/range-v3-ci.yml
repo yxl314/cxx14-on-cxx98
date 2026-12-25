@@ -1,6 +1,5 @@
 name: range-v3 CI
 
-# Trigger on pushes to all branches and for all pull-requests
 on: [push, pull_request]
 
 env:
@@ -15,7 +14,6 @@ jobs:
       fail-fast: false
       matrix:
         config:
-        # GCC-6
         - {
             name: "Linux GCC 6 Debug (C++14)", artifact: "Linux.tar.xz",
             os: ubuntu-18.04,
@@ -56,7 +54,6 @@ jobs:
             cxx_standard: 17,
           }
 
-        # GCC-7
         - {
             name: "Linux GCC 7 Debug (C++14)", artifact: "Linux.tar.xz",
             os: ubuntu-18.04,
@@ -97,7 +94,6 @@ jobs:
             cxx_standard: 17,
           }
 
-        # GCC-8
         - {
             name: "Linux GCC 8 Debug (C++14)", artifact: "Linux.tar.xz",
             os: ubuntu-18.04,
@@ -138,7 +134,6 @@ jobs:
             cxx_standard: 17,
           }
 
-        # GCC-9
         - {
             name: "Linux GCC 9 Debug (C++17)", artifact: "Linux.tar.xz",
             os: ubuntu-latest,
@@ -179,7 +174,6 @@ jobs:
             cxx_standard: 20,
           }
 
-        # GCC-10
         - {
             name: "Linux GCC 10 Debug (C++20, Concepts)", artifact: "Linux.tar.xz",
             os: ubuntu-latest,
@@ -195,7 +189,6 @@ jobs:
             cxx_standard: 20
           }
 
-        # Clang-5.0
         - {
             name: "Linux Clang 5.0 Debug (C++14 / libc++ / ASAN)", artifact: "Linux.tar.xz",
             os: ubuntu-18.04,
@@ -214,7 +207,6 @@ jobs:
             cxx_asan: true,
           }
 
-        # Clang-6.0
         - {
             name: "Linux Clang 6.0 Debug (C++14 / libc++ / ASAN)", artifact: "Linux.tar.xz",
             os: ubuntu-18.04,
@@ -233,7 +225,6 @@ jobs:
             cxx_asan: true,
           }
 
-        # Clang-8
         - {
             name: "Linux Clang 8 Debug (C++14 / libc++ / ASAN)", artifact: "Linux.tar.xz",
             os: ubuntu-latest,
@@ -252,7 +243,6 @@ jobs:
             cxx_asan: true,
           }
 
-        # Clang-9
         - {
             name: "Linux Clang 9 Debug (C++17 / ASAN)", artifact: "Linux.tar.xz",
             os: ubuntu-latest,
@@ -269,7 +259,6 @@ jobs:
             cxx_standard: 17,
           }
 
-        # Clang-10
         - {
             name: "Linux Clang 10 Debug (C++20 / ASAN)", artifact: "Linux.tar.xz",
             os: ubuntu-latest,
@@ -287,7 +276,6 @@ jobs:
             cxx_standard: 20,
           }
 
-        # AppleClang
         - {
             name: "macOS Clang Debug (C++17)", artifact: "macOS.tar.xz",
             os: macos-latest,
@@ -319,7 +307,6 @@ jobs:
             cxx_standard: 20,
           }
 
-        # MSVC 2022
         - {
             name: "Windows MSVC 2022 Debug (C++17)", artifact: "Windows-MSVC.tar.xz",
             os: windows-latest,

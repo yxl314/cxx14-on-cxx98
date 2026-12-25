@@ -1,40 +1,6 @@
-// Provides a C++11 implementation of a multi-producer, multi-consumer lock-free queue.
-// An overview, including benchmark results, is provided here:
-//     http://moodycamel.com/blog/2014/a-fast-general-purpose-lock-free-queue-for-c++
-// The full design is also described in excruciating detail at:
-//    http://moodycamel.com/blog/2014/detailed-design-of-a-lock-free-queue
-
-// Simplified BSD license:
-// Copyright (c) 2013-2020, Cameron Desrochers.
-// All rights reserved.
-//
-// Redistribution and use in source and binary forms, with or without modification,
-// are permitted provided that the following conditions are met:
-//
-// - Redistributions of source code must retain the above copyright notice, this list of
-// conditions and the following disclaimer.
-// - Redistributions in binary form must reproduce the above copyright notice, this list of
-// conditions and the following disclaimer in the documentation and/or other materials
-// provided with the distribution.
-//
-// THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY
-// EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF
-// MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL
-// THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
-// SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT
-// OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION)
-// HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR
-// TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE,
-// EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
-
-// Also dual-licensed under the Boost Software License (see LICENSE.md)
-
 #pragma once
 
 #if defined(__GNUC__) && !defined(__INTEL_COMPILER)
-// Disable -Wconversion warnings (spuriously triggered when Traits::size_t and
-// Traits::index_t are set to < 32 bits, causing integer promotion, causing warnings
-// upon assigning any computed values)
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wconversion"
 
@@ -44,10 +10,8 @@
 #endif
 
 #if defined(_MSC_VER) && (!defined(_HAS_CXX17) || !_HAS_CXX17)
-// VS2019 with /W4 warns about constant conditional expressions but unless /std=c++17 or higher
-// does not support `if constexpr`, so we have no choice but to simply disable the warning
 #pragma warning(push)
-#pragma warning(disable: 4127)  // conditional expression is constant
+#pragma warning(disable: 4127)
 #endif
 
 #if defined(__APPLE__)
@@ -57,8 +21,6 @@
 #ifdef MCDBGQ_USE_RELACY
 #include "relacy/relacy_std.hpp"
 #include "relacy_shims.h"
-// We only use malloc/free anyway, and the delete macro messes up `= delete` method declarations.
-// We'll override the default trait malloc ourselves without a macro.
 #undef new
 #undef delete
 #undef malloc
@@ -66,23 +28,16 @@
 #else
 #include <cassert>
 #endif
-/* B13：定宽整型/尺寸类型改用本仓公开头，不再整组保留宿主 <cstdint>。 */
 #include <cxx14/cstddef.hpp>
 #include <cxx14/cstdint.hpp>
-/* B13/M3（B 类例外）：max_align_t 暂留宿主——CQ 以 `std_max_align_t` 参与
- * `aligned_malloc` 的“平台保证对齐阈值”计算；cxx14::max_align_t 的契约是
- * “对齐不更小”，直接替换会抬高阈值、放大对 Traits::malloc 的对齐假设
- * （见 PORTING §14.5）。故显式保留宿主 <cstddef>（std::/::max_align_t 由它提供）。 */
 #include <cstddef>
 #include <cstdlib>
 #include <limits>
-#include <climits>		// for CHAR_BIT
+#include <climits>
 
-// 本仓 cxx14：原子/并发/类型萃取/移动等设施的唯一来源（std 同名设施不再引入）。
 #include <cxx14/cxx14.hpp>
 #include "internal/cxx14_compat.hpp"
 
-// Platform-specific definitions of a numeric thread ID type and an invalid value
 namespace moodycamel { namespace details {
 	template<typename thread_id_t> struct thread_id_converter {
 		typedef thread_id_t thread_id_numeric_size_t;
@@ -98,25 +53,18 @@ namespace moodycamel { namespace details {
 	static inline thread_id_t thread_id() { return rl::thread_index(); }
 } }
 #elif defined(_WIN32) || defined(__WINDOWS__) || defined(__WIN32__)
-// No sense pulling in windows.h in a header, we'll manually declare the function
-// we use and rely on backwards-compatibility for this not to break
 extern "C" __declspec(dllimport) unsigned long __stdcall GetCurrentThreadId(void);
 namespace moodycamel { namespace details {
 	static_assert(sizeof(unsigned long) == sizeof(cxx14::uint32_t), "Expected size of unsigned long to be 32 bits on Windows");
 	typedef cxx14::uint32_t thread_id_t;
-	static const thread_id_t invalid_thread_id  = 0;			// See http://blogs.msdn.com/b/oldnewthing/archive/2004/02/23/78395.aspx
-	static const thread_id_t invalid_thread_id2 = 0xFFFFFFFFU;	// Not technically guaranteed to be invalid, but is never used in practice. Note that all Win32 thread IDs are presently multiples of 4.
+	static const thread_id_t invalid_thread_id  = 0;
+	static const thread_id_t invalid_thread_id2 = 0xFFFFFFFFU;
 	static inline thread_id_t thread_id() { return static_cast<thread_id_t>(::GetCurrentThreadId()); }
 } }
 #elif defined(__arm__) || defined(_M_ARM) || defined(__aarch64__) || (defined(__APPLE__) && TARGET_OS_IPHONE) || defined(__MVS__) || defined(MOODYCAMEL_NO_THREAD_LOCAL)
 namespace moodycamel { namespace details {
-	// 非 x86 / 无 thread_local 档：本仓 cxx14::atomic 只提供 bool/整型/指针特化，
-	// 泛型 atomic<cxx14::thread::id> 只声明不定义（库缺口 C 类）。故本档把线程标识
-	// 表达为**数值 id**（thread id 的 hash 值），使 ImplicitProducerKVP::key 的
-	// atomic<thread_id_t> 可由 cxx14::atomic 承担。该档原本就以平台 id / 地址做
-	// 线程标识，数值化不改变“同一线程 id 相等、不同线程不同”的语义。
 	typedef cxx14::uintptr_t thread_id_t;
-	static const thread_id_t invalid_thread_id = 0;      // 数值 id 0 表示无效
+	static const thread_id_t invalid_thread_id = 0;
 	static inline thread_id_t thread_id()
 	{
 		return static_cast<thread_id_t>(
@@ -124,26 +72,21 @@ namespace moodycamel { namespace details {
 	}
 } }
 #else
-// Use a nice trick from this answer: http://stackoverflow.com/a/8438730/21475
-// In order to get a numeric thread ID in a platform-independent way, we use a thread-local
-// static variable's address as a thread identifier :-)
 #if defined(__GNUC__) || defined(__INTEL_COMPILER)
 #define MOODYCAMEL_THREADLOCAL __thread
 #elif defined(_MSC_VER)
 #define MOODYCAMEL_THREADLOCAL __declspec(thread)
 #else
-// Assume C++11 compliant compiler
 #define MOODYCAMEL_THREADLOCAL thread_local
 #endif
 namespace moodycamel { namespace details {
 	typedef cxx14::uintptr_t thread_id_t;
-	static const thread_id_t invalid_thread_id  = 0;		// Address can't be nullptr
-	static const thread_id_t invalid_thread_id2 = 1;		// Member accesses off a null pointer are also generally invalid. Plus it's not aligned.
+	static const thread_id_t invalid_thread_id  = 0;
+	static const thread_id_t invalid_thread_id2 = 1;
 	inline thread_id_t thread_id() { static MOODYCAMEL_THREADLOCAL int x; return reinterpret_cast<thread_id_t>(&x); }
 } }
 #endif
 
-// Constexpr if
 #ifndef MOODYCAMEL_CONSTEXPR_IF
 #if (defined(_MSC_VER) && defined(_HAS_CXX17) && _HAS_CXX17) || __cplusplus > 201402L
 #define MOODYCAMEL_CONSTEXPR_IF if constexpr
@@ -154,7 +97,6 @@ namespace moodycamel { namespace details {
 #endif
 #endif
 
-// Exceptions
 #ifndef MOODYCAMEL_EXCEPTIONS_ENABLED
 #if (defined(_MSC_VER) && defined(_CPPUNWIND)) || (defined(__GNUC__) && defined(__EXCEPTIONS)) || (!defined(_MSC_VER) && !defined(__GNUC__))
 #define MOODYCAMEL_EXCEPTIONS_ENABLED
@@ -178,8 +120,6 @@ namespace moodycamel { namespace details {
 #define MOODYCAMEL_NOEXCEPT_CTOR(type, valueType, expr) true
 #define MOODYCAMEL_NOEXCEPT_ASSIGN(type, valueType, expr) true
 #elif defined(_MSC_VER) && defined(_NOEXCEPT) && _MSC_VER < 1800
-// VS2012's std::is_nothrow_[move_]constructible is broken and returns true when it shouldn't :-(
-// We have to assume *all* non-trivial constructors may throw on VS2012!
 #define MOODYCAMEL_NOEXCEPT _NOEXCEPT
 #define MOODYCAMEL_NOEXCEPT_CTOR(type, valueType, expr) (::cxx14::is_rvalue_reference<valueType>::value && ::cxx14::is_move_constructible<type>::value ? ::cxx14::is_trivially_move_constructible<type>::value : ::cxx14::is_trivially_copy_constructible<type>::value)
 #define MOODYCAMEL_NOEXCEPT_ASSIGN(type, valueType, expr) ((::cxx14::is_rvalue_reference<valueType>::value && ::cxx14::is_move_assignable<type>::value ? ::cxx14::is_trivially_move_assignable<type>::value || ::cxx14::is_nothrow_move_assignable<type>::value : ::cxx14::is_trivially_copy_assignable<type>::value || ::cxx14::is_nothrow_copy_assignable<type>::value) && MOODYCAMEL_NOEXCEPT_CTOR(type, valueType, expr))
@@ -198,18 +138,12 @@ namespace moodycamel { namespace details {
 #ifdef MCDBGQ_USE_RELACY
 #define MOODYCAMEL_CPP11_THREAD_LOCAL_SUPPORTED
 #else
-// VS2013 doesn't support `thread_local`, and MinGW-w64 w/ POSIX threading has a crippling bug: http://sourceforge.net/p/mingw-w64/bugs/445
-// g++ <=4.7 doesn't support thread_local either.
-// Finally, iOS/ARM doesn't have support for it either, and g++/ARM allows it to compile but it's unconfirmed to actually work
 #if (!defined(_MSC_VER) || _MSC_VER >= 1900) && (!defined(__MINGW32__) && !defined(__MINGW64__) || !defined(__WINPTHREADS_VERSION)) && (!defined(__GNUC__) || __GNUC__ > 4 || (__GNUC__ == 4 && __GNUC_MINOR__ >= 8)) && (!defined(__APPLE__) || !TARGET_OS_IPHONE) && !defined(__arm__) && !defined(_M_ARM) && !defined(__aarch64__) && !defined(__MVS__) && !defined(MOODYCAMEL_NO_THREAD_LOCAL)
-// Assume `thread_local` is fully supported in all other C++11 compilers/platforms
-#define MOODYCAMEL_CPP11_THREAD_LOCAL_SUPPORTED    // tentatively enabled for now; years ago several users report having problems with it on
+#define MOODYCAMEL_CPP11_THREAD_LOCAL_SUPPORTED
 #endif
 #endif
 #endif
 
-// VS2012 doesn't support deleted functions. 
-// In this case, we declare the function normally but don't define it. A link error will be generated if the function is called.
 #ifndef MOODYCAMEL_DELETE_FUNCTION
 #if defined(_MSC_VER) && _MSC_VER < 1800
 #define MOODYCAMEL_DELETE_FUNCTION
@@ -220,12 +154,11 @@ namespace moodycamel { namespace details {
 
 namespace moodycamel { namespace details {
 #ifndef MOODYCAMEL_ALIGNAS
-// VS2013 doesn't support alignas or alignof, and align() requires a constant literal
 #if defined(_MSC_VER) && _MSC_VER <= 1800
 #define MOODYCAMEL_ALIGNAS(alignment) __declspec(align(alignment))
 #define MOODYCAMEL_ALIGNOF(obj) __alignof(obj)
 #define MOODYCAMEL_ALIGNED_TYPE_LIKE(T, obj) typename details::Vs2013Aligned<::cxx14::alignment_of<obj>::value, T>::type
-	template<int Align, typename T> struct Vs2013Aligned { };  // default, unsupported alignment
+	template<int Align, typename T> struct Vs2013Aligned { };
 	template<typename T> struct Vs2013Aligned<1, T> { typedef __declspec(align(1)) T type; };
 	template<typename T> struct Vs2013Aligned<2, T> { typedef __declspec(align(2)) T type; };
 	template<typename T> struct Vs2013Aligned<4, T> { typedef __declspec(align(4)) T type; };
@@ -245,18 +178,14 @@ namespace moodycamel { namespace details {
 } }
 
 
-// TSAN can false report races in lock-free code.  To enable TSAN to be used from projects that use this one,
-// we can apply per-function compile-time suppression.
-// See https://clang.llvm.org/docs/ThreadSanitizer.html#has-feature-thread-sanitizer
 #define MOODYCAMEL_NO_TSAN
 #if defined(__has_feature)
  #if __has_feature(thread_sanitizer)
   #undef MOODYCAMEL_NO_TSAN
   #define MOODYCAMEL_NO_TSAN __attribute__((no_sanitize("thread")))
- #endif // TSAN
-#endif // TSAN
+ #endif
+#endif
 
-// Compiler-specific likely/unlikely hints
 namespace moodycamel { namespace details {
 #if defined(__GNUC__)
 	static inline bool (likely)(bool x) { return __builtin_expect((x), true); }
@@ -281,18 +210,12 @@ namespace details {
 			: static_cast<T>(-1);
 	};
 
-/* B13/M3（B 类例外）：此处保留宿主 max_align_t，**不使用** cxx14::max_align_t——
- * 该 typedef 经 details::max_align_t 参与 aligned_malloc 的“平台保证对齐阈值”
- * 判定，cxx14::max_align_t 只承诺“对齐不更小”，直接替换会放大对 Traits::malloc
- * 的对齐假设（见 PORTING §14.5）。 */
 #if defined(__GLIBCXX__)
-	typedef ::max_align_t std_max_align_t;      // libstdc++ forgot to add it to std:: for a while
+	typedef ::max_align_t std_max_align_t;
 #else
-	typedef std::max_align_t std_max_align_t;   // Others (e.g. MSVC) insist it can *only* be accessed via std::
+	typedef std::max_align_t std_max_align_t;
 #endif
 
-	// Some platforms have incorrectly set max_align_t to a type with <8 bytes alignment even while supporting
-	// 8-byte aligned scalar values (*cough* 32-bit iOS). Work around this with our own union. See issue #64.
 	typedef union {
 		std_max_align_t x;
 		long long y;
@@ -300,94 +223,33 @@ namespace details {
 	} max_align_t;
 }
 
-// Default traits for the ConcurrentQueue. To change some of the
-// traits without re-implementing all of them, inherit from this
-// struct and shadow the declarations you wish to be different;
-// since the traits are used as a template type parameter, the
-// shadowed declarations will be used where defined, and the defaults
-// otherwise.
 struct ConcurrentQueueDefaultTraits
 {
-	// General-purpose size type. cxx14::size_t（与宿主 size_t 同型）is strongly recommended.
 	typedef cxx14::size_t size_t;
 	
-	// The type used for the enqueue and dequeue indices. Must be at least as
-	// large as size_t. Should be significantly larger than the number of elements
-	// you expect to hold at once, especially if you have a high turnover rate;
-	// for example, on 32-bit x86, if you expect to have over a hundred million
-	// elements or pump several million elements through your queue in a very
-	// short space of time, using a 32-bit type *may* trigger a race condition.
-	// A 64-bit int type is recommended in that case, and in practice will
-	// prevent a race condition no matter the usage of the queue. Note that
-	// whether the queue is lock-free with a 64-int type depends on the whether
-	// ::cxx14::atomic<cxx14::uint64_t> is lock-free, which is platform-specific.
 	typedef cxx14::size_t index_t;
 	
-	// Internally, all elements are enqueued and dequeued from multi-element
-	// blocks; this is the smallest controllable unit. If you expect few elements
-	// but many producers, a smaller block size should be favoured. For few producers
-	// and/or many elements, a larger block size is preferred. A sane default
-	// is provided. Must be a power of 2.
 	static const size_t BLOCK_SIZE = 32;
 	
-	// For explicit producers (i.e. when using a producer token), the block is
-	// checked for being empty by iterating through a list of flags, one per element.
-	// For large block sizes, this is too inefficient, and switching to an atomic
-	// counter-based approach is faster. The switch is made for block sizes strictly
-	// larger than this threshold.
 	static const size_t EXPLICIT_BLOCK_EMPTY_COUNTER_THRESHOLD = 32;
 	
-	// How many full blocks can be expected for a single explicit producer? This should
-	// reflect that number's maximum for optimal performance. Must be a power of 2.
 	static const size_t EXPLICIT_INITIAL_INDEX_SIZE = 32;
 	
-	// How many full blocks can be expected for a single implicit producer? This should
-	// reflect that number's maximum for optimal performance. Must be a power of 2.
-	// Note: This impacts the maximum number of elements that can be enqueued by a
-	// single implicit producer when using try_enqueue/try_enqeue_bulk exclusively (which
-	// cannot allocate), since it limits the number of blocks that the producer can hold to
-	// store elements. When pre-allocating blocks for use with try-enqueueing, configure
-	// this initial size to the desired maximum number of blocks per implicit producer.
-	// Alternately, use the regular enqueue methods, which can grow the index as needed.
 	static const size_t IMPLICIT_INITIAL_INDEX_SIZE = 32;
 	
-	// The initial size of the hash table mapping thread IDs to implicit producers.
-	// Note that the hash is resized every time it becomes half full.
-	// Must be a power of two, and either 0 or at least 1. If 0, implicit production
-	// (using the enqueue methods without an explicit producer token) is disabled.
 	static const size_t INITIAL_IMPLICIT_PRODUCER_HASH_SIZE = 32;
 	
-	// Controls the number of items that an explicit consumer (i.e. one with a token)
-	// must consume before it causes all consumers to rotate and move on to the next
-	// internal queue.
 	static const cxx14::uint32_t EXPLICIT_CONSUMER_CONSUMPTION_QUOTA_BEFORE_ROTATE = 256;
 	
-	// The maximum number of elements (inclusive) that can be enqueued to a sub-queue.
-	// Enqueue operations that would cause this limit to be surpassed will fail. Note
-	// that this limit is enforced at the block level (for performance reasons), i.e.
-	// it's rounded up to the nearest block size.
 	static const size_t MAX_SUBQUEUE_SIZE = details::const_numeric_max<size_t>::value;
 
-	// The number of times to spin before sleeping when waiting on a semaphore.
-	// Recommended values are on the order of 1000-10000 unless the number of
-	// consumer threads exceeds the number of idle cores (in which case try 0-100).
-	// Only affects instances of the BlockingConcurrentQueue.
 	static const int MAX_SEMA_SPINS = 10000;
 
-	// Whether to recycle dynamically-allocated blocks into an internal free list or
-	// not. If false, only pre-allocated blocks (controlled by the constructor
-	// arguments) will be recycled, and all others will be `free`d back to the heap.
-	// Note that blocks consumed by explicit producers are only freed on destruction
-	// of the queue (not following destruction of the token) regardless of this trait.
 	static const bool RECYCLE_ALLOCATED_BLOCKS = false;
 
 	
 #ifndef MCDBGQ_USE_RELACY
-	// Memory allocation can be customized if needed.
-	// malloc should return nullptr on failure, and handle alignment like std::malloc.
 #if defined(malloc) || defined(free)
-	// Gah, this is 2015, stop defining macros that break standard code already!
-	// Work around malloc/free being special macros:
 	static inline void* WORKAROUND_malloc(size_t size) { return malloc(size); }
 	static inline void WORKAROUND_free(void* ptr) { return free(ptr); }
 	static inline void* (malloc)(size_t size) { return WORKAROUND_malloc(size); }
@@ -397,21 +259,12 @@ struct ConcurrentQueueDefaultTraits
 	static inline void free(void* ptr) { return std::free(ptr); }
 #endif
 #else
-	// Debug versions when running under the Relacy race detector (ignore
-	// these in user code)
 	static inline void* malloc(size_t size) { return rl::rl_malloc(size, $); }
 	static inline void free(void* ptr) { return rl::rl_free(ptr, $); }
 #endif
 };
 
 
-// When producing or consuming many elements, the most efficient way is to:
-//    1) Use one of the bulk-operation methods of the queue with a token
-//    2) Failing that, use the bulk-operation methods without a token
-//    3) Failing that, create a token and use that with the single-item methods
-//    4) Failing that, use the single-parameter methods of the queue
-// Having said that, don't create tokens willy-nilly -- ideally there should be
-// a maximum of one token per thread (of each kind).
 struct ProducerToken;
 struct ConsumerToken;
 
@@ -437,10 +290,6 @@ namespace details
 	template<bool use32> struct _hash_32_or_64 {
 		static inline cxx14::uint32_t hash(cxx14::uint32_t h)
 		{
-			// MurmurHash3 finalizer -- see https://code.google.com/p/smhasher/source/browse/trunk/MurmurHash3.cpp
-			// Since the thread ID is already unique, all we really want to do is propagate that
-			// uniqueness evenly across all the bits, so that we can use a subset of the bits while
-			// reducing collisions significantly
 			h ^= h >> 16;
 			h *= 0x85ebca6b;
 			h ^= h >> 13;
@@ -479,8 +328,6 @@ namespace details
 	{
 		static_assert(::cxx14::is_integral<T>::value && !std::numeric_limits<T>::is_signed, "circular_less_than is intended to be used only with unsigned integer types");
 		return static_cast<T>(a - b) > static_cast<T>(static_cast<T>(1) << (static_cast<T>(sizeof(T) * CHAR_BIT - 1)));
-		// Note: extra parens around rhs of operator<< is MSVC bug: https://developercommunity2.visualstudio.com/t/C4554-triggers-when-both-lhs-and-rhs-is/10034931
-		//       silencing the bug requires #pragma warning(disable: 4554) around the calling code and has no effect when done here.
 	}
 	
 	template<typename U>
@@ -495,7 +342,6 @@ namespace details
 	{
 		static_assert(::cxx14::is_integral<T>::value && !std::numeric_limits<T>::is_signed, "ceil_to_pow_2 is intended to be used only with unsigned integer types");
 
-		// Adapted from http://graphics.stanford.edu/~seander/bithacks.html#RoundUpPowerOf2
 		--x;
 		x |= x >> 1;
 		x |= x >> 2;
@@ -546,8 +392,8 @@ namespace details
 		callback_t callback;
 		void* userData;
 		
-		ThreadExitListener* next;		// reserved for use by the ThreadExitNotifier
-		ThreadExitNotifier* chain;		// reserved for use by the ThreadExitNotifier
+		ThreadExitListener* next;
+		ThreadExitNotifier* chain;
 	};
 
 	class ThreadExitNotifier
@@ -566,7 +412,7 @@ namespace details
 		{
 			::cxx14::lock_guard<::cxx14::mutex> guard(mutex());
 			if (!listener->chain) {
-				return;  // race with ~ThreadExitNotifier
+				return;
 			}
 			auto& tlsInst = *listener->chain;
 			listener->chain = nullptr;
@@ -587,7 +433,6 @@ namespace details
 		
 		~ThreadExitNotifier()
 		{
-			// This thread is about to exit, let everyone know!
 			assert(this == &instance() && "If this assert fails, you likely have a buggy compiler! Change the preprocessor conditions such that MOODYCAMEL_CPP11_THREAD_LOCAL_SUPPORTED is no longer defined.");
 			::cxx14::lock_guard<::cxx14::mutex> guard(mutex());
 			for (auto ptr = tail; ptr != nullptr; ptr = ptr->next) {
@@ -596,7 +441,6 @@ namespace details
 			}
 		}
 		
-		// Thread-local
 		static inline ThreadExitNotifier& instance()
 		{
 			static thread_local ThreadExitNotifier notifier;
@@ -605,7 +449,6 @@ namespace details
 
 		static inline ::cxx14::mutex& mutex()
 		{
-			// Must be static because the ThreadExitNotifier could be destroyed while unsubscribe is called
 			static ::cxx14::mutex mutex;
 			return mutex;
 		}
@@ -662,14 +505,6 @@ struct ProducerToken
 		}
 	}
 	
-	// A token is always valid unless:
-	//     1) Memory allocation failed during construction
-	//     2) It was moved via the move constructor
-	//        (Note: assignment does a swap, leaving both potentially valid)
-	//     3) The associated queue was destroyed
-	// Note that if valid() returns true, that only indicates
-	// that the token is valid for use with a specific queue,
-	// but not which one; that's up to the user to track.
 	inline bool valid() const { return producer != nullptr; }
 	
 	~ProducerToken()
@@ -680,7 +515,6 @@ struct ProducerToken
 		}
 	}
 	
-	// Disable copying and assignment
 	ProducerToken(ProducerToken const&) MOODYCAMEL_DELETE_FUNCTION;
 	ProducerToken& operator=(ProducerToken const&) MOODYCAMEL_DELETE_FUNCTION;
 	
@@ -721,7 +555,6 @@ struct ConsumerToken
 		::moodycamel::details::portstd::swap(desiredProducer, other.desiredProducer);
 	}
 	
-	// Disable copying and assignment
 	ConsumerToken(ConsumerToken const&) MOODYCAMEL_DELETE_FUNCTION;
 	ConsumerToken& operator=(ConsumerToken const&) MOODYCAMEL_DELETE_FUNCTION;
 
@@ -729,7 +562,7 @@ private:
 	template<typename T, typename Traits> friend class ConcurrentQueue;
 	friend class ConcurrentQueueTests;
 	
-private: // but shared with ConcurrentQueue
+private:
 	cxx14::uint32_t initialOffset;
 	cxx14::uint32_t lastKnownGlobalOffset;
 	cxx14::uint32_t itemsConsumedFromCurrent;
@@ -737,8 +570,6 @@ private: // but shared with ConcurrentQueue
 	details::ConcurrentQueueProducerTypelessBase* desiredProducer;
 };
 
-// Need to forward-declare this swap because it's in a namespace.
-// See http://stackoverflow.com/questions/4492062/why-does-a-c-friend-class-need-a-forward-declaration-only-in-other-namespaces
 template<typename T, typename Traits>
 inline void swap(typename ConcurrentQueue<T, Traits>::ImplicitProducerKVP& a, typename ConcurrentQueue<T, Traits>::ImplicitProducerKVP& b) MOODYCAMEL_NOEXCEPT;
 
@@ -761,8 +592,8 @@ public:
 	static const cxx14::uint32_t EXPLICIT_CONSUMER_CONSUMPTION_QUOTA_BEFORE_ROTATE = static_cast<cxx14::uint32_t>(Traits::EXPLICIT_CONSUMER_CONSUMPTION_QUOTA_BEFORE_ROTATE);
 #ifdef _MSC_VER
 #pragma warning(push)
-#pragma warning(disable: 4307)		// + integral constant overflow (that's what the ternary expression is for!)
-#pragma warning(disable: 4309)		// static_cast: Truncation of constant value
+#pragma warning(disable: 4307)
+#pragma warning(disable: 4309)
 #endif
 	static const size_t MAX_SUBQUEUE_SIZE = (details::const_numeric_max<size_t>::value - static_cast<size_t>(Traits::MAX_SUBQUEUE_SIZE) < BLOCK_SIZE) ? details::const_numeric_max<size_t>::value : ((static_cast<size_t>(Traits::MAX_SUBQUEUE_SIZE) + (BLOCK_SIZE - 1)) / BLOCK_SIZE * BLOCK_SIZE);
 #ifdef _MSC_VER
@@ -780,16 +611,6 @@ public:
 	static_assert(INITIAL_IMPLICIT_PRODUCER_HASH_SIZE == 0 || INITIAL_IMPLICIT_PRODUCER_HASH_SIZE >= 1, "Traits::INITIAL_IMPLICIT_PRODUCER_HASH_SIZE must be at least 1 (or 0 to disable implicit enqueueing)");
 
 public:
-	// Creates a queue with at least `capacity` element slots; note that the
-	// actual number of elements that can be inserted without additional memory
-	// allocation depends on the number of producers and the block size (e.g. if
-	// the block size is equal to `capacity`, only a single block will be allocated
-	// up-front, which means only a single producer will be able to enqueue elements
-	// without an extra allocation -- blocks aren't shared between producers).
-	// This method is not thread safe -- it is up to the user to ensure that the
-	// queue is fully constructed before it starts being used by other threads (this
-	// includes making the memory effects of construction visible, possibly with a
-	// memory barrier).
 	explicit ConcurrentQueue(size_t capacity = 32 * BLOCK_SIZE)
 		: producerListTail(nullptr),
 		producerCount(0),
@@ -802,18 +623,11 @@ public:
 		populate_initial_block_list(capacity / BLOCK_SIZE + ((capacity & (BLOCK_SIZE - 1)) == 0 ? 0 : 1));
 		
 #ifdef MOODYCAMEL_QUEUE_INTERNAL_DEBUG
-		// Track all the producers using a fully-resolved typed list for
-		// each kind; this makes it possible to debug them starting from
-		// the root queue object (otherwise wacky casts are needed that
-		// don't compile in the debugger's expression evaluator).
 		explicitProducers.store(nullptr);
 		implicitProducers.store(nullptr);
 #endif
 	}
 	
-	// Computes the correct amount of pre-allocated blocks for you based
-	// on the minimum number of elements you want available at any given
-	// time, and the maximum concurrent number of each type of producer.
 	ConcurrentQueue(size_t minCapacity, size_t maxExplicitProducers, size_t maxImplicitProducers)
 		: producerListTail(nullptr),
 		producerCount(0),
@@ -832,12 +646,8 @@ public:
 #endif
 	}
 	
-	// Note: The queue should not be accessed concurrently while it's
-	// being deleted. It's up to the user to synchronize this.
-	// This method is not thread safe.
 	~ConcurrentQueue()
 	{
-		// Destroy producers
 		auto ptr = producerListTail.load();
 		while (ptr != nullptr) {
 			auto next = ptr->next_prod();
@@ -848,12 +658,11 @@ public:
 			ptr = next;
 		}
 		
-		// Destroy implicit producer hash tables
 		MOODYCAMEL_CONSTEXPR_IF (INITIAL_IMPLICIT_PRODUCER_HASH_SIZE != 0) {
 			auto hash = implicitProducerHash.load();
 			while (hash != nullptr) {
 				auto prev = hash->prev;
-				if (prev != nullptr) {		// The last hash is part of this object and was not allocated dynamically
+				if (prev != nullptr) {
 					for (size_t i = 0; i != hash->capacity; ++i) {
 						hash->entries[i].~ImplicitProducerKVP();
 					}
@@ -864,7 +673,6 @@ public:
 			}
 		}
 		
-		// Destroy global free list
 		auto block = freeList.head_unsafe();
 		while (block != nullptr) {
 			auto next = block->freeListNext.load();
@@ -874,20 +682,12 @@ public:
 			block = next;
 		}
 		
-		// Destroy initial free list
 		destroy_array(initialBlockPool, initialBlockPoolSize);
 	}
 
-	// Disable copying and copy assignment
 	ConcurrentQueue(ConcurrentQueue const&) MOODYCAMEL_DELETE_FUNCTION;
 	ConcurrentQueue& operator=(ConcurrentQueue const&) MOODYCAMEL_DELETE_FUNCTION;
 	
-	// Moving is supported, but note that it is *not* a thread-safe operation.
-	// Nobody can use the queue while it's being moved, and the memory effects
-	// of that move must be propagated to other threads before they can use it.
-	// Note: When a queue is moved, its tokens are still valid but can only be
-	// used with the destination queue (i.e. semantically they are moved along
-	// with the queue itself).
 	ConcurrentQueue(const ::cxx14::tag<ConcurrentQueue>& otherRef) MOODYCAMEL_NOEXCEPT
 		: producerListTail(otherRef.get().producerListTail.load()),
 		  producerCount(otherRef.get().producerCount.load()),
@@ -898,7 +698,6 @@ public:
 		  nextExplicitConsumerId(otherRef.get().nextExplicitConsumerId.load()),
 		  globalExplicitConsumerOffset(otherRef.get().globalExplicitConsumerOffset.load())
 	{
-		// Move the other one into this, and leave the other one as an empty queue
 		implicitProducerHashResizeInProgress.clear();
 		populate_initial_implicit_producer_hash();
 		swap_implicit_producer_hashes(otherRef.get());
@@ -931,11 +730,6 @@ public:
 		return swap_internal(other);
 	}
 	
-	// Swaps this queue's state with the other's. Not thread-safe.
-	// Swapping two queues does not invalidate their tokens, however
-	// the tokens that were created for one queue must be used with
-	// only the swapped queue (i.e. the tokens are tied to the
-	// queue's movable state, not the object itself).
 	inline void swap(ConcurrentQueue& other) MOODYCAMEL_NOEXCEPT
 	{
 		swap_internal(other);
@@ -971,48 +765,29 @@ private:
 	}
 	
 public:
-	// Enqueues a single item (by copying it).
-	// Allocates memory if required. Only fails if memory allocation fails (or implicit
-	// production is disabled because Traits::INITIAL_IMPLICIT_PRODUCER_HASH_SIZE is 0,
-	// or Traits::MAX_SUBQUEUE_SIZE has been defined and would be surpassed).
-	// Thread-safe.
 	inline bool enqueue(T const& item)
 	{
 		MOODYCAMEL_CONSTEXPR_IF (INITIAL_IMPLICIT_PRODUCER_HASH_SIZE == 0) return false;
 		else return inner_enqueue<CanAlloc>(item);
 	}
 	
-	// Enqueues a single item (by moving it, if possible).
-	// Allocates memory if required. Only fails if memory allocation fails (or implicit
-	// production is disabled because Traits::INITIAL_IMPLICIT_PRODUCER_HASH_SIZE is 0,
-	// or Traits::MAX_SUBQUEUE_SIZE has been defined and would be surpassed).
-	// Thread-safe.
 	inline bool enqueue(T&& item)
 	{
 		MOODYCAMEL_CONSTEXPR_IF (INITIAL_IMPLICIT_PRODUCER_HASH_SIZE == 0) return false;
 		else return inner_enqueue<CanAlloc>(::cxx14::move(item));
 	}
 
-	// cxx14 tag 形态：消费方用 cxx14::move(item) 表达移动意图（本仓移动模型入口）。
 	inline bool enqueue(const ::cxx14::tag<T>& item)
 	{
 		MOODYCAMEL_CONSTEXPR_IF (INITIAL_IMPLICIT_PRODUCER_HASH_SIZE == 0) return false;
 		else return inner_enqueue<CanAlloc>(item);
 	}
 	
-	// Enqueues a single item (by copying it) using an explicit producer token.
-	// Allocates memory if required. Only fails if memory allocation fails (or
-	// Traits::MAX_SUBQUEUE_SIZE has been defined and would be surpassed).
-	// Thread-safe.
 	inline bool enqueue(producer_token_t const& token, T const& item)
 	{
 		return inner_enqueue<CanAlloc>(token, item);
 	}
 	
-	// Enqueues a single item (by moving it, if possible) using an explicit producer token.
-	// Allocates memory if required. Only fails if memory allocation fails (or
-	// Traits::MAX_SUBQUEUE_SIZE has been defined and would be surpassed).
-	// Thread-safe.
 	inline bool enqueue(producer_token_t const& token, T&& item)
 	{
 		return inner_enqueue<CanAlloc>(token, ::cxx14::move(item));
@@ -1023,12 +798,6 @@ public:
 		return inner_enqueue<CanAlloc>(token, item);
 	}
 	
-	// Enqueues several items.
-	// Allocates memory if required. Only fails if memory allocation fails (or
-	// implicit production is disabled because Traits::INITIAL_IMPLICIT_PRODUCER_HASH_SIZE
-	// is 0, or Traits::MAX_SUBQUEUE_SIZE has been defined and would be surpassed).
-	// Note: Use std::make_move_iterator if the elements should be moved instead of copied.
-	// Thread-safe.
 	template<typename It>
 	bool enqueue_bulk(It itemFirst, size_t count)
 	{
@@ -1036,40 +805,18 @@ public:
 		else return inner_enqueue_bulk<CanAlloc>(itemFirst, count);
 	}
 	
-	// Enqueues several items using an explicit producer token.
-	// Allocates memory if required. Only fails if memory allocation fails
-	// (or Traits::MAX_SUBQUEUE_SIZE has been defined and would be surpassed).
-	// Note: Use std::make_move_iterator if the elements should be moved
-	// instead of copied.
-	// Thread-safe.
 	template<typename It>
 	bool enqueue_bulk(producer_token_t const& token, It itemFirst, size_t count)
 	{
 		return inner_enqueue_bulk<CanAlloc>(token, itemFirst, count);
 	}
 	
-	// Enqueues a single item (by copying it).
-	// Does not allocate memory. Fails if not enough room to enqueue (or implicit
-	// production is disabled because Traits::INITIAL_IMPLICIT_PRODUCER_HASH_SIZE
-	// is 0).
-	// Note: If using only try_enqueue/try_enqueue_bulk with pre-allocated blocks, configure
-	// Traits::IMPLICIT_INITIAL_INDEX_SIZE appropriately to ensure the index has sufficient
-	// capacity for the number of blocks each producer may need.
-	// Thread-safe.
 	inline bool try_enqueue(T const& item)
 	{
 		MOODYCAMEL_CONSTEXPR_IF (INITIAL_IMPLICIT_PRODUCER_HASH_SIZE == 0) return false;
 		else return inner_enqueue<CannotAlloc>(item);
 	}
 	
-	// Enqueues a single item (by moving it, if possible).
-	// Does not allocate memory (except for one-time implicit producer).
-	// Fails if not enough room to enqueue (or implicit production is
-	// disabled because Traits::INITIAL_IMPLICIT_PRODUCER_HASH_SIZE is 0).
-	// Note: If using only try_enqueue/try_enqueue_bulk with pre-allocated blocks, configure
-	// Traits::IMPLICIT_INITIAL_INDEX_SIZE appropriately to ensure the index has sufficient
-	// capacity for the number of blocks each producer may need.
-	// Thread-safe.
 	inline bool try_enqueue(T&& item)
 	{
 		MOODYCAMEL_CONSTEXPR_IF (INITIAL_IMPLICIT_PRODUCER_HASH_SIZE == 0) return false;
@@ -1082,17 +829,11 @@ public:
 		else return inner_enqueue<CannotAlloc>(item);
 	}
 	
-	// Enqueues a single item (by copying it) using an explicit producer token.
-	// Does not allocate memory. Fails if not enough room to enqueue.
-	// Thread-safe.
 	inline bool try_enqueue(producer_token_t const& token, T const& item)
 	{
 		return inner_enqueue<CannotAlloc>(token, item);
 	}
 	
-	// Enqueues a single item (by moving it, if possible) using an explicit producer token.
-	// Does not allocate memory. Fails if not enough room to enqueue.
-	// Thread-safe.
 	inline bool try_enqueue(producer_token_t const& token, T&& item)
 	{
 		return inner_enqueue<CannotAlloc>(token, ::cxx14::move(item));
@@ -1103,16 +844,6 @@ public:
 		return inner_enqueue<CannotAlloc>(token, item);
 	}
 	
-	// Enqueues several items.
-	// Does not allocate memory (except for one-time implicit producer).
-	// Fails if not enough room to enqueue (or implicit production is
-	// disabled because Traits::INITIAL_IMPLICIT_PRODUCER_HASH_SIZE is 0).
-	// Note: If using only try_enqueue/try_enqueue_bulk with pre-allocated blocks, configure
-	// Traits::IMPLICIT_INITIAL_INDEX_SIZE appropriately to ensure the index has sufficient
-	// capacity for the number of blocks each producer may need.
-	// Note: Use std::make_move_iterator if the elements should be moved
-	// instead of copied.
-	// Thread-safe.
 	template<typename It>
 	bool try_enqueue_bulk(It itemFirst, size_t count)
 	{
@@ -1120,11 +851,6 @@ public:
 		else return inner_enqueue_bulk<CannotAlloc>(itemFirst, count);
 	}
 	
-	// Enqueues several items using an explicit producer token.
-	// Does not allocate memory. Fails if not enough room to enqueue.
-	// Note: Use std::make_move_iterator if the elements should be moved
-	// instead of copied.
-	// Thread-safe.
 	template<typename It>
 	bool try_enqueue_bulk(producer_token_t const& token, It itemFirst, size_t count)
 	{
@@ -1133,15 +859,9 @@ public:
 	
 	
 	
-	// Attempts to dequeue from the queue.
-	// Returns false if all producer streams appeared empty at the time they
-	// were checked (so, the queue is likely but not guaranteed to be empty).
-	// Never allocates. Thread-safe.
 	template<typename U>
 	bool try_dequeue(U& item)
 	{
-		// Instead of simply trying each producer in turn (which could cause needless contention on the first
-		// producer), we score them heuristically.
 		size_t nonEmptyCount = 0;
 		ProducerBase* best = nullptr;
 		size_t bestSize = 0;
@@ -1156,8 +876,6 @@ public:
 			}
 		}
 		
-		// If there was at least one non-empty queue but it appears empty at the time
-		// we try to dequeue from it, we need to make sure every queue's been tried
 		if (nonEmptyCount > 0) {
 			if ((details::likely)(best->dequeue(item))) {
 				return true;
@@ -1171,15 +889,6 @@ public:
 		return false;
 	}
 	
-	// Attempts to dequeue from the queue.
-	// Returns false if all producer streams appeared empty at the time they
-	// were checked (so, the queue is likely but not guaranteed to be empty).
-	// This differs from the try_dequeue(item) method in that this one does
-	// not attempt to reduce contention by interleaving the order that producer
-	// streams are dequeued from. So, using this method can reduce overall throughput
-	// under contention, but will give more predictable results in single-threaded
-	// consumer scenarios. This is mostly only useful for internal unit tests.
-	// Never allocates. Thread-safe.
 	template<typename U>
 	bool try_dequeue_non_interleaved(U& item)
 	{
@@ -1191,18 +900,9 @@ public:
 		return false;
 	}
 	
-	// Attempts to dequeue from the queue using an explicit consumer token.
-	// Returns false if all producer streams appeared empty at the time they
-	// were checked (so, the queue is likely but not guaranteed to be empty).
-	// Never allocates. Thread-safe.
 	template<typename U>
 	bool try_dequeue(consumer_token_t& token, U& item)
 	{
-		// The idea is roughly as follows:
-		// Every 256 items from one producer, make everyone rotate (increase the global offset) -> this means the highest efficiency consumer dictates the rotation speed of everyone else, more or less
-		// If you see that the global offset has changed, you must reset your consumption counter and move to your designated place
-		// If there's no items where you're supposed to be, keep moving until you find a producer with some items
-		// If the global offset has not changed but you've run out of items to consume, move over from your current position until you find an producer with something in it
 		
 		if (token.desiredProducer == nullptr || token.lastKnownGlobalOffset != globalExplicitConsumerOffset.load()) {
 			if (!update_current_producer_after_rotation(token)) {
@@ -1210,8 +910,6 @@ public:
 			}
 		}
 		
-		// If there was at least one non-empty queue but it appears empty at the time
-		// we try to dequeue from it, we need to make sure every queue's been tried
 		if (static_cast<ProducerBase*>(token.currentProducer)->dequeue(item)) {
 			if (++token.itemsConsumedFromCurrent == EXPLICIT_CONSUMER_CONSUMPTION_QUOTA_BEFORE_ROTATE) {
 				globalExplicitConsumerOffset.fetch_add(1);
@@ -1238,11 +936,6 @@ public:
 		return false;
 	}
 	
-	// Attempts to dequeue several elements from the queue.
-	// Returns the number of items actually dequeued.
-	// Returns 0 if all producer streams appeared empty at the time they
-	// were checked (so, the queue is likely but not guaranteed to be empty).
-	// Never allocates. Thread-safe.
 	template<typename It>
 	size_t try_dequeue_bulk(It itemFirst, size_t max)
 	{
@@ -1256,11 +949,6 @@ public:
 		return count;
 	}
 	
-	// Attempts to dequeue several elements from the queue using an explicit consumer token.
-	// Returns the number of items actually dequeued.
-	// Returns 0 if all producer streams appeared empty at the time they
-	// were checked (so, the queue is likely but not guaranteed to be empty).
-	// Never allocates. Thread-safe.
 	template<typename It>
 	size_t try_dequeue_bulk(consumer_token_t& token, It itemFirst, size_t max)
 	{
@@ -1306,25 +994,12 @@ public:
 	
 	
 	
-	// Attempts to dequeue from a specific producer's inner queue.
-	// If you happen to know which producer you want to dequeue from, this
-	// is significantly faster than using the general-case try_dequeue methods.
-	// Returns false if the producer's queue appeared empty at the time it
-	// was checked (so, the queue is likely but not guaranteed to be empty).
-	// Never allocates. Thread-safe.
 	template<typename U>
 	inline bool try_dequeue_from_producer(producer_token_t const& producer, U& item)
 	{
 		return static_cast<ExplicitProducer*>(producer.producer)->dequeue(item);
 	}
 	
-	// Attempts to dequeue several elements from a specific producer's inner queue.
-	// Returns the number of items actually dequeued.
-	// If you happen to know which producer you want to dequeue from, this
-	// is significantly faster than using the general-case try_dequeue methods.
-	// Returns 0 if the producer's queue appeared empty at the time it
-	// was checked (so, the queue is likely but not guaranteed to be empty).
-	// Never allocates. Thread-safe.
 	template<typename It>
 	inline size_t try_dequeue_bulk_from_producer(producer_token_t const& producer, It itemFirst, size_t max)
 	{
@@ -1332,12 +1007,6 @@ public:
 	}
 	
 	
-	// Returns an estimate of the total number of elements currently in the queue. This
-	// estimate is only accurate if the queue has completely stabilized before it is called
-	// (i.e. all enqueue and dequeue operations have completed and their memory effects are
-	// visible on the calling thread, and no further operations start while this method is
-	// being called).
-	// Thread-safe.
 	size_t size_approx() const
 	{
 		size_t size = 0;
@@ -1348,9 +1017,6 @@ public:
 	}
 	
 	
-	// Returns true if the underlying atomic variables used by
-	// the queue are lock-free (they should be on most platforms).
-	// Thread-safe.
 	static constexpr bool is_lock_free()
 	{
 		return
@@ -1374,10 +1040,6 @@ private:
 		
 	enum AllocationMode { CanAlloc, CannotAlloc };
 	
-	
-	///////////////////////////////
-	// Queue methods
-	///////////////////////////////
 	
 	template<AllocationMode canAlloc, typename U>
 	inline bool inner_enqueue(producer_token_t const& token, U&& element)
@@ -1407,7 +1069,6 @@ private:
 	
 	inline bool update_current_producer_after_rotation(consumer_token_t& token)
 	{
-		// Ah, there's been a rotation, figure out where we should be!
 		auto tail = producerListTail.load();
 		if (token.desiredProducer == nullptr && tail == nullptr) {
 			return false;
@@ -1415,9 +1076,6 @@ private:
 		auto prodCount = producerCount.load();
 		auto globalOffset = globalExplicitConsumerOffset.load();
 		if ((details::unlikely)(token.desiredProducer == nullptr)) {
-			// Aha, first time we're dequeueing anything.
-			// Figure out our local position
-			// Note: offset is from start, not end, but we're traversing from end -- subtract from count first
 			cxx14::uint32_t offset = prodCount - 1 - (token.initialOffset % prodCount);
 			token.desiredProducer = tail;
 			for (cxx14::uint32_t i = 0; i != offset; ++i) {
@@ -1446,10 +1104,6 @@ private:
 	}
 	
 	
-	///////////////////////////
-	// Free list
-	///////////////////////////
-	
 	template <typename N>
 	struct FreeListNode
 	{
@@ -1459,10 +1113,7 @@ private:
 		::cxx14::atomic<N*> freeListNext;
 	};
 	
-	// A simple CAS-based lock-free free list. Not the fastest thing in the world under heavy contention, but
-	// simple and correct (assuming nodes are never freed until after the free list is destroyed), and fairly
-	// speedy under low contention.
-	template<typename N>		// N must inherit FreeListNode or have the same fields (and initialization of them)
+	template<typename N>
 	struct FreeList
 	{
 		FreeList() : freeListHead(nullptr) { }
@@ -1477,11 +1128,7 @@ private:
 #ifdef MCDBGQ_NOLOCKFREE_FREELIST
 			debug::DebugLock lock(mutex);
 #endif		
-			// We know that the should-be-on-freelist bit is 0 at this point, so it's safe to
-			// set it using a fetch_add
 			if (node->freeListRefs.fetch_add(SHOULD_BE_ON_FREELIST) == 0) {
-				// Oh look! We were the last ones referencing this node, and we know
-				// we want to add it to the free list, so let's do it!
 		 		add_knowing_refcount_is_zero(node);
 			}
 		}
@@ -1500,22 +1147,14 @@ private:
 					continue;
 				}
 				
-				// Good, reference count has been incremented (it wasn't at zero), which means we can read the
-				// next and not worry about it changing between now and the time we do the CAS
 				auto next = head->freeListNext.load();
 				if (freeListHead.compare_exchange_strong(head, next)) {
-					// Yay, got the node. This means it was on the list, which means shouldBeOnFreeList must be false no
-					// matter the refcount (because nobody else knows it's been taken off yet, it can't have been put back on).
 					assert((head->freeListRefs.load() & SHOULD_BE_ON_FREELIST) == 0);
 					
-					// Decrease refcount twice, once for our ref, and once for the list's ref
 					head->freeListRefs.fetch_sub(2);
 					return head;
 				}
 				
-				// OK, the head must have changed on us, but we still need to decrease the refcount we increased.
-				// Note that we don't need to release any memory effects, but we do need to ensure that the reference
-				// count decrement happens-after the CAS on the head.
 				refs = prevHead->freeListRefs.fetch_sub(1);
 				if (refs == SHOULD_BE_ON_FREELIST + 1) {
 					add_knowing_refcount_is_zero(prevHead);
@@ -1525,26 +1164,16 @@ private:
 			return nullptr;
 		}
 		
-		// Useful for traversing the list when there's no contention (e.g. to destroy remaining nodes)
 		N* head_unsafe() const { return freeListHead.load(); }
 		
 	private:
 		inline void add_knowing_refcount_is_zero(N* node)
 		{
-			// Since the refcount is zero, and nobody can increase it once it's zero (except us, and we run
-			// only one copy of this method per node at a time, i.e. the single thread case), then we know
-			// we can safely change the next pointer of the node; however, once the refcount is back above
-			// zero, then other threads could increase it (happens under heavy contention, when the refcount
-			// goes to zero in between a load and a refcount increment of a node in try_get, then back up to
-			// something non-zero, then the refcount increment is done by the other thread) -- so, if the CAS
-			// to add the node to the actual list fails, decrease the refcount and leave the add operation to
-			// the next thread who puts the refcount back at zero (which could be us, hence the loop).
 			auto head = freeListHead.load();
 			while (true) {
 				node->freeListNext.store(head);
 				node->freeListRefs.store(1);
 				if (!freeListHead.compare_exchange_strong(head, node)) {
-					// Hmm, the add failed, but we can only try again when the refcount goes back to zero
 					if (node->freeListRefs.fetch_add(SHOULD_BE_ON_FREELIST - 1) == 1) {
 						continue;
 					}
@@ -1554,7 +1183,6 @@ private:
 		}
 		
 	private:
-		// Implemented like a stack, but where node order doesn't matter (nodes are inserted out of order under contention)
 		::cxx14::atomic<N*> freeListHead;
 	
 	static const cxx14::uint32_t REFS_MASK = 0x7FFFFFFF;
@@ -1565,10 +1193,6 @@ private:
 #endif
 	};
 	
-	
-	///////////////////////////
-	// Block
-	///////////////////////////
 	
 	enum InnerQueueContext { implicit_context = 0, explicit_context = 1 };
 	
@@ -1586,19 +1210,16 @@ private:
 		inline bool is_empty() const
 		{
 			MOODYCAMEL_CONSTEXPR_IF (context == explicit_context && BLOCK_SIZE <= EXPLICIT_BLOCK_EMPTY_COUNTER_THRESHOLD) {
-				// Check flags
 				for (size_t i = 0; i < BLOCK_SIZE; ++i) {
 					if (!emptyFlags[i].load()) {
 						return false;
 					}
 				}
 				
-				// Aha, empty; make sure we have all other memory effects that happened before the empty flags were set
 				::moodycamel::details::portstd::fence();
 				return true;
 			}
 			else {
-				// Check counter
 				if (elementsCompletelyDequeued.load() == BLOCK_SIZE) {
 					::moodycamel::details::portstd::fence();
 					return true;
@@ -1608,31 +1229,25 @@ private:
 			}
 		}
 		
-		// Returns true if the block is now empty (does not apply in explicit context)
 		template<InnerQueueContext context>
 		inline bool set_empty(MOODYCAMEL_MAYBE_UNUSED index_t i)
 		{
 			MOODYCAMEL_CONSTEXPR_IF (context == explicit_context && BLOCK_SIZE <= EXPLICIT_BLOCK_EMPTY_COUNTER_THRESHOLD) {
-				// Set flag
 				assert(!emptyFlags[BLOCK_SIZE - 1 - static_cast<size_t>(i & static_cast<index_t>(BLOCK_SIZE - 1))].load());
 				emptyFlags[BLOCK_SIZE - 1 - static_cast<size_t>(i & static_cast<index_t>(BLOCK_SIZE - 1))].store(true);
 				return false;
 			}
 			else {
-				// Increment counter
 				auto prevVal = elementsCompletelyDequeued.fetch_add(1);
 				assert(prevVal < BLOCK_SIZE);
 				return prevVal == BLOCK_SIZE - 1;
 			}
 		}
 		
-		// Sets multiple contiguous item statuses to 'empty' (assumes no wrapping and count > 0).
-		// Returns true if the block is now empty (does not apply in explicit context).
 		template<InnerQueueContext context>
 		inline bool set_many_empty(MOODYCAMEL_MAYBE_UNUSED index_t i, size_t count)
 		{
 			MOODYCAMEL_CONSTEXPR_IF (context == explicit_context && BLOCK_SIZE <= EXPLICIT_BLOCK_EMPTY_COUNTER_THRESHOLD) {
-				// Set flags
 				::moodycamel::details::portstd::fence();
 				i = BLOCK_SIZE - 1 - static_cast<size_t>(i & static_cast<index_t>(BLOCK_SIZE - 1)) - count + 1;
 				for (size_t j = 0; j != count; ++j) {
@@ -1642,7 +1257,6 @@ private:
 				return false;
 			}
 			else {
-				// Increment counter
 				auto prevVal = elementsCompletelyDequeued.fetch_add(count);
 				assert(prevVal + count <= BLOCK_SIZE);
 				return prevVal + count == BLOCK_SIZE;
@@ -1653,13 +1267,11 @@ private:
 		inline void set_all_empty()
 		{
 			MOODYCAMEL_CONSTEXPR_IF (context == explicit_context && BLOCK_SIZE <= EXPLICIT_BLOCK_EMPTY_COUNTER_THRESHOLD) {
-				// Set all flags
 				for (size_t i = 0; i != BLOCK_SIZE; ++i) {
 					emptyFlags[i].store(true);
 				}
 			}
 			else {
-				// Reset counter
 				elementsCompletelyDequeued.store(BLOCK_SIZE);
 			}
 		}
@@ -1668,13 +1280,11 @@ private:
 		inline void reset_empty()
 		{
 			MOODYCAMEL_CONSTEXPR_IF (context == explicit_context && BLOCK_SIZE <= EXPLICIT_BLOCK_EMPTY_COUNTER_THRESHOLD) {
-				// Reset flags
 				for (size_t i = 0; i != BLOCK_SIZE; ++i) {
 					emptyFlags[i].store(false);
 				}
 			}
 			else {
-				// Reset counter
 				elementsCompletelyDequeued.store(0);
 			}
 		}
@@ -1692,7 +1302,7 @@ private:
 	public:
 		::cxx14::atomic<cxx14::uint32_t> freeListRefs;
 		::cxx14::atomic<Block*> freeListNext;
-		bool dynamicallyAllocated;		// Perhaps a better name for this would be 'isNotPartOfInitialBlockPool'
+		bool dynamicallyAllocated;
 		
 #ifdef MCDBGQ_TRACKMEM
 		void* owner;
@@ -1706,10 +1316,6 @@ public:
 	struct MemStats;
 private:
 #endif
-	
-	///////////////////////////
-	// Producer base
-	///////////////////////////
 	
 	struct ProducerBase : public details::ConcurrentQueueProducerTypelessBase
 	{
@@ -1759,8 +1365,8 @@ private:
 		
 		inline index_t getTail() const { return tailIndex.load(); }
 	protected:
-		::cxx14::atomic<index_t> tailIndex;		// Where to enqueue to next
-		::cxx14::atomic<index_t> headIndex;		// Where to dequeue from next
+		::cxx14::atomic<index_t> tailIndex;
+		::cxx14::atomic<index_t> headIndex;
 		
 		::cxx14::atomic<index_t> dequeueOptimisticCount;
 		::cxx14::atomic<index_t> dequeueOvercommit;
@@ -1778,10 +1384,6 @@ private:
 	};
 	
 	
-	///////////////////////////
-	// Explicit queue
-	///////////////////////////
-		
 	struct ExplicitProducer : public ProducerBase
 	{
 		explicit ExplicitProducer(ConcurrentQueue* parent_) :
@@ -1798,20 +1400,14 @@ private:
 				pr_blockIndexSize = poolBasedIndexSize;
 			}
 			
-			new_block_index(0);		// This creates an index with double the number of current entries, i.e. EXPLICIT_INITIAL_INDEX_SIZE
+			new_block_index(0);
 		}
 		
 		~ExplicitProducer()
 		{
-			// Destruct any elements not yet dequeued.
-			// Since we're in the destructor, we can assume all elements
-			// are either completely dequeued or completely not (no halfways).
-			if (this->tailBlock != nullptr) {		// Note this means there must be a block index too
-				// First find the block that's partially dequeued, if any
+			if (this->tailBlock != nullptr) {
 				Block* halfDequeuedBlock = nullptr;
 				if ((this->headIndex.load() & static_cast<index_t>(BLOCK_SIZE - 1)) != 0) {
-					// The head's not on a block boundary, meaning a block somewhere is partially dequeued
-					// (or the head block is the tail block and was fully dequeued, but the head/tail are still not on a boundary)
 					size_t i = (pr_blockIndexFront - pr_blockIndexSlotsUsed) & (pr_blockIndexSize - 1);
 					while (details::circular_less_than<index_t>(pr_blockIndexEntries[i].base + BLOCK_SIZE, this->headIndex.load())) {
 						i = (i + 1) & (pr_blockIndexSize - 1);
@@ -1820,7 +1416,6 @@ private:
 					halfDequeuedBlock = pr_blockIndexEntries[i].block;
 				}
 				
-				// Start at the head block (note the first line in the loop gives us the head from the tail on the first iteration)
 				auto block = this->tailBlock;
 				do {
 					block = block->next;
@@ -1828,12 +1423,11 @@ private:
 						continue;
 					}
 					
-					size_t i = 0;	// Offset into block
+					size_t i = 0;
 					if (block == halfDequeuedBlock) {
 						i = static_cast<size_t>(this->headIndex.load() & static_cast<index_t>(BLOCK_SIZE - 1));
 					}
 					
-					// Walk through all the items in the block; if this is the tail block, we need to stop when we reach the tail index
 					auto lastValidIndex = (this->tailIndex.load() & static_cast<index_t>(BLOCK_SIZE - 1)) == 0 ? BLOCK_SIZE : static_cast<size_t>(this->tailIndex.load() & static_cast<index_t>(BLOCK_SIZE - 1));
 					while (i != BLOCK_SIZE && (block != this->tailBlock || i != lastValidIndex)) {
 						(*block)[i++]->~T();
@@ -1841,7 +1435,6 @@ private:
 				} while (block != this->tailBlock);
 			}
 			
-			// Destroy all blocks that we own
 			if (this->tailBlock != nullptr) {
 				auto block = this->tailBlock;
 				do {
@@ -1851,7 +1444,6 @@ private:
 				} while (block != this->tailBlock);
 			}
 			
-			// Destroy the block indices
 			auto header = static_cast<BlockIndexHeader*>(pr_blockIndexRaw);
 			while (header != nullptr) {
 				auto prev = static_cast<BlockIndexHeader*>(header->prev);
@@ -1867,38 +1459,21 @@ private:
 			index_t currentTailIndex = this->tailIndex.load();
 			index_t newTailIndex = 1 + currentTailIndex;
 			if ((currentTailIndex & static_cast<index_t>(BLOCK_SIZE - 1)) == 0) {
-				// We reached the end of a block, start a new one
 				auto startBlock = this->tailBlock;
 				auto originalBlockIndexSlotsUsed = pr_blockIndexSlotsUsed;
 				if (this->tailBlock != nullptr && this->tailBlock->next->ConcurrentQueue::Block::template is_empty<explicit_context>()) {
-					// We can re-use the block ahead of us, it's empty!					
 					this->tailBlock = this->tailBlock->next;
 					this->tailBlock->ConcurrentQueue::Block::template reset_empty<explicit_context>();
 					
-					// We'll put the block on the block index (guaranteed to be room since we're conceptually removing the
-					// last block from it first -- except instead of removing then adding, we can just overwrite).
-					// Note that there must be a valid block index here, since even if allocation failed in the ctor,
-					// it would have been re-attempted when adding the first block to the queue; since there is such
-					// a block, a block index must have been successfully allocated.
 				}
 				else {
-					// Whatever head value we see here is >= the last value we saw here (relatively),
-					// and <= its current value. Since we have the most recent tail, the head must be
-					// <= to it.
 					auto head = this->headIndex.load();
 					assert(!details::circular_less_than<index_t>(currentTailIndex, head));
 					if (!details::circular_less_than<index_t>(head, currentTailIndex + BLOCK_SIZE)
 						|| (MAX_SUBQUEUE_SIZE != details::const_numeric_max<size_t>::value && (MAX_SUBQUEUE_SIZE == 0 || MAX_SUBQUEUE_SIZE - BLOCK_SIZE < currentTailIndex - head))) {
-						// We can't enqueue in another block because there's not enough leeway -- the
-						// tail could surpass the head by the time the block fills up! (Or we'll exceed
-						// the size limit, if the second part of the condition was true.)
 						return false;
 					}
-					// We're going to need a new block; check that the block index has room
 					if (pr_blockIndexRaw == nullptr || pr_blockIndexSlotsUsed == pr_blockIndexSize) {
-						// Hmm, the circular block index is already full -- we'll need
-						// to allocate a new index. Note pr_blockIndexRaw can only be nullptr if
-						// the initial allocation failed in the constructor.
 						
 						MOODYCAMEL_CONSTEXPR_IF (allocMode == CannotAlloc) {
 							return false;
@@ -1908,7 +1483,6 @@ private:
 						}
 					}
 					
-					// Insert a new block in the circular linked list
 					auto newBlock = this->parent->ConcurrentQueue::template requisition_block<allocMode>();
 					if (newBlock == nullptr) {
 						return false;
@@ -1929,14 +1503,10 @@ private:
 				}
 
 				MOODYCAMEL_CONSTEXPR_IF (!(::moodycamel::details::portstd::ctor_nothrow<T, U>::value)) {
-					// The constructor may throw. We want the element not to appear in the queue in
-					// that case (without corrupting the queue):
 					MOODYCAMEL_TRY {
 						::moodycamel::details::portstd::construct<T>((*this->tailBlock)[currentTailIndex], element);
 					}
 					MOODYCAMEL_CATCH (...) {
-						// Revert change to the current block, but leave the new block available
-						// for next time
 						pr_blockIndexSlotsUsed = originalBlockIndexSlotsUsed;
 						this->tailBlock = startBlock == nullptr ? this->tailBlock : startBlock;
 						MOODYCAMEL_RETHROW;
@@ -1947,7 +1517,6 @@ private:
 					(void)originalBlockIndexSlotsUsed;
 				}
 				
-				// Add block to block index
 				auto& entry = blockIndex.load()->entries[pr_blockIndexFront];
 				entry.base = currentTailIndex;
 				entry.block = this->tailBlock;
@@ -1960,7 +1529,6 @@ private:
 				}
 			}
 			
-			// Enqueue
 			::moodycamel::details::portstd::construct<T>((*this->tailBlock)[currentTailIndex], element);
 			
 			this->tailIndex.store(newTailIndex);
@@ -1973,70 +1541,27 @@ private:
 			auto tail = this->tailIndex.load();
 			auto overcommit = this->dequeueOvercommit.load();
 			if (details::circular_less_than<index_t>(this->dequeueOptimisticCount.load() - overcommit, tail)) {
-				// Might be something to dequeue, let's give it a try
 				
-				// Note that this if is purely for performance purposes in the common case when the queue is
-				// empty and the values are eventually consistent -- we may enter here spuriously.
-				
-				// Note that whatever the values of overcommit and tail are, they are not going to change (unless we
-				// change them) and must be the same value at this point (inside the if) as when the if condition was
-				// evaluated.
-
-				// We insert an acquire fence here to synchronize-with the release upon incrementing dequeueOvercommit below.
-				// This ensures that whatever the value we got loaded into overcommit, the load of dequeueOptisticCount in
-				// the fetch_add below will result in a value at least as recent as that (and therefore at least as large).
-				// Note that I believe a compiler (signal) fence here would be sufficient due to the nature of fetch_add (all
-				// read-modify-write operations are guaranteed to work on the latest value in the modification order), but
-				// unfortunately that can't be shown to be correct using only the C++11 standard.
-				// See http://stackoverflow.com/questions/18223161/what-are-the-c11-memory-ordering-guarantees-in-this-corner-case
 				::moodycamel::details::portstd::fence();
 				
-				// Increment optimistic counter, then check if it went over the boundary
 				auto myDequeueCount = this->dequeueOptimisticCount.fetch_add(1);
 				
-				// Note that since dequeueOvercommit must be <= dequeueOptimisticCount (because dequeueOvercommit is only ever
-				// incremented after dequeueOptimisticCount -- this is enforced in the `else` block below), and since we now
-				// have a version of dequeueOptimisticCount that is at least as recent as overcommit (due to the release upon
-				// incrementing dequeueOvercommit and the acquire above that synchronizes with it), overcommit <= myDequeueCount.
-				// However, we can't assert this since both dequeueOptimisticCount and dequeueOvercommit may (independently)
-				// overflow; in such a case, though, the logic still holds since the difference between the two is maintained.
-				
-				// Note that we reload tail here in case it changed; it will be the same value as before or greater, since
-				// this load is sequenced after (happens after) the earlier load above. This is supported by read-read
-				// coherency (as defined in the standard), explained here: http://en.cppreference.com/w/cpp/atomic/memory_order
 				tail = this->tailIndex.load();
 				if ((details::likely)(details::circular_less_than<index_t>(myDequeueCount - overcommit, tail))) {
-					// Guaranteed to be at least one element to dequeue!
 					
-					// Get the index. Note that since there's guaranteed to be at least one element, this
-					// will never exceed tail. We need to do an acquire-release fence here since it's possible
-					// that whatever condition got us to this point was for an earlier enqueued element (that
-					// we already see the memory effects for), but that by the time we increment somebody else
-					// has incremented it, and we need to see the memory effects for *that* element, which is
-					// in such a case is necessarily visible on the thread that incremented it in the first
-					// place with the more current condition (they must have acquired a tail that is at least
-					// as recent).
 					auto index = this->headIndex.fetch_add(1);
 					
-					
-					// Determine which block the element is in
 					
 					auto localBlockIndex = blockIndex.load();
 					auto localBlockIndexHead = localBlockIndex->front.load();
 					
-					// We need to be careful here about subtracting and dividing because of index wrap-around.
-					// When an index wraps, we need to preserve the sign of the offset when dividing it by the
-					// block size (in order to get a correct signed block count offset in all cases):
 					auto headBase = localBlockIndex->entries[localBlockIndexHead].base;
 					auto blockBaseIndex = index & ~static_cast<index_t>(BLOCK_SIZE - 1);
 					auto offset = static_cast<size_t>(static_cast<typename ::cxx14::make_signed<index_t>::type>(blockBaseIndex - headBase) / static_cast<typename ::cxx14::make_signed<index_t>::type>(BLOCK_SIZE));
 					auto block = localBlockIndex->entries[(localBlockIndexHead + offset) & (localBlockIndex->size - 1)].block;
 					
-					// Dequeue
 					auto& el = *((*block)[index]);
 					if (!(::moodycamel::details::portstd::move_assign_nothrow<T>::value)) {
-						// Make sure the element is still fully dequeued and destroyed even if the assignment
-						// throws
 						struct Guard {
 							Block* block;
 							index_t index;
@@ -2048,19 +1573,18 @@ private:
 							}
 						} guard = { block, index };
 
-						::moodycamel::details::portstd::move_assign(element, el); // NOLINT
+						::moodycamel::details::portstd::move_assign(element, el);
 					}
 					else {
-						::moodycamel::details::portstd::move_assign(element, el); // NOLINT
-						el.~T(); // NOLINT
+						::moodycamel::details::portstd::move_assign(element, el);
+						el.~T();
 						block->ConcurrentQueue::Block::template set_empty<explicit_context>(index);
 					}
 					
 					return true;
 				}
 				else {
-					// Wasn't anything to dequeue after all; make the effective dequeue count eventually consistent
-					this->dequeueOvercommit.fetch_add(1);		// Release so that the fetch_add on dequeueOptimisticCount is guaranteed to happen before this write
+					this->dequeueOvercommit.fetch_add(1);
 				}
 			}
 		
@@ -2070,9 +1594,6 @@ private:
 		template<AllocationMode allocMode, typename It>
 		bool MOODYCAMEL_NO_TSAN enqueue_bulk(It itemFirst, size_t count)
 		{
-			// First, we need to make sure we have enough room to enqueue all of the elements;
-			// this means pre-allocating blocks and putting them in the block index (but only if
-			// all the allocations succeeded).
 			index_t startTailIndex = this->tailIndex.load();
 			auto startBlock = this->tailBlock;
 			auto originalBlockIndexFront = pr_blockIndexFront;
@@ -2080,11 +1601,9 @@ private:
 			
 			Block* firstAllocatedBlock = nullptr;
 			
-			// Figure out how many blocks we'll need to allocate, and do so
 			size_t blockBaseDiff = ((startTailIndex + count - 1) & ~static_cast<index_t>(BLOCK_SIZE - 1)) - ((startTailIndex - 1) & ~static_cast<index_t>(BLOCK_SIZE - 1));
 			index_t currentTailIndex = (startTailIndex - 1) & ~static_cast<index_t>(BLOCK_SIZE - 1);
 			if (blockBaseDiff > 0) {
-				// Allocate as many blocks as possible from ahead
 				while (blockBaseDiff > 0 && this->tailBlock != nullptr && this->tailBlock->next != firstAllocatedBlock && this->tailBlock->next->ConcurrentQueue::Block::template is_empty<explicit_context>()) {
 					blockBaseDiff -= static_cast<index_t>(BLOCK_SIZE);
 					currentTailIndex += static_cast<index_t>(BLOCK_SIZE);
@@ -2098,7 +1617,6 @@ private:
 					pr_blockIndexFront = (pr_blockIndexFront + 1) & (pr_blockIndexSize - 1);
 				}
 				
-				// Now allocate as many blocks as necessary from the block pool
 				while (blockBaseDiff > 0) {
 					blockBaseDiff -= static_cast<index_t>(BLOCK_SIZE);
 					currentTailIndex += static_cast<index_t>(BLOCK_SIZE);
@@ -2108,27 +1626,21 @@ private:
 					bool full = !details::circular_less_than<index_t>(head, currentTailIndex + BLOCK_SIZE) || (MAX_SUBQUEUE_SIZE != details::const_numeric_max<size_t>::value && (MAX_SUBQUEUE_SIZE == 0 || MAX_SUBQUEUE_SIZE - BLOCK_SIZE < currentTailIndex - head));
 					if (pr_blockIndexRaw == nullptr || pr_blockIndexSlotsUsed == pr_blockIndexSize || full) {
 						MOODYCAMEL_CONSTEXPR_IF (allocMode == CannotAlloc) {
-							// Failed to allocate, undo changes (but keep injected blocks)
 							pr_blockIndexFront = originalBlockIndexFront;
 							pr_blockIndexSlotsUsed = originalBlockIndexSlotsUsed;
 							this->tailBlock = startBlock == nullptr ? firstAllocatedBlock : startBlock;
 							return false;
 						}
 						else if (full || !new_block_index(originalBlockIndexSlotsUsed)) {
-							// Failed to allocate, undo changes (but keep injected blocks)
 							pr_blockIndexFront = originalBlockIndexFront;
 							pr_blockIndexSlotsUsed = originalBlockIndexSlotsUsed;
 							this->tailBlock = startBlock == nullptr ? firstAllocatedBlock : startBlock;
 							return false;
 						}
 						
-						// pr_blockIndexFront is updated inside new_block_index, so we need to
-						// update our fallback value too (since we keep the new index even if we
-						// later fail)
 						originalBlockIndexFront = originalBlockIndexSlotsUsed;
 					}
 					
-					// Insert a new block in the circular linked list
 					auto newBlock = this->parent->ConcurrentQueue::template requisition_block<allocMode>();
 					if (newBlock == nullptr) {
 						pr_blockIndexFront = originalBlockIndexFront;
@@ -2159,8 +1671,6 @@ private:
 					pr_blockIndexFront = (pr_blockIndexFront + 1) & (pr_blockIndexSize - 1);
 				}
 				
-				// Excellent, all allocations succeeded. Reset each block's emptiness before we fill them up, and
-				// publish the new block index front
 				auto block = firstAllocatedBlock;
 				while (true) {
 					block->ConcurrentQueue::Block::template reset_empty<explicit_context>();
@@ -2175,7 +1685,6 @@ private:
 				}
 			}
 			
-			// Enqueue, one block at a time
 			index_t newTailIndex = startTailIndex + static_cast<index_t>(count);
 			currentTailIndex = startTailIndex;
 			auto endBlock = this->tailBlock;
@@ -2197,22 +1706,12 @@ private:
 				else {
 					MOODYCAMEL_TRY {
 						while (currentTailIndex != stopIndex) {
-							// Must use copy constructor even if move constructor is available
-							// because we may have to revert if there's an exception.
-							// Sorry about the horrible templated next line, but it was the only way
-							// to disable moving *at compile time*, which is important because a type
-							// may only define a (noexcept) move constructor, and so calls to the
-							// cctor will not compile, even if they are in an if branch that will never
-							// be executed
 							::moodycamel::details::portstd::construct<T>((*this->tailBlock)[currentTailIndex], *itemFirst);
 							++currentTailIndex;
 							++itemFirst;
 						}
 					}
 					MOODYCAMEL_CATCH (...) {
-						// Oh dear, an exception's been thrown -- destroy the elements that
-						// were enqueued so far and revert the entire bulk operation (we'll keep
-						// any allocated blocks in our linked list for later, though).
 						auto constructedStopIndex = currentTailIndex;
 						auto lastBlockEnqueued = this->tailBlock;
 						
@@ -2280,11 +1779,8 @@ private:
 						this->dequeueOvercommit.fetch_add(desiredCount - actualCount);
 					}
 					
-					// Get the first index. Note that since there's guaranteed to be at least actualCount elements, this
-					// will never exceed tail.
 					auto firstIndex = this->headIndex.fetch_add(actualCount);
 					
-					// Determine which block the first element is in
 					auto localBlockIndex = blockIndex.load();
 					auto localBlockIndexHead = localBlockIndex->front.load();
 					
@@ -2293,7 +1789,6 @@ private:
 					auto offset = static_cast<size_t>(static_cast<typename ::cxx14::make_signed<index_t>::type>(firstBlockBaseIndex - headBase) / static_cast<typename ::cxx14::make_signed<index_t>::type>(BLOCK_SIZE));
 					auto indexIndex = (localBlockIndexHead + offset) & (localBlockIndex->size - 1);
 					
-					// Iterate the blocks and dequeue
 					auto index = firstIndex;
 					do {
 						auto firstIndexInBlock = index;
@@ -2319,9 +1814,6 @@ private:
 								}
 							}
 							MOODYCAMEL_CATCH (...) {
-								// It's too late to revert the dequeue, but we can make sure that all
-								// the dequeued objects are properly destroyed and the block index
-								// (and empty count) are properly updated before we propagate the exception
 								do {
 									block = localBlockIndex->entries[indexIndex].block;
 									while (index != endIndex) {
@@ -2345,7 +1837,6 @@ private:
 					return actualCount;
 				}
 				else {
-					// Wasn't anything to dequeue after all; make the effective dequeue count eventually consistent
 					this->dequeueOvercommit.fetch_add(desiredCount);
 				}
 			}
@@ -2363,7 +1854,7 @@ private:
 		struct BlockIndexHeader
 		{
 			size_t size;
-			::cxx14::atomic<size_t> front;		// Current slot (not next, like pr_blockIndexFront)
+			::cxx14::atomic<size_t> front;
 			BlockIndexEntry* entries;
 			void* prev;
 		};
@@ -2373,17 +1864,15 @@ private:
 		{
 			auto prevBlockSizeMask = pr_blockIndexSize - 1;
 			
-			// Create the new block
 			pr_blockIndexSize <<= 1;
 			auto newRawPtr = static_cast<char*>((Traits::malloc)(sizeof(BlockIndexHeader) + ::cxx14::alignment_of<BlockIndexEntry>::value - 1 + sizeof(BlockIndexEntry) * pr_blockIndexSize));
 			if (newRawPtr == nullptr) {
-				pr_blockIndexSize >>= 1;		// Reset to allow graceful retry
+				pr_blockIndexSize >>= 1;
 				return false;
 			}
 			
 			auto newBlockIndexEntries = reinterpret_cast<BlockIndexEntry*>(details::align_for<BlockIndexEntry>(newRawPtr + sizeof(BlockIndexHeader)));
 			
-			// Copy in all the old indices, if any
 			size_t j = 0;
 			if (pr_blockIndexSlotsUsed != 0) {
 				auto i = (pr_blockIndexFront - pr_blockIndexSlotsUsed) & prevBlockSizeMask;
@@ -2393,12 +1882,11 @@ private:
 				} while (i != pr_blockIndexFront);
 			}
 			
-			// Update everything
 			auto header = new (newRawPtr) BlockIndexHeader;
 			header->size = pr_blockIndexSize;
 			header->front.store(numberOfFilledSlotsToExpose - 1);
 			header->entries = newBlockIndexEntries;
-			header->prev = pr_blockIndexRaw;		// we link the new block to the old one so we can free it later
+			header->prev = pr_blockIndexRaw;
 			
 			pr_blockIndexFront = j;
 			pr_blockIndexEntries = newBlockIndexEntries;
@@ -2411,10 +1899,9 @@ private:
 	private:
 		::cxx14::atomic<BlockIndexHeader*> blockIndex;
 		
-		// To be used by producer only -- consumer must use the ones in referenced by blockIndex
 		size_t pr_blockIndexSlotsUsed;
 		size_t pr_blockIndexSize;
-		size_t pr_blockIndexFront;		// Next slot (not current)
+		size_t pr_blockIndexFront;
 		BlockIndexEntry* pr_blockIndexEntries;
 		void* pr_blockIndexRaw;
 		
@@ -2430,10 +1917,6 @@ private:
 	};
 	
 	
-	//////////////////////////////////
-	// Implicit queue
-	//////////////////////////////////
-	
 	struct ImplicitProducer : public ProducerBase
 	{			
 		ImplicitProducer(ConcurrentQueue* parent_) :
@@ -2446,28 +1929,21 @@ private:
 		
 		~ImplicitProducer()
 		{
-			// Note that since we're in the destructor we can assume that all enqueue/dequeue operations
-			// completed already; this means that all undequeued elements are placed contiguously across
-			// contiguous blocks, and that only the first and last remaining blocks can be only partially
-			// empty (all other remaining blocks must be completely full).
 			
 #ifdef MOODYCAMEL_CPP11_THREAD_LOCAL_SUPPORTED
-			// Unregister ourselves for thread termination notification
 			if (!this->inactive.load()) {
 				details::ThreadExitNotifier::unsubscribe(&threadExitListener);
 			}
 #endif
 			
-			// Destroy all remaining elements!
 			auto tail = this->tailIndex.load();
 			auto index = this->headIndex.load();
 			Block* block = nullptr;
 			assert(index == tail || details::circular_less_than(index, tail));
-			bool forceFreeLastBlock = index != tail;		// If we enter the loop, then the last (tail) block will not be freed
+			bool forceFreeLastBlock = index != tail;
 			while (index != tail) {
 				if ((index & static_cast<index_t>(BLOCK_SIZE - 1)) == 0 || block == nullptr) {
 					if (block != nullptr) {
-						// Free the old block
 						this->parent->add_block_to_free_list(block);
 					}
 					
@@ -2477,14 +1953,10 @@ private:
 				((*block)[index])->~T();
 				++index;
 			}
-			// Even if the queue is empty, there's still one block that's not on the free list
-			// (unless the head index reached the end of it, in which case the tail will be poised
-			// to create a new block).
 			if (this->tailBlock != nullptr && (forceFreeLastBlock || (tail & static_cast<index_t>(BLOCK_SIZE - 1)) != 0)) {
 				this->parent->add_block_to_free_list(this->tailBlock);
 			}
 			
-			// Destroy block index
 			auto localBlockIndex = blockIndex.load();
 			if (localBlockIndex != nullptr) {
 				for (size_t i = 0; i != localBlockIndex->capacity; ++i) {
@@ -2505,7 +1977,6 @@ private:
 			index_t currentTailIndex = this->tailIndex.load();
 			index_t newTailIndex = 1 + currentTailIndex;
 			if ((currentTailIndex & static_cast<index_t>(BLOCK_SIZE - 1)) == 0) {
-				// We reached the end of a block, start a new one
 				auto head = this->headIndex.load();
 				assert(!details::circular_less_than<index_t>(currentTailIndex, head));
 				if (!details::circular_less_than<index_t>(head, currentTailIndex + BLOCK_SIZE) || (MAX_SUBQUEUE_SIZE != details::const_numeric_max<size_t>::value && (MAX_SUBQUEUE_SIZE == 0 || MAX_SUBQUEUE_SIZE - BLOCK_SIZE < currentTailIndex - head))) {
@@ -2514,13 +1985,11 @@ private:
 #ifdef MCDBGQ_NOLOCKFREE_IMPLICITPRODBLOCKINDEX
 				debug::DebugLock lock(mutex);
 #endif
-				// Find out where we'll be inserting this block in the block index
 				BlockIndexEntry* idxEntry;
 				if (!insert_block_index_entry<allocMode>(idxEntry, currentTailIndex)) {
 					return false;
 				}
 				
-				// Get ahold of a new block
 				auto newBlock = this->parent->ConcurrentQueue::template requisition_block<allocMode>();
 				if (newBlock == nullptr) {
 					rewind_block_index_tail();
@@ -2533,7 +2002,6 @@ private:
 				newBlock->ConcurrentQueue::Block::template reset_empty<implicit_context>();
 
 				MOODYCAMEL_CONSTEXPR_IF (!(::moodycamel::details::portstd::ctor_nothrow<T, U>::value)) {
-					// May throw, try to insert now before we publish the fact that we have this new block
 					MOODYCAMEL_TRY {
 						::moodycamel::details::portstd::construct<T>((*newBlock)[currentTailIndex], element);
 					}
@@ -2545,7 +2013,6 @@ private:
 					}
 				}
 				
-				// Insert the new block into the index
 				idxEntry->value.store(newBlock);
 				
 				this->tailBlock = newBlock;
@@ -2556,7 +2023,6 @@ private:
 				}
 			}
 			
-			// Enqueue
 			::moodycamel::details::portstd::construct<T>((*this->tailBlock)[currentTailIndex], element);
 			
 			this->tailIndex.store(newTailIndex);
@@ -2566,7 +2032,6 @@ private:
 		template<typename U>
 		bool dequeue(U& element)
 		{
-			// See ExplicitProducer::dequeue for rationale and explanation
 			index_t tail = this->tailIndex.load();
 			index_t overcommit = this->dequeueOvercommit.load();
 			if (details::circular_less_than<index_t>(this->dequeueOptimisticCount.load() - overcommit, tail)) {
@@ -2577,17 +2042,13 @@ private:
 				if ((details::likely)(details::circular_less_than<index_t>(myDequeueCount - overcommit, tail))) {
 					index_t index = this->headIndex.fetch_add(1);
 					
-					// Determine which block the element is in
 					auto entry = get_block_index_entry_for_index(index);
 					
-					// Dequeue
 					auto block = entry->value.load();
 					auto& el = *((*block)[index]);
 					
 					if (!(::moodycamel::details::portstd::move_assign_nothrow<T>::value)) {
 #ifdef MCDBGQ_NOLOCKFREE_IMPLICITPRODBLOCKINDEX
-						// Note: Acquiring the mutex with every dequeue instead of only when a block
-						// is released is very sub-optimal, but it is, after all, purely debug code.
 						debug::DebugLock lock(producer->mutex);
 #endif
 						struct Guard {
@@ -2606,21 +2067,20 @@ private:
 							}
 						} guard = { block, index, entry, this->parent };
 
-						::moodycamel::details::portstd::move_assign(element, el); // NOLINT
+						::moodycamel::details::portstd::move_assign(element, el);
 					}
 					else {
-						::moodycamel::details::portstd::move_assign(element, el); // NOLINT
-						el.~T(); // NOLINT
+						::moodycamel::details::portstd::move_assign(element, el);
+						el.~T();
 
 						if (block->ConcurrentQueue::Block::template set_empty<implicit_context>(index)) {
 							{
 #ifdef MCDBGQ_NOLOCKFREE_IMPLICITPRODBLOCKINDEX
 								debug::DebugLock lock(mutex);
 #endif
-								// Add the block back into the global free pool (and remove from block index)
 								entry->value.store(nullptr);
 							}
-							this->parent->add_block_to_free_list(block);		// releases the above store
+							this->parent->add_block_to_free_list(block);
 						}
 					}
 					
@@ -2636,26 +2096,17 @@ private:
 		
 #ifdef _MSC_VER
 #pragma warning(push)
-#pragma warning(disable: 4706)  // assignment within conditional expression
+#pragma warning(disable: 4706)
 #endif
 		template<AllocationMode allocMode, typename It>
 		bool enqueue_bulk(It itemFirst, size_t count)
 		{
-			// First, we need to make sure we have enough room to enqueue all of the elements;
-			// this means pre-allocating blocks and putting them in the block index (but only if
-			// all the allocations succeeded).
-			
-			// Note that the tailBlock we start off with may not be owned by us any more;
-			// this happens if it was filled up exactly to the top (setting tailIndex to
-			// the first index of the next block which is not yet allocated), then dequeued
-			// completely (putting it on the free list) before we enqueue again.
 			
 			index_t startTailIndex = this->tailIndex.load();
 			auto startBlock = this->tailBlock;
 			Block* firstAllocatedBlock = nullptr;
 			auto endBlock = this->tailBlock;
 			
-			// Figure out how many blocks we'll need to allocate, and do so
 			size_t blockBaseDiff = ((startTailIndex + count - 1) & ~static_cast<index_t>(BLOCK_SIZE - 1)) - ((startTailIndex - 1) & ~static_cast<index_t>(BLOCK_SIZE - 1));
 			index_t currentTailIndex = (startTailIndex - 1) & ~static_cast<index_t>(BLOCK_SIZE - 1);
 			if (blockBaseDiff > 0) {
@@ -2666,8 +2117,7 @@ private:
 					blockBaseDiff -= static_cast<index_t>(BLOCK_SIZE);
 					currentTailIndex += static_cast<index_t>(BLOCK_SIZE);
 					
-					// Find out where we'll be inserting this block in the block index
-					BlockIndexEntry* idxEntry = nullptr;  // initialization here unnecessary but compiler can't always tell
+					BlockIndexEntry* idxEntry = nullptr;
 					Block* newBlock;
 					bool indexInserted = false;
 					auto head = this->headIndex.load();
@@ -2675,8 +2125,6 @@ private:
 					bool full = !details::circular_less_than<index_t>(head, currentTailIndex + BLOCK_SIZE) || (MAX_SUBQUEUE_SIZE != details::const_numeric_max<size_t>::value && (MAX_SUBQUEUE_SIZE == 0 || MAX_SUBQUEUE_SIZE - BLOCK_SIZE < currentTailIndex - head));
 
 					if (full || !(indexInserted = insert_block_index_entry<allocMode>(idxEntry, currentTailIndex)) || (newBlock = this->parent->ConcurrentQueue::template requisition_block<allocMode>()) == nullptr) {
-						// Index allocation or block allocation failed; revert any other allocations
-						// and index insertions done so far for this operation
 						if (indexInserted) {
 							rewind_block_index_tail();
 							idxEntry->value.store(nullptr);
@@ -2700,11 +2148,8 @@ private:
 					newBlock->ConcurrentQueue::Block::template reset_empty<implicit_context>();
 					newBlock->next = nullptr;
 					
-					// Insert the new block into the index
 					idxEntry->value.store(newBlock);
 					
-					// Store the chain of blocks so that we can undo if later allocations fail,
-					// and so that we can find the blocks when we do the actual enqueueing
 					if ((startTailIndex & static_cast<index_t>(BLOCK_SIZE - 1)) != 0 || firstAllocatedBlock != nullptr) {
 						assert(this->tailBlock != nullptr);
 						this->tailBlock->next = newBlock;
@@ -2715,7 +2160,6 @@ private:
 				} while (blockBaseDiff > 0);
 			}
 			
-			// Enqueue, one block at a time
 			index_t newTailIndex = startTailIndex + static_cast<index_t>(count);
 			currentTailIndex = startTailIndex;
 			this->tailBlock = startBlock;
@@ -2812,11 +2256,8 @@ private:
 						this->dequeueOvercommit.fetch_add(desiredCount - actualCount);
 					}
 					
-					// Get the first index. Note that since there's guaranteed to be at least actualCount elements, this
-					// will never exceed tail.
 					auto firstIndex = this->headIndex.fetch_add(actualCount);
 					
-					// Iterate the blocks and dequeue
 					auto index = firstIndex;
 					BlockIndexHeader* localBlockIndex;
 					auto indexIndex = get_block_index_index_for_index(index, localBlockIndex);
@@ -2875,11 +2316,9 @@ private:
 #ifdef MCDBGQ_NOLOCKFREE_IMPLICITPRODBLOCKINDEX
 								debug::DebugLock lock(mutex);
 #endif
-								// Note that the set_many_empty above did a release, meaning that anybody who acquires the block
-								// we're about to free can use it safely since our writes (and reads!) will have happened-before then.
 								entry->value.store(nullptr);
 							}
-							this->parent->add_block_to_free_list(block);		// releases the above store
+							this->parent->add_block_to_free_list(block);
 						}
 						indexIndex = (indexIndex + 1) & (localBlockIndex->capacity - 1);
 					} while (index != firstIndex + actualCount);
@@ -2895,7 +2334,6 @@ private:
 		}
 		
 	private:
-		// The block size must be > 1, so any number with the low bit set is an invalid block base index
 		static const index_t INVALID_BLOCK_BASE = 1;
 		
 		struct BlockIndexEntry
@@ -2916,9 +2354,9 @@ private:
 		template<AllocationMode allocMode>
 		inline bool insert_block_index_entry(BlockIndexEntry*& idxEntry, index_t blockStartIndex)
 		{
-			auto localBlockIndex = blockIndex.load();		// We're the only writer thread, relaxed is OK
+			auto localBlockIndex = blockIndex.load();
 			if (localBlockIndex == nullptr) {
-				return false;  // this can happen if new_block_index failed in the constructor
+				return false;
 			}
 			size_t newTail = (localBlockIndex->tail.load() + 1) & (localBlockIndex->capacity - 1);
 			idxEntry = localBlockIndex->index[newTail];
@@ -2930,7 +2368,6 @@ private:
 				return true;
 			}
 			
-			// No room in the old block index, try to allocate another one!
 			MOODYCAMEL_CONSTEXPR_IF (allocMode == CannotAlloc) {
 				return false;
 			}
@@ -2971,8 +2408,6 @@ private:
 			auto tail = localBlockIndex->tail.load();
 			auto tailBase = localBlockIndex->index[tail]->key.load();
 			assert(tailBase != INVALID_BLOCK_BASE);
-			// Note: Must use division instead of shift because the index may wrap around, causing a negative
-			// offset, whose negativity we want to preserve
 			auto offset = static_cast<size_t>(static_cast<typename ::cxx14::make_signed<index_t>::type>(index - tailBase) / static_cast<typename ::cxx14::make_signed<index_t>::type>(BLOCK_SIZE));
 			size_t idx = (tail + offset) & (localBlockIndex->capacity - 1);
 			assert(localBlockIndex->index[idx]->key.load() == index && localBlockIndex->index[idx]->value.load() != nullptr);
@@ -3048,10 +2483,6 @@ private:
 	};
 	
 	
-	//////////////////////////////////
-	// Block pool manipulation
-	//////////////////////////////////
-	
 	void populate_initial_block_list(size_t blockCount)
 	{
 		initialBlockPoolSize = blockCount;
@@ -3107,7 +2538,6 @@ private:
 		return freeList.try_get();
 	}
 	
-	// Gets a free block from one of the memory pools, or allocates a new one (if applicable)
 	template<AllocationMode canAlloc>
 	Block* requisition_block()
 	{
@@ -3186,7 +2616,6 @@ private:
 							}
 						}
 						for (; details::circular_less_than<index_t>(head, tail); head += BLOCK_SIZE) {
-							//auto block = prod->get_block_index_entry_for_index(head);
 							++stats.usedBlocks;
 						}
 					}
@@ -3226,7 +2655,6 @@ private:
 			}
 		};
 		
-		// For debugging only. Not thread-safe.
 		MemStats getMemStats()
 		{
 			return MemStats::getFor(this);
@@ -3236,21 +2664,15 @@ private:
 #endif
 	
 	
-	//////////////////////////////////
-	// Producer list manipulation
-	//////////////////////////////////	
-	
 	ProducerBase* recycle_or_create_producer(bool isExplicit)
 	{
 #ifdef MCDBGQ_NOLOCKFREE_IMPLICITPRODHASH
 		debug::DebugLock lock(implicitProdMutex);
 #endif
-		// Try to re-use one first
 		for (auto ptr = producerListTail.load(); ptr != nullptr; ptr = ptr->next_prod()) {
 			if (ptr->inactive.load() && ptr->isExplicit == isExplicit) {
 				bool expected = true;
-				if (ptr->inactive.compare_exchange_strong(expected, /* desired */ false)) {
-					// We caught one! It's been marked as activated, the caller can have it
+				if (ptr->inactive.compare_exchange_strong(expected,  false)) {
 					return ptr;
 				}
 			}
@@ -3261,14 +2683,12 @@ private:
 	
 	ProducerBase* add_producer(ProducerBase* producer)
 	{
-		// Handle failed memory allocation
 		if (producer == nullptr) {
 			return nullptr;
 		}
 		
 		producerCount.fetch_add(1);
 		
-		// Add it to the lock-free list
 		auto prevTail = producerListTail.load();
 		do {
 			producer->next = prevTail;
@@ -3294,23 +2714,16 @@ private:
 	
 	void reown_producers()
 	{
-		// After another instance is moved-into/swapped-with this one, all the
-		// producers we stole still think their parents are the other queue.
-		// So fix them up!
 		for (auto ptr = producerListTail.load(); ptr != nullptr; ptr = ptr->next_prod()) {
 			ptr->parent = this;
 		}
 	}
 	
 	
-	//////////////////////////////////
-	// Implicit producer hash
-	//////////////////////////////////
-	
 	struct ImplicitProducerKVP
 	{
 		::cxx14::atomic<details::thread_id_t> key;
-		ImplicitProducer* value;		// No need for atomicity since it's only read by the thread that sets it in the first place
+		ImplicitProducer* value;
 		
 		ImplicitProducerKVP() : value(nullptr) { }
 		
@@ -3378,7 +2791,6 @@ private:
 			return;
 		}
 		else {
-			// Swap (assumes our implicit producer hash is initialized)
 			initialImplicitProducerHashEntries.swap(other.initialImplicitProducerHashEntries);
 			initialImplicitProducerHash.entries = &initialImplicitProducerHashEntries[0];
 			other.initialImplicitProducerHash.entries = &other.initialImplicitProducerHashEntries[0];
@@ -3409,18 +2821,8 @@ private:
 		}
 	}
 	
-	// Only fails (returns nullptr) if memory allocation fails
 	ImplicitProducer* get_or_add_implicit_producer()
 	{
-		// Note that since the data is essentially thread-local (key is thread ID),
-		// there's a reduced need for fences (memory ordering is already consistent
-		// for any individual thread), except for the current table itself.
-		
-		// Start by looking for the thread ID in the current and all previous hash tables.
-		// If it's not found, it must not be in there yet, since this same thread would
-		// have added it previously to one of the tables that we traversed.
-		
-		// Code and algorithm adapted from http://preshing.com/20130605/the-worlds-simplest-lock-free-hash-table
 		
 #ifdef MCDBGQ_NOLOCKFREE_IMPLICITPRODHASH
 		debug::DebugLock lock(implicitProdMutex);
@@ -3430,20 +2832,14 @@ private:
 		auto hashedId = details::hash_thread_id(id);
 		
 		auto mainHash = implicitProducerHash.load();
-		assert(mainHash != nullptr);  // silence clang-tidy and MSVC warnings (hash cannot be null)
+		assert(mainHash != nullptr);
 		for (auto hash = mainHash; hash != nullptr; hash = hash->prev) {
-			// Look for the id in this hash
 			auto index = hashedId;
-			while (true) {		// Not an infinite loop because at least one slot is free in the hash table
+			while (true) {
 				index &= hash->capacity - 1u;
 				
 				auto probedKey = hash->entries[index].key.load();
 				if (probedKey == id) {
-					// Found it! If we had to search several hashes deep, though, we should lazily add it
-					// to the current main hash table to avoid the extended search next time.
-					// Note there's guaranteed to be room in the current hash table since every subsequent
-					// table implicitly reserves space for all previous tables (there's only one
-					// implicitProducerHashCount).
 					auto value = hash->entries[index].value;
 					if (hash != mainHash) {
 						index = hashedId;
@@ -3467,21 +2863,15 @@ private:
 					return value;
 				}
 				if (probedKey == details::invalid_thread_id) {
-					break;		// Not in this hash table
+					break;
 				}
 				++index;
 			}
 		}
 		
-		// Insert!
 		auto newCount = 1 + implicitProducerHashCount.fetch_add(1);
 		while (true) {
-			// NOLINTNEXTLINE(clang-analyzer-core.NullDereference)
 			if (newCount >= (mainHash->capacity >> 1) && !implicitProducerHashResizeInProgress.test_and_set()) {
-				// We've acquired the resize lock, try to allocate a bigger hash table.
-				// Note the acquire fence synchronizes with the release fence at the end of this block, and hence when
-				// we reload implicitProducerHash it must be the most recent version (it only gets changed within this
-				// locked block).
 				mainHash = implicitProducerHash.load();
 				if (newCount >= (mainHash->capacity >> 1)) {
 					size_t newCapacity = mainHash->capacity << 1;
@@ -3490,7 +2880,6 @@ private:
 					}
 					auto raw = static_cast<char*>((Traits::malloc)(sizeof(ImplicitProducerHash) + ::cxx14::alignment_of<ImplicitProducerKVP>::value - 1 + sizeof(ImplicitProducerKVP) * newCapacity));
 					if (raw == nullptr) {
-						// Allocation failed
 						implicitProducerHashCount.fetch_sub(1);
 						implicitProducerHashResizeInProgress.clear();
 						return nullptr;
@@ -3513,9 +2902,6 @@ private:
 				}
 			}
 			
-			// If it's < three-quarters full, add to the old one anyway so that we don't have to wait for the next table
-			// to finish being allocated by another thread (and if we just finished allocating above, the condition will
-			// always be true)
 			if (newCount < (mainHash->capacity >> 1) + (mainHash->capacity >> 2)) {
 				auto producer = static_cast<ImplicitProducer*>(recycle_or_create_producer(false));
 				if (producer == nullptr) {
@@ -3536,7 +2922,7 @@ private:
 #ifdef MOODYCAMEL_CPP11_THREAD_LOCAL_SUPPORTED
 					auto reusable = details::invalid_thread_id2;
 					if (mainHash->entries[index].key.compare_exchange_strong(reusable, id)) {
-						implicitProducerHashCount.fetch_sub(1);  // already counted as a used slot
+						implicitProducerHashCount.fetch_sub(1);
 						mainHash->entries[index].value = producer;
 						break;
 					}
@@ -3550,9 +2936,6 @@ private:
 				return producer;
 			}
 			
-			// Hmm, the old hash is quite full and somebody else is busy allocating a new one.
-			// We need to wait for the allocating thread to finish (if it succeeds, we add, if not,
-			// we try to allocate ourselves).
 			mainHash = implicitProducerHash.load();
 		}
 	}
@@ -3560,18 +2943,15 @@ private:
 #ifdef MOODYCAMEL_CPP11_THREAD_LOCAL_SUPPORTED
 	void implicit_producer_thread_exited(ImplicitProducer* producer)
 	{
-		// Remove from hash
 #ifdef MCDBGQ_NOLOCKFREE_IMPLICITPRODHASH
 		debug::DebugLock lock(implicitProdMutex);
 #endif
 		auto hash = implicitProducerHash.load();
-		assert(hash != nullptr);		// The thread exit listener is only registered if we were added to a hash in the first place
+		assert(hash != nullptr);
 		auto id = details::thread_id();
 		auto hashedId = details::hash_thread_id(id);
 		details::thread_id_t probedKey;
 		
-		// We need to traverse all the hashes just in case other threads aren't on the current one yet and are
-		// trying to add an entry thinking there's a free slot (because they reused a producer)
 		for (; hash != nullptr; hash = hash->prev) {
 			auto index = hashedId;
 			do {
@@ -3581,10 +2961,9 @@ private:
 					break;
 				}
 				++index;
-			} while (probedKey != details::invalid_thread_id);		// Can happen if the hash has changed but we weren't put back in it yet, or if we weren't added to this hash in the first place
+			} while (probedKey != details::invalid_thread_id);
 		}
 		
-		// Mark the queue as being recyclable
 		producer->inactive.store(true);
 	}
 	
@@ -3596,10 +2975,6 @@ private:
 	}
 #endif
 	
-	//////////////////////////////////
-	// Utility functions
-	//////////////////////////////////
-
 	template<typename TAlign>
 	static inline void* aligned_malloc(size_t size)
 	{
@@ -3686,7 +3061,7 @@ private:
 #endif
 	
 	::cxx14::atomic<ImplicitProducerHash*> implicitProducerHash;
-	::cxx14::atomic<size_t> implicitProducerHashCount;		// Number of slots logically used
+	::cxx14::atomic<size_t> implicitProducerHashCount;
 	ImplicitProducerHash initialImplicitProducerHash;
 	::cxx14::array<ImplicitProducerKVP, INITIAL_IMPLICIT_PRODUCER_HASH_SIZE> initialImplicitProducerHashEntries;
 	::cxx14::atomic_flag implicitProducerHashResizeInProgress;

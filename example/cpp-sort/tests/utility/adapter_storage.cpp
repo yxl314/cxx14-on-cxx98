@@ -1,7 +1,3 @@
-/*
- * Copyright (c) 2018-2022 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #include <algorithm>
 #include <testing-tools/cxx14_init.h>
 #include <functional>
@@ -18,8 +14,6 @@
 
 namespace
 {
-    ////////////////////////////////////////////////////////////
-    // Dummy adapter
 
     template<typename Sorter>
     struct dummy_adapter_impl:
@@ -56,9 +50,6 @@ namespace
             cppsort::sorter_facade<dummy_adapter_impl<Sorter>>(static_cast<typename std::remove_reference<decltype((sorter))>::type&&>(sorter))
         {}
     };
-
-    ////////////////////////////////////////////////////////////
-    // Immutable & non-empty sorter
 
     struct non_empty_sorter_impl
     {

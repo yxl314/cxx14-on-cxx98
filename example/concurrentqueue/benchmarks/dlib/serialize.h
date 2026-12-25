@@ -1,215 +1,5 @@
-// Copyright (C) 2005  Davis E. King (davis@dlib.net)
-// License: Boost Software License   See LICENSE.txt for the full license.
 #ifndef DLIB_SERIALIZe_
 #define DLIB_SERIALIZe_
-
-/*!
-    There are two global functions in the dlib namespace that provide serialization and
-    deserialization support.  Their signatures and specifications are as follows:
-        
-        void serialize (
-            const serializable_type& item,
-            std::ostream& out
-        );
-        /!*
-            ensures
-                - writes the state of item to the output stream out
-                - if (serializable_type implements the enumerable interface) then
-                    - item.at_start() == true
-            throws                    
-                - serialization_error
-                    This exception is thrown if there is some problem which prevents
-                    us from successfully writing item to the output stream.
-                - any other exception
-        *!/
-
-        void deserialize (
-            serializable_type& item,
-            std::istream& in
-        );
-        /!*
-            ensures
-                - #item == a deserialized copy of the serializable_type that was
-                  in the input stream in.
-                - Reads all the bytes associated with the serialized serializable_type
-                  contained inside the input stream and no more.  This means you
-                  can serialize multiple objects to an output stream and then read
-                  them all back in, one after another, using deserialize().
-                - if (serializable_type implements the enumerable interface) then
-                    - item.at_start() == true
-            throws                    
-                - serialization_error
-                    This exception is thrown if there is some problem which prevents
-                    us from successfully deserializing item from the input stream.
-                    If this exception is thrown then item will have an initial value 
-                    for its type.
-                - any other exception
-        *!/
-
-    For convenience, you can also serialize to a file using this syntax:
-        serialize("your_file.dat") << some_object << another_object;
-
-        // or to a memory buffer.
-        std::vector<char> memory_buffer;
-        serialize(memory_buffer) << some_object << another_object;
-
-        // or some other stream
-        std::ostringstream memory_buffer2;
-        serialize(memory_buffer2) << some_object << another_object;
-
-    That overwrites the contents of your_file.dat with the serialized data from some_object
-    and another_object.  Then to recall the objects from the file you can do:
-        deserialize("your_file.dat") >> some_object >> another_object;
-        // or from a memory buffer or another stream called memory_buffer.
-        deserialize(memory_buffer) >> some_object >> another_object;
-
-    Finally, you can chain as many objects together using the << and >> operators as you
-    like.
-
-
-    This file provides serialization support to the following object types:
-        - The C++ base types (NOT including raw pointer)
-        - std::string
-        - std::wstring
-        - std::vector
-        - std::list
-        - std::forward_list
-        - std::array
-        - std::deque
-        - std::map
-        - std::unordered_map
-        - std::multimap
-        - std::unordered_multimap
-        - std::set
-        - std::unordered_set
-        - std::multiset
-        - std::unordered_multiset
-        - std::pair
-        - std::tuple
-        - std::complex
-        - std::unique_ptr
-        - std::shared_ptr
-        - dlib::uint64
-        - dlib::int64
-        - float_details
-        - enumerable<T> where T is a serializable type
-        - map_pair<D,R> where D and R are both serializable types.
-        - C style arrays of serializable types
-        - Google protocol buffer objects.
-
-    This file provides deserialization support to the following object types:
-        - The C++ base types (NOT including raw pointers)
-        - std::string
-        - std::wstring
-        - std::vector
-        - std::list
-        - std::forward_list
-        - std::array
-        - std::deque
-        - std::map
-        - std::unordered_map
-        - std::multimap
-        - std::unordered_multimap
-        - std::set
-        - std::unordered_set
-        - std::multiset
-        - std::unordered_multiset
-        - std::pair
-        - std::tuple
-        - std::complex
-        - std::unique_ptr
-        - std::shared_ptr
-        - dlib::uint64
-        - dlib::int64
-        - float_details
-        - C style arrays of serializable types
-        - Google protocol buffer objects.
-
-    Support for deserialization of objects which implement the enumerable or
-    map_pair interfaces is the responsibility of those objects.  
-    
-    Note that you can deserialize an integer value to any integral type (except for a 
-    char type) if its value will fit into the target integer type.  I.e.  the types 
-    short, int, long, unsigned short, unsigned int, unsigned long, and dlib::uint64 
-    can all receive serialized data from each other so long as the actual serialized 
-    value fits within the receiving integral type's range.
-
-    Also note that for any container to be serializable the type of object it contains 
-    must be serializable.
-
-    FILE STREAMS
-        If you are serializing to and from file streams it is important to 
-        remember to set the file streams to binary mode using the std::ios::binary
-        flag.  
-
-
-    INTEGRAL SERIALIZATION FORMAT
-        All C++ integral types (except the char types) are serialized to the following
-        format:
-        The first byte is a control byte.  It tells you if the serialized number is 
-        positive or negative and also tells you how many of the following bytes are 
-        part of the number.  The absolute value of the number is stored in little 
-        endian byte order and follows the control byte.
-
-        The control byte:  
-            The high order bit of the control byte is a flag that tells you if the
-            encoded number is negative or not.  It is set to 1 when the number is
-            negative and 0 otherwise.
-            The 4 low order bits of the control byte represent an unsigned number
-            and tells you how many of the following bytes are part of the encoded
-            number.
-
-    bool SERIALIZATION FORMAT
-        A bool value is serialized as the single byte character '1' or '0' in ASCII.
-        Where '1' indicates true and '0' indicates false.
-
-    FLOATING POINT SERIALIZATION FORMAT
-        To serialize a floating point value we convert it into a float_details object and
-        then serialize the exponent and mantissa values using dlib's integral serialization
-        format.  Therefore, the output is first the exponent and then the mantissa.  Note that
-        the mantissa is a signed integer (i.e. there is not a separate sign bit).
-
-
-    MAKING YOUR OWN CUSTOM OBJECTS SERIALIZABLE
-        Suppose you create your own type, my_custom_type, and you want it to be serializable.  I.e.
-        you want to be able to use the tools above to save and load it.  E.g. maybe you have a
-        std::vector<my_custom_type> you wish to save.
-
-        To make my_custom_type properly serializable all you have to do is define global serialize
-        and deserialize functions **IN THE SAME NAMESPACE AS MY_CUSTOM_TYPE**.  You must define them
-        in your namespace so that argument dependent lookup will be able to find them.  So your code
-        might look like this:
-
-            namespace your_namespace 
-            {
-                struct my_custom_type
-                {
-                    int a;
-                    float b;
-                    std::vector<float> c;
-                };
-                void serialize (const my_custom_type& item, std::ostream& out);
-                void deserialize (my_custom_type& item, std::istream& in);
-            }
-       
-        That's all you need to do.  You may optionally avail yourself of the
-        DLIB_DEFINE_DEFAULT_SERIALIZATION macro, which generates global friend serialize and
-        deserialize functions for you.  In that case you would do this instead:
-
-            namespace your_namespace 
-            {
-                struct my_custom_type
-                {
-                    int a;
-                    float b;
-                    std::vector<float> c;
-
-                    DLIB_DEFINE_DEFAULT_SERIALIZATION(my_custom_type, a, b, c);
-                };
-            }
-
-!*/
-
 
 #include "algs.h"
 #include "assert.h"
@@ -245,15 +35,8 @@
 namespace dlib
 {
 
-// ----------------------------------------------------------------------------------------
-
     class serialization_error : public error 
     {
-        /*!
-            WHAT THIS OBJECT REPRESENTS
-                This is the exception object.  It is thrown if serialization or
-                deserialization fails.
-        !*/
 
     public: 
         serialization_error(const std::string& e):error(e) {}
@@ -264,43 +47,15 @@ namespace dlib
         const std::string& expected_version, 
         std::istream& in
     );
-    /*!
-        ensures
-            - Deserializes a string from in and if it doesn't match expected_version we
-              throw serialization_error.
-    !*/
 
-// ----------------------------------------------------------------------------------------
-
-    /*!A ramdump information !*/
     template <typename T>
     struct ramdump_t
     {
-        /*!
-            WHAT THIS OBJECT REPRESENTS
-                This is a type decoration used to indicate that serialization should be
-                done by simply dumping the memory of some object to disk as fast as
-                possible without any sort of conversions.  This means that the data written
-                will be "non-portable" in the sense that the format output by a RAM dump
-                may depend on things like the endianness of your CPU or settings of certain
-                compiler switches.
 
-                You use this object like this:
-                   serialize("yourfile.dat") << ramdump(yourobject);
-                   deserialize("yourfile.dat") >> ramdump(yourobject);
-                or 
-                   serialize(ramdump(yourobject), out);
-                   deserialize(ramdump(yourobject), in);
-
-                Also, not all objects have a ramdump mode.  If you try to use ramdump on an
-                object that does not define a serialization dump for ramdump you will get a
-                compiler error.
-        !*/
         ramdump_t(T& item_) : item(item_) {}
         T& item;
     };
 
-    // This function just makes a ramdump that wraps an object.
     template <typename T>
     ramdump_t<typename std::remove_reference<T>::type> ramdump(T&& item) 
     { 
@@ -316,15 +71,9 @@ namespace dlib
         std::ostream& out
     )
     {
-        // Move the const from inside the ramdump_t template to outside so we can bind
-        // against a serialize() call that takes just a const ramdump_t<T>.  Doing this
-        // saves you from needing to write multiple overloads of serialize() to handle
-        // these different const placement cases.
         const auto temp = ramdump(const_cast<T&>(item_.item));
         serialize(temp, out);
     }
-
-// ----------------------------------------------------------------------------------------
 
     namespace ser_helper
     {
@@ -336,16 +85,6 @@ namespace dlib
             T item,
             std::ostream& out
         )
-        /*!
-            requires
-                - T is a signed integral type
-            ensures
-                - if (no problems occur serializing item) then
-                    - writes item to out
-                    - returns false
-                - else
-                    - returns true
-        !*/
         {
             COMPILE_TIME_ASSERT(sizeof(T) <= 8);
             unsigned char buf[9];
@@ -379,8 +118,6 @@ namespace dlib
             return false;
         }
 
-    // ------------------------------------------------------------------------------------
-
         template <
             typename T
             >
@@ -388,17 +125,7 @@ namespace dlib
             T& item,
             std::istream& in
         )
-        /*!
-            requires
-                - T is a signed integral type
-            ensures
-                - if (there are no problems deserializing item) then
-                    - returns false
-                    - #item == the value stored in in
-                - else
-                    - returns true
 
-        !*/
         {
             COMPILE_TIME_ASSERT(sizeof(T) <= 8);
 
@@ -427,7 +154,6 @@ namespace dlib
                 is_negative = false;
             size &= 0x0F;
             
-            // check if the serialized object is too big
             if (size > (unsigned long)tmin<sizeof(T),8>::value || size == 0)
             {
                 return true;
@@ -455,8 +181,6 @@ namespace dlib
             return false;
         }
 
-    // ------------------------------------------------------------------------------------
-
         template <
             typename T
             >
@@ -464,16 +188,6 @@ namespace dlib
             T item,
             std::ostream& out
         )
-        /*!
-            requires
-                - T is an unsigned integral type
-            ensures
-                - if (no problems occur serializing item) then
-                    - writes item to out
-                    - returns false
-                - else
-                    - returns true
-        !*/
         {
             COMPILE_TIME_ASSERT(sizeof(T) <= 8);
             unsigned char buf[9];
@@ -497,8 +211,6 @@ namespace dlib
             return false;
         }
 
-    // ------------------------------------------------------------------------------------
-
         template <
             typename T
             >
@@ -506,17 +218,7 @@ namespace dlib
             T& item,
             std::istream& in
         )
-        /*!
-            requires
-                - T is an unsigned integral type
-            ensures
-                - if (there are no problems deserializing item) then
-                    - returns false
-                    - #item == the value stored in in
-                - else
-                    - returns true
 
-        !*/
         {
             COMPILE_TIME_ASSERT(sizeof(T) <= 8);
 
@@ -538,10 +240,8 @@ namespace dlib
             }
 
 
-            // mask out the 3 reserved bits
             size &= 0x8F;
 
-            // check if an error occurred 
             if (size > (unsigned long)tmin<sizeof(T),8>::value || size == 0)
                 return true;
            
@@ -564,8 +264,6 @@ namespace dlib
         }
 
     }
-
-// ----------------------------------------------------------------------------------------
 
     #define USE_DEFAULT_INT_SERIALIZATION_FOR(T)  \
         inline void serialize (const T& item, std::ostream& out) \
@@ -608,8 +306,6 @@ namespace dlib
         inline void deserialize (T& item, std::istream& in) \
         { if (unpack_byte(item,in)) throw serialization_error("Error deserializing object of type " + std::string(#T)); }   
 
-// ----------------------------------------------------------------------------------------
-
     USE_DEFAULT_INT_SERIALIZATION_FOR(short)
     USE_DEFAULT_INT_SERIALIZATION_FOR(int)
     USE_DEFAULT_INT_SERIALIZATION_FOR(long)
@@ -623,15 +319,9 @@ namespace dlib
     USE_DEFAULT_BYTE_SERIALIZATION_FOR(signed char)
     USE_DEFAULT_BYTE_SERIALIZATION_FOR(unsigned char)
 
-    // Don't define serialization for wchar_t when using visual studio and
-    // _NATIVE_WCHAR_T_DEFINED isn't defined since if it isn't they improperly set
-    // wchar_t to be a typedef rather than its own type as required by the C++ 
-    // standard.
 #if !defined(_MSC_VER) || _NATIVE_WCHAR_T_DEFINED
     USE_DEFAULT_INT_SERIALIZATION_FOR(wchar_t)
 #endif
-
-// ----------------------------------------------------------------------------------------
 
     inline void serialize(
         const float_details& item,
@@ -650,8 +340,6 @@ namespace dlib
         deserialize(item.mantissa, in);
         deserialize(item.exponent, in);
     }
-
-// ----------------------------------------------------------------------------------------
 
     template <typename T>
     inline void serialize_floating_point (
@@ -714,18 +402,10 @@ namespace dlib
         std::istream& in 
     )
     {
-        // check if the serialized data uses the older ASCII based format.  We can check
-        // this easily because the new format starts with the integer control byte which
-        // always has 0 bits in the positions corresponding to the bitmask 0x70.  Moreover,
-        // since the previous format used ASCII numbers we know that no valid bytes can
-        // have bit values of one in the positions indicated 0x70.  So this test looks at
-        // the first byte and checks if the serialized data uses the old format or the new
-        // format.
         if ((in.rdbuf()->sgetc()&0x70) == 0)
         {
             try
             {
-                // Use the fast and compact binary serialization format.
                 float_details temp;
                 deserialize(temp, in);
                 item = temp;
@@ -769,9 +449,6 @@ namespace dlib
     { 
         deserialize_floating_point(item,in);
     }
-
-// ----------------------------------------------------------------------------------------
-// prototypes
 
     template <typename domain, typename range, typename compare, typename alloc>
     void serialize (
@@ -1018,11 +695,6 @@ namespace dlib
         std::istream& in
     );
 
-// ----------------------------------------------------------------------------------------
-// ----------------------------------------------------------------------------------------
-// ----------------------------------------------------------------------------------------
-// ----------------------------------------------------------------------------------------
-
     inline void serialize (
         bool item,
         std::ostream& out
@@ -1058,8 +730,6 @@ namespace dlib
         }
     }
 
-// ----------------------------------------------------------------------------------------
-
     template <typename first_type, typename second_type>
     void serialize (
         const std::pair<first_type, second_type>& item,
@@ -1089,8 +759,6 @@ namespace dlib
         catch (serialization_error& e)
         { throw serialization_error(e.info + "\n   while deserializing object of type std::pair"); }
     }
-
-// ----------------------------------------------------------------------------------------
 
     template<std::size_t I = 0, typename FuncT, typename... Tp>
     inline typename std::enable_if<I == sizeof...(Tp), void>::type
@@ -1172,8 +840,6 @@ namespace dlib
         { throw serialization_error(e.info + "\n   while deserializing object of type std::tuple"); }
     }
     
-// ----------------------------------------------------------------------------------------
-    
     template <typename domain, typename range, typename compare, typename alloc>
     void serialize (
         const std::map<domain,range, compare, alloc>& item,
@@ -1222,8 +888,6 @@ namespace dlib
         { throw serialization_error(e.info + "\n   while deserializing object of type std::map"); }
     }
 
-// ----------------------------------------------------------------------------------------
-
     template <typename domain, typename range, typename hash, typename keyEqual, typename alloc>
     void serialize (
         const std::unordered_map<domain, range, hash, keyEqual, alloc>& item,
@@ -1266,8 +930,6 @@ namespace dlib
         catch (serialization_error& e)
         { throw serialization_error(e.info + "\n   while deserializing object of type std::unordered_map"); }
     }
-    
-// ----------------------------------------------------------------------------------------
     
     template <typename domain, typename range, typename compare, typename alloc>
     void serialize (
@@ -1312,8 +974,6 @@ namespace dlib
         { throw serialization_error(e.info + "\n   while deserializing object of type std::multimap"); }
     }
     
-// ----------------------------------------------------------------------------------------
-    
     template <typename domain, typename range, typename hash, typename keyEqual, typename alloc>
     void serialize (
         const std::unordered_multimap<domain, range, hash, keyEqual, alloc>& item,
@@ -1357,8 +1017,6 @@ namespace dlib
         { throw serialization_error(e.info + "\n   while deserializing object of type std::unordered_multimap"); }
     }
     
-// ----------------------------------------------------------------------------------------
-   
     template <typename domain, typename compare, typename alloc>
     void serialize (
         const std::set<domain, compare, alloc>& item,
@@ -1404,8 +1062,6 @@ namespace dlib
         { throw serialization_error(e.info + "\n   while deserializing object of type std::set"); }
     }
 
-// ----------------------------------------------------------------------------------------
-
     template <typename domain, typename hash, typename keyEqual, typename alloc>
     void serialize (
         const std::unordered_set<domain, hash, keyEqual, alloc>& item,
@@ -1443,8 +1099,6 @@ namespace dlib
         catch (serialization_error& e)
         { throw serialization_error(e.info + "\n   while deserializing object of type std::unordered_set"); }
     }
-
-// ----------------------------------------------------------------------------------------
 
     template <typename domain, typename compare, typename alloc>
     void serialize (
@@ -1484,8 +1138,6 @@ namespace dlib
         { throw serialization_error(e.info + "\n   while deserializing object of type std::multiset"); }
     }
 
-// ----------------------------------------------------------------------------------------
-
     template <typename domain, typename hash, typename keyEqual, typename alloc>
     void serialize (
         const std::unordered_multiset<domain, hash, keyEqual, alloc>& item,
@@ -1524,8 +1176,6 @@ namespace dlib
         { throw serialization_error(e.info + "\n   while deserializing object of type std::unordered_multiset"); }
     }
         
-// ----------------------------------------------------------------------------------------
-
     template <typename alloc>
     void serialize (
         const std::vector<bool,alloc>& item,
@@ -1560,8 +1210,6 @@ namespace dlib
                 item[i] = false;
         }
     }
-
-// ----------------------------------------------------------------------------------------
 
     template <typename T, typename alloc>
     void serialize (
@@ -1599,8 +1247,6 @@ namespace dlib
         { throw serialization_error(e.info + "\n   while deserializing object of type std::vector"); }
     }
 
-// ----------------------------------------------------------------------------------------
-
     template <typename alloc>
     void serialize (
         const std::vector<char,alloc>& item,
@@ -1635,8 +1281,6 @@ namespace dlib
         catch (serialization_error& e)
         { throw serialization_error(e.info + "\n   while deserializing object of type std::vector"); }
     }
-
-// ----------------------------------------------------------------------------------------
 
     template <typename alloc>
     void serialize (
@@ -1673,8 +1317,6 @@ namespace dlib
         { throw serialization_error(e.info + "\n   while deserializing object of type std::vector"); }
     }
 
-// ----------------------------------------------------------------------------------------
-
     template <typename T, typename alloc>
     void serialize (
         const std::list<T,alloc>& item,
@@ -1710,8 +1352,6 @@ namespace dlib
         { throw serialization_error(e.info + "\n   while deserializing object of type std::list"); }
     }
     
-// ----------------------------------------------------------------------------------------
-    
     template <typename T, typename alloc>
     void serialize (
         const std::forward_list<T,alloc>& item,
@@ -1746,8 +1386,6 @@ namespace dlib
         catch (serialization_error& e)
         { throw serialization_error(e.info + "\n   while deserializing object of type std::forward_list"); }
     }
-    
-// ----------------------------------------------------------------------------------------
     
     template <typename T, typename alloc>
     void serialize (
@@ -1785,8 +1423,6 @@ namespace dlib
         { throw serialization_error(e.info + "\n   while deserializing object of type std::deque"); }
     }
 
-// ----------------------------------------------------------------------------------------
-
     inline void serialize (
         const std::string& item,
         std::ostream& out
@@ -1818,8 +1454,6 @@ namespace dlib
             if (!in) throw serialization_error("Error deserializing object of type std::string");
         }
     }
-
-// ----------------------------------------------------------------------------------------
 
     inline void serialize (
         const std::wstring& item,
@@ -1853,8 +1487,6 @@ namespace dlib
         if (!in) throw serialization_error("Error deserializing object of type std::wstring");
     }
 
-// ----------------------------------------------------------------------------------------
-
     inline void serialize (
         const ustring& item,
         std::ostream& out
@@ -1887,8 +1519,6 @@ namespace dlib
         if (!in) throw serialization_error("Error deserializing object of type ustring");
     }
 
-// ----------------------------------------------------------------------------------------
-
     template <
         typename T
         >
@@ -1911,8 +1541,6 @@ namespace dlib
         }
     }
 
-// ----------------------------------------------------------------------------------------
-
     template <
         typename domain,
         typename range
@@ -1932,8 +1560,6 @@ namespace dlib
             throw serialization_error(e.info + "\n   while serializing object of type map_pair");
         }
     }
-
-// ----------------------------------------------------------------------------------------
 
     template <
         typename T,
@@ -1966,9 +1592,6 @@ namespace dlib
     {
         if (length != 0 && array[length-1] == '\0')
         {
-            // If this is a null terminated string then don't serialize the trailing null.
-            // We do this so that the serialization format for C-strings is the same as
-            // std::string.
             serialize(length-1, out);
             out.write(array, length-1);
             if (!out)
@@ -1990,8 +1613,6 @@ namespace dlib
                 throw serialization_error("Error serializing a C-style string");
         }
     }
-
-// ----------------------------------------------------------------------------------------
 
     template <
         typename T,
@@ -2047,8 +1668,6 @@ namespace dlib
         }
         else if (size+1 == length)
         {
-            // In this case we are deserializing a C-style array so we need to add the null
-            // terminator.
             in.read(array, size);
             array[size] = '\0';
             if (!in)
@@ -2059,8 +1678,6 @@ namespace dlib
             throw serialization_error("Error deserializing a C style array, lengths do not match");
         }
     }
-
-// ----------------------------------------------------------------------------------------
 
     template <
         typename T,
@@ -2092,7 +1709,7 @@ namespace dlib
         typename T
         >
     inline void serialize (
-        const std::array<T,0>& /*array*/,
+        const std::array<T,0>& ,
         std::ostream& out
     )
     {
@@ -2104,7 +1721,7 @@ namespace dlib
         typename T
         >
     inline void deserialize (
-        std::array<T,0>& /*array*/,
+        std::array<T,0>& ,
         std::istream& in 
     )
     {
@@ -2117,8 +1734,6 @@ namespace dlib
             throw serialization_error(sout.str());
         }
     }
-
-// ----------------------------------------------------------------------------------------
 
     template <
         typename T
@@ -2138,8 +1753,6 @@ namespace dlib
             throw serialization_error(e.info + "\n   while serializing an object of type std::complex");
         }
     }
-
-// ----------------------------------------------------------------------------------------
 
     template <
         typename T
@@ -2161,8 +1774,6 @@ namespace dlib
             throw serialization_error(e.info + "\n   while deserializing an object of type std::complex");
         }
     }
-
-// ----------------------------------------------------------------------------------------
 
     template <typename T, typename deleter>
     void serialize (
@@ -2191,10 +1802,9 @@ namespace dlib
     {
         try
         {
-            //when deserializing unique_ptr, this is fresh state, so reset the pointers, even if item is non-empty
             bool is_non_empty;
             deserialize(is_non_empty, in);
-            item.reset(is_non_empty ? new T() : nullptr); //can't use make_unique since dlib does not use C++14 as a minimum requirement.
+            item.reset(is_non_empty ? new T() : nullptr);
             
             if (is_non_empty)
                 deserialize(*item, in);
@@ -2204,8 +1814,6 @@ namespace dlib
             throw serialization_error(e.info + "\n   while deserializing an object of type std::unique_ptr");
         }
     }
-
-// ----------------------------------------------------------------------------------------
 
     template <typename T>
     void serialize (
@@ -2234,7 +1842,6 @@ namespace dlib
     {
         try
         {
-            //when deserializing shared_ptr, this is fresh state, so reset the pointers, even if item is non-empty
             bool is_non_empty;
             deserialize(is_non_empty, in);
             item = is_non_empty ? std::make_shared<T>() : nullptr;
@@ -2247,8 +1854,6 @@ namespace dlib
             throw serialization_error(e.info + "\n   while deserializing an object of type std::shared_ptr");
         }
     }
-
-// ----------------------------------------------------------------------------------------
 
     class proxy_serialize
     {
@@ -2333,8 +1938,6 @@ namespace dlib
 
         void init()
         {
-            // read the file header into a buffer and then seek back to the start of the
-            // file.
             fin.read(file_header,4);
             fin.clear();
             fin.seekg(0);
@@ -2389,13 +1992,6 @@ namespace dlib
         std::unique_ptr<std::istream> fin_optional_owning_ptr;
         std::istream& fin;
 
-        // We don't need to look at the file header.  However, it's here because people
-        // keep posting questions to the dlib forums asking why they get file load errors.
-        // Then it turns out that the problem is they have a compressed file that NEEDS TO
-        // BE DECOMPRESSED by bzip2 or whatever and the reason they are getting
-        // deserialization errors is because they didn't decompress the file.  So we are
-        // going to check if this file looks like a compressed file and if so then emit an
-        // error message telling them to unzip the file. :(
         char file_header[4] = {0,0,0,0};
 
         bool looks_like_a_compressed_file(
@@ -2424,11 +2020,8 @@ namespace dlib
     inline proxy_deserialize deserialize(std::vector<char>& buf)
     { return proxy_deserialize(buf); }
 
-// ----------------------------------------------------------------------------------------
-
 }
 
-// forward declare the MessageLite object so we can reference it below.
 namespace google
 {
     namespace protobuf
@@ -2439,10 +2032,6 @@ namespace google
 
 namespace dlib
 {
-
-    /*!A is_protocol_buffer
-        This is a template that tells you if a type is a Google protocol buffer object.  
-    !*/
 
     template <typename T, typename U = void > 
     struct is_protocol_buffer 
@@ -2459,22 +2048,15 @@ namespace dlib
     template <typename T>
     typename enable_if<is_protocol_buffer<T> >::type serialize(const T& item, std::ostream& out)
     {
-        // Note that Google protocol buffer messages are not self delimiting 
-        // (see https://developers.google.com/protocol-buffers/docs/techniques)
-        // This means they don't record their length or where they end, so we have 
-        // to record this information ourselves.  So we save the size as a little endian 32bit 
-        // integer prefixed onto the front of the message.
 
         byte_orderer bo;
 
-        // serialize into temp string
         std::string temp;
         if (!item.SerializeToString(&temp))
             throw dlib::serialization_error("Error while serializing a Google Protocol Buffer object.");
         if (temp.size() > std::numeric_limits<uint32>::max())
             throw dlib::serialization_error("Error while serializing a Google Protocol Buffer object, message too large.");
 
-        // write temp to the output stream
         uint32 size = static_cast<uint32>(temp.size());
         bo.host_to_little(size);
         out.write((char*)&size, sizeof(size));
@@ -2484,34 +2066,24 @@ namespace dlib
     template <typename T>
     typename enable_if<is_protocol_buffer<T> >::type deserialize(T& item, std::istream& in)
     {
-        // Note that Google protocol buffer messages are not self delimiting 
-        // (see https://developers.google.com/protocol-buffers/docs/techniques)
-        // This means they don't record their length or where they end, so we have 
-        // to record this information ourselves.  So we save the size as a little endian 32bit 
-        // integer prefixed onto the front of the message.
 
         byte_orderer bo;
 
         uint32 size = 0;
-        // read the size
         in.read((char*)&size, sizeof(size));
         bo.little_to_host(size);
         if (!in || size == 0)
             throw dlib::serialization_error("Error while deserializing a Google Protocol Buffer object.");
 
-        // read the bytes into temp
         std::string temp;
         temp.resize(size);
         in.read(&temp[0], size);
 
-        // parse temp into item
         if (!in || !item.ParseFromString(temp))
         {
             throw dlib::serialization_error("Error while deserializing a Google Protocol Buffer object.");
         }
     }
-
-// ----------------------------------------------------------------------------------------
 
     inline void check_serialized_version(const std::string& expected_version, std::istream& in)
     {
@@ -2523,8 +2095,6 @@ namespace dlib
                 "' found while deserializing object. Expected version to be '"+expected_version+"'.");
         }
     }
-
-// ----------------------------------------------------------------------------------------
 
     template<typename T>
     inline void serialize_these(std::ostream& out, const T& x)
@@ -2561,10 +2131,10 @@ namespace dlib
         using dlib::serialize_these;                                    \
         try                                                             \
         {                                                               \
-            /* Write a version header so that if, at a later time, */   \
-            /* you realize you need to change the serialization    */   \
-            /* format you can identify which version of the format */   \
-            /* you are encountering when reading old files.        */   \
+               \
+               \
+               \
+               \
             int version = 1;                                            \
             serialize(version, out);                                    \
             serialize_these(out, __VA_ARGS__);                          \
@@ -2602,5 +2172,5 @@ namespace dlib
     }
 }
 
-#endif // DLIB_SERIALIZe_
+#endif
 

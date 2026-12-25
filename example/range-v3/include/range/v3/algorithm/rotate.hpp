@@ -1,23 +1,3 @@
-/// \file
-// Range v3 library
-//
-//  Copyright Eric Niebler 2014-present
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-//
-//===----------------------------------------------------------------------===//
-//
-//                     The LLVM Compiler Infrastructure
-//
-// This file is dual licensed under the MIT and the University of Illinois Open
-// Source Licenses. See LICENSE.TXT for details.
-//
-//===----------------------------------------------------------------------===//
 #ifndef RANGES_V3_ALGORITHM_ROTATE_HPP
 #define RANGES_V3_ALGORITHM_ROTATE_HPP
 
@@ -43,12 +23,9 @@
 
 namespace ranges
 {
-    /// \addtogroup group-algorithms
-    /// @{
-    /// \cond
     namespace detail
     {
-        template<typename I> // Forward
+        template<typename I>
         constexpr subrange<I> rotate_left(I first, I last)
         {
             iter_value_t<I> tmp = iter_move(first);
@@ -57,7 +34,7 @@ namespace ranges
             return {lm1, last};
         }
 
-        template<typename I> // Bidirectional
+        template<typename I>
         constexpr subrange<I> rotate_right(I first, I last)
         {
             I lm1 = prev(last);
@@ -67,7 +44,7 @@ namespace ranges
             return {fp1, last};
         }
 
-        template<typename I, typename S> // Forward
+        template<typename I, typename S>
         constexpr subrange<I> rotate_forward(I first, I middle, S last)
         {
             I i = middle;
@@ -113,7 +90,7 @@ namespace ranges
             return x;
         }
 
-        template<typename I> // Random
+        template<typename I>
         constexpr subrange<I> rotate_gcd(I first, I middle, I last)
         {
             auto const m1 = middle - first;
@@ -190,15 +167,13 @@ namespace ranges
             }
             return detail::rotate_forward(first, middle, last);
         }
-    } // namespace detail
-    /// \endcond
+    }
 
     RANGES_FUNC_BEGIN(rotate)
 
-        /// \brief function template \c rotate
         template(typename I, typename S)(
             requires permutable<I> AND sentinel_for<S, I>)
-        constexpr subrange<I> RANGES_FUNC(rotate)(I first, I middle, S last) //
+        constexpr subrange<I> RANGES_FUNC(rotate)(I first, I middle, S last)
         {
             if(first == middle)
             {
@@ -212,10 +187,9 @@ namespace ranges
             return detail::rotate_(first, middle, last, iterator_tag_of<I>{});
         }
 
-        /// \overload
         template(typename Rng, typename I = iterator_t<Rng>)(
             requires range<Rng> AND permutable<I>)
-        constexpr borrowed_subrange_t<Rng> RANGES_FUNC(rotate)(Rng && rng, I middle) //
+        constexpr borrowed_subrange_t<Rng> RANGES_FUNC(rotate)(Rng && rng, I middle)
         {
             return (*this)(begin(rng), std::move(middle), end(rng));
         }
@@ -226,8 +200,7 @@ namespace ranges
     {
         using ranges::rotate;
     }
-    /// @}
-} // namespace ranges
+}
 
 #include <range/v3/detail/epilogue.hpp>
 

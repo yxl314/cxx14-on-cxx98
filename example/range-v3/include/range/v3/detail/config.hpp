@@ -1,22 +1,8 @@
-// Range v3 library
-//
-//  Copyright Eric Niebler 2013-present
-//  Copyright Casey Carter 2016
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-//
-
 #ifndef RANGES_V3_DETAIL_CONFIG_HPP
 #define RANGES_V3_DETAIL_CONFIG_HPP
 
 #include <range/v3/detail/cxx14_compat.hpp>
 
-// Grab some version information.
 #ifndef __has_include
 #include <iosfwd>
 #elif __has_include(<version>)
@@ -43,15 +29,12 @@ namespace ranges
             std::fprintf(stderr, "%s(%d): %s\n", file, line, msg);
             std::abort();
         }
-    } // namespace detail
-} // namespace ranges
+    }
+}
 
 #endif
 
 #ifndef RANGES_ASSERT
-// Always use our hand-rolled assert implementation on older GCCs, which do
-// not allow assert to be used in a constant expression, and on MSVC whose
-// assert is not marked [[noreturn]].
 #if !defined(NDEBUG) && ((defined(__GNUC__) && !defined(__clang__) && \
                           (__GNUC__ < 5 || defined(__MINGW32__))) ||  \
                          defined(_MSVC_STL_VERSION))
@@ -76,15 +59,15 @@ namespace ranges
 #else
 #define RANGES_ASSUME(COND) static_cast<void>(COND)
 #endif
-#endif // RANGES_ASSUME
+#endif
 
 #ifndef RANGES_EXPECT
 #ifdef NDEBUG
 #define RANGES_EXPECT(COND) RANGES_ASSUME(COND)
-#else // NDEBUG
+#else
 #define RANGES_EXPECT(COND) RANGES_ASSERT(COND)
-#endif // NDEBUG
-#endif // RANGES_EXPECT
+#endif
+#endif
 
 #ifndef RANGES_ENSURE_MSG
 #if defined(NDEBUG)
@@ -106,26 +89,22 @@ namespace ranges
     {                                    \
         return (__VA_ARGS__);            \
     }                                    \
-    /**/
 
 #define RANGES_DECLTYPE_AUTO_RETURN_NOEXCEPT(...)                                 \
     noexcept(noexcept(decltype(__VA_ARGS__)(__VA_ARGS__)))->decltype(__VA_ARGS__) \
     {                                                                             \
         return (__VA_ARGS__);                                                     \
     }                                                                             \
-    /**/
 
 #define RANGES_AUTO_RETURN_NOEXCEPT(...)                   \
     noexcept(noexcept(decltype(__VA_ARGS__)(__VA_ARGS__))) \
     {                                                      \
         return (__VA_ARGS__);                              \
     }                                                      \
-    /**/
 
 #define RANGES_DECLTYPE_NOEXCEPT(...) \
-    noexcept(noexcept(decltype(__VA_ARGS__)(__VA_ARGS__)))->decltype(__VA_ARGS__) /**/
+    noexcept(noexcept(decltype(__VA_ARGS__)(__VA_ARGS__)))->decltype(__VA_ARGS__)
 
-// Non-portable forward declarations of standard containers
 #define RANGES_BEGIN_NAMESPACE_STD META_BEGIN_NAMESPACE_STD
 #define RANGES_END_NAMESPACE_STD META_END_NAMESPACE_STD
 #define RANGES_BEGIN_NAMESPACE_VERSION META_BEGIN_NAMESPACE_VERSION
@@ -133,7 +112,6 @@ namespace ranges
 #define RANGES_BEGIN_NAMESPACE_CONTAINER META_BEGIN_NAMESPACE_CONTAINER
 #define RANGES_END_NAMESPACE_CONTAINER META_END_NAMESPACE_CONTAINER
 
-// Database of feature versions
 #define RANGES_CXX_STATIC_ASSERT_11 200410L
 #define RANGES_CXX_STATIC_ASSERT_14 RANGES_CXX_STATIC_ASSERT_11
 #define RANGES_CXX_STATIC_ASSERT_17 201411L
@@ -164,7 +142,7 @@ namespace ranges
 #define RANGES_CXX_STD_14 201402L
 #define RANGES_CXX_STD_17 201703L
 #define RANGES_CXX_THREAD_LOCAL_PRE_STANDARD \
-    200000L // Arbitrary number between 0 and C++11
+    200000L
 #define RANGES_CXX_THREAD_LOCAL_11 RANGES_CXX_STD_11
 #define RANGES_CXX_THREAD_LOCAL_14 RANGES_CXX_THREAD_LOCAL_11
 #define RANGES_CXX_THREAD_LOCAL_17 RANGES_CXX_THREAD_LOCAL_14
@@ -185,7 +163,6 @@ namespace ranges
 #define RANGES_CXX_ALIGNED_NEW_14 0L
 #define RANGES_CXX_ALIGNED_NEW_17 201606L
 
-// Implementation-specific diagnostic control
 #if defined(_MSC_VER) && !defined(__clang__)
 #define RANGES_DIAGNOSTIC_PUSH __pragma(warning(push))
 #define RANGES_DIAGNOSTIC_POP __pragma(warning(pop))
@@ -212,7 +189,6 @@ namespace ranges
 #define RANGES_DIAGNOSTIC_IGNORE_DEPRECATED_DECLARATIONS RANGES_DIAGNOSTIC_IGNORE(4996)
 #define RANGES_DIAGNOSTIC_IGNORE_DEPRECATED_THIS_CAPTURE
 #define RANGES_DIAGNOSTIC_IGNORE_INIT_LIST_LIFETIME
-// Ignores both "divide by zero" and "mod by zero":
 #define RANGES_DIAGNOSTIC_IGNORE_DIVIDE_BY_ZERO RANGES_DIAGNOSTIC_IGNORE(4723 4724)
 #define RANGES_DIAGNOSTIC_IGNORE_UNSIGNED_MATH RANGES_DIAGNOSTIC_IGNORE(4146)
 #define RANGES_DIAGNOSTIC_IGNORE_TRUNCATION RANGES_DIAGNOSTIC_IGNORE(4244)
@@ -229,64 +205,48 @@ namespace ranges
 #endif
 
 #if _MSC_VER < 1927
-#define RANGES_WORKAROUND_MSVC_895622 // Error when phase 1 name binding finds only
-                                      // deleted function
+#define RANGES_WORKAROUND_MSVC_895622
 
 #if _MSC_VER < 1925
-#define RANGES_WORKAROUND_MSVC_779708 // ADL for operands of function type [No workaround]
+#define RANGES_WORKAROUND_MSVC_779708
 
 #if _MSC_VER < 1923
-#define RANGES_WORKAROUND_MSVC_573728 // rvalues of array types bind to lvalue references
-                                      // [no workaround]
-#define RANGES_WORKAROUND_MSVC_934330 // Deduction guide not correctly preferred to copy
-                                      // deduction candidate [No workaround]
+#define RANGES_WORKAROUND_MSVC_573728
+#define RANGES_WORKAROUND_MSVC_934330
 
 #if _MSC_VER < 1922
-#define RANGES_WORKAROUND_MSVC_756601 // constexpr friend non-template erroneously
-                                      // rejected with C3615
-#define RANGES_WORKAROUND_MSVC_793042 // T[0] sometimes accepted as a valid type in SFINAE
-                                      // context
+#define RANGES_WORKAROUND_MSVC_756601
+#define RANGES_WORKAROUND_MSVC_793042
 
 #if _MSC_VER < 1921
-#define RANGES_WORKAROUND_MSVC_785522 // SFINAE failure for error in immediate context
-#define RANGES_WORKAROUND_MSVC_786376 // Assertion casting anonymous union member in
-                                      // trailing-return-type
-#define RANGES_WORKAROUND_MSVC_787074 // Over-eager substitution of dependent type in
-                                      // non-instantiated nested class template
-#define RANGES_WORKAROUND_MSVC_790554 // Assert for return type that uses dependent
-                                      // default non-type template argument
-#endif                                // _MSC_VER < 1921
-#endif                                // _MSC_VER < 1922
-#endif                                // _MSC_VER < 1923
-#endif                                // _MSC_VER < 1925
-#endif                                // _MSC_VER < 1926
-
-#if 1 // Fixed in 1920, but more bugs hiding behind workaround
-#define RANGES_WORKAROUND_MSVC_701385 // Yet another alias expansion error
+#define RANGES_WORKAROUND_MSVC_785522
+#define RANGES_WORKAROUND_MSVC_786376
+#define RANGES_WORKAROUND_MSVC_787074
+#define RANGES_WORKAROUND_MSVC_790554
+#endif
+#endif
+#endif
+#endif
 #endif
 
-#define RANGES_WORKAROUND_MSVC_249830 // constexpr and arguments that aren't subject to
-                                      // lvalue-to-rvalue conversion
-#define RANGES_WORKAROUND_MSVC_677925 // Bogus C2676 "binary '++': '_Ty' does not define
-                                      // this operator"
-#define RANGES_WORKAROUND_MSVC_683388 // decltype(*i) is incorrectly an rvalue reference
-                                      // for pointer-to-array i
-#define RANGES_WORKAROUND_MSVC_688606 // SFINAE failing to account for access control
-                                      // during specialization matching
-#define RANGES_WORKAROUND_MSVC_786312 // Yet another mixed-pack-expansion failure
-#define RANGES_WORKAROUND_MSVC_792338 // Failure to match specialization enabled via call
-                                      // to constexpr function
-#define RANGES_WORKAROUND_MSVC_835948 // Silent bad codegen destroying sized_generator [No
-                                      // workaround]
-#define RANGES_WORKAROUND_MSVC_934264 // Explicitly-defaulted inherited default
-                                      // constructor is not correctly implicitly constexpr
+#if 1
+#define RANGES_WORKAROUND_MSVC_701385
+#endif
+
+#define RANGES_WORKAROUND_MSVC_249830
+#define RANGES_WORKAROUND_MSVC_677925
+#define RANGES_WORKAROUND_MSVC_683388
+#define RANGES_WORKAROUND_MSVC_688606
+#define RANGES_WORKAROUND_MSVC_786312
+#define RANGES_WORKAROUND_MSVC_792338
+#define RANGES_WORKAROUND_MSVC_835948
+#define RANGES_WORKAROUND_MSVC_934264
 #if _MSVC_LANG <= 201703L
 #define RANGES_WORKAROUND_MSVC_OLD_LAMBDA
 #endif
 
 #if _MSVC_LANG <= 201703L
-#define RANGES_WORKAROUND_MSVC_UNUSABLE_SPAN // MSVC provides a <span> header that is
-                                             // guarded against use with std <= 17
+#define RANGES_WORKAROUND_MSVC_UNUSABLE_SPAN
 #endif
 
 #elif defined(__GNUC__) || defined(__clang__)
@@ -346,22 +306,21 @@ namespace ranges
 #define RANGES_WORKAROUND_CWG_1554
 #ifdef __clang__
 #if __clang_major__ < 4
-#define RANGES_WORKAROUND_CLANG_23135 // constexpr leads to premature instantiation on
-                                      // clang-3.x
+#define RANGES_WORKAROUND_CLANG_23135
 #endif
 #if (__clang_major__ >= 7 && __clang_major__ <= 9) || defined(__apple_build_version__)
-#define RANGES_WORKAROUND_CLANG_43400 // template friend is redefinition of itself
+#define RANGES_WORKAROUND_CLANG_43400
 #endif
-#else                                 // __GNUC__
+#else
 #if __GNUC__ < 6
-#define RANGES_WORKAROUND_GCC_UNFILED0 /* Workaround old GCC name lookup bug */
+#define RANGES_WORKAROUND_GCC_UNFILED0
 #endif
 #if __GNUC__ == 7 || __GNUC__ == 8
-#define RANGES_WORKAROUND_GCC_91525 /* Workaround strange GCC ICE */
+#define RANGES_WORKAROUND_GCC_91525
 #endif
 #if __GNUC__ >= 9
 #if __GNUC__ == 9 && __GNUC_MINOR__ < 3 && __cplusplus == RANGES_CXX_STD_17
-#define RANGES_WORKAROUND_GCC_91923 // Failure-to-SFINAE with class type NTTP in C++17
+#define RANGES_WORKAROUND_GCC_91923
 #endif
 #endif
 #endif
@@ -397,7 +356,6 @@ namespace ranges
 #define RANGES_DIAGNOSTIC_SUGGEST_OVERRIDE
 #endif
 
-// Configuration via feature-test macros, with fallback to __cplusplus
 #ifndef RANGES_CXX_VER
 #define RANGES_CXX_VER __cplusplus
 #endif
@@ -496,7 +454,6 @@ namespace ranges
 #define RANGES_CXX_THREAD_LOCAL 0
 #elif defined(__IPHONE_OS_VERSION_MIN_REQUIRED) || \
     (defined(__clang__) && (defined(__CYGWIN__) || defined(__apple_build_version__)))
-// BUGBUG avoid unresolved __cxa_thread_atexit
 #define RANGES_CXX_THREAD_LOCAL RANGES_CXX_THREAD_LOCAL_PRE_STANDARD
 #else
 #define RANGES_CXX_THREAD_LOCAL RANGES_CXX_FEATURE(THREAD_LOCAL)
@@ -505,7 +462,6 @@ namespace ranges
 
 #if !defined(RANGES_DEPRECATED) && !defined(RANGES_DISABLE_DEPRECATED_WARNINGS)
 #if defined(__GNUC__) && !defined(__clang__)
-// GCC's support for [[deprecated("message")]] is unusably buggy.
 #define RANGES_DEPRECATED(MSG) __attribute__((deprecated(MSG)))
 #elif RANGES_CXX_ATTRIBUTE_DEPRECATED && \
     !((defined(__clang__) || defined(__GNUC__)) && RANGES_CXX_STD < RANGES_CXX_STD_14)
@@ -528,11 +484,8 @@ namespace ranges
     __pragma(message(__FILE__ "(" RANGES_STRINGIZE(__LINE__) ") : Warning: " MSG))
 #endif
 #else
-#define RANGES_DEPRECATED_HEADER(MSG) /**/
+#define RANGES_DEPRECATED_HEADER(MSG)
 #endif
-// #ifndef RANGES_DEPRECATED_HEADER
-// #define RANGES_DEPRECATED_HEADER(MSG)
-// #endif
 
 #ifndef RANGES_CXX_COROUTINES
 #if defined(__cpp_coroutines) && defined(__has_include)
@@ -562,13 +515,11 @@ namespace ranges
 #define RANGES_CXX_INLINE_VARIABLES __cpp_inline_variables
 #elif defined(__clang__) && (__clang_major__ == 3 && __clang_minor__ == 9) && \
     RANGES_CXX_VER > RANGES_CXX_STD_14
-// Clang 3.9 supports inline variables in C++17 mode, but doesn't define
-// __cpp_inline_variables
 #define RANGES_CXX_INLINE_VARIABLES RANGES_CXX_INLINE_VARIABLES_17
 #else
 #define RANGES_CXX_INLINE_VARIABLES RANGES_CXX_FEATURE(INLINE_VARIABLES)
-#endif // __cpp_inline_variables
-#endif // RANGES_CXX_INLINE_VARIABLES
+#endif
+#endif
 
 #if RANGES_CXX_INLINE_VARIABLES < RANGES_CXX_INLINE_VARIABLES_17 && \
     !defined(RANGES_DOXYGEN_INVOKED)
@@ -578,33 +529,29 @@ namespace ranges
     {                                                                \
         constexpr auto & name = ::ranges::static_const<type>::value; \
     }
-#else // RANGES_CXX_INLINE_VARIABLES >= RANGES_CXX_INLINE_VARIABLES_17
+#else
 #define RANGES_INLINE_VAR inline
 #define RANGES_INLINE_VARIABLE(type, name) \
     inline constexpr type name{};          \
-    /**/
-#endif // RANGES_CXX_INLINE_VARIABLES
+#endif
 
 #if defined(RANGES_DOXYGEN_INVOKED)
 #define RANGES_DEFINE_CPO(type, name) \
     inline constexpr type name{};     \
-    /**/
 #elif RANGES_CXX_INLINE_VARIABLES < RANGES_CXX_INLINE_VARIABLES_17
 #define RANGES_DEFINE_CPO(type, name)                                \
     namespace                                                        \
     {                                                                \
         constexpr auto & name = ::ranges::static_const<type>::value; \
     }                                                                \
-    /**/
-#else // RANGES_CXX_INLINE_VARIABLES >= RANGES_CXX_INLINE_VARIABLES_17
+#else
 #define RANGES_DEFINE_CPO(type, name) \
     namespace _                       \
     {                                 \
         inline constexpr type name{}; \
     }                                 \
     using namespace _;                \
-    /**/
-#endif // RANGES_CXX_INLINE_VARIABLES
+#endif
 
 #ifndef RANGES_DOXYGEN_INVOKED
 #define RANGES_HIDDEN_DETAIL(...) __VA_ARGS__
@@ -621,7 +568,7 @@ namespace ranges
         struct S;                         \
     }                                     \
     using RANGES_ADL_BARRIER_FOR(S)::S;   \
-    struct RANGES_ADL_BARRIER_FOR(S)::S /**/
+    struct RANGES_ADL_BARRIER_FOR(S)::S
 #else
 #define RANGES_ADL_BARRIER_FOR(S)
 #define RANGES_STRUCT_WITH_ADL_BARRIER(S) S
@@ -635,7 +582,7 @@ namespace ranges
     }                         \
     ;                         \
     RANGES_INLINE_VARIABLE(NAME##_fn, NAME)
-#define RANGES_FUNC(NAME) operator() RANGES_FUNC_CONST_ /**/
+#define RANGES_FUNC(NAME) operator() RANGES_FUNC_CONST_
 #define RANGES_FUNC_CONST_(...) (__VA_ARGS__) const
 #else
 #define RANGES_FUNC_BEGIN(NAME)
@@ -645,16 +592,14 @@ namespace ranges
 
 #ifndef RANGES_CXX_DEDUCTION_GUIDES
 #if defined(__clang__) && defined(__apple_build_version__)
-// Apple's clang version doesn't do deduction guides very well.
 #define RANGES_CXX_DEDUCTION_GUIDES 0
 #elif defined(__cpp_deduction_guides)
 #define RANGES_CXX_DEDUCTION_GUIDES __cpp_deduction_guides
 #else
 #define RANGES_CXX_DEDUCTION_GUIDES RANGES_CXX_FEATURE(DEDUCTION_GUIDES)
-#endif // __cpp_deduction_guides
-#endif // RANGES_CXX_DEDUCTION_GUIDES
+#endif
+#endif
 
-// __VA_OPT__
 #ifndef RANGES_CXX_VA_OPT
 #if __cplusplus > 201703L
 #define RANGES_CXX_THIRD_ARG_(A, B, C, ...) C
@@ -663,7 +608,7 @@ namespace ranges
 #else
 #define RANGES_CXX_VA_OPT 0
 #endif
-#endif // RANGES_CXX_VA_OPT
+#endif
 
 #ifndef RANGES_CXX_IF_CONSTEXPR
 #ifdef __cpp_if_constexpr
@@ -671,9 +616,8 @@ namespace ranges
 #else
 #define RANGES_CXX_IF_CONSTEXPR RANGES_CXX_FEATURE(IF_CONSTEXPR)
 #endif
-#endif // RANGES_CXX_IF_CONSTEXPR
+#endif
 
-// Its not enough for the compiler to support this; the stdlib must support it too.
 #ifndef RANGES_CXX_ALIGNED_NEW
 #if(!defined(_LIBCPP_VERSION) ||                                                 \
     (_LIBCPP_VERSION >= 4000 && !defined(_LIBCPP_HAS_NO_ALIGNED_ALLOCATION))) && \
@@ -683,10 +627,10 @@ namespace ranges
 #else
 #define RANGES_CXX_ALIGNED_NEW RANGES_CXX_FEATURE(ALIGNED_NEW)
 #endif
-#else // _LIBCPP_VERSION < 4000 || __GLIBCXX__ < 20170502
+#else
 #define RANGES_CXX_ALIGNED_NEW 0L
 #endif
-#endif // RANGES_CXX_ALIGNED_NEW
+#endif
 
 #if defined(__clang__)
 #define RANGES_IS_SAME(...) __is_same(__VA_ARGS__)
@@ -698,7 +642,6 @@ namespace ranges
 #define RANGES_IS_SAME(...) cxx14::is_same<__VA_ARGS__>::value
 #endif
 
-// https://gcc.gnu.org/bugzilla/show_bug.cgi?id=93667
 #if defined(__has_cpp_attribute) && __has_cpp_attribute(no_unique_address) && \
     !(defined(__GNUC__) && !defined(__clang__) && __GNUC__ >= 10)
 #define RANGES_NO_UNIQUE_ADDRESS [[no_unique_address]]
@@ -724,7 +667,7 @@ namespace ranges
 #else
 #define RANGES_CONSTEXPR_IF(...) __VA_ARGS__
 #endif
-#endif // RANGES_CONSTEXPR_IF
+#endif
 
 #if !defined(RANGES_BROKEN_CPO_LOOKUP) && !defined(RANGES_DOXYGEN_INVOKED) && \
     (defined(RANGES_WORKAROUND_GCC_UNFILED0) || defined(RANGES_WORKAROUND_MSVC_895622))
@@ -737,11 +680,10 @@ namespace ranges
 #ifndef RANGES_NODISCARD
 #if defined(__has_cpp_attribute) && __has_cpp_attribute(nodiscard)
 #if defined(__clang__) && __cplusplus < 201703L
-// clang complains about using nodiscard in C++14 mode.
 #define RANGES_NODISCARD                           \
     RANGES_DIAGNOSTIC_PUSH                         \
     RANGES_DIAGNOSTIC_IGNORE("-Wc++1z-extensions") \
-    [[nodiscard]] RANGES_DIAGNOSTIC_POP /**/
+    [[nodiscard]] RANGES_DIAGNOSTIC_POP
 #else
 #define RANGES_NODISCARD [[nodiscard]]
 #endif

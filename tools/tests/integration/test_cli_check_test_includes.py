@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """tools/check_test_includes.py CLI 集成测试：真实子进程 + 合成仓库。
 
 只通过命令行入口验证退出码、违规明细定位（文件:行号）与 ``--selftest``。

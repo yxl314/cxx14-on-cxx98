@@ -1,16 +1,3 @@
-/// \file
-// Range v3 library
-//
-//  Copyright Eric Niebler 2013-present
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-//
-
 #ifndef RANGES_V3_VIEW_GROUP_BY_HPP
 #define RANGES_V3_VIEW_GROUP_BY_HPP
 
@@ -41,12 +28,7 @@
 
 namespace ranges
 {
-    // TODO group_by could support Input ranges by keeping mutable state in
-    // the range itself. The group_by view would then be mutable-only and
-    // Input.
 
-    /// \addtogroup group-views
-    /// @{
     template<typename Rng, typename Fun>
     struct group_by_view
       : view_facade<group_by_view<Rng, Fun>,
@@ -55,7 +37,6 @@ namespace ranges
     private:
         friend range_access;
         Rng rng_;
-        // cached version of the end of the first subrange / start of the second subrange
         detail::non_propagating_cache<iterator_t<Rng>> second_;
         semiregular_box_t<Fun> fun_;
 
@@ -199,12 +180,9 @@ namespace ranges
             }
         };
 
-        /// \relates group_by_fn
-        /// \ingroup group-views
         RANGES_INLINE_VARIABLE(group_by_fn, group_by)
-    } // namespace views
-    /// @}
-} // namespace ranges
+    }
+}
 
 #include <range/v3/detail/epilogue.hpp>
 #include <range/v3/detail/satisfy_boost_range.hpp>

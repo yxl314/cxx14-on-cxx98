@@ -1,13 +1,6 @@
-/*
- * Copyright (c) 2015-2020 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #ifndef CPPSORT_UTILITY_MAKE_INTEGER_RANGE_H_
 #define CPPSORT_UTILITY_MAKE_INTEGER_RANGE_H_
 
-////////////////////////////////////////////////////////////
-// Headers
-////////////////////////////////////////////////////////////
 #include <cstddef>
 #include <utility>
 #include <cpp-sort/detail/config.h>
@@ -79,4 +72,4 @@ namespace utility
         = make_integer_range<std::size_t, Begin, End, Step>;
 }}
 
-#endif // CPPSORT_UTILITY_MAKE_INTEGER_RANGE_H_
+#endif

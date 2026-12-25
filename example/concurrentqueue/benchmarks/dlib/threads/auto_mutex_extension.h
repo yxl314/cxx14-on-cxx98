@@ -1,5 +1,3 @@
-// Copyright (C) 2005  Davis E. King (davis@dlib.net)
-// License: Boost Software License   See LICENSE.txt for the full license.
 #ifndef DLIB_AUTO_MUTEX_EXTENSIOn_
 #define DLIB_AUTO_MUTEX_EXTENSIOn_
 
@@ -11,29 +9,9 @@
 namespace dlib
 {
 
-// ----------------------------------------------------------------------------------------
-
     class auto_mutex
     {
-        /*!
-            INITIAL VALUE
-                - if (m != 0) then
-                    - the mutex pointed to by m is locked
-                - if (r != 0) then
-                    - the mutex pointed to by r is locked
-                - if (rw != 0) then
-                    - the mutex pointed to by rw is locked
-                - exactly one of r, m, or rw is not 0.
 
-            CONVENTION
-                - if (m != 0) then
-                    - the mutex pointed to by m is locked
-                - if (r != 0) then
-                    - the mutex pointed to by r is locked
-                - if (rw != 0) then
-                    - the mutex pointed to by rw is locked
-                - exactly one of r, m, or rw is not 0.
-        !*/
     public:
 
         explicit auto_mutex (
@@ -94,12 +72,9 @@ namespace dlib
         const rmutex* r;
         const read_write_mutex* rw;
 
-        // restricted functions
-        auto_mutex(auto_mutex&);        // copy constructor
-        auto_mutex& operator=(auto_mutex&);    // assignment operator
+        auto_mutex(auto_mutex&);
+        auto_mutex& operator=(auto_mutex&);
     };
-
-// ----------------------------------------------------------------------------------------
 
     class auto_mutex_readonly
     {
@@ -167,14 +142,11 @@ namespace dlib
         bool _has_write_lock;
         bool _has_read_lock;
 
-        // restricted functions
-        auto_mutex_readonly(auto_mutex_readonly&);        // copy constructor
-        auto_mutex_readonly& operator=(auto_mutex_readonly&);    // assignment operator
+        auto_mutex_readonly(auto_mutex_readonly&);
+        auto_mutex_readonly& operator=(auto_mutex_readonly&);
     };
-
-// ----------------------------------------------------------------------------------------
 
 }
 
-#endif // DLIB_AUTO_MUTEX_EXTENSIOn_
+#endif
 

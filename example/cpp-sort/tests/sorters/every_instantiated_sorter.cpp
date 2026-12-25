@@ -1,7 +1,3 @@
-/*
- * Copyright (c) 2016-2022 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #include <algorithm>
 #include <forward_list>
 #include <iterator>
@@ -14,13 +10,6 @@
 
 TEST_CASE( "test every instantiated sorter", "[sorters]" )
 {
-    // Sorters are great, but if we can hide the abstraction
-    // under instantiated sorters that look like regular
-    // functions, then it's even better, but we need to test
-    // them to, just to be sure
-    //
-    // Only default_sorter doesn't have a standard instance
-    // since it is already used by default by cppsort::sort
 
     cxx14::vector<long long int> collection; collection.reserve(35);
     auto distribution = dist::shuffled{};

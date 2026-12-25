@@ -1,18 +1,4 @@
 
-// Copyright Aleksey Gurtovoy 2000-2004
-//
-// Distributed under the Boost Software License, Version 1.0. 
-// (See accompanying file LICENSE_1_0.txt or copy at 
-// http://www.boost.org/LICENSE_1_0.txt)
-//
-// See http://www.boost.org/libs/mpl for documentation.
-
-// $Id$
-// $Date$
-// $Revision$
-
-// NO INCLUDE GUARDS, THE HEADER IS INTENDED FOR MULTIPLE INCLUSION!
-
 #if !defined(BOOST_MPL_PREPROCESSING_MODE)
 #   include <boost/mpl/bool.hpp>
 #   include <boost/mpl/aux_/nested_type_wknd.hpp>
@@ -40,21 +26,18 @@ namespace boost { namespace mpl {
           BOOST_MPL_PP_SUB(BOOST_MPL_LIMIT_METAFUNCTION_ARITY, sub) \
         , param \
         ) \
-    /**/
 
 #   define AUX778076_SHIFTED_PARAMS(param, sub) \
     BOOST_MPL_PP_EXT_PARAMS( \
           2, BOOST_MPL_PP_SUB(BOOST_PP_INC(BOOST_MPL_LIMIT_METAFUNCTION_ARITY), sub) \
         , param \
         ) \
-    /**/
 
 #   define AUX778076_SPEC_PARAMS(param) \
     BOOST_MPL_PP_ENUM( \
           BOOST_PP_DEC(BOOST_MPL_LIMIT_METAFUNCTION_ARITY) \
         , param \
         ) \
-    /**/
 
 namespace aux {
 
@@ -119,11 +102,11 @@ struct BOOST_PP_CAT(AUX778076_OP_NAME,impl)<AUX778076_OP_VALUE2>
         : BOOST_PP_CAT(AUX778076_OP_VALUE2,_)
 {
 };
-#endif // BOOST_MSVC == 1300
+#endif
 
-#endif // BOOST_NO_TEMPLATE_PARTIAL_SPECIALIZATION
+#endif
 
-} // namespace aux
+}
 
 template<
       typename BOOST_MPL_AUX_NA_PARAM(T1)

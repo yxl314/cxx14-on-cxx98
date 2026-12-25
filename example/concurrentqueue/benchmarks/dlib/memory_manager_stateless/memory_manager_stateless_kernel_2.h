@@ -1,5 +1,3 @@
-// Copyright (C) 2006  Davis E. King (davis@dlib.net)
-// License: Boost Software License   See LICENSE.txt for the full license.
 #ifndef DLIB_MEMORY_MANAGER_STATELESs_2_
 #define DLIB_MEMORY_MANAGER_STATELESs_2_
 
@@ -15,13 +13,6 @@ namespace dlib
         >
     class memory_manager_stateless_kernel_2
     {
-        /*!      
-            REQUIREMENTS ON mem_manager
-                mem_manager must be an implementation of memory_manager/memory_manager_kernel_abstract.h
-
-            CONVENTION
-                this object has a single global instance of mem_manager 
-        !*/
 
         public:
 
@@ -36,8 +27,6 @@ namespace dlib
             memory_manager_stateless_kernel_2(
             )
             { 
-                // call this just to make sure the mutex is is initialized before 
-                // multiple threads start calling the member functions.
                 global_mutex();
             }
 
@@ -96,9 +85,8 @@ namespace dlib
                 return mm;
             }
 
-            // restricted functions
-            memory_manager_stateless_kernel_2(memory_manager_stateless_kernel_2&);        // copy constructor
-            memory_manager_stateless_kernel_2& operator=(memory_manager_stateless_kernel_2&);    // assignment operator
+            memory_manager_stateless_kernel_2(memory_manager_stateless_kernel_2&);
+            memory_manager_stateless_kernel_2& operator=(memory_manager_stateless_kernel_2&);
     };
 
     template <
@@ -112,7 +100,7 @@ namespace dlib
 
 }
 
-#endif // DLIB_MEMORY_MANAGER_STATELESs_2_
+#endif
 
 
 

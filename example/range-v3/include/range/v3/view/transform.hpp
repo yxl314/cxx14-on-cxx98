@@ -1,16 +1,3 @@
-/// \file
-// Range v3 library
-//
-//  Copyright Eric Niebler 2013-present
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-//
-
 #ifndef RANGES_V3_VIEW_TRANSFORM_HPP
 #define RANGES_V3_VIEW_TRANSFORM_HPP
 
@@ -44,7 +31,6 @@
 
 namespace ranges
 {
-    /// \cond
     namespace detail
     {
         constexpr cardinality transform2_cardinality(cardinality c1, cardinality c2)
@@ -56,9 +42,6 @@ namespace ranges
                              : c1 == unknown || c2 == unknown ? unknown : infinite;
         }
 
-        // clang-format off
-        /// \concept iter_transform_1_readable_
-        /// \brief The \c iter_transform_1_readable_ concept
         template(typename Fun, typename Rng)(
         concept (iter_transform_1_readable_)(Fun, Rng),
             regular_invocable<Fun &, iterator_t<Rng>> AND
@@ -74,14 +57,10 @@ namespace ranges
                 invoke_result_t<Fun &, move_tag, iterator_t<Rng>> &&,
                 invoke_result_t<Fun &, copy_tag, iterator_t<Rng>> const &>
         );
-        /// \concept iter_transform_1_readable
-        /// \brief The \c iter_transform_1_readable concept
         template<typename Fun, typename Rng>
         CPP_concept iter_transform_1_readable =
             CPP_concept_ref(detail::iter_transform_1_readable_, Fun, Rng);
 
-        /// \concept iter_transform_2_readable_
-        /// \brief The \c iter_transform_2_readable_ concept
         template(typename Fun, typename Rng1, typename Rng2)(
         concept (iter_transform_2_readable_)(Fun, Rng1, Rng2),
             regular_invocable<Fun &, iterator_t<Rng1>, iterator_t<Rng2>> AND
@@ -97,17 +76,11 @@ namespace ranges
                 invoke_result_t<Fun &, move_tag, iterator_t<Rng1>, iterator_t<Rng2>> &&,
                 invoke_result_t<Fun &, copy_tag, iterator_t<Rng1>, iterator_t<Rng2>> const &>
         );
-        /// \concept iter_transform_2_readable
-        /// \brief The \c iter_transform_2_readable concept
         template<typename Fun, typename Rng1, typename Rng2>
         CPP_concept iter_transform_2_readable =
             CPP_concept_ref(detail::iter_transform_2_readable_, Fun, Rng1, Rng2);
-        // clang-format on
-    } // namespace detail
-    /// \endcond
+    }
 
-    /// \addtogroup group-views
-    /// @{
     template<typename Rng, typename Fun>
     struct iter_transform_view : view_adaptor<iter_transform_view<Rng, Fun>, Rng>
     {
@@ -136,12 +109,11 @@ namespace ranges
               : fun_(std::move(fun))
             {}
             template(bool Other)(
-                requires IsConst AND CPP_NOT(Other)) //
+                requires IsConst AND CPP_NOT(Other))
             adaptor(adaptor<Other> that)
               : fun_(std::move(that.fun_))
             {}
 
-            // clang-format off
             auto CPP_auto_fun(read)(iterator_t<CRng> it)(const)
             (
                 return invoke(fun_, it)
@@ -150,7 +122,6 @@ namespace ranges
             (
                 return invoke(fun_, move_tag{}, it)
             )
-            // clang-format on
         };
 
         adaptor<false> begin_adaptor()
@@ -191,7 +162,7 @@ namespace ranges
             return ranges::size(this->base());
         }
         CPP_auto_member
-        constexpr auto CPP_fun(size)()(const //
+        constexpr auto CPP_fun(size)()(const
             requires sized_range<Rng const>)
         {
             return ranges::size(this->base());
@@ -251,7 +222,7 @@ namespace ranges
               , end2_(end(parent->rng2_))
             {}
             template(bool Other)(
-                requires Const AND CPP_NOT(Other)) //
+                requires Const AND CPP_NOT(Other))
             sentinel(sentinel<Other> that)
               : end1_(std::move(that.end1_))
               , end2_(std::move(that.end2_))
@@ -286,42 +257,34 @@ namespace ranges
               , it2_(begin_end(parent->rng2_))
             {}
             template(bool Other)(
-                requires Const AND CPP_NOT(Other)) //
+                requires Const AND CPP_NOT(Other))
             cursor(cursor<Other> that)
               : fun_(std::move(that.fun_))
               , it1_(std::move(that.end1_))
               , it2_(std::move(that.end2_))
             {}
-            // clang-format off
             auto CPP_auto_fun(read)()(const)
             (
                 return invoke(fun_, it1_, it2_)
             )
-                // clang-format on
                 void next()
             {
                 ++it1_;
                 ++it2_;
             }
             CPP_member
-            auto equal(cursor const & that) const //
+            auto equal(cursor const & that) const
                 -> CPP_ret(bool)(
                     requires forward_range<Rng1> && forward_range<Rng2>)
             {
-                // By returning true if *any* of the iterators are equal, we allow
-                // transformed ranges to be of different lengths, stopping when the first
-                // one reaches the last.
                 return it1_ == that.it1_ || it2_ == that.it2_;
             }
             bool equal(sentinel<Const> const & s) const
             {
-                // By returning true if *any* of the iterators are equal, we allow
-                // transformed ranges to be of different lengths, stopping when the first
-                // one reaches the last.
                 return it1_ == s.end1_ || it2_ == s.end2_;
             }
             CPP_member
-            auto prev() //
+            auto prev()
                 -> CPP_ret(void)(
                     requires bidirectional_range<R1> && bidirectional_range<R2>)
             {
@@ -336,22 +299,18 @@ namespace ranges
                 ranges::advance(it2_, n);
             }
             CPP_member
-            auto distance_to(cursor const & that) const //
+            auto distance_to(cursor const & that) const
                 -> CPP_ret(difference_type)(
                     requires sized_sentinel_for<iterator_t<R1>, iterator_t<R1>> &&
                         sized_sentinel_for<iterator_t<R2>, iterator_t<R2>>)
             {
-                // Return the smallest distance (in magnitude) of any of the iterator
-                // pairs. This is to accommodate zippers of sequences of different length.
                 difference_type d1 = that.it1_ - it1_, d2 = that.it2_ - it2_;
                 return 0 < d1 ? ranges::min(d1, d2) : ranges::max(d1, d2);
             }
-            // clang-format off
             auto CPP_auto_fun(move)()(const)
             (
                 return invoke(fun_, move_tag{}, it1_, it2_)
             )
-            // clang-format on
         };
 
         template<bool Const>
@@ -373,9 +332,9 @@ namespace ranges
         template(bool Const = true)(
             requires Const AND range<meta::const_if_c<Const, Rng1>> AND
                 range<meta::const_if_c<Const, Rng2>> AND
-                detail::iter_transform_2_readable< //
-                    Fun const, //
-                    meta::const_if_c<Const, Rng1>, //
+                detail::iter_transform_2_readable<
+                    Fun const,
+                    meta::const_if_c<Const, Rng1>,
                     meta::const_if_c<Const, Rng2>>)
         cursor<true> begin_cursor() const
         {
@@ -384,9 +343,9 @@ namespace ranges
         template(bool Const = true)(
             requires Const AND range<meta::const_if_c<Const, Rng1>> AND
                 range<meta::const_if_c<Const, Rng2>> AND
-                detail::iter_transform_2_readable< //
-                    Fun const, //
-                    meta::const_if_c<Const, Rng1>, //
+                detail::iter_transform_2_readable<
+                    Fun const,
+                    meta::const_if_c<Const, Rng1>,
                     meta::const_if_c<Const, Rng2>>)
         end_cursor_t<Const> end_cursor() const
         {
@@ -413,7 +372,7 @@ namespace ranges
           , rng2_(std::move(rng2))
         {}
         CPP_member
-        static constexpr auto size() //
+        static constexpr auto size()
             -> CPP_ret(std::size_t)(
                 requires (my_cardinality >= 0))
         {
@@ -455,7 +414,7 @@ namespace ranges
                 requires viewable_range<Rng> AND input_range<Rng> AND
                     copy_constructible<Fun> AND
                     detail::iter_transform_1_readable<Fun, Rng>)
-            constexpr iter_transform_view<all_t<Rng>, Fun> //
+            constexpr iter_transform_view<all_t<Rng>, Fun>
             operator()(Rng && rng, Fun fun) const
             {
                 return {all(static_cast<Rng &&>(rng)), std::move(fun)};
@@ -467,7 +426,7 @@ namespace ranges
                     copy_constructible<Fun> AND
                     common_with<range_difference_t<Rng1>, range_difference_t<Rng1>> AND
                     detail::iter_transform_2_readable<Fun, Rng1, Rng2>)
-            constexpr iter_transform2_view<all_t<Rng1>, all_t<Rng2>, Fun> //
+            constexpr iter_transform2_view<all_t<Rng1>, all_t<Rng2>, Fun>
             operator()(Rng1 && rng1, Rng2 && rng2, Fun fun) const
             {
                 return {all(static_cast<Rng1 &&>(rng1)),
@@ -488,45 +447,31 @@ namespace ranges
             }
         };
 
-        /// \relates iter_transform_fn
-        /// \ingroup group-views
         RANGES_INLINE_VARIABLE(iter_transform_fn, iter_transform)
 
-        // Don't forget to update views::for_each whenever this set
-        // of concepts changes
-        // clang-format off
-        /// \concept transformable_range_
-        /// \brief The \c transformable_range_ concept
         template(typename Rng, typename Fun)(
         concept (transformable_range_)(Rng, Fun),
             regular_invocable<Fun &, range_reference_t<Rng>> AND
             (!ranges::cxx14_port::is_void<indirect_result_t<Fun &, iterator_t<Rng>>>::value)
         );
-        /// \concept transformable_range
-        /// \brief The \c transformable_range concept
         template<typename Rng, typename Fun>
         CPP_concept transformable_range =
             viewable_range<Rng> && input_range<Rng> &&
             copy_constructible<Fun> &&
             CPP_concept_ref(views::transformable_range_, Rng, Fun);
 
-        /// \concept transformable_ranges_
-        /// \brief The \c transformable_ranges_ concept
         template(typename Rng1, typename Rng2, typename Fun)(
         concept (transformable_ranges_)(Rng1, Rng2, Fun),
             regular_invocable<Fun &, range_reference_t<Rng1>, range_reference_t<Rng2>> AND
             (!ranges::cxx14_port::is_void<
                 indirect_result_t<Fun &, iterator_t<Rng1>, iterator_t<Rng2>>>::value)
         );
-        /// \concept transformable_ranges
-        /// \brief The \c transformable_ranges concept
         template<typename Rng1, typename Rng2, typename Fun>
         CPP_concept transformable_ranges =
             viewable_range<Rng1> && input_range<Rng1> &&
             viewable_range<Rng2> && input_range<Rng2> &&
             copy_constructible<Fun> &&
             CPP_concept_ref(views::transformable_ranges_, Rng1, Rng2, Fun);
-        // clang-format on
 
         struct transform_base_fn
         {
@@ -540,7 +485,7 @@ namespace ranges
 
             template(typename Rng1, typename Rng2, typename Fun)(
                 requires transformable_ranges<Rng1, Rng2, Fun>)
-            constexpr transform2_view<all_t<Rng1>, all_t<Rng2>, Fun> //
+            constexpr transform2_view<all_t<Rng1>, all_t<Rng2>, Fun>
             operator()(Rng1 && rng1, Rng2 && rng2, Fun fun) const
             {
                 return {all(static_cast<Rng1 &&>(rng1)),
@@ -549,37 +494,6 @@ namespace ranges
             }
         };
 
-        /// # ranges::views::transform
-        /// The transform view takes in a function `T -> U` and converts an input
-        /// range of `T` into an output range of `U` by calling the function on every
-        /// element of the input range.
-        ///
-        /// ## Example
-        /// \snippet example/view/transform.cpp transform example
-        ///
-        /// ### Output
-        /// \include example/view/transform_golden.txt
-        ///
-        /// ## Syntax
-        /// ```cpp
-        /// auto output_range = input_range | ranges::views::transform(transform_func);
-        /// ```
-        ///
-        /// ## Parameters
-        /// <pre><b>transform_func</b></pre>
-        ///   - Maps an input value to an output value (`transform_func(T) -> U`)
-        ///
-        /// <pre><b>input_range</b></pre>
-        ///   - The range of elements to transform
-        ///   - Reference type: `T`
-        ///
-        /// <pre><b>output_range</b></pre>
-        ///   - The range of output values
-        ///   - Reference type: `U`
-        ///   - Value type: `decay_t<U>`
-        ///   - This range will have the same category as the input range (excluding
-        ///   contiguous ranges). Contiguous ranges are reduced to random access ranges.
-        ///
         struct transform_fn : transform_base_fn
         {
             using transform_base_fn::operator();
@@ -591,10 +505,8 @@ namespace ranges
             }
         };
 
-        /// \relates transform_fn
-        /// \ingroup group-views
         RANGES_INLINE_VARIABLE(transform_fn, transform)
-    } // namespace views
+    }
 
     namespace cpp20
     {
@@ -607,9 +519,8 @@ namespace ranges
                 cxx14::is_object<F>::value AND
                     regular_invocable<F &, iter_reference_t<iterator_t<Rng>>>)
             using transform_view = ranges::transform_view<Rng, F>;
-    } // namespace cpp20
-    /// @}
-} // namespace ranges
+    }
+}
 
 #include <range/v3/detail/epilogue.hpp>
 

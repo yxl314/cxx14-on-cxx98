@@ -1,13 +1,6 @@
-/*
- * Copyright (c) 2023 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #ifndef CPPSORT_METRICS_COMPARISONS_H_
 #define CPPSORT_METRICS_COMPARISONS_H_
 
-////////////////////////////////////////////////////////////
-// Headers
-////////////////////////////////////////////////////////////
 #include <functional>
 #include <utility>
 #include <cpp-sort/fwd.h>
@@ -24,13 +17,8 @@ namespace cppsort
 {
 namespace metrics
 {
-    ////////////////////////////////////////////////////////////
-    // Tag
 
     struct comparisons_tag {};
-
-    ////////////////////////////////////////////////////////////
-    // Metric
 
     namespace detail
     {
@@ -139,8 +127,6 @@ namespace metrics
 
 namespace cppsort
 {
-    ////////////////////////////////////////////////////////////
-    // is_stable specialization
 
     template<typename Sorter, typename CountType, typename... Args>
     struct is_stable<metrics::comparisons<Sorter, CountType>(Args...)>:
@@ -148,4 +134,4 @@ namespace cppsort
     {};
 }
 
-#endif // CPPSORT_METRICS_COMPARISONS_H_
+#endif

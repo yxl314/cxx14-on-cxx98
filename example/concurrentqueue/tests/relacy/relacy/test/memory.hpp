@@ -5,7 +5,7 @@
 
 struct test_memory_allocation : rl::test_suite<test_memory_allocation, 2>
 {
-    void thread(unsigned /*index*/)
+    void thread(unsigned )
     {
         VAR_T(int)* p1 = new VAR_T(int) (5), i1 = 5, * p11 = new VAR_T(int) (6);
         VAR(p1[0]) = 1;
@@ -22,7 +22,6 @@ struct test_memory_allocation : rl::test_suite<test_memory_allocation, 2>
         int* i4 = new (p4) int (11);
         free(p4);
 
-        //RL_ASSERT(false);
         (void)i1, (void)i2, (void)i3; (void)i4;
     }
 };

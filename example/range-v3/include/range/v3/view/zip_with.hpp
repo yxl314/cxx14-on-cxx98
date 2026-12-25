@@ -1,16 +1,3 @@
-/// \file
-// Range v3 library
-//
-//  Copyright Eric Niebler 2013-present
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-//
-
 #ifndef RANGES_V3_VIEW_ZIP_WITH_HPP
 #define RANGES_V3_VIEW_ZIP_WITH_HPP
 
@@ -44,7 +31,6 @@
 
 namespace ranges
 {
-    /// \cond
     namespace detail
     {
         struct equal_to_
@@ -134,32 +120,23 @@ namespace ranges
                             : State::value == unknown || Value::value == unknown
                                     ? unknown
                                     : infinite>;
-    } // namespace detail
-    /// \endcond
+    }
 
     namespace views
     {
-        // clang-format off
-        /// \concept zippable_with_
-        /// \brief The \c zippable_with_ concept
         template(typename Fun, typename... Rngs)(
         concept (zippable_with_)(Fun, Rngs...),
             invocable<Fun&, iterator_t<Rngs>...> AND
             invocable<Fun&, copy_tag, iterator_t<Rngs>...> AND
             invocable<Fun&, move_tag, iterator_t<Rngs>...>
         );
-        /// \concept zippable_with
-        /// \brief The \c zippable_with concept
         template<typename Fun, typename ...Rngs>
         CPP_concept zippable_with =
             and_v<input_range<Rngs>...> &&
             copy_constructible<Fun> &&
             CPP_concept_ref(views::zippable_with_, Fun, Rngs...);
-        // clang-format on
-    } // namespace views
+    }
 
-    /// \addtogroup group-views
-    /// @{
     template<typename Fun, typename... Rngs>
     struct iter_zip_with_view
       : view_facade<iter_zip_with_view<Fun, Rngs...>,
@@ -193,7 +170,7 @@ namespace ranges
               : ends_(std::move(ends))
             {}
             template(bool Other)(
-                requires Const AND CPP_NOT(Other)) //
+                requires Const AND CPP_NOT(Other))
             sentinel(sentinel<Other> that)
               : ends_(std::move(that.ends_))
             {}
@@ -223,67 +200,57 @@ namespace ranges
               , its_(std::move(its))
             {}
             template(bool Other)(
-                requires Const AND CPP_NOT(Other)) //
+                requires Const AND CPP_NOT(Other))
             cursor(cursor<Other> that)
               : fun_(std::move(that.fun_))
               , its_(std::move(that.its_))
             {}
-            // clang-format off
             auto CPP_auto_fun(read)()(const)
             (
                 return tuple_apply(fun_, its_)
             )
-            // clang-format on
             void next()
             {
                 tuple_for_each(its_, detail::inc);
             }
             CPP_member
-            auto equal(cursor const & that) const //
+            auto equal(cursor const & that) const
                 -> CPP_ret(bool)(
                     requires and_v<
                         sentinel_for<iterator_t<meta::const_if_c<Const, Rngs>>,
                                     iterator_t<meta::const_if_c<Const, Rngs>>>...>)
             {
-                // By returning true if *any* of the iterators are equal, we allow
-                // zipped ranges to be of different lengths, stopping when the first
-                // one reaches the last.
                 return tuple_foldl(tuple_transform(its_, that.its_, detail::equal_to),
                                    false,
                                    [](bool a, bool b) { return a || b; });
             }
             bool equal(sentinel<Const> const & s) const
             {
-                // By returning true if *any* of the iterators are equal, we allow
-                // zipped ranges to be of different lengths, stopping when the first
-                // one reaches the last.
                 return tuple_foldl(tuple_transform(its_, s.ends_, detail::equal_to),
                                    false,
                                    [](bool a, bool b) { return a || b; });
             }
             CPP_member
-            auto prev() //
+            auto prev()
                 -> CPP_ret(void)(
                     requires and_v<bidirectional_range<meta::const_if_c<Const, Rngs>>...>)
             {
                 tuple_for_each(its_, detail::dec);
             }
             CPP_member
-            auto advance(difference_type n) //
+            auto advance(difference_type n)
                 -> CPP_ret(void)(
                     requires and_v<random_access_range<meta::const_if_c<Const, Rngs>>...>)
             {
                 tuple_for_each(its_, bind_back(detail::advance_, n));
             }
             CPP_member
-            auto distance_to(cursor const & that) const //
+            auto distance_to(cursor const & that) const
                 -> CPP_ret(difference_type)(
                     requires and_v<
                         sized_sentinel_for<iterator_t<meta::const_if_c<Const, Rngs>>,
                                            iterator_t<meta::const_if_c<Const, Rngs>>>...>)
             {
-                // Return the smallest distance (in magnitude) of any of the iterator
-                // pairs. This is to accommodate zippers of sequences of different length.
                 if(0 < std::get<0>(that.its_) - std::get<0>(its_))
                     return tuple_foldl(
                         tuple_transform(its_, that.its_, detail::distance_to),
@@ -295,13 +262,11 @@ namespace ranges
                         (std::numeric_limits<difference_type>::min)(),
                         detail::max_);
             }
-            // clang-format off
             template<std::size_t... Is>
             auto CPP_auto_fun(move_)(meta::index_sequence<Is...>)(const)
             (
                 return invoke(fun_, move_tag{}, std::get<Is>(its_)...)
             )
-                // clang-format on
                 auto move() const noexcept(noexcept(cxx14::declval<cursor const &>().move_(
                     meta::make_index_sequence<sizeof...(Rngs)>{})))
                     -> decltype(cxx14::declval<cursor const &>().move_(
@@ -351,7 +316,7 @@ namespace ranges
           , rngs_{std::move(rngs)...}
         {}
         CPP_auto_member
-        constexpr auto CPP_fun(size)()(const //
+        constexpr auto CPP_fun(size)()(const
             requires and_v<sized_range<Rngs const>...>)
         {
             using size_type = common_type_t<range_size_t<Rngs const>...>;
@@ -395,8 +360,8 @@ namespace ranges
         {
             template(typename... Rngs, typename Fun)(
                 requires and_v<viewable_range<Rngs>...> AND
-                    zippable_with<Fun, Rngs...> AND (sizeof...(Rngs) != 0)) //
-            iter_zip_with_view<Fun, all_t<Rngs>...> //
+                    zippable_with<Fun, Rngs...> AND (sizeof...(Rngs) != 0))
+            iter_zip_with_view<Fun, all_t<Rngs>...>
             operator()(Fun fun, Rngs &&... rngs) const
             {
                 return iter_zip_with_view<Fun, all_t<Rngs>...>{
@@ -404,7 +369,7 @@ namespace ranges
             }
 
             template(typename Fun)(
-                requires zippable_with<Fun>) //
+                requires zippable_with<Fun>)
                 constexpr empty_view<detail::decay_t<invoke_result_t<Fun &>>>
                 operator()(Fun) const noexcept
             {
@@ -412,8 +377,6 @@ namespace ranges
             }
         };
 
-        /// \relates iter_zip_with_fn
-        /// \ingroup group-views
         RANGES_INLINE_VARIABLE(iter_zip_with_fn, iter_zip_with)
 
         struct zip_with_fn
@@ -422,7 +385,7 @@ namespace ranges
                 requires and_v<viewable_range<Rngs>...> AND
                     and_v<input_range<Rngs>...> AND copy_constructible<Fun> AND
                     invocable<Fun &, range_reference_t<Rngs>...> AND
-                    (sizeof...(Rngs) != 0)) //
+                    (sizeof...(Rngs) != 0))
             zip_with_view<Fun, all_t<Rngs>...> operator()(Fun fun, Rngs &&... rngs) const
             {
                 return zip_with_view<Fun, all_t<Rngs>...>{
@@ -430,7 +393,7 @@ namespace ranges
             }
 
             template(typename Fun)(
-                requires copy_constructible<Fun> AND invocable<Fun &>) //
+                requires copy_constructible<Fun> AND invocable<Fun &>)
                 constexpr empty_view<detail::decay_t<invoke_result_t<Fun &>>>
                 operator()(Fun) const noexcept
             {
@@ -438,12 +401,9 @@ namespace ranges
             }
         };
 
-        /// \relates zip_with_fn
-        /// \ingroup group-views
         RANGES_INLINE_VARIABLE(zip_with_fn, zip_with)
-    } // namespace views
-    /// @}
-} // namespace ranges
+    }
+}
 
 #include <range/v3/detail/epilogue.hpp>
 

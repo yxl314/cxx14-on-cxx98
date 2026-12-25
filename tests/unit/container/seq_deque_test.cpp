@@ -1,13 +1,3 @@
-// Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
-// 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
-// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
-
-// container 序列容器半区：`deque` 单元测试。
-//
-// 契约来源：docs/test-contract/container-sequences.md §1.3（行 53–68，A/B 类）。
-// 只使用公开聚合头；纯 C++98 + gtest。
 #include <gtest/gtest.h>
 
 #include <cxx14/container/container.hpp>
@@ -25,10 +15,8 @@ namespace
 typedef cxx14::deque<int> IntDeque;
 typedef cxx14::deque<seq_support::Tracked> TrackedDeque;
 typedef cxx14::deque<seq_support::Multi> MultiDeque;
-} // namespace
+}
 
-// CONTRACT: container-sequences:53
-// 类型别名（随机访问迭代器 / 引用 / 分配器）。
 TEST(SeqDeque, TypeAliases)
 {
   EXPECT_TRUE((cxx14::is_same<IntDeque::value_type, int>::value));
@@ -48,8 +36,6 @@ TEST(SeqDeque, TypeAliases)
   EXPECT_EQ(2, static_cast<int>(values.end() - values.begin()));
 }
 
-// CONTRACT: container-sequences:54
-// 构造族：默认/alloc/n/(n,v)/区间/拷贝/拷贝+alloc/tag 移动 + alloc 变体。
 TEST(SeqDeque, Construction)
 {
   IntDeque empty;
@@ -96,8 +82,6 @@ TEST(SeqDeque, Construction)
   EXPECT_TRUE(move_source.empty());
 }
 
-// CONTRACT: container-sequences:55
-// operator=(const deque&) / operator=(tag)：自赋值/自移动守卫；tag 接管后源为空。
 TEST(SeqDeque, Assignment)
 {
   IntDeque target;
@@ -116,13 +100,11 @@ TEST(SeqDeque, Assignment)
   EXPECT_EQ(6, target[1]);
   EXPECT_TRUE(moved_source.empty());
 
-  target = cxx14::move(target); // 自 tag 赋值安全
+  target = cxx14::move(target);
   EXPECT_EQ(static_cast<std::size_t>(2), target.size());
   EXPECT_EQ(6, target[0]);
 }
 
-// CONTRACT: container-sequences:56
-// assign(n, v) / assign(first, last)：替换内容（整数/区间分派）。
 TEST(SeqDeque, Assign)
 {
   IntDeque values;
@@ -139,7 +121,7 @@ TEST(SeqDeque, Assign)
   EXPECT_EQ(3, values[0]);
   EXPECT_EQ(5, values[2]);
 
-  values.assign(source, source); // 空区间
+  values.assign(source, source);
   EXPECT_TRUE(values.empty());
 
   values.assign(source, source + 2);
@@ -149,8 +131,6 @@ TEST(SeqDeque, Assign)
   EXPECT_EQ(4, values[1]);
 }
 
-// CONTRACT: container-sequences:57
-// at / operator[] / front / back（const 两套）；at 越界抛 out_of_range。
 TEST(SeqDeque, ElementAccess)
 {
   IntDeque values;
@@ -178,8 +158,6 @@ TEST(SeqDeque, ElementAccess)
   EXPECT_THROW(const_values.at(3), std::out_of_range);
 }
 
-// CONTRACT: container-sequences:58
-// 8 个迭代器入口；随机访问算术（跨块）；两端插入不使中间迭代器失效的可观察语义。
 TEST(SeqDeque, Iterators)
 {
   IntDeque values;
@@ -203,7 +181,6 @@ TEST(SeqDeque, Iterators)
   EXPECT_EQ(4, *const_values.rbegin());
   EXPECT_EQ(4, static_cast<int>(const_values.cend() - const_values.cbegin()));
 
-  // 跨块算术：构造超过一个节点的元素数（节点容量按 sizeof(T) 计算）。
   IntDeque large;
   const std::size_t count = 1000;
   for (std::size_t i = 0; i < count; ++i)
@@ -220,8 +197,6 @@ TEST(SeqDeque, Iterators)
   EXPECT_EQ(500, sum);
 }
 
-// CONTRACT: container-sequences:59
-// size/max_size/empty（deque 无 capacity/reserve/data —— 由负向用例证明不提供）。
 TEST(SeqDeque, CapacityQueries)
 {
   IntDeque values;
@@ -240,8 +215,6 @@ TEST(SeqDeque, CapacityQueries)
   EXPECT_EQ(1, values.back());
 }
 
-// CONTRACT: container-sequences:60
-// shrink_to_fit()：非绑定请求；内容保持（元素搬运为拷贝语义）、空容器安全。
 TEST(SeqDeque, ShrinkToFit)
 {
   IntDeque values;
@@ -263,8 +236,6 @@ TEST(SeqDeque, ShrinkToFit)
   EXPECT_EQ(3, small[1]);
 }
 
-// CONTRACT: container-sequences:61
-// push_back / push_front（拷贝 + tag 载体）：两端追加、分块边界快/慢路径。
 TEST(SeqDeque, PushBackAndFront)
 {
   IntDeque values;
@@ -276,7 +247,6 @@ TEST(SeqDeque, PushBackAndFront)
   EXPECT_EQ(1, values[1]);
   EXPECT_EQ(2, values[2]);
 
-  // 跨节点边界：两端各压入超过一个节点的元素。
   const std::size_t count = 600;
   for (std::size_t i = 0; i < count; ++i)
     {
@@ -287,7 +257,6 @@ TEST(SeqDeque, PushBackAndFront)
   EXPECT_EQ(static_cast<int>(count - 1), values.front());
   EXPECT_EQ(static_cast<int>(1000 + count - 1), values.back());
 
-  // tag 载体：Tracked 走移动入口（含节点边界慢路径）。
   seq_support::Tracked::reset();
   {
     TrackedDeque tracked;
@@ -310,8 +279,6 @@ TEST(SeqDeque, PushBackAndFront)
   EXPECT_EQ(0, seq_support::Tracked::alive());
 }
 
-// CONTRACT: container-sequences:62
-// pop_back / pop_front：两端删除并析构元素。
 TEST(SeqDeque, PopBackAndFront)
 {
   seq_support::Tracked::reset();
@@ -336,8 +303,6 @@ TEST(SeqDeque, PopBackAndFront)
   EXPECT_EQ(0, seq_support::Tracked::alive());
 }
 
-// CONTRACT: container-sequences:63
-// emplace_back/emplace_front/emplace(pos) 0~8 元：原位构造（pos 版返回 iterator）。
 TEST(SeqDeque, EmplaceArityMatrix)
 {
   MultiDeque values;
@@ -363,15 +328,12 @@ TEST(SeqDeque, EmplaceArityMatrix)
   EXPECT_EQ(static_cast<std::size_t>(11), values.size());
   EXPECT_EQ(1, inserted - values.begin());
 
-  inserted = values.emplace(values.end()); // 末尾 pos 版
+  inserted = values.emplace(values.end());
   EXPECT_EQ(0, inserted->argc);
-  inserted = values.emplace(values.begin()); // 首端 pos 版
+  inserted = values.emplace(values.begin());
   EXPECT_EQ(0, inserted->argc);
 }
 
-// CONTRACT: container-sequences:64
-// insert(pos, v) / insert(pos, n, v) / insert(pos, first, last) / insert(pos, tag)：
-// 首/中/尾插入，返回指向首个插入元素的 iterator；tag 载体走移动入口。
 TEST(SeqDeque, InsertVariants)
 {
   IntDeque values;
@@ -383,30 +345,29 @@ TEST(SeqDeque, InsertVariants)
   EXPECT_EQ(1, inserted - values.begin());
   EXPECT_EQ(static_cast<std::size_t>(3), values.size());
 
-  inserted = values.insert(values.begin(), 0); // 首端
+  inserted = values.insert(values.begin(), 0);
   EXPECT_EQ(0, *inserted);
-  inserted = values.insert(values.end(), 8); // 尾端
+  inserted = values.insert(values.end(), 8);
   EXPECT_EQ(8, *inserted);
   EXPECT_EQ(static_cast<std::size_t>(5), values.size());
   EXPECT_EQ(0, values.front());
   EXPECT_EQ(8, values.back());
 
-  inserted = values.insert(values.begin() + 2, 2, 7); // 填充
+  inserted = values.insert(values.begin() + 2, 2, 7);
   EXPECT_EQ(7, *inserted);
   EXPECT_EQ(static_cast<std::size_t>(7), values.size());
 
   const int extra[] = {51, 52};
-  inserted = values.insert(values.begin() + 1, extra, extra + 2); // 区间
+  inserted = values.insert(values.begin() + 1, extra, extra + 2);
   EXPECT_EQ(51, *inserted);
   EXPECT_EQ(static_cast<std::size_t>(9), values.size());
   EXPECT_EQ(51, values[1]);
   EXPECT_EQ(52, values[2]);
 
-  inserted = values.insert(values.begin(), extra, extra); // 空区间 no-op
+  inserted = values.insert(values.begin(), extra, extra);
   EXPECT_TRUE(values.begin() == inserted);
   EXPECT_EQ(static_cast<std::size_t>(9), values.size());
 
-  // tag 载体插入：Tracked 走移动入口（源被搬空）。
   seq_support::Tracked::reset();
   {
     TrackedDeque tracked;
@@ -421,43 +382,39 @@ TEST(SeqDeque, InsertVariants)
     EXPECT_EQ(seq_support::Tracked::moved_from, carrier.value);
     EXPECT_EQ(static_cast<std::size_t>(3), tracked.size());
   }
-  EXPECT_EQ(0, seq_support::Tracked::alive()); // 含被移走的 carrier，全部析构
+  EXPECT_EQ(0, seq_support::Tracked::alive());
   seq_support::Tracked::reset();
 }
 
-// CONTRACT: container-sequences:65
-// erase(pos) / erase(first, last)：单点/区间删除，返回后继 iterator。
 TEST(SeqDeque, Erase)
 {
   IntDeque values;
   for (int i = 1; i <= 6; ++i)
     values.push_back(i);
 
-  IntDeque::iterator next = values.erase(values.begin() + 1); // 删 2
+  IntDeque::iterator next = values.erase(values.begin() + 1);
   EXPECT_EQ(3, *next);
   EXPECT_EQ(static_cast<std::size_t>(5), values.size());
 
-  next = values.erase(values.end() - 1); // 删尾部
+  next = values.erase(values.end() - 1);
   EXPECT_TRUE(values.end() == next);
   EXPECT_EQ(static_cast<std::size_t>(4), values.size());
 
-  next = values.erase(values.begin(), values.begin() + 2); // 删 1,3
+  next = values.erase(values.begin(), values.begin() + 2);
   EXPECT_EQ(4, *next);
   EXPECT_EQ(static_cast<std::size_t>(2), values.size());
   EXPECT_EQ(4, values[0]);
   EXPECT_EQ(5, values[1]);
 
-  next = values.erase(values.begin(), values.begin()); // 空区间
+  next = values.erase(values.begin(), values.begin());
   EXPECT_TRUE(values.begin() == next);
   EXPECT_EQ(static_cast<std::size_t>(2), values.size());
 
-  next = values.erase(values.begin(), values.end()); // 全清
+  next = values.erase(values.begin(), values.end());
   EXPECT_TRUE(values.end() == next);
   EXPECT_TRUE(values.empty());
 }
 
-// CONTRACT: container-sequences:66
-// resize(n) / resize(n, v)：增删到 n（默认/拷贝填充）。
 TEST(SeqDeque, Resize)
 {
   IntDeque values;
@@ -475,7 +432,7 @@ TEST(SeqDeque, Resize)
   EXPECT_EQ(static_cast<std::size_t>(2), values.size());
   EXPECT_EQ(1, values[0]);
 
-  values.resize(static_cast<std::size_t>(2)); // 等长
+  values.resize(static_cast<std::size_t>(2));
   EXPECT_EQ(static_cast<std::size_t>(2), values.size());
 
   values.resize(static_cast<std::size_t>(4), 7);
@@ -494,8 +451,6 @@ TEST(SeqDeque, Resize)
   EXPECT_EQ(0, seq_support::Tracked::alive());
 }
 
-// CONTRACT: container-sequences:67
-// clear() / swap(deque&) / 自由 swap。
 TEST(SeqDeque, ClearAndSwap)
 {
   IntDeque values;
@@ -504,7 +459,7 @@ TEST(SeqDeque, ClearAndSwap)
   values.clear();
   EXPECT_TRUE(values.empty());
   EXPECT_EQ(static_cast<std::size_t>(0), values.size());
-  values.clear(); // 空容器再 clear
+  values.clear();
 
   IntDeque lhs;
   lhs.push_back(1);
@@ -528,8 +483,6 @@ TEST(SeqDeque, ClearAndSwap)
   EXPECT_EQ(static_cast<std::size_t>(1), empty.size());
 }
 
-// CONTRACT: container-sequences:68
-// 比较运算：逐元素字典序，六个运算符。
 TEST(SeqDeque, Comparisons)
 {
   IntDeque abc;
@@ -559,11 +512,6 @@ TEST(SeqDeque, Comparisons)
   EXPECT_TRUE(abd >= abc);
   EXPECT_FALSE(abc <= prefix);
 }
-
-// ===========================================================================
-// 覆盖率补充：节点边界 emplace 元数矩阵 / 迭代器全运算 / 分配失败回滚 /
-// insert/erase 边界决策点。
-// ===========================================================================
 
 TEST(SeqDequeCoverage, EmplaceArityBoundaryBackPaths)
 {
@@ -667,7 +615,6 @@ TEST(SeqDequeCoverage, EmplacePositionBoundaryPaths)
   for (int i = 0; i < 20; ++i)
     values.emplace_back(i);
 
-  // pos == begin / end / middle，0~8 元各路径。
   values.emplace(values.begin());
   values.emplace(values.begin(), 1);
   values.emplace(values.begin(), 1, 2);
@@ -747,7 +694,6 @@ TEST(SeqDequeCoverage, IteratorArithmeticAllOperations)
   copy--;
   EXPECT_EQ(70, *copy);
 
-  // const_iterator 转换与跨节点算术。
   IntDeque::const_iterator cit = values.begin() + 10;
   EXPECT_EQ(10, *cit);
   cit += 189;
@@ -755,7 +701,6 @@ TEST(SeqDequeCoverage, IteratorArithmeticAllOperations)
   EXPECT_EQ(199, *(values.cend() - 1));
   EXPECT_EQ(200, values.cend() - values.cbegin());
 
-  // 默认构造迭代器与相等性。
   IntDeque::iterator default_a;
   IntDeque::iterator default_b;
   EXPECT_TRUE(default_a == default_b);
@@ -767,13 +712,11 @@ TEST(SeqDequeCoverage, BaseAllocationFailures)
   typedef cxx14::deque<int, Alloc> IdDeque;
   seq_support::AllocStats::reset();
 
-  // map 分配失败：_M_initialize_map 的第一段回滚。
   seq_support::AllocStats::fail_after() = 0;
   EXPECT_THROW(IdDeque map_failure(static_cast<std::size_t>(10)),
                std::bad_alloc);
   seq_support::AllocStats::fail_after() = -1;
 
-  // 节点分配失败：map 已分配，节点分配中途抛出。
   seq_support::AllocStats::fail_after() = 1;
   EXPECT_THROW(IdDeque node_failure(static_cast<std::size_t>(80)),
                std::bad_alloc);
@@ -823,16 +766,16 @@ TEST(SeqDequeCoverage, AssignRangesAndIntegers)
   values.push_back(9);
 
   const int source[] = {1, 2, 3, 4, 5};
-  values.assign(source, source + 5); // 区间增长
+  values.assign(source, source + 5);
   EXPECT_EQ(static_cast<std::size_t>(5), values.size());
-  values.assign(source, source + 2); // 区间收缩
+  values.assign(source, source + 2);
   EXPECT_EQ(static_cast<std::size_t>(2), values.size());
-  values.assign(source + 2, source + 2); // 空区间
+  values.assign(source + 2, source + 2);
   EXPECT_TRUE(values.empty());
 
-  values.assign(static_cast<std::size_t>(30), 7); // 填充增长
+  values.assign(static_cast<std::size_t>(30), 7);
   EXPECT_EQ(static_cast<std::size_t>(30), values.size());
-  values.assign(static_cast<std::size_t>(2), 8); // 填充收缩
+  values.assign(static_cast<std::size_t>(2), 8);
   EXPECT_EQ(static_cast<std::size_t>(2), values.size());
 
   IntDeque other(values);
@@ -846,21 +789,21 @@ TEST(SeqDequeCoverage, InsertAtBoundariesAndReallocation)
   for (int i = 0; i < 100; ++i)
     values.push_back(i);
 
-  values.insert(values.begin(), -1); // 首端
+  values.insert(values.begin(), -1);
   EXPECT_EQ(-1, values.front());
-  values.insert(values.end(), 100); // 尾端
+  values.insert(values.end(), 100);
   EXPECT_EQ(100, values.back());
-  values.insert(values.begin() + 50, 5000); // 中间
+  values.insert(values.begin() + 50, 5000);
 
-  values.insert(values.begin(), static_cast<std::size_t>(3), -2); // fill 首端
-  values.insert(values.end(), static_cast<std::size_t>(3), 101); // fill 尾端
-  values.insert(values.begin() + 10, static_cast<std::size_t>(3), 777); // fill 中间
+  values.insert(values.begin(), static_cast<std::size_t>(3), -2);
+  values.insert(values.end(), static_cast<std::size_t>(3), 101);
+  values.insert(values.begin() + 10, static_cast<std::size_t>(3), 777);
 
   const int extra[] = {41, 42, 43};
-  values.insert(values.begin(), extra, extra + 3); // range 首端
-  values.insert(values.end(), extra, extra + 2); // range 尾端
-  values.insert(values.begin() + 20, extra, extra + 3); // range 中间
-  values.insert(values.begin(), extra, extra); // 空区间
+  values.insert(values.begin(), extra, extra + 3);
+  values.insert(values.end(), extra, extra + 2);
+  values.insert(values.begin() + 20, extra, extra + 3);
+  values.insert(values.begin(), extra, extra);
 
   seq_support::Tracked::reset();
   {
@@ -883,22 +826,22 @@ TEST(SeqDequeCoverage, EraseAtBoundaries)
   for (int i = 0; i < 100; ++i)
     values.push_back(i);
 
-  values.erase(values.begin()); // 首端
+  values.erase(values.begin());
   EXPECT_EQ(1, values.front());
-  values.erase(values.end() - 1); // 尾端
+  values.erase(values.end() - 1);
   EXPECT_EQ(98, values.back());
-  values.erase(values.begin() + 40); // 中间
+  values.erase(values.begin() + 40);
   EXPECT_EQ(static_cast<std::size_t>(97), values.size());
 
-  values.erase(values.begin(), values.begin() + 10); // 区间首端
+  values.erase(values.begin(), values.begin() + 10);
   EXPECT_EQ(11, values.front());
-  values.erase(values.end() - 5, values.end()); // 区间尾端
+  values.erase(values.end() - 5, values.end());
   EXPECT_EQ(static_cast<std::size_t>(82), values.size());
 
   const std::size_t before = values.size();
-  values.erase(values.begin() + 5, values.begin() + 5); // 空区间
+  values.erase(values.begin() + 5, values.begin() + 5);
   EXPECT_EQ(before, values.size());
-  values.erase(values.begin(), values.end()); // 全清
+  values.erase(values.begin(), values.end());
   EXPECT_TRUE(values.empty());
 }
 
@@ -922,7 +865,6 @@ TEST(SeqDequeCoverage, ShrinkToFitVariants)
   EXPECT_EQ(5, single.front());
 }
 
-// 覆盖率补充（第二轮）：middle 位置 emplace 0~8 元（_M_insert_aux_value 路径）。
 TEST(SeqDequeCoverage2, EmplaceMiddleAllArities)
 {
   MultiDeque values;
@@ -930,9 +872,9 @@ TEST(SeqDequeCoverage2, EmplaceMiddleAllArities)
     values.emplace_back(i);
 
   MultiDeque::iterator middle = values.begin() + 4;
-  MultiDeque::iterator inserted = values.emplace(middle); // 0 元
+  MultiDeque::iterator inserted = values.emplace(middle);
   EXPECT_EQ(0, inserted->argc);
-  inserted = values.emplace(values.begin() + 2, 1); // 1 元
+  inserted = values.emplace(values.begin() + 2, 1);
   EXPECT_EQ(1, inserted->argc);
   inserted = values.emplace(values.begin() + 2, 1, 2);
   EXPECT_EQ(2, inserted->argc);
@@ -951,9 +893,6 @@ TEST(SeqDequeCoverage2, EmplaceMiddleAllArities)
   EXPECT_TRUE(values.size() >= 19);
 }
 
-// ---------------------------------------------------------------------------
-// emplace(pos, ...) 在 end() 处的 1/3/4/6/7/8 元重载（此前只覆盖 begin 侧）。
-// ---------------------------------------------------------------------------
 TEST(SeqDequeCoverage3, EmplaceAtEndAllArities)
 {
   MultiDeque values;

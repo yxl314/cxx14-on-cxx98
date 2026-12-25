@@ -1,23 +1,3 @@
-// Range v3 library
-//
-//  Copyright Eric Niebler 2014-present
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-
-//===----------------------------------------------------------------------===//
-//
-//                     The LLVM Compiler Infrastructure
-//
-// This file is dual licensed under the MIT and the University of Illinois Open
-// Source Licenses. See LICENSE.TXT for details.
-//
-//===----------------------------------------------------------------------===//
-
 #include <memory>
 #include <random>
 #include <vector>
@@ -35,14 +15,14 @@ namespace
 {
     std::mt19937 gen;
 
-#if !defined(__clang__) || !defined(_MSVC_STL_VERSION) // Avoid #890
+#if !defined(__clang__) || !defined(_MSVC_STL_VERSION)
     struct indirect_less
     {
         template<class P>
         bool operator()(const P& x, const P& y)
             {return *x < *y;}
     };
-#endif // Avoid #890
+#endif
 
     template<class RI>
     void
@@ -113,7 +93,6 @@ namespace
     {
         RANGES_ENSURE(N > 0);
         RANGES_ENSURE(M > 0);
-        // create array length N filled with M different numbers
         int* array = new int[N];
         int x = 0;
         for (int i = 0; i < N; ++i)
@@ -123,25 +102,19 @@ namespace
                 x = 0;
         }
 
-        // test saw tooth pattern
         CHECK(ranges::stable_sort(array, array+N) == array+N);
         CHECK(std::is_sorted(array, array+N));
-        // test random pattern
         std::shuffle(array, array+N, gen);
         CHECK(ranges::stable_sort(array, array+N) == array+N);
         CHECK(std::is_sorted(array, array+N));
-        // test sorted pattern
         CHECK(ranges::stable_sort(array, array+N) == array+N);
         CHECK(std::is_sorted(array, array+N));
-        // test reverse sorted pattern
         std::reverse(array, array+N);
         CHECK(ranges::stable_sort(array, array+N) == array+N);
         CHECK(std::is_sorted(array, array+N));
-        // test swap ranges 2 pattern
         std::swap_ranges(array, array+N/2, array+N/2);
         CHECK(ranges::stable_sort(array, array+N) == array+N);
         CHECK(std::is_sorted(array, array+N));
-        // test reverse swap ranges 2 pattern
         std::reverse(array, array+N);
         std::swap_ranges(array, array+N/2, array+N/2);
         CHECK(ranges::stable_sort(array, array+N) == array+N);
@@ -171,11 +144,9 @@ namespace
 
 int main()
 {
-    // test null range
     int d = 0;
     int * r = ranges::stable_sort(&d, &d);
     CHECK(r == &d);
-    // exhaustively test all possibilities up to length 8
     test_sort_<1>();
     test_sort_<2>();
     test_sort_<3>();
@@ -196,8 +167,7 @@ int main()
     test_larger_sorts(1000);
     test_larger_sorts(1009);
 
-#if !defined(__clang__) || !defined(_MSVC_STL_VERSION) // Avoid #890
-    // Check move-only types
+#if !defined(__clang__) || !defined(_MSVC_STL_VERSION)
     {
         std::vector<std::unique_ptr<int> > v(1000);
         for(int i = 0; (std::size_t)i < v.size(); ++i)
@@ -207,7 +177,6 @@ int main()
             CHECK(*v[i] == i);
     }
 
-    // Check projections
     {
         std::vector<S> v(1000, S{});
         for(int i = 0; (std::size_t)i < v.size(); ++i)
@@ -223,7 +192,6 @@ int main()
         }
     }
 
-    // Check rvalue container
     {
         std::vector<S> v(1000, S{});
         for(int i = 0; (std::size_t)i < v.size(); ++i)
@@ -239,7 +207,6 @@ int main()
         }
     }
 
-    // Check rvalue forwarding range
     {
         std::vector<S> v(1000, S{});
         for(int i = 0; (std::size_t)i < v.size(); ++i)
@@ -254,7 +221,7 @@ int main()
             CHECK((std::size_t)v[i].j == v.size() - i - 1);
         }
     }
-#endif // Avoid #890
+#endif
 
     return ::test_result();
 }

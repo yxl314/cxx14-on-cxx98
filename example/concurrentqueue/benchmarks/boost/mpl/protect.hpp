@@ -2,19 +2,6 @@
 #ifndef BOOST_MPL_PROTECT_HPP_INCLUDED
 #define BOOST_MPL_PROTECT_HPP_INCLUDED
 
-// Copyright Peter Dimov 2001
-// Copyright Aleksey Gurtovoy 2002-2004
-//
-// Distributed under the Boost Software License, Version 1.0. 
-// (See accompanying file LICENSE_1_0.txt or copy at 
-// http://www.boost.org/LICENSE_1_0.txt)
-//
-// See http://www.boost.org/libs/mpl for documentation.
-
-// $Id$
-// $Date$
-// $Revision$
-
 #include <boost/mpl/aux_/arity.hpp>
 #include <boost/mpl/aux_/config/dtp.hpp>
 #include <boost/mpl/aux_/nttp_decl.hpp>
@@ -42,7 +29,7 @@ struct arity< protect<T>, N >
     : arity<T,N>
 { 
 };
-} // namespace aux
+}
 #endif
 
 BOOST_MPL_AUX_NA_SPEC_MAIN(1, protect)
@@ -52,4 +39,4 @@ BOOST_MPL_AUX_NA_SPEC_TEMPLATE_ARITY(1, 1, protect)
 
 }}
 
-#endif // BOOST_MPL_PROTECT_HPP_INCLUDED
+#endif

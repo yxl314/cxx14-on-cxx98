@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """`tools/api_diff.py` 单元测试。
 
 全部使用合成 JSON payload / 临时文件，不触发 api_inventory / libclang。
@@ -52,11 +51,6 @@ def _emit_args(**overrides):
                   strict_mismatch=False, report="", check_report=False)
     values.update(overrides)
     return types.SimpleNamespace(**values)
-
-
-# ---------------------------------------------------------------------------
-# 规范化 / 索引
-# ---------------------------------------------------------------------------
 
 
 def test_load_json_uses_json_loads(tmp_path):
@@ -145,11 +139,6 @@ def test_name_kinds_groups_names():
 ])
 def test_kind_compatible(ref_kind, tgt_kind, expected):
     assert api_diff._kind_compatible(ref_kind, tgt_kind) is expected
-
-
-# ---------------------------------------------------------------------------
-# missing / extra / mismatch
-# ---------------------------------------------------------------------------
 
 
 def test_exempt_matches_full_qualname_then_basename():
@@ -280,11 +269,6 @@ def test_split_levels_separates_member_and_top_items():
     ]
 
 
-# ---------------------------------------------------------------------------
-# 单模块对账
-# ---------------------------------------------------------------------------
-
-
 def _diff_cfg():
     return {
         "modules": {
@@ -367,11 +351,6 @@ def test_diff_module_rejects_empty_surfaces(ref_symbols, tgt_symbols,
     assert str(exc.value) == message
 
 
-# ---------------------------------------------------------------------------
-# surface / umbrella 读取
-# ---------------------------------------------------------------------------
-
-
 def _write_surface(root, module, surface, payload):
     _write_json(root / "data" / "api" / ("%s-%s.json" % (module, surface)),
                 payload)
@@ -414,11 +393,6 @@ def test_load_umbrella_missing_valid_and_corrupt(tmp_path):
         api_diff._load_umbrella(repo, "data/api")
 
 
-# ---------------------------------------------------------------------------
-# 报告生成 / 报告校验
-# ---------------------------------------------------------------------------
-
-
 def test_report_markdown_renders_extension_sections_and_truncation():
     extension = _result("move", extension=True, reference=0, target=106)
     mismatch_items = [
@@ -455,12 +429,10 @@ def test_report_markdown_renders_extension_sections_and_truncation():
     assert "### 签名偏差（101）" in markdown
     assert "- `foo`（function）：reference=['int()'] target=['long()']" in \
         markdown
-    # empty 模块：空列表走 “（无）” 分支，且没有 mismatch 段。
     empty_section = markdown.split("## empty", 1)[1].split("## small", 1)[0]
     assert "### 未豁免缺失（顶层）（0）" in empty_section
     assert "（无）" in empty_section
     assert "### 签名偏差" not in empty_section
-    # small 模块：非空但 <= 200，逐项输出。
     small_section = markdown.split("## small", 1)[1]
     assert "- `only`（function）" in small_section
     assert "- `allowed`（class）" in small_section
@@ -498,11 +470,6 @@ def test_parse_args_defaults_and_all_options():
     assert args.umbrella is True
     assert args.report == "rep.md"
     assert args.check_report is True
-
-
-# ---------------------------------------------------------------------------
-# 结果收集 / 门禁判定
-# ---------------------------------------------------------------------------
 
 
 def test_collect_results_handles_skip_extension_and_umbrella(tmp_path):
@@ -629,11 +596,6 @@ def test_gate_reasons_without_any_findings():
             strict_extra=True, strict_mismatch=True)) == []
 
 
-# ---------------------------------------------------------------------------
-# 报告输出
-# ---------------------------------------------------------------------------
-
-
 def test_emit_report_check_requires_report_path(capsys):
     args = types.SimpleNamespace(check_report=True, report="", json=False)
     assert api_diff._emit_report([], args, "/repo") == 2
@@ -711,11 +673,6 @@ def test_emit_report_without_report_path_is_noop(capsys):
     assert captured.err == ""
 
 
-# ---------------------------------------------------------------------------
-# 总输出 / 门禁
-# ---------------------------------------------------------------------------
-
-
 def test_emit_table_and_json(capsys):
     results = [_result("m", reference=2, target=3)]
     assert api_diff._emit(results, _emit_args(), "/repo") == 0
@@ -770,11 +727,6 @@ def test_emit_propagates_report_check_failure(capsys):
     assert "需要非空 --report" in capsys.readouterr().err
 
 
-# ---------------------------------------------------------------------------
-# main
-# ---------------------------------------------------------------------------
-
-
 def _repo_with_data(tmp_path, missing=True):
     repo = tmp_path / "repo"
     _write_surface(repo, "m", "reference", _payload(
@@ -798,7 +750,6 @@ def test_main_report_and_json_mode(tmp_path, capsys):
     assert rc == 0
     assert "report ->" in capsys.readouterr().err
     assert (repo / "docs" / "report.md").is_file()
-    # --json 的 JSON 输出在 stdout；重新运行以单独断言。
     rc = api_diff.main([
         "--repo", str(repo), "--config", str(cfg_path),
         "--out-dir", "data/api", "--report", "", "--json",

@@ -1,18 +1,3 @@
-/*
- * Distributed under the Boost Software License, Version 1.0.
- * (See accompanying file LICENSE_1_0.txt or copy at
- * http://www.boost.org/LICENSE_1_0.txt)
- *
- * Copyright (c) 2009 Helge Bahmann
- * Copyright (c) 2012 Tim Blechmann
- * Copyright (c) 2014 Andrey Semashev
- */
-/*!
- * \file   atomic/detail/ops_gcc_x86_dcas.hpp
- *
- * This header contains implementation of the double-width CAS primitive for x86.
- */
-
 #ifndef BOOST_ATOMIC_DETAIL_OPS_GCC_X86_DCAS_HPP_INCLUDED_
 #define BOOST_ATOMIC_DETAIL_OPS_GCC_X86_DCAS_HPP_INCLUDED_
 
@@ -86,7 +71,7 @@ struct gcc_dcas_x86
                 : [value_lo] "a" ((uint32_t)v), "c" ((uint32_t)(v >> 32))
                 : BOOST_ATOMIC_DETAIL_ASM_CLOBBER_CC_COMMA "edx", "memory"
             );
-#else // defined(__PIC__)
+#else
             __asm__ __volatile__
             (
                 "movl %[dest], %%eax\n\t"
@@ -98,8 +83,8 @@ struct gcc_dcas_x86
                 : [value_lo] "b" ((uint32_t)v), "c" ((uint32_t)(v >> 32))
                 : BOOST_ATOMIC_DETAIL_ASM_CLOBBER_CC_COMMA "eax", "edx", "memory"
             );
-#endif // defined(__PIC__)
-#else // !defined(BOOST_ATOMIC_DETAIL_NO_ASM_IMPLIED_ZERO_DISPLACEMENTS)
+#endif
+#else
 #if defined(__PIC__)
             uint32_t scratch;
             __asm__ __volatile__
@@ -121,7 +106,7 @@ struct gcc_dcas_x86
 #endif
                 : BOOST_ATOMIC_DETAIL_ASM_CLOBBER_CC_COMMA "edx", "memory"
             );
-#else // defined(__PIC__)
+#else
             __asm__ __volatile__
             (
                 "movl 0(%[dest]), %%eax\n\t"
@@ -137,8 +122,8 @@ struct gcc_dcas_x86
 #endif
                 : BOOST_ATOMIC_DETAIL_ASM_CLOBBER_CC_COMMA "eax", "edx", "memory"
             );
-#endif // defined(__PIC__)
-#endif // !defined(BOOST_ATOMIC_DETAIL_NO_ASM_IMPLIED_ZERO_DISPLACEMENTS)
+#endif
+#endif
         }
     }
 
@@ -176,11 +161,8 @@ struct gcc_dcas_x86
         else
         {
 #if defined(__clang__)
-            // Clang cannot allocate eax:edx register pairs but it has sync intrinsics
             value = __sync_val_compare_and_swap(&storage, (storage_type)0, (storage_type)0);
 #else
-            // We don't care for comparison result here; the previous value will be stored into value anyway.
-            // Also we don't care for ebx and ecx values, they just have to be equal to eax and edx before cmpxchg8b.
             __asm__ __volatile__
             (
                 "movl %%ebx, %%eax\n\t"
@@ -200,21 +182,10 @@ struct gcc_dcas_x86
         storage_type volatile& storage, storage_type& expected, storage_type desired, memory_order, memory_order) BOOST_NOEXCEPT
     {
 #if defined(__clang__)
-        // Clang cannot allocate eax:edx register pairs but it has sync intrinsics
         storage_type old_expected = expected;
         expected = __sync_val_compare_and_swap(&storage, old_expected, desired);
         return expected == old_expected;
 #elif defined(__PIC__)
-        // Make sure ebx is saved and restored properly in case
-        // of position independent code. To make this work
-        // setup register constraints such that ebx can not be
-        // used by accident e.g. as base address for the variable
-        // to be modified. Accessing "scratch" should always be okay,
-        // as it can only be placed on the stack (and therefore
-        // accessed through ebp or esp only).
-        //
-        // In theory, could push/pop ebx onto/off the stack, but movs
-        // to a prepared stack slot turn out to be faster.
 
         uint32_t scratch;
         bool success;
@@ -263,7 +234,6 @@ struct gcc_dcas_x86
     static BOOST_FORCEINLINE storage_type exchange(storage_type volatile& storage, storage_type v, memory_order order) BOOST_NOEXCEPT
     {
 #if defined(__clang__)
-        // Clang cannot allocate eax:edx register pairs but it has sync intrinsics
         storage_type old_val = storage;
         while (true)
         {
@@ -291,7 +261,7 @@ struct gcc_dcas_x86
             : BOOST_ATOMIC_DETAIL_ASM_CLOBBER_CC_COMMA "ecx", "memory"
         );
         return v;
-#else // defined(__PIC__)
+#else
         __asm__ __volatile__
         (
             "movl %[dest], %%eax\n\t"
@@ -304,8 +274,8 @@ struct gcc_dcas_x86
             : BOOST_ATOMIC_DETAIL_ASM_CLOBBER_CC_COMMA "memory"
         );
         return v;
-#endif // defined(__PIC__)
-#else // !defined(BOOST_ATOMIC_DETAIL_NO_ASM_IMPLIED_ZERO_DISPLACEMENTS)
+#endif
+#else
 #if defined(__PIC__)
         uint32_t scratch;
         __asm__ __volatile__
@@ -329,7 +299,7 @@ struct gcc_dcas_x86
             : BOOST_ATOMIC_DETAIL_ASM_CLOBBER_CC_COMMA "ecx", "memory"
         );
         return v;
-#else // defined(__PIC__)
+#else
         __asm__ __volatile__
         (
             "movl 0(%[dest]), %%eax\n\t"
@@ -347,7 +317,7 @@ struct gcc_dcas_x86
             : BOOST_ATOMIC_DETAIL_ASM_CLOBBER_CC_COMMA "memory"
         );
         return v;
-#endif // defined(__PIC__)
+#endif
 #endif
     }
 
@@ -357,7 +327,7 @@ struct gcc_dcas_x86
     }
 };
 
-#endif // defined(BOOST_ATOMIC_DETAIL_X86_HAS_CMPXCHG8B)
+#endif
 
 #if defined(BOOST_ATOMIC_DETAIL_X86_HAS_CMPXCHG16B)
 
@@ -382,7 +352,7 @@ struct gcc_dcas_x86_64
             : "b" (p_value[0]), "c" (p_value[1])
             : BOOST_ATOMIC_DETAIL_ASM_CLOBBER_CC_COMMA "rax", "rdx", "memory"
         );
-#else // !defined(BOOST_ATOMIC_DETAIL_NO_ASM_IMPLIED_ZERO_DISPLACEMENTS)
+#else
         __asm__ __volatile__
         (
             "movq 0(%[dest]), %%rax\n\t"
@@ -394,21 +364,17 @@ struct gcc_dcas_x86_64
             : "b" (p_value[0]), "c" (p_value[1]), [dest] "r" (&storage)
             : BOOST_ATOMIC_DETAIL_ASM_CLOBBER_CC_COMMA "rax", "rdx", "memory"
         );
-#endif // !defined(BOOST_ATOMIC_DETAIL_NO_ASM_IMPLIED_ZERO_DISPLACEMENTS)
+#endif
     }
 
     static BOOST_FORCEINLINE storage_type load(storage_type const volatile& storage, memory_order) BOOST_NOEXCEPT
     {
 #if defined(__clang__)
-        // Clang cannot allocate rax:rdx register pairs but it has sync intrinsics
         storage_type value = storage_type();
         return __sync_val_compare_and_swap(&storage, value, value);
 #elif defined(BOOST_ATOMIC_DETAIL_NO_ASM_RAX_RDX_PAIRS)
-        // GCC 4.4 can't allocate rax:rdx register pair either but it also doesn't support 128-bit __sync_val_compare_and_swap
         storage_type value;
 
-        // We don't care for comparison result here; the previous value will be stored into value anyway.
-        // Also we don't care for rbx and rcx values, they just have to be equal to rax and rdx before cmpxchg16b.
 #if !defined(BOOST_ATOMIC_DETAIL_NO_ASM_IMPLIED_ZERO_DISPLACEMENTS)
         __asm__ __volatile__
         (
@@ -421,7 +387,7 @@ struct gcc_dcas_x86_64
             : [storage] "m" (storage)
             : BOOST_ATOMIC_DETAIL_ASM_CLOBBER_CC_COMMA "memory", "rax", "rdx"
         );
-#else // !defined(BOOST_ATOMIC_DETAIL_NO_ASM_IMPLIED_ZERO_DISPLACEMENTS)
+#else
         __asm__ __volatile__
         (
             "movq %%rbx, %%rax\n\t"
@@ -433,14 +399,12 @@ struct gcc_dcas_x86_64
             : [storage] "m" (storage), [value] "r" (&value)
             : BOOST_ATOMIC_DETAIL_ASM_CLOBBER_CC_COMMA "memory", "rax", "rdx"
         );
-#endif // !defined(BOOST_ATOMIC_DETAIL_NO_ASM_IMPLIED_ZERO_DISPLACEMENTS)
+#endif
 
         return value;
-#else // defined(BOOST_ATOMIC_DETAIL_NO_ASM_RAX_RDX_PAIRS)
+#else
         storage_type value;
 
-        // We don't care for comparison result here; the previous value will be stored into value anyway.
-        // Also we don't care for rbx and rcx values, they just have to be equal to rax and rdx before cmpxchg16b.
         __asm__ __volatile__
         (
             "movq %%rbx, %%rax\n\t"
@@ -459,12 +423,10 @@ struct gcc_dcas_x86_64
         storage_type volatile& storage, storage_type& expected, storage_type desired, memory_order, memory_order) BOOST_NOEXCEPT
     {
 #if defined(__clang__)
-        // Clang cannot allocate rax:rdx register pairs but it has sync intrinsics
         storage_type old_expected = expected;
         expected = __sync_val_compare_and_swap(&storage, old_expected, desired);
         return expected == old_expected;
 #elif defined(BOOST_ATOMIC_DETAIL_NO_ASM_RAX_RDX_PAIRS)
-        // GCC 4.4 can't allocate rax:rdx register pair either but it also doesn't support 128-bit __sync_val_compare_and_swap
         uint64_t const* p_desired = (uint64_t const*)&desired;
         bool success;
 #if !defined(BOOST_ATOMIC_DETAIL_NO_ASM_IMPLIED_ZERO_DISPLACEMENTS)
@@ -480,7 +442,7 @@ struct gcc_dcas_x86_64
             : "b" (p_desired[0]), "c" (p_desired[1])
             : BOOST_ATOMIC_DETAIL_ASM_CLOBBER_CC_COMMA "memory", "rax", "rdx"
         );
-#else // !defined(BOOST_ATOMIC_DETAIL_NO_ASM_IMPLIED_ZERO_DISPLACEMENTS)
+#else
         __asm__ __volatile__
         (
             "movq 0(%[expected]), %%rax\n\t"
@@ -493,10 +455,10 @@ struct gcc_dcas_x86_64
             : "b" (p_desired[0]), "c" (p_desired[1]), [expected] "r" (&expected)
             : BOOST_ATOMIC_DETAIL_ASM_CLOBBER_CC_COMMA "memory", "rax", "rdx"
         );
-#endif // !defined(BOOST_ATOMIC_DETAIL_NO_ASM_IMPLIED_ZERO_DISPLACEMENTS)
+#endif
 
         return success;
-#else // defined(BOOST_ATOMIC_DETAIL_NO_ASM_RAX_RDX_PAIRS)
+#else
         uint64_t const* p_desired = (uint64_t const*)&desired;
         bool success;
         __asm__ __volatile__
@@ -525,7 +487,6 @@ struct gcc_dcas_x86_64
     static BOOST_FORCEINLINE storage_type exchange(storage_type volatile& storage, storage_type v, memory_order order) BOOST_NOEXCEPT
     {
 #if defined(__clang__)
-        // Clang cannot allocate eax:edx register pairs but it has sync intrinsics
         storage_type old_val = storage;
         while (true)
         {
@@ -535,7 +496,6 @@ struct gcc_dcas_x86_64
             old_val = val;
         }
 #elif defined(BOOST_ATOMIC_DETAIL_NO_ASM_RAX_RDX_PAIRS)
-        // GCC 4.4 can't allocate rax:rdx register pair either but it also doesn't support 128-bit __sync_val_compare_and_swap
         storage_type old_value;
         uint64_t const* p_value = (uint64_t const*)&v;
 #if !defined(BOOST_ATOMIC_DETAIL_NO_ASM_IMPLIED_ZERO_DISPLACEMENTS)
@@ -552,7 +512,7 @@ struct gcc_dcas_x86_64
             : "b" (p_value[0]), "c" (p_value[1])
             : BOOST_ATOMIC_DETAIL_ASM_CLOBBER_CC_COMMA "memory", "rax", "rdx"
         );
-#else // !defined(BOOST_ATOMIC_DETAIL_NO_ASM_IMPLIED_ZERO_DISPLACEMENTS)
+#else
         __asm__ __volatile__
         (
             "movq 0(%[dest]), %%rax\n\t"
@@ -566,10 +526,10 @@ struct gcc_dcas_x86_64
             : "b" (p_value[0]), "c" (p_value[1]), [dest] "r" (&storage), [old_value] "r" (&old_value)
             : BOOST_ATOMIC_DETAIL_ASM_CLOBBER_CC_COMMA "memory", "rax", "rdx"
         );
-#endif // !defined(BOOST_ATOMIC_DETAIL_NO_ASM_IMPLIED_ZERO_DISPLACEMENTS)
+#endif
 
         return old_value;
-#else // defined(BOOST_ATOMIC_DETAIL_NO_ASM_RAX_RDX_PAIRS)
+#else
         uint64_t const* p_value = (uint64_t const*)&v;
 #if !defined(BOOST_ATOMIC_DETAIL_NO_ASM_IMPLIED_ZERO_DISPLACEMENTS)
         __asm__ __volatile__
@@ -583,7 +543,7 @@ struct gcc_dcas_x86_64
             : "b" (p_value[0]), "c" (p_value[1])
             : BOOST_ATOMIC_DETAIL_ASM_CLOBBER_CC_COMMA "memory"
         );
-#else // !defined(BOOST_ATOMIC_DETAIL_NO_ASM_IMPLIED_ZERO_DISPLACEMENTS)
+#else
         __asm__ __volatile__
         (
             "movq 0(%[dest]), %%rax\n\t"
@@ -595,7 +555,7 @@ struct gcc_dcas_x86_64
             : "b" (p_value[0]), "c" (p_value[1]), [dest] "r" (&storage)
             : BOOST_ATOMIC_DETAIL_ASM_CLOBBER_CC_COMMA "memory"
         );
-#endif // !defined(BOOST_ATOMIC_DETAIL_NO_ASM_IMPLIED_ZERO_DISPLACEMENTS)
+#endif
 
         return v;
 #endif
@@ -607,10 +567,10 @@ struct gcc_dcas_x86_64
     }
 };
 
-#endif // defined(BOOST_ATOMIC_DETAIL_X86_HAS_CMPXCHG16B)
+#endif
 
-} // namespace detail
-} // namespace atomics
-} // namespace boost
+}
+}
+}
 
-#endif // BOOST_ATOMIC_DETAIL_OPS_GCC_X86_DCAS_HPP_INCLUDED_
+#endif

@@ -1,5 +1,3 @@
-# ©2013-2014 Cameron Desrochers
-
 include ../../build/makefile.inc
 
 default:

@@ -1,42 +1,3 @@
-// Multimap implementation -*- C++ -*-
-
-// 版权与许可 —— 本文件改造自 GCC 6.4 libstdc++ <对应 GCC 6.4 libstdc++ 头>（third_party 只读参考），
-// 属 GNU ISO C++ Library 的衍生作品，版权与许可随原文件：
-//
-// Copyright (C) 2001-2016 Free Software Foundation, Inc.
-//
-// This file is part of the GNU ISO C++ Library.  This library is free
-// software; you can redistribute it and/or modify it under the terms of the
-// GNU General Public License as published by the Free Software Foundation;
-// either version 3, or (at your option) any later version.
-//
-// This library is distributed in the hope that it will be useful,
-// but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
-// GNU General Public License for more details.
-//
-// Under Section 7 of GPL version 3, you are granted additional permissions
-// described in the GCC Runtime Library Exception, version 3.1, as published
-// by the Free Software Foundation.
-//
-// You should have received a copy of the GNU General Public License and
-// a copy of the GCC Runtime Library Exception along with this program;
-// see the files COPYING3 and COPYING.RUNTIME respectively.  If not, see
-// <http://www.gnu.org/licenses/>.
-//
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-//
-
-/** @file bits/stl_multimap.h
- *  This is an internal header file, included by other library headers.
- *  Do not attempt to use it directly. @headername{map}
- */
-
-// cxx14/container/multimap.hpp —— std::multimap 的 C++98 改造版（GCC 6.4 bits/stl_multimap.h 移植）。
-// 与 map.hpp 共用 _Rb_tree，区别全部在调用 *_equal（允许重复键）而非 *_unique，
-// 且没有 operator[]/at。保留 GCC 类名/成员 _M_t/公开接口顺序与文档注释结构。
-// C++11/14 设施处理与 map.hpp 一致（tag 移动、0~8 元 emplace；initializer_list 与
-// C++17 node handle/merge 等跳过），详见 docs/cxx14差分-02-STL.md。
 #ifndef CXX14_CONTAINER_MULTIMAP_HPP
 #define CXX14_CONTAINER_MULTIMAP_HPP 1
 
@@ -64,12 +25,6 @@ namespace cxx14
 using ::std::size_t;
 using ::std::ptrdiff_t;
 
-/**
- *  @brief std::multimap：按 key 对数时间检索的 (key,value) 容器（允许重复键）。
- *
- *  key_type=Key、mapped_type=T、value_type=pair<const Key,T>；支持双向迭代器。
- *  内部树数据与 map 相同，区别只在树函数调用（*_equal vs *_unique）。
- */
 template<typename _Key, typename _Tp,
 	 typename _Compare = cxx14::less<_Key>,
 	 typename _Alloc = detail::container::allocator<pair<const _Key, _Tp> > >
@@ -93,9 +48,6 @@ template<typename _Key, typename _Tp,
       : comp(__c) { }
 
     public:
-      // 1.1.10 P0：C++14 [multimap.overview] 的 value_compare 说明与 GCC 6.4
-      // bits/stl_multimap.h:113-126（经 binary_function 基类）提供三个参数/结果
-      // 别名；本库按 C++14 公开面直接给出 typedef，不引入 binary_function 基类。
       typedef value_type first_argument_type;
       typedef value_type second_argument_type;
       typedef bool result_type;
@@ -105,7 +57,6 @@ template<typename _Key, typename _Tp,
     };
 
   private:
-    /// This turns a red-black tree into a [multi]map.
     typedef typename detail::container::__alloc_rebind<_Alloc,
 						       value_type>::type
       _Pair_alloc_type;
@@ -130,57 +81,28 @@ template<typename _Key, typename _Tp,
     typedef typename _Rep_type::reverse_iterator       reverse_iterator;
     typedef typename _Rep_type::const_reverse_iterator const_reverse_iterator;
 
-    // [23.3.2.1] construct/copy/destroy
-    // (get_allocator() is also listed in this section)
-
-    /**
-     *  @brief  Default constructor creates no elements.
-     */
     multimap()
     : _M_t() { }
 
-    /**
-     *  @brief  Creates a %multimap with no elements.
-     *  @param  __comp  A comparison object.
-     *  @param  __a  An allocator object.
-     */
     explicit
     multimap(const _Compare& __comp,
 	     const allocator_type& __a = allocator_type())
     : _M_t(__comp, _Pair_alloc_type(__a)) { }
 
-    /// Allocator-extended default constructor（C++14 `multimap(const allocator_type&)`）。
     explicit
     multimap(const allocator_type& __a)
     : _M_t(_Pair_alloc_type(__a)) { }
 
-    /**
-     *  @brief  %Multimap copy constructor.
-     *  @param  __x  A %multimap of identical element and allocator types.
-     */
     multimap(const multimap& __x)
     : _M_t(__x._M_t) { }
 
-    /**
-     *  @brief C++14 multimap(multimap&&) 的 C++98 载体形态：O(1) 接管源树，
-     *  allocator 由源移动构造。
-     */
     multimap(const cxx14::tag<multimap>& __x)
     : _M_t(cxx14::move(__x.get()._M_t)) { }
 
-    /**
-     *  @brief Allocator-extended copy constructor（C++14 `multimap(const multimap&,
-     *  const Allocator&)`）：用 __a 逐元素复制到新节点（O(n)），比较器从源复制。
-     */
     multimap(const multimap& __x, const allocator_type& __a)
     : _M_t(__x.key_comp(), _Pair_alloc_type(__a))
     { _M_t._M_insert_equal(__x.begin(), __x.end()); }
 
-    /**
-     *  @brief C++14 `multimap(multimap&&, const Allocator&)` 的 C++98 载体形态：
-     *  allocator 相等 → O(1) 接管（源变空）；不等 → 逐元素复制重建后清空源，
-     *  源节点由源 allocator 释放（禁止跨 allocator deallocate）。
-     */
     multimap(const cxx14::tag<multimap>& __x, const allocator_type& __a)
     : _M_t(__x.get().key_comp(), _Pair_alloc_type(__a))
     {
@@ -193,31 +115,17 @@ template<typename _Key, typename _Tp,
 	}
     }
 
-    /**
-     *  @brief C++14 [multimap.cons] 分配器扩展范围构造：用 __a 分配节点，
-     *  比较器取默认值。
-     */
     template<typename _InputIterator>
       multimap(_InputIterator __first, _InputIterator __last,
 	       const allocator_type& __a)
       : _M_t(_Compare(), _Pair_alloc_type(__a))
       { _M_t._M_insert_equal(__first, __last); }
 
-    /**
-     *  @brief 从 [__first,__last) 构造；范围已排序时 O(N)，否则 O(NlogN)。
-     */
     template<typename _InputIterator>
       multimap(_InputIterator __first, _InputIterator __last)
       : _M_t()
       { _M_t._M_insert_equal(__first, __last); }
 
-    /**
-     *  @brief  Builds a %multimap from a range.
-     *  @param  __first  An input iterator.
-     *  @param  __last  An input iterator.
-     *  @param  __comp  A comparison functor.
-     *  @param  __a  An allocator object.
-     */
     template<typename _InputIterator>
       multimap(_InputIterator __first, _InputIterator __last,
 	       const _Compare& __comp,
@@ -225,13 +133,6 @@ template<typename _Key, typename _Tp,
       : _M_t(__comp, _Pair_alloc_type(__a))
       { _M_t._M_insert_equal(__first, __last); }
 
-    /**
-     *  @brief  %Multimap assignment operator.
-     *  @param  __x  A %multimap of identical element and allocator types.
-     *
-     *  All the elements of @a __x are copied, but unlike the copy
-     *  constructor, the allocator object is not copied.
-     */
     multimap&
     operator=(const multimap& __x)
     {
@@ -239,11 +140,6 @@ template<typename _Key, typename _Tp,
       return *this;
     }
 
-    /**
-     *  @brief C++14 operator=(multimap&&) 的 C++98 载体形态。
-     *  委托 _Rb_tree::operator=(tag) 的 POCMA 分派；allocator 不相等时不传播、
-     *  用目标 allocator 重建节点。
-     */
     multimap&
     operator=(const cxx14::tag<multimap>& __x)
     {
@@ -255,8 +151,6 @@ template<typename _Key, typename _Tp,
     allocator_type
     get_allocator() const CXX14_DETAIL_NOEXCEPT
     { return allocator_type(_M_t.get_allocator()); }
-
-    // iterators
 
     iterator
     begin() CXX14_DETAIL_NOEXCEPT
@@ -306,8 +200,6 @@ template<typename _Key, typename _Tp,
     crend() const CXX14_DETAIL_NOEXCEPT
     { return _M_t.rend(); }
 
-    // capacity
-
     bool
     empty() const CXX14_DETAIL_NOEXCEPT
     { return _M_t.empty(); }
@@ -320,50 +212,24 @@ template<typename _Key, typename _Tp,
     max_size() const CXX14_DETAIL_NOEXCEPT
     { return _M_t.max_size(); }
 
-    // modifiers
-
-    /**
-     *  @brief Inserts a std::pair into the %multimap.
-     *  @param __x Pair to be inserted (see std::make_pair for easy creation
-     *	     of pairs).
-     *  @return An iterator that points to the inserted pair.
-     *
-     *  Insertion requires logarithmic time.
-     */
     iterator
     insert(const value_type& __x)
     { return _M_t._M_insert_equal(__x); }
 
-    /** C++14 insert(value_type&&) 的 C++98 载体形态。 */
     iterator
     insert(const cxx14::tag<value_type>& __x)
     { return _M_t._M_insert_equal(__x.get()); }
 
-    /** C++98 互操作构造入口：std::make_pair 返回 std::pair（与 cxx14::pair 不同型），
-        两元素转发到 emplace 节点内就地构造；move-only 键经 tag 载体可用。 */
     template<typename _U1, typename _U2>
       iterator
       insert(const ::std::pair<_U1, _U2>& __x)
       { return emplace(__x.first, __x.second); }
 
-    /** C++98 互操作构造入口：cxx14::make_pair 返回 cxx14::pair，元素可为 tag 载体；
-        两元素转发到 emplace 在树节点内就地构造 value_type。 */
     template<typename _U1, typename _U2>
       iterator
       insert(const cxx14::pair<_U1, _U2>& __x)
       { return emplace(__x.first, __x.second); }
 
-    /**
-     *  @brief Inserts a std::pair into the %multimap.
-     *  @param  __position  An iterator that serves as a hint as to where the
-     *                    pair should be inserted.
-     *  @param  __x  Pair to be inserted (see std::make_pair for easy creation
-     *               of pairs).
-     *  @return An iterator that points to the element with key of
-     *           @a __x (may or may not be the %pair passed in).
-     *
-     *  Insertion requires logarithmic time (if the hint is not taken).
-     */
     iterator
     insert(iterator __position, const value_type& __x)
     { return _M_t._M_insert_equal_(__position, __x); }
@@ -372,37 +238,15 @@ template<typename _Key, typename _Tp,
     insert(const_iterator __position, const value_type& __x)
     { return _M_t._M_insert_equal_(__position, __x); }
 
-    /** C++14 insert(const_iterator, value_type&&) 的 C++98 载体形态。 */
     iterator
     insert(const_iterator __position, const cxx14::tag<value_type>& __x)
     { return _M_t._M_insert_equal_(__position, __x.get()); }
 
-    /**
-     *  @brief Template function that attempts to insert a range of elements.
-     *  @param  __first  Iterator pointing to the start of the range to be
-     *                   inserted.
-     *  @param  __last  Iterator pointing to the end of the range.
-     *
-     *  Complexity similar to that of the range constructor.
-     */
     template<typename _InputIterator>
       void
       insert(_InputIterator __first, _InputIterator __last)
       { _M_t._M_insert_equal(__first, __last); }
 
-    // C++17 try_emplace/merge/node handle 不实现。
-
-    /**
-     *  @brief Attempts to build and insert a std::pair into the %multimap.
-     *  @param __args  Arguments used to generate a new pair instance.
-     *  @return An iterator that points to the inserted (key,value) pair.
-     *
-     *  This function builds and inserts a (key, value) %pair into the
-     *  %multimap.  A %multimap does not require unique keys and thus a %pair
-     *  is always inserted.
-     *
-     *  Insertion requires logarithmic time.
-     */
     iterator
     emplace()
     { return _M_t._M_emplace_equal(); }
@@ -464,13 +308,6 @@ template<typename _Key, typename _Tp,
       { value_type __v(__a1, mapped_type(__a2, __a3, __a4, __a5, __a6, __a7, __a8));
 	return _M_t._M_insert_equal(__v); }
 
-    /**
-     *  @brief Attempts to build and insert a std::pair into the %multimap.
-     *  @param  __position  An iterator that serves as a hint as to where the
-     *                    pair should be inserted.
-     *  @param __args  Arguments used to generate a new pair instance.
-     *  @return An iterator that points to the inserted (key,value) pair.
-     */
     iterator
     emplace_hint(const_iterator __position)
     { return _M_t._M_emplace_hint_equal(__position); }
@@ -534,11 +371,6 @@ template<typename _Key, typename _Tp,
 	return _M_t._M_insert_equal_(__position, __v);
       }
 
-    // ===== C++98 扩展（B8）：emplace 非 const 左值引用档 =====
-    // 与既有 const& 档并存：非常量左值优先绑定本组重载，实参按非 const
-    // 左值引用原样转发；1~2 元在树节点内就地构造 pair，3~8 元按
-    // pair<const Key, T> 的 C++98 构造边界走“先构造 value_type 再插入”。
-    // const 左值/临时量仍走 const& 档。
     template<typename _A1>
       iterator
       emplace(_A1& __a1)
@@ -672,12 +504,6 @@ template<typename _Key, typename _Tp,
 	return _M_t._M_insert_equal_(__position, __v);
       }
 
-    /**
-     *  @brief Erases an element from a %multimap.
-     *  @param  __position  An iterator pointing to the element to be erased.
-     *  @return An iterator pointing to the element immediately following
-     *          @a position prior to the element being erased.
-     */
     iterator
     erase(iterator __position)
     {
@@ -690,23 +516,13 @@ template<typename _Key, typename _Tp,
     iterator
     erase(const_iterator __position)
     {
-      // 直接委托 _Rb_tree::erase(const_iterator)，返回被删元素后继的 iterator。
       return _M_t.erase(__position);
     }
 
-    /**
-     *  @brief Erases elements according to the provided key.
-     *  @param  __x  Key of element to be erased.
-     *  @return  The number of elements erased.
-     */
     size_type
     erase(const key_type& __x)
     { return _M_t.erase(__x); }
 
-    /**
-     *  @brief Erases a [first,last) range of elements from a %multimap.
-     *  @return The iterator @a __last.
-     */
     iterator
     erase(iterator __first, iterator __last)
     {
@@ -718,18 +534,12 @@ template<typename _Key, typename _Tp,
     iterator
     erase(const_iterator __first, const_iterator __last)
     {
-      // 直接委托 _Rb_tree::erase(const_iterator, const_iterator)。
       return _M_t.erase(__first, __last);
     }
 
-    /**
-     *  @brief Erases all elements in a %multimap.
-     */
     void
     clear() CXX14_DETAIL_NOEXCEPT
     { _M_t.clear(); }
-
-    // observers
 
     key_compare
     key_comp() const
@@ -739,8 +549,6 @@ template<typename _Key, typename _Tp,
     value_comp() const
     { return value_compare(_M_t.key_comp()); }
 
-    // [23.3.2.3] multimap operations
-
     iterator
     find(const key_type& __x)
     { return _M_t.find(__x); }
@@ -749,11 +557,6 @@ template<typename _Key, typename _Tp,
     find(const key_type& __x) const
     { return _M_t.find(__x); }
 
-    /**
-     *  @brief  Finds the number of elements with given key.
-     *  @param  __x  Key of (key, value) pairs to be located.
-     *  @return  Number of elements with specified key.
-     */
     size_type
     count(const key_type& __x) const
     { return _M_t.count(__x); }
@@ -782,8 +585,6 @@ template<typename _Key, typename _Tp,
     equal_range(const key_type& __x) const
     { return _M_t.equal_range(__x); }
 
-    // C++14 透明查找重载：仅当比较器带嵌套 typedef is_transparent 时经 SFINAE 参与重载
-    // （比较器不透明则从候选集移除，与 C++14 一致）；查找实参以 const _Kt& 传入。
     template<typename _Kt>
       typename ::cxx14::enable_if<
 	::cxx14::detail::container::__assoc_is_transparent<_Compare, _Kt>::value,
@@ -862,12 +663,6 @@ template<typename _Key, typename _Tp,
 		const multimap<_K1, _T1, _C1, _A1>&);
   };
 
-  /**
-   *  @brief  Multimap equality comparison.
-   *  @param  __x  A %multimap.
-   *  @param  __y  A %multimap of the same type as @a __x.
-   *  @return  True iff the size and elements of the maps are equal.
-   */
   template<typename _Key, typename _Tp, typename _Compare, typename _Alloc>
     inline bool
     operator==(const multimap<_Key, _Tp, _Compare, _Alloc>& __x,
@@ -875,12 +670,6 @@ template<typename _Key, typename _Tp,
     { return __x.size() == __y.size()
 	     && cxx14::equal(__x.begin(), __x.end(), __y.begin()); }
 
-  /**
-   *  @brief  Multimap ordering relation.
-   *  @param  __x  A %multimap.
-   *  @param  __y  A %multimap of the same type as @a __x.
-   *  @return  True iff @a __x is lexicographically less than @a __y.
-   */
   template<typename _Key, typename _Tp, typename _Compare, typename _Alloc>
     inline bool
     operator<(const multimap<_Key, _Tp, _Compare, _Alloc>& __x,
@@ -912,13 +701,12 @@ template<typename _Key, typename _Tp,
 	       const multimap<_Key, _Tp, _Compare, _Alloc>& __y)
     { return !(__x < __y); }
 
-  /// See std::multimap::swap().
   template<typename _Key, typename _Tp, typename _Compare, typename _Alloc>
     inline void
     swap(multimap<_Key, _Tp, _Compare, _Alloc>& __x,
 	 multimap<_Key, _Tp, _Compare, _Alloc>& __y)
     { __x.swap(__y); }
 
-} // namespace cxx14
+}
 
-#endif // CXX14_CONTAINER_MULTIMAP_HPP
+#endif

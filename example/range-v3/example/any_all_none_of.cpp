@@ -1,23 +1,3 @@
-// Range v3 library
-//
-//  Copyright Jeff Garland 2017
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-//
-
-//[any_all_none_of]]
-// Demonstrates any_of, all_of, none_of
-// output
-// vector: [6,2,3,4,5,6]
-// vector any_of is_six: true
-// vector all_of is_six: false
-// vector none_of is_six: false
-
 #include <range/v3/algorithm/all_of.hpp>
 #include <range/v3/algorithm/any_of.hpp>
 #include <range/v3/algorithm/for_each.hpp>
@@ -41,4 +21,3 @@ main()
     cout << "vector all_of is_six: " << ranges::all_of(v, is_six) << '\n';
     cout << "vector none_of is_six: " << ranges::none_of(v, is_six) << '\n';
 }
-//[any_all_none_of]]

@@ -1,5 +1,3 @@
-// Copyright (C) 2005  Davis E. King (davis@dlib.net)
-// License: Boost Software License   See LICENSE.txt for the full license.
 #ifndef DLIB_TIMER_KERNEl_1_
 #define DLIB_TIMER_KERNEl_1_
 
@@ -16,43 +14,7 @@ namespace dlib
         >
     class timer_heavy
     {
-        /*!
-            WHAT THIS OBJECT REPRESENTS
-                This is an implementation of the timer_abstract.h interface.  It is very
-                simple and uses only one thread which is always alive in a timer_heavy.
-                The reason this object exists is for historical reasons.  Originally, the
-                dlib::timer was a multi-implementation component and the timer_heavy was
-                its first implementation.  It was superseded later by the more efficient
-                dlib::timer.  However, timer_heavy is still around so that
-                dlib::timer::kernel_1a has something to refer to.  This way, old client
-                code which somehow depends on the same thread always calling a timer action
-                function isn't going to be disrupted.
 
-
-            INITIAL VALUE
-                - running   == false
-                - delay     == 1000
-                - ao        == a pointer to the action_object()
-                - af        == a pointer to the action_function()
-                - m         == a mutex that locks everything in this class
-                - s         == a signaler for mutex m
-                - stop_running == false
-
-            CONVENTION
-                - running && !stop_running == is_running()
-                - delay == delay_time()
-                - *ao == action_object()
-                - af == action_function()    
-
-                - if (running) then
-                    - there is a thread running
-                - if (is_running()) then
-                    - next_time_to_run == the time when the next execution of the action
-                      function should occur.  (the time is given by ts.get_timestamp())
-
-                - stop_running is used to tell the thread to quit.  If it is
-                  set to true then the thread should end.
-        !*/
 
     public:
 
@@ -101,15 +63,7 @@ namespace dlib
 
         void thread (
         );
-        /*!
-            requires
-                - is run in its own thread
-            ensures
-                - calls the action function for the given timer object in the manner
-                  specified by timer_kernel_abstract.h
-        !*/
 
-        // data members
         T& ao;
         const af_type af;
         unsigned long delay;
@@ -121,18 +75,11 @@ namespace dlib
         timestamper ts;
         uint64 next_time_to_run;
 
-        // restricted functions
-        timer_heavy(const timer_heavy<T>&);        // copy constructor
-        timer_heavy<T>& operator=(const timer_heavy<T>&);    // assignment operator
+        timer_heavy(const timer_heavy<T>&);
+        timer_heavy<T>& operator=(const timer_heavy<T>&);
 
     };    
 
-// ----------------------------------------------------------------------------------------
-// ----------------------------------------------------------------------------------------
-    // member function definitions
-// ----------------------------------------------------------------------------------------
-// ----------------------------------------------------------------------------------------
-    
     template <
         typename T
         >
@@ -150,8 +97,6 @@ namespace dlib
     {
     }
 
-// ----------------------------------------------------------------------------------------
-
     template <
         typename T
         >
@@ -161,8 +106,6 @@ namespace dlib
     {
         stop_and_wait();
     }
-
-// ----------------------------------------------------------------------------------------
 
     template <
         typename T
@@ -178,8 +121,6 @@ namespace dlib
         m.unlock();
     }
 
-// ----------------------------------------------------------------------------------------
-
     template <
         typename T
         >
@@ -189,8 +130,6 @@ namespace dlib
     {
         return af;
     }
-
-// ----------------------------------------------------------------------------------------
 
     template <
         typename T
@@ -202,8 +141,6 @@ namespace dlib
         return ao;
     }
 
-// ----------------------------------------------------------------------------------------
-
     template <
         typename T
         >
@@ -213,8 +150,6 @@ namespace dlib
     {
         return ao;
     }
-
-// ----------------------------------------------------------------------------------------
 
     template <
         typename T
@@ -227,8 +162,6 @@ namespace dlib
         return running && !stop_running;
     }
 
-// ----------------------------------------------------------------------------------------
-
     template <
         typename T
         >
@@ -240,8 +173,6 @@ namespace dlib
         return delay;        
     }
 
-// ----------------------------------------------------------------------------------------
-
     template <
         typename T
         >
@@ -252,7 +183,6 @@ namespace dlib
     {
         m.lock();
 
-        // if (is_running()) then we should adjust next_time_to_run
         if (running && !stop_running)
         {
             next_time_to_run -= delay*1000;
@@ -264,8 +194,6 @@ namespace dlib
         m.unlock();
     }
 
-// ----------------------------------------------------------------------------------------
-
     template <
         typename T
         >
@@ -275,8 +203,6 @@ namespace dlib
     {
         auto_mutex M(m);
 
-        // if (is_running() == false) then reset the countdown to the next call 
-        // to the action_function()
         if ( (running && !stop_running) == false)
             next_time_to_run = ts.get_timestamp() + delay*1000;
 
@@ -285,7 +211,6 @@ namespace dlib
         {
             running = true;
 
-            // start the thread
             if (create_new_thread<timer_heavy,&timer_heavy::thread>(*this) == false)
             {
                 running = false;
@@ -293,8 +218,6 @@ namespace dlib
             }
         }
     }
-
-// ----------------------------------------------------------------------------------------
 
     template <
         typename T
@@ -308,8 +231,6 @@ namespace dlib
         s.broadcast();
         m.unlock();
     }
-
-// ----------------------------------------------------------------------------------------
 
     template <
         typename T
@@ -338,16 +259,12 @@ namespace dlib
             current_time = ts.get_timestamp();
             if (current_time < next_time_to_run)
             {
-                // then we woke up too early so we should keep waiting
                 delay_remaining = static_cast<unsigned long>((next_time_to_run-current_time)/1000);
 
-                // rounding might make this be zero anyway.  So if it is
-                // then we will say we have hit the next time to run.
                 if (delay_remaining > 0)
                     continue;
             }
 
-            // call the action function 
             m.unlock();
             (ao.*af)(); 
             m.lock();
@@ -361,8 +278,6 @@ namespace dlib
         s.broadcast();
     }
 
-// ----------------------------------------------------------------------------------------
-
     template <
         typename T
         >
@@ -373,20 +288,16 @@ namespace dlib
         m.lock();
         if (running)
         {
-            // make the running thread terminate
             stop_running = true;
 
             s.broadcast();
-            // wait for the thread to quit
             while (running)
                 s.wait();          
         }
         m.unlock();
     }
 
-// ----------------------------------------------------------------------------------------
-
 }
 
-#endif // DLIB_TIMER_KERNEl_1_
+#endif
 

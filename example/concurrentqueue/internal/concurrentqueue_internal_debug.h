@@ -1,11 +1,5 @@
 #pragma once
 
-//#define MCDBGQ_TRACKMEM 1
-//#define MCDBGQ_NOLOCKFREE_FREELIST 1
-//#define MCDBGQ_USEDEBUGFREELIST 1
-//#define MCDBGQ_NOLOCKFREE_IMPLICITPRODBLOCKINDEX 1
-//#define MCDBGQ_NOLOCKFREE_IMPLICITPRODHASH 1
-
 #if defined(_WIN32) || defined(__WINDOWS__) || defined(__WIN32__)
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>

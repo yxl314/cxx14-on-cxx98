@@ -1,14 +1,3 @@
-//
-//  Copyright Eric Niebler 2014-present
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-//
-
 #ifndef RANGES_V3_VIEW_UNBOUNDED_HPP
 #define RANGES_V3_VIEW_UNBOUNDED_HPP
 
@@ -22,8 +11,6 @@
 
 namespace ranges
 {
-    /// \addtogroup group-views
-    /// @{
     template<typename I>
     struct unbounded_view : view_interface<unbounded_view<I>, infinite>
     {
@@ -60,12 +47,9 @@ namespace ranges
             }
         };
 
-        /// \relates unbounded_fn
-        /// \ingroup group-views
         RANGES_INLINE_VARIABLE(unbounded_fn, unbounded)
-    } // namespace views
-    /// @}
-} // namespace ranges
+    }
+}
 
 #include <range/v3/detail/epilogue.hpp>
 #include <range/v3/detail/satisfy_boost_range.hpp>

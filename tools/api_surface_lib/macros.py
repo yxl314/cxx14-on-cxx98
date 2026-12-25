@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """预处理器宏抽取：最终有效宏 + 定义来源 + 公开性过滤。"""
 
 from __future__ import print_function
@@ -52,14 +51,6 @@ def _run(clang, args, source, mode):
     return result.stdout
 
 
-# C++98 参考面必须显式补入的 GCC 6.4 头：
-#   * new / stdexcept / typeinfo —— C++98 的 std 异常族（bad_alloc、
-#     logic_error 全族、type_info、nothrow_t/new_handler）。C++14 参考面靠
-#     <future>/<system_error> 等 C++11 头传递包含它们，C++98 模式没有这些头，
-#     必须直接包含，否则 error 模块的 C++98 继承面会被假性判成 delta；
-#   * stdint.h / stddef.h —— C/C++98 可用的 C 头；cstdint 在 libstdc++ 中要求
-#     C++11（<cstdint> 直接 #error），但 stdint.h 的整型宏/全局 typedef 是 C++98
-#     可用的 C99 设施，宏抽取按 C++98 同步时保留它们。
 CXX98_EXTRA_HEADERS = ("new", "stdexcept", "typeinfo", "stdint.h", "stddef.h")
 
 

@@ -1,14 +1,3 @@
-// Range v3 library
-//
-//  Copyright Gonzalo Brito Gadeschi 2015
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-
 #include <range/v3/detail/config.hpp>
 
 #if RANGES_CXX_CONSTEXPR >= RANGES_CXX_CONSTEXPR_14
@@ -21,9 +10,8 @@
 #include "array.hpp"
 #include "test_iterators.hpp"
 
-// Test sequence 1,2,3,4
 template<typename It>
-constexpr /*c++14*/ auto test_it_back(It, It last,
+constexpr  auto test_it_back(It, It last,
     std::bidirectional_iterator_tag) -> bool
 {
     auto end_m1_2 = It{ranges::prev(last, 1)};
@@ -32,13 +20,13 @@ constexpr /*c++14*/ auto test_it_back(It, It last,
 }
 
 template<typename It, typename Concept>
-constexpr /*c++14*/ auto test_it_back(It, It, Concept) -> bool
+constexpr  auto test_it_back(It, It, Concept) -> bool
 {
     return true;
 }
 
 template<typename It>
-constexpr /*c++14*/ auto test_it_(It beg, It last) -> bool
+constexpr  auto test_it_(It beg, It last) -> bool
 {
     if (*beg != 1) { return false; }
     if (ranges::distance(beg, last) != 4) { return false; }
@@ -64,9 +52,8 @@ constexpr /*c++14*/ auto test_it_(It beg, It last) -> bool
     return true;
 }
 
-// Test sequence 4,3,2,1 (for reverse iterators)
 template<typename It>
-constexpr /*c++14*/ auto test_rit_(It beg, It last) -> bool
+constexpr  auto test_rit_(It beg, It last) -> bool
 {
     if (ranges::distance(beg, last) != 4) { return false; }
     if (ranges::next(beg, 4) != last) { return false; }
@@ -97,7 +84,7 @@ constexpr /*c++14*/ auto test_rit_(It beg, It last) -> bool
 }
 
 template<typename It, typename Sequence1234>
-constexpr /*c++14*/ auto test_it(Sequence1234&& a) -> bool
+constexpr  auto test_it(Sequence1234&& a) -> bool
 {
     auto beg = It{ranges::begin(a)};
     auto last = It{ranges::end(a)};
@@ -105,7 +92,7 @@ constexpr /*c++14*/ auto test_it(Sequence1234&& a) -> bool
 }
 
 template<typename Sequence1234>
-constexpr /*c++14*/ auto test_its_c(Sequence1234&& a) -> bool
+constexpr  auto test_its_c(Sequence1234&& a) -> bool
 {
     return     test_it<InputIterator<int const *>>(a)
             && test_it<ForwardIterator<int const *>>(a)
@@ -115,7 +102,7 @@ constexpr /*c++14*/ auto test_its_c(Sequence1234&& a) -> bool
 }
 
 template<typename Sequence1234>
-constexpr /*c++14*/ auto test_its(Sequence1234&& a) -> bool
+constexpr  auto test_its(Sequence1234&& a) -> bool
 {
     return     test_it<InputIterator<int *>>(a)
             && test_it<ForwardIterator<int *>>(a)
@@ -126,7 +113,7 @@ constexpr /*c++14*/ auto test_its(Sequence1234&& a) -> bool
 }
 
 template<typename It, typename Sequence1234>
-constexpr /*c++14*/ auto test_rit(Sequence1234&& a) -> bool
+constexpr  auto test_rit(Sequence1234&& a) -> bool
 {
     auto beg = It{ranges::rbegin(a)};
     auto last = It{ranges::rend(a)};
@@ -134,7 +121,7 @@ constexpr /*c++14*/ auto test_rit(Sequence1234&& a) -> bool
 }
 
 template<typename Sequence1234>
-constexpr /*c++14*/ auto test_rits(Sequence1234&& a) -> bool
+constexpr  auto test_rits(Sequence1234&& a) -> bool
 {
     using rit = decltype(ranges::rbegin(a));
     return     test_rit<BidirectionalIterator<rit>>(a)
@@ -142,7 +129,7 @@ constexpr /*c++14*/ auto test_rits(Sequence1234&& a) -> bool
 }
 
 template<typename It, typename Sequence1234>
-constexpr /*c++14*/ auto test_cit(Sequence1234&& a) -> bool
+constexpr  auto test_cit(Sequence1234&& a) -> bool
 {
     auto beg = It{ranges::cbegin(a)};
     auto last = It{ranges::cend(a)};
@@ -150,7 +137,7 @@ constexpr /*c++14*/ auto test_cit(Sequence1234&& a) -> bool
 }
 
 template<typename Sequence1234>
-constexpr /*c++14*/ auto test_cits(Sequence1234&& a) -> bool
+constexpr  auto test_cits(Sequence1234&& a) -> bool
 {
     return     test_cit<InputIterator<int const *>>(a)
             && test_cit<ForwardIterator<int const *>>(a)
@@ -160,7 +147,7 @@ constexpr /*c++14*/ auto test_cits(Sequence1234&& a) -> bool
 
 
 template<typename It, typename Sequence1234>
-constexpr /*c++14*/ auto test_crit(Sequence1234&& a) -> bool
+constexpr  auto test_crit(Sequence1234&& a) -> bool
 {
     auto beg = It{ranges::crbegin(a)};
     auto last = It{ranges::crend(a)};
@@ -168,7 +155,7 @@ constexpr /*c++14*/ auto test_crit(Sequence1234&& a) -> bool
 }
 
 template<typename Sequence1234>
-constexpr /*c++14*/ auto test_crits(Sequence1234&& a) -> bool
+constexpr  auto test_crits(Sequence1234&& a) -> bool
 {
     using rit = decltype(ranges::crbegin(a));
     return     test_crit<BidirectionalIterator<rit>>(a)
@@ -176,7 +163,7 @@ constexpr /*c++14*/ auto test_crits(Sequence1234&& a) -> bool
 }
 
 template<typename Sequence1234>
-constexpr /*c++14*/ auto test_non_member_f(Sequence1234&& a) -> bool
+constexpr  auto test_non_member_f(Sequence1234&& a) -> bool
 {
     if (ranges::empty(a)) { return false; }
     if (ranges::front(a) != 1) { return false; }
@@ -187,7 +174,7 @@ constexpr /*c++14*/ auto test_non_member_f(Sequence1234&& a) -> bool
     return true;
 }
 
-constexpr /*c++14*/ auto test_array() -> bool
+constexpr  auto test_array() -> bool
 {
     test::array<int, 4> a{{1, 2, 3, 4}};
 
@@ -207,7 +194,6 @@ constexpr /*c++14*/ auto test_array() -> bool
     if (!test_crits(a)) { return false; }
     if (!test_non_member_f(a)) { return false; }
 
-    // This can be worked around but is just bad:
     test::array<int, 4> b{{5, 6, 7, 8}};
     ranges::swap(a, b);
     if (a[0] != 5 || b[0] != 1 || a[3] != 8 || b[3] != 4) { return false; }
@@ -215,7 +201,7 @@ constexpr /*c++14*/ auto test_array() -> bool
     return true;
 }
 
-constexpr /*c++14*/ auto test_c_array() -> bool
+constexpr  auto test_c_array() -> bool
 {
     int a[4]{1, 2, 3, 4};
     if (!test_its(a)) { return false; }
@@ -224,15 +210,10 @@ constexpr /*c++14*/ auto test_c_array() -> bool
     if (!test_crits(a)) { return false; }
     if (!test_non_member_f(a)) { return false; }
 
-    // C-arrays have no associated namespace, so this can't work:
-    // int b[4]{5, 6, 7, 8};
-    // ranges::swap(a, b);
-    // if (a[0] != 5 || b[0] != 1 || a[3] != 8 || b[3] != 4) { return false; }
-
     return true;
 }
 
-constexpr /*c++14*/ auto test_init_list() -> bool
+constexpr  auto test_init_list() -> bool
 {
     std::initializer_list<int> a{1, 2, 3, 4};
     if (!test_its_c(a)) { return false; }

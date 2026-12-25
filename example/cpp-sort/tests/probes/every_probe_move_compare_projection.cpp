@@ -1,7 +1,3 @@
-/*
- * Copyright (c) 2020-2025 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #include <iterator>
 #include <vector>
 #include <catch2/catch_template_test_macros.hpp>

@@ -1,5 +1,3 @@
-// Copyright (C) 2003  Davis E. King (davis@dlib.net)
-// License: Boost Software License   See LICENSE.txt for the full license.
 #ifndef DLIB_THREADS_KERNEl_1_
 #define DLIB_THREADS_KERNEl_1_
 
@@ -20,8 +18,6 @@
 namespace dlib
 {
 
-// ----------------------------------------------------------------------------------------
-    
     typedef DWORD thread_id_type;
 
     inline thread_id_type get_thread_id (
@@ -30,13 +26,6 @@ namespace dlib
         return GetCurrentThreadId();
     }
 
-// ----------------------------------------------------------------------------------------
-// ----------------------------------------------------------------------------------------
-    // mutex object
-// ----------------------------------------------------------------------------------------
-// ----------------------------------------------------------------------------------------
-
-    // forward declaration of signaler
     class signaler;
 
     class mutex
@@ -63,16 +52,9 @@ namespace dlib
 
         mutable std::mutex cs;
 
-        // restricted functions
-        mutex(mutex&);        // copy constructor
-        mutex& operator=(mutex&);    // assignment operator
+        mutex(mutex&);
+        mutex& operator=(mutex&);
     };
-
-// ----------------------------------------------------------------------------------------
-// ----------------------------------------------------------------------------------------
-    // signaler object
-// ----------------------------------------------------------------------------------------
-// ----------------------------------------------------------------------------------------
 
     class signaler
     {
@@ -126,12 +108,9 @@ namespace dlib
 
         const mutex& m;
 
-        // restricted functions
-        signaler(signaler&);        // copy constructor
-        signaler& operator=(signaler&);    // assignment operator
+        signaler(signaler&);
+        signaler& operator=(signaler&);
     };
-
-// ----------------------------------------------------------------------------------------
 
     namespace threads_kernel_shared_helpers
     {
@@ -139,12 +118,7 @@ namespace dlib
             void (*funct)(void*),
             void* param
         );
-        /*!
-            is identical to create_new_thread() but just doesn't use any thread pooling.
-        !*/
     }
-
-// ----------------------------------------------------------------------------------------
 
 }
 
@@ -154,5 +128,5 @@ namespace dlib
 #include "threads_kernel_1.cpp"
 #endif
 
-#endif // DLIB_THREADS_KERNEl_1_
+#endif
 

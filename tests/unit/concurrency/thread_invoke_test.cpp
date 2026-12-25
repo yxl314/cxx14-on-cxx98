@@ -1,16 +1,3 @@
-// Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
-// 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
-// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
-
-// thread 可调用体 INVOKE 全形态测试：函数指针、函数对象、bind 结果、
-// reference_wrapper、成员函数指针（PMF）、成员数据指针（PMD）、move-only 可调用体
-// （tag 载体，0~8 元）以及“丢弃返回值、不要求 result_type”语义。
-//
-// 契约行：docs/test-contract/concurrency.md #1。
-// 所有副作用在 join 之后断言（join 建立 happens-before，无数据竞争）。
-
 #include <gtest/gtest.h>
 
 #include <cxx14/concurrency/concurrency.hpp>
@@ -25,7 +12,7 @@ void set_to(int *__p, int __v) { *__p = __v; }
 int free_set(int *__p, int __v)
 {
   *__p = __v;
-  return __v * 2;   // 非 void：thread 只丢弃返回值
+  return __v * 2;
 }
 
 int g_free_called = 0;
@@ -48,7 +35,6 @@ struct C
   int read() const { return value; }
 };
 
-// move-only 可调用体：仅提供 tag 移动构造（拷贝私有）。
 struct MoveOnlyFunctor
 {
   int value;
@@ -71,7 +57,6 @@ private:
   MoveOnlyFunctor &operator=(const MoveOnlyFunctor &);
 };
 
-// move-only 可调用体（1~8 元）：tag 构造就地移入线程存储，实参按值转发。
 struct MoveOnlySum
 {
   int *sink;
@@ -101,7 +86,6 @@ private:
   MoveOnlySum &operator=(const MoveOnlySum &);
 };
 
-// 非 void 返回、**不提供 result_type** 的普通函数对象（0~7 元）。
 struct IntResult0
 {
   int *sink;
@@ -140,10 +124,8 @@ struct IntResult7
   { return *sink += __a + __b + __c + __d + __e + __f + __g; }
 };
 
-} // namespace
+}
 
-// CONTRACT: concurrency:1
-// 自由函数指针形态（0 元 / 带实参）。
 TEST(ThreadInvoke, FreeFunctionPointerForms)
 {
   int x = 0;
@@ -157,8 +139,6 @@ TEST(ThreadInvoke, FreeFunctionPointerForms)
   EXPECT_EQ(1, g_free_called);
 }
 
-// CONTRACT: concurrency:1
-// 函数对象形态（按值拷贝进线程状态）。
 TEST(ThreadInvoke, FunctorForm)
 {
   int x = 0;
@@ -168,8 +148,6 @@ TEST(ThreadInvoke, FunctorForm)
   EXPECT_EQ(7, x);
 }
 
-// CONTRACT: concurrency:1
-// reference_wrapper 形态：保留引用语义（不拷贝被包装对象）。
 TEST(ThreadInvoke, ReferenceWrapperForm)
 {
   int x = 0;
@@ -179,8 +157,6 @@ TEST(ThreadInvoke, ReferenceWrapperForm)
   EXPECT_EQ(7, x);
 }
 
-// CONTRACT: concurrency:1
-// bind 结果形态（含 placeholders 实参）。
 TEST(ThreadInvoke, BindResultForm)
 {
   C c;
@@ -194,8 +170,6 @@ TEST(ThreadInvoke, BindResultForm)
   EXPECT_EQ(11, c2.value);
 }
 
-// CONTRACT: concurrency:1
-// 成员函数指针形态：对象指针 / 对象引用（reference_wrapper）/ 带实参。
 TEST(ThreadInvoke, MemberFunctionPointerForms)
 {
   C c;
@@ -214,8 +188,6 @@ TEST(ThreadInvoke, MemberFunctionPointerForms)
   EXPECT_EQ(4, c3.value);
 }
 
-// CONTRACT: concurrency:1
-// 成员数据指针形态（INVOKE(PMD, obj) 的结果被 thread 丢弃，只读取不修改）。
 TEST(ThreadInvoke, MemberDataPointerForms)
 {
   C c;
@@ -229,8 +201,6 @@ TEST(ThreadInvoke, MemberDataPointerForms)
   EXPECT_EQ(42, c2.data);
 }
 
-// CONTRACT: concurrency:1
-// move-only 可调用体（0 元）：tag 载体就地移动进线程存储，不经过拷贝。
 TEST(ThreadInvoke, MoveOnlyCallableZeroArg)
 {
   int sink = 0;
@@ -240,8 +210,6 @@ TEST(ThreadInvoke, MoveOnlyCallableZeroArg)
   EXPECT_EQ(7, sink);
 }
 
-// CONTRACT: concurrency:1
-// move-only 可调用体（1~8 元 tag 构造）：实参按值保存并转发。
 TEST(ThreadInvoke, MoveOnlyCallableWithOneToEightArgs)
 {
   int sink = 0;
@@ -296,8 +264,6 @@ TEST(ThreadInvoke, MoveOnlyCallableWithOneToEightArgs)
   }
 }
 
-// CONTRACT: concurrency:1
-// 丢弃返回值：非 void 且无 result_type 的函数对象各元数都可直接构造执行。
 TEST(ThreadDiscardResult, NonVoidFunctorsWithoutResultType)
 {
   int sink = 0;
@@ -328,8 +294,6 @@ TEST(ThreadDiscardResult, NonVoidFunctorsWithoutResultType)
   EXPECT_EQ(45, sink);
 }
 
-// CONTRACT: concurrency:1
-// 丢弃返回值：非 void 自由函数指针形态。
 TEST(ThreadDiscardResult, NonVoidFreeFunctionPointer)
 {
   int out = 0;
@@ -338,8 +302,6 @@ TEST(ThreadDiscardResult, NonVoidFreeFunctionPointer)
   EXPECT_EQ(6, out);
 }
 
-// CONTRACT: concurrency:1
-// 丢弃返回值：非 void 成员函数指针形态。
 TEST(ThreadDiscardResult, NonVoidMemberFunctionPointer)
 {
   C c;

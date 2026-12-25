@@ -1,17 +1,3 @@
-/// \file
-// Range v3 library
-//
-//  Copyright Casey Carter 2017
-//  Copyright Gonzalo Brito Gadeschi 2017
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-//
-
 #ifndef RANGES_V3_VIEW_LINEAR_DISTRIBUTE_HPP
 #define RANGES_V3_VIEW_LINEAR_DISTRIBUTE_HPP
 
@@ -33,8 +19,6 @@ namespace ranges
 {
     namespace views
     {
-        /// \addtogroup group-views
-        /// @{
 
         template<typename T>
         struct linear_distribute_view : view_facade<linear_distribute_view<T>, finite>
@@ -98,12 +82,6 @@ namespace ranges
             }
         };
 
-        /// Distributes `n` values linearly in the closed interval [`from`, `to`].
-        ///
-        /// \pre `from <= to && n > 0`
-        ///
-        /// If `from == to`, returns n-times `to`.
-        /// If `n == 1` returns `to`.
         struct linear_distribute_fn
         {
             template(typename T)(
@@ -114,11 +92,9 @@ namespace ranges
             }
         };
 
-        /// \relates linear_distribute_fn
-        /// \ingroup group-views
         RANGES_INLINE_VARIABLE(linear_distribute_fn, linear_distribute)
-    } // namespace views
-} // namespace ranges
+    }
+}
 
 #include <range/v3/detail/epilogue.hpp>
 

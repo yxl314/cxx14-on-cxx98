@@ -1,13 +1,6 @@
-/*
- * Copyright (c) 2021 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #ifndef CPPSORT_UTILITY_SORTING_NETWORKS_H_
 #define CPPSORT_UTILITY_SORTING_NETWORKS_H_
 
-////////////////////////////////////////////////////////////
-// Headers
-////////////////////////////////////////////////////////////
 #include <array>
 #include <cstddef>
 #include <functional>
@@ -20,22 +13,12 @@ namespace cppsort
 {
 namespace utility
 {
-    ////////////////////////////////////////////////////////////
-    // Extremely simple but sufficient replacement for cxx14::pair
-    // to represent a pair of indices to compare and exchange in
-    // sorting networks
 
     template<typename IndexType>
     struct index_pair
     {
         IndexType first, second;
     };
-
-    ////////////////////////////////////////////////////////////
-    // swap_index_pairs
-    //
-    // Let the compiler decide whether to unroll or not
-    // depending on the number of elements to handle
 
     template<
         typename RandomAccessIterator,
@@ -53,13 +36,6 @@ namespace utility
                                           compare, projection);
         }
     }
-
-    ////////////////////////////////////////////////////////////
-    // swap_index_pairs_force_unroll
-    //
-    // This is a best effort function to try to force the
-    // compiler to generate unrolled code, but the result is
-    // hardly ever perfect
 
     namespace detail
     {
@@ -126,4 +102,4 @@ namespace utility
     {}
 }}
 
-#endif // CPPSORT_UTILITY_SORTING_NETWORKS_H_
+#endif

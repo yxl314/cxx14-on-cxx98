@@ -1,13 +1,6 @@
-/*
- * Copyright (c) 2017 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #ifndef CPPSORT_DETAIL_MEMCPY_CAST_H_
 #define CPPSORT_DETAIL_MEMCPY_CAST_H_
 
-////////////////////////////////////////////////////////////
-// Headers
-////////////////////////////////////////////////////////////
 #include <cstring>
 #include <memory>
 #include <type_traits>
@@ -33,4 +26,4 @@ namespace detail
     }
 }}
 
-#endif // CPPSORT_DETAIL_MEMCPY_CAST_H_
+#endif

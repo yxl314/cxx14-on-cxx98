@@ -1,13 +1,6 @@
-/*
- * Copyright (c) 2022 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #ifndef CPPSORT_DETAIL_SPLAYSORT_H_
 #define CPPSORT_DETAIL_SPLAYSORT_H_
 
-////////////////////////////////////////////////////////////
-// Headers
-////////////////////////////////////////////////////////////
 #include <cstddef>
 #include <type_traits>
 #include <utility>
@@ -37,15 +30,12 @@ namespace detail
                 auto parent = node->parent;
                 auto grand_parent = parent->parent;
                 parent->right_child = cxx14::exchange(node->left_child, parent);
-                // Unconditional backlink thanks to the sentinel node
                 parent->right_child->parent = parent;
                 node->parent = cxx14::exchange(parent->parent, node);
 
                 if (grand_parent->left_child == parent) {
                     grand_parent->left_child = node;
                 } else {
-                    // This branch should always be taken when grand_parent
-                    // is the sentinel node
                     grand_parent->right_child = node;
                 }
             }
@@ -56,15 +46,12 @@ namespace detail
                 auto parent = node->parent;
                 auto grand_parent = parent->parent;
                 parent->left_child = cxx14::exchange(node->right_child, parent);
-                // Unconditional backlink thanks to the sentinel node
                 parent->left_child->parent = parent;
                 node->parent = cxx14::exchange(parent->parent, node);
 
                 if (grand_parent->left_child == parent) {
                     grand_parent->left_child = node;
                 } else {
-                    // This branch should always be taken when grand_parent
-                    // is the sentinel node
                     grand_parent->right_child = node;
                 }
             }
@@ -72,8 +59,6 @@ namespace detail
             auto splay(binary_tree_node_base* node) noexcept
                 -> void
             {
-                // Note: we don't store a root here, so this splay
-                //       operation does not reassign the root
 
                 auto parent = node->parent;
                 CPPSORT_ASSERT(parent != &sentinel_node_);
@@ -81,30 +66,24 @@ namespace detail
                     auto grand_parent = parent->parent;
                     if (grand_parent == &sentinel_node_) {
                         if (node == parent->left_child) {
-                            // zig
                             rotate_right(node);
                         } else {
-                            // zag
                             rotate_left(node);
                         }
                     } else {
                         if (parent == grand_parent->left_child) {
                             if (node == parent->left_child) {
-                                // zig-zig
                                 rotate_right(parent);
                                 rotate_right(node);
                             } else {
-                                // zig-zag
                                 rotate_left(node);
                                 rotate_right(node);
                             }
                         } else {
                             if (node == parent->left_child) {
-                                // zag-zig
                                 rotate_right(node);
                                 rotate_left(node);
                             } else {
-                                // zag-zag
                                 rotate_left(parent);
                                 rotate_left(node);
                             }
@@ -116,8 +95,6 @@ namespace detail
 
         protected:
 
-            // Sentinel node: it doesn't matter where it point to, this
-            // node only exists to reduce branching in some operations
             binary_tree_node_base sentinel_node_;
     };
 
@@ -127,14 +104,8 @@ namespace detail
     {
         public:
 
-            ////////////////////////////////////////////////////////////
-            // Public types
-
             using difference_type = std::ptrdiff_t;
             using node_type = binary_tree_node<T>;
-
-            ////////////////////////////////////////////////////////////
-            // Constructor
 
             template<typename ForwardIterator, typename Compare, typename Projection>
             explicit splay_tree(ForwardIterator first, ForwardIterator last,
@@ -142,13 +113,11 @@ namespace detail
                                 Compare compare, Projection projection):
                 splay_tree_base(),
                 buffer_(size),
-                root_(buffer_.begin()) // Original root is first element
+                root_(buffer_.begin())
             {
                 using utility::iter_move;
 
-                // Create the first node
                 buffer_.emplace_back(iter_move(first), &sentinel_node_, &sentinel_node_, &sentinel_node_);
-                // Advance to the next element
                 ++first;
 
                 for (; first != last; ++first) {
@@ -156,17 +125,11 @@ namespace detail
                 }
             }
 
-            ////////////////////////////////////////////////////////////
-            // Accessors
-
             auto root() const noexcept
                 -> node_type*
             {
                 return root_;
             }
-
-            ////////////////////////////////////////////////////////////
-            // Destroying move
 
             template<typename OutputIterator>
             auto move_to(OutputIterator out)
@@ -199,9 +162,6 @@ namespace detail
             }
 
         private:
-
-            ////////////////////////////////////////////////////////////
-            // Helper functions
 
             template<typename ForwardIterator, typename Compare, typename Projection>
             auto insert(ForwardIterator it, Compare compare, Projection projection)
@@ -241,13 +201,8 @@ namespace detail
                 root_ = static_cast<node_type*>(node);
             }
 
-            ////////////////////////////////////////////////////////////
-            // Data members
-
-            // Backing storage
             immovable_vector<node_type> buffer_;
 
-            // Root of the splay tree
             node_type* root_;
     };
 
@@ -271,4 +226,4 @@ namespace detail
     }
 }}
 
-#endif // CPPSORT_DETAIL_SPLAYSORT_H_
+#endif

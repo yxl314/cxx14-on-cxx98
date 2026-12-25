@@ -1,12 +1,3 @@
-/*  Relacy Race Detector
- *  Copyright (c) 2008-2013, Dmitry S. Vyukov
- *  All rights reserved.
- *  This software is provided AS-IS with no warranty, either express or implied.
- *  This software is distributed under a license and may not be copied,
- *  modified or distributed except as expressly authorized under the
- *  terms of the license contained in the file LICENSE in this distribution.
- */
-
 #ifndef RL_EVENT_HPP
 #define RL_EVENT_HPP
 #ifdef _MSC_VER
@@ -33,7 +24,7 @@ struct event_data
     virtual bool is_signaled(debug_info_param info) = 0;
     virtual void memory_acquire(debug_info_param info) = 0;
     virtual void* prepare_wait(debug_info_param info) = 0;
-    virtual ~event_data() {} // just to calm down gcc
+    virtual ~event_data() {}
 };
 
 
@@ -51,7 +42,6 @@ public:
 
     ~event_data_impl()
     {
-        //!!! detect destuction with waiters
     }
 
 private:
@@ -104,7 +94,6 @@ private:
 
         if (state_)
         {
-            //!!! probably can break if a thread waits in wfmo
             RL_VERIFY(false == ws_);
         }
         else
@@ -150,12 +139,10 @@ private:
         c.sched();
         sign_.check(info);
 
-        //??? should I model nasty caveat described in MSDN
         thread_id_t unblocked = 0;
 
         if (state_)
         {
-            //!!! probably can break if a thread waits in wfmo
             RL_VERIFY(false == ws_);
         }
         else

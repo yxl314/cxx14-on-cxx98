@@ -1,8 +1,3 @@
-// Copyright David Abrahams, Daniel Wallin 2003. Use, modification and 
-// distribution is subject to the Boost Software License, Version 1.0. 
-// (See accompanying file LICENSE_1_0.txt or copy at 
-// http://www.boost.org/LICENSE_1_0.txt)
-
 #ifndef BOOST_PARAMETER_MACROS_050412_HPP
 #define BOOST_PARAMETER_MACROS_050412_HPP
 
@@ -53,29 +48,6 @@
         );                                                                          \
     }
 
-// Generates:
-//
-// template<class Params>
-// ret name ## _with_named_params(Params const&);
-//
-// template<class T0>
-// ret name(T0 const& p0, typename parameters::match<T0>::type kw = parameters())
-// {
-//     return name ## _with_named_params(kw(p0));
-// }
-//
-// template<class T0, ..., class TN>
-// ret name(T0 const& p0, ..., TN const& PN
-//    , typename parameters::match<T0, ..., TN>::type kw = parameters())
-// {
-//     return name ## _with_named_params(kw(p0, ..., pN));
-// }
-//
-// template<class Params>
-// ret name ## _with_named_params(Params const&)
-//
-// lo and hi determines the min and max arity of the generated functions.
-
 #define BOOST_PARAMETER_FUN(ret, name, lo, hi, parameters)                          \
                                                                                     \
     template<class Params>                                                          \
@@ -95,5 +67,5 @@
     template<class Params>                                                          \
     ret BOOST_PP_CAT(name, _with_named_params)(Params const& p)
 
-#endif // BOOST_PARAMETER_MACROS_050412_HPP
+#endif
 

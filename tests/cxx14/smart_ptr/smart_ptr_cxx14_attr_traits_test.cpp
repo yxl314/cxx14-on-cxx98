@@ -1,31 +1,3 @@
-// Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
-// 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
-// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
-
-// smart_ptr · 1.1.10 类型 / 成员 / 模板属性审查 C++14 对拍测试（task-238）。
-//
-// 目标：锁定 1.1.10 审计后新增/确认的公开类型属性（只经公开聚合头）：
-//   T1（P0-1）`default_delete<T>` / `<T[]>` 的 C++14 默认构造 `= default`
-//        类型属性：trivial/POD/standard-layout/literal/empty/trivially-* /
-//        nothrow/constexpr/`sizeof`/`alignof`（修前为 `{ }` 用户提供→全假）；
-//   T2  `default_delete` 转换构造约束（单对象 `_Up*→_Tp*`、数组
-//        `_Up(*)[]→_Tp(*)[]`；正向 const/派生，反向拒绝）与运行期删除路径；
-//   T3  `unique_ptr<T[]>` 转换移动约束（数组不协变、元素 const 限定允许、
-//        `remove_pointer<pointer>` 判定）与数组 `delete[]` 语义；
-//   T4  公开类级属性与 GCC 6.4 对齐：公开类/比较器/哈希非 final、非多态、
-//        无虚析构；`bad_weak_ptr` 为其唯一多态异常基类派生；空删除器/比较器/
-//        哈希为空类。
-//
-// 对拍口径：C++14 标准可观察属性 + GCC 6.4 `unique_ptr.h` 基准；宿主 std 仅作
-// 标准强制语义的对照（trivial/POD 等属性 GCC 6.4 与宿主 std 同值）。
-// 参考：`docs/验证/1.1.10/smart_ptr.md`、`docs/test-contract/smart_ptr.md` T 组。
-//
-// 编译标准：-std=c++14（tests/CMakeLists.txt 源文件级 COMPILE_FLAGS）。只经公开
-// 聚合头 `<cxx14/smart_ptr/smart_ptr.hpp>`；不引用 CXX14_* 宏、内部名、平台头，
-// 不写条件编译。
-
 #include <cxx14/smart_ptr/smart_ptr.hpp>
 
 #include <cstddef>
@@ -38,10 +10,6 @@
 
 namespace
 {
-
-// ---------------------------------------------------------------------------
-// T1：default_delete 类型属性矩阵（C++14 标准可观察属性）。
-// ---------------------------------------------------------------------------
 
 template<typename T>
 struct DefaultDeleteCxx14Traits
@@ -78,7 +46,6 @@ struct DefaultDeleteCxx14Traits
   static_assert(alignof(deleter_type) == 1,
                 "空类 default_delete 的 alignof 必须为 1");
 
-  // 宿主 std 同为标准 `= default`：标准强制属性应与之一致（GCC 6.4 同值）。
   static_assert(std::is_trivial<deleter_type>::value
                   == std::is_trivial<oracle_type>::value,
                 "is_trivial 与宿主 std::default_delete 一致");
@@ -96,7 +63,6 @@ struct DefaultDeleteCxx14Traits
                 "nothrow 默认构造与宿主 std::default_delete 一致");
 };
 
-// 非多态基/派生（单对象删除器转换）；数组元素计数类型。
 struct dc_base
 {
   static int live;
@@ -125,24 +91,17 @@ struct arr_elem
 
 int arr_elem::live = 0;
 
-// enable_shared_from_this / 比较器 / 哈希的实例化载体。
 struct esft_probe : cxx14::enable_shared_from_this<esft_probe>
 { };
 
-// ---------------------------------------------------------------------------
-// T1：P0-1 回归守卫——default_delete 默认构造 `= default` 的 C++14 类型属性。
-// ---------------------------------------------------------------------------
-// CONTRACT: smart_ptr:T1
 TEST(SmartPtrCxx14AttrTraits,
      DefaultDeleteDefaultCtorIsTrivialLiteralAndNoexcept)
 {
-  // 实例化矩阵：单对象 / const 单对象 / 数组 / const 数组。
   EXPECT_EQ(1u, sizeof(DefaultDeleteCxx14Traits<int>));
   EXPECT_EQ(1u, sizeof(DefaultDeleteCxx14Traits<const int>));
   EXPECT_EQ(1u, sizeof(DefaultDeleteCxx14Traits<int[]>));
   EXPECT_EQ(1u, sizeof(DefaultDeleteCxx14Traits<const int[]>));
 
-  // C++14 常量表达式对象：默认构造必须为 constexpr（literal type 的可观察面）。
   constexpr cxx14::default_delete<int> kd{};
   constexpr cxx14::default_delete<const int> kdc{};
   constexpr cxx14::default_delete<int[]> kda{};
@@ -152,7 +111,6 @@ TEST(SmartPtrCxx14AttrTraits,
   (void)kda;
   (void)kdac;
 
-  // 默认构造的删除器仍可直接调用（`= default` 不改变运行期语义）。
   cxx14::default_delete<int> d;
   int* one = new int(7);
   d(one);
@@ -164,14 +122,8 @@ TEST(SmartPtrCxx14AttrTraits,
   EXPECT_EQ(1, 1);
 }
 
-// ---------------------------------------------------------------------------
-// T2：default_delete 转换构造约束（GCC 6.4：单对象 `_Up*→_Tp*` 可转换，
-// 数组 `_Up(*)[]→_Tp(*)[]` 可转换；拒绝反向 const / 不相关 / 数组协变）。
-// ---------------------------------------------------------------------------
-// CONTRACT: smart_ptr:T2
 TEST(SmartPtrCxx14AttrTraits, DefaultDeleteConversionConstraintsGcc64)
 {
-  // ---- 单对象：正向/反向/不相关 ----
   static_assert(
       std::is_convertible<cxx14::default_delete<dc_derived>,
                           cxx14::default_delete<dc_base> >::value,
@@ -201,7 +153,6 @@ TEST(SmartPtrCxx14AttrTraits, DefaultDeleteConversionConstraintsGcc64)
                             const cxx14::default_delete<int>&>::value,
       "is_constructible 口径与 is_convertible 一致（加 const 允许）");
 
-  // ---- 数组：只允许元素加 const 限定；数组不协变 ----
   static_assert(
       std::is_convertible<cxx14::default_delete<arr_elem[]>,
                           cxx14::default_delete<const arr_elem[]> >::value,
@@ -235,7 +186,6 @@ TEST(SmartPtrCxx14AttrTraits, DefaultDeleteConversionConstraintsGcc64)
                            cxx14::default_delete<int[]> >::value,
       "数组特化与单对象特化互不转换（单对象→数组）");
 
-  // ---- 运行期：派生→基删除器，经基类虚析构完成派生析构 ----
   dc_base::live = 0;
   dc_derived::live = 0;
   {
@@ -249,14 +199,12 @@ TEST(SmartPtrCxx14AttrTraits, DefaultDeleteConversionConstraintsGcc64)
   EXPECT_EQ(0, dc_derived::live);
   EXPECT_EQ(0, dc_base::live);
 
-  // ---- 运行期：int→const int 单对象删除器 ----
   {
     cxx14::default_delete<int> di;
     cxx14::default_delete<const int> dci(di);
     dci(new int(9));
   }
 
-  // ---- 运行期：数组元素加 const 删除器仍按 delete[] 释放并析构全部元素 ----
   arr_elem::live = 0;
   {
     arr_elem* raw = new arr_elem[3];
@@ -268,10 +216,6 @@ TEST(SmartPtrCxx14AttrTraits, DefaultDeleteConversionConstraintsGcc64)
   }
 }
 
-// ---------------------------------------------------------------------------
-// T3：unique_ptr<T[]> 转换移动约束与数组 delete[]（GCC 6.4 数组特化）。
-// ---------------------------------------------------------------------------
-// CONTRACT: smart_ptr:T3
 TEST(SmartPtrCxx14AttrTraits, UniquePtrArrayConversionConstraintsGcc64)
 {
   typedef cxx14::unique_ptr<arr_elem[]> arr_up;
@@ -279,7 +223,6 @@ TEST(SmartPtrCxx14AttrTraits, UniquePtrArrayConversionConstraintsGcc64)
   typedef cxx14::unique_ptr<dc_derived[]> derived_arr_up;
   typedef cxx14::unique_ptr<dc_base[]> base_arr_up;
 
-  // 数组不协变：derived[] → base[] / base[] → derived[] 均被约束剔除。
   static_assert(
       !cxx14::is_constructible<base_arr_up,
                                const cxx14::tag<derived_arr_up>&>::value,
@@ -288,7 +231,6 @@ TEST(SmartPtrCxx14AttrTraits, UniquePtrArrayConversionConstraintsGcc64)
       !cxx14::is_constructible<derived_arr_up,
                                const cxx14::tag<base_arr_up>&>::value,
       "base[] → derived[] 的转换移动必须被约束剔除");
-  // 元素加 const 限定允许（`_Up(*)[] → _Tp(*)[]` 且 pointer 同为元素指针）。
   static_assert(
       cxx14::is_constructible<const_arr_up,
                               const cxx14::tag<arr_up>&>::value,
@@ -296,7 +238,6 @@ TEST(SmartPtrCxx14AttrTraits, UniquePtrArrayConversionConstraintsGcc64)
   static_assert(
       cxx14::is_constructible<arr_up, const cxx14::tag<arr_up>&>::value,
       "同型数组移动构造必须允许");
-  // 裸指针构造：数组不协变同样拒绝 derived*，允许同元素 const 限定。
   static_assert(
       !cxx14::is_constructible<base_arr_up, dc_derived*>::value,
       "base[] 不能接管 derived*（数组 delete[] 经基类不安全）");
@@ -307,7 +248,6 @@ TEST(SmartPtrCxx14AttrTraits, UniquePtrArrayConversionConstraintsGcc64)
       cxx14::is_constructible<const_arr_up, arr_elem*>::value,
       "const T[] 可接管 T*（加 const 限定）");
 
-  // 运行期：元素 const 限定转换后仍经 delete[] 析构全部元素、源置空。
   arr_elem::live = 0;
   {
     arr_up src(new arr_elem[2]);
@@ -322,14 +262,8 @@ TEST(SmartPtrCxx14AttrTraits, UniquePtrArrayConversionConstraintsGcc64)
   EXPECT_EQ(0, arr_elem::live);
 }
 
-// ---------------------------------------------------------------------------
-// T4：公开类级属性（非 final、无隐式多态、虚析构仅 bad_weak_ptr；
-// 空删除器/比较器/哈希为空类）与 GCC 6.4 对齐。
-// ---------------------------------------------------------------------------
-// CONTRACT: smart_ptr:T4
 TEST(SmartPtrCxx14AttrTraits, PublicClassesNonFinalAndGcc64Attributes)
 {
-  // ---- 公开类/模板不声明 final（GCC 6.4 与标准不要求 final） ----
   static_assert(!std::is_final<cxx14::bad_weak_ptr>::value,
                 "bad_weak_ptr 非 final");
   static_assert(!std::is_final<cxx14::shared_ptr<int> >::value,
@@ -357,7 +291,6 @@ TEST(SmartPtrCxx14AttrTraits, PublicClassesNonFinalAndGcc64Attributes)
   static_assert(!std::is_final<cxx14::hash<cxx14::unique_ptr<int> > >::value,
                 "hash<unique_ptr> 非 final");
 
-  // ---- 多态性：bad_weak_ptr 是唯一公开多态类（异常基类派生 + 虚析构） ----
   static_assert(std::is_polymorphic<cxx14::bad_weak_ptr>::value,
                 "bad_weak_ptr 必须多态（std::exception 派生）");
   static_assert(std::has_virtual_destructor<cxx14::bad_weak_ptr>::value,
@@ -393,7 +326,6 @@ TEST(SmartPtrCxx14AttrTraits, PublicClassesNonFinalAndGcc64Attributes)
   static_assert(!std::has_virtual_destructor<cxx14::default_delete<int> >::value,
                 "default_delete 无虚析构");
 
-  // ---- 空类属性：删除器/比较器/哈希（GCC 6.4 同形；EBO 依赖）。 ----
   static_assert(std::is_empty<cxx14::default_delete<int> >::value,
                 "default_delete 为空类");
   static_assert(std::is_empty<cxx14::default_delete<int[]> >::value,
@@ -409,7 +341,6 @@ TEST(SmartPtrCxx14AttrTraits, PublicClassesNonFinalAndGcc64Attributes)
   static_assert(std::is_empty<cxx14::hash<cxx14::unique_ptr<int> > >::value,
                 "hash<unique_ptr> 为空类");
 
-  // 运行期哨兵：bad_weak_ptr 经 std::exception 捕获仍为多态异常对象。
   bool caught = false;
   try
   {
@@ -422,4 +353,4 @@ TEST(SmartPtrCxx14AttrTraits, PublicClassesNonFinalAndGcc64Attributes)
   EXPECT_TRUE(caught);
 }
 
-} // namespace
+}

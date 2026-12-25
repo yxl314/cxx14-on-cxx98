@@ -1,13 +1,6 @@
-/*
- * Copyright (c) 2022 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #ifndef CPPSORT_UTILITY_SORTED_ITERATORS_H_
 #define CPPSORT_UTILITY_SORTED_ITERATORS_H_
 
-////////////////////////////////////////////////////////////
-// Headers
-////////////////////////////////////////////////////////////
 #include <functional>
 #include <iterator>
 #include <type_traits>
@@ -40,14 +33,12 @@ namespace utility
                                       Compare compare, Projection projection)
             -> cxx14::vector<Iterator>
         {
-            // Copy the iterators in a vector
             cxx14::vector<Iterator> iterators;
             iterators.reserve(size);
             for (auto it = first; it != last; ++it) {
                 iterators.emplace_back(it);
             }
 
-            // Sort the iterators on pointed values
             static_cast<Sorter&&>(sorter)(iterators.begin(), iterators.end(),
                                          static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare),
                                          utility::indirect{} | static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
@@ -111,9 +102,6 @@ namespace utility
                                                 dist, static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
             }
 
-            ////////////////////////////////////////////////////////////
-            // Sorter traits
-
             using iterator_category = cxx14::forward_iterator_tag;
         };
     }
@@ -132,8 +120,6 @@ namespace utility
 
 namespace cppsort
 {
-    ////////////////////////////////////////////////////////////
-    // is_stable specialization
 
     template<typename Sorter, typename... Args>
     struct is_stable<cppsort::utility::sorted_iterators<Sorter>(Args...)>:
@@ -141,4 +127,4 @@ namespace cppsort
     {};
 }
 
-#endif // CPPSORT_UTILITY_SORTED_ITERATORS_H_
+#endif

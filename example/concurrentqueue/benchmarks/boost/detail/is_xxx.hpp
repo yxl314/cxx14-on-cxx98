@@ -1,6 +1,3 @@
-// Copyright David Abrahams 2005. Distributed under the Boost
-// Software License, Version 1.0. (See accompanying
-// file LICENSE_1_0.txt or copy at http://www.boost.org/LICENSE_1_0.txt)
 #ifndef BOOST_DETAIL_IS_XXX_DWA20051011_HPP
 # define BOOST_DETAIL_IS_XXX_DWA20051011_HPP
 
@@ -24,4 +21,4 @@ struct is_##name<                                               \
 };
 
 
-#endif // BOOST_DETAIL_IS_XXX_DWA20051011_HPP
+#endif

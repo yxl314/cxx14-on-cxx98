@@ -1,13 +1,6 @@
-/*
- * Copyright (c) 2022 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #ifndef CPPSORT_UTILITY_APPLY_PERMUTATION_H_
 #define CPPSORT_UTILITY_APPLY_PERMUTATION_H_
 
-////////////////////////////////////////////////////////////
-// Headers
-////////////////////////////////////////////////////////////
 #include <iterator>
 #include <utility>
 #include <cpp-sort/utility/iter_move.h>
@@ -55,4 +48,4 @@ namespace utility
     }
 }}
 
-#endif // CPPSORT_UTILITY_APPLY_PERMUTATION_H_
+#endif

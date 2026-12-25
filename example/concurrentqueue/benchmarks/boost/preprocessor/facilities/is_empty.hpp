@@ -1,14 +1,6 @@
-# /* **************************************************************************
-#  *                                                                          *
-#  *     (C) Copyright Paul Mensonides 2003.
-#  *     (C) Copyright Edward Diener 2014.
-#  *     Distributed under the Boost Software License, Version 1.0. (See
-#  *     accompanying file LICENSE_1_0.txt or copy at
-#  *     http://www.boost.org/LICENSE_1_0.txt)
-#  *                                                                          *
-#  ************************************************************************** */
 #
-# /* See http://www.boost.org for most recent version. */
+#
+#
 #
 # ifndef BOOST_PREPROCESSOR_FACILITIES_IS_EMPTY_HPP
 # define BOOST_PREPROCESSOR_FACILITIES_IS_EMPTY_HPP
@@ -29,7 +21,7 @@
 # include <boost/preprocessor/detail/split.hpp>
 # endif
 #
-# /* BOOST_PP_IS_EMPTY */
+#
 #
 # if ~BOOST_PP_CONFIG_FLAGS() & BOOST_PP_CONFIG_MSVC() && ~BOOST_PP_CONFIG_FLAGS() & BOOST_PP_CONFIG_MWCC()
 #    define BOOST_PP_IS_EMPTY(x) BOOST_PP_IS_EMPTY_I(x BOOST_PP_IS_EMPTY_HELPER)
@@ -51,6 +43,6 @@
 #    define BOOST_PP_IS_EMPTY_DEF_BOOST_PP_IS_EMPTY_HELPER 0, BOOST_PP_NIL
 # endif
 #
-# endif /* BOOST_PP_VARIADICS */
+# endif
 #
-# endif /* BOOST_PREPROCESSOR_FACILITIES_IS_EMPTY_HPP */
+# endif

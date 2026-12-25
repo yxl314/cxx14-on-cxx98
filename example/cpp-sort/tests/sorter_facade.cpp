@@ -1,7 +1,3 @@
-/*
- * Copyright (c) 2015-2022 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #include <functional>
 #include <type_traits>
 #include <vector>
@@ -67,12 +63,9 @@ namespace
 TEST_CASE( "sorter_facade miscellaneous checks",
            "[sorter_facade][comparison][projection]" )
 {
-    // Some checks to make sure that sorter_facade always
-    // forwards the value correctly in the most common cases
 
     using wrapper = generic_wrapper<int>;
 
-    // Collection to "sort"
     cxx14::vector<int> vec;
     cxx14::vector<wrapper> vec_wrap;
 

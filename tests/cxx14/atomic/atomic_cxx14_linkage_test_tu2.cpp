@@ -1,12 +1,3 @@
-// Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
-// 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
-// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
-
-// 1.1.9 atomic 声明与链接审查：第二个翻译单元（2-TU）。
-// 仅定义链接实体与取址表；不注册 TEST。与主 TU 由 CMake 自动配对链接
-// （`atomic_cxx14_linkage_test_tu2.cpp` 匹配主 TU 的 `<stem>_*.cpp` 规则）。
 #include "atomic_cxx14_linkage_shared.hpp"
 
 #include <cstddef>
@@ -18,7 +9,6 @@ const AddressTable&
 tu2_addresses()
 {
 	static const AddressTable __table = {
-	    /* 整型原子自由函数模板实例（非 volatile）。 */
 	    &cxx14::atomic_is_lock_free<int>,
 	    &cxx14::atomic_store<int>,
 	    &cxx14::atomic_load<int>,
@@ -30,7 +20,6 @@ tu2_addresses()
 	    &cxx14::atomic_fetch_and<int>,
 	    &cxx14::atomic_fetch_or<int>,
 	    &cxx14::atomic_fetch_xor<int>,
-	    /* 整型原子自由函数模板实例（volatile，C++14 专属）。 */
 	    &cxx14::atomic_store<int>,
 	    &cxx14::atomic_load<int>,
 	    &cxx14::atomic_exchange<int>,
@@ -41,12 +30,10 @@ tu2_addresses()
 	    &cxx14::atomic_fetch_and<int>,
 	    &cxx14::atomic_fetch_or<int>,
 	    &cxx14::atomic_fetch_xor<int>,
-	    /* 指针/bool 原子自由函数模板实例。 */
 	    &cxx14::atomic_load<int*>,
 	    &cxx14::atomic_store<int*>,
 	    &cxx14::atomic_load<bool>,
 	    &cxx14::atomic_store<bool>,
-	    /* 成员函数指针。 */
 	    &cxx14::atomic<int>::load,
 	    &cxx14::atomic<int>::store,
 	    &cxx14::atomic<int>::fetch_add,
@@ -57,13 +44,11 @@ tu2_addresses()
 	    &cxx14::atomic_flag::clear,
 	    &cxx14::spinlock::try_lock,
 	    &cxx14::spinlock::unlock,
-	    /* atomic_contract 内部契约。 */
 	    &cxx14::atomic_contract::atomic_ref_add,
 	    &cxx14::atomic_contract::atomic_ref_exchange_add,
 	    &cxx14::atomic_contract::atomic_ref_fence_acq_rel,
 	    &cxx14::atomic_contract::atomic_ref_load_relaxed,
 	    &cxx14::atomic_contract::atomic_ref_compare_exchange,
-	    /* futex 内部契约成员。 */
 	    &futex_default_type::_M_load,
 	    &futex_default_type::_M_load_when_not_equal,
 	    &futex_default_type::_M_load_when_equal,
@@ -73,7 +58,6 @@ tu2_addresses()
 	    &futex_default_type::_M_wait,
 	    &futex_base_type::_M_futex_notify_all,
 	    &futex_base_type::_M_futex_notify_one,
-	    /* 共享命名空间对象/常量地址。 */
 	    &shared_const,
 	    &shared_target[0],
 	    &shared_counter,
@@ -113,4 +97,4 @@ tu2_futex_load(futex_default_type& __f)
 	return __f._M_load();
 }
 
-} // namespace atomic_linkage_test
+}

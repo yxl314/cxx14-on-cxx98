@@ -1,27 +1,3 @@
-// Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
-// 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
-// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
-
-// algorithm 单元测试：1.1.3 属性轮 —— 算法/比较器/生成器的特殊成员与访问属性。
-//
-// 覆盖（docs/验证/1.1.3/algorithm.md）：
-//   * 算法按值持有比较器/谓词/生成器：只要求 CopyConstructible，不要求
-//     CopyAssignable / DefaultConstructible（引用成员、const 数据成员、
-//     private operator= 的调用对象均可用）；
-//   * 特殊成员语义：按值传入的原对象不被调用（for_each/find_if/count_if/
-//     sort/merge/heap 等），返回的副本携带状态；
-//   * 非 const operator() 的比较器可用（算法内部持非 const 副本调用）；
-//   * 函数指针比较器；右值临时比较器；
-//   * 内部临时缓冲区 `_Temporary_buffer` 的拷贝封印（private 未定义）由负向
-//     探针锁定（C++98 测试面无法表达「必须编译失败」）。
-//
-// 否定形态（私有 operator()/私有拷贝构造/受保护拷贝构造/私有析构/explicit 拷贝
-// 构造的拒绝）与 C++14 档 move-only 右值可调用体、`ref` 弱结果 B 边界由桌面 tmp
-// 探针锁定（§6）。
-//
-// 只经公开聚合头；无平台/编译器分支；纯 C++98。
 #include <gtest/gtest.h>
 
 #include <cstddef>
@@ -33,7 +9,6 @@
 namespace
 {
 
-/* 引用成员：拷贝赋值被隐式删除，拷贝构造可用（C++14 算法只要求 CopyConstructible）。 */
 struct reference_member_less
 {
   int& calls;
@@ -56,7 +31,6 @@ struct reference_member_pred
   }
 };
 
-/* const 数据成员：拷贝赋值被隐式删除。 */
 struct const_member_less
 {
   const int tag;
@@ -64,7 +38,6 @@ struct const_member_less
   bool operator()(int lhs, int rhs) const { return lhs < rhs; }
 };
 
-/* 显式删除拷贝赋值：仍满足 CopyConstructible。 */
 struct no_assign_less
 {
   int key;
@@ -86,7 +59,6 @@ private:
   no_assign_pred& operator=(const no_assign_pred&);
 };
 
-/* 无默认构造（C++14 算法不要求比较器/谓词/生成器 DefaultConstructible）。 */
 struct no_default_less
 {
   int key;
@@ -108,13 +80,11 @@ struct no_default_generator
   int operator()() { return state++; }
 };
 
-/* 非 const operator()：算法内部持有的是非 const 副本，调用合法。 */
 struct mutable_less
 {
   bool operator()(int lhs, int rhs) { return lhs < rhs; }
 };
 
-/* 状态可观察的可调用体：按值传入后原对象不应被调用。 */
 struct counting_less
 {
   int calls;
@@ -152,9 +122,8 @@ cxx14::vector<int> make_values()
   return cxx14::vector<int>(source, source + 6);
 }
 
-} // namespace
+}
 
-// CONTRACT: algorithm:55
 TEST(AlgorithmSpecialMembers, ComparatorWithReferenceMember)
 {
   cxx14::vector<int> values = make_values();
@@ -167,7 +136,6 @@ TEST(AlgorithmSpecialMembers, ComparatorWithReferenceMember)
   EXPECT_EQ(5, values[5]);
 }
 
-// CONTRACT: algorithm:5
 TEST(AlgorithmSpecialMembers, PredicateWithReferenceMember)
 {
   cxx14::vector<int> values = make_values();
@@ -179,7 +147,6 @@ TEST(AlgorithmSpecialMembers, PredicateWithReferenceMember)
             cxx14::find_if(values.begin(), values.end(), even));
 }
 
-// CONTRACT: algorithm:79
 TEST(AlgorithmSpecialMembers, ComparatorWithConstMember)
 {
   const int low = 1;
@@ -190,7 +157,6 @@ TEST(AlgorithmSpecialMembers, ComparatorWithConstMember)
   EXPECT_EQ(&high, &result.second);
 }
 
-// CONTRACT: algorithm:55
 TEST(AlgorithmSpecialMembers, ComparatorWithDeletedCopyAssignment)
 {
   cxx14::vector<int> values = make_values();
@@ -198,15 +164,12 @@ TEST(AlgorithmSpecialMembers, ComparatorWithDeletedCopyAssignment)
   cxx14::sort(values.begin(), values.end(), less);
   EXPECT_TRUE(cxx14::is_sorted(values.begin(), values.end()));
 
-  /* 谓词 version：partition / for_each 只要求 CopyConstructible */
   no_assign_pred even;
   cxx14::partition(values.begin(), values.end(), even);
   EXPECT_TRUE(cxx14::is_partitioned(values.begin(), values.end(), even));
   cxx14::for_each(values.begin(), values.end(), no_assign_pred());
 }
 
-// CONTRACT: algorithm:11
-// CONTRACT: algorithm:32
 TEST(AlgorithmSpecialMembers, FunctorsWithoutDefaultConstructor)
 {
   cxx14::vector<int> values = make_values();
@@ -214,22 +177,19 @@ TEST(AlgorithmSpecialMembers, FunctorsWithoutDefaultConstructor)
                                no_default_pred(2)));
   cxx14::vector<int>::iterator minimum =
       cxx14::min_element(values.begin(), values.end(), no_default_less(0));
-  EXPECT_EQ(values.begin() + 5, minimum);   /* 值 0 在末尾 */
+  EXPECT_EQ(values.begin() + 5, minimum);
   EXPECT_EQ(0, *minimum);
 
-  /* 生成器无默认构造：按值传入实例即可 */
   cxx14::vector<int> generated(values.size(), 0);
   cxx14::generate(generated.begin(), generated.end(),
                   no_default_generator(7));
   EXPECT_EQ(7, generated[0]);
 }
 
-// CONTRACT: algorithm:4
 TEST(AlgorithmSpecialMembers, FunctorStateIsolationByValue)
 {
   cxx14::vector<int> values = make_values();
 
-  /* 左值 functor 按值传入：原对象不被调用；返回的副本携带调用次数 */
   counting_less less;
   cxx14::sort(values.begin(), values.end(), less);
   EXPECT_EQ(0, less.calls);
@@ -239,13 +199,11 @@ TEST(AlgorithmSpecialMembers, FunctorStateIsolationByValue)
   EXPECT_EQ(3, cxx14::count_if(values.begin(), values.end(), even));
   EXPECT_EQ(0, even.calls);
 
-  /* for_each 返回副本：状态在返回值上可观察 */
   counting_pred for_each_result =
       cxx14::for_each(values.begin(), values.end(), counting_pred());
   EXPECT_EQ(6, for_each_result.calls);
 }
 
-// CONTRACT: algorithm:33
 TEST(AlgorithmSpecialMembers, GeneratorStateIsolationByValue)
 {
   cxx14::vector<int> values(4, 0);
@@ -253,14 +211,13 @@ TEST(AlgorithmSpecialMembers, GeneratorStateIsolationByValue)
   cxx14::generate(values.begin(), values.end(), generator);
   EXPECT_EQ(0, values[0]);
   EXPECT_EQ(3, values[3]);
-  EXPECT_EQ(0, generator.state);       /* 生成器按值复制，原对象状态不变 */
+  EXPECT_EQ(0, generator.state);
 
   cxx14::generate_n(values.begin(), 4, counting_generator());
   EXPECT_EQ(0, values[0]);
   EXPECT_EQ(3, values[3]);
 }
 
-// CONTRACT: algorithm:55
 TEST(AlgorithmSpecialMembers, MutableCallOperatorComparator)
 {
   cxx14::vector<int> values = make_values();
@@ -269,7 +226,6 @@ TEST(AlgorithmSpecialMembers, MutableCallOperatorComparator)
   EXPECT_TRUE(cxx14::is_sorted(values.begin(), values.end()));
 }
 
-// CONTRACT: algorithm:55
 TEST(AlgorithmSpecialMembers, FunctionPointerComparator)
 {
   cxx14::vector<int> values = make_values();
@@ -279,8 +235,6 @@ TEST(AlgorithmSpecialMembers, FunctionPointerComparator)
             cxx14::lower_bound(values.begin(), values.end(), 1, less_function));
 }
 
-// CONTRACT: algorithm:73
-// CONTRACT: algorithm:75
 TEST(AlgorithmSpecialMembers, HeapAlgorithmsCopyOnlyComparator)
 {
   cxx14::vector<int> values = make_values();
@@ -291,7 +245,6 @@ TEST(AlgorithmSpecialMembers, HeapAlgorithmsCopyOnlyComparator)
   EXPECT_TRUE(cxx14::is_sorted(values.begin(), values.end()));
 }
 
-// CONTRACT: algorithm:66
 TEST(AlgorithmSpecialMembers, MergeAndSetAlgorithmsComparatorCopies)
 {
   const int left_source[3] = { 1, 3, 5 };

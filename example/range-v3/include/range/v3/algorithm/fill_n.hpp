@@ -1,15 +1,3 @@
-/// \file
-// Range v3 library
-//
-//  Copyright Eric Niebler 2013-present
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-//
 #ifndef RANGES_V3_ALGORITHM_FILL_N_HPP
 #define RANGES_V3_ALGORITHM_FILL_N_HPP
 
@@ -28,11 +16,8 @@
 
 namespace ranges
 {
-    /// \addtogroup group-algorithms
-    /// @{
     RANGES_FUNC_BEGIN(fill_n)
 
-        /// \brief function template \c equal
         template(typename O, typename V)(
             requires output_iterator<O, V const &>)
         constexpr O RANGES_FUNC(fill_n)(O first, iter_difference_t<O> n, V const & val)
@@ -51,8 +36,7 @@ namespace ranges
     {
         using ranges::fill_n;
     }
-    /// @}
-} // namespace ranges
+}
 
 #include <range/v3/detail/epilogue.hpp>
 

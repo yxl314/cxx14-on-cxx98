@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """内部包「最小暴露」边界的形式化门禁。
 
 公开契约口径
@@ -30,8 +29,6 @@ import os
 
 import pytest
 
-# 每个内部包唯一允许的公开导出（精确内容，按声明顺序比较）。
-# gate：只暴露包版本元数据；api_surface_lib：纯实现细节，公开导出为空。
 PUBLIC_EXPORTS = {
     "gate": ("__version__",),
     "api_surface_lib": (),
@@ -39,7 +36,6 @@ PUBLIC_EXPORTS = {
 
 PACKAGE_NAMES = tuple(sorted(PUBLIC_EXPORTS))
 
-# 包初始化允许声明的元数据名：``__all__`` 本身 + 真正需要的包元数据。
 ALLOWED_METADATA = frozenset(("__all__", "__version__"))
 
 

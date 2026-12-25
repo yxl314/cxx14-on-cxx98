@@ -1,21 +1,3 @@
-// Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
-// 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
-// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
-
-// algorithm 单元测试：1.1.1 属性轮 —— const / volatile / mutable 矩阵。
-//
-// 覆盖（docs/验证/1.1.1/algorithm.md）：
-//   * const 容器对象 -> const_iterator；只读算法全族对 const_iterator 的可用性
-//     （vector 随机访问 / list 双向 / forward_list 单向 / deque / vector<bool> 代理）；
-//   * 宿主 std 容器 const_iterator 互操作；
-//   * const 限定的迭代器对象（顶层 const，按值传递后仍可写）；
-//   * const 比较器/谓词/生成器对象（仅 const operator()）传入变异算法；
-//   * mutable 状态可调用对象经 for_each 返回值的可观察性；
-//   * const 对象上 min/max 的 const T& 返回身份、minmax 的引用对（1.1.1 P0）；
-//   * volatile 只读源的只读算法可用性（C++14 std 同样接受）；
-//   * 只读算法从 const_iterator 源写入可变输出区间（copy/transform/numeric）。
 #include <gtest/gtest.h>
 
 #include <cstddef>
@@ -57,7 +39,6 @@ struct const_generator
   int operator()() const { return state++; }
 };
 
-/* mutable 成员 + const operator()：for_each 返回的副本必须带调用计数。 */
 struct mutable_counter
 {
   mutable int calls;
@@ -65,7 +46,6 @@ struct mutable_counter
   void operator()(int) const { ++calls; }
 };
 
-/* 非可拷贝 const 值（P0 回归用；C++14 minmax 只持引用）。 */
 class noncopyable_value
 {
 public:
@@ -94,7 +74,7 @@ cxx14::vector<int> make_vector()
   return cxx14::vector<int>(values, values + 8);
 }
 
-} // namespace
+}
 
 TEST(AlgorithmConstCv, ConstVectorReadOnlyAlgorithms)
 {
@@ -123,7 +103,6 @@ TEST(AlgorithmConstCv, ConstVectorReadOnlyAlgorithms)
   EXPECT_EQ(first + 1, cxx14::is_sorted_until(first, last));
   EXPECT_EQ(173, cxx14::inner_product(first, last, values.begin(), 0));
 
-  /* const 对象下标为 const_reference，与底层对象同址。 */
   const int& element = values[1];
   EXPECT_EQ(&values[1], &element);
   EXPECT_EQ(1, element);
@@ -170,7 +149,6 @@ TEST(AlgorithmConstCv, ConstVectorCopyToMutableOutput)
 
 TEST(AlgorithmConstCv, ConstIteratorCategories)
 {
-  /* 双向（list）const_iterator */
   const cxx14::vector<int> source = make_vector();
   const cxx14::list<int> listed(source.begin(), source.end());
   cxx14::list<int>::const_iterator lit = listed.begin();
@@ -186,13 +164,11 @@ TEST(AlgorithmConstCv, ConstIteratorCategories)
                                cxx14::search(lit, lend, needle_first,
                                              needle_last)));
 
-  /* 单向（forward_list）const_iterator */
   const cxx14::forward_list<int> forwarded = cxx14::forward_list<int>(8, 4);
   EXPECT_EQ(8, cxx14::count(forwarded.begin(), forwarded.end(), 4));
   EXPECT_EQ(forwarded.begin(), cxx14::min_element(forwarded.begin(),
                                                   forwarded.end()));
 
-  /* 随机访问（deque）const_iterator */
   const cxx14::deque<int> dequeued = cxx14::deque<int>(6, 7);
   EXPECT_EQ(6, cxx14::count(dequeued.begin(), dequeued.end(), 7));
   EXPECT_EQ(0, cxx14::distance(dequeued.begin(),
@@ -232,7 +208,6 @@ TEST(AlgorithmConstCv, ConstProxyVectorBoolIterators)
   EXPECT_TRUE(*cxx14::max_element(first, last));
   EXPECT_EQ(10, cxx14::distance(first,
                                 cxx14::mismatch(first, last, bits.begin()).first));
-  /* const 代理下标按值返回 bool（C++14 语义） */
   EXPECT_TRUE(cbits[0]);
   EXPECT_FALSE(cbits[1]);
 }
@@ -263,7 +238,6 @@ TEST(AlgorithmConstCv, HostStdConstIteratorInterop)
 TEST(AlgorithmConstCv, ConstQualifiedIteratorObjects)
 {
   cxx14::vector<int> values = make_vector();
-  /* 顶层 const 的迭代器对象：按值传参只复制，算法内部仍可写。 */
   const cxx14::vector<int>::iterator first = values.begin();
   cxx14::sort(first, values.end());
   EXPECT_TRUE(cxx14::is_sorted(values.begin(), values.end()));
@@ -335,7 +309,7 @@ TEST(AlgorithmConstCv, MutableStateThroughConstCallable)
   const cxx14::vector<int> values = make_vector();
   const mutable_counter seed;
   mutable_counter result = cxx14::for_each(values.begin(), values.end(), seed);
-  EXPECT_EQ(8, result.calls);      /* C++14 for_each 返回携带状态的副本 */
+  EXPECT_EQ(8, result.calls);
 
   const const_generator generator;
   int generated[4] = { 0 };
@@ -353,7 +327,6 @@ TEST(AlgorithmConstCv, ConstObjectMinMaxReferenceSemantics)
   EXPECT_EQ(&small, &minimum);
   EXPECT_EQ(&large, &maximum);
 
-  /* 1.1.1 P0：minmax 返回 pair<const T&, const T&>（C++14 语义），身份保留。 */
   cxx14::pair<const int&, const int&> result = (cxx14::minmax)(small, large);
   EXPECT_EQ(&small, &result.first);
   EXPECT_EQ(&large, &result.second);
@@ -370,7 +343,6 @@ TEST(AlgorithmConstCv, ConstObjectMinMaxReferenceSemantics)
   EXPECT_EQ(&noncopyable_large, &(cxx14::max)(noncopyable_small,
                                               noncopyable_large));
 
-  /* 比较器版引用身份。 */
   cxx14::pair<const int&, const int&> reversed =
       (cxx14::minmax)(small, large, const_greater());
   EXPECT_EQ(&large, &reversed.first);
@@ -379,12 +351,10 @@ TEST(AlgorithmConstCv, ConstObjectMinMaxReferenceSemantics)
 
 TEST(AlgorithmConstCv, VolatileReadOnlySources)
 {
-  /* volatile 只读源：C++14 <algorithm> 的只读算法同样接受（无 const 限制）。 */
   volatile int values[5] = { 4, 2, 9, 2, 7 };
   volatile int* first = values;
   volatile int* last = values + 5;
 
-  /* gtest 1.8.1 的指针打印器不能实例化 volatile 指针，故用 bool 比较。 */
   volatile int* found = cxx14::find(first, last, 9);
   EXPECT_TRUE(found == values + 2);
   EXPECT_EQ(2, cxx14::count(first, last, 2));

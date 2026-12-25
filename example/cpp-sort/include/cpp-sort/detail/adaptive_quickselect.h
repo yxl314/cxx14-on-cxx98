@@ -1,24 +1,6 @@
-/*
- * Copyright (c) 2021-2022 Morwenn
- * SPDX-License-Identifier: MIT
- */
-
-/*          Copyright Andrei Alexandrescu, 2016-.
- * Distributed under the Boost Software License, Version 1.0.
- *    (See accompanying file LICENSE_1_0.txt or copy at
- *          https://boost.org/LICENSE_1_0.txt)
- */
-/*          Copyright Danila Kutenin, 2020-.
- * Distributed under the Boost Software License, Version 1.0.
- *    (See accompanying file LICENSE_1_0.txt or copy at
- *          https://boost.org/LICENSE_1_0.txt)
- */
 #ifndef CPPSORT_DETAIL_QUICKSELECT_ADAPTIVE_H_
 #define CPPSORT_DETAIL_QUICKSELECT_ADAPTIVE_H_
 
-////////////////////////////////////////////////////////////
-// Headers
-////////////////////////////////////////////////////////////
 #include <utility>
 #include <cpp-sort/utility/as_function.h>
 #include <cpp-sort/utility/iter_move.h>
@@ -45,12 +27,12 @@ namespace detail
             auto&& proj = utility::as_function(projection);
 
             CPPSORT_ASSERT(k < length);
-            iter_swap(r, r + k); // Move pivot out of the way
+            iter_swap(r, r + k);
             auto&& pivot_proj = proj(*r);
             auto pivot_pos = detail::partition(r, r + length, [&](auto&& elem) {
                 return not comp(pivot_proj, proj(elem));
             });
-            iter_swap(r, --pivot_pos); // Put pivot back in its place
+            iter_swap(r, --pivot_pos);
             return pivot_pos;
         }
 
@@ -91,7 +73,7 @@ namespace detail
 
             if (LeanRight) {
                 if (comp(proj(r[c]), proj(r[a]))) {
-                    CPPSORT_ASSERT(comp(proj(r[c]), proj(r[a])) && not comp(proj(r[d]), proj(r[c])));  // so r[c]) is out
+                    CPPSORT_ASSERT(comp(proj(r[c]), proj(r[a])) && not comp(proj(r[d]), proj(r[c])));
                     return median_index(r, a, b, d, static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
                 }
             } else {
@@ -100,7 +82,6 @@ namespace detail
                 }
             }
 
-            // Could return median_index(r, b, c, d) but we already know r[c] <= r[d]
             if (not comp(proj(r[c]), proj(r[b]))) {
                 return c;
             }
@@ -131,15 +112,10 @@ namespace detail
                 std::swap(_4, _6);
             }
 
-            // Here we know that r[_2] and r[_8] are the other two medians and that
-            // r[_2] <= r[_8]. We also know that r[_4] <= r[_6]
             if (comp(proj(r[_5]), proj(r[_4]))) {
-                // r[_4] is the median of r[_4], r[_5], r[_6]
             } else if (comp(proj(r[_6]), proj(r[_5]))) {
-                // r[_6] is the median of r[_4], r[_5], r[_6]
                 _4 = _6;
             } else {
-                // Here we know r[_5] is the median of r[_4], r[_5], r[_6]
                 if (comp(proj(r[_5]), proj(r[_2]))) {
                     iter_swap(r + _5, r + _2);
                     return;
@@ -148,11 +124,9 @@ namespace detail
                     iter_swap(r + _5, r + _8);
                     return;
                 }
-                // This is the only path that returns with no swap
                 return;
             }
 
-            // Here we know r[_4] is the median of r[_4], r[_5], r[_6]
             if (comp(proj(r[_4]), proj(r[_2]))) {
                 _4 = _2;
             } else if (comp(proj(r[_8]), proj(r[_4]))) {
@@ -185,7 +159,6 @@ namespace detail
                 iter_swap(r + left, r + pivot);
             }
 
-            // Second loop: make left and pivot meet
             for (;; ++left) {
                 if (left == pivot) break;
                 if (not comp(old_pivot_proj, proj(r[left]))) continue;
@@ -221,7 +194,6 @@ namespace detail
             CPPSORT_ASSERT(hi <= rite);
             auto&& pivot_proj = proj(r[0]);
 
-            // First loop: spend r[pivot .. hi]
             for (; pivot < hi ; --rite) {
                 if (rite == hi) {
                     iter_swap(r, r + pivot);
@@ -232,7 +204,6 @@ namespace detail
                 iter_swap(r + rite, r + pivot);
             }
 
-            // Second loop: make left and pivot meet
             for (; rite > pivot ; --rite) {
                 if (not comp(proj(r[rite]), pivot_proj)) continue;
                 while (rite > pivot) {
@@ -288,9 +259,6 @@ namespace detail
                               Compare compare, Projection projection)
         -> void;
 
-    /*
-    Median of minima
-    */
     template<typename RandomAccessIterator, typename Compare, typename Projection>
     auto median_of_minima(RandomAccessIterator r, difference_type_t<RandomAccessIterator> n,
                           difference_type_t<RandomAccessIterator> length,
@@ -328,9 +296,6 @@ namespace detail
                                                       static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
     }
 
-    /*
-    Median of maxima
-    */
     template<typename RandomAccessIterator, typename Compare, typename Projection>
     auto median_of_maxima(RandomAccessIterator r, difference_type_t<RandomAccessIterator> n,
                           difference_type_t<RandomAccessIterator> length,
@@ -368,10 +333,6 @@ namespace detail
                                                       static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
     }
 
-    /*
-    Partitions r[0 .. length] using a pivot of its own choosing. Attempts to pick a
-    pivot that approximates the median. Returns the position of the pivot.
-    */
     template<typename RandomAccessIterator, typename Compare, typename Projection>
     auto median_of_ninthers(RandomAccessIterator r, difference_type_t<RandomAccessIterator> length,
                             Compare compare, Projection projection)
@@ -407,11 +368,6 @@ namespace detail
         );
     }
 
-    /*
-    Quickselect driver for median_of_ninthers, median_of_minima, and
-    median_of_maxima. Dispathes to each depending on the relationship between n (the
-    sought order statistics) and length.
-    */
     template<typename RandomAccessIterator, typename Compare, typename Projection>
     auto adaptive_quickselect(RandomAccessIterator r, difference_type_t<RandomAccessIterator> n,
                               difference_type_t<RandomAccessIterator> length,
@@ -424,9 +380,7 @@ namespace detail
 
         CPPSORT_ASSERT(n < length);
         for (;;) {
-            // Decide strategy for partitioning
             if (n == 0) {
-                // That would be the max
                 difference_type_t<RandomAccessIterator> pivot = n;
                 for (++n ; n < length ; ++n) {
                     if (comp(proj(r[n]), proj(r[pivot]))) {
@@ -438,7 +392,6 @@ namespace detail
             }
 
             if (n + 1 == length) {
-                // That would be the min
                 difference_type_t<RandomAccessIterator> pivot = 0;
                 for (n = 1 ; n < length ; ++n) {
                     if (comp(proj(r[pivot]), proj(r[n]))) {
@@ -461,7 +414,6 @@ namespace detail
                 pivot = median_of_ninthers(r, length, compare, projection);
             }
 
-            // See how the pivot fares
             if (pivot == n) return;
             if (pivot > n) {
                 length = pivot;
@@ -486,4 +438,4 @@ namespace detail
     }
 }}
 
-#endif // CPPSORT_DETAIL_QUICKSELECT_ADAPTIVE_H_
+#endif

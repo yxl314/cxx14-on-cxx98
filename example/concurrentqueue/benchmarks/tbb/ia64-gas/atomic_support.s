@@ -1,31 +1,3 @@
-// Copyright 2005-2014 Intel Corporation.  All Rights Reserved.
-//
-// This file is part of Threading Building Blocks. Threading Building Blocks is free software;
-// you can redistribute it and/or modify it under the terms of the GNU General Public License
-// version 2  as  published  by  the  Free Software Foundation.  Threading Building Blocks is
-// distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the
-// implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
-// See  the GNU General Public License for more details.   You should have received a copy of
-// the  GNU General Public License along with Threading Building Blocks; if not, write to the
-// Free Software Foundation, Inc.,  51 Franklin St,  Fifth Floor,  Boston,  MA 02110-1301 USA
-//
-// As a special exception,  you may use this file  as part of a free software library without
-// restriction.  Specifically,  if other files instantiate templates  or use macros or inline
-// functions from this file, or you compile this file and link it with other files to produce
-// an executable,  this file does not by itself cause the resulting executable to be covered
-// by the GNU General Public License. This exception does not however invalidate any other
-// reasons why the executable file might be covered by the GNU General Public License.
-
-// DO NOT EDIT - AUTOMATICALLY GENERATED FROM tools/generate_atomic/ipf_generate.sh
-# 1 "<stdin>"
-# 1 "<built-in>"
-# 1 "<command line>"
-# 1 "<stdin>"
-
-
-
-
-
         .section .text
         .align 16
 
@@ -61,9 +33,7 @@ Retry_1acquire:
         cmp.ne p7,p0=r8,r9
   (p7) br.cond.dpnt Retry_1acquire
         br.ret.sptk.many b0
-# 49 "<stdin>"
         .endp __TBB_machine_fetchadd1acquire#
-# 62 "<stdin>"
         .section .text
         .align 16
         .proc __TBB_machine_fetchstore1__TBB_full_fence#
@@ -82,7 +52,6 @@ __TBB_machine_fetchstore1acquire:
         xchg1 r8=[r32],r33
         br.ret.sptk.many b0
         .endp __TBB_machine_fetchstore1acquire#
-# 88 "<stdin>"
         .section .text
         .align 16
 
@@ -108,11 +77,6 @@ __TBB_machine_cmpswp1acquire:
         cmpxchg1.acq r8=[r32],r33,ar.ccv
         br.ret.sptk.many b0
         .endp __TBB_machine_cmpswp1acquire#
-// DO NOT EDIT - AUTOMATICALLY GENERATED FROM tools/generate_atomic/ipf_generate.sh
-# 1 "<stdin>"
-# 1 "<built-in>"
-# 1 "<command line>"
-# 1 "<stdin>"
 
 
 
@@ -153,9 +117,7 @@ Retry_2acquire:
         cmp.ne p7,p0=r8,r9
   (p7) br.cond.dpnt Retry_2acquire
         br.ret.sptk.many b0
-# 49 "<stdin>"
         .endp __TBB_machine_fetchadd2acquire#
-# 62 "<stdin>"
         .section .text
         .align 16
         .proc __TBB_machine_fetchstore2__TBB_full_fence#
@@ -174,7 +136,6 @@ __TBB_machine_fetchstore2acquire:
         xchg2 r8=[r32],r33
         br.ret.sptk.many b0
         .endp __TBB_machine_fetchstore2acquire#
-# 88 "<stdin>"
         .section .text
         .align 16
 
@@ -200,11 +161,6 @@ __TBB_machine_cmpswp2acquire:
         cmpxchg2.acq r8=[r32],r33,ar.ccv
         br.ret.sptk.many b0
         .endp __TBB_machine_cmpswp2acquire#
-// DO NOT EDIT - AUTOMATICALLY GENERATED FROM tools/generate_atomic/ipf_generate.sh
-# 1 "<stdin>"
-# 1 "<built-in>"
-# 1 "<command line>"
-# 1 "<stdin>"
 
 
 
@@ -254,7 +210,6 @@ Dec_4acquire:
         br.ret.sptk.many b0
 
         .endp __TBB_machine_fetchadd4acquire#
-# 62 "<stdin>"
         .section .text
         .align 16
         .proc __TBB_machine_fetchstore4__TBB_full_fence#
@@ -273,7 +228,6 @@ __TBB_machine_fetchstore4acquire:
         xchg4 r8=[r32],r33
         br.ret.sptk.many b0
         .endp __TBB_machine_fetchstore4acquire#
-# 88 "<stdin>"
         .section .text
         .align 16
 
@@ -299,11 +253,6 @@ __TBB_machine_cmpswp4acquire:
         cmpxchg4.acq r8=[r32],r33,ar.ccv
         br.ret.sptk.many b0
         .endp __TBB_machine_cmpswp4acquire#
-// DO NOT EDIT - AUTOMATICALLY GENERATED FROM tools/generate_atomic/ipf_generate.sh
-# 1 "<stdin>"
-# 1 "<built-in>"
-# 1 "<command line>"
-# 1 "<stdin>"
 
 
 
@@ -353,7 +302,6 @@ Dec_8acquire:
         br.ret.sptk.many b0
 
         .endp __TBB_machine_fetchadd8acquire#
-# 62 "<stdin>"
         .section .text
         .align 16
         .proc __TBB_machine_fetchstore8__TBB_full_fence#
@@ -372,7 +320,6 @@ __TBB_machine_fetchstore8acquire:
         xchg8 r8=[r32],r33
         br.ret.sptk.many b0
         .endp __TBB_machine_fetchstore8acquire#
-# 88 "<stdin>"
         .section .text
         .align 16
 
@@ -398,11 +345,6 @@ __TBB_machine_cmpswp8acquire:
         cmpxchg8.acq r8=[r32],r33,ar.ccv
         br.ret.sptk.many b0
         .endp __TBB_machine_cmpswp8acquire#
-// DO NOT EDIT - AUTOMATICALLY GENERATED FROM tools/generate_atomic/ipf_generate.sh
-# 1 "<stdin>"
-# 1 "<built-in>"
-# 1 "<command line>"
-# 1 "<stdin>"
 
 
 
@@ -410,7 +352,6 @@ __TBB_machine_cmpswp8acquire:
 
         .section .text
         .align 16
-# 19 "<stdin>"
         .proc __TBB_machine_fetchadd1release#
         .global __TBB_machine_fetchadd1release#
 __TBB_machine_fetchadd1release:
@@ -433,9 +374,7 @@ Retry_1release:
         cmp.ne p7,p0=r8,r9
   (p7) br.cond.dpnt Retry_1release
         br.ret.sptk.many b0
-# 49 "<stdin>"
         .endp __TBB_machine_fetchadd1release#
-# 62 "<stdin>"
         .section .text
         .align 16
         .proc __TBB_machine_fetchstore1release#
@@ -446,10 +385,8 @@ __TBB_machine_fetchstore1release:
         xchg1 r8=[r32],r33
         br.ret.sptk.many b0
         .endp __TBB_machine_fetchstore1release#
-# 88 "<stdin>"
         .section .text
         .align 16
-# 101 "<stdin>"
         .proc __TBB_machine_cmpswp1release#
         .global __TBB_machine_cmpswp1release#
 __TBB_machine_cmpswp1release:
@@ -462,11 +399,6 @@ __TBB_machine_cmpswp1release:
         cmpxchg1.rel r8=[r32],r33,ar.ccv
         br.ret.sptk.many b0
         .endp __TBB_machine_cmpswp1release#
-// DO NOT EDIT - AUTOMATICALLY GENERATED FROM tools/generate_atomic/ipf_generate.sh
-# 1 "<stdin>"
-# 1 "<built-in>"
-# 1 "<command line>"
-# 1 "<stdin>"
 
 
 
@@ -474,7 +406,6 @@ __TBB_machine_cmpswp1release:
 
         .section .text
         .align 16
-# 19 "<stdin>"
         .proc __TBB_machine_fetchadd2release#
         .global __TBB_machine_fetchadd2release#
 __TBB_machine_fetchadd2release:
@@ -497,9 +428,7 @@ Retry_2release:
         cmp.ne p7,p0=r8,r9
   (p7) br.cond.dpnt Retry_2release
         br.ret.sptk.many b0
-# 49 "<stdin>"
         .endp __TBB_machine_fetchadd2release#
-# 62 "<stdin>"
         .section .text
         .align 16
         .proc __TBB_machine_fetchstore2release#
@@ -510,10 +439,8 @@ __TBB_machine_fetchstore2release:
         xchg2 r8=[r32],r33
         br.ret.sptk.many b0
         .endp __TBB_machine_fetchstore2release#
-# 88 "<stdin>"
         .section .text
         .align 16
-# 101 "<stdin>"
         .proc __TBB_machine_cmpswp2release#
         .global __TBB_machine_cmpswp2release#
 __TBB_machine_cmpswp2release:
@@ -526,11 +453,6 @@ __TBB_machine_cmpswp2release:
         cmpxchg2.rel r8=[r32],r33,ar.ccv
         br.ret.sptk.many b0
         .endp __TBB_machine_cmpswp2release#
-// DO NOT EDIT - AUTOMATICALLY GENERATED FROM tools/generate_atomic/ipf_generate.sh
-# 1 "<stdin>"
-# 1 "<built-in>"
-# 1 "<command line>"
-# 1 "<stdin>"
 
 
 
@@ -538,7 +460,6 @@ __TBB_machine_cmpswp2release:
 
         .section .text
         .align 16
-# 19 "<stdin>"
         .proc __TBB_machine_fetchadd4release#
         .global __TBB_machine_fetchadd4release#
 __TBB_machine_fetchadd4release:
@@ -570,7 +491,6 @@ Dec_4release:
         br.ret.sptk.many b0
 
         .endp __TBB_machine_fetchadd4release#
-# 62 "<stdin>"
         .section .text
         .align 16
         .proc __TBB_machine_fetchstore4release#
@@ -581,10 +501,8 @@ __TBB_machine_fetchstore4release:
         xchg4 r8=[r32],r33
         br.ret.sptk.many b0
         .endp __TBB_machine_fetchstore4release#
-# 88 "<stdin>"
         .section .text
         .align 16
-# 101 "<stdin>"
         .proc __TBB_machine_cmpswp4release#
         .global __TBB_machine_cmpswp4release#
 __TBB_machine_cmpswp4release:
@@ -597,11 +515,6 @@ __TBB_machine_cmpswp4release:
         cmpxchg4.rel r8=[r32],r33,ar.ccv
         br.ret.sptk.many b0
         .endp __TBB_machine_cmpswp4release#
-// DO NOT EDIT - AUTOMATICALLY GENERATED FROM tools/generate_atomic/ipf_generate.sh
-# 1 "<stdin>"
-# 1 "<built-in>"
-# 1 "<command line>"
-# 1 "<stdin>"
 
 
 
@@ -609,7 +522,6 @@ __TBB_machine_cmpswp4release:
 
         .section .text
         .align 16
-# 19 "<stdin>"
         .proc __TBB_machine_fetchadd8release#
         .global __TBB_machine_fetchadd8release#
 __TBB_machine_fetchadd8release:
@@ -641,7 +553,6 @@ Dec_8release:
         br.ret.sptk.many b0
 
         .endp __TBB_machine_fetchadd8release#
-# 62 "<stdin>"
         .section .text
         .align 16
         .proc __TBB_machine_fetchstore8release#
@@ -652,10 +563,8 @@ __TBB_machine_fetchstore8release:
         xchg8 r8=[r32],r33
         br.ret.sptk.many b0
         .endp __TBB_machine_fetchstore8release#
-# 88 "<stdin>"
         .section .text
         .align 16
-# 101 "<stdin>"
         .proc __TBB_machine_cmpswp8release#
         .global __TBB_machine_cmpswp8release#
 __TBB_machine_cmpswp8release:

@@ -1,18 +1,3 @@
-// Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
-// 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
-// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
-
-// atomic 单元测试：类型与通用契约（atomic<bool> / 12 个整型特化 / 别名 /
-// value_type / 默认构造）。
-//
-// 契约来源：docs/test-contract/atomic.md 的 §1 A/B 行（唯一来源）。本文件覆盖
-//   A1  bool 特化成员集；A2 12 个整型特化；A10 value_type/difference_type；
-//   A11 默认构造零初始化；B1 默认构造值初始化（文档化差异）。
-// 只包含公开聚合头：<cxx14/atomic/atomic.hpp>，以及用于类型同一性断言的
-// <cxx14/type_traits/type_traits.hpp>。无平台/编译器分支，不读 detail。
-
 #include <gtest/gtest.h>
 
 #include <cxx14/atomic/atomic.hpp>
@@ -25,9 +10,6 @@
 namespace
 {
 
-// 12 个整型特化的通用可观察行为：默认/值构造、转换、赋值、store/load/exchange、
-// CAS 成功/失败、fetch_*、自增/自减与复合赋值。模板体在任一实例上覆盖同一批
-// 基类成员行；每实例化一次同时验证该「整型特化」本身完整可用（A2）。
 template <typename A>
 void exercise_integral_specialization()
 {
@@ -52,13 +34,11 @@ void exercise_integral_specialization()
   initialized.store(static_cast<value_type>(6));
   EXPECT_EQ(static_cast<value_type>(6), initialized.load());
 
-  // CAS 成功：写入 desired、expected 不变、返回 true。
   value_type expected = static_cast<value_type>(6);
   EXPECT_TRUE(initialized.compare_exchange_strong(expected, static_cast<value_type>(7)));
   EXPECT_EQ(static_cast<value_type>(7), initialized.load());
   EXPECT_EQ(static_cast<value_type>(6), expected);
 
-  // CAS 失败：值不变、expected 回写当前值、返回 false。
   expected = static_cast<value_type>(6);
   EXPECT_FALSE(initialized.compare_exchange_strong(expected, static_cast<value_type>(8)));
   EXPECT_EQ(static_cast<value_type>(7), initialized.load());
@@ -92,11 +72,9 @@ void exercise_integral_specialization()
   EXPECT_EQ(static_cast<value_type>(10), (initialized -= static_cast<value_type>(3)));
   EXPECT_EQ(static_cast<value_type>(10), initialized.load());
 
-  // is_lock_free 与自由函数对同一对象一致（A9/A18 的成员-自由函数同源承诺）。
   EXPECT_EQ(initialized.is_lock_free(), cxx14::atomic_is_lock_free(&initialized));
 }
 
-// 底座整型已知的 10 个特化：value_type 与 difference_type 都等于底座类型（A10）。
 template <typename A, typename ValueType>
 void check_value_and_difference_type()
 {
@@ -104,8 +82,6 @@ void check_value_and_difference_type()
   EXPECT_TRUE((cxx14::is_same<typename A::difference_type, ValueType>::value));
 }
 
-// long long 底座类型不可在公开面命名（C++98 无 ISO 拼写）：按 A10 校验两个
-// 兼容成员彼此相同（整型特化的 difference_type = value_type）。
 template <typename A>
 void check_difference_type_matches_value()
 {
@@ -113,12 +89,8 @@ void check_difference_type_matches_value()
                               typename A::value_type>::value));
 }
 
-} // namespace
+}
 
-// CONTRACT: atomic:A1 —— atomic<bool> 具备标准成员集；value_type = bool；
-// 无 fetch/算术成员由 A25 的签名探针单独锁定。
-// 单一 seq_cst 强序模型的公开特性宏（契约 §1 单一内存序政策）：值必须为 1，
-// 且必须能作为常量表达式被消费者条件编译/断言使用（R7 死宏门禁要求有真实引用）。
 TEST(AtomicTypes, SeqCstOnlyFeatureMacro)
 {
   EXPECT_EQ(1, CXX14_ATOMIC_SEQ_CST_ONLY);
@@ -137,7 +109,6 @@ TEST(AtomicTypes, BoolSpecializationMemberSet)
   EXPECT_TRUE(initialized.load());
   EXPECT_TRUE(static_cast<bool>(initialized));
 
-  // A8：赋值返回写入值（写入 false 时返回 false）。
   EXPECT_FALSE((initialized = false));
   EXPECT_FALSE(initialized.load());
 
@@ -163,7 +134,6 @@ TEST(AtomicTypes, BoolSpecializationMemberSet)
 
   EXPECT_EQ(initialized.is_lock_free(), cxx14::atomic_is_lock_free(&initialized));
 
-  // A1 声明的成员确实存在（否则本行编译失败）。
   EXPECT_TRUE(atomic_test_support::has_standard_members<cxx14::atomic<bool> >::store);
   EXPECT_TRUE(atomic_test_support::has_standard_members<cxx14::atomic<bool> >::load);
   EXPECT_TRUE(atomic_test_support::has_standard_members<cxx14::atomic<bool> >::exchange);
@@ -175,7 +145,6 @@ TEST(AtomicTypes, BoolSpecializationMemberSet)
               cxx14::atomic<bool> >::is_lock_free);
 }
 
-// CONTRACT: atomic:A2 —— 12 个整型特化逐个完整可用（含长整型载体）。
 TEST(AtomicTypes, IntegralSpecializationsRoundtrip)
 {
   exercise_integral_specialization<cxx14::atomic_char>();
@@ -194,7 +163,6 @@ TEST(AtomicTypes, IntegralSpecializationsRoundtrip)
   EXPECT_EQ(9, probe.load());
 }
 
-// CONTRACT: atomic:A10 —— value_type / difference_type 兼容成员。
 TEST(AtomicTypes, ValueTypeAndDifferenceType)
 {
   check_value_and_difference_type<cxx14::atomic_char, char>();
@@ -213,9 +181,6 @@ TEST(AtomicTypes, ValueTypeAndDifferenceType)
   EXPECT_TRUE((cxx14::is_same<cxx14::atomic_int::value_type, int>::value));
 }
 
-// CONTRACT: atomic:A11
-// CONTRACT: atomic:B1 —— 默认构造给出确定值：整型 0 / bool false / 指针空
-// （B1 文档化差异：C++14 默认构造不初始化，本库值初始化）。
 TEST(AtomicTypes, DefaultConstructionGivesDeterministicValue)
 {
   cxx14::atomic<char> character;
@@ -245,8 +210,6 @@ TEST(AtomicTypes, DefaultConstructionGivesDeterministicValue)
   EXPECT_TRUE(pointer.load() != &value);
 }
 
-// §1.5 别名表：每个别名必须指向对应 atomic<底座类型> 的同一类型。映射错误 =
-// 本用例编译失败（比运行期断言更强）。表无 `#` 列，门禁不要求契约标记。
 TEST(AtomicTypes, FortyThreeAliasesMapToExpectedSpecializations)
 {
   EXPECT_TRUE((cxx14::is_same<cxx14::atomic_bool, cxx14::atomic<bool> >::value));
@@ -332,7 +295,6 @@ TEST(AtomicTypes, FortyThreeAliasesMapToExpectedSpecializations)
   EXPECT_TRUE((cxx14::is_same<cxx14::atomic_ptrdiff_t,
                               cxx14::atomic<cxx14::ptrdiff_t> >::value));
 
-  // intmax/uintmax 的底座类型不在公开面可命名（detail 形制），只验证别名可用。
   cxx14::atomic_intmax_t intmax_atomic;
   intmax_atomic.store(static_cast<cxx14::atomic_intmax_t::value_type>(1));
   EXPECT_EQ(static_cast<cxx14::atomic_intmax_t::value_type>(1),
@@ -343,10 +305,6 @@ TEST(AtomicTypes, FortyThreeAliasesMapToExpectedSpecializations)
             uintmax_atomic.load());
 }
 
-// CONTRACT: atomic:B8 —— atomic<T>/atomic_flag 的析构必须平凡（C++14
-// [atomics.types.generic] 要求；task-17 删除全部用户定义空析构后的回归点）。
-// 判定用公开 type_traits 聚合头的 is_trivially_destructible（不直接写编译器
-// 内建/探测宏，跨编译器语义由 type_traits 模块负责）。
 TEST(AtomicTypes, TriviallyDestructible)
 {
   EXPECT_TRUE((cxx14::is_trivially_destructible<cxx14::atomic<bool> >::value));

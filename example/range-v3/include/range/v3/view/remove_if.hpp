@@ -1,16 +1,3 @@
-/// \file
-// Range v3 library
-//
-//  Copyright Eric Niebler 2013-present
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-//
-
 #ifndef RANGES_V3_VIEW_REMOVE_IF_HPP
 #define RANGES_V3_VIEW_REMOVE_IF_HPP
 
@@ -38,8 +25,6 @@
 
 namespace ranges
 {
-    /// \addtogroup group-views
-    /// @{
     template<typename Rng, typename Pred>
     struct RANGES_EMPTY_BASES remove_if_view
       : view_adaptor<remove_if_view<Rng, Pred>, Rng,
@@ -71,7 +56,7 @@ namespace ranges
                 rng_->satisfy_forward(++it);
             }
             CPP_member
-            constexpr auto prev(iterator_t<Rng> & it) const //
+            constexpr auto prev(iterator_t<Rng> & it) const
                 -> CPP_ret(void)(
                     requires bidirectional_range<Rng>)
             {
@@ -89,14 +74,14 @@ namespace ranges
             return {this};
         }
         CPP_member
-        constexpr auto end_adaptor() const noexcept //
+        constexpr auto end_adaptor() const noexcept
             -> CPP_ret(adaptor_base)(
                 requires (!common_range<Rng>))
         {
             return {};
         }
         CPP_member
-        constexpr auto end_adaptor() //
+        constexpr auto end_adaptor()
             -> CPP_ret(adaptor)(
                 requires common_range<Rng>)
         {
@@ -146,8 +131,6 @@ namespace ranges
 
     namespace views
     {
-        /// Given a source range, unary predicate, and optional projection,
-        /// present a view of the elements that do not satisfy the predicate.
         struct remove_if_base_fn
         {
             template(typename Rng, typename Pred)(
@@ -162,7 +145,7 @@ namespace ranges
             template(typename Rng, typename Pred, typename Proj)(
                 requires viewable_range<Rng> AND input_range<Rng> AND
                     indirect_unary_predicate<Pred, projected<iterator_t<Rng>, Proj>>)
-            constexpr remove_if_view<all_t<Rng>, composed<Pred, Proj>> //
+            constexpr remove_if_view<all_t<Rng>, composed<Pred, Proj>>
             operator()(Rng && rng, Pred pred, Proj proj) const
             {
                 return remove_if_view<all_t<Rng>, composed<Pred, Proj>>{
@@ -174,12 +157,12 @@ namespace ranges
         struct remove_if_bind_fn
         {
             template<typename Pred>
-            constexpr auto operator()(Pred pred) const // TODO: underconstrained
+            constexpr auto operator()(Pred pred) const
             {
                 return make_view_closure(bind_back(remove_if_base_fn{}, std::move(pred)));
             }
             template(typename Pred, typename Proj)(
-                requires (!range<Pred>)) // TODO: underconstrained
+                requires (!range<Pred>))
             constexpr auto operator()(Pred && pred, Proj proj) const
             {
                 return make_view_closure(bind_back(
@@ -194,12 +177,9 @@ namespace ranges
             using remove_if_bind_fn::operator();
         };
 
-        /// \relates remove_if_fn
-        /// \ingroup group-views
         RANGES_INLINE_VARIABLE(remove_if_fn, remove_if)
-    } // namespace views
-    /// @}
-} // namespace ranges
+    }
+}
 
 #include <range/v3/detail/satisfy_boost_range.hpp>
 RANGES_SATISFY_BOOST_RANGE(::ranges::remove_if_view)

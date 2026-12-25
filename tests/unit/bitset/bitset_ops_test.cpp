@@ -1,21 +1,3 @@
-// Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
-// 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
-// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
-
-// bitset 位运算/移位/比较契约（[bitset.members] / [bitset.operators]）：
-//   #25 flip() 全体取反（按 N 截断）；#27 operator~；
-//   #38–#40 复合位运算 &= |= ^=（返回 *this、跨字、N=0）；
-//   #41/#42 移位赋值 <<= >>=（pos=0/整字/跨字/N-1/N/超界，N=1/33/63/64/65/100/128）；
-//   #43/#44 相等/不等；#45–#47 自由 & | ^（不改操作数）；
-//   #48/#49 成员 operator<<(size_t) / operator>>(size_t) 返回新值、不改原对象。
-// 只经公开聚合头；无平台/编译器分支。期望值一律按"逐位定义"在测试内独立计算，
-// 不依赖实现内部布局。
-//
-// 注意：std::bitset 的移位只有成员形态（[bitset.operators] 仅含 &/|/^ 与流 I/O），
-// 本库同样不提供自由移位运算符（契约 #48/#49 的更正说明）。
-
 #include <cxx14/bitset/bitset.hpp>
 #include <cxx14/cstddef.hpp>
 
@@ -28,7 +10,6 @@
 namespace
 {
 
-// 逐位计算左移期望值：result bit i+pos = src bit i（i+pos < Nb）。
 template <cxx14::size_t Nb>
 void check_left_shift_for(const cxx14::bitset<Nb>& src)
 {
@@ -45,11 +26,9 @@ void check_left_shift_for(const cxx14::bitset<Nb>& src)
         if (src.test(i) && i + pos < Nb)
           expected.set(i + pos);
 
-      // 成员 operator<<(size_t) const：返回新值，不改原对象
       EXPECT_EQ(expected, src << pos)
           << "left shift: N=" << Nb << " pos=" << pos;
 
-      // operator<<=(size_t)：原地移位
       cxx14::bitset<Nb> compound(src);
       cxx14::bitset<Nb>& ret = (compound <<= pos);
       EXPECT_EQ(&compound, &ret);
@@ -57,13 +36,11 @@ void check_left_shift_for(const cxx14::bitset<Nb>& src)
           << "left shift assign: N=" << Nb << " pos=" << pos;
     }
 
-  // 原对象保持不变
   const cxx14::bitset<Nb> copy(src);
   (void)(src << 3);
   EXPECT_EQ(copy, src);
 }
 
-// 逐位计算右移期望值：result bit i-pos = src bit i（i >= pos）。
 template <cxx14::size_t Nb>
 void check_right_shift_for(const cxx14::bitset<Nb>& src)
 {
@@ -95,7 +72,6 @@ void check_right_shift_for(const cxx14::bitset<Nb>& src)
   EXPECT_EQ(copy, src);
 }
 
-// 逐位核对 & | ^ 的自由/复合形态。
 template <cxx14::size_t Nb>
 void check_bitwise_for(const cxx14::bitset<Nb>& x,
                        const cxx14::bitset<Nb>& y)
@@ -134,7 +110,6 @@ void check_bitwise_for(const cxx14::bitset<Nb>& x,
   EXPECT_EQ(&z, &rz);
   EXPECT_EQ(e_xor, z);
 
-  // 自由运算符不改操作数
   const cxx14::bitset<Nb> x_copy(x);
   const cxx14::bitset<Nb> y_copy(y);
   (void)(x & y);
@@ -144,12 +119,10 @@ void check_bitwise_for(const cxx14::bitset<Nb>& x,
   EXPECT_EQ(y_copy, y);
 }
 
-} // namespace
+}
 
-// CONTRACT: bitset:25
 TEST(BitsetOps, FlipAll)
 {
-  // N=0：保持空集
   cxx14::bitset<0> z;
   z.flip();
   EXPECT_EQ(0u, z.count());
@@ -168,7 +141,6 @@ TEST(BitsetOps, FlipAll)
   b63.flip();
   EXPECT_TRUE(b63.none());
 
-  // 跨字 + sanitize：N=65 / N=100
   cxx14::bitset<65> b65;
   b65.set(0);
   b65.flip();
@@ -185,16 +157,14 @@ TEST(BitsetOps, FlipAll)
   EXPECT_TRUE(b100.none());
 }
 
-// CONTRACT: bitset:27
 TEST(BitsetOps, Complement)
 {
-  // N=0：空集的补集仍是空集
   EXPECT_TRUE((~cxx14::bitset<0>()).none());
   EXPECT_EQ(0u, (~cxx14::bitset<0>()).count());
 
   const cxx14::bitset<8> b(bstest::u64_t(0x35UL));
   EXPECT_EQ(bstest::u64_t(0xCAUL), (~b).to_ullong());
-  EXPECT_EQ(bstest::u64_t(0x35UL), b.to_ullong()); // 原对象不变
+  EXPECT_EQ(bstest::u64_t(0x35UL), b.to_ullong());
 
   cxx14::bitset<65> g;
   g.set(64);
@@ -208,7 +178,6 @@ TEST(BitsetOps, Complement)
   EXPECT_TRUE((~h).none());
 }
 
-// CONTRACT: bitset:38
 TEST(BitsetOps, AndAssign)
 {
   cxx14::bitset<0> z;
@@ -237,7 +206,6 @@ TEST(BitsetOps, AndAssign)
   EXPECT_EQ(2u, x.count());
 }
 
-// CONTRACT: bitset:39
 TEST(BitsetOps, OrAssign)
 {
   cxx14::bitset<0> z;
@@ -265,7 +233,6 @@ TEST(BitsetOps, OrAssign)
   EXPECT_EQ(2u, x.count());
 }
 
-// CONTRACT: bitset:40
 TEST(BitsetOps, XorAssign)
 {
   cxx14::bitset<0> z;
@@ -294,10 +261,8 @@ TEST(BitsetOps, XorAssign)
   EXPECT_FALSE(x.test(70));
 }
 
-// CONTRACT: bitset:41
 TEST(BitsetOps, LeftShiftAssign)
 {
-  // N=0：任何移位量都走 reset 分支，保持空集
   cxx14::bitset<0> z;
   z <<= 0;
   z <<= 1;
@@ -305,7 +270,6 @@ TEST(BitsetOps, LeftShiftAssign)
   EXPECT_EQ(0u, z.count());
   EXPECT_TRUE(z.all());
 
-  // N=1：pos>=N → 全清
   cxx14::bitset<1> b1;
   b1.set(0);
   b1 <<= 1;
@@ -314,7 +278,6 @@ TEST(BitsetOps, LeftShiftAssign)
   b1 <<= 0;
   EXPECT_TRUE(b1.test(0));
 
-  // 单字 / 跨字 / 整字倍数 / N-1 / N / 超界
   cxx14::bitset<33> src33;
   src33.set(0);
   src33.set(32);
@@ -354,10 +317,8 @@ TEST(BitsetOps, LeftShiftAssign)
   check_left_shift_for(src128);
 }
 
-// CONTRACT: bitset:42
 TEST(BitsetOps, RightShiftAssign)
 {
-  // N=0：任何移位量都走 reset 分支，保持空集
   cxx14::bitset<0> z;
   z >>= 0;
   z >>= 1;
@@ -365,7 +326,6 @@ TEST(BitsetOps, RightShiftAssign)
   EXPECT_EQ(0u, z.count());
   EXPECT_TRUE(z.all());
 
-  // N=1：pos>=N → 全清
   cxx14::bitset<1> b1;
   b1.set(0);
   b1 >>= 1;
@@ -374,7 +334,6 @@ TEST(BitsetOps, RightShiftAssign)
   b1 >>= 0;
   EXPECT_TRUE(b1.test(0));
 
-  // 单字 / 跨字 / 整字倍数 / N-1 / N / 超界
   cxx14::bitset<33> src33;
   src33.set(0);
   src33.set(31);
@@ -415,8 +374,6 @@ TEST(BitsetOps, RightShiftAssign)
   check_right_shift_for(src128);
 }
 
-// CONTRACT: bitset:43
-// CONTRACT: bitset:44
 TEST(BitsetOps, Equality)
 {
   const cxx14::bitset<0> z1;
@@ -434,7 +391,6 @@ TEST(BitsetOps, Equality)
   b.set(0);
   EXPECT_TRUE(a == b);
 
-  // 跨字差异：高位同一值/不同值
   a.set(64);
   EXPECT_FALSE(a == b);
   EXPECT_TRUE(a != b);
@@ -449,12 +405,8 @@ TEST(BitsetOps, Equality)
   EXPECT_TRUE(c == d);
 }
 
-// CONTRACT: bitset:45
-// CONTRACT: bitset:46
-// CONTRACT: bitset:47
 TEST(BitsetOps, FreeBitwiseOperators)
 {
-  // N=0：空集参与运算仍为空集
   const cxx14::bitset<0> z;
   EXPECT_TRUE((z & z) == z);
   EXPECT_TRUE((z | z) == z);
@@ -480,10 +432,8 @@ TEST(BitsetOps, FreeBitwiseOperators)
   check_bitwise_for(u, v);
 }
 
-// CONTRACT: bitset:48
 TEST(BitsetOps, LeftShiftMember)
 {
-  // 0 / 跨字 / 超界；返回新值且不改原对象
   const cxx14::bitset<8> b(bstest::u64_t(0x0FUL));
   EXPECT_EQ(bstest::u64_t(0xF0UL), (b << 4).to_ullong());
   EXPECT_EQ(bstest::u64_t(0x0FUL), b.to_ullong());
@@ -495,9 +445,9 @@ TEST(BitsetOps, LeftShiftMember)
   g.set(64);
   const cxx14::bitset<65> s = g << 1;
   EXPECT_TRUE(s.test(1));
-  EXPECT_FALSE(s.test(64)); // bit64 左移后越界（N=65）被截断
+  EXPECT_FALSE(s.test(64));
   EXPECT_EQ(1u, s.count());
-  EXPECT_EQ(2u, g.count()); // 原对象不变
+  EXPECT_EQ(2u, g.count());
 
   cxx14::bitset<100> h;
   h.set(99);
@@ -505,10 +455,8 @@ TEST(BitsetOps, LeftShiftMember)
   EXPECT_TRUE((h << 1).none());
 }
 
-// CONTRACT: bitset:49
 TEST(BitsetOps, RightShiftMember)
 {
-  // 0 / 跨字 / 超界；返回新值且不改原对象
   const cxx14::bitset<8> b(bstest::u64_t(0xF0UL));
   EXPECT_EQ(bstest::u64_t(0x0FUL), (b >> 4).to_ullong());
   EXPECT_EQ(bstest::u64_t(0xF0UL), b.to_ullong());
@@ -519,9 +467,9 @@ TEST(BitsetOps, RightShiftMember)
   g.set(0);
   g.set(64);
   const cxx14::bitset<65> s = g >> 1;
-  EXPECT_TRUE(s.test(63)); // bit64 → bit63
+  EXPECT_TRUE(s.test(63));
   EXPECT_FALSE(s.test(0));
-  EXPECT_EQ(2u, g.count()); // 原对象不变
+  EXPECT_EQ(2u, g.count());
 
   cxx14::bitset<100> h;
   h.set(99);

@@ -1,12 +1,3 @@
-// Range v3 library
-//
-//  Copyright Eric Niebler 2014-present
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-
 #ifndef RANGES_TEST_UTILS_HPP
 #define RANGES_TEST_UTILS_HPP
 
@@ -85,7 +76,7 @@ CPP_concept both_ranges = ranges::input_range<T> && ranges::input_range<U>;
 struct check_equal_fn
 {
     CPP_template(typename T, typename U)(
-        requires(!both_ranges<T, U>))     //
+        requires(!both_ranges<T, U>))
     constexpr void operator()(
         T && actual, U && expected,
         source_location sloc = source_location::current()) const
@@ -144,7 +135,6 @@ constexpr T & as_lvalue(T && t)
     return t;
 }
 
-// A simple, light-weight, non-owning reference to a type-erased function.
 template<typename Sig>
 struct function_ref;
 
@@ -291,7 +281,6 @@ test_range_algo_2<Algo, RvalueOK1, RvalueOK2> make_testable_2(Algo algo)
     return test_range_algo_2<Algo, RvalueOK1, RvalueOK2>{algo};
 }
 
-// a simple type to test move semantics
 struct MoveOnlyString
 {
     char const * sz_;

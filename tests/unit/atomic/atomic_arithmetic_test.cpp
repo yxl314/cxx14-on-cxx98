@@ -1,18 +1,3 @@
-// Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
-// 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
-// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
-
-// atomic 单元测试：fetch 族与算术运算（含二补回绕 + 返回值语义）。
-//
-// 契约来源：docs/test-contract/atomic.md §1 的 A/B 行。本文件覆盖
-//   A5 fetch_add/fetch_sub（返回旧值）；A6 fetch_and/or/xor（返回旧值）；
-//   A7 ++/--/复合赋值的返回值语义与有符号二补回绕（历史 BUG-atomic-001 回归）；
-//   A21 整型专用自由函数 atomic_fetch_*（返回旧值）。
-// 只包含公开聚合头 <cxx14/atomic/atomic.hpp>。无平台/编译器分支；回绕期望值
-// 全部由无符号模运算构造（不写死平台相关常量）。
-
 #include <gtest/gtest.h>
 
 #include <cxx14/atomic/atomic.hpp>
@@ -25,8 +10,6 @@ namespace
 typedef cxx14::atomic_llong::value_type atomic_llong_value;
 typedef cxx14::atomic_ullong::value_type atomic_ullong_value;
 
-// LLONG_MAX / LLONG_MIN 的 C++98 可移植构造：先做无符号模运算，再转换到有符号。
-// 库契约 A7 明确「按二补回绕」，即转换结果为目标平台的有符号极值。
 atomic_llong_value llong_max_value()
 {
   return static_cast<atomic_llong_value>(
@@ -40,10 +23,8 @@ atomic_llong_value llong_min_value()
       static_cast<atomic_ullong_value>(1) << (sizeof(atomic_ullong_value) * 8 - 1));
 }
 
-} // namespace
+}
 
-// CONTRACT: atomic:A5
-// CONTRACT: atomic:A6 —— fetch_* 返回旧值并按运算写回（含负数与位运算）。
 TEST(AtomicArithmetic, FetchOpsReturnOldValue)
 {
   cxx14::atomic<int> integer(10);
@@ -70,8 +51,6 @@ TEST(AtomicArithmetic, FetchOpsReturnOldValue)
   EXPECT_EQ(0u, unsigned_integer.load());
 }
 
-// CONTRACT: atomic:A7 —— 有符号回绕：前缀/后缀返回值都必须是回绕后的确定值
-// （使用返回值时也不得 UB；UBSan 6 格表的断言级对应）。
 TEST(AtomicArithmetic, IntPrefixAndPostfixWrapWithoutUb)
 {
   cxx14::atomic<int> prefix_increment(INT_MAX);
@@ -95,7 +74,6 @@ TEST(AtomicArithmetic, IntPrefixAndPostfixWrapWithoutUb)
   EXPECT_EQ(INT_MAX, postfix_decrement.load());
 }
 
-// CONTRACT: atomic:A7 —— long 边界回绕（LONG_MAX/LONG_MIN）。
 TEST(AtomicArithmetic, LongPrefixAndPostfixWrap)
 {
   cxx14::atomic<long> prefix_increment(LONG_MAX);
@@ -115,7 +93,6 @@ TEST(AtomicArithmetic, LongPrefixAndPostfixWrap)
   EXPECT_EQ(LONG_MAX, postfix_decrement.load());
 }
 
-// CONTRACT: atomic:A7 —— long long 边界回绕（长整型载体）。
 TEST(AtomicArithmetic, LongLongPrefixAndPostfixWrap)
 {
   const atomic_llong_value maximum = llong_max_value();
@@ -138,7 +115,6 @@ TEST(AtomicArithmetic, LongLongPrefixAndPostfixWrap)
   EXPECT_EQ(maximum, postfix_decrement.load());
 }
 
-// CONTRACT: atomic:A7 —— 无符号自然回绕。
 TEST(AtomicArithmetic, UnsignedWrap)
 {
   cxx14::atomic<unsigned int> unsigned_integer(0u);
@@ -156,7 +132,6 @@ TEST(AtomicArithmetic, UnsignedWrap)
   EXPECT_EQ(0u, unsigned_long_long_integer.load());
 }
 
-// CONTRACT: atomic:A7 —— 复合赋值返回新值（+=/-= 的有符号回绕）。
 TEST(AtomicArithmetic, CompoundAssignmentsReturnNewValue)
 {
   cxx14::atomic<int> integer(10);
@@ -178,7 +153,6 @@ TEST(AtomicArithmetic, CompoundAssignmentsReturnNewValue)
   EXPECT_EQ(ULONG_MAX, unsigned_long_integer.load());
 }
 
-// CONTRACT: atomic:A7 —— 位运算复合赋值返回新值；&/|/^ 就地按位写回。
 TEST(AtomicArithmetic, BitwiseCompoundAssignments)
 {
   cxx14::atomic<unsigned int> integer(0x0Fu);
@@ -198,7 +172,6 @@ TEST(AtomicArithmetic, BitwiseCompoundAssignments)
   EXPECT_EQ(0x11, signed_integer.load());
 }
 
-// CONTRACT: atomic:A21 —— 整型专用自由函数 atomic_fetch_* 返回旧值。
 TEST(AtomicArithmetic, FreeFetchFunctionsReturnOldValue)
 {
   cxx14::atomic<int> integer(1);

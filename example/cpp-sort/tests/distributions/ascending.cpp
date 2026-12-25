@@ -1,7 +1,3 @@
-/*
- * Copyright (c) 2017-2024 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #include <vector>
 #include <catch2/catch_template_test_macros.hpp>
 #include <cpp-sort/sorters.h>
@@ -14,10 +10,6 @@
 TEMPLATE_TEST_CASE( "test sorter with ascending distribution", "[distributions]",
                     cppsort::adaptive_shivers_sorter,
                     cppsort::cartesian_tree_sorter,
-                    // While counting_sort shouldn't be affected by patterns, its
-                    // underlying minmax_element_and_is_sorted function had a bug
-                    // that could specifically appear with an ascending distribution,
-                    // so here is the dedicated test (see issue #103)
                     cppsort::counting_sorter,
                     cppsort::d_ary_heap_sorter<5>,
                     cppsort::drop_merge_sorter,

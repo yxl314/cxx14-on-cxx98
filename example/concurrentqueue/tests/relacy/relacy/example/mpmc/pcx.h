@@ -4,8 +4,6 @@
 #pragma intrinsic (_InterlockedExchangeAdd)
 #pragma intrinsic (_InterlockedCompareExchange)
 
-//#define PCX_DEBUG
-
 #ifdef PCX_DEBUG
 #include <sstream>
 #include <windows.h>

@@ -1,13 +1,6 @@
-/*
- * Copyright (c) 2023-2024 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #ifndef CPPSORT_METRICS_MOVES_H_
 #define CPPSORT_METRICS_MOVES_H_
 
-////////////////////////////////////////////////////////////
-// Headers
-////////////////////////////////////////////////////////////
 #include <functional>
 #include <utility>
 #include <cpp-sort/fwd.h>
@@ -33,16 +26,13 @@ namespace metrics
         template<typename T, typename CountType>
         struct move_counting_wrapper
         {
-            // Wrapped value, readily accessible
             T value;
-            // Moves counter
             CountType* count;
 
             move_counting_wrapper(T&& value, CountType& counter):
                 value(static_cast<typename std::remove_reference<decltype((value))>::type&&>(value)),
                 count(&counter)
             {
-                // Do not increment the counter when constructing from value
             }
 
             move_counting_wrapper(move_counting_wrapper&& other):
@@ -61,7 +51,6 @@ namespace metrics
                 return *this;
             }
 
-            // Not copyable
             move_counting_wrapper(const move_counting_wrapper&) = delete;
             move_counting_wrapper& operator=(const move_counting_wrapper&) = delete;
         };
@@ -77,17 +66,11 @@ namespace metrics
                 cppsort::detail::rvalue_type_t<ForwardIterator>,
                 CountType
             >;
-            // Use a special iterator that wraps wrapper_t* and pretends
-            // it is of a different iterator category to better force the
-            // sorter to use strategies matching the category of the
-            // passed iterator type
             using iterator_t = cppsort::detail::fake_category_iterator<
                 wrapper_t*,
                 cppsort::detail::iterator_category_t<ForwardIterator>
             >;
 
-            // Use an immovable_vector to ensure that no move is performed
-            // hile filling the vector
             CountType count(0);
             cppsort::detail::immovable_vector<wrapper_t> vec(size);
             for (auto it = first; it != last; ++it) {
@@ -99,8 +82,6 @@ namespace metrics
                 utility::as_projection(&wrapper_t::value) | static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection)
             );
 
-            // Move back the wrapped value only, not the wrapper itself,
-            // this ensures that those moves are not counted
             auto vec_it = vec.begin();
             for (auto it = first; it != last; ++it, ++vec_it) {
                 *it = static_cast<typename std::remove_reference<decltype((vec_it->value))>::type&&>(vec_it->value);
@@ -110,13 +91,7 @@ namespace metrics
         }
     }
 
-    ////////////////////////////////////////////////////////////
-    // Tag
-
     struct moves_tag {};
-
-    ////////////////////////////////////////////////////////////
-    // Metric
 
     namespace detail
     {
@@ -192,8 +167,6 @@ namespace metrics
 
 namespace cppsort
 {
-    ////////////////////////////////////////////////////////////
-    // is_stable specialization
 
     template<typename Sorter, typename CountType, typename... Args>
     struct is_stable<metrics::moves<Sorter, CountType>(Args...)>:
@@ -201,4 +174,4 @@ namespace cppsort
     {};
 }
 
-#endif // CPPSORT_METRICS_MOVES_H_
+#endif

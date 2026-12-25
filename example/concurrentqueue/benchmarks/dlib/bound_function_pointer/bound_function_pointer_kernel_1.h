@@ -1,5 +1,3 @@
-// Copyright (C) 2008  Davis E. King (davis@dlib.net)
-// License: Boost Software License   See LICENSE.txt for the full license.
 #ifndef DLIB_BOUND_FUNCTION_POINTER_KERNEl_1_
 #define DLIB_BOUND_FUNCTION_POINTER_KERNEl_1_
 
@@ -10,14 +8,10 @@
 namespace dlib
 {
 
-// ----------------------------------------------------------------------------------------
-
     namespace bfp1_helpers
     {
         template <typename T> struct strip { typedef T type; };
         template <typename T> struct strip<T&> { typedef T type; };
-
-    // ------------------------------------------------------------------------------------
 
         class bound_function_helper_base_base
         {
@@ -27,8 +21,6 @@ namespace dlib
             virtual bool is_set() const = 0;
             virtual void clone(void* ptr) const = 0;
         };
-
-    // ------------------------------------------------------------------------------------
 
         template <typename T1, typename T2, typename T3, typename T4>
         class bound_function_helper_base : public bound_function_helper_base_base
@@ -44,8 +36,6 @@ namespace dlib
 
             member_function_pointer<T1,T2,T3,T4> mfp;
         };
-
-    // ----------------
 
         template <typename F, typename T1 = void, typename T2 = void, typename T3 = void, typename T4 = void>
         class bound_function_helper : public bound_function_helper_base<T1,T2,T3,T4>
@@ -72,8 +62,6 @@ namespace dlib
             void (*fp)(T1, T2, T3, T4);
         };
 
-    // ----------------
-
         template <typename F>
         class bound_function_helper<F,void,void,void,void> : public bound_function_helper_base<void,void,void,void>
         {
@@ -98,8 +86,6 @@ namespace dlib
 
             void (*fp)();
         };
-
-    // ----------------
 
         template <typename F, typename T1>
         class bound_function_helper<F,T1,void,void,void> : public bound_function_helper_base<T1,void,void,void>
@@ -126,8 +112,6 @@ namespace dlib
             void (*fp)(T1);
         };
 
-    // ----------------
-
         template <typename F, typename T1, typename T2>
         class bound_function_helper<F,T1,T2,void,void> : public bound_function_helper_base<T1,T2,void,void>
         {
@@ -152,8 +136,6 @@ namespace dlib
 
             void (*fp)(T1, T2);
         };
-
-    // ----------------
 
         template <typename F, typename T1, typename T2, typename T3>
         class bound_function_helper<F,T1,T2,T3,void> : public bound_function_helper_base<T1,T2,T3,void>
@@ -181,9 +163,6 @@ namespace dlib
             void (*fp)(T1, T2, T3);
         };
 
-    // ------------------------------------------------------------------------------------
-    // ------------------------------------------------------------------------------------
-
         template <typename T>
         class bound_function_helper_T : public T
         {
@@ -198,9 +177,6 @@ namespace dlib
             template <unsigned long mem_size>
             void safe_clone(stack_based_memory_block<mem_size>& buf)
             {
-                // This is here just to validate the assumption that our block of memory we have made
-                // in bf_memory is the right size to store the data for this object.  If you
-                // get a compiler error on this line then email me :)
                 COMPILE_TIME_ASSERT(sizeof(bound_function_helper_T) <= mem_size);
                 clone(buf.get());
             }
@@ -219,16 +195,12 @@ namespace dlib
 
     }
 
-// ----------------------------------------------------------------------------------------
-
     class bound_function_pointer
     {
         typedef bfp1_helpers::bound_function_helper_T<bfp1_helpers::bound_function_helper<void,int> > bf_null_type;
 
     public:
 
-        // These typedefs are here for backwards compatibility with previous versions of
-        // dlib.
         typedef bound_function_pointer kernel_1a;
         typedef bound_function_pointer kernel_1a_c;
 
@@ -260,24 +232,18 @@ namespace dlib
             bound_function_pointer& item
         )
         {
-            // make a temp copy of item
             bound_function_pointer temp(item);
 
-            // destory the stuff in item
             item.destroy_bf_memory();
-            // copy *this into item
             bf()->clone(item.bf_memory.get());
 
-            // destory the stuff in this 
             destroy_bf_memory();
-            // copy temp into *this
             temp.bf()->clone(bf_memory.get());
         }
 
         void operator() (
         ) const
         {
-            // make sure requires clause is not broken
             DLIB_ASSERT(is_set() == true ,
                 "\tvoid bound_function_pointer::operator()"
                 << "\n\tYou must call set() before you can use this function"
@@ -294,10 +260,6 @@ namespace dlib
     public:
         operator safe_bool () const { return is_set() ? &dummy::nonnull : 0; }
         bool operator!() const { return !is_set(); }
-
-    // -------------------------------------------
-    //      set function object overloads
-    // -------------------------------------------
 
         template <typename F>
         void set (
@@ -409,10 +371,6 @@ namespace dlib
             temp.safe_clone(bf_memory);
         }
 
-    // -------------------------------------------
-    //      set mfp overloads
-    // -------------------------------------------
-
         template <typename T>
         void set (
             T& object,
@@ -444,8 +402,6 @@ namespace dlib
 
             temp.safe_clone(bf_memory);
         }
-
-    // -------------------------------------------
 
         template <typename T, typename T1, typename A1 >
         void set (
@@ -482,8 +438,6 @@ namespace dlib
 
             temp.safe_clone(bf_memory);
         }
-
-    // ----------------
 
         template <typename T, typename T1, typename A1,
         typename T2, typename A2>
@@ -526,8 +480,6 @@ namespace dlib
 
             temp.safe_clone(bf_memory);
         }
-
-    // ----------------
 
         template <typename T, typename T1, typename A1,
         typename T2, typename A2,
@@ -576,8 +528,6 @@ namespace dlib
 
             temp.safe_clone(bf_memory);
         }
-
-    // ----------------
 
         template <typename T, typename T1, typename A1,
         typename T2, typename A2,
@@ -632,10 +582,6 @@ namespace dlib
 
             temp.safe_clone(bf_memory);
         }
-
-    // -------------------------------------------
-    //      set fp overloads
-    // -------------------------------------------
 
         void set (
             void (*funct)()
@@ -737,8 +683,6 @@ namespace dlib
             temp.safe_clone(bf_memory);
         }
 
-    // -------------------------------------------
-
     private:
 
         stack_based_memory_block<sizeof(bf_null_type)> bf_memory;
@@ -746,8 +690,6 @@ namespace dlib
         void destroy_bf_memory (
         )
         {
-            // Honestly, this probably doesn't even do anything but I'm putting
-            // it here just for good measure.
             bf()->~bound_function_helper_base_base();
         }
 
@@ -759,16 +701,12 @@ namespace dlib
 
     };
 
-// ----------------------------------------------------------------------------------------
-
     inline void swap (
         bound_function_pointer& a,
         bound_function_pointer& b
     ) { a.swap(b); }
 
-// ----------------------------------------------------------------------------------------
-
 }
 
-#endif // DLIB_BOUND_FUNCTION_POINTER_KERNEl_1_
+#endif
 

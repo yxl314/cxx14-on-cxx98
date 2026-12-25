@@ -1,7 +1,3 @@
-/*
- * Copyright (c) 2019-2022 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #include <algorithm>
 #include <iterator>
 #include <vector>
@@ -12,12 +8,6 @@
 
 TEST_CASE( "spin_sorter tests", "[spin_sorter]" )
 {
-    // spin_sorter has different paths that can only be reached depending
-    // on the size of the input that generic tests don't seem to catch,
-    // hence those additional tests. The different paths depend on the
-    // following criteria:
-    // - Whether log2(size(input)) is even or odd
-    // - TODO
 
     cxx14::vector<int> collection;
     auto distribution = dist::shuffled{};

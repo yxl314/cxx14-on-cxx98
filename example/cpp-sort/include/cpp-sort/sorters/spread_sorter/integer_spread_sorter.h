@@ -1,13 +1,6 @@
-/*
- * Copyright (c) 2015-2021 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #ifndef CPPSORT_SORTERS_SPREAD_SORTER_INTEGER_SPREAD_SORTER_H_
 #define CPPSORT_SORTERS_SPREAD_SORTER_INTEGER_SPREAD_SORTER_H_
 
-////////////////////////////////////////////////////////////
-// Headers
-////////////////////////////////////////////////////////////
 #include <cstddef>
 #include <cstdint>
 #include <iterator>
@@ -24,8 +17,6 @@
 
 namespace cppsort
 {
-    ////////////////////////////////////////////////////////////
-    // Sorter
 
     namespace detail
     {
@@ -56,9 +47,6 @@ namespace cppsort
                 spreadsort::integer_sort(static_cast<typename std::remove_reference<decltype((first))>::type&&>(first), static_cast<typename std::remove_reference<decltype((last))>::type&&>(last), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
             }
 
-            ////////////////////////////////////////////////////////////
-            // Sorter traits
-
             using iterator_category = cxx14::random_access_iterator_tag;
             using is_always_stable = cxx14::false_type;
         };
@@ -68,9 +56,6 @@ namespace cppsort
         sorter_facade<detail::integer_spread_sorter_impl>
     {};
 
-    ////////////////////////////////////////////////////////////
-    // Sort function
-
     namespace
     {
         constexpr auto&& integer_spread_sort
@@ -78,4 +63,4 @@ namespace cppsort
     }
 }
 
-#endif // CPPSORT_SORTERS_SPREAD_SORTER_INTEGER_SPREAD_SORTER_H_
+#endif

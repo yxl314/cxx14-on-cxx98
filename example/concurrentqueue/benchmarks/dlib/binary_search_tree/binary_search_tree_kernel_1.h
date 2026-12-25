@@ -1,5 +1,3 @@
-// Copyright (C) 2003  Davis E. King (davis@dlib.net)
-// License: Boost Software License   See LICENSE.txt for the full license.
 #ifndef DLIB_BINARY_SEARCH_TREE_KERNEl_1_
 #define DLIB_BINARY_SEARCH_TREE_KERNEl_1_
 
@@ -25,56 +23,6 @@ namespace dlib
                                         public asc_pair_remover<domain,range,compare>
     {
 
-        /*!
-            INITIAL VALUE
-                tree_size == 0
-                tree_root == 0
-                tree_height == 0
-                at_start_ == true
-                current_element == 0
-                stack == array of 50 node pointers
-                stack_pos == 0
-
-
-            CONVENTION
-                tree_size   == size()
-                tree_height == height()
-
-                stack[stack_pos-1] == pop()
-
-                current_element_valid() == (current_element != 0)
-                if (current_element_valid()) then
-                    element() == current_element->d and current_element->r
-                at_start_ == at_start()
-                if (current_element != 0 && current_element != tree_root) then
-                    stack[stack_pos-1] == the parent of the node pointed to by current_element
-
-                if (tree_size != 0)
-                    tree_root == pointer to the root node of the binary search tree
-                else
-                    tree_root == 0
-
-
-                for all nodes:
-                {
-                    left points to the left subtree or 0 if there is no left subtree and
-                    right points to the right subtree or 0 if there is no right subtree and
-                    all elements in a left subtree are <= the root and
-                    all elements in a right subtree are >= the root and
-                    d is the item in the domain of *this contained in the node
-                    r is the item in the range of *this contained in the node
-                    balance:
-                        balance == 0 if both subtrees have the same height
-                        balance == -1 if the left subtree has a height that is greater 
-                                   than the height of the right subtree by 1
-                        balance == 1 if the right subtree has a height that is greater 
-                                   than the height of the left subtree by 1
-                    for all trees:
-                        the height of the left and right subtrees differ by at most one
-                }
-
-        !*/
-    
         class node
         {
         public:
@@ -161,13 +109,11 @@ namespace dlib
                 binary_search_tree_kernel_1& item
             );
 
-            // function from the asc_pair_remover interface
             void remove_any (
                 domain& d,
                 range& r
             );
 
-            // functions from the enumerable interface
             inline size_t size (
             ) const;
 
@@ -209,111 +155,36 @@ namespace dlib
             inline void rotate_left (
                 node*& t
             );
-            /*!
-                requires
-                    - t->balance == 2 
-                    - t->right->balance == 0 or 1 
-                    - t == reference to the pointer in t's parent node that points to t
-                ensures
-                    - #t is still a binary search tree 
-                    - #t->balance is between 1 and -1 
-                    - #t now has a height smaller by 1 if #t->balance == 0
-            !*/
 
             inline void rotate_right (
                 node*& t
             );
-            /*!
-                requires
-                    - t->balance == -2 
-                    - t->left->balance == 0 or -1 
-                    - t == reference to the pointer in t's parent node that points to t
-                ensures
-                    - #t is still a binary search tree 
-                    - #t->balance is between 1 and -1 
-                    - #t now has a height smaller by 1 if #t->balance == 0
-
-            !*/
 
             inline void double_rotate_right (
                 node*& t
             );
-            /*!
-                requires
-                    - t->balance == -2 
-                    - t->left->balance == 1 
-                    - t == reference to the pointer in t's parent node that points to t
-                ensures
-                    - #t is still a binary search tree 
-                    - #t now has a balance of 0 
-                    - #t now has a height smaller by 1             
-            !*/
 
             inline void double_rotate_left (
                 node*& t
             );
-            /*!
-                requires
-                    - t->balance == 2 
-                    - t->right->balance == -1 
-                    - t == reference to the pointer in t's parent node that points to t
-                ensures
-                    - #t is still a binary search tree 
-                    - #t now has a balance of 0 
-                    - #t now has a height smaller by 1
-            !*/
 
             bool remove_biggest_element_in_tree (
                 node*& t,
                 domain& d,
                 range& r
             );
-            /*!
-                requires
-                    - t != 0  (i.e. there must be something in the tree to remove) 
-                    - t == reference to the pointer in t's parent node that points to t
-                ensures
-                    - the biggest node in t has been removed 
-                    - the biggest node domain element in t has been put into #d 
-                    - the biggest node range element in t has been put into #r
-                    - #t is still a binary search tree 
-                    - returns false if the height of the tree has not changed 
-                    - returns true if the height of the tree has shrunk by one
-            !*/
 
             bool remove_least_element_in_tree (
                 node*& t,
                 domain& d,
                 range& r
             );
-            /*!
-                requires
-                    - t != 0  (i.e. there must be something in the tree to remove) 
-                    - t == reference to the pointer in t's parent node that points to t
-                ensures
-                    - the least node in t has been removed 
-                    - the least node domain element in t has been put into #d 
-                    - the least node range element in t has been put into #r
-                    - #t is still a binary search tree 
-                    - returns false if the height of the tree has not changed 
-                    - returns true if the height of the tree has shrunk by one
-            !*/
 
             bool add_to_tree (
                 node*& t,
                 domain& d,
                 range& r
             );
-            /*!
-                requires
-                    - t == reference to the pointer in t's parent node that points to t
-                ensures
-                    - the mapping (d --> r) has been added to #t 
-                    - #d and #r have initial values for their types
-                    - #t is still a binary search tree 
-                    - returns false if the height of the tree has not changed 
-                    - returns true if the height of the tree has grown by one
-            !*/
 
             bool remove_from_tree (
                 node*& t,
@@ -321,118 +192,46 @@ namespace dlib
                 domain& d_copy,
                 range& r
             );
-            /*!
-                requires
-                    - return_reference(t,d) != 0
-                    - t == reference to the pointer in t's parent node that points to t
-                ensures
-                    - #d_copy is equivalent to d                                    
-                    - an element in t equivalent to d has been removed and swapped 
-                      into #d_copy and its associated range object has been 
-                      swapped into #r
-                    - #t is still a binary search tree                                     
-                    - returns false if the height of the tree has not changed 
-                    - returns true if the height of the tree has shrunk by one
-            !*/
 
             bool remove_from_tree (
                 node*& t,
                 const domain& item
             );
-            /*!
-                requires
-                    - return_reference(t,item) != 0
-                    - t == reference to the pointer in t's parent node that points to t
-                ensures
-                    - an element in t equivalent to item has been removed                      
-                    - #t is still a binary search tree                                     
-                    - returns false if the height of the tree has not changed 
-                    - returns true if the height of the tree has shrunk by one
-            !*/
 
             const range* return_reference (
                 const node* t,
                 const domain& d
             ) const;
-            /*!
-                ensures
-                    - if (there is a domain element equivalent to d in t) then
-                        - returns a pointer to the element in the range equivalent to d
-                    - else
-                        - returns 0
-            !*/
 
             range* return_reference (
                 node* t,
                 const domain& d
             );
-            /*!
-                ensures
-                    - if (there is a domain element equivalent to d in t) then
-                        - returns a pointer to the element in the range equivalent to d
-                    - else
-                        - returns 0
-            !*/
 
 
             inline bool keep_node_balanced (
                 node*& t
             );
-            /*!
-                requires
-                    - t != 0 
-                    - t == reference to the pointer in t's parent node that points to t
-                ensures
-                    - if (t->balance is < 1 or > 1) then 
-                        - keep_node_balanced() will ensure that #t->balance == 0, -1, or 1
-                    - #t is still a binary search tree
-                    - returns true if it made the tree one height shorter 
-                    - returns false if it didn't change the height
-            !*/
 
 
             unsigned long get_count (
                 const domain& item,
                 node* tree_root
             ) const;
-            /*!
-                requires
-                    - tree_root == the root of a binary search tree or 0
-                ensures
-                    - if (tree_root == 0) then
-                        - returns 0
-                    - else
-                        - returns the number of elements in tree_root that are 
-                          equivalent to item
-            !*/
 
 
             void delete_tree (
                 node* t
             );
-            /*!
-                requires
-                    - t != 0
-                ensures
-                    - deallocates the node pointed to by t and all of t's left and right children
-            !*/
 
 
             void push (
                 node* n
             ) const { stack[stack_pos] = n; ++stack_pos; }
-            /*!
-                ensures
-                    - pushes n onto the stack
-            !*/
             
 
             node* pop (
             ) const { --stack_pos; return stack[stack_pos]; }
-            /*!
-                ensures
-                    - pops the top of the stack and returns it
-            !*/
 
 
 
@@ -440,16 +239,6 @@ namespace dlib
                 node* t,
                 unsigned char depth = 0
             );
-            /*!
-                requires
-                    - current_element != 0
-                    - depth == 0
-                    - t == tree_root
-                ensures
-                    - makes the stack contain the correct set of parent pointers.
-                      also adjusts stack_pos so it is correct.
-                    - #t is still a binary search tree                                     
-            !*/
 
             bool remove_current_element_from_tree (
                 node*& t,
@@ -457,24 +246,7 @@ namespace dlib
                 range& r,
                 unsigned long cur_stack_pos = 1
             ); 
-            /*!
-                requires
-                    - t == tree_root
-                    - cur_stack_pos == 1
-                    - current_element != 0
-                ensures
-                    - removes the data in the node given by current_element and swaps it into 
-                      #d and #r.  
-                    - #t is still a binary search tree                                     
-                    - the enumerator is advances on to the next element but its stack is 
-                      potentially corrupted.  so you must call fix_stack(tree_root) to fix
-                      it.
-                    - returns false if the height of the tree has not changed 
-                    - returns true if the height of the tree has shrunk by one
-            !*/
 
-
-            // data members
 
             mutable mpair p;
             unsigned long tree_size;            
@@ -488,7 +260,6 @@ namespace dlib
             mutable node** stack;
             compare comp; 
 
-            // restricted functions
             binary_search_tree_kernel_1(binary_search_tree_kernel_1&);        
             binary_search_tree_kernel_1& operator=(binary_search_tree_kernel_1&); 
 
@@ -543,12 +314,6 @@ namespace dlib
 
 
 
-// ----------------------------------------------------------------------------------------
-// ----------------------------------------------------------------------------------------
-    // member function definitions
-// ----------------------------------------------------------------------------------------
-// ----------------------------------------------------------------------------------------
-
     template <
         typename domain,
         typename range,
@@ -565,8 +330,6 @@ namespace dlib
             delete_tree(tree_root);
         }        
     }
-
-// ----------------------------------------------------------------------------------------
 
     template <
         typename domain,
@@ -585,11 +348,8 @@ namespace dlib
             tree_size = 0;
             tree_height = 0;
         }
-        // reset the enumerator
         reset();
     }
-
-// ----------------------------------------------------------------------------------------
 
     template <
         typename domain,
@@ -604,8 +364,6 @@ namespace dlib
         return tree_size;
     }
 
-// ----------------------------------------------------------------------------------------
-
     template <
         typename domain,
         typename range,
@@ -618,8 +376,6 @@ namespace dlib
     {
         return tree_height;
     }
-
-// ----------------------------------------------------------------------------------------
 
     template <
         typename domain,
@@ -635,8 +391,6 @@ namespace dlib
         return get_count(item,tree_root);        
     }
 
-// ----------------------------------------------------------------------------------------
-
     template <
         typename domain,
         typename range,
@@ -651,11 +405,8 @@ namespace dlib
     {
         tree_height += add_to_tree(tree_root,d,r);
         ++tree_size;
-        // reset the enumerator
         reset();
     }
-
-// ----------------------------------------------------------------------------------------
 
     template <
         typename domain,
@@ -672,11 +423,8 @@ namespace dlib
     {
         tree_height -= remove_from_tree(tree_root,d,d_copy,r);
         --tree_size;
-        // reset the enumerator
         reset();
     }
-
-// ----------------------------------------------------------------------------------------
 
     template <
         typename domain,
@@ -691,11 +439,8 @@ namespace dlib
     {
         tree_height -= remove_from_tree(tree_root,item);
         --tree_size;
-        // reset the enumerator
         reset();
     }
-
-// ----------------------------------------------------------------------------------------
 
     template <
         typename domain,
@@ -711,11 +456,8 @@ namespace dlib
     {
         tree_height -= remove_least_element_in_tree(tree_root,d,r);
         --tree_size;
-        // reset the enumerator
         reset();
     }
-
-// ----------------------------------------------------------------------------------------
 
     template <
         typename domain,
@@ -731,8 +473,6 @@ namespace dlib
         return return_reference(tree_root,item);
     }
 
-// ----------------------------------------------------------------------------------------
-
     template <
         typename domain,
         typename range,
@@ -746,8 +486,6 @@ namespace dlib
     {
         return return_reference(tree_root,item);
     }
-
-// ----------------------------------------------------------------------------------------
 
     template <
         typename domain,
@@ -787,8 +525,6 @@ namespace dlib
         at_start_   = at_start_temp;
     }
 
-// ----------------------------------------------------------------------------------------
-
     template <
         typename domain,
         typename range,
@@ -803,11 +539,8 @@ namespace dlib
     {
         tree_height -= remove_biggest_element_in_tree(tree_root,d,r);
         --tree_size;
-        // reset the enumerator
         reset();
     }
-
-// ----------------------------------------------------------------------------------------
 
     template <
         typename domain,
@@ -824,12 +557,9 @@ namespace dlib
         tree_height -= remove_current_element_from_tree(tree_root,d,r);
         --tree_size;
 
-        // fix the enumerator stack if we need to
         if (current_element)
             fix_stack(tree_root);
     }
-
-// ----------------------------------------------------------------------------------------
 
     template <
         typename domain,
@@ -842,7 +572,6 @@ namespace dlib
         const domain& d
     ) const
     {
-        // clear the enumerator state and make sure the stack is empty
         reset();
         at_start_ = false;
         node* t = tree_root;
@@ -852,14 +581,12 @@ namespace dlib
             if ( comp(d , t->d) )
             {
                 push(t);
-                // if item is on the left then look in left
                 t = t->left;
                 went_left = true;
             }
             else if (comp(t->d , d))
             {
                 push(t);
-                // if item is on the right then look in right
                 t = t->right;
                 went_left = false;
             }
@@ -870,13 +597,9 @@ namespace dlib
             }
         }
 
-        // if we didn't find any matches but there might be something after the
-        // d in this tree.
         if (stack_pos > 0)
         {
             current_element = pop();
-            // if we went left from this node then this node is the next
-            // biggest.
             if (went_left)
             {
                 return;
@@ -887,12 +610,6 @@ namespace dlib
             }
         }
     }
-
-// ----------------------------------------------------------------------------------------
-// ----------------------------------------------------------------------------------------
-    // enumerable function definitions
-// ----------------------------------------------------------------------------------------
-// ----------------------------------------------------------------------------------------
 
     template <
         typename domain,
@@ -906,8 +623,6 @@ namespace dlib
     {
         return at_start_;
     }
-
-// ----------------------------------------------------------------------------------------
 
     template <
         typename domain,
@@ -924,8 +639,6 @@ namespace dlib
         stack_pos = 0;
     }
 
-// ----------------------------------------------------------------------------------------
-
     template <
         typename domain,
         typename range,
@@ -938,8 +651,6 @@ namespace dlib
     {
         return (current_element != 0);
     }
-
-// ----------------------------------------------------------------------------------------
 
     template <
         typename domain,
@@ -956,8 +667,6 @@ namespace dlib
         return p;
     }
 
-// ----------------------------------------------------------------------------------------
-
     template <
         typename domain,
         typename range,
@@ -973,8 +682,6 @@ namespace dlib
         return p;
     }
 
-// ----------------------------------------------------------------------------------------
-
     template <
         typename domain,
         typename range,
@@ -985,7 +692,6 @@ namespace dlib
     move_next (
     ) const
     {
-        // if we haven't started iterating yet
         if (at_start_)
         {
             at_start_ = false;
@@ -995,7 +701,6 @@ namespace dlib
             }
             else
             {                    
-                // find the first element in the tree
                 current_element = tree_root;
                 node* temp = current_element->left;
                 while (temp != 0)
@@ -1016,12 +721,10 @@ namespace dlib
             else
             {
                 node* temp;
-                bool went_up;  // true if we went up the tree from a child node to parent
-                bool from_left = false; // true if we went up and were coming from a left child node
-                // find the next element in the tree
+                bool went_up;
+                bool from_left = false;
                 if (current_element->right != 0)
                 {
-                    // go right and down    
                     temp = current_element;
                     push(current_element);
                     current_element = temp->right;
@@ -1029,10 +732,8 @@ namespace dlib
                 }
                 else
                 {
-                    // go up to the parent if we can
                     if (current_element == tree_root)
                     {
-                        // in this case we have iterated over all the element of the tree
                         current_element = 0;
                         return false;
                     }
@@ -1041,7 +742,6 @@ namespace dlib
 
 
                     from_left = (parent->left == current_element);
-                    // go up to parent
                     current_element = parent;
                 }
 
@@ -1052,19 +752,15 @@ namespace dlib
                     {
                         if (from_left)
                         {
-                            // in this case we have found the next node
                             break;
                         }
                         else
                         {
                             if (current_element == tree_root)
                             {
-                                // in this case we have iterated over all the elements
-                                // in the tree
                                 current_element = 0;
                                 return false;
                             }
-                            // we should go up
                             node* parent = pop();
                             from_left = (parent->left == current_element);                            
                             current_element = parent;
@@ -1072,10 +768,8 @@ namespace dlib
                     }
                     else
                     {
-                        // we just went down to a child node
                         if (current_element->left != 0)
                         {
-                            // go left
                             went_up = false;
                             temp = current_element;
                             push(current_element);
@@ -1083,7 +777,6 @@ namespace dlib
                         }
                         else
                         {
-                            // if there is no left child then we have found the next node
                             break;
                         }
                     }
@@ -1094,12 +787,6 @@ namespace dlib
         }
 
     }
-
-// ----------------------------------------------------------------------------------------
-// ----------------------------------------------------------------------------------------
-    // private member function definitions
-// ----------------------------------------------------------------------------------------
-// ----------------------------------------------------------------------------------------
 
     template <
         typename domain,
@@ -1119,8 +806,6 @@ namespace dlib
         pool.deallocate(t);
     }
 
-// ----------------------------------------------------------------------------------------
-
     template <
         typename domain,
         typename range,
@@ -1133,7 +818,6 @@ namespace dlib
     ) 
     {
 
-        // set the new balance numbers
         if (t->right->balance == 1)
         {
             t->balance = 0;
@@ -1145,14 +829,11 @@ namespace dlib
             t->right->balance = -1;            
         }
 
-        // perform the rotation
         node* temp = t->right;
         t->right = temp->left;
         temp->left = t;
         t = temp;
     }
-
-// ----------------------------------------------------------------------------------------
 
     template <
         typename domain,
@@ -1165,7 +846,6 @@ namespace dlib
         node*& t
     ) 
     {
-        // set the new balance numbers
         if (t->left->balance == -1)
         {
             t->balance = 0;
@@ -1177,15 +857,12 @@ namespace dlib
             t->left->balance = 1;            
         }
 
-        // preform the rotation
         node* temp = t->left;
         t->left = temp->right;
         temp->right = t;
         t = temp;    
 
     }
-
-// ----------------------------------------------------------------------------------------
 
     template <
         typename domain,
@@ -1226,8 +903,6 @@ namespace dlib
         t->balance = 0;
     }
 
-// ----------------------------------------------------------------------------------------
-
     template <
         typename domain,
         typename range,
@@ -1267,8 +942,6 @@ namespace dlib
         t->balance = 0;
     }
 
-// ----------------------------------------------------------------------------------------
-
     template <
         typename domain,
         typename range,
@@ -1282,35 +955,24 @@ namespace dlib
         range& r
     ) 
     {
-        // make a reference to the current node so we don't have to dereference a 
-        // pointer a bunch of times
         node& tree = *t;
 
-        // if the right tree is an empty tree
         if ( tree.right == 0)
         {
-            // swap nodes domain and range elements into d and r
             exchange(d,tree.d);
             exchange(r,tree.r);
 
-            // plug hole left by removing this node
             t = tree.left;
 
-            // delete the node that was just removed
             pool.deallocate(&tree);    
 
-            // return that the height of this part of the tree has decreased
             return true;
         }
         else
         {
 
-            // keep going right
-
-            // if remove made the tree one height shorter
             if ( remove_biggest_element_in_tree(tree.right,d,r) ) 
             {
-                // if this caused the current tree to strink then report that
                 if ( tree.balance == 1)
                 {
                     --tree.balance;
@@ -1327,8 +989,6 @@ namespace dlib
         }
     }
 
-// ----------------------------------------------------------------------------------------
-
     template <
         typename domain,
         typename range,
@@ -1342,35 +1002,24 @@ namespace dlib
         range& r
     ) 
     {
-        // make a reference to the current node so we don't have to dereference a 
-        // pointer a bunch of times
         node& tree = *t;
 
-        // if the left tree is an empty tree
         if ( tree.left == 0)
         {
-            // swap nodes domain and range elements into d and r
             exchange(d,tree.d);
             exchange(r,tree.r);
 
-            // plug hole left by removing this node
             t = tree.right;
 
-            // delete the node that was just removed
             pool.deallocate(&tree);    
 
-            // return that the height of this part of the tree has decreased
             return true;
         }
         else
         {
 
-            // keep going left
-
-            // if remove made the tree one height shorter
             if ( remove_least_element_in_tree(tree.left,d,r) ) 
             {
-                // if this caused the current tree to strink then report that
                 if ( tree.balance == -1)
                 {
                     ++tree.balance;
@@ -1387,8 +1036,6 @@ namespace dlib
         }
     }
 
-// ----------------------------------------------------------------------------------------
-
     template <
         typename domain,
         typename range,
@@ -1403,48 +1050,35 @@ namespace dlib
     ) 
     {
 
-        // if found place to add
         if (t == 0)
         {
-            // create a node to add new item into
             t = pool.allocate(); 
 
-            // make a reference to the current node so we don't have to dereference a 
-            // pointer a bunch of times
             node& tree = *t;
 
 
-            // set left and right pointers to NULL to indicate that there are no 
-            // left or right subtrees
             tree.left = 0;
             tree.right = 0;
             tree.balance = 0;
 
-            // put d and r into t
             exchange(tree.d,d);
             exchange(tree.r,r);
 
-            // indicate that the height of this tree has increased
             return true;
         }
-        else  // keep looking for a place to add the new item
+        else
         {
-            // make a reference to the current node so we don't have to dereference 
-            // a pointer a bunch of times
             node& tree = *t;
             signed char old_balance = tree.balance;
 
-            // add the new item to whatever subtree it should go into
             if (comp( d , tree.d) )
                 tree.balance -= add_to_tree(tree.left,d,r);
             else
                 tree.balance += add_to_tree(tree.right,d,r);
 
 
-            // if the tree was balanced to start with
             if (old_balance == 0)
             {
-                // if its not balanced anymore then it grew in height
                 if (tree.balance != 0)
                     return true;
                 else
@@ -1452,19 +1086,16 @@ namespace dlib
             }
             else
             {
-                // if the tree is now balanced then it didn't grow
                 if (tree.balance == 0)
                 {
                     return false;
                 }
                 else
                 {
-                    // if the tree needs to be balanced
                     if (tree.balance != old_balance)
                     {
                         return !keep_node_balanced(t);
                     }
-                    // if there has been no change in the heights
                     else
                     {
                         return false;
@@ -1473,8 +1104,6 @@ namespace dlib
             }
         }
     } 
-
-// ----------------------------------------------------------------------------------------
 
     template <
         typename domain,
@@ -1488,7 +1117,6 @@ namespace dlib
         unsigned char depth 
     ) 
     {
-        // if we found the node we were looking for
         if (t == current_element)
         {
             stack_pos = depth;
@@ -1501,7 +1129,6 @@ namespace dlib
 
         if (!( comp(t->d , current_element->d)))
         {
-            // go left
             if (fix_stack(t->left,depth+1))
             {
                 stack[depth] = t;
@@ -1510,7 +1137,6 @@ namespace dlib
         }
         if (!(comp(current_element->d , t->d)))
         {
-            // go right
             if (fix_stack(t->right,depth+1))
             {
                 stack[depth] = t;
@@ -1519,8 +1145,6 @@ namespace dlib
         }
         return false;
     }
-
-// ----------------------------------------------------------------------------------------
 
     template <
         typename domain,
@@ -1536,66 +1160,43 @@ namespace dlib
         unsigned long cur_stack_pos 
     ) 
     {
-        // make a reference to the current node so we don't have to dereference 
-        // a pointer a bunch of times
         node& tree = *t;
 
-        // if we found the node we were looking for
         if (t == current_element)
         {
 
-            // swap nodes domain and range elements into d_copy and r
             exchange(d,tree.d);
             exchange(r,tree.r);
 
-            // if there is no left node
             if (tree.left == 0)
             {
-                // move the enumerator on to the next element before we mess with the 
-                // tree
                 move_next();
 
-                // plug hole left by removing this node and free memory
-                t = tree.right;  // plug hole with right subtree
+                t = tree.right;
                 
-                // delete old node
                 pool.deallocate(&tree);  
 
-                // indicate that the height has changed
                 return true;
             }
-            // if there is no right node
             else if (tree.right == 0)
             {
-                // move the enumerator on to the next element before we mess with the 
-                // tree
                 move_next();
 
-                // plug hole left by removing this node and free memory
-                t = tree.left;  // plug hole with left subtree
+                t = tree.left;
 
-                // delete old node
                 pool.deallocate(&tree);  
 
-                // indicate that the height of this tree has changed
                 return true;
             }
-            // if there are both a left and right sub node
             else
             {
 
-                // in this case the next current element is going to get swapped back
-                // into this t node.
                 current_element = t;
 
-                // get an element that can replace the one being removed and do this 
-                // if it made the right subtree shrink by one
                 if (remove_least_element_in_tree(tree.right,tree.d,tree.r))
                 {
-                    // adjust the tree height
                     --tree.balance;
 
-                    // if the height of the current tree has dropped by one
                     if (tree.balance == 0)
                     {
                         return true;
@@ -1605,7 +1206,6 @@ namespace dlib
                         return keep_node_balanced(t);
                     }
                 }
-                // else this remove did not effect the height of this tree
                 else
                 {
                     return false;
@@ -1617,7 +1217,6 @@ namespace dlib
         else if (  (cur_stack_pos < stack_pos && stack[cur_stack_pos] == tree.left) || 
                     tree.left == current_element )
         {
-            // go left
             if (tree.balance == -1)
             {
                 int balance = tree.balance;
@@ -1636,7 +1235,6 @@ namespace dlib
         else if (  (cur_stack_pos < stack_pos && stack[cur_stack_pos] == tree.right) || 
                     tree.right == current_element )
         {
-            // go right
             if (tree.balance == 1)
             {
                 int balance = tree.balance;
@@ -1653,11 +1251,8 @@ namespace dlib
             }
         }
         
-        // this return should never happen but do it anyway to suppress compiler warnings
         return false;
     }
-
-// ----------------------------------------------------------------------------------------
 
     template <
         typename domain,
@@ -1673,14 +1268,10 @@ namespace dlib
         range& r
     ) 
     {
-        // make a reference to the current node so we don't have to dereference 
-        // a pointer a bunch of times
         node& tree = *t;
 
-        // if item is on the left
         if (comp(d , tree.d))
         {
-            // if the left side of the tree has the greatest height
             if (tree.balance == -1)
             {
                 int balance = tree.balance;
@@ -1697,11 +1288,9 @@ namespace dlib
             }
              
         }
-        // if item is on the right
         else if (comp(tree.d , d))
         {
 
-            // if the right side of the tree has the greatest height
             if (tree.balance == 1)
             {
                 int balance = tree.balance;
@@ -1717,52 +1306,37 @@ namespace dlib
                 return keep_node_balanced(t);
             }
         }
-        // if item is found
         else 
         {
 
-            // swap nodes domain and range elements into d_copy and r
             exchange(d_copy,tree.d);
             exchange(r,tree.r);
 
-            // if there is no left node
             if (tree.left == 0)
             {
 
-                // plug hole left by removing this node and free memory
-                t = tree.right;  // plug hole with right subtree
+                t = tree.right;
                 
-                // delete old node
                 pool.deallocate(&tree);  
 
-                // indicate that the height has changed
                 return true;
             }
-            // if there is no right node
             else if (tree.right == 0)
             {
 
-                // plug hole left by removing this node and free memory
-                t = tree.left;  // plug hole with left subtree
+                t = tree.left;
 
-                // delete old node
                 pool.deallocate(&tree);  
 
-                // indicate that the height of this tree has changed
                 return true;
             }
-            // if there are both a left and right sub node
             else
             {
 
-                // get an element that can replace the one being removed and do this 
-                // if it made the right subtree shrink by one
                 if (remove_least_element_in_tree(tree.right,tree.d,tree.r))
                 {
-                    // adjust the tree height
                     --tree.balance;
 
-                    // if the height of the current tree has dropped by one
                     if (tree.balance == 0)
                     {
                         return true;
@@ -1772,7 +1346,6 @@ namespace dlib
                         return keep_node_balanced(t);
                     }
                 }
-                // else this remove did not effect the height of this tree
                 else
                 {
                     return false;
@@ -1781,8 +1354,6 @@ namespace dlib
             }
         }
     }
-
-// ----------------------------------------------------------------------------------------
 
     template <
         typename domain,
@@ -1796,14 +1367,10 @@ namespace dlib
         const domain& d
     ) 
     {
-        // make a reference to the current node so we don't have to dereference 
-        // a pointer a bunch of times
         node& tree = *t;
 
-        // if item is on the left
         if (comp(d , tree.d))
         {
-            // if the left side of the tree has the greatest height
             if (tree.balance == -1)
             {
                 int balance = tree.balance;
@@ -1820,11 +1387,9 @@ namespace dlib
             }
              
         }
-        // if item is on the right
         else if (comp(tree.d , d))
         {
 
-            // if the right side of the tree has the greatest height
             if (tree.balance == 1)
             {
                 int balance = tree.balance;
@@ -1840,48 +1405,34 @@ namespace dlib
                 return keep_node_balanced(t);
             }
         }
-        // if item is found
         else 
         {
 
-            // if there is no left node
             if (tree.left == 0)
             {
 
-                // plug hole left by removing this node and free memory
-                t = tree.right;  // plug hole with right subtree
+                t = tree.right;
                 
-                // delete old node
                 pool.deallocate(&tree);  
 
-                // indicate that the height has changed
                 return true;
             }
-            // if there is no right node
             else if (tree.right == 0)
             {
 
-                // plug hole left by removing this node and free memory
-                t = tree.left;  // plug hole with left subtree
+                t = tree.left;
 
-                // delete old node
                 pool.deallocate(&tree);  
 
-                // indicate that the height of this tree has changed
                 return true;
             }
-            // if there are both a left and right sub node
             else
             {
 
-                // get an element that can replace the one being removed and do this 
-                // if it made the right subtree shrink by one
                 if (remove_least_element_in_tree(tree.right,tree.d,tree.r))
                 {
-                    // adjust the tree height
                     --tree.balance;
 
-                    // if the height of the current tree has dropped by one
                     if (tree.balance == 0)
                     {
                         return true;
@@ -1891,7 +1442,6 @@ namespace dlib
                         return keep_node_balanced(t);
                     }
                 }
-                // else this remove did not effect the height of this tree
                 else
                 {
                     return false;
@@ -1900,8 +1450,6 @@ namespace dlib
             }
         }
     }
-
-// ----------------------------------------------------------------------------------------
 
     template <
         typename domain,
@@ -1920,24 +1468,19 @@ namespace dlib
 
             if ( comp(d , t->d ))
             {
-                // if item is on the left then look in left
                 t = t->left;
             }
             else if (comp(t->d , d))
             {
-                // if item is on the right then look in right
                 t = t->right;
             }
             else
             {
-                // if it's found then return a reference to it
                 return &(t->r);
             }
         }
         return 0;
     }
-
-// ----------------------------------------------------------------------------------------
 
     template <
         typename domain,
@@ -1956,24 +1499,19 @@ namespace dlib
 
             if ( comp(d , t->d) )
             {
-                // if item is on the left then look in left
                 t = t->left;
             }
             else if (comp(t->d , d))
             {
-                // if item is on the right then look in right
                 t = t->right;
             }
             else
             {
-                // if it's found then return a reference to it
                 return &(t->r);
             }
         }
         return 0;
     }
-
-// ----------------------------------------------------------------------------------------
 
     template <
         typename domain,
@@ -1986,16 +1524,12 @@ namespace dlib
         node*& t
     )
     {
-        // make a reference to the current node so we don't have to dereference 
-        // a pointer a bunch of times
         node& tree = *t;
  
-        // if tree does not need to be balanced then return false
         if (tree.balance == 0)
             return false;
 
 
-        // if tree needs to be rotated left
         if (tree.balance == 2)
         {
             if (tree.right->balance >= 0)
@@ -2003,7 +1537,6 @@ namespace dlib
             else
                 double_rotate_left(t);
         }
-        // else if the tree needs to be rotated right
         else if (tree.balance == -2)
         {
             if (tree.left->balance <= 0)
@@ -2018,8 +1551,6 @@ namespace dlib
         else
             return false; 
     }
-
-// ----------------------------------------------------------------------------------------
 
     template <
         typename domain,
@@ -2037,17 +1568,14 @@ namespace dlib
         {
             if (comp(d , tree_root->d))
             {
-                // go left
                 return get_count(d,tree_root->left);                
             }
             else if (comp(tree_root->d , d))
             {
-                // go right
                 return get_count(d,tree_root->right);
             }
             else
             {
-                // go left and right to look for more matches
                 return   get_count(d,tree_root->left) 
                        + get_count(d,tree_root->right) 
                        + 1;
@@ -2056,9 +1584,7 @@ namespace dlib
         return 0;
     }
 
-// ----------------------------------------------------------------------------------------
-
 }
 
-#endif // DLIB_BINARY_SEARCH_TREE_KERNEl_1_
+#endif
 

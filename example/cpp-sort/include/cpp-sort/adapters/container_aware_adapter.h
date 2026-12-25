@@ -1,13 +1,6 @@
-/*
- * Copyright (c) 2016-2022 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #ifndef CPPSORT_ADAPTERS_CONTAINER_AWARE_ADAPTER_H_
 #define CPPSORT_ADAPTERS_CONTAINER_AWARE_ADAPTER_H_
 
-////////////////////////////////////////////////////////////
-// Headers
-////////////////////////////////////////////////////////////
 #include <functional>
 #include <type_traits>
 #include <utility>
@@ -21,7 +14,6 @@ namespace cppsort
 {
     namespace detail
     {
-        // Hide potential out-of-scope sort()
         struct nope_type {};
         template<typename... Args>
         auto sort(Args&&...)
@@ -348,9 +340,6 @@ namespace cppsort
         {}
     };
 
-    ////////////////////////////////////////////////////////////
-    // is_stable specialization
-
     template<typename Sorter, typename... Args>
     struct is_stable<container_aware_adapter<Sorter>(Args...)>:
         decltype(container_aware_adapter<Sorter>{}.template operator()<true>(cxx14::declval<Args&>()...))
@@ -376,4 +365,4 @@ namespace cppsort
 
 #define CPPSORT_ADAPTERS_CONTAINER_AWARE_ADAPTER_DONE_
 
-#endif // CPPSORT_ADAPTERS_CONTAINER_AWARE_ADAPTER_H_
+#endif

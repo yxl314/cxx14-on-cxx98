@@ -2,19 +2,6 @@
 #ifndef BOOST_MPL_SET_AUX_SET0_HPP_INCLUDED
 #define BOOST_MPL_SET_AUX_SET0_HPP_INCLUDED
 
-// Copyright Aleksey Gurtovoy 2003-2004
-// Copyright David Abrahams 2003-2004
-//
-// Distributed under the Boost Software License, Version 1.0. 
-// (See accompanying file LICENSE_1_0.txt or copy at 
-// http://www.boost.org/LICENSE_1_0.txt)
-//
-// See http://www.boost.org/libs/mpl for documentation.
-
-// $Id$
-// $Date$
-// $Revision$
-
 #include <boost/mpl/long.hpp>
 #include <boost/mpl/void.hpp>
 #include <boost/mpl/aux_/na.hpp>
@@ -31,22 +18,18 @@ namespace boost { namespace mpl {
 
 #   define BOOST_MPL_AUX_SET0_OVERLOAD(R, f, X, T) \
     friend R BOOST_PP_CAT(BOOST_MPL_AUX_OVERLOAD_,f)(X const&, T) \
-/**/
 
 #   define BOOST_MPL_AUX_SET_OVERLOAD(R, f, X, T) \
     BOOST_MPL_AUX_SET0_OVERLOAD(R, f, X, T) \
-/**/
 
 #else
 
 #   define BOOST_MPL_AUX_SET0_OVERLOAD(R, f, X, T) \
     static R BOOST_PP_CAT(BOOST_MPL_AUX_OVERLOAD_,f)(X const&, T) \
-/**/
 
 #   define BOOST_MPL_AUX_SET_OVERLOAD(R, f, X, T) \
     BOOST_MPL_AUX_SET0_OVERLOAD(R, f, X, T); \
     using Base::BOOST_PP_CAT(BOOST_MPL_AUX_OVERLOAD_,f) \
-/**/
 
 #endif
 
@@ -66,4 +49,4 @@ template< typename Dummy = na > struct set0
 
 }}
 
-#endif // BOOST_MPL_SET_AUX_SET0_HPP_INCLUDED
+#endif

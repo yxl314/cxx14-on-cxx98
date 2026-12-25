@@ -1,19 +1,5 @@
 
-// NO INCLUDE GUARDS, THE HEADER IS INTENDED FOR MULTIPLE INCLUSION
-
 #if !defined(BOOST_PP_IS_ITERATING)
-
-// Copyright Aleksey Gurtovoy 2000-2004
-//
-// Distributed under the Boost Software License, Version 1.0. 
-// (See accompanying file LICENSE_1_0.txt or copy at 
-// http://www.boost.org/LICENSE_1_0.txt)
-//
-// See http://www.boost.org/libs/mpl for documentation.
-
-// $Id$
-// $Date$
-// $Revision$
 
 #   include <boost/mpl/limits/unrolling.hpp>
 #   include <boost/mpl/aux_/preprocessor/repeat.hpp>
@@ -26,8 +12,6 @@
 #   include <boost/preprocessor/dec.hpp>
 #   include <boost/preprocessor/cat.hpp>
 
-// local macros, #undef-ined at the end of the header
-
 #   define AUX778076_ITER_FOLD_STEP(unused, i, unused2) \
     typedef typename apply2< \
           ForwardOp \
@@ -36,19 +20,15 @@
         >::type BOOST_PP_CAT(state,BOOST_PP_INC(i)); \
     typedef typename mpl::next<BOOST_PP_CAT(iter,i)>::type \
         BOOST_PP_CAT(iter,BOOST_PP_INC(i)); \
-    /**/
 
 #   define AUX778076_FOLD_IMPL_NAME \
     BOOST_PP_CAT(AUX778076_FOLD_IMPL_NAME_PREFIX,_impl) \
-    /**/
 
 #   define AUX778076_FOLD_CHUNK_NAME \
     BOOST_PP_CAT(AUX778076_FOLD_IMPL_NAME_PREFIX,_chunk) \
-    /**/
 
 namespace boost { namespace mpl { namespace aux {
 
-/// forward declaration
 template<
       BOOST_MPL_AUX_NTTP_DECL(int, N)
     , typename First
@@ -66,7 +46,6 @@ struct AUX778076_FOLD_IMPL_NAME;
     (3,(0, BOOST_MPL_LIMIT_UNROLLING, <boost/mpl/aux_/fold_impl_body.hpp>))
 #   include BOOST_PP_ITERATE()
 
-// implementation for N that exceeds BOOST_MPL_LIMIT_UNROLLING
 template<
       BOOST_MPL_AUX_NTTP_DECL(int, N)
     , typename First
@@ -96,7 +75,6 @@ struct AUX778076_FOLD_IMPL_NAME
     typedef typename res_::iterator iterator;
 };
 
-// fallback implementation for sequences of unknown size
 template<
       typename First
     , typename Last
@@ -125,10 +103,8 @@ struct AUX778076_FOLD_IMPL_NAME<-1,Last,Last,State,ForwardOp>
     typedef Last iterator;
 };
 
-#   else // BOOST_WORKAROUND(__BORLANDC__, < 0x600)
+#   else
 
-// Borland have some serious problems with the unrolled version, so
-// we always use a basic implementation
 template<
       BOOST_MPL_AUX_NTTP_DECL(int, N)
     , typename First
@@ -164,9 +140,9 @@ struct AUX778076_FOLD_IMPL_NAME<N,Last,Last,State,ForwardOp >
     typedef state type;
 };
 
-#   endif // BOOST_WORKAROUND(__BORLANDC__, < 0x600)
+#   endif
  
-#else // BOOST_NO_TEMPLATE_PARTIAL_SPECIALIZATION
+#else
 
 template< BOOST_MPL_AUX_NTTP_DECL(int, N) >
 struct AUX778076_FOLD_CHUNK_NAME;
@@ -175,7 +151,6 @@ struct AUX778076_FOLD_CHUNK_NAME;
     (3,(0, BOOST_MPL_LIMIT_UNROLLING, <boost/mpl/aux_/fold_impl_body.hpp>))
 #   include BOOST_PP_ITERATE()
 
-// implementation for N that exceeds BOOST_MPL_LIMIT_UNROLLING
 template< BOOST_MPL_AUX_NTTP_DECL(int, N) > 
 struct AUX778076_FOLD_CHUNK_NAME
 {
@@ -208,7 +183,6 @@ struct AUX778076_FOLD_CHUNK_NAME
     };
 };
 
-// fallback implementation for sequences of unknown size
 template<
       typename First
     , typename Last
@@ -249,7 +223,6 @@ struct AUX778076_FOLD_CHUNK_NAME<-1>
     };
 
 #if defined(BOOST_MPL_CFG_MSVC_60_ETI_BUG)
-    /// ETI workaround
     template<> struct result_<int,int,int,int>
     {
         typedef int state;
@@ -266,7 +239,6 @@ template<
     > 
 struct BOOST_PP_CAT(AUX778076_FOLD_IMPL_NAME_PREFIX,_step)
 {
-    // can't inherit here - it breaks MSVC 7.0
     typedef AUX778076_FOLD_CHUNK_NAME<-1>::template result_<
           typename mpl::next<First>::type
         , Last
@@ -291,7 +263,7 @@ struct AUX778076_FOLD_IMPL_NAME
 {
 };
 
-#endif // BOOST_NO_TEMPLATE_PARTIAL_SPECIALIZATION
+#endif
 
 }}}
 
@@ -301,8 +273,6 @@ struct AUX778076_FOLD_IMPL_NAME
 
 #undef AUX778076_FOLD_IMPL_OP
 #undef AUX778076_FOLD_IMPL_NAME_PREFIX
-
-///// iteration
 
 #else
 
@@ -349,7 +319,6 @@ template<> struct AUX778076_FOLD_CHUNK_NAME<n_>
     };
 
 #if defined(BOOST_MPL_CFG_MSVC_60_ETI_BUG)
-    /// ETI workaround
     template<> struct result_<int,int,int,int>
     {
         typedef int state;
@@ -358,8 +327,8 @@ template<> struct AUX778076_FOLD_CHUNK_NAME<n_>
 #endif
 };
 
-#endif // BOOST_NO_TEMPLATE_PARTIAL_SPECIALIZATION
+#endif
 
 #   undef n_
 
-#endif // BOOST_PP_IS_ITERATING
+#endif

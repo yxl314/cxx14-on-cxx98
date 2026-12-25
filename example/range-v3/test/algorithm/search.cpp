@@ -1,27 +1,3 @@
-// Range v3 library
-//
-//  Copyright Eric Niebler 2014-present
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-//
-//  Copyright 2005 - 2007 Adobe Systems Incorporated
-//  Distributed under the MIT License(see accompanying file LICENSE_1_0_0.txt
-//  or a copy at http://stlab.adobe.com/licenses.html)
-
-//===----------------------------------------------------------------------===//
-//
-//                     The LLVM Compiler Infrastructure
-//
-// This file is dual licensed under the MIT and the University of Illinois Open
-// Source Licenses. See LICENSE.TXT for details.
-//
-//===----------------------------------------------------------------------===//
-
 #include <vector>
 #include <range/v3/core.hpp>
 #include <range/v3/algorithm/search.hpp>
@@ -203,7 +179,6 @@ int main()
     test<RandomAccessIterator<const int*>, BidirectionalIterator<const int*> >();
     test<RandomAccessIterator<const int*>, RandomAccessIterator<const int*> >();
 
-    // Test projections:
     {
         S const in[] = {{0}, {1}, {2}, {3}, {4}, {5}};
         T const pat[] = {{2}, {3}};
@@ -212,7 +187,6 @@ int main()
         CHECK(p == in+2);
     }
 
-    // Test counted ranges
     {
         int in[] = {0,1,2,3,4,5};
         auto rng = ranges::views::counted(BidirectionalIterator<int*>(in), 6);
@@ -229,7 +203,6 @@ int main()
         CHECK(sub.end().count() == 0);
     }
 
-    // Test rvalue ranges
     {
         int ib[] = {0, 1, 2, 0, 1, 2, 3, 0, 1, 2, 3, 4};
         int ie[] = {1, 2, 3};

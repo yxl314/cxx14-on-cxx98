@@ -1,16 +1,3 @@
-/*
- * Distributed under the Boost Software License, Version 1.0.
- * (See accompanying file LICENSE_1_0.txt or copy at
- * http://www.boost.org/LICENSE_1_0.txt)
- *
- * Copyright (c) 2014 Andrey Semashev
- */
-/*!
- * \file   atomic/detail/atomic_flag.hpp
- *
- * This header contains interface definition of \c atomic_flag.
- */
-
 #ifndef BOOST_ATOMIC_DETAIL_ATOMIC_FLAG_HPP_INCLUDED_
 #define BOOST_ATOMIC_DETAIL_ATOMIC_FLAG_HPP_INCLUDED_
 
@@ -22,11 +9,6 @@
 #ifdef BOOST_HAS_PRAGMA_ONCE
 #pragma once
 #endif
-
-/*
- * IMPLEMENTATION NOTE: All interface functions MUST be declared with BOOST_FORCEINLINE,
- *                      see comment for convert_memory_order_to_gcc in ops_gcc_atomic.hpp.
- */
 
 namespace boost {
 namespace atomics {
@@ -64,7 +46,7 @@ struct atomic_flag
     BOOST_DELETED_FUNCTION(atomic_flag& operator= (atomic_flag const&))
 };
 
-} // namespace atomics
-} // namespace boost
+}
+}
 
-#endif // BOOST_ATOMIC_DETAIL_ATOMIC_FLAG_HPP_INCLUDED_
+#endif

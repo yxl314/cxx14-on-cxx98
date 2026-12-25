@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """tools/check_layout.py CLI 集成测试：真实子进程 + 合成仓库 ``--repo``。
 
 只通过命令行入口验证退出码与 PASS/FAIL 输出；合成树按

@@ -1,16 +1,3 @@
-/// \file
-// Range v3 library
-//
-//  Copyright Eric Niebler 2013-present
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-//
-
 #ifndef RANGES_V3_ACTION_JOIN_HPP
 #define RANGES_V3_ACTION_JOIN_HPP
 
@@ -31,14 +18,12 @@
 
 namespace ranges
 {
-    /// \addtogroup group-actions
-    /// @{
     namespace actions
     {
         template<typename Rng>
         using join_action_value_t_ =
-            meta::if_c<(bool)ranges::container<range_value_t<Rng>>, //
-                       range_value_t<Rng>,                          //
+            meta::if_c<(bool)ranges::container<range_value_t<Rng>>,
+                       range_value_t<Rng>,
                        std::vector<range_value_t<range_value_t<Rng>>>>;
 
         struct join_fn
@@ -56,12 +41,9 @@ namespace ranges
             }
         };
 
-        /// \relates actions::join_fn
-        /// \sa action_closure
         RANGES_INLINE_VARIABLE(action_closure<join_fn>, join)
-    } // namespace actions
-    /// @}
-} // namespace ranges
+    }
+}
 
 #include <range/v3/detail/epilogue.hpp>
 

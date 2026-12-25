@@ -1,12 +1,3 @@
-// Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
-// 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
-// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
-
-// container-assoc 回归（HUNT-R1-C2）共享测试载体：有状态分配器（可观察
-// select_on_container_copy_construction / POCCA / POCMA 传播）、无默认构造
-// 比较器、有状态哈希器/等价谓词。纯 C++98，只依赖公开模块聚合头。
 #ifndef CXX14_TESTS_REGRESSION_CONTAINER_HUNT_R1_C2_SUPPORT_HPP
 #define CXX14_TESTS_REGRESSION_CONTAINER_HUNT_R1_C2_SUPPORT_HPP
 
@@ -18,13 +9,10 @@
 namespace hunt_r1_c2
 {
 
-// 分配器全局账本：按 allocator 实例 id 分别记分配/释放（跨 allocator 释放
-// 会让某个 id 的分账不平，断言失败）。
 struct Ledger
 {
   enum
   {
-    // 覆盖 SOCCC 钩子返回的 id+1000 实例。
     max_ids = 4096
   };
 
@@ -59,8 +47,6 @@ struct Ledger
   }
 };
 
-// 有状态分配器：id 判等；select_on_container_copy_construction 返回 id+1000
-// （可观察的钩子调用）；POC-CA / POC-MA / POC-SW 均为 true_type。
 template <typename T>
 class PropAlloc
 {
@@ -131,7 +117,6 @@ inline bool operator!=(const PropAlloc<T>& lhs, const PropAlloc<U>& rhs)
   return !(lhs == rhs);
 }
 
-// 无传播钩子的有状态分配器：POCCA/POCMA 回退 false_type（容器不得传播实例）。
 template <typename T>
 class PlainAlloc
 {
@@ -192,8 +177,6 @@ inline bool operator!=(const PlainAlloc<T>& lhs, const PlainAlloc<U>& rhs)
   return !(lhs == rhs);
 }
 
-// 无默认构造函数的比较器（状态决定顺序，状态必须从源继承）。显式单参构造
-// 抑制了隐式默认构造函数，任何 `_Compare()` 默认构造都是编译错误。
 struct NoDefaultCompare
 {
   int state;
@@ -206,7 +189,6 @@ struct NoDefaultCompare
   }
 };
 
-// 有状态哈希器（salt 影响桶分布）与等价谓词（tag 可观察）。
 struct SaltHash
 {
   int salt;
@@ -226,6 +208,6 @@ struct TagEqual
   bool operator()(int lhs, int rhs) const { return lhs == rhs; }
 };
 
-} // namespace hunt_r1_c2
+}
 
-#endif // CXX14_TESTS_REGRESSION_CONTAINER_HUNT_R1_C2_SUPPORT_HPP
+#endif

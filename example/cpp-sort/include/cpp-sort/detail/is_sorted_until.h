@@ -1,13 +1,6 @@
-/*
- * Copyright (c) 2015-2022 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #ifndef CPPSORT_DETAIL_IS_SORTED_UNTIL_H_
 #define CPPSORT_DETAIL_IS_SORTED_UNTIL_H_
 
-////////////////////////////////////////////////////////////
-// Headers
-////////////////////////////////////////////////////////////
 #include <cpp-sort/utility/as_function.h>
 #include <cxx14/cxx14.hpp>
 
@@ -47,4 +40,4 @@ namespace detail
     }
 }}
 
-#endif // CPPSORT_DETAIL_IS_SORTED_UNTIL_H_
+#endif

@@ -1,16 +1,3 @@
-/// \file
-// Range v3 library
-//
-//  Copyright Eric Niebler 2013-present
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-//
-
 #ifndef RANGES_V3_VIEW_DROP_EXACTLY_HPP
 #define RANGES_V3_VIEW_DROP_EXACTLY_HPP
 
@@ -39,8 +26,6 @@
 
 namespace ranges
 {
-    /// \addtogroup group-views
-    /// @{
     template<typename Rng>
     struct RANGES_EMPTY_BASES drop_exactly_view
       : view_interface<drop_exactly_view<Rng>,
@@ -53,7 +38,6 @@ namespace ranges
         Rng rng_;
         difference_type_ n_;
 
-        // random_access_range == true
         template(bool Const = true)(
             requires Const AND random_access_range<meta::const_if_c<Const, Rng>>)
         iterator_t<meta::const_if_c<Const, Rng>> get_begin_(ranges::cxx14_port::true_type) const
@@ -64,7 +48,6 @@ namespace ranges
         {
             return next(ranges::begin(rng_), n_);
         }
-        // random_access_range == false
         iterator_t<Rng> get_begin_(ranges::cxx14_port::false_type)
         {
             using cache_t =
@@ -122,7 +105,7 @@ namespace ranges
     };
 
     template<typename Rng>
-    RANGES_INLINE_VAR constexpr bool enable_borrowed_range<drop_exactly_view<Rng>> = //
+    RANGES_INLINE_VAR constexpr bool enable_borrowed_range<drop_exactly_view<Rng>> =
         enable_borrowed_range<Rng>;
 
 #if RANGES_CXX_DEDUCTION_GUIDES >= RANGES_CXX_DEDUCTION_GUIDES_17
@@ -144,7 +127,7 @@ namespace ranges
             }
             template(typename Rng)(
                 requires borrowed_range<Rng>)
-            static subrange<iterator_t<Rng>, sentinel_t<Rng>> //
+            static subrange<iterator_t<Rng>, sentinel_t<Rng>>
             impl_(Rng && rng, range_difference_t<Rng> n, random_access_range_tag)
             {
                 return {begin(rng) + n, end(rng)};
@@ -172,12 +155,9 @@ namespace ranges
             }
         };
 
-        /// \relates drop_exactly_fn
-        /// \ingroup group-views
         RANGES_INLINE_VARIABLE(drop_exactly_fn, drop_exactly)
-    } // namespace views
-    /// @}
-} // namespace ranges
+    }
+}
 
 #include <range/v3/detail/epilogue.hpp>
 #include <range/v3/detail/satisfy_boost_range.hpp>

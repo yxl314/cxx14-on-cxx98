@@ -1,5 +1,3 @@
-// Copyright (C) 2003  Davis E. King (davis@dlib.net)
-// License: Boost Software License   See LICENSE.txt for the full license.
 #ifndef DLIB_THREADS_KERNEl_2_
 #define DLIB_THREADS_KERNEl_2_
 
@@ -16,8 +14,6 @@
 namespace dlib
 {
 
-// ----------------------------------------------------------------------------------------
-    
     typedef pthread_t thread_id_type;
 
     inline thread_id_type get_thread_id (
@@ -26,18 +22,10 @@ namespace dlib
         return pthread_self();
     }
 
-// ----------------------------------------------------------------------------------------
-// ----------------------------------------------------------------------------------------
-    // mutex object
-// ----------------------------------------------------------------------------------------
-// ----------------------------------------------------------------------------------------
-
-    // forward declaration of signaler 
     class signaler;
 
     class mutex
     {
-        // give signaler access to hMutex
         friend class signaler;
     public:
 
@@ -65,16 +53,9 @@ namespace dlib
 
         mutable pthread_mutex_t myMutex;
 
-        // restricted functions
-        mutex(mutex&);        // copy constructor
-        mutex& operator=(mutex&);    // assignement opertor
+        mutex(mutex&);
+        mutex& operator=(mutex&);
     };
-
-// ----------------------------------------------------------------------------------------
-// ----------------------------------------------------------------------------------------
-    // signaler object
-// ----------------------------------------------------------------------------------------
-// ----------------------------------------------------------------------------------------
 
     class signaler
     {
@@ -114,7 +95,6 @@ namespace dlib
             timeval curtime;
             gettimeofday(&curtime,0);
 
-            // get the time and adjust the timespec object by the appropriate amount
             time_to_wait.tv_sec = milliseconds/1000 + curtime.tv_sec;
             time_to_wait.tv_nsec = curtime.tv_usec;
             time_to_wait.tv_nsec *= 1000; 
@@ -148,12 +128,9 @@ namespace dlib
         mutable pthread_cond_t  cond;
         const mutex& m;
 
-        // restricted functions
-        signaler(signaler&);        // copy constructor
-        signaler& operator=(signaler&);    // assignement opertor
+        signaler(signaler&);
+        signaler& operator=(signaler&);
     };
-
-// ----------------------------------------------------------------------------------------
 
     namespace threads_kernel_shared_helpers
     {
@@ -161,12 +138,7 @@ namespace dlib
             void (*funct)(void*),
             void* param
         );
-        /*!
-            is identical to create_new_thread() but just doesn't use any thread pooling.
-        !*/
     }
-
-// ----------------------------------------------------------------------------------------
 
 }
 
@@ -176,5 +148,5 @@ namespace dlib
 #include "threads_kernel_2.cpp"
 #endif
 
-#endif // DLIB_THREADS_KERNEl_2_
+#endif
 

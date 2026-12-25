@@ -1,5 +1,3 @@
-// ©2013 Cameron Desrochers
-
 #include "simplethread.h"
 
 #if defined(_WIN32)
@@ -47,7 +45,7 @@ struct SimpleThread::ThreadRef
 {
 	void* callbackObj;
 	CallbackFunc callbackFunc;
-	::cxx14::thread thread;   // 声明在最后：构造时成员已就绪，线程可安全启动
+	::cxx14::thread thread;
 
 	static void threadProc(ThreadRef* threadRef)
 	{

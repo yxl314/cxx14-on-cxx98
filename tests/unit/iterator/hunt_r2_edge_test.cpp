@@ -1,10 +1,3 @@
-// Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
-// 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
-// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
-
-// iterator 探针 3：混合差异类型、宿主 next/prev、插入迭代器多容器、流迭代器后置语义、bidi reverse
 #include <gtest/gtest.h>
 
 #include <cxx14/iterator/iterator.hpp>
@@ -22,7 +15,6 @@
 #include <iterator>
 
 
-// 差异类型为 int 的随机访问迭代器（与 ptrdiff_t 混合运算）
 struct IntDiffIt {
   typedef std::random_access_iterator_tag iterator_category;
   typedef int value_type;
@@ -64,7 +56,6 @@ TEST(HuntR2IteratorEdge, MixedDifferenceTypes) {
   EXPECT_TRUE((r + 2).base() == IntDiffIt(a + 2));
   EXPECT_TRUE(*(2 + r) == 2);
   EXPECT_TRUE(r[3] == 1);
-  // 同底层类型、difference_type 为 int 的反向迭代器自洽
   RII r3(IntDiffIt(a + 4));
   EXPECT_TRUE(r == r3);
   EXPECT_TRUE(r - r3 == 0);
@@ -92,7 +83,6 @@ TEST(HuntR2IteratorEdge, HostNextPrev) {
 }
 
 TEST(HuntR2IteratorEdge, InsertIteratorsMultiContainer) {
-  // std::list / std::deque
   std::list<int> sl;
   *cxx14::back_inserter(sl) = 1;
   *cxx14::back_inserter(sl) = 2;
@@ -108,7 +98,6 @@ TEST(HuntR2IteratorEdge, InsertIteratorsMultiContainer) {
   *sdi = 9;
   EXPECT_TRUE(sd.size() == 3 && sd[1] == 9);
 
-  // cxx14 容器
   cxx14::vector<int> cv;
   *cxx14::back_inserter(cv) = 3;
   *cxx14::back_inserter(cv) = 4;
@@ -123,51 +112,42 @@ TEST(HuntR2IteratorEdge, InsertIteratorsMultiContainer) {
 }
 
 TEST(HuntR2IteratorEdge, StreamSemantics) {
-  // istream_iterator 后置自增返回旧值
   std::istringstream in("1 2 3");
   std::istream_iterator<int> it(in), end;
   int old = *it++;
   EXPECT_TRUE(old == 1);
   EXPECT_TRUE(*it == 2);
-  // 与宿主 std 行为对照
   std::istringstream in2("1 2 3");
   std::istream_iterator<int> sit(in2);
   int sold = *sit++;
   EXPECT_TRUE(sold == old);
   EXPECT_TRUE(*sit == *it);
 
-  // istreambuf_iterator 后置自增返回旧字符（缓存语义）
   std::istringstream sin("ab");
   cxx14::istreambuf_iterator<char> sb(sin);
   char c1 = *sb++;
   EXPECT_TRUE(c1 == 'a');
   EXPECT_TRUE(*sb == 'b');
-  // 宿主对照
   std::istringstream sin2("ab");
   std::istreambuf_iterator<char> hsb(sin2);
   char hc1 = *hsb++;
   EXPECT_TRUE(hc1 == c1);
   EXPECT_TRUE(*hsb == *sb);
-  // ++ 后重复解引用缓存一致
   cxx14::istreambuf_iterator<char> sb2(sin);
   (void)sb2;
 
-  // istream_iterator 读取失败流 = end
   std::istringstream bad("");
   std::istream_iterator<int> bi(bad);
   EXPECT_TRUE(bi == end);
-  // 读入非数字：fail
   std::istringstream bad2("abc");
   std::istream_iterator<int> bi2(bad2);
   EXPECT_TRUE(bi2 == end);
 
-  // ostream_iterator 宽字符
   std::wostringstream wos;
   cxx14::ostream_iterator<wchar_t, wchar_t> woi(wos, L",");
   *woi = L'A';
   *woi++ = L'B';
   EXPECT_TRUE(wos.str() == L"A,B,");
-  // istream_iterator 宽字符
   std::wistringstream wis(L"11 22");
   cxx14::istream_iterator<int, wchar_t> wii(wis), wie;
   EXPECT_TRUE(wii != wie);
@@ -175,7 +155,6 @@ TEST(HuntR2IteratorEdge, StreamSemantics) {
   ++wii;
   EXPECT_TRUE(*wii == 22);
 
-  // ostreambuf_iterator failed 状态：正常流不 failed
   std::ostringstream os;
   cxx14::ostreambuf_iterator<char> ob(os.rdbuf());
   EXPECT_TRUE(!ob.failed());
@@ -185,7 +164,6 @@ TEST(HuntR2IteratorEdge, StreamSemantics) {
 }
 
 TEST(HuntR2IteratorEdge, BidiReverseIterator) {
-  // 双向迭代器（无随机访问）：reverse_iterator 只支持 ++/--
   cxx14::list<int> cl;
   for (int i = 0; i < 4; ++i) cl.push_back(i);
   typedef cxx14::reverse_iterator<cxx14::list<int>::iterator> RLI;
@@ -198,11 +176,9 @@ TEST(HuntR2IteratorEdge, BidiReverseIterator) {
   RLI r2(cl.end());
   EXPECT_TRUE(r == r2);
   EXPECT_TRUE(!(r != r2));
-  // 遍历全部
   int sum = 0;
   for (RLI q(cl.end()); q != RLI(cl.begin()); ++q) sum += *q;
   EXPECT_TRUE(sum == 6);
-  // std::list 宿主
   std::list<int> sl;
   for (int i = 0; i < 3; ++i) sl.push_back(i);
   cxx14::reverse_iterator<std::list<int>::iterator> sr(sl.end());

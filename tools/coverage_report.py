@@ -51,20 +51,17 @@ import tempfile
 _HERE = os.path.dirname(os.path.abspath(__file__))
 if _HERE not in sys.path:
     sys.path.insert(0, _HERE)
-from gate import proc as proc_mod            # noqa: E402
-from gate.console import configure_stdio  # noqa: E402
-from gate import profile                    # noqa: E402
+from gate import proc as proc_mod
+from gate.console import configure_stdio
+from gate import profile
 
 PROF = profile.load()
 
-# 分母口径的模块清单/伞头与版本头/detail 标记全部来自项目档案。
 PUBLIC_MODULES = PROF.modules
 UMBRELLA_EXCLUDED = PROF.top_allowed_files
 INLINE_DETAIL_MARK = "/" + PROF.detail_dir + "/"
 PUBLIC_HEADER_EXTS = (".hpp", ".h")
 
-# 其它平台专属路径：Linux 分母排除 Windows 后端文件（当前公开模块目录下没有
-# 平台专属文件，保留此表给未来平台后端；--platform 只影响排除，不解析 #if）。
 PLATFORM_EXCLUDE_RE = {
     "linux": re.compile(r"(?:win32|msvc|mingw|windows)", re.IGNORECASE),
     "windows": re.compile(r"(?:/unix/|/posix/|linux|darwin)", re.IGNORECASE),
@@ -72,9 +69,6 @@ PLATFORM_EXCLUDE_RE = {
 }
 
 
-# ---------------------------------------------------------------------------
-# 小工具
-# ---------------------------------------------------------------------------
 def die(msg, code=2):
     print("coverage_report: ERROR: %s" % msg, file=sys.stderr)
     sys.exit(code)
@@ -107,7 +101,7 @@ def _candidates(names, extra_candidates):
 def _local_lcov_env(cand):
     """无 root 本地解包的 lcov：~/.local/lcov/usr/bin/geninfo 需要 PERL5LIB
     指向同前缀的 lib/lcov 与 share/perl5（含 perl 版本架构目录）。"""
-    prefix = os.path.dirname(os.path.dirname(cand))  # .../usr
+    prefix = os.path.dirname(os.path.dirname(cand))
     if not prefix.endswith("/usr"):
         return {}
     cand_root = os.path.dirname(prefix)
@@ -148,21 +142,14 @@ def tool_version(path, env):
     return first[0] if first else ""
 
 
-# ---------------------------------------------------------------------------
-# 后端 1：lcov / geninfo（info 文件直接解析）
-# ---------------------------------------------------------------------------
 def _lcov_attempts(geninfo, build_dir, info_path, modern, ignore):
     """geninfo 命令写法（新→旧依次尝试；老版本不认的开关靠下一个兜底）。"""
     base = [geninfo, build_dir, "--output-filename", info_path,
             "--ignore-errors", ignore]
     attempts = []
     if modern:
-        # lcov 2.x：--filter exception 去掉 gcov 的 throw:true 异常边（BRDA 里
-        # block/branch 以 'e' 开头），这些边只有「标准库分配失败」才可能走到，
-        # 属于结构性不可达，必须排除出分支分母，否则 100% 分支覆盖不可达。
         attempts.append(base + ["--branch-coverage", "--filter", "exception"])
         attempts.append(base + ["--branch-coverage"])
-    # lcov 1.16+：同义开关（老版本 geninfo_no_exception_branch）
     attempts.append(base + ["--rc", "branch_coverage=1",
                             "--rc", "geninfo_no_exception_branch=1"])
     attempts.append(base + ["--rc", "branch_coverage=1"])
@@ -236,9 +223,6 @@ def _parse_brda(body, cur):
     if len(body) < 4:
         return
     try:
-        # 异常边（throw:true）：geninfo 用 block/branch 以 'e' 开头
-        # 的 BRDA 表示；只有标准库 bad_alloc 才可能走到 → 结构性
-        # 不可达，排除出分母（--filter exception 未生效时兜底）。
         if body[1].startswith("e") or body[2].startswith("e"):
             return
         key = (int(body[0]), body[1], body[2])
@@ -267,9 +251,6 @@ def parse_info(info_path):
     return files
 
 
-# ---------------------------------------------------------------------------
-# 后端 2：gcov -j（降级，无 lcov 也可用）
-# ---------------------------------------------------------------------------
 def capture_gcov(build_dir, verbose=False):
     """逐个 .gcda 跑 gcov -b -c -j，解析 .gcov.json.gz，合并成与 info 相同结构。"""
     gcov = shutil.which("gcov")
@@ -315,7 +296,6 @@ def _merge_gcov_json(path, files):
             continue
         cur = files.setdefault(filename, {"lines": {}, "branches": {}})
         per_line_branch_idx = {}
-        # 旧格式（format_version 1）在 file 级带 branches；新格式在 line 级带。
         if isinstance(entry.get("branches"), list):
             for idx, br in enumerate(entry["branches"]):
                 lineno = int(br.get("line_number", 0))
@@ -330,7 +310,6 @@ def _merge_gcov_json(path, files):
                 cur["lines"].get(lineno, 0), int(ln.get("count", 0)))
             for br in ln.get("branches", []) or []:
                 if br.get("throw") is True:
-                    # gcov 异常边（抛异常才走）：结构性不可达，排除分母。
                     continue
                 idx = per_line_branch_idx.get(lineno, 0)
                 per_line_branch_idx[lineno] = idx + 1
@@ -339,14 +318,6 @@ def _merge_gcov_json(path, files):
                     cur["branches"].get(key, 0), int(br.get("count", 0)))
 
 
-# ---------------------------------------------------------------------------
-# 覆盖率例外登记（文档化不可达分支；coverage-exceptions 文件）
-# ---------------------------------------------------------------------------
-# 文件格式（文本，每行一条）：
-#   <相对 include 根的路径>:<行号>    [原因文本]
-#   cxx14/error/system_error.hpp:478   gcov cleanup landing-pad（返回 string）
-# '#' 开头为注释；空行忽略。登记项从 line/branch 分母中剔除，并在输出里
-# 单独报告条数，避免「登记了但没生效」的静默失败。
 MODULE_DIRECTIVE_RE = re.compile(
     r"^module-zero-executable-lines\s*:\s*(.*)$")
 
@@ -354,9 +325,6 @@ MODULE_DIRECTIVE_RE = re.compile(
 def check_module_zero_executable(repo, module):
     """检查模块是否真的交付了测试（tests/unit/<module>/*_test.cpp ≥1）。"""
     repo_abs = os.path.abspath(repo)
-    # 两种真实布局都要支持：
-    #   ① <proj>/tests/unit/<module>/  （本项目：--repo .）
-    #   ② <proj>/tests/unit/<module>/      （repo 直接指向含 include/ 的目录）
     candidates = [
         os.path.join(repo_abs, "tests", "unit", module),
         os.path.join(os.path.dirname(repo_abs), "tests", "unit", module),
@@ -488,9 +456,6 @@ def is_excepted(exceptions, rel, lineno):
     return bool(exceptions) and lineno in exceptions.get(rel, ())
 
 
-# ---------------------------------------------------------------------------
-# 分母/模块归属/聚合
-# ---------------------------------------------------------------------------
 def classify_file(abs_path, include_root):
     """-> (module, relpath) 或 None（detail/伞头/非公开模块一律不进分母）。"""
     p = os.path.abspath(abs_path).replace("\\", "/")
@@ -595,7 +560,6 @@ def _branch_arms(cov, exc_keys, src_lines):
         if k in exc_keys:
             continue
         if not is_decision_point(src_lines, k[0]):
-            # 普通语句上的编译器 EH 记账边（调用点 landing pad）：不进分母
             eh_bookkeep += 1
             continue
         ln, blk, arm = k
@@ -616,20 +580,6 @@ def _branch_arms(cov, exc_keys, src_lines):
     return bt, bc, eh_bookkeep
 
 
-# ---------------------------------------------------------------------------
-# gcov <= 14 口径归一化：函数签名续行（v1.6）
-# ---------------------------------------------------------------------------
-# 多行函数定义
-#     inline system_clock::time_point
-#     system_clock::now() noexcept
-#     {
-# 在 gcov 15（Linux 基线）下不为「函数名所在续行」产 DA 记录；gcov 14
-# （macOS 门禁机 Homebrew g++-14 实测）会为该续行产出 DA:<line>,0，而函数体
-# 行正常计数。该续行不含任何语句，不是真实未覆盖代码；若计入分母，任何
-# gcov <= 14 的机器都会在同一批签名上假 FAIL。这里统一归一化：**未覆盖**
-# 且源码以 throw()/noexcept 结尾、其后（允许空行/注释/构造函数初始化列表）
-# 紧跟函数体 `{` 的续行，不计入行分母、也不列入未覆盖清单。真实未覆盖的
-# 函数仍会因函数体行未覆盖而 FAIL，故不降低门禁强度。
 _SIGNATURE_TAIL_RE = re.compile(r"(?:throw\s*\(\s*\)|noexcept)\s*$")
 
 
@@ -641,7 +591,7 @@ def _strip_line_comment(text):
 
 def _function_body_follows(lines, lineno):
     """lineno 的续行之后是否紧跟函数体 `{`（可跨初始化列表/注释/空行）。"""
-    i = lineno  # lines 0-based：行号 lineno 的下一行下标即 lineno
+    i = lineno
     while i < len(lines):
         text = _strip_line_comment(lines[i]).strip()
         i += 1
@@ -742,9 +692,6 @@ def pct(covered, total):
     return 100.0 * covered / total
 
 
-# ---------------------------------------------------------------------------
-# 未覆盖清单
-# ---------------------------------------------------------------------------
 def read_source(repo, rel):
     path = os.path.join(repo, "include", rel)
     if not os.path.isfile(path):
@@ -761,18 +708,6 @@ def snippet(lines, lineno):
     return text
 
 
-# ---------------------------------------------------------------------------
-# 分支口径：只统计「控制流决策点」上的分支（v1.5）
-# ---------------------------------------------------------------------------
-# 背景：gcov 在含调用/构造/析构的普通语句（`new T(...)`、`f(...)`、赋值右侧
-# 调用等）上也会生成分支臂：正常落板臂 + 异常落板（landing pad）臂。异常臂在
-# -O0 下永远 taken=0（除非真的抛异常），而 `geninfo --filter exception` 只剔除
-# gcov 标记 `throw:true` 的臂——调用点 EH 臂不带该标记，于是残留在分支分母里，
-# 造成「行为测试全绿但分支覆盖率永远 <100%」。这不是测试缺口（只有
-# std::bad_alloc 之类异常才可达），因此口径明确为：
-#   分支分母 = 控制流决策点（if/for/while/switch/case/catch/?:/&&/||）上的臂；
-#   普通语句上的分支臂 = 编译器 EH 记账，不计入分母，数量在报表/JSON 单列。
-# 该口径同时适用于 lcov 与 gcov 两个后端（两者都从同一份 gcov 计数而来）。
 _DECISION_RE = re.compile(
     r"\b(if|for|while|switch|catch)\s*\("
     r"|\bcase\b|\bdefault\s*:"
@@ -882,9 +817,6 @@ def uncovered_structured(per_module, summary, repo, module, exceptions=None):
     return out
 
 
-# ---------------------------------------------------------------------------
-# 主流程
-# ---------------------------------------------------------------------------
 def _build_parser():
     ap = argparse.ArgumentParser(
         description="公开接口覆盖率报表/门禁（Phase 0 测试重写，task-45）")

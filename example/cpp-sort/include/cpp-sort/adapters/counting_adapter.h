@@ -1,13 +1,6 @@
-/*
- * Copyright (c) 2015-2023 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #ifndef CPPSORT_ADAPTERS_COUNTING_ADAPTER_H_
 #define CPPSORT_ADAPTERS_COUNTING_ADAPTER_H_
 
-////////////////////////////////////////////////////////////
-// Headers
-////////////////////////////////////////////////////////////
 #include <functional>
 #include <utility>
 #include <cpp-sort/fwd.h>
@@ -21,17 +14,11 @@
 
 namespace cppsort
 {
-    ////////////////////////////////////////////////////////////
-    // is_stable specialization
 
-    // Declared first to avoid deprecation warning
     template<typename Sorter, typename CountType, typename... Args>
     struct is_stable<counting_adapter<Sorter, CountType>(Args...)>:
         is_stable<Sorter(Args...)>
     {};
-
-    ////////////////////////////////////////////////////////////
-    // Adapter
 
     namespace detail
     {
@@ -132,4 +119,4 @@ namespace cppsort
     };
 }
 
-#endif // CPPSORT_ADAPTERS_COUNTING_ADAPTER_H_
+#endif

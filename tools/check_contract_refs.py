@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# -*- coding: utf-8 -*-
 """契约覆盖对账门禁（contract refs）：A/B 契约行 ↔ 测试标记。
 
 背景
@@ -62,15 +61,15 @@ _HERE = os.path.dirname(os.path.abspath(__file__))
 if _HERE not in sys.path:
     sys.path.insert(0, _HERE)
 
-from gate import profile                                    # noqa: E402
-from gate.console import configure_stdio  # noqa: E402
-from gate.layout import (EXIT_FAIL, EXIT_OK, EXIT_USAGE,    # noqa: E402
+from gate import profile
+from gate.console import configure_stdio
+from gate.layout import (EXIT_FAIL, EXIT_OK, EXIT_USAGE,
                          resolve_repo)
-from gate.markdown import (find_column, is_divider_row,     # noqa: E402
+from gate.markdown import (find_column, is_divider_row,
                            split_cells, strip_md)
-from gate.results import Results                            # noqa: E402
-from gate.selftest import SelfChecks                        # noqa: E402
-from gate.source import (iter_files, read_text, rel_posix,  # noqa: E402
+from gate.results import Results
+from gate.selftest import SelfChecks
+from gate.source import (iter_files, read_text, rel_posix,
                          write_text)
 
 PROF = profile.load()
@@ -79,12 +78,7 @@ CONTRACT_DIR = PROF.contract_dir
 UNIT_DIR = PROF.test("unit_dir", "tests/unit")
 INTEGRATION_DIR = PROF.test("integration_dir", "tests/integration")
 STD14_DIR = PROF.test("std14_dir", "tests/cxx14")
-# 注意：tests/regression（回归测试）刻意不纳入本门禁。回归用例用
-# `// REGRESSION: HUNT-...` 标记固化已修复缺陷的行为，不承接 §1 契约行的覆盖
-# 证据（契约覆盖由 unit/integration/cxx14 的 `// CONTRACT:` 标记承担）。
-# 详见 tests/regression/README.md 与 tests/README.md「回归测试」小节。
 
-# ---------------------------------------------------------------- 契约行解析 --
 SECTION1_RE = re.compile(r"^##(?!#)\s+(?:§\s*)?1(?:[.\s]|$)")
 SECTION2_RE = re.compile(r"^##(?!#)\s+(?:§\s*)?2(?:[.\s]|$)")
 HEADING_RE = re.compile(r"^#{1,6}\s")
@@ -93,7 +87,6 @@ CLASS_VALUE_RE = re.compile(r"^([ABCD])(?![A-Za-z0-9_])")
 ROW_CLASS_RE = re.compile(r"^([ABCD])(?:[0-9]+|[-_.].*)$")
 BOUNDARY_HDR_RE = re.compile(r"契约点")
 NONSTANDARD_HEADING_RE = re.compile(r"非标准|兼容设施|detail\s*命名空间")
-# 标记：// CONTRACT: <stem>:<row>（行尾允许附加说明文字）。
 MARKER_RE = re.compile(
     r"^[ \t]*//[ \t]*CONTRACT[ \t]*:[ \t]*"
     r"([A-Za-z0-9][A-Za-z0-9_.-]*)[ \t]*:[ \t]*"
@@ -237,7 +230,7 @@ def _parse_table(ctx, table_lines, meta):
             return rows, None
         data_lines = table_lines[1:]
     else:
-        data_lines = table_lines       # 同一小节的无表头续接表
+        data_lines = table_lines
     for line in data_lines:
         item = _row_entry(split_cells(line), meta)
         if item:
@@ -278,7 +271,6 @@ def parse_contract(path):
     return {"rows": rows, "error": ""}
 
 
-# ---------------------------------------------------------------- 契约文件表 --
 def collect_contracts(root):
     """返回 [{"stem", "path", "rel"}]（仓库 docs/test-contract/*.md）。"""
     docs = os.path.join(root, CONTRACT_DIR)
@@ -308,7 +300,6 @@ def select_contracts(contracts, module):
                 "（现有：%s）" % (module, module, module, ", ".join(stems)))
 
 
-# ------------------------------------------------------------------- 标记扫描 --
 def _scan_marker_file(path, root):
     """扫描单个文件；返回 (markers, malformed, has_test)。"""
     rel = rel_posix(path, root)
@@ -322,8 +313,6 @@ def _scan_marker_file(path, root):
             markers.append({"rel": rel, "line": lineno,
                             "stem": m.group(1), "row": m.group(2)})
         elif MARKER_PREFIX_RE.match(line):
-            # 只把「看起来就是标记」的行判非法；正文提到 CONTRACT: 的说明性
-            # 注释（如 `// 上方用 X 标明`）不计非法。
             malformed.append("%s:%d: %s" % (rel, lineno, line.strip()))
     return markers, malformed, bool(TEST_RE.search(text))
 
@@ -354,7 +343,6 @@ def scan_markers(root, layout, stems=None):
     return markers, malformed, marker_files
 
 
-# --------------------------------------------------------------------- 判定 --
 def m_cover(stem, rid, markers):
     return any(m["stem"] == stem and m["row"] == rid for m in markers)
 
@@ -439,10 +427,6 @@ def evaluate(repo_arg, module=None):
     markers, malformed, marker_files = scan_markers(root, layout, selected_stems)
     filtered = [m for m in markers
                 if (m["stem"] in selected_stems if module else True)]
-    # 幽灵标记必须在「按 stem 过滤之前」的全量标记里查：未知契约文件（stem 不
-    # 在任何契约文件中）会被 selected_stems 过滤掉，导致 `--selftest` 的
-    # ghost_file 反例漏判（未知契约文件应 FAIL）。--module 下只忽略「已知但
-    # 未选中」的 stem，未知 stem 仍判幽灵。
     all_stems = set(c["stem"] for c in contracts)
     all_markers, _all_bad, _all_files = scan_markers(root, layout, None)
     ghost_scope = [m for m in all_markers
@@ -468,7 +452,6 @@ def evaluate(repo_arg, module=None):
     }
 
 
-# --------------------------------------------------------------------- 报告 --
 def _add_result_rows(results, payload):
     """把对账结果登记为 Results 的逐项 PASS/FAIL 行。"""
     for c in payload["contracts"]:
@@ -536,7 +519,6 @@ def report(payload):
     return results.summary()
 
 
-# ------------------------------------------------------------------- 自检 --
 _FIXTURE_CONTRACT = """\
 # demo 模块测试契约
 
@@ -601,7 +583,6 @@ _FIXTURE_CLEAN_FILES = {
     "tests/unit/demo/demo_test_tu1.cpp": "int demo_aux = 0;\n",
     "tests/integration/demo_flow_test.cpp":
         "// CONTRACT: demo:B1\nTEST(DemoFlow, Flow) { EXPECT_EQ(1, 1); }\n",
-    # C++14 标准模式对拍目录：A3 仅由 cxx14 标记覆盖（证明纳入扫描）。
     "tests/cxx14/demo/demo_cxx14_test.cpp":
         "// CONTRACT: demo:A3\n"
         "TEST(DemoCxx14, H) { EXPECT_TRUE(true == true); }\n",
@@ -683,7 +664,6 @@ def _selftest_failures(checks):
                       got.get("ok") is False and bool(got.get("malformed")),
                       str(got.get("malformed")))
 
-        # C++14 目录同样要求标记贴在含 TEST() 的文件上（无 TEST 仍报错）。
         cxx14_notest = mutate("cxx14_notest",
                               "tests/cxx14/demo/demo_cxx14_aux.cpp",
                               "// CONTRACT: demo:A3\nint demo_aux = 0;\n")
@@ -703,7 +683,6 @@ def selftest():
     return checks.report("合规树 PASS；未覆盖/幽灵/无 TEST/非法格式均真实 FAIL")
 
 
-# --------------------------------------------------------------------- CLI --
 def main():
     configure_stdio()
     ap = argparse.ArgumentParser(

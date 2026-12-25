@@ -1,15 +1,12 @@
-# -*- coding: utf-8 -*-
 """源码文本处理：去注释/字符串、include 解析、文件遍历、fixture 写文件。"""
 from __future__ import print_function
 
 import os
 import re
 
-# 注释/字符串的整体形态（跨行块注释含换行，替换时保留行号口径）。
 COMMENT_RE = re.compile(r"/\*.*?\*/|//[^\n]*", re.S)
 STRING_RE = re.compile(r'"(\\.|[^"\\])*"')
 
-# 单行 include 形态（配合 logical_lines 使用；合并反斜杠续行后不会漏检）。
 INCLUDE_LINE_ANY_RE = re.compile(
     r'^[ \t]*#[ \t]*include[ \t]*([<"])([^>"]+)[>"]')
 

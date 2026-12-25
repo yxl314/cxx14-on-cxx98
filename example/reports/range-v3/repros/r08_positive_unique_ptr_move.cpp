@@ -1,6 +1,3 @@
-// 正向探针（§6「本仓智能指针移动是 tag 形态」证据）：cxx14::unique_ptr +
-// cxx14::move 自洽（源置空、目标持有、值不变），rc=0。
-// 复验（fbe61649，g++ 15.2 / clang++ 22.1）：PASS(OK)。
 #include <cxx14/cxx14.hpp>
 #include <cstdio>
 int main() {

@@ -1,16 +1,3 @@
-/// \file
-// Range v3 library
-//
-//  Copyright Eric Niebler 2014-present
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-//
-
 #ifndef RANGES_V3_VIEW_FOR_EACH_HPP
 #define RANGES_V3_VIEW_FOR_EACH_HPP
 
@@ -35,14 +22,9 @@
 
 namespace ranges
 {
-    /// \addtogroup group-views
-    /// @{
 
     namespace views
     {
-        /// Lazily applies an unary function to each element in the source
-        /// range that returns another range (possibly empty), flattening
-        /// the result.
         struct for_each_base_fn
         {
             template(typename Rng, typename Fun)(
@@ -65,9 +47,8 @@ namespace ranges
             }
         };
 
-        /// \relates for_each_fn
         RANGES_INLINE_VARIABLE(for_each_fn, for_each)
-    } // namespace views
+    }
 
     struct yield_fn
     {
@@ -79,7 +60,6 @@ namespace ranges
         }
     };
 
-    /// \relates yield_fn
     RANGES_INLINE_VARIABLE(yield_fn, yield)
 
     struct yield_from_fn
@@ -92,7 +72,6 @@ namespace ranges
         }
     };
 
-    /// \relates yield_from_fn
     RANGES_INLINE_VARIABLE(yield_from_fn, yield_from)
 
     struct yield_if_fn
@@ -104,7 +83,6 @@ namespace ranges
         }
     };
 
-    /// \relates yield_if_fn
     RANGES_INLINE_VARIABLE(yield_if_fn, yield_if)
 
     struct lazy_yield_if_fn
@@ -117,11 +95,8 @@ namespace ranges
         }
     };
 
-    /// \relates lazy_yield_if_fn
     RANGES_INLINE_VARIABLE(lazy_yield_if_fn, lazy_yield_if)
-    /// @}
 
-    /// \cond
     template(typename Rng, typename Fun)(
         requires viewable_range<Rng> AND views::transformable_range<Rng, Fun> AND
             input_range<invoke_result_t<Fun &, range_reference_t<Rng>>>)
@@ -130,8 +105,7 @@ namespace ranges
     {
         return views::for_each(static_cast<Rng &&>(rng), std::move(fun));
     }
-    /// \endcond
-} // namespace ranges
+}
 
 #include <range/v3/detail/epilogue.hpp>
 

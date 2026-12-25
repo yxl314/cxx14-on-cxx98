@@ -1,13 +1,6 @@
-/*
- * Copyright (c) 2023-2024 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #ifndef CPPSORT_METRICS_PROJECTIONS_H_
 #define CPPSORT_METRICS_PROJECTIONS_H_
 
-////////////////////////////////////////////////////////////
-// Headers
-////////////////////////////////////////////////////////////
 #include <functional>
 #include <utility>
 #include <cpp-sort/fwd.h>
@@ -25,8 +18,6 @@
 
 namespace cppsort
 {
-    ////////////////////////////////////////////////////////////
-    // Projections counter
 
     namespace metrics
     {
@@ -51,14 +42,10 @@ namespace cppsort
                     return proj(static_cast<T&&>(value));
                 }
 
-                // Accessible member data
                 Projection projection;
 
             private:
 
-                // Projection functions are generally passed by value,
-                // therefore we need to know where is the original counter
-                // in order to increment it
                 CountType& count;
         };
     }}
@@ -70,9 +57,6 @@ namespace cppsort
             cppsort::metrics::detail::projection_counter<Projection, CountType>,
             T
         >:
-            // Lie about being branchless if needed: what matters is to get
-            // an accurate count of the number of projections performed by
-            // algorithms even when not under analysis
             is_probably_branchless_projection<Projection, T>
         {};
     }
@@ -82,13 +66,8 @@ namespace cppsort
 {
 namespace metrics
 {
-    ////////////////////////////////////////////////////////////
-    // Tag
 
     struct projections_tag {};
-
-    ////////////////////////////////////////////////////////////
-    // Metric
 
     namespace detail
     {
@@ -142,8 +121,6 @@ namespace metrics
 
 namespace cppsort
 {
-    ////////////////////////////////////////////////////////////
-    // is_stable specialization
 
     template<typename Sorter, typename CountType, typename... Args>
     struct is_stable<metrics::projections<Sorter, CountType>(Args...)>:
@@ -151,4 +128,4 @@ namespace cppsort
     {};
 }
 
-#endif // CPPSORT_METRICS_PROJECTIONS_H_
+#endif

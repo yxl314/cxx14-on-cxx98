@@ -1,16 +1,3 @@
-/// \file
-// Range v3 library
-//
-//  Copyright Casey Carter 2016-2017
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-//
-
 #ifndef RANGES_V3_VIEW_SPAN_HPP
 #define RANGES_V3_VIEW_SPAN_HPP
 
@@ -35,19 +22,14 @@
 
 namespace ranges
 {
-    /// \addtogroup group-views
-    /// @{
 
-    /// \cond
     namespace detail
     {
         using span_index_t = std::ptrdiff_t;
-    } // namespace detail
-    /// \endcond
+    }
 
     constexpr detail::span_index_t dynamic_extent = -1;
 
-    /// \cond
     namespace detail
     {
         template(typename To, typename From)(
@@ -78,8 +60,6 @@ namespace ranges
 
             constexpr span_extent() noexcept = default;
             constexpr span_extent(span_index_t size) noexcept
-              // this constructor does nothing, the delegation exists only
-              // to provide a place for the contract check expression.
               : span_extent{(RANGES_EXPECT(size == N), tag{})}
             {}
 
@@ -116,36 +96,25 @@ namespace ranges
             return Count == dynamic_extent && Extent != dynamic_extent ? Extent - Offset
                                                                        : Count;
         }
-    } // namespace detail
+    }
 
-    // clang-format off
-    /// \concept span_compatible_range_
-    /// \brief The \c span_compatible_range_ concept
     template(typename Rng, typename T)(
     concept (span_compatible_range_)(Rng, T),
         detail::is_convertible<detail::element_t<Rng>(*)[], T(*)[]>::value
     );
-    /// \concept span_compatible_range
-    /// \brief The \c span_compatible_range concept
     template<typename Rng, typename T>
     CPP_concept span_compatible_range =
         sized_range<Rng> && contiguous_range<Rng> &&
         CPP_concept_ref(ranges::span_compatible_range_, Rng, T);
 
-    /// \concept span_dynamic_conversion
-    /// \brief The \c span_dynamic_conversion concept
     template<typename Rng, detail::span_index_t N>
     CPP_concept span_dynamic_conversion =
         N == dynamic_extent ||
             range_cardinality<Rng>::value < cardinality();
 
-    /// \concept span_static_conversion
-    /// \brief The \c span_static_conversion concept
     template<typename Rng, detail::span_index_t N>
     CPP_concept span_static_conversion =
         N != dynamic_extent && range_cardinality<Rng>::value == N;
-    // clang-format on
-    /// \endcond
 
     template<typename T, detail::span_index_t N = dynamic_extent>
     struct RANGES_EMPTY_BASES span
@@ -171,8 +140,7 @@ namespace ranges
           : detail::span_extent<N>{(RANGES_EXPECT(cnt >= 0), cnt)}
           , data_{(RANGES_EXPECT(0 == cnt || ptr != nullptr), ptr)}
         {}
-        template<typename = void> // Artificially templatize so that the other
-                                  // constructor is preferred for {ptr, 0}
+        template<typename = void>
         constexpr span(pointer first, pointer last) noexcept
           : span{first, last - first}
         {}
@@ -401,7 +369,7 @@ namespace ranges
     }
     template(typename Rng)(
         requires contiguous_range<Rng> AND
-        (range_cardinality<Rng>::value < cardinality())) //
+        (range_cardinality<Rng>::value < cardinality()))
         constexpr span<detail::element_t<Rng>> make_span(Rng && rng) noexcept(
             noexcept(ranges::data(rng), ranges::size(rng)))
     {
@@ -410,7 +378,7 @@ namespace ranges
     }
     template(typename Rng)(
         requires contiguous_range<Rng> AND
-        (range_cardinality<Rng>::value >= cardinality())) //
+        (range_cardinality<Rng>::value >= cardinality()))
         constexpr span<
             detail::element_t<Rng>,
             static_cast<detail::span_index_t>(
@@ -420,9 +388,8 @@ namespace ranges
         return {ranges::data(rng), range_cardinality<Rng>::value};
     }
 
-    /// @}
-} // namespace ranges
+}
 
 #include <range/v3/detail/epilogue.hpp>
 
-#endif // RANGES_V3_VIEW_SPAN_HPP
+#endif

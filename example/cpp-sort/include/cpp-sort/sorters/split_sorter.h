@@ -1,13 +1,6 @@
-/*
- * Copyright (c) 2019-2022 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #ifndef CPPSORT_SORTERS_SPLIT_SORTER_H_
 #define CPPSORT_SORTERS_SPLIT_SORTER_H_
 
-////////////////////////////////////////////////////////////
-// Headers
-////////////////////////////////////////////////////////////
 #include <iterator>
 #include <type_traits>
 #include <cpp-sort/adapters/split_adapter.h>
@@ -28,27 +21,15 @@ namespace cppsort
         };
     }
 
-    ////////////////////////////////////////////////////////////
-    // Sorter
-
     struct CPPSORT_DEPRECATED("split_sorter is deprecated and will be removed in version 2.0.0, use split_adapter(pdq_sort) instead")
     split_sorter:
         split_adapter<pdq_sorter>
     {
-        ////////////////////////////////////////////////////////////
-        // Construction
 
         split_sorter() = default;
 
-        ////////////////////////////////////////////////////////////
-        // Sorter traits
-
-        // Force it for legibility
         using iterator_category = cxx14::random_access_iterator_tag;
     };
-
-    ////////////////////////////////////////////////////////////
-    // Sort function
 
     namespace
     {
@@ -58,4 +39,4 @@ namespace cppsort
     }
 }
 
-#endif // CPPSORT_SORTERS_SPLIT_SORTER_H_
+#endif

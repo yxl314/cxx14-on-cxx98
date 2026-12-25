@@ -179,9 +179,6 @@ struct smr_test : rl::test_suite<smr_test, thread_count>
 int main()
 {
     rl::test_params p;
-    //p.collect_history = true;
-    //p.output_history = true;
-    //p.initial_state = "991172";
     p.iteration_count = 1000;
     rl::simulate<smr_test>(p);
 }

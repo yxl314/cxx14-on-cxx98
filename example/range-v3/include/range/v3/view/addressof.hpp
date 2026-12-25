@@ -1,16 +1,3 @@
-/// \file
-// Range v3 library
-//
-//  Copyright Andrey Diduh 2019
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-//
-
 #ifndef RANGES_V3_VIEW_ADDRESSOF_HPP
 #define RANGES_V3_VIEW_ADDRESSOF_HPP
 
@@ -29,8 +16,6 @@
 
 namespace ranges
 {
-    /// \addtogroup group-views
-    /// @{
     namespace views
     {
         struct addressof_fn
@@ -48,20 +33,17 @@ namespace ranges
         public:
             template(typename Rng)(
                 requires viewable_range<Rng> AND input_range<Rng> AND
-                    ranges::cxx14_port::is_lvalue_reference<range_reference_t<Rng>>::value) //
-            constexpr auto CPP_auto_fun(operator())(Rng && rng)(const) //
+                    ranges::cxx14_port::is_lvalue_reference<range_reference_t<Rng>>::value)
+            constexpr auto CPP_auto_fun(operator())(Rng && rng)(const)
             (
-                return transform(all(static_cast<Rng &&>(rng)), take_address{}) //
+                return transform(all(static_cast<Rng &&>(rng)), take_address{})
             )
         };
 
-        /// \relates addressof_fn
-        /// \ingroup group-views
         RANGES_INLINE_VARIABLE(view_closure<addressof_fn>, addressof)
-    } // namespace views
-    /// @}
-} // namespace ranges
+    }
+}
 
 #include <range/v3/detail/epilogue.hpp>
 
-#endif // RANGES_V3_VIEW_ADDRESSOF_HPP
+#endif

@@ -1,23 +1,3 @@
-/*
-    Copyright 2005-2014 Intel Corporation.  All Rights Reserved.
-
-    This file is part of Threading Building Blocks. Threading Building Blocks is free software;
-    you can redistribute it and/or modify it under the terms of the GNU General Public License
-    version 2  as  published  by  the  Free Software Foundation.  Threading Building Blocks is
-    distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the
-    implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
-    See  the GNU General Public License for more details.   You should have received a copy of
-    the  GNU General Public License along with Threading Building Blocks; if not, write to the
-    Free Software Foundation, Inc.,  51 Franklin St,  Fifth Floor,  Boston,  MA 02110-1301 USA
-
-    As a special exception,  you may use this file  as part of a free software library without
-    restriction.  Specifically,  if other files instantiate templates  or use macros or inline
-    functions from this file, or you compile this file and link it with other files to produce
-    an executable,  this file does not by itself cause the resulting executable to be covered
-    by the GNU General Public License. This exception does not however invalidate any other
-    reasons why the executable file might be covered by the GNU General Public License.
-*/
-
 #include "rml_tbb.h"
 #include "../server/thread_monitor.h"
 #include "tbb/atomic.h"
@@ -37,54 +17,32 @@ typedef thread_monitor::handle_type thread_handle;
 class private_server;
 
 class private_worker: no_copy {
-    //! State in finite-state machine that controls the worker.
-    /** State diagram:
-        init --> starting --> normal
-          |         |           |
-          |         V           |
-          \------> quit <------/
-      */
     enum state_t {
-        //! *this is initialized
         st_init,
-        //! *this has associated thread that is starting up.
         st_starting,
-        //! Associated thread is doing normal life sequence.
         st_normal,
-        //! Associated thread has ended normal life sequence and promises to never touch *this again.
         st_quit
     };
     atomic<state_t> my_state;
     
-    //! Associated server
     private_server& my_server; 
 
-    //! Associated client
     tbb_client& my_client; 
 
-    //! index used for avoiding the 64K aliasing problem
     const size_t my_index;
 
-    //! Monitor for sleeping when there is no work to do.
-    /** The invariant that holds for sleeping workers is:
-        "my_slack<=0 && my_state==st_normal && I am on server's list of asleep threads" */
     thread_monitor my_thread_monitor;
 
-    //! Handle of the OS thread associated with this worker
     thread_handle my_handle;
 
-    //! Link for list of workers that are sleeping or have no associated thread.
     private_worker* my_next;
 
     friend class private_server;
 
-    //! Actions executed by the associated thread 
     void run();
 
-    //! Wake up associated thread (or launch a thread if there is none)
     void wake_or_launch();
 
-    //! Called by a thread (usually not the associated thread) to commence termination.
     void start_shutdown();
 
     static __RML_DECL_THREAD_ROUTINE thread_routine( void* arg );
@@ -105,7 +63,6 @@ static const size_t cache_line_size = tbb::internal::NFS_MaxLineSize;
 
 
 #if _MSC_VER && !defined(__INTEL_COMPILER)
-    // Suppress overzealous compiler warnings about uninstantiable class
     #pragma warning(push)
     #pragma warning(disable:4510 4610)
 #endif
@@ -121,49 +78,32 @@ public:
 
 class private_server: public tbb_server, no_copy {
     tbb_client& my_client;
-    //! Maximum number of threads to be created.
-    /** Threads are created lazily, so maximum might not actually be reached. */
     const tbb_client::size_type my_n_thread;
 
-    //! Stack size for each thread. */
     const size_t my_stack_size;
 
-    //! Number of jobs that could use their associated thread minus number of active threads.
-    /** If negative, indicates oversubscription.
-        If positive, indicates that more threads should run. 
-        Can be lowered asynchronously, but must be raised only while holding my_asleep_list_mutex,
-        because raising it impacts the invariant for sleeping threads. */
     atomic<int> my_slack;
 
-    //! Counter used to determine when to delete this.
     atomic<int> my_ref_count;
 
     padded_private_worker* my_thread_array;
 
-    //! List of workers that are asleep or committed to sleeping until notified by another thread.
     tbb::atomic<private_worker*> my_asleep_list_root;
 
-    //! Protects my_asleep_list_root
     typedef scheduler_mutex_type asleep_list_mutex_type;
     asleep_list_mutex_type my_asleep_list_mutex;
 
 #if TBB_USE_ASSERT
     atomic<int> my_net_slack_requests;
-#endif /* TBB_USE_ASSERT */
+#endif
 
-    //! Wake up to two sleeping workers, if there are any sleeping.
-    /** The call is used to propagate a chain reaction where each thread wakes up two threads,
-        which in turn each wake up two threads, etc. */
     void propagate_chain_reaction() {
-        // First test of a double-check idiom.  Second test is inside wake_some(0).
         if( my_asleep_list_root ) 
             wake_some(0);
     }
 
-    //! Try to add t to list of sleeping workers
     bool try_insert_in_asleep_list( private_worker& t );
 
-    //! Equivalent of adding additional_slack to my_slack and waking up to 2 threads if my_slack permits.
     void wake_some( int additional_slack );
 
     virtual ~private_server();
@@ -180,40 +120,35 @@ class private_server: public tbb_server, no_copy {
 public:
     private_server( tbb_client& client );
 
-    /*override*/ version_type version() const {
+     version_type version() const {
         return 0;
     } 
 
-    /*override*/ void request_close_connection( bool /*exiting*/ ) {
+     void request_close_connection( bool  ) {
         for( size_t i=0; i<my_n_thread; ++i )
             my_thread_array[i].start_shutdown();
         remove_server_ref();
     }
 
-    /*override*/ void yield() {__TBB_Yield();}
+     void yield() {__TBB_Yield();}
 
-    /*override*/ void independent_thread_number_changed( int ) {__TBB_ASSERT(false,NULL);}
+     void independent_thread_number_changed( int ) {__TBB_ASSERT(false,NULL);}
 
-    /*override*/ unsigned default_concurrency() const { return governor::default_num_threads() - 1; }
+     unsigned default_concurrency() const { return governor::default_num_threads() - 1; }
 
-    /*override*/ void adjust_job_count_estimate( int delta );
+     void adjust_job_count_estimate( int delta );
 
 #if _WIN32||_WIN64
-    /*override*/ void register_master ( ::rml::server::execution_resource_t& ) {}
-    /*override*/ void unregister_master ( ::rml::server::execution_resource_t ) {}
-#endif /* _WIN32||_WIN64 */
+     void register_master ( ::rml::server::execution_resource_t& ) {}
+     void unregister_master ( ::rml::server::execution_resource_t ) {}
+#endif
 };
 
-//------------------------------------------------------------------------
-// Methods of private_worker
-//------------------------------------------------------------------------
 #if _MSC_VER && !defined(__INTEL_COMPILER)
-    // Suppress overzealous compiler warnings about an initialized variable 'sink_for_alloca' not referenced
     #pragma warning(push)
     #pragma warning(disable:4189)
 #endif
 #if __MINGW32__ && __GNUC__==4 &&__GNUC_MINOR__>=2 && !__MINGW64__
-// ensure that stack is properly aligned for TBB threads
 __attribute__((force_align_arg_pointer))
 #endif
 __RML_DECL_THREAD_ROUTINE private_worker::thread_routine( void* arg ) {
@@ -245,17 +180,10 @@ void private_worker::start_shutdown() {
         __TBB_ASSERT( s!=st_quit, NULL );
     } while( my_state.compare_and_swap( st_quit, s )!=s );
     if( s==st_normal || s==st_starting ) {
-        // May have invalidated invariant for sleeping, so wake up the thread.
-        // Note that the notify() here occurs without maintaining invariants for my_slack.
-        // It does not matter, because my_state==st_quit overrides checking of my_slack.
         my_thread_monitor.notify();
-        // Do not need release handle in st_init state,
-        // because in this case the thread wasn't started yet.
-        // For st_starting release is done at launch site.
         if (s==st_normal)
             release_handle(my_handle);
     } else if( s==st_init ) {
-        // Perform action that otherwise would be performed by associated thread when it quits.
         my_server.remove_server_ref();
     }
 }
@@ -263,24 +191,17 @@ void private_worker::start_shutdown() {
 void private_worker::run() {
     my_server.propagate_chain_reaction();
 
-    // Transiting to st_normal here would require setting my_handle,
-    // which would create race with the launching thread and 
-    // complications in handle management on Windows.
-
     ::rml::job& j = *my_client.create_one_job();
     while( my_state!=st_quit ) {
         if( my_server.my_slack>=0 ) {
             my_client.process(j);
         } else {
             thread_monitor::cookie c;
-            // Prepare to wait
             my_thread_monitor.prepare_wait(c);
-            // Check/set the invariant for sleeping
             if( my_state!=st_quit && my_server.try_insert_in_asleep_list(*this) ) {
                 my_thread_monitor.commit_wait(c);
                 my_server.propagate_chain_reaction();
             } else {
-                // Invariant broken
                 my_thread_monitor.cancel_wait();
             }
         }
@@ -293,7 +214,6 @@ void private_worker::run() {
 
 inline void private_worker::wake_or_launch() {
     if( my_state==st_init && my_state.compare_and_swap( st_starting, st_init )==st_init ) {
-        // after this point, remove_server_ref() must be done by created thread
 #if USE_WINTHREAD
         my_handle = thread_monitor::launch( thread_routine, this, my_server.my_stack_size, &this->my_index );
 #elif USE_PTHREAD
@@ -301,14 +221,10 @@ inline void private_worker::wake_or_launch() {
         affinity_helper fpa;
         fpa.protect_affinity_mask();
         my_handle = thread_monitor::launch( thread_routine, this, my_server.my_stack_size );
-        // Implicit destruction of fpa resets original affinity mask.
         }
-#endif /* USE_PTHREAD */
+#endif
         state_t s = my_state.compare_and_swap( st_normal, st_starting );
         if (st_starting != s) {
-            // Do shutdown during startup. my_handle can't be released
-            // by start_shutdown, because my_handle value might be not set yet
-            // at time of transition from st_starting to st_quit.
             __TBB_ASSERT( s==st_quit, NULL );
             release_handle(my_handle);
         }
@@ -317,9 +233,6 @@ inline void private_worker::wake_or_launch() {
         my_thread_monitor.notify();
 }
 
-//------------------------------------------------------------------------
-// Methods of private_server
-//------------------------------------------------------------------------
 private_server::private_server( tbb_client& client ) : 
     my_client(client), 
     my_n_thread(client.max_job_count()),
@@ -330,7 +243,7 @@ private_server::private_server( tbb_client& client ) :
     my_slack = 0;
 #if TBB_USE_ASSERT
     my_net_slack_requests = 0;
-#endif /* TBB_USE_ASSERT */
+#endif
     my_asleep_list_root = NULL;
     my_thread_array = tbb::cache_aligned_allocator<padded_private_worker>().allocate( my_n_thread );
     memset( my_thread_array, 0, sizeof(private_worker)*my_n_thread );
@@ -353,8 +266,6 @@ inline bool private_server::try_insert_in_asleep_list( private_worker& t ) {
     asleep_list_mutex_type::scoped_lock lock;
     if( !lock.try_acquire(my_asleep_list_mutex) )
         return false;
-    // Contribute to slack under lock so that if another takes that unit of slack,
-    // it sees us sleeping on the list and wakes us up.
     int k = ++my_slack;
     if( k<=0 ) {
         t.my_next = my_asleep_list_root;
@@ -374,22 +285,19 @@ void private_server::wake_some( int additional_slack ) {
         asleep_list_mutex_type::scoped_lock lock(my_asleep_list_mutex);
         while( my_asleep_list_root && w<wakee+2 ) {
             if( additional_slack>0 ) {
-                if (additional_slack+my_slack<=0) // additional demand does not exceed surplus supply
+                if (additional_slack+my_slack<=0)
                     break;
                 --additional_slack;
             } else {
-                // Chain reaction; Try to claim unit of slack
                 int old;
                 do {
                     old = my_slack;
                     if( old<=0 ) goto done;
                 } while( my_slack.compare_and_swap(old-1,old)!=old );
             }
-            // Pop sleeping worker to combine with claimed unit of slack
             my_asleep_list_root = (*w++ = my_asleep_list_root)->my_next;
         }
         if( additional_slack ) {
-            // Contribute our unused slack to my_slack.
             my_slack += additional_slack;
         }
     }
@@ -401,7 +309,7 @@ done:
 void private_server::adjust_job_count_estimate( int delta ) {
 #if TBB_USE_ASSERT
     my_net_slack_requests+=delta;
-#endif /* TBB_USE_ASSERT */
+#endif
     if( delta<0 ) {
         my_slack+=delta;
     } else if( delta>0 ) {
@@ -409,12 +317,11 @@ void private_server::adjust_job_count_estimate( int delta ) {
     }
 }
 
-//! Factory method called from task.cpp to create a private_server.
 tbb_server* make_private_server( tbb_client& client ) {
     return new( tbb::cache_aligned_allocator<private_server>().allocate(1) ) private_server(client);
 }
 
-} // namespace rml
-} // namespace internal
+}
+}
 
-} // namespace tbb
+}

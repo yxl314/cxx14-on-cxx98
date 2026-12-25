@@ -1,6 +1,3 @@
-# Copyright (c) 2018-2025 Morwenn
-# SPDX-License-Identifier: MIT
-
 cmake_minimum_required(VERSION 3.5.0)
 
 project(test_package LANGUAGES CXX)

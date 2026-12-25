@@ -32,189 +32,6 @@ bool interlocked_compare_exchange(T& x, T& c, T v)
 }
 #endif
 
-//#include "pcx.h"
-
-
-/*
-template<typename T>
-class mpmcq
-{
-public:
-	mpmcq()
-	{
-        STORE_REL(head_, alloc_block());
-        STORE_REL(tail_, LOAD_ACQ(head_));
-	}
-
-	void enqueue(T v)
-	{
-        for (;;)
-        {
-            block* b = LOAD_ACQ(head_);
-            unsigned raw = ATOMIC_FETCH_ADD(b->state_, state_head_inc);
-            unsigned idx = raw >> state_head_pos;
-            if (idx < item_count)
-            {
-                STORE_REL(b->data_[idx], v);
-                return;
-            }
-            unsigned last = raw & state_last_msk;
-            if (0 == last)
-            {
-                ATOMIC_COMPARE_EXCHANGE(head_, b, b+1);
-            }
-            else
-            {
-                block* b2 = LOAD_ACQ(b->next_);
-                if (b2)
-                {
-                    ATOMIC_COMPARE_EXCHANGE(head_, b, b2);
-                }
-                else
-                {
-                    b2 = alloc_block();
-                    block* b3 = 0;
-                    if (ATOMIC_COMPARE_EXCHANGE(b->next_, b3, b2))
-                    {
-                        ATOMIC_COMPARE_EXCHANGE(head_, b, b2);
-                    }
-                    else
-                    {
-                        for (;;)
-                        {
-                            b = LOAD_ACQ(head_);
-                            while (0 == (LOAD_ACQ(b->state_) & state_last_msk))
-                                b = b + 1;
-                            while (LOAD_ACQ(b->next_))
-                                b = LOAD_ACQ(b->next_) + block_count - 1;
-                            b3 = 0;
-                            if (ATOMIC_COMPARE_EXCHANGE(b->next_, b3, b2))
-                                break;
-                        }
-                    }
-                }
-            }
-        }
-	}
-
-	T dequeue()
-	{
-        for (;;)
-        {
-            block* b = LOAD_ACQ(tail_);
-            unsigned cmp = LOAD_ACQ(b->state_);
-            unsigned tail = cmp & (state_last_msk - 1);
-            if (tail < item_count)
-            {
-                unsigned head = cmp >> state_head_pos;
-                if (tail < head)
-                {
-                    unsigned xchg = cmp + state_tail_inc;
-                    if (ATOMIC_COMPARE_EXCHANGE(b->state_, cmp, xchg))
-                    {
-                        for (;;)
-                        {
-                            T v = LOAD_ACQ(b->data_[tail]);
-                            if (v != T())
-                                return v;
-                            rl::yield($);
-                        }
-                    }
-                }
-                else
-                {
-                    return T();
-                }
-            }
-            else
-            {
-                unsigned last = cmp & state_last_msk;
-                if (0 == last)
-                {
-                    ATOMIC_COMPARE_EXCHANGE(tail_, b, b+1);
-                }
-                else
-                {
-                    block* b2 = LOAD_ACQ(b->next_);
-                    if (0 == b2)
-                        return T();
-                    ATOMIC_COMPARE_EXCHANGE(tail_, b, b2);
-                }
-            }
-        }
-	}
-
-private:
-    static unsigned const state_head_pos = 7;
-    static unsigned const state_head_inc = 1 << state_head_pos;
-    static unsigned const state_last_msk = 1 << 6;
-    static unsigned const state_tail_inc = 1 << 0;
-
-    static unsigned const item_count = 2;
-    static unsigned const block_count = 16;
-
-    struct block
-    {
-        //unsigned          head_ : 24;
-        //unsigned          last_ : 1;
-        //unsigned          tail_ : 7;
-        ATOMIC(unsigned)    state_;
-        ATOMIC(block*)      next_;
-        ATOMIC(T)           data_ [item_count];
-    };
-
-    struct superblock
-    {
-        block           blocks_ [block_count];
-    };
-
-	char                pad0_ [64];
-    ATOMIC(block*)      head_;
-	char                pad1_ [64];
-    ATOMIC(block*)      tail_;
-	char                pad2_ [64];
-
-    block* alloc_block()
-    {
-        superblock* sb = RL_NEW(superblock);
-        for (int x = 0; x != block_count; ++x)
-        {
-            block* b = &sb->blocks_[x];
-            STORE_REL(b->state_, 0);
-            STORE_REL(b->next_, 0);
-            for (int y = 0; y != item_count; ++y)
-            {
-                STORE_REL(b->data_[y], 0);
-            }
-        }
-        STORE_REL(sb->blocks_[block_count - 1].state_, 1 * state_head_inc + 1 * state_tail_inc + state_last_msk);
-        return &sb->blocks_[0];
-    }
-};
-
-
-struct test_mpmc : rl::test_suite<test_mpmc, 6>
-{
-    mpmcq<int> q;
-
-    void thread(unsigned idx)
-    {
-        if (idx < thread_count / 2)
-        {
-            for (int i = 0; i != 2; ++i)
-                q.enqueue(1);
-        }
-        else
-        {
-            for (int i = 0; i != 2; ++i)
-                q.dequeue();
-        }
-    }
-};
-*/
-
-
-
 struct thread_node
 {
     rl::var<thread_node*>       next;
@@ -279,7 +96,6 @@ struct eventcount
         {
             rl::EnterCriticalSection(&head->mtx, $);
             std::atomic_thread_fence($)(std::memory_order_seq_cst);
-            //RL_ASSERT(head->status == stat_root);
             RL_ASSERT (root($) != head);
             if (head->next($))
             {
@@ -287,18 +103,12 @@ struct eventcount
                 head->next($) = (thread_node*)my->next($);
                 my->next($) = 0;
 
-                //node_status st;
-                //if (stat_bucket != (st = (node_status)_InterlockedExchange(&my->status, stat_private)))
-                //    __asm int 3;
                 RL_ASSERT (0 == my->count($));
             }
             else
             {
                 my = head;
 
-                //node_status st;
-                //if (stat_root != (st = (node_status)_InterlockedExchange(&my->status, stat_private)))
-                //    __asm int 3;
                 RL_ASSERT(0 == my->count($));
             }
             std::atomic_thread_fence($)(std::memory_order_seq_cst);
@@ -311,7 +121,6 @@ struct eventcount
             my->count($) = 0;
             my->unconsumed($) = 0;
             my->sema = rl::CreateSemaphore(0, 0, LONG_MAX, 0, $);
-            //my->status = stat_private;
             rl::InitializeCriticalSection(&my->mtx, $);
         }
 
@@ -323,7 +132,6 @@ struct eventcount
 
         RL_ASSERT(0 == my->next($));
         RL_ASSERT(0 == my->count($));
-        //if (my->status != stat_private) __asm int 3;
 
         rl::EnterCriticalSection(&mtx, $);
         std::atomic_thread_fence($)(std::memory_order_seq_cst);
@@ -333,19 +141,12 @@ struct eventcount
             my->next($) = (thread_node*)((thread_node*)root($))->next($);
             ((thread_node*)root($))->next($) = my;
 
-            //node_status st;
-            //if (stat_private != (st = (node_status)_InterlockedExchange(&my->status, stat_bucket)))
-            //    __asm int 3;
-
             my = root($);
         }
         else
         {
             root($) = my;
 
-            //node_status st;
-            //if (stat_private != (st = (node_status)_InterlockedExchange(&my->status, stat_root)))
-            //    __asm int 3;
         }
         ((thread_node*)root($))->count($) += 1;
         std::atomic_thread_fence($)(std::memory_order_seq_cst);
@@ -394,7 +195,6 @@ struct eventcount
                 }
                 std::atomic_thread_fence($)(std::memory_order_seq_cst);
                 rl::LeaveCriticalSection(&mtx, $);
-                //my->status = stat_root;
                 t_thread_node = my;
                 return;
             }
@@ -410,8 +210,6 @@ struct eventcount
 
     void signal_all()
     {
-        //std::
-        //_mm_mfence();
         thread_node* head = root($);
         if (0 == head)
             return;

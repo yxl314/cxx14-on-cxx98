@@ -1,13 +1,6 @@
-/*
- * Copyright (c) 2016-2022 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #ifndef CPPSORT_PROBES_RUNS_H_
 #define CPPSORT_PROBES_RUNS_H_
 
-////////////////////////////////////////////////////////////
-// Headers
-////////////////////////////////////////////////////////////
 #include <functional>
 #include <iterator>
 #include <cpp-sort/sorter_facade.h>
@@ -82,4 +75,4 @@ namespace probe
     }
 }}
 
-#endif // CPPSORT_PROBES_RUNS_H_
+#endif

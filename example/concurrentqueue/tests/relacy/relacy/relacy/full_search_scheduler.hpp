@@ -1,12 +1,3 @@
-/*  Relacy Race Detector
- *  Copyright (c) 2008-2013, Dmitry S. Vyukov
- *  All rights reserved.
- *  This software is provided AS-IS with no warranty, either express or implied.
- *  This software is distributed under a license and may not be copied,
- *  modified or distributed except as expressly authorized under the
- *  terms of the license contained in the file LICENSE in this distribution.
- */
-
 #ifndef RL_FULL_SEARCH_SCHEDULER_HPP
 #define RL_FULL_SEARCH_SCHEDULER_HPP
 #ifdef _MSC_VER
@@ -28,7 +19,6 @@ struct tree_search_scheduler_thread_info : scheduler_thread_info
     unsigned                    yield_sched_count_ [thread_count];
     unsigned                    yield_priority_ [thread_count];
     unsigned                    total_yield_priority_;
-    //unsigned                    subsequent_timed_waits_;
 
     void reset(test_params& params)
     {
@@ -36,7 +26,6 @@ struct tree_search_scheduler_thread_info : scheduler_thread_info
         foreach<thread_count>(yield_sched_count_, &assign_zero_u);
         foreach<thread_count>(yield_priority_, &assign_zero_u);
         total_yield_priority_ = 0;
-        //subsequent_timed_waits_ = 0;
     }
 };
 
@@ -167,16 +156,12 @@ public:
                 if (running_thread_count)
                     cnt = timed_thread_count + 1;
                 else
-                    //!!! spurious thread will be never unblocked in such case - bad
                     cnt = timed_thread_count;
                 thread_id_t idx = this->rand(cnt, sched_type_user);
                 if (idx < timed_thread_count)
                 {
                     thread_info_t* thr = this->timed_threads_[idx];
                     thread_index = thr->index_;
-                    //??? suboptimal state space exploration
-                    // if (1 != thr->block_count_) then we are making
-                    // superfluous rand()
                     if (1 == thr->block_count_)
                     {
                         this->unpark_thread(thread_index);
@@ -199,9 +184,6 @@ public:
                     {
                         thread_info_t* thr = this->spurious_threads_[idx];
                         thread_index = thr->index_;
-                        //??? suboptimal state space exploration
-                        // if (1 != thr->block_count_) then we are making
-                        // superfluous rand()
                         if (1 == thr->block_count_)
                         {
                             this->unpark_thread(thread_index);
@@ -234,7 +216,6 @@ public:
         if (t.index_ == thread_index)
             return thread_index;
 
-        //t.subsequent_timed_waits_ = 0;
         self().on_switch(t);
 
         return thread_index;
@@ -266,10 +247,6 @@ public:
             RL_VERIFY(size);
             stree_node& n = stree_[stree_depth_];
 
-            // If you hit assert here, then probably your test is non-deterministic
-            // Check whether you are using functions like ::rand()
-            // or static variables or values of object addresses (for hashing) in your test
-            // Replace ::rand() with rl::rand(), eliminate static variables in the test
             RL_VERIFY(n.type_ == t);
 
             RL_VERIFY(n.count_ == limit);
@@ -327,7 +304,6 @@ public:
 
     void on_thread_block(thread_id_t th, bool yield)
     {
-        //!!! doubled in schedule_impl()
         thread_info_t& t = this->threads_[th];
         if (t.total_yield_priority_)
         {
@@ -343,8 +319,6 @@ public:
         }
 
         (void)yield;
-        //if (yield)
-        //    yield_priority(1);
     }
 
 protected:
@@ -391,12 +365,12 @@ public:
     {
     }
 
-    bool can_switch(thread_info_t& /*t*/)
+    bool can_switch(thread_info_t& )
     {
         return true;
     }
 
-    void on_switch(thread_info_t& /*t*/)
+    void on_switch(thread_info_t& )
     {
     }
 

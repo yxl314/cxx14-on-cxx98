@@ -3,8 +3,6 @@
 #include "../../relacy/relacy_std.hpp"
 
 
-// TEST FAILS WITH "ACCESS TO FREED MEMORY"
-
 class stack
 {
 public:
@@ -85,7 +83,7 @@ struct stack_test : rl::test_suite<stack_test, 4>
         RL_ASSERT(base_t::params::thread_count == consumed_count_);
     }
 
-    void thread(unsigned /*index*/)
+    void thread(unsigned )
     {
         s_.push(rand() + 1);
         produced_count_ += 1;

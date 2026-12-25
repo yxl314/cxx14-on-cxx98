@@ -1,13 +1,6 @@
-/*
- * Copyright (c) 2016-2017 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #ifndef CPPSORT_DETAIL_CHECKERS_H_
 #define CPPSORT_DETAIL_CHECKERS_H_
 
-////////////////////////////////////////////////////////////
-// Headers
-////////////////////////////////////////////////////////////
 #include <type_traits>
 #include <cpp-sort/sorter_traits.h>
 #include "any_all.h"
@@ -18,8 +11,6 @@ namespace cppsort
 {
 namespace detail
 {
-    ////////////////////////////////////////////////////////////
-    // High-level checkers (check with sorter_traits)
 
     template<bool, typename...>
     struct check_iterator_category_impl {};
@@ -61,4 +52,4 @@ namespace detail
     {};
 }}
 
-#endif // CPPSORT_DETAIL_CHECKERS_H_
+#endif

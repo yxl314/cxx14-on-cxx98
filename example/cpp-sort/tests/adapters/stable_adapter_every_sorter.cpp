@@ -1,7 +1,3 @@
-/*
- * Copyright (c) 2016-2022 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #include <algorithm>
 #include <forward_list>
 #include <list>
@@ -16,16 +12,6 @@
 #include <cxx14/cxx14.hpp>
 
 using wrapper = generic_stable_wrapper<int>;
-
-// Those tests do not prove that the algorithms sort stably,
-// but are meant to sometimes identify cases where they don't
-//
-// In order to achieve that, each element is associated to
-// its original position in the collection to sort, then the
-// collection is sorted accorded to its "value" and we check
-// that the collection is indeed sorted, but also that
-// the original position of elements with equivalent values
-// are also in ascending order
 
 TEMPLATE_TEST_CASE( "every random-access sorter with stable_adapter", "[stable_adapter]",
                     cppsort::adaptive_shivers_sorter,

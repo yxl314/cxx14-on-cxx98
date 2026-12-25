@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# -*- coding: utf-8 -*-
 """probe_std_deps.py —— 「仅依赖 C++98 标准库 + 编译器内建」依赖画像与门禁。
 
 背景
@@ -49,20 +48,17 @@ import tempfile
 _HERE = os.path.dirname(os.path.abspath(__file__))
 if _HERE not in sys.path:
     sys.path.insert(0, _HERE)
-from gate.console import configure_stdio  # noqa: E402
-from gate import profile                                    # noqa: E402
-from gate.layout import resolve_repo                        # noqa: E402
-from gate.proc import run as _run                           # noqa: E402
-from gate.results import CLASS_LABEL                        # noqa: E402
-from gate.results import Results as Result                  # noqa: E402
-from gate.source import (COMMENT_RE, STRING_RE, parse_includes,  # noqa: E402
+from gate.console import configure_stdio
+from gate import profile
+from gate.layout import resolve_repo
+from gate.proc import run as _run
+from gate.results import CLASS_LABEL
+from gate.results import Results as Result
+from gate.source import (COMMENT_RE, STRING_RE, parse_includes,
                          iter_files, read_text, rel_posix, strip_code)
 
 PROF = profile.load()
 
-# ---------------------------------------------------------------------------
-# 允许的头文件集合
-# ---------------------------------------------------------------------------
 STD_CPP98 = set("""
 algorithm bitset cassert cctype cerrno cfloat climits clocale cmath csetjmp
 csignal cstdarg cstddef cstdio cstdlib cstring ctime cwchar cwctype exception
@@ -74,83 +70,43 @@ STD_C89 = set("""
 assert.h ctype.h errno.h float.h limits.h locale.h math.h setjmp.h signal.h
 stdarg.h stddef.h stdio.h stdlib.h string.h time.h wchar.h wctype.h iso646.h
 """.split())
-# C99 扩展头：C++98 标准没有，只允许在**回退分支**出现（platform/compiler/stdint.hpp）
 C99_EXT = {"stdint.h", "inttypes.h", "stdbool.h"}
-# 「已登记的 MSVC 专属 C++11 标准头」例外（B 类登记；不放宽其它文件/其它头）。
-# 背景：commit 41d72db 在 MSVC 分支里 `#include <atomic>`（让 MSVC 宿主先拥有
-# ATOMIC_*_LOCK_FREE，避免伞头改变宿主宏环境）。S1 是纯文本扫描，看不到
-# `#if defined(_MSC_VER)` 条件；<atomic> 是 C++11 标准头、不在 C++98 集合内，
-# 纯文本口径会判 UNKNOWN。这里只登记**确切的 (文件, 头) 二元组**：
-#   * 仅 atomic_backend.hpp 的 <atomic>；
-#   * 其它文件里的 <atomic>/其它 C++11 头仍判 UNKNOWN/FAIL；
-#   * 仅作 B 类登记输出，不改退出码语义（有真实违规仍 FAIL）。
 MSVC_ONLY_STD_HEADERS = {
     ("cxx14/detail/platform/compiler/atomic_backend.hpp", "atomic"),
 }
-# 编译器/ABI 头：必须为零（本库自声明 ABI；见 docs/cxx14兼容说明.md）
 FORBIDDEN_HEADERS = {"unwind.h", "cxxabi.h", "unwind-arm.h", "unwind-cxx.h"}
-# 平台层：只允许出现在平台 owner 目录里（目录所有权规则，不是 per-file 白名单）。
-# P6b 之后平台系统头已全部收进 detail/platform/ 后端：业务头不再出现
-# <pthread.h>/<windows.h>/<intrin.h>/<sys/*> 等（platform_guard R2 同样保证）。
 PLATFORM_OWNER_PREFIXES = (
     "cxx14/detail/platform/compiler/",
     "cxx14/detail/platform/os/",
     "cxx14/detail/platform/arch/",
     "cxx14/detail/platform/abi/",
 )
-# C99 定宽类型头只允许出现在定宽类型头的 owner 目录（回退实现）。
 C99_OWNER_PREFIXES = (
     "cxx14/detail/platform/compiler/",
     "cxx14/detail/bitset/",
 )
-# Windows OS 专属头：Linux 宿主编译必然命中 #error 守卫，必须用 mingw-w64 目标
-# 实际编译才能给出真实结果（未验证=FAIL，不当作 PASS）。
 WINDOWS_OS_HEADERS = (
     "cxx14/detail/platform/os/win32/clock.hpp",
     "cxx14/detail/platform/os/win32/gthread.hpp",
     "cxx14/detail/platform/os/win32/wait_address.hpp",
 )
-# MSVC 编译器专属头：本头在非 MSVC 上按设计 `#error`（契约见头内注释
-# “本头只用于 MSVC（cl.exe / clang-cl）；GCC/Clang 请用 __atomic_*/__sync_* 后端”），
-# mingw-w64 与 Linux 上的 clang-cl 都**无法**编译它（mingw 的 <intrin.h> 缺
-# `_InterlockedExchange8`；Linux clang-cl 缺 MSVC 标准库头）。因此真实验证只有两条：
-#   1) 本机可用的 MSVC 编译器（Windows 原生 cl.exe / clang-cl，或 CXX14_MSVC_CXX 指定）；
-#   2) tools/config/msvc_header_evidence.json 记录的**原生 MSVC 编译证据**（逐头 sha256 绑定）：
-#      头内容一变证据即失效（FAIL[C] 要求重新录制），不允许用旧证据掩盖新问题。
 WINDOWS_MSVC_HEADERS = (
     "cxx14/detail/platform/compiler/msvc_atomic.hpp",
 )
 WINDOWS_HEADERS = WINDOWS_OS_HEADERS + WINDOWS_MSVC_HEADERS
-# 原生 MSVC 证据文件（相对本脚本目录：tools/config/msvc_header_evidence.json）
 MSVC_EVIDENCE_NAME = os.path.join("config", "msvc_header_evidence.json")
-# S3 owner 路径：平台层（detail/platform/**）拥有编译器/OS/宿主词汇兼容宏
-# （compat 别名、C++11 词汇桥、标准 ATOMIC_*_LOCK_FREE/Windows 宏卫生等），
-# 这些非 CXX14_ 宏按 owner 归属判 B（不是 per-file 白名单）。
-# 公共模块头中的非 CXX14_ 宏只有一种允许形态：同一文件内稍后用 #undef 恢复
-# 的“瞬时词汇桥”（如 noexcept→throw() 后 #undef），否则判真实违规 A（宏泄漏）。
 PLATFORM_MACRO_OWNER = "cxx14/detail/platform/"
-# S4 规则：本库不定义/不依赖任何 GNU 风格设施（历史兼容层删除后已无 owner）。
-# 保留空元组，规则形态仍为「无 owner → 任何命中都是真实违规（A）」；将来若确需
-# 平台隔离层 owner，必须逐条登记并配可审计理由（不得使用目录级通配）。
 GNU_STYLE_OWNERS = ()
 OS_HEADER_RE = re.compile(
     r"^(?:sys/|linux/|windows\.h$|pthread\.h$|sched\.h$|unistd\.h$|semaphore\.h$|"
     r"dlfcn\.h$|fcntl\.h$|dirent\.h$|mach/|IOKit/|Carbon/)")
 
-# ---------------------------------------------------------------------------
-# token 规则
-# ---------------------------------------------------------------------------
-# 禁止：libstdc++ 专有**宏**（全局预处理名字，无法被命名空间隔离）
 BANNED_TOKEN = re.compile(
     r"_GLIBCXX_[A-Za-z0-9_]*|__GLIBCXX__|\b__GTHREAD[A-Z_]*")
-# 本库 cxx14 命名空间内的 GNU 风格设施（smart_ptr 逐段对照所需；零容忍：
-# 存在即审计 FAIL，不由信息项掩盖）。
 GNU_STYLE_RE = re.compile(
     r"__gnu_cxx::__[A-Za-z0-9_]+|std::__[A-Za-z0-9_]+|cxx14::__gnu_cxx")
-# C++ ABI 运行时（不依赖 libstdc++ 实现；编译器运行时提供）
 ABI_RUNTIME = re.compile(
     r"\b__cxa_[A-Za-z0-9_]+|\b_Unwind_[A-Za-z0-9_]+|\b__gxx_[A-Za-z0-9_]+")
-# 编译器内建 / 扩展
 BUILTIN = re.compile(
     r"\b__builtin_[A-Za-z0-9_]+|\b__sync_[A-Za-z0-9_]+|"
     r"\b__atomic_[A-Za-z0-9_]+|__attribute__|__extension__|__asm__|__typeof__|"
@@ -158,7 +114,6 @@ BUILTIN = re.compile(
 
 DEFINE_RE = re.compile(
     r'^[ \t]*#[ \t]*define[ \t]+([A-Za-z_][A-Za-z0-9_]*)(.*)$', re.M)
-# COMMENT_RE / STRING_RE / strip_code：统一取自 gate.source（单一实现口径）。
 DIRECTIVE_RE = re.compile(
     r'^[ \t]*#[ \t]*(ifdef|ifndef|if|elif|else|endif)\b[ \t]*(.*)$', re.M)
 
@@ -182,9 +137,9 @@ def _apply_directive(kind, rest, entries, stack):
 
 def _guarded_entries(code):
     """收集 #ifndef 守卫条目与 #define 记录（含其条件栈路径）。"""
-    entries = []   # 所有 #ifndef 守卫条目
-    stack = []     # 当前条件栈（每层是 entry dict 或普通占位）
-    records = []   # (define_name, tuple(stack_path))
+    entries = []
+    stack = []
+    records = []
     for line in code.splitlines():
         m = DIRECTIVE_RE.match(line)
         if m:
@@ -236,20 +191,8 @@ def guarded_define_names(code):
     return _guarded_allowed(records, _self_defining_guards(entries, records))
 
 
-# 零容忍：不存在“允许的未定义符号”名单。任何 libstdc++ 扩展/实现符号
-# （__gnu_cxx / _GLIBCXX_* / _ZSt* / _ZNSt* 等宿主实现细节）都判 FAIL。
 LINK_BANNED_RE = re.compile(r"__gnu_cxx|_GLIBCXX")
 LINK_STDIMPL_RE = re.compile(r"^_ZSt|^_ZNSt|^_ZNKSt|^_ZTVNSt")
-
-
-# 违规分类（任务零容忍口径，不参与 PASS/FAIL 判定，只用于报告/交接）：
-#   A = 真实库代码违规（必须修代码，本次只列精确清单）；
-#   B = 工具误报/owner 边界（按 owner 路径规则修正 probe，不加 allowlist）；
-#   C = 客观未验证（平台/libc++/mingw-w64/MSVC 交叉证据等当前环境无法验证）：
-#       明细保留在报告中；默认**登记为 C 类、不计入门禁 FAIL**（task-141：
-#       centos6 等无交叉工具链的机器不应因纯环境缺证据挡住验收）；
-#       带 --strict-c 时恢复旧行为（C 也计 FAIL，用于有完整交叉环境的机器）。
-# CLASS_LABEL 与 Result（逐项 PASS/FAIL + 分类小结）统一取自 gate.results。
 
 
 def classify_header(rel, name):
@@ -261,11 +204,9 @@ def classify_header(rel, name):
     if name in STD_C89:
         return "C89", True, ""
     if name in C99_EXT:
-        # 只允许在定宽类型头的 owner 目录（回退实现）
         ok = rel.startswith(C99_OWNER_PREFIXES)
         return "C99", ok, "C99 扩展头只允许定宽类型头 owner 目录（platform/compiler、bitset）"
     if (rel, name) in MSVC_ONLY_STD_HEADERS:
-        # 已登记的 MSVC 专属 C++11 标准头：B 类（owner 边界），仅此文件此头。
         return "MSVC_STD", True, ""
     if name in FORBIDDEN_HEADERS:
         return "FORBIDDEN", False, "禁止包含编译器/ABI 专有头（本库自声明 ABI）"
@@ -274,7 +215,6 @@ def classify_header(rel, name):
                                             "process.h", "intrin.h"):
         ok = rel.startswith(PLATFORM_OWNER_PREFIXES)
         return "PLATFORM", ok, "平台头只允许出现在平台 owner 目录（detail/platform 后端）"
-    # 其它：可能是自带引号头（"shared_ptr.hpp" 形式已按 quote 归 OWN）
     return "UNKNOWN", False, "未分类 include（需登记）"
 
 
@@ -288,7 +228,7 @@ def _locate_scan_root(repo_root):
 
 def _load_scan_units(inc_root):
     """一次读取全部头文件（rel/原文/去注释代码），供 S1/S2/S3/GNU 多轮复用。"""
-    base = os.path.dirname(inc_root)  # .../include
+    base = os.path.dirname(inc_root)
     units = []
     for path in iter_files(inc_root, (".hpp",)):
         raw = read_text(path)
@@ -303,7 +243,7 @@ def _scan_includes(units):
     for rel, raw, _code in units:
         for _ln, name, quote in parse_includes(raw):
             if quote == '"':
-                continue  # 同目录相对包含 = 本库
+                continue
             kind, ok, hint = classify_header(rel, name)
             if kind == "C99":
                 c99_hits.append((rel, name))
@@ -584,7 +524,6 @@ def detect_libstdcxx(cxx, tmpdir):
     rc, out = run(["nm", "-u", obj])
     if rc == 0 and ("_ZNSs" in out or "_ZNSt" in out or "__cxx" in out):
         return True
-    # 用预定义宏再判一次：<string> 里定义了 __GLIBCXX__
     tu2 = os.path.join(tmpdir, "detect2.cpp")
     open(tu2, "w").write(
         "#include <string>\n"
@@ -797,7 +736,7 @@ def header_selfcontained_check(repo_root, cxx, results, tmpdir):
     unverified = []
     for rel in sorted(headers):
         if rel in WINDOWS_HEADERS:
-            continue  # 由 S11b 的 mingw-w64 交叉编译给真实结果
+            continue
         rc, warns, out = compile_tu(
             cxx, os.path.join(repo_root, "include"),
             "#include <%s>\nint main() { return 0; }\n" % rel,
@@ -806,8 +745,6 @@ def header_selfcontained_check(repo_root, cxx, results, tmpdir):
             errs = [l for l in out.splitlines() if "error:" in l][:1]
             text = "%s(rc=%d,w=%d)%s" % (rel, rc, len(warns),
                                          (" " + errs[0]) if errs else "")
-            # 平台专属后端头在非目标宿主编译必然命中本头的 #error 平台守卫：
-            # 这是客观未验证（C），不是“不自足”（A）。保持 FAIL，不得 PASS。
             intentional = (rc != 0 and not warns
                            and "error: #error" in out
                            and rel.startswith(PLATFORM_OWNER_PREFIXES))
@@ -826,7 +763,6 @@ def header_selfcontained_check(repo_root, cxx, results, tmpdir):
     results.add("S11 每个头文件自足（单头 include 编译，零跳过）",
                 detail, not bad and not unverified, hint,
                 klass=("A" if bad else ("C" if unverified else None)))
-    # Windows 专属头：mingw-w64 目标真实编译（无编译器/编译器报错均明确 FAIL）
     _windows_cross_check(repo_root, results, tmpdir)
 
 
@@ -911,9 +847,6 @@ def _windows_cross_check(repo_root, results, tmpdir):
                 klass=("C" if unverified and not bad else ("A" if bad else None)))
 
 
-# ---------------------------------------------------------------------------
-# S11c：MSVC 编译器专属头的真实验证
-# ---------------------------------------------------------------------------
 def _find_msvc_cxx():
     """找可用的 MSVC 兼容编译器（cl.exe / clang-cl）用于真实验证。"""
     explicit = os.environ.get("CXX14_MSVC_CXX", "")
@@ -970,9 +903,7 @@ def _compile_msvc_header(cxx, repo_root, rel, tmpdir):
     inc = os.path.join(repo_root, "include")
     base = os.path.basename(cxx).lower()
     if base.startswith("cl"):
-        # cl.exe / clang-cl：MSVC 前端
         obj = os.path.join(tmpdir, "msvc_head.obj")
-        # 与项目构建参数一致：源文件统一 UTF-8，避免 GBK 代码页触发 C4819。
         cmd = [cxx, "/nologo", "/std:c++14", "/utf-8", "/EHsc", "/W4", "/c",
                "/I", inc, "/Fo" + obj, tu]
     else:
@@ -1078,7 +1009,7 @@ def _msvc_evidence_check(repo_root, results, label):
         return
     try:
         ev = json.load(open(ev_path, encoding="utf-8"))
-    except Exception as exc:  # noqa: BLE001 - 证据损坏一律判 C
+    except Exception as exc:
         results.add(label, "未验证（C）：证据文件无法解析：%s" % exc, False, klass="C")
         return
     stale, missing, fails = _msvc_evidence_findings(ev, repo_root)
@@ -1131,8 +1062,6 @@ def _find_libcxx_root():
     root = os.environ.get("CXX14_LIBCXX_ROOT", "")
     if root:
         return root
-    # 系统安装的 libc++（/usr/include/c++/v1 + 运行时库）直接可用；否则
-    # 必须显式给 CXX14_LIBCXX_ROOT（解包前缀），不能静默 PASS。
     for cand in ("/", "/usr", "/usr/local"):
         if (os.path.isdir(os.path.join(cand, "usr", "include", "c++", "v1"))
                 or os.path.isdir(os.path.join(cand, "include", "c++", "v1"))):
@@ -1225,9 +1154,6 @@ def _selftest_tree(tmp):
     with open(os.path.join(inc, "detail", "platform", "compiler", "ok.hpp"),
               "w", encoding="utf-8") as fh:
         fh.write("#include <pthread.h>\nstatic int x;\n")
-    # 已登记 MSVC 专属头例外（B 类）正/反例：仅放行确切的
-    # (atomic_backend.hpp, <atomic>) 登记对；其它文件的同名 <atomic>
-    # 必须仍是 UNKNOWN/FAIL（证明例外不放宽）。
     with open(os.path.join(inc, "detail", "platform", "compiler",
                            "atomic_backend.hpp"), "w",
               encoding="utf-8") as fh:
@@ -1235,23 +1161,19 @@ def _selftest_tree(tmp):
     with open(os.path.join(inc, "demo", "atomic_leak.hpp"), "w",
               encoding="utf-8") as fh:
         fh.write("#include <atomic>\n")
-    # 平台层 compat 目录的旧名别名仍按平台 owner 规则放行（与 S4 无关）。
     os.makedirs(os.path.join(inc, "detail", "platform", "compat"))
     with open(os.path.join(inc, "detail", "platform", "compat",
                            "raw_names.hpp"), "w", encoding="utf-8") as fh:
         fh.write("#define __compat_alias CXX14_OK\n")
-    # S4 反例：任何头（含 detail/）使用 GNU 风格设施都必须判真实违规（A）。
     with open(os.path.join(inc, "demo", "uses_gnu.hpp"),
               "w", encoding="utf-8") as fh:
         fh.write("namespace cxx14 { namespace demo {\n"
                  "typedef __gnu_cxx::__mutex mutex_alias;\n} }\n")
-    # S3 正例：公共头里的瞬时词汇桥（同文件稍后 #undef 恢复）不算泄漏。
     with open(os.path.join(inc, "demo", "restored_vocab.hpp"),
               "w", encoding="utf-8") as fh:
         fh.write("#define __restored_vocab 1\n"
                  "static int restored_vocab_marker;\n"
                  "#undef __restored_vocab\n")
-    # S3 正例：同名 #ifndef 守卫的宿主词汇回退（宿主缺失才补）。
     with open(os.path.join(inc, "demo", "guarded_vocab.hpp"),
               "w", encoding="utf-8") as fh:
         fh.write("#ifndef __host_vocab_fallback\n"
@@ -1365,15 +1287,11 @@ def main():
     here = os.path.dirname(os.path.abspath(__file__))
     repo = args.repo or os.path.join(here, "..")
     repo = os.path.abspath(repo)
-    # 源码根定位（新布局 include/<pkg> / 旧布局 src/include/<pkg>）统一由
-    # gate.layout 提供；定位失败即报错退出，不再静默回退。
     scan_root = resolve_repo(repo, PROF.package, tool="probe_std_deps").src
     if args.record_msvc_evidence:
         return record_msvc_evidence(scan_root)
     print("== probe_std_deps：%s" % scan_root)
     results = Result()
-    # 每次运行使用独立临时目录：多个 agent/ctest 并行时，固定目录
-    # /tmp/cxx14_std_deps_probe 会互相覆盖 TU，造成假失败。
     tmpdir = tempfile.mkdtemp(prefix="cxx14_std_deps_probe_")
     scan(scan_root, results)
     cxx = find_cxx(args.cxx)

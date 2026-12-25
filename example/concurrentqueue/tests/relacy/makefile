@@ -1,5 +1,3 @@
-# ©2014-2015 Cameron Desrochers
-
 include ../../build/makefile.inc
 
 ifeq ($(OS),Windows_NT)
@@ -21,9 +19,5 @@ spmchash$(EXT): makefile spmchash.cpp
 integrated$(EXT): makefile integrated.cpp ../../concurrentqueue.h relacy_shims.h
 	g++ -std=c++11 -fpermissive $(OPTS) -Irelacy -I. integrated.cpp -o integrated$(EXT)
 
-#run: freelist$(EXT)
-#	./freelist$(EXT)
-#run: spmchash$(EXT)
-#	./spmchash$(EXT)
 run: integrated$(EXT)
 	./integrated$(EXT)

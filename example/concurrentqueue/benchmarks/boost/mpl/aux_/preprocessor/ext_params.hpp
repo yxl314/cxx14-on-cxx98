@@ -2,24 +2,7 @@
 #ifndef BOOST_MPL_AUX_PREPROCESSOR_EXT_PARAMS_HPP_INCLUDED
 #define BOOST_MPL_AUX_PREPROCESSOR_EXT_PARAMS_HPP_INCLUDED
 
-// Copyright Aleksey Gurtovoy 2000-2004
-//
-// Distributed under the Boost Software License, Version 1.0. 
-// (See accompanying file LICENSE_1_0.txt or copy at 
-// http://www.boost.org/LICENSE_1_0.txt)
-//
-// See http://www.boost.org/libs/mpl for documentation.
-
-// $Id$
-// $Date$
-// $Revision$
-
 #include <boost/mpl/aux_/config/preprocessor.hpp>
-
-// BOOST_MPL_PP_EXT_PARAMS(2,2,T): <nothing>
-// BOOST_MPL_PP_EXT_PARAMS(2,3,T): T2
-// BOOST_MPL_PP_EXT_PARAMS(2,4,T): T2, T3
-// BOOST_MPL_PP_EXT_PARAMS(2,n,T): T2, T3, .., Tn-1
 
 #if !defined(BOOST_MPL_CFG_NO_OWN_PP_PRIMITIVES)
 
@@ -28,15 +11,12 @@
 
 #   define BOOST_MPL_PP_EXT_PARAMS(i,j,p) \
     BOOST_MPL_PP_EXT_PARAMS_DELAY_1(i,BOOST_MPL_PP_SUB(j,i),p) \
-    /**/
 
 #   define BOOST_MPL_PP_EXT_PARAMS_DELAY_1(i,n,p) \
     BOOST_MPL_PP_EXT_PARAMS_DELAY_2(i,n,p) \
-    /**/
 
 #   define BOOST_MPL_PP_EXT_PARAMS_DELAY_2(i,n,p) \
     BOOST_MPL_PP_EXT_PARAMS_##i(n,p) \
-    /**/
 
 #   define BOOST_MPL_PP_EXT_PARAMS_1(i,p) BOOST_MPL_PP_FILTER_PARAMS_##i(p##1,p##2,p##3,p##4,p##5,p##6,p##7,p##8,p##9)
 #   define BOOST_MPL_PP_EXT_PARAMS_2(i,p) BOOST_MPL_PP_FILTER_PARAMS_##i(p##2,p##3,p##4,p##5,p##6,p##7,p##8,p##9,p1)
@@ -63,7 +43,6 @@
           BOOST_PP_TUPLE_ELEM(2,1,op) \
         , BOOST_PP_ADD_D(1, i, BOOST_PP_TUPLE_ELEM(2,0,op)) \
         ) \
-    /**/
 
 #   define BOOST_MPL_PP_EXT_PARAMS(i, j, param) \
     BOOST_PP_REPEAT( \
@@ -71,8 +50,7 @@
         , BOOST_MPL_PP_AUX_EXT_PARAM_FUNC \
         , (i,param) \
         ) \
-    /**/
 
 #endif
 
-#endif // BOOST_MPL_AUX_PREPROCESSOR_EXT_PARAMS_HPP_INCLUDED
+#endif

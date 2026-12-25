@@ -1,23 +1,3 @@
-// Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
-// 授权，并依 GCC Runtime Exception v3.1 授予额外许可；
-// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
-
-// algorithm · C++14 标准模式 noexcept 契约断言（1.1.5 异常规范审计 · 铁面测试整改）
-//
-// 口径：C++14 标准（N4140）未对 <algorithm>/<numeric> 公开函数声明异常规范；
-// 本库 1.1.5 契约基线保持全部公开 API 非 noexcept（可抛），与 N4140 及参考
-// 实现一致。该项属标准未规定项，故本 TU 不以宿主 std 的 noexcept 为 oracle，
-// 而逐项直接断言 `noexcept(cxx14::f(...)) == false`（统一契约选择，全机同
-// 断言；详见 docs/验证/1.1.5/algorithm.md「铁面测试整改」节）。
-// 覆盖：136 项公开 API（含比较器/谓词/函数对象/生成器/数值二元运算重载、
-// iter_swap、min/max/minmax、shuffle）+ 8 项代理迭代器路径（cxx14::vector<bool>
-// 的 __proxy_sort 等特化）；另以运行时用例确认排序结果正确、用户比较器异常
-// 可跨算法调用传播且不 terminate。
-//
-// 编译标准：-std=c++14（tests/CMakeLists.txt 源文件级），只经公开聚合头。
-
 #include <cxx14/algorithm/algorithm.hpp>
 #include <cxx14/container/container.hpp>
 #include <cxx14/cstddef.hpp>
@@ -30,7 +10,6 @@
 namespace
 {
 
-// 算法实参用的函数对象/生成器/引擎（不要求 nothrow：算法本身非 noexcept）。
 struct Less
 {
   bool operator()(int a, int b) const { return a < b; }
@@ -56,14 +35,12 @@ struct EngineC
   unsigned long operator()(unsigned long n) const { return n ? 1ul % n : 0ul; }
 };
 
-// 代理迭代器路径（vector<bool>）运行时抛出比较器：确认 __proxy_sort 路径
-// 在 C++14 模式下不 terminate、异常可跨算法调用传播。
 struct ThrowingLess
 {
   bool operator()(bool, bool) const { throw std::runtime_error("comparator"); }
 };
 
-}  // namespace
+}
 
 TEST(AlgorithmCxx14Noexcept, NonModifyingQueries)
 {
@@ -216,8 +193,6 @@ TEST(AlgorithmCxx14Noexcept, HeapOperations)
 
 TEST(AlgorithmCxx14Noexcept, MinMaxAndPermutation)
 {
-  // 两值 min/max/minmax：N4140 未声明 noexcept（C++14 为 constexpr），按 1.1.5
-  // 契约保持非 noexcept（标准未规定项，统一直接断言，不作宿主 std 对拍）。
   EXPECT_FALSE(noexcept(cxx14::min(std::declval<const int&>(), std::declval<const int&>())));
   EXPECT_FALSE(noexcept(cxx14::min(std::declval<const int&>(), std::declval<const int&>(), std::declval<Less>())));
   EXPECT_FALSE(noexcept(cxx14::max(std::declval<const int&>(), std::declval<const int&>())));
@@ -257,16 +232,11 @@ TEST(AlgorithmCxx14Noexcept, NumericOperations)
 
 TEST(AlgorithmCxx14Noexcept, IterSwapAndShuffle)
 {
-  // std::iter_swap 与 std::shuffle 的 noexcept 在 N4140 未规定；本库按 1.1.5
-  // 契约均保持非 noexcept（统一直接断言，不作宿主 std 对拍）。
   EXPECT_FALSE(noexcept(cxx14::iter_swap(std::declval<int*>(), std::declval<int*>())));
   EXPECT_FALSE(noexcept(cxx14::shuffle(std::declval<int*>(), std::declval<int*>(),
                                        std::declval<EngineC&>())));
 }
 
-// 代理迭代器路径：cxx14::sort 等对 vector<bool> 的代理引用走 __proxy_sort
-// 特化路径（algorithm.hpp 的 __is_proxy_reference 分派）；N4140 未对算法
-// 声明 noexcept，按 1.1.5 契约保持非 noexcept（统一直接断言）。
 TEST(AlgorithmCxx14Noexcept, ProxyIteratorPaths)
 {
   typedef cxx14::vector<bool>::iterator CIt;
@@ -283,8 +253,6 @@ TEST(AlgorithmCxx14Noexcept, ProxyIteratorPaths)
                                            std::declval<CIt>())));
 }
 
-// 运行时兜底：代理引用路径（__proxy_sort）的排序结果正确（升序），且用户
-// 比较器抛出的异常可跨 cxx14::sort 传播、不 terminate（与非 noexcept 契约一致）。
 TEST(AlgorithmCxx14ProxyIterators, SortAndThrowPropagation)
 {
   cxx14::vector<bool> cv;

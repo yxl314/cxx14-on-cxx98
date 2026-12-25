@@ -1,18 +1,3 @@
-// Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
-// 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
-// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
-
-// container 1.1.9 跨 TU 链接/ODR、默认比较器与默认实参用例。
-// 第二翻译单元 container_cxx14_linkage_test_tu2.cpp 与本文件链接为同一测试
-// 可执行文件（tests/CMakeLists.txt 按 <stem>_test_*.cpp 自动收拢）。
-//
-// 契约：container-associative:44（命名空间/可见性/链接/ODR 与默认比较器同实体）、
-// container-associative:45（适配器 swap/ADL）、container-sequences:135（序列容器
-// 公开自由函数与成员模板跨 TU 同一实体）、container-sequences:136（默认实参与
-// 构造签名）。
-
 #include "container_cxx14_linkage_shared.hpp"
 
 #include <cxx14/type_traits/type_traits.hpp>
@@ -23,8 +8,6 @@
 
 namespace
 {
-
-// ---- 静态断言：默认比较器/默认分配器/公开别名与 cxx14 顶层同实体 ----
 
 static_assert(
     cxx14::is_same<cxx14::map<int, int>::key_compare, cxx14::less<int> >::value,
@@ -65,7 +48,6 @@ static_assert(cxx14::is_same<cxx14::unordered_set<int>::key_equal,
                              cxx14::equal_to<int> >::value,
               "unordered_set 默认 key_equal 必须是公开 cxx14::equal_to");
 
-// 主 TU 侧取地址表：与 tu2 的 tu2_addresses() 字段逐项比较。
 container_linkage_test::AddressTable main_addresses()
 {
   container_linkage_test::AddressTable __t = {
@@ -134,10 +116,8 @@ container_linkage_test::AddressTable main_addresses()
   return __t;
 }
 
-} // namespace
+}
 
-// CONTRACT: container-associative:44
-// CONTRACT: container-sequences:135
 TEST(ContainerLinkage, InlineFunctionTemplatesShareOneAddressAcrossTUs)
 {
   const container_linkage_test::AddressTable __a = main_addresses();
@@ -177,8 +157,6 @@ TEST(ContainerLinkage, InlineFunctionTemplatesShareOneAddressAcrossTUs)
   EXPECT_TRUE(__a.pq_swap_member == __b.pq_swap_member);
 }
 
-// CONTRACT: container-associative:44
-// CONTRACT: container-sequences:135
 TEST(ContainerLinkage, AddressTableEntriesAreCallableAcrossTus)
 {
   const container_linkage_test::AddressTable __a = main_addresses();
@@ -223,7 +201,6 @@ TEST(ContainerLinkage, AddressTableEntriesAreCallableAcrossTus)
   EXPECT_EQ(9, __other[1]);
 }
 
-// CONTRACT: container-associative:44
 TEST(ContainerLinkage, DefaultComparatorIsPublicLessAcrossTus)
 {
   EXPECT_TRUE(container_linkage_test::tu2_less_orders(1, 2));
@@ -252,7 +229,6 @@ TEST(ContainerLinkage, DefaultComparatorIsPublicLessAcrossTus)
   EXPECT_EQ(1, __explicit.begin()->first);
 }
 
-// CONTRACT: container-sequences:136
 TEST(ContainerLinkage, DefaultArgumentsAreConsistentAcrossTus)
 {
   EXPECT_EQ(4, container_linkage_test::tu2_default_arg_vector_value());
@@ -275,7 +251,6 @@ TEST(ContainerLinkage, DefaultArgumentsAreConsistentAcrossTus)
   EXPECT_TRUE(container_linkage_test::tu2_emplace_arities());
 }
 
-// CONTRACT: container-associative:45
 TEST(ContainerLinkage, CrossTuSwapBehavesConsistently)
 {
   cxx14::vector<int> __va;
@@ -326,7 +301,6 @@ TEST(ContainerLinkage, CrossTuSwapBehavesConsistently)
   EXPECT_EQ(4, __qb.front());
 }
 
-// CONTRACT: container-associative:44
 TEST(ContainerLinkage, UnorderedInternalLinkageConsistent)
 {
   cxx14::unordered_map<int, int> __m;

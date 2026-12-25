@@ -1,19 +1,9 @@
-/*
- * Copyright (c) 2019-2021 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #include <cstddef>
 #include <cstdlib>
 #include <new>
 #include <testing-tools/memory_exhaustion.h>
 
-////////////////////////////////////////////////////////////
-// Variable to control whether memory exhaustion should fail
-
 static thread_local bool heap_memory_exhaustion_should_fail = false;
-
-////////////////////////////////////////////////////////////
-// scoped_memory_exhaustion (scope guard)
 
 scoped_memory_exhaustion::scoped_memory_exhaustion() noexcept
 {
@@ -24,11 +14,6 @@ scoped_memory_exhaustion::~scoped_memory_exhaustion()
 {
     heap_memory_exhaustion_should_fail = false;
 }
-
-////////////////////////////////////////////////////////////
-// Replace the global new and delete functions for the
-// purpose of testing that some algorithms still work when
-// heap memory allocations fail
 
 auto operator new(std::size_t size)
     -> void*

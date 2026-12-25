@@ -1,5 +1,3 @@
-// Copyright (C) 2006  Davis E. King (davis@dlib.net)
-// License: Boost Software License   See LICENSE.txt for the full license.
 #ifndef DLIB_MEMORY_MANAGER_STATELESs_
 #define DLIB_MEMORY_MANAGER_STATELESs_
 
@@ -22,13 +20,9 @@ namespace dlib
 
     public:
         
-        //----------- kernels ---------------
-
-        // kernel_1        
         typedef      memory_manager_stateless_kernel_1<T>
                      kernel_1a;
       
-        // kernel_2        
         typedef      memory_manager_stateless_kernel_2<T,memory_manager<char>::kernel_1a>
                      kernel_2_1a;
         typedef      memory_manager_stateless_kernel_2<T,memory_manager<char>::kernel_1b>
@@ -68,5 +62,5 @@ namespace dlib
     };
 }
 
-#endif // DLIB_MEMORY_MANAGER_STATELESs_
+#endif
 

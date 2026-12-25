@@ -1,11 +1,4 @@
 
-//  (C) Copyright Steve Cleary, Beman Dawes, Howard Hinnant & John Maddock 2000.
-//  Use, modification and distribution are subject to the Boost Software License,
-//  Version 1.0. (See accompanying file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt).
-//
-//  See http://www.boost.org/libs/type_traits for most recent version including documentation.
-
 #ifndef BOOST_TT_ADD_REFERENCE_HPP_INCLUDED
 #define BOOST_TT_ADD_REFERENCE_HPP_INCLUDED
 
@@ -15,11 +8,6 @@
 namespace boost {
 
 namespace detail {
-
-//
-// We can't filter out rvalue_references at the same level as
-// references or we get ambiguities from msvc:
-//
 
 template <typename T>
 struct add_reference_impl
@@ -35,7 +23,7 @@ struct add_reference_impl<T&&>
 };
 #endif
 
-} // namespace detail
+}
 
 template <class T> struct add_reference
 {
@@ -46,7 +34,6 @@ template <class T> struct add_reference<T&>
    typedef T& type;
 };
 
-// these full specialisations are always required:
 template <> struct add_reference<void> { typedef void type; };
 #ifndef BOOST_NO_CV_VOID_SPECIALIZATIONS
 template <> struct add_reference<const void> { typedef void type; };
@@ -54,6 +41,6 @@ template <> struct add_reference<const volatile void> { typedef void type; };
 template <> struct add_reference<volatile void> { typedef void type; };
 #endif
 
-} // namespace boost
+}
 
-#endif // BOOST_TT_ADD_REFERENCE_HPP_INCLUDED
+#endif

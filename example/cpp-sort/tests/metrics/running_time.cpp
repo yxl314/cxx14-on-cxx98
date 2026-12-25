@@ -1,7 +1,3 @@
-/*
- * Copyright (c) 2023 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #include <algorithm>
 #include <chrono>
 #include <iterator>

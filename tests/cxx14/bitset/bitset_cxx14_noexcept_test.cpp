@@ -1,36 +1,3 @@
-// Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
-// 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
-// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
-
-// bitset · C++14 标准模式测试（1.1.5 异常规范轮）：noexcept 真值对拍与 P0 回归。
-//
-// 对拍口径：同一表达式下 `noexcept(cxx14::bitset<...>)` 必须等于 GCC 6.4 参考
-// 实现（third_party/gcc-6.4/include/c++/6/bitset）的异常规范真值，并与宿主
-// std 对拍（参考行号见各段注释）：
-//   P0-1 bitset 无条件 noexcept 面：bitset()/bitset(uint64)（GCC 6.4:861/866，
-//        GCC 13:929）、&= |= ^= <<= >>=（964/971/978/993/1006，GCC 13:1041/
-//        1049/1057/1073/1087）、set()/reset()/flip()/operator~()（1067/1091/
-//        1115/1136，GCC 13:1153/1179/1205/1228）、count/size/==/!=/all/any/
-//        none（1287/1292/1298/1302/1326/1334/1342）、成员 <<(size_t)/>>(size_t)
-//        （1348/1352）、自由 & | ^（1425/1434/1443）；
-//   P0-2 SGI 扩展面：_Find_first/_Find_next（1363/1374）、_Unchecked_set/
-//        _Unchecked_reset/_Unchecked_flip/_Unchecked_test（1026/1033/1043/1050/
-//        1057）；
-//   P0-3 reference 代理面：~reference（815）、operator=(bool)（~820）、
-//        operator=(const reference&)（~830）、operator~()（842）、operator bool()
-//        （846）、flip()（851）；拷贝构造保持隐式 noexcept（GCC 13:872 default）；
-//   P0-4 hash 面：hash<bitset<N>>/hash<bitset<0>>::operator()（1561-1568/1573）。
-// 负向对照（不得伪标 throw()，C++14 下仍 potentially-throwing）：按位置抛
-// out_of_range 的 set/reset/flip(pos)/test、operator[]、to_ulong/to_ullong
-// （overflow_error）、to_string、string/char* 构造、流 >>/<<、reference 构造
-// （private，测试仅锁公开面）。
-//
-// 编译标准：-std=c++14（tests/CMakeLists.txt 源文件级 COMPILE_FLAGS）；只经公开
-// 聚合头。C++98 单一口径无法观察函数 throw() 规范，故本文件是唯一观测点；
-// C++98 档运行期回归见 tests/unit/bitset/bitset_throw_contract_test.cpp。
-
 #include <cxx14/bitset/bitset.hpp>
 #include <cxx14/functional/functional.hpp>
 
@@ -56,12 +23,6 @@ typedef std::bitset<8> SB8;
 typedef std::bitset<0> SB0;
 typedef std::bitset<100> SB100;
 
-// ---------------------------------------------------------------------------
-// 一、正向：GCC 6.4 无条件 noexcept 的公开面在 C++14 档必须为 noexcept(true)，
-//     且标准面与 std 对拍一致。
-// ---------------------------------------------------------------------------
-
-// P0-1 构造：bitset() / bitset(uint64)（GCC 6.4:861/866；GCC 13:929/...）。
 static_assert(noexcept(B8()), "bitset<8>() 必须 noexcept（GCC 6.4:861）");
 static_assert(noexcept(B0()), "bitset<0>() 必须 noexcept（GCC 6.4:861）");
 static_assert(noexcept(B8(0ULL)), "bitset<8>(uint64) 必须 noexcept（GCC 6.4:866）");
@@ -71,7 +32,6 @@ static_assert(noexcept(B8(0ULL)) == noexcept(SB8(0ULL)), "bitset(uint64) 与 std
 static_assert(noexcept(B8(0UL)), "unsigned long 经 ULL 转换仍不抛（C++14 档）");
 static_assert(noexcept(B8(0)), "int 经 ULL 转换仍不抛（C++14 档）");
 
-// P0-1 复合赋值与移位赋值（GCC 6.4:964/971/978/993/1006）。
 static_assert(noexcept(std::declval<B8&>() &= std::declval<const B8&>()), "&= 必须 noexcept");
 static_assert(noexcept(std::declval<B8&>() |= std::declval<const B8&>()), "|= 必须 noexcept");
 static_assert(noexcept(std::declval<B8&>() ^= std::declval<const B8&>()), "^= 必须 noexcept");
@@ -83,7 +43,6 @@ static_assert(noexcept(std::declval<B8&>() &= std::declval<const B8&>())
 static_assert(noexcept(std::declval<B8&>() <<= 1) == noexcept(std::declval<SB8&>() <<= 1),
               "<<= 与 std 对拍");
 
-// P0-1 无参变异与取反（GCC 6.4:1067/1091/1115/1136）。
 static_assert(noexcept(std::declval<B8&>().set()), "set() 必须 noexcept");
 static_assert(noexcept(std::declval<B8&>().reset()), "reset() 必须 noexcept");
 static_assert(noexcept(std::declval<B8&>().flip()), "flip() 必须 noexcept");
@@ -95,7 +54,6 @@ static_assert(noexcept(~std::declval<const B8&>()) == noexcept(~std::declval<con
 static_assert(noexcept(std::declval<B0&>().set()), "bitset<0>::set() 必须 noexcept");
 static_assert(noexcept(~std::declval<const B0&>()), "bitset<0>::operator~() 必须 noexcept");
 
-// P0-1 查询与比较（GCC 6.4:1287/1292/1298/1302/1326/1334/1342）。
 static_assert(noexcept(std::declval<const B8&>().count()), "count() 必须 noexcept");
 static_assert(noexcept(std::declval<const B8&>().size()), "size() 必须 noexcept");
 static_assert(noexcept(std::declval<const B8&>() == std::declval<const B8&>()), "== 必须 noexcept");
@@ -113,7 +71,6 @@ static_assert(noexcept(std::declval<const B0&>().none()), "bitset<0>::none() 必
 static_assert(noexcept(std::declval<const B0&>() == std::declval<const B0&>()),
               "bitset<0>::== 必须 noexcept");
 
-// P0-1 成员移位与自由位运算（GCC 6.4:1348/1352/1425/1434/1443）。
 static_assert(noexcept(std::declval<const B8&>() << 1), "bitset << size_t 必须 noexcept");
 static_assert(noexcept(std::declval<const B8&>() >> 1), "bitset >> size_t 必须 noexcept");
 static_assert(noexcept(std::declval<const B8&>() << 1)
@@ -125,7 +82,6 @@ static_assert(noexcept(std::declval<const B8&>() & std::declval<const B8&>())
               == noexcept(std::declval<const SB8&>() & std::declval<const SB8&>()),
               "自由 & 与 std 对拍");
 
-// P0-2 SGI 扩展（GCC 6.4:1363/1374/1026/1033/1043/1050/1057）。
 static_assert(noexcept(std::declval<const B8&>()._Find_first()), "_Find_first 必须 noexcept");
 static_assert(noexcept(std::declval<const B8&>()._Find_next(0)), "_Find_next 必须 noexcept");
 static_assert(noexcept(std::declval<B8&>()._Unchecked_set(0)), "_Unchecked_set 必须 noexcept");
@@ -138,7 +94,6 @@ static_assert(noexcept(std::declval<const B0&>()._Find_next(0)), "bitset<0>::_Fi
 static_assert(noexcept(std::declval<const B0&>()._Unchecked_test(0)),
               "bitset<0>::_Unchecked_test 必须 noexcept");
 
-// P0-3 reference 代理（GCC 6.4:815/842/846/851；GCC 13:872/878/884/896/908/913/919）。
 static_assert(std::is_nothrow_destructible<B8::reference>::value, "~reference() 必须 noexcept");
 static_assert(std::is_nothrow_copy_constructible<B8::reference>::value,
               "reference 拷贝构造必须 noexcept（隐式 / GCC 13:872 default）");
@@ -154,7 +109,6 @@ static_assert(noexcept(std::declval<B8::reference&>() = true)
 static_assert(noexcept(std::declval<B8::reference&>().flip())
               == noexcept(std::declval<SB8::reference&>().flip()), "reference::flip 与 std 对拍");
 
-// P0-4 hash（GCC 6.4:1561-1568/1573）。
 static_assert(noexcept(std::declval<cxx14::hash<B8>&>()(std::declval<const B8&>())),
               "hash<bitset<8>>::operator() 必须 noexcept");
 static_assert(noexcept(std::declval<cxx14::hash<B0>&>()(std::declval<const B0&>())),
@@ -162,10 +116,6 @@ static_assert(noexcept(std::declval<cxx14::hash<B0>&>()(std::declval<const B0&>(
 static_assert(noexcept(std::declval<std::hash<SB8>&>()(std::declval<const SB8&>()))
               == noexcept(std::declval<cxx14::hash<B8>&>()(std::declval<const B8&>())),
               "hash<bitset<8>> 与 std 对拍");
-
-// ---------------------------------------------------------------------------
-// 二、负向：可抛面保持 potentially-throwing（不得被误标 throw()/noexcept）。
-// ---------------------------------------------------------------------------
 
 static_assert(!noexcept(std::declval<B8&>().set(0)), "set(pos) 可抛 out_of_range，不得 noexcept");
 static_assert(!noexcept(std::declval<B8&>().set(0, true)), "set(pos,val) 不得 noexcept");
@@ -184,17 +134,10 @@ static_assert(!noexcept(std::declval<std::ostream&>() << std::declval<const B8&>
               "流输出不得 noexcept");
 static_assert(!noexcept(std::declval<std::istream&>() >> std::declval<B8&>()),
               "流输入不得 noexcept");
-// 与 std 对拍负向面（set/test）。to_ulong/operator[] 的 std 对拍移除：MSVC STL 对
-// 这两个成员标 noexcept（libstdc++/libc++ 未标），属宿主 std 漂移；本库侧
-// to_ulong/operator[] 非 noexcept 由上方静态断言独立锁定。
 static_assert(noexcept(std::declval<B8&>().set(0)) == noexcept(std::declval<SB8&>().set(0)),
               "set(pos) 与 std 对拍（均非 noexcept）");
 static_assert(noexcept(std::declval<const B8&>().test(0)) == noexcept(std::declval<const SB8&>().test(0)),
               "test(pos) 与 std 对拍（均非 noexcept）");
-
-// ---------------------------------------------------------------------------
-// 三、运行期：正向语义与可抛面传播（不 terminate）。
-// ---------------------------------------------------------------------------
 
 TEST(BitsetNoexcept, AnnotatedNoexceptOpsRunAndMatchStd)
 {
@@ -234,7 +177,6 @@ TEST(BitsetNoexcept, AnnotatedNoexceptOpsRunAndMatchStd)
   c >>= 1;
   EXPECT_EQ(c.to_string(), (((sa << 1) >> 1).to_string()));
 
-  // 无参 set/reset/flip 与 uint64 构造（全部落在 throw() 面内）。
   B8 all;
   all.set();
   EXPECT_EQ(all.to_string(), SB8().set().to_string());
@@ -265,7 +207,6 @@ TEST(BitsetNoexcept, ReferenceProxyAnnotatedOps)
   EXPECT_TRUE(b[0] == b[2]);
   EXPECT_EQ(b[3], b[1]);
 
-  // 数组式访问与代理链式赋值。
   for (std::size_t i = 0; i < 8; ++i)
   {
     b[i] = (i % 2 == 0);
@@ -300,7 +241,6 @@ TEST(BitsetNoexcept, SgiExtensionsAndHash)
   EXPECT_FALSE(u._Unchecked_test(3));
   EXPECT_FALSE(B0()._Unchecked_test(0));
 
-  // hash：同值同哈希、不同值可区分、bitset<0> 恒 0；返回为 size_t。
   cxx14::hash<B8> h;
   B8 x(0x5AULL);
   B8 y(0x5AULL);
@@ -313,7 +253,6 @@ TEST(BitsetNoexcept, SgiExtensionsAndHash)
 
 TEST(BitsetNoexcept, ThrowingPathsStillPropagate)
 {
-  // 按位置抛 out_of_range 的公开面未被误标 noexcept。
   B8 b;
   EXPECT_THROW(b.set(8), std::out_of_range);
   EXPECT_THROW(b.set(8, true), std::out_of_range);
@@ -327,14 +266,12 @@ TEST(BitsetNoexcept, ThrowingPathsStillPropagate)
   EXPECT_THROW(z.flip(0), std::out_of_range);
   EXPECT_THROW(z.test(0), std::out_of_range);
 
-  // 字符串/指针构造异常传播。
   EXPECT_THROW(B8(std::string("012")), std::invalid_argument);
   EXPECT_THROW(B8(std::string("01"), 5), std::out_of_range);
   EXPECT_THROW(B8("012"), std::invalid_argument);
   const char* null_ptr = 0;
   EXPECT_THROW(B8 b2(null_ptr), std::logic_error);
 
-  // 整型转换溢出传播（100 位全 1 超出 unsigned long / uint64 位宽）。
   B100 all;
   all.set();
   EXPECT_THROW(all.to_ulong(), std::overflow_error);
@@ -353,7 +290,6 @@ TEST(BitsetNoexcept, ZeroWidthAndMultiwordBasics)
   EXPECT_EQ(0ULL, z.to_ullong());
   EXPECT_EQ(std::string(), z.to_string());
 
-  // 跨字（>64 位）正向语义仍与 std 一致。
   B100 big;
   big.set(64);
   big.set(99);
@@ -366,4 +302,4 @@ TEST(BitsetNoexcept, ZeroWidthAndMultiwordBasics)
   EXPECT_EQ(99u, big._Find_next(64));
 }
 
-} // namespace
+}

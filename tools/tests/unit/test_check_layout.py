@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """tools/check_layout.py 单元测试：L1–L7 每条规则的 PASS/FAIL 分支。
 
 覆盖口径：直接导入 ``tools/check_layout.py``，用 ``tmp_path`` 合成
@@ -21,9 +20,6 @@ MODULES = list(check_layout.MODULES)
 TOP_ALLOWED = set(check_layout.TOP_ALLOWED_FILES)
 
 
-# ---------------------------------------------------------------------------
-# 合成目录树辅助
-# ---------------------------------------------------------------------------
 def _inc(root):
     return os.path.join(str(root), "include", PKG)
 
@@ -39,9 +35,6 @@ def _scan_repo(root):
     return check_layout.scan(root)
 
 
-# ---------------------------------------------------------------------------
-# 基础工具函数
-# ---------------------------------------------------------------------------
 def test_iter_headers_sorted_and_extension_filtered(tmp_path):
     inc = os.path.join(str(tmp_path), "include", PKG)
     _write(os.path.join(inc, "b.hpp"), "")
@@ -72,9 +65,6 @@ def test_scan_missing_include_root(tmp_path):
     assert stats == {}
 
 
-# ---------------------------------------------------------------------------
-# 合法树（L1–L7 全绿）
-# ---------------------------------------------------------------------------
 def test_build_valid_tree_layout(tmp_path):
     root = _valid_repo(tmp_path)
     inc = _inc(root)
@@ -103,9 +93,6 @@ def test_scan_valid_tree_passes_with_stats(tmp_path):
     assert stats["L7"] == "%d 个头文件" % (len(TOP_ALLOWED) + len(MODULES))
 
 
-# ---------------------------------------------------------------------------
-# L1：顶层布局
-# ---------------------------------------------------------------------------
 def test_l1_rejects_flat_public_header(tmp_path):
     root = _valid_repo(tmp_path)
     _write(os.path.join(_inc(root), "legacy.hpp"), "#ifndef _L\n#endif\n")
@@ -122,9 +109,6 @@ def test_l1_rejects_unregistered_directory(tmp_path):
     assert errors == ["L1 include/%s/ 根下出现未登记目录：legacy_dir/" % PKG]
 
 
-# ---------------------------------------------------------------------------
-# L2：模块聚合头
-# ---------------------------------------------------------------------------
 def test_l2_reports_missing_module_aggregate(tmp_path):
     root = _valid_repo(tmp_path)
     missing = MODULES[1]
@@ -132,19 +116,14 @@ def test_l2_reports_missing_module_aggregate(tmp_path):
     errors, _stats = _scan_repo(root)
     assert any(e.startswith("L2 缺少模块聚合头：%s/%s/%s.hpp"
                             % (PKG, missing, missing)) for e in errors)
-    # 伞头仍 include 该聚合头 -> 同时触发 L7 悬空 include。
     assert any(e.startswith("L7") and missing + ".hpp" in e for e in errors)
 
 
-# ---------------------------------------------------------------------------
-# L3：伞头
-# ---------------------------------------------------------------------------
 def test_l3_missing_umbrella(tmp_path):
     root = _valid_repo(tmp_path)
     os.remove(os.path.join(_inc(root), UMBRELLA))
     errors, stats = _scan_repo(root)
     assert errors == ["L3 缺少伞头 %s/%s" % (PKG, UMBRELLA)]
-    # 伞头缺失时 L3 统计串为 None（scan 不登记该键）。
     assert "L3" not in stats
 
 
@@ -165,18 +144,13 @@ def test_l3_rejects_fine_header_and_missing_entries(tmp_path):
     assert stats["L3"] == "3 个聚合入口"
 
 
-# ---------------------------------------------------------------------------
-# L4：细头包含面
-# ---------------------------------------------------------------------------
 def test_l4_cross_module_fine_header_include(tmp_path):
     root = _valid_repo(tmp_path)
     inc = _inc(root)
     fine = os.path.join(inc, "move", "move_fine.hpp")
     _write(fine, "")
-    # 同模块细头互相包含：允许。
     _write(os.path.join(inc, "move", "move_other_fine.hpp"),
            "#include <%s/move/move_fine.hpp>\n" % PKG)
-    # 跨模块聚合头包含该细头：违规。
     _write(os.path.join(inc, "tuple", "tuple.hpp"),
            "#include <%s/move/move_fine.hpp>\n" % PKG)
     errors, stats = _scan_repo(root)
@@ -186,9 +160,6 @@ def test_l4_cross_module_fine_header_include(tmp_path):
     assert stats["L4"] == "2 个细头"
 
 
-# ---------------------------------------------------------------------------
-# L5：detail/ 实现头
-# ---------------------------------------------------------------------------
 def test_l5_detail_header_included_by_library_is_allowed(tmp_path):
     root = _valid_repo(tmp_path)
     inc = _inc(root)
@@ -201,9 +172,6 @@ def test_l5_detail_header_included_by_library_is_allowed(tmp_path):
     assert stats["L5"] == "1 个 detail 实现头"
 
 
-# ---------------------------------------------------------------------------
-# L6：消费者包含面
-# ---------------------------------------------------------------------------
 def test_l6_consumer_include_surface(tmp_path):
     root = _valid_repo(tmp_path)
     inc = _inc(root)
@@ -229,13 +197,9 @@ def test_l6_consumer_extensions_and_missing_consumer_dir(tmp_path):
         _write(os.path.join(tests, name), "")
     errors, stats = _scan_repo(root)
     assert errors == []
-    # src/ 不存在 -> 跳过；tests/ 下 5 个源文件被计入（.txt 不计）。
     assert stats["L6"] == "5 个消费者文件"
 
 
-# ---------------------------------------------------------------------------
-# L7：include 目标存在性
-# ---------------------------------------------------------------------------
 def test_l7_missing_targets_in_library_and_consumer(tmp_path):
     root = _valid_repo(tmp_path)
     inc = _inc(root)
@@ -249,7 +213,6 @@ def test_l7_missing_targets_in_library_and_consumer(tmp_path):
     errors, _stats = _scan_repo(root)
     assert any(e.startswith("L7 detail/broken.hpp 里 <include %s/missing/zzz.hpp>"
                             % PKG) for e in errors)
-    # 消费者悬空 include 同时命中 L6（不在允许面内）与 L7（目标不存在）。
     assert any(e.startswith("L6") and "nothere.hpp" in e for e in errors)
     assert any(e.startswith("L7 tests/consumer.cpp 里 <%s/nothere.hpp>"
                             % PKG) for e in errors)
@@ -263,9 +226,6 @@ def test_l7_valid_targets_in_library_and_consumer(tmp_path):
     assert errors == []
 
 
-# ---------------------------------------------------------------------------
-# --selftest 与 CLI 入口
-# ---------------------------------------------------------------------------
 def test_selftest_passes(capsys):
     rc = check_layout.selftest()
     out = capsys.readouterr().out

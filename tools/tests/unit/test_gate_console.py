@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """gate.console：终端编码安全（safe_text / safe_print / configure_stdio）。"""
 
 import codecs
@@ -8,8 +7,6 @@ from types import SimpleNamespace
 
 from gate.console import (_reconfigure, configure_stdio, safe_print, safe_text)
 
-# 一个“即使 errors=replace 也编码失败”的测试专用 codec，用于覆盖 safe_text 的
-# 最终 ASCII 回退分支（正常内置 codec 的 replace 不会失败）。
 _ALWAYS_FAIL = "gatefailcodec"
 
 
@@ -60,8 +57,6 @@ class _AsciiCapture(io.StringIO):
     encoding = "ascii"
 
 
-# -- safe_text -------------------------------------------------------------
-
 def test_safe_text_returns_non_str_unchanged():
     assert safe_text(123) == 123
     assert safe_text(None) is None
@@ -98,8 +93,6 @@ def test_safe_text_codec_failing_even_with_replace_falls_back_to_ascii(
     assert safe_text("a☃b") == "a?b"
 
 
-# -- safe_print ------------------------------------------------------------
-
 def test_safe_print_writes_args_and_forwards_kwargs(capsys):
     safe_print("hello", 42)
     assert capsys.readouterr().out == "hello 42\n"
@@ -111,8 +104,6 @@ def test_safe_print_converts_args_with_ascii_stdout(monkeypatch):
     safe_print("a☃b", 7, sep="|", end="!")
     assert capture.getvalue() == "a?b|7!"
 
-
-# -- _reconfigure ----------------------------------------------------------
 
 def test_reconfigure_none_returns_none():
     assert _reconfigure(None) is None
@@ -168,8 +159,6 @@ def test_reconfigure_wrap_failure_returns_original_stream():
     stream = _BytesStream(encoding="utf-8", buffer=closed)
     assert _reconfigure(stream) is stream
 
-
-# -- configure_stdio -------------------------------------------------------
 
 def test_configure_stdio_replaces_only_reconfigured_streams(monkeypatch):
     out = _Reconfigurable()

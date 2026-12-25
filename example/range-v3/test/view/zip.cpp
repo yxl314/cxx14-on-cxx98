@@ -1,14 +1,3 @@
-// Range v3 library
-//
-//  Copyright Eric Niebler 2014-present
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-
 #include <algorithm>
 #include <memory>
 #include <sstream>
@@ -36,7 +25,6 @@
 #include "../test_utils.hpp"
 
 #if defined(__cpp_lib_ranges) && __cpp_lib_ranges >= 201911
-// See https://github.com/ericniebler/range-v3/issues/1480
 void test_bug1480()
 {
     std::vector<char> const first{};
@@ -57,7 +45,6 @@ int main()
     std::vector<int> vi{0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10};
     std::vector<std::string> const vs{"hello", "goodbye", "hello", "goodbye"};
 
-    // All common ranges, but one single-pass
     {
         std::stringstream str{"john paul george ringo"};
         using V = std::tuple<int, std::string, std::string>;
@@ -87,7 +74,6 @@ int main()
                                  V{3, "goodbye", "ringo"}});
     }
 
-    // Mixed ranges and common ranges
     {
         std::stringstream str{"john paul george ringo"};
         using V = std::tuple<int, std::string, std::string>;
@@ -122,7 +108,6 @@ int main()
     CHECK((rnd_rng.begin() - rnd_rng.end()) == -4);
     CHECK(rnd_rng.size() == 4u);
 
-    // zip_with
     {
         std::vector<std::string> v0{"a","b","c"};
         std::vector<std::string> v1{"x","y","z"};
@@ -136,7 +121,6 @@ int main()
         static_assert(std::is_same<range_value_t<decltype(rng2)>, int>::value, "");
     }
 
-    // Move from a zip view
     {
         auto v0 = to<std::vector<MoveOnlyString>>({"a","b","c"});
         auto v1 = to<std::vector<MoveOnlyString>>({"x","y","z"});
@@ -201,9 +185,6 @@ int main()
         CPP_assert(same_as<range_reference_t<Zipped>, common_tuple<int &&> >);
     }
 
-    // This is actually a test of the logic of view_adaptor. Since the stride view
-    // does not redefine the current member function, the base range's iter_move
-    // function gets picked up automatically.
     {
         auto rng0 = views::zip(vi, vs);
         auto rng1 = views::stride(rng0, 2);
@@ -211,7 +192,6 @@ int main()
         CPP_assert(same_as<range_value_t<decltype(rng1)>, range_value_t<decltype(rng0)>>);
     }
 
-    // Test for noexcept iter_move
     {
         static_assert(noexcept(std::declval<std::unique_ptr<int>&>() = std::declval<std::unique_ptr<int>&&>()), "");
         std::unique_ptr<int> rg1[10], rg2[10];
@@ -221,7 +201,6 @@ int main()
         static_assert(noexcept(iter_move(it)), "");
     }
 
-    // Really a test for common_iterator's iter_move, but this is a good place for it.
     {
         std::unique_ptr<int> rg1[10], rg2[10];
         auto rg3 = rg2 | views::take_while([](std::unique_ptr<int> &){return true;});
@@ -233,7 +212,6 @@ int main()
         static_assert(noexcept(iter_move(it)), "");
     }
 
-    // Regression test for #439.
     {
         std::vector<int> vec{0,1,2};
         auto rng = vec | views::for_each([](int i) { return ranges::yield(i); });
@@ -253,7 +231,6 @@ int main()
     }
 
     {
-        // Test with no ranges
         auto rng = views::zip();
         using R = decltype(rng);
         CPP_assert(same_as<range_value_t<R>, std::tuple<>>);
@@ -264,7 +241,6 @@ int main()
     }
 
     {
-        // test dangling
         auto true_ = [](auto&&){ return true; };
 
         CHECK(!::is_dangling(ranges::find_if(views::zip(vi, vs), true_)));
@@ -277,7 +253,6 @@ int main()
     }
 
     {
-        // test zip with infinite range
         int const i1[] = {0,1,2,3};
         auto rng = views::zip(i1, views::iota(4));
 
@@ -287,7 +262,6 @@ int main()
     }
 
     {
-        // test zip with infinite ranges only
         auto rng = views::zip(views::iota(0), views::iota(4));
 
         has_cardinality<cardinality::infinite>(rng);
@@ -296,7 +270,6 @@ int main()
     }
 
     {
-        // test unknown cardinality
         std::stringstream str{};
         auto rng = views::zip(istream<std::string>(str));
 

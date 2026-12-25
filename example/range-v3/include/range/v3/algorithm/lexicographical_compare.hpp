@@ -1,15 +1,3 @@
-/// \file
-// Range v3 library
-//
-//  Copyright Eric Niebler 2013-present
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-//
 #ifndef RANGES_V3_ALGORITHM_LEXICOGRAPHICAL_COMPARE_HPP
 #define RANGES_V3_ALGORITHM_LEXICOGRAPHICAL_COMPARE_HPP
 
@@ -29,11 +17,8 @@
 
 namespace ranges
 {
-    /// \addtogroup group-algorithms
-    /// @{
     RANGES_FUNC_BEGIN(lexicographical_compare)
 
-        /// \brief function template \c lexicographical_compare
         template(typename I0,
                  typename S0,
                  typename I1,
@@ -63,7 +48,6 @@ namespace ranges
             return false;
         }
 
-        /// \overload
         template(typename Rng0,
                  typename Rng1,
                  typename C = less,
@@ -77,7 +61,7 @@ namespace ranges
                                                             Rng1 && rng1, 
                                                             C pred = C{}, 
                                                             P0 proj0 = P0{}, 
-                                                            P1 proj1 = P1{}) //
+                                                            P1 proj1 = P1{})
         {
             return (*this)(begin(rng0),
                            end(rng0),
@@ -94,8 +78,7 @@ namespace ranges
     {
         using ranges::lexicographical_compare;
     }
-    /// @}
-} // namespace ranges
+}
 
 #include <range/v3/detail/epilogue.hpp>
 

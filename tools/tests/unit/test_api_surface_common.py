@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """tools/api_surface_lib/common.py 单元测试。
 
 覆盖配置加载、路径/文本规范化、模板与 enable_if 解析、名字过滤、
@@ -16,9 +15,6 @@ import pytest
 from api_surface_lib import common
 
 
-# ---------------------------------------------------------------------------
-# 轻量 fake cursor
-# ---------------------------------------------------------------------------
 class _Obj(types.SimpleNamespace):
     """SimpleNamespace 子类，便于按需覆盖属性。"""
 
@@ -38,9 +34,6 @@ class _Raising(object):
         raise self._exc
 
 
-# ---------------------------------------------------------------------------
-# 配置加载
-# ---------------------------------------------------------------------------
 def test_load_json_reads_utf8_file(tmp_path):
     path = tmp_path / "conf.json"
     path.write_text('{"模块": "值"}', encoding="utf-8")
@@ -54,7 +47,6 @@ def test_load_inventory_and_surface_config(tmp_path):
         json.dumps({"modules": {"algorithm": {}}}), encoding="utf-8")
     repo = str(tmp_path)
     assert common.load_inventory(repo) == {"modules": {"algorithm": {}}}
-    # api_surface.json 不存在 -> {}
     assert common.load_surface_config(repo) == {}
     (config_dir / "api_surface.json").write_text(
         json.dumps({"reference": {"root": "std"}}), encoding="utf-8")
@@ -71,9 +63,6 @@ def test_surface_cfg(config, surface, expected):
     assert common.surface_cfg(config, surface) == expected
 
 
-# ---------------------------------------------------------------------------
-# cursor 属性兼容
-# ---------------------------------------------------------------------------
 def test_kind_name_success_and_failure():
     assert common.kind_name(_cursor_with(kind_name="FUNCTION_DECL")) == \
         "FUNCTION_DECL"
@@ -94,16 +83,11 @@ def test_is_class_kind():
     assert not common.is_class_kind("")
 
 
-# ---------------------------------------------------------------------------
-# 路径 / 空白规范化
-# ---------------------------------------------------------------------------
 def test_display_path_under_repo(tmp_path):
     repo = str(tmp_path)
     path = os.path.join(repo, "include", "cxx14", "algorithm.hpp")
     assert common.display_path(repo, path) == "include/cxx14/algorithm.hpp"
-    # 不在 repo 下的路径原样返回
     assert common.display_path(repo, "/elsewhere/x.hpp") == "/elsewhere/x.hpp"
-    # repo 或 path 为空
     assert common.display_path("", path) == path
     assert common.display_path(repo, "") == ""
 
@@ -127,9 +111,6 @@ def test_read_bytes_ok_and_missing(tmp_path):
     assert common.read_bytes(str(tmp_path / "missing.bin")) == b""
 
 
-# ---------------------------------------------------------------------------
-# source_text / token_text
-# ---------------------------------------------------------------------------
 def _source_cursor(path, start, end):
     return _Obj(
         location=_Obj(file=_Obj(name=path)),
@@ -187,9 +168,6 @@ def test_token_text_success_and_failure():
     assert common.token_text(_Raising()) == ""
 
 
-# ---------------------------------------------------------------------------
-# 模板 / enable_if 解析
-# ---------------------------------------------------------------------------
 def test_find_balanced_found_and_missing():
     assert common._find_balanced("a<b>", 1) == ("b", 4)
     assert common._find_balanced("a<b>", 5) == ("", -1)
@@ -202,7 +180,6 @@ def test_template_params_variants():
         "typename T, typename = int"
     assert common.template_params("void f(int)") == ""
     assert common.template_params(None) == ""
-    # 只有 template< 没有闭合
     assert common.template_params("template <typename T") == ""
 
 
@@ -211,16 +188,11 @@ def test_enable_if_constraints_variants():
             "T>::type f(T)")
     assert common.enable_if_constraints(text) == [
         "is_integral<T>::value, T"]
-    # enable_if 后面不是 < -> 跳过
     assert common.enable_if_constraints("int enable_if_value;") == []
-    # enable_if 位于串尾（pos >= len）
     assert common.enable_if_constraints("void enable_if") == []
-    # 空尖括号不记录
     assert common.enable_if_constraints("enable_if<> f()") == []
-    # 多个条件
     assert common.enable_if_constraints(
         "enable_if<a>::type enable_if<b>::type") == ["a", "b"]
-    # enable_if 与 < 之间有空白
     assert common.enable_if_constraints("enable_if \n <a>") == ["a"]
     assert common.enable_if_constraints(None) == []
 
@@ -236,11 +208,8 @@ def test_split_top_level_variants():
     assert common.split_top_level("") == []
     assert common.split_top_level(None) == []
     assert common.split_top_level("a; b; c", ";") == ["a", "b", "c"]
-    # 尾部分隔符 -> tail 为空
     assert common.split_top_level("a,") == ["a"]
-    # 括号深度归零（包含右括号多于左括号）
     assert common.split_top_level("a),b") == ["a)", "b"]
-    # 多种括号
     assert common.split_top_level("[a, b], {c}") == ["[a, b]", "{c}"]
 
 
@@ -250,9 +219,6 @@ def test_qualified_name():
     assert common.qualified_name([""], "c") == "c"
 
 
-# ---------------------------------------------------------------------------
-# 名字过滤
-# ---------------------------------------------------------------------------
 def test_allow_name():
     config = {"allow_qualified_names": ["std::placeholders::_*"]}
     assert common.allow_name(config, "reference", "std::placeholders::_1")
@@ -296,7 +262,6 @@ def test_skip_parts_custom_filters():
 def test_matches_any():
     assert common.matches_any("INT8_MAX", ["^INT.*_MAX$"])
     assert not common.matches_any("INT8_MAX", ["^UINT"])
-    # 非法正则 -> 退回 fnmatch
     assert common.matches_any("literal[", ["literal["])
     assert not common.matches_any("other", ["literal["])
 
@@ -308,9 +273,6 @@ def test_macro_excluded():
     assert not common.macro_excluded("anything", {})
 
 
-# ---------------------------------------------------------------------------
-# CSV / JSONL
-# ---------------------------------------------------------------------------
 def test_csv_cell_types():
     assert common.csv_cell(None) == ""
     assert common.csv_cell(True) == "1"
@@ -330,8 +292,7 @@ def test_write_csv_roundtrip(tmp_path):
     lines = path.read_text(encoding="utf-8").splitlines()
     assert lines[0] == ",".join(common.COLUMNS)
     assert lines[1].startswith("target,algorithm,,,f,")
-    assert "1" in lines[1].split(",")  # virtual=True -> 1
-    # 自定义列
+    assert "1" in lines[1].split(",")
     custom = tmp_path / "custom.csv"
     common.write_csv(str(custom), [{"name": "x"}], columns=["name"])
     assert custom.read_text(encoding="utf-8") == "name\nx\n"
@@ -357,9 +318,6 @@ def test_write_jsonl_without_parent(tmp_path, monkeypatch):
     assert (tmp_path / "plain.jsonl").is_file()
 
 
-# ---------------------------------------------------------------------------
-# base_row / sort_key
-# ---------------------------------------------------------------------------
 def test_base_row_defaults():
     row = common.base_row("target", "algorithm")
     assert row["surface"] == "target"
@@ -370,7 +328,6 @@ def test_base_row_defaults():
     assert row["params"] == []
     assert row["default_args"] == {}
     assert row["redeclarations"] == 0
-    # 无模块 -> modules 为空
     empty = common.base_row("reference", "")
     assert empty["module"] == ""
     assert empty["modules"] == []
@@ -382,5 +339,4 @@ def test_sort_key_orders_rows():
     second = common.sort_key({"surface": "reference", "module": "chrono",
                               "kind": "function", "qualname": "a"})
     assert first < second
-    # 缺字段时使用默认值
     assert common.sort_key({}) == ("", "", "", "", "", "", 0)

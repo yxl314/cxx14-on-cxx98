@@ -1,11 +1,3 @@
-// ©2013-2014 Cameron Desrochers.
-// Distributed under the simplified BSD license (see the LICENSE file that
-// should have come with this file).
-
-// Benchmarks for moodycamel::ConcurrentQueue.
-// Provides comparative timings of various operations under
-// highly artificial circumstances. You've been warned :-)
-
 #include <cstdio>
 #include <cstring>
 #include <string>
@@ -29,7 +21,6 @@
 
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Wdeprecated-declarations"
-// this uses an old version of OS memory fences on OSX
 #include "tbbqueue.h"
 #pragma clang diagnostic pop
 
@@ -151,7 +142,6 @@ const char BENCHMARK_SINGLE_THREAD_NOTES[BENCHMARK_TYPE_COUNT][256] = {
 };
 
 int BENCHMARK_THREADS_MEASURED[BENCHMARK_TYPE_COUNT] = {
-	0,	// measures nthreads
 	0,
 	0,
 	0,
@@ -162,9 +152,10 @@ int BENCHMARK_THREADS_MEASURED[BENCHMARK_TYPE_COUNT] = {
 	0,
 	0,
 	0,
-	-1,	// nthreads - 1
 	0,
-	1,	// 1
+	-1,
+	0,
+	1,
 	0,
 	0,
 	0,
@@ -237,7 +228,7 @@ const bool QUEUE_TOKEN_SUPPORT[QUEUE_COUNT] = {
 };
 
 const int QUEUE_MAX_THREADS[QUEUE_COUNT] = {
-	-1,		// no limit
+	-1,
 	-1,
 	-1,
 	-1,
@@ -261,13 +252,8 @@ const bool QUEUE_BENCH_SUPPORT[QUEUE_COUNT][BENCHMARK_TYPE_COUNT] = {
 
 struct Traits : public moodycamel::ConcurrentQueueDefaultTraits
 {
-	// Use a slightly larger default block size; the default offers
-	// a good trade off between speed and memory usage, but a bigger
-	// block size will improve throughput (which is mostly what
-	// we're after with these benchmarks).
 	static const size_t BLOCK_SIZE = 64;
 
-	// Reuse blocks once allocated.
 	static const bool RECYCLE_ALLOCATED_BLOCKS = true;
 };
 
@@ -440,7 +426,6 @@ counter_t determineMaxOpsForBenchmark(benchmark_type_t benchmark, int nthreads, 
 }
 
 
-// Returns time elapsed, in (fractional) milliseconds
 template<typename TQueue, typename item_t>
 double runBenchmark(benchmark_type_t benchmark, int nthreads, bool useTokens, unsigned int randSeed, counter_t maxOps, int maxThreads, counter_t& out_opCount)
 {
@@ -449,7 +434,6 @@ double runBenchmark(benchmark_type_t benchmark, int nthreads, bool useTokens, un
 	
 	switch (benchmark) {
 	case bench_balanced: {
-		// Measures the average operation speed with multiple symmetrical threads under reasonable load
 		TQueue q;
 		std::vector<SimpleThread> threads(nthreads);
 		std::vector<counter_t> ops(nthreads);
@@ -515,10 +499,6 @@ double runBenchmark(benchmark_type_t benchmark, int nthreads, bool useTokens, un
 		item_t item = 1;
 		item_t item_rec;
 		{
-			// Enqueue opcount elements first, then dequeue them; this
-			// will "stretch out" the queue, letting implementatations
-			// that re-use memory internally avoid having to allocate
-			// more later during the timed enqueue operations.
 			std::vector<SimpleThread> threads(nthreads);
 			
 			for (int tid = 0; tid != nthreads; ++tid) {
@@ -540,14 +520,11 @@ double runBenchmark(benchmark_type_t benchmark, int nthreads, bool useTokens, un
 				threads[tid].join();
 			}
 			
-			// Now empty the queue
-			
 			while (q.try_dequeue(item_rec))
 				continue;
 		}
 		
 		if (nthreads == 1) {
-			// No contention -- measures raw single-item enqueue speed
 			auto start = getSystemTime();
 			if (useTokens) {
 				typename TQueue::producer_token_t tok(q);
@@ -604,7 +581,6 @@ double runBenchmark(benchmark_type_t benchmark, int nthreads, bool useTokens, un
 		item_t item = 1;
 		item_t item_rec;
 		if (nthreads == 1) {
-			// No contention -- measures raw single-item enqueue speed
 			auto start = getSystemTime();
 			if (useTokens) {
 				typename TQueue::producer_token_t tok(q);
@@ -662,7 +638,6 @@ double runBenchmark(benchmark_type_t benchmark, int nthreads, bool useTokens, un
 		item_t item = 1;
 		item_t item_rec;
 		{
-			// Fill up the queue first
 			std::vector<SimpleThread> threads(benchmark == bench_spmc_preproduced ? 1 : nthreads);
 			counter_t itemsPerThread = benchmark == bench_spmc_preproduced ? maxOps * nthreads : maxOps;
 			for (size_t tid = 0; tid != threads.size(); ++tid) {
@@ -686,7 +661,6 @@ double runBenchmark(benchmark_type_t benchmark, int nthreads, bool useTokens, un
 		}
 		
 		if (nthreads == 1) {
-			// No contention -- measures raw single-item dequeue speed
 			auto start = getSystemTime();
 			if (useTokens) {
 				typename TQueue::consumer_token_t tok(q);
@@ -737,7 +711,6 @@ double runBenchmark(benchmark_type_t benchmark, int nthreads, bool useTokens, un
 	}
 	
 	case bench_mostly_enqueue: {
-		// Measures the average operation speed when most threads are enqueueing
 		TQueue q;
 		item_t item = 1;
 		item_t item_rec;
@@ -798,7 +771,6 @@ double runBenchmark(benchmark_type_t benchmark, int nthreads, bool useTokens, un
 	}
 	
 	case bench_mostly_dequeue: {
-		// Measures the average operation speed when most threads are dequeueing
 		TQueue q;
 		item_t item = 1;
 		item_t item_rec;
@@ -807,7 +779,6 @@ double runBenchmark(benchmark_type_t benchmark, int nthreads, bool useTokens, un
 		std::vector<double> timings(nthreads);
 		auto enqueueThreads = std::max(1, nthreads / 4);
 		{
-			// Fill up the queue first
 			std::vector<SimpleThread> threads(enqueueThreads);
 			for (int tid = 0; tid != enqueueThreads; ++tid) {
 				threads[tid] = SimpleThread([&](int id) {
@@ -885,10 +856,6 @@ double runBenchmark(benchmark_type_t benchmark, int nthreads, bool useTokens, un
 		item_t item = 1;
 		item_t item_rec;
 		{
-			// Enqueue opcount elements first, then dequeue them; this
-			// will "stretch out" the queue, letting implementatations
-			// that re-use memory internally avoid having to allocate
-			// more later during the timed enqueue operations.
 			std::vector<SimpleThread> threads(nthreads);
 			for (int tid = 0; tid != nthreads; ++tid) {
 				threads[tid] = SimpleThread([&](int id) {
@@ -909,7 +876,6 @@ double runBenchmark(benchmark_type_t benchmark, int nthreads, bool useTokens, un
 				threads[tid].join();
 			}
 			
-			// Now empty the queue
 			while (q.try_dequeue(item_rec))
 				continue;
 		}
@@ -1030,7 +996,6 @@ double runBenchmark(benchmark_type_t benchmark, int nthreads, bool useTokens, un
 	}
 	
 	case bench_mostly_enqueue_bulk: {
-		// Measures the average speed of enqueueing in bulk under light contention
 		TQueue q;
 		item_t item_rec;
 		std::vector<counter_t> data;
@@ -1042,7 +1007,7 @@ double runBenchmark(benchmark_type_t benchmark, int nthreads, bool useTokens, un
 		std::vector<double> timings(nthreads);
 		auto dequeueThreads = std::max(1, nthreads / 4);
 		std::vector<counter_t> ops(nthreads - dequeueThreads);
-		out_opCount = maxOps * BULK_BATCH_SIZE * (nthreads - dequeueThreads);	// dequeue ops added after
+		out_opCount = maxOps * BULK_BATCH_SIZE * (nthreads - dequeueThreads);
 		std::atomic<int> ready(0);
 		for (int tid = 0; tid != nthreads - dequeueThreads; ++tid) {
 			threads[tid] = SimpleThread([&](int id) {
@@ -1105,11 +1070,9 @@ double runBenchmark(benchmark_type_t benchmark, int nthreads, bool useTokens, un
 	}
 	
 	case bench_only_dequeue_bulk: {
-		// Measures the average speed of dequeueing in bulk when all threads are consumers
 		TQueue q;
 		item_t item_rec;
 		{
-			// Fill up the queue first
 			std::vector<int> data(BULK_BATCH_SIZE);
 			for (int i = 0; i != BULK_BATCH_SIZE; ++i) {
 				data[i] = i;
@@ -1195,7 +1158,6 @@ double runBenchmark(benchmark_type_t benchmark, int nthreads, bool useTokens, un
 	}
 	
 	case bench_mostly_dequeue_bulk: {
-		// Measures the average speed of dequeueing in bulk under light contention
 		TQueue q;
 		item_t item_rec;
 		auto enqueueThreads = std::max(1, nthreads / 4);
@@ -1208,7 +1170,6 @@ double runBenchmark(benchmark_type_t benchmark, int nthreads, bool useTokens, un
 			enqueueData[i] = i;
 		}
 		{
-			// Fill up the queue first
 			std::vector<SimpleThread> threads(enqueueThreads);
 			for (int tid = 0; tid != enqueueThreads; ++tid) {
 				threads[tid] = SimpleThread([&](int id) {
@@ -1361,7 +1322,6 @@ double runBenchmark(benchmark_type_t benchmark, int nthreads, bool useTokens, un
 		std::atomic<int> ready(0);
 		for (int tid = 0; tid != nthreads; ++tid) {
 			if (tid == 0) {
-				// Consumer thread
 				threads[tid] = SimpleThread([&](int id) {
 					ready.fetch_add(1, std::memory_order_seq_cst);
 					while (ready.load(std::memory_order_relaxed) != nthreads)
@@ -1415,11 +1375,9 @@ double runBenchmark(benchmark_type_t benchmark, int nthreads, bool useTokens, un
 	}
 	
 	case bench_empty_dequeue: {
-		// Measures the average speed of attempting to dequeue from an empty queue
 		TQueue q;
 		item_t item = 1;
 		item_t item_rec;
-		// Fill up then empty the queue first
 		{
 			std::vector<SimpleThread> threads(maxThreads > 0 ? maxThreads : 8);
 			for (size_t tid = 0; tid != threads.size(); ++tid) {
@@ -1441,13 +1399,11 @@ double runBenchmark(benchmark_type_t benchmark, int nthreads, bool useTokens, un
 				threads[tid].join();
 			}
 			
-			// Empty the queue
 			while (q.try_dequeue(item_rec))
 				continue;
 		}
 		
 		if (nthreads == 1) {
-			// No contention -- measures raw failed dequeue speed on empty queue
 			int item;
 			out_opCount = maxOps;
 			auto start = getSystemTime();
@@ -1503,13 +1459,10 @@ double runBenchmark(benchmark_type_t benchmark, int nthreads, bool useTokens, un
 	}
 	
 	case bench_enqueue_dequeue_pairs: {
-		// Measures the average speed of attempting to dequeue from an empty queue
-		// (that eight separate threads had at one point enqueued to)
 		out_opCount = maxOps * 2 * nthreads;
 		TQueue q;
 		item_t item_rec;
 		if (nthreads == 1) {
-			// No contention -- measures speed of immediately dequeueing the item that was just enqueued
 			int item = 0;
 			auto start = getSystemTime();
 			if (useTokens) {
@@ -1569,7 +1522,6 @@ double runBenchmark(benchmark_type_t benchmark, int nthreads, bool useTokens, un
 	}
 	
 	case bench_heavy_concurrent: {
-		// Measures the average operation speed with many threads under heavy load
 		out_opCount = maxOps * nthreads;
 		TQueue q;
 		item_t item = 1;
@@ -1585,7 +1537,6 @@ double runBenchmark(benchmark_type_t benchmark, int nthreads, bool useTokens, un
 				
 				auto start = getSystemTime();
 				if (id < 2) {
-					// Alternate
 					int item = 0;
 					if (useTokens) {
 						typename TQueue::consumer_token_t consTok(q);
@@ -1605,7 +1556,6 @@ double runBenchmark(benchmark_type_t benchmark, int nthreads, bool useTokens, un
 				}
 				else {
 					if ((id & 1) == 0) {
-						// Enqueue
 						if (useTokens) {
 							typename TQueue::producer_token_t prodTok(q);
 							for (counter_t i = 0; i != maxOps; ++i) {
@@ -1619,7 +1569,6 @@ double runBenchmark(benchmark_type_t benchmark, int nthreads, bool useTokens, un
 						}
 					}
 					else {
-						// Dequeue
 						int item;
 						if (useTokens) {
 							typename TQueue::consumer_token_t consTok(q);
@@ -1687,15 +1636,12 @@ void sayf(int indent, const char* fmt, ...)
 }
 
 
-// Returns a formatted timestamp.
-// Returned buffer is only valid until the next call.
-// Not thread-safe.
 static const char* timestamp()
 {
 	static char buf[32];
 	time_t time = std::time(NULL);
 	strcpy(buf, std::asctime(std::localtime(&time)));
-	buf[strlen(buf) - 1] = '\0';	// Remove trailing newline
+	buf[strlen(buf) - 1] = '\0';
 	return buf;
 }
 
@@ -1715,10 +1661,6 @@ static inline double safe_divide(double a, double b)
 	return b == 0 ? 0 : a / b;
 }
 
-// Returns a positive number formatted in a string in a human-readable way.
-// The string is always 7 characters or less (excluding null byte).
-// Returned buffer is only valid until the sixteenth next call.
-// Not thread safe.
 static const char* pretty(double num)
 {
 	assert(num >= 0);
@@ -1777,10 +1719,8 @@ void printBenchmarkNames()
 
 int main(int argc, char** argv)
 {
-	// Disable buffering (so that when run in, e.g., Sublime Text, the output appears as it is written)
 	std::setvbuf(stdout, nullptr, _IONBF, 0);
 	
-	// Isolate the executable name
 	std::string progName = argv[0];
 	auto slash = progName.find_last_of("/\\");
 	if (slash != std::string::npos) {
@@ -1896,16 +1836,15 @@ int main(int argc, char** argv)
 #endif
 	
 	
-	const double FASTEST_PERCENT_CONSIDERED = precise ? 8 : 50;	// Only consider the top % of runs
+	const double FASTEST_PERCENT_CONSIDERED = precise ? 8 : 50;
 	
-	// Make sure each run of a given benchmark has the same seed (otherwise different runs are not comparable)
 	std::srand(std::time(NULL));
 	unsigned int randSeeds[BENCHMARK_TYPE_COUNT];
 	for (unsigned int i = 0; i != BENCHMARK_TYPE_COUNT; ++i) {
 		randSeeds[i] = std::rand() * (i + 1) + 1;
 	}
 	
-	double opsst = 0;		// ops/s/thread
+	double opsst = 0;
 	
 	double totalWeightedOpsst[QUEUE_COUNT];
 	double totalWeight[QUEUE_COUNT];
@@ -2016,7 +1955,6 @@ int main(int argc, char** argv)
 					default:
 						assert(false && "There should be a case here for every queue in the benchmarks!");
 					}
-					//std::printf("maxOps: %llu\n", maxOps);
 					
 					int maxThreads = QUEUE_MAX_THREADS[queue];
 					std::vector<BenchmarkResult> results(ITERATIONS);

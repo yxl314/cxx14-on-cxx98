@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# -*- coding: utf-8 -*-
 """反假绿自检门禁 fake_green_guard（新测试架构版）。
 
 背景
@@ -62,20 +61,18 @@ _HERE = os.path.dirname(os.path.abspath(__file__))
 if _HERE not in sys.path:
     sys.path.insert(0, _HERE)
 
-from gate import profile                             # noqa: E402
-from gate.cli import guard_main                      # noqa: E402
-from gate.layout import resolve_repo                 # noqa: E402
-from gate.results import Checker                     # noqa: E402
-from gate.selftest import SelfChecks                 # noqa: E402
-from gate.source import read_text, write_text         # noqa: E402
+from gate import profile
+from gate.cli import guard_main
+from gate.layout import resolve_repo
+from gate.results import Checker
+from gate.selftest import SelfChecks
+from gate.source import read_text, write_text
 
 PROF = profile.load()
 
 UNIT_DIR = PROF.test("unit_dir", "tests/unit")
 INTEGRATION_DIR = PROF.test("integration_dir", "tests/integration")
 REGRESSION_DIR = PROF.test("regression_dir", "tests/regression")
-# C++14 标准模式测试（tests/cxx14/**）：只在 C++14 支持时注册，按构建目录的
-# 内部 cache 开关条件对账（CMake 侧 CXX14_STD14_TESTS_ENABLED）。
 STD14_DIR = PROF.test("std14_dir", "")
 STD14_CACHE_OPTION = PROF.test("std14_cache_option", "")
 TARGET_PREFIX = PROF.test("target_prefix", "test_")
@@ -98,18 +95,16 @@ class Guard(Checker):
         layout = resolve_repo(repo, PROF.package, tool="fake_green_guard")
         self.repo_root = layout.root
         self.src = layout.src
-        # 测试树位置：新布局 = <repo>/tests，旧布局 = <repo>/src/tests。
         self.tests_root = os.path.join(layout.src, "tests")
         self.build_dir = os.path.abspath(build_dir) if build_dir else None
-        self.cxx = cxx                      # CLI 兼容保留（不再真编译）
-        self.do_compile = do_compile        # --no-compile 兼容保留（无副作用）
+        self.cxx = cxx
+        self.do_compile = do_compile
         self.expected = set()
         self.registered = set()
         self.infra = False
         self.std14 = False
         self._cache_text = ""
 
-    # -- 源 → 目标名（与 tests/CMakeLists.txt cxx14_add_test_exe 同算法） ------
     @staticmethod
     def target_name(rel_from_tests):
         """unit/demo/x_test.cpp → <prefix>unit_demo_x_test。
@@ -173,7 +168,6 @@ class Guard(Checker):
                                 os.sep, "/"), "同目录无同名 *_test.cpp"))
         return bad
 
-    # -- CTest 登记解析 ------------------------------------------------------
     def parse_ctest_files(self):
         """递归读取 build-dir 下全部 CTestTestfile.cmake 的 add_test 名。"""
         names = set()
@@ -213,7 +207,6 @@ class Guard(Checker):
             return None
         return m.group(1).upper() in ("ON", "TRUE", "1", "YES")
 
-    # -- 检查主体 ------------------------------------------------------------
     def run(self):
         if not self.build_dir:
             return self._env_error(
@@ -232,7 +225,6 @@ class Guard(Checker):
                                    % self.build_dir)
         self._cache_text = read_text(cache_path, default="") or ""
         self.infra = self.read_cache()
-        # F. 禁测试侧宏注入：旧 CXX14_TEST_*/TT_*/STD14_A*… 变量不得出现在构建 cache。
         injected = sorted(set(re.findall(
             r"(?m)^(CXX14_(?:TEST_|TT_|EXPECT_TRAIT_|STD14_(?:A\d|MOVE_|"
             r"NOTHROW_|VALUE_)|CHRONO_HAS_|HAS_|GTHREAD_|ARCH_|PLATFORM_)"
@@ -263,8 +255,6 @@ class Guard(Checker):
                    "CTest 登记了不存在的测试目标（幽灵/陈旧登记）%d 个：%s"
                    % (len(phantom), ", ".join(phantom[:10])))
 
-        # E. 源全归属：每个 .cpp 要么是已登记用例（B），要么是某测试目标的
-        # 辅助 TU；孤立源/错前缀 aux = 被构建静默忽略的测试代码。
         stray = self.stray_sources()
         self.check(not stray,
                    "测试源未归属任何测试目标（孤立源/无同目录 *_test.cpp 的"
@@ -297,9 +287,6 @@ class Guard(Checker):
         pass
 
 
-# ---------------------------------------------------------------------------
-# selftest：合成仓库 + 合成构建目录，证明门禁能真实判 FAIL
-# ---------------------------------------------------------------------------
 def _fixture_sources(root, with_unit, aux_tu, with_regression,
                      with_std14=False):
     """写合成测试源树（可选单元/辅助 TU/回归用例/C++14 标准模式用例）。"""
@@ -309,7 +296,6 @@ def _fixture_sources(root, with_unit, aux_tu, with_regression,
         write_text(os.path.join(root, "tests/unit/demo/demo_smoke_test.cpp"),
                "#include <cxx14/cxx14.hpp>\n")
         if aux_tu:
-            # 辅助 TU 不是用例：被链接进测试目标，不得出现在期望集合。
             write_text(os.path.join(root, "tests/unit/demo/demo_smoke_tu1.cpp"),
                    "int demo_aux = 0;\n")
     if with_regression:

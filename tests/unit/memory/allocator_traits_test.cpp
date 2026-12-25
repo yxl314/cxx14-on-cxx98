@@ -1,17 +1,3 @@
-// Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
-// 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
-// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
-
-// memory 单元测试：allocator_traits / rebind 载体 / 兼容扩展名（契约 docs/test-contract/memory.md）。
-//
-// 输入只有契约文档的 A/B 契约行与公开聚合头 <cxx14/memory/memory.hpp>；每个 TEST
-// 上方用 `// CONTRACT` 标记（一行一个行号）标明它锁定的契约行。纯 C++98、只用 gtest
-// 断言。
-//
-// 覆盖行：#11 #12 #13 #14 #15 #16 #17 #19 #20 #21 #22 #23 #24 #25。
-
 #include <gtest/gtest.h>
 
 #include <cxx14/memory/memory.hpp>
@@ -22,7 +8,6 @@
 
 namespace
 {
-  // 最小分配器：只有 value_type + allocate/deallocate，其余成员全靠 traits 回退。
   template <typename T>
   struct MinimalAlloc
   {
@@ -34,7 +19,6 @@ namespace
     void deallocate(T *p, std::size_t) { ::operator delete(p); }
   };
 
-  // 非空分配器：is_empty=false，用于 is_always_equal 的 is_empty 回退分支。
   template <typename T>
   struct NonEmptyAlloc
   {
@@ -48,7 +32,6 @@ namespace
     void deallocate(T *p, std::size_t) { ::operator delete(p); }
   };
 
-  // 花式指针：全成员形态（element_type/difference_type/rebind/pointer_to）。
   template <typename T>
   struct FancyPtr
   {
@@ -61,7 +44,6 @@ namespace
     static FancyPtr pointer_to(T &value) { return FancyPtr(&value); }
   };
 
-  // 花式指针分配器：只声明 pointer，其余指针类型由 traits 经 pointer_traits 派生。
   template <typename T>
   struct FancyAlloc
   {
@@ -74,7 +56,6 @@ namespace
     void deallocate(pointer p, std::size_t) { ::operator delete(p.raw); }
   };
 
-  // 覆写全部 propagate_on_container_* 的分配器。
   template <typename T>
   struct OverrideAlloc
   {
@@ -109,7 +90,6 @@ namespace
   int Counters::destroys = 0;
   int Counters::soccc = 0;
 
-  // 带 0~3 元 construct/destroy 钩子的计数分配器（钩子优先路径）。
   template <typename T>
   struct HookingAlloc
   {
@@ -158,7 +138,6 @@ namespace
     }
   };
 
-  // 钩子本身抛异常的分配器：traits 必须透传构造/析构异常。
   template <typename T>
   struct ThrowingHookAlloc
   {
@@ -172,7 +151,6 @@ namespace
     template <typename U> void destroy(U *) { throw 5; }
   };
 
-  // 有状态、无钩子的分配器：select_on_container_copy_construction 回退为副本。
   struct StatefulAlloc
   {
     typedef int value_type;
@@ -211,9 +189,6 @@ namespace
     void deallocate(int *p, std::size_t) { ::operator delete(p); }
   };
 
-  // 记录 allocate(n, hint) 两参重载是否被调用、hint 是否原样转发。
-  // 计数放函数局部静态对象里（每个实例化唯一）：不用命名空间/类静态可变量，
-  // 语义一致且不触发“全局变量只写不读”类告警。
   template <typename T>
   struct HintAlloc
   {
@@ -243,7 +218,6 @@ namespace
     void deallocate(T *p, std::size_t) { ::operator delete(p); }
   };
 
-  // 0~8 元构造的载体：记录收到的元数与和。
   struct ArgPack
   {
     int arity;
@@ -263,10 +237,9 @@ namespace
       : arity(8), sum(a + b + c + d + e + f + g + h) { }
   };
 
-  // 只接受非 const 左值 / volatile 左值的类型（HUNT-MEMORY-REF-001 语义）。
   struct RefOnly
   {
-    int kind;   // 1 = int&，2 = volatile int&
+    int kind;
     explicit RefOnly(int &) : kind(1) { }
     explicit RefOnly(volatile int &) : kind(2) { }
   };
@@ -287,7 +260,6 @@ namespace
   int Lifetime::constructed = 0;
   int Lifetime::destroyed = 0;
 
-  // 移动载体路径：只提供从 cxx14::tag<T> 构造的入口。
   struct TagMovable
   {
     bool moved;
@@ -295,7 +267,6 @@ namespace
     TagMovable(const cxx14::tag<TagMovable> &) : moved(true) { }
   };
 
-  // 嵌套 rebind 的重绑目标（与 Note A 推出的类型不同，用于证明“嵌套优先”）。
   template <typename T>
   struct OtherAlloc
   {
@@ -308,7 +279,6 @@ namespace
     template <typename U> struct rebind { typedef OtherAlloc<U> other; };
   };
 
-  // 第二模板形参为类型、带嵌套 rebind 的分配器（tracker 风格）。
   template <typename T, typename Tag>
   struct TrackerAlloc
   {
@@ -321,7 +291,6 @@ namespace
     void deallocate(T *p, std::size_t) { ::operator delete(p); }
   };
 
-  // 第二模板形参为非类型、带嵌套 rebind 的分配器：Note A 无法处理，只能走嵌套。
   template <typename T, int Bucket>
   struct NonTypeNestedAlloc
   {
@@ -334,7 +303,6 @@ namespace
     void deallocate(T *p, std::size_t) { ::operator delete(p); }
   };
 
-  // 单模板形参、无嵌套 rebind：Note A 兜底。
   template <typename T>
   struct SingleAlloc
   {
@@ -348,7 +316,6 @@ namespace
 
   struct DualTag { };
 
-  // 双类型形参、无嵌套 rebind：Note A 兜底（保留其余类型实参）。
   template <typename T, typename A1>
   struct DualAlloc
   {
@@ -361,10 +328,6 @@ namespace
   };
 }
 
-// CONTRACT: memory:11
-// CONTRACT: memory:12
-// CONTRACT: memory:13
-// CONTRACT: memory:14
 TEST(MemoryAllocatorTraits, StdAllocatorFullTable)
 {
   typedef cxx14::allocator_traits<cxx14::allocator<int> > Traits;
@@ -379,62 +342,42 @@ TEST(MemoryAllocatorTraits, StdAllocatorFullTable)
   EXPECT_TRUE((cxx14::is_same<Traits::size_type, std::size_t>::value));
 }
 
-// CONTRACT: memory:11
-// CONTRACT: memory:12
-// CONTRACT: memory:13
-// CONTRACT: memory:14
-// CONTRACT: memory:15
-// CONTRACT: memory:16
 TEST(MemoryAllocatorTraits, MinimalAllocatorFallbacks)
 {
   typedef cxx14::allocator_traits<MinimalAlloc<int> > Traits;
   EXPECT_TRUE((cxx14::is_same<Traits::allocator_type, MinimalAlloc<int> >::value));
   EXPECT_TRUE((cxx14::is_same<Traits::value_type, int>::value));
 
-  // 缺失指针成员：pointer=value_type*，其余经 pointer_traits 派生为裸指针。
   EXPECT_TRUE((cxx14::is_same<Traits::pointer, int *>::value));
   EXPECT_TRUE((cxx14::is_same<Traits::const_pointer, const int *>::value));
   EXPECT_TRUE((cxx14::is_same<Traits::void_pointer, void *>::value));
   EXPECT_TRUE((cxx14::is_same<Traits::const_void_pointer, const void *>::value));
 
-  // 缺失 difference_type：回退 pointer_traits<pointer>::difference_type = ptrdiff_t；
-  // 缺失 size_type：回退 make_unsigned<difference_type> = size_t。
   EXPECT_TRUE((cxx14::is_same<Traits::difference_type, std::ptrdiff_t>::value));
   EXPECT_TRUE((cxx14::is_same<Traits::size_type, std::size_t>::value));
 
-  // 缺失 propagate 成员：回退 false_type。
   EXPECT_FALSE(Traits::propagate_on_container_copy_assignment::value);
   EXPECT_FALSE(Traits::propagate_on_container_move_assignment::value);
   EXPECT_FALSE(Traits::propagate_on_container_swap::value);
 
-  // 空最小分配器：is_always_equal 回退 is_empty<A> = true。
   EXPECT_TRUE(Traits::is_always_equal::value);
 
-  // 非空分配器：is_empty=false → is_always_equal=false。
   typedef cxx14::allocator_traits<NonEmptyAlloc<int> > NonEmptyTraits;
   EXPECT_FALSE(NonEmptyTraits::is_always_equal::value);
 }
 
-// CONTRACT: memory:12
-// CONTRACT: memory:13
-// CONTRACT: memory:14
 TEST(MemoryAllocatorTraits, FancyPointerFallbackDerivation)
 {
   typedef cxx14::allocator_traits<FancyAlloc<int> > Traits;
   EXPECT_TRUE((cxx14::is_same<Traits::pointer, FancyPtr<int> >::value));
-  // const_pointer/void_pointer/const_void_pointer 必须经 pointer_traits 派生为
-  // 花式指针本身（BUG-MEMORY-002 回归：修前为裸指针）。
   EXPECT_TRUE((cxx14::is_same<Traits::const_pointer, FancyPtr<const int> >::value));
   EXPECT_TRUE((cxx14::is_same<Traits::void_pointer, FancyPtr<void> >::value));
   EXPECT_TRUE((cxx14::is_same<Traits::const_void_pointer,
                               FancyPtr<const void> >::value));
 
-  // difference_type 回退 pointer_traits<pointer>::difference_type = short；
-  // size_type 回退 make_unsigned<short> = unsigned short。
   EXPECT_TRUE((cxx14::is_same<Traits::difference_type, short>::value));
   EXPECT_TRUE((cxx14::is_same<Traits::size_type, unsigned short>::value));
 
-  // 花式指针经 traits 分配/释放可用。
   FancyAlloc<int> alloc;
   Traits::pointer p = Traits::allocate(alloc, 2);
   EXPECT_TRUE(p.raw != 0);
@@ -444,7 +387,6 @@ TEST(MemoryAllocatorTraits, FancyPointerFallbackDerivation)
   Traits::deallocate(alloc, p, 2);
 }
 
-// CONTRACT: memory:15
 TEST(MemoryAllocatorTraits, PropagateOverrides)
 {
   typedef cxx14::allocator_traits<OverrideAlloc<int> > Traits;
@@ -452,7 +394,6 @@ TEST(MemoryAllocatorTraits, PropagateOverrides)
   EXPECT_TRUE(Traits::propagate_on_container_move_assignment::value);
   EXPECT_TRUE(Traits::propagate_on_container_swap::value);
 
-  // 成员存在即透传（true 而非回退 false）。
   EXPECT_TRUE((cxx14::is_same<Traits::propagate_on_container_copy_assignment,
                               cxx14::true_type>::value));
   EXPECT_TRUE((cxx14::is_same<Traits::propagate_on_container_move_assignment,
@@ -461,24 +402,17 @@ TEST(MemoryAllocatorTraits, PropagateOverrides)
                               cxx14::true_type>::value));
 }
 
-// CONTRACT: memory:16
 TEST(MemoryAllocatorTraits, IsAlwaysEqualFallback)
 {
-  // 空最小分配器 → true；非空 → false；allocator<T> 有成员 → true。
   EXPECT_TRUE(cxx14::allocator_traits<MinimalAlloc<int> >::is_always_equal::value);
   EXPECT_FALSE(cxx14::allocator_traits<NonEmptyAlloc<int> >::is_always_equal::value);
   EXPECT_TRUE(cxx14::allocator_traits<cxx14::allocator<int> >::is_always_equal::value);
 
-  // 另一个空最小分配器（不同 value_type）同样回退为 true。
   EXPECT_TRUE(cxx14::allocator_traits<MinimalAlloc<char> >::is_always_equal::value);
 }
 
-// CONTRACT: memory:17
-// CONTRACT: memory:24
 TEST(MemoryAllocatorTraits, RebindPrefersNestedMemberTemplate)
 {
-  // 第二形参为类型 + 嵌套 rebind：必须用嵌套重绑（OtherAlloc），不是 Note A 的
-  // TrackerAlloc<U, Tag>。
   typedef cxx14::allocator_traits<TrackerAlloc<int, DualTag> > Traits;
   typedef Traits::rebind_traits<char> Rebound;
   EXPECT_TRUE((cxx14::is_same<Rebound::allocator_type, OtherAlloc<char> >::value));
@@ -486,13 +420,11 @@ TEST(MemoryAllocatorTraits, RebindPrefersNestedMemberTemplate)
   EXPECT_FALSE((cxx14::is_same<Rebound::allocator_type,
                                TrackerAlloc<char, DualTag> >::value));
 
-  // 第二形参为非类型：Note A 无法处理，嵌套 rebind 必须可用。
   typedef cxx14::allocator_traits<NonTypeNestedAlloc<int, 3> > NonTypeTraits;
   EXPECT_TRUE((cxx14::is_same<
                NonTypeTraits::rebind_traits<long>::allocator_type,
                NonTypeNestedAlloc<long, 3> >::value));
 
-  // __alloc_rebind 采用同一“嵌套优先”规则（契约 #24）。
   EXPECT_TRUE((cxx14::is_same<
                cxx14::__alloc_rebind<TrackerAlloc<int, DualTag>, char>::type,
                OtherAlloc<char> >::value));
@@ -501,11 +433,8 @@ TEST(MemoryAllocatorTraits, RebindPrefersNestedMemberTemplate)
                NonTypeNestedAlloc<long, 3> >::value));
 }
 
-// CONTRACT: memory:17
-// CONTRACT: memory:24
 TEST(MemoryAllocatorTraits, RebindNoteAFallback)
 {
-  // 单模板形参、无嵌套 rebind → Note A 兜底。
   typedef cxx14::allocator_traits<SingleAlloc<int> > SingleTraits;
   EXPECT_TRUE((cxx14::is_same<SingleTraits::rebind_traits<long>::value_type,
                               long>::value));
@@ -513,13 +442,11 @@ TEST(MemoryAllocatorTraits, RebindNoteAFallback)
                SingleTraits::rebind_traits<long>::allocator_type,
                SingleAlloc<long> >::value));
 
-  // 双类型形参、无嵌套 rebind → Note A 兜底并保留其余类型实参。
   typedef cxx14::allocator_traits<DualAlloc<int, DualTag> > DualTraits;
   EXPECT_TRUE((cxx14::is_same<
                DualTraits::rebind_traits<char>::allocator_type,
                DualAlloc<char, DualTag> >::value));
 
-  // __alloc_rebind 同语义（契约 #24）。
   EXPECT_TRUE((cxx14::is_same<
                cxx14::__alloc_rebind<SingleAlloc<int>, char>::type,
                SingleAlloc<char> >::value));
@@ -528,10 +455,8 @@ TEST(MemoryAllocatorTraits, RebindNoteAFallback)
                DualAlloc<char, DualTag> >::value));
 }
 
-// CONTRACT: memory:17
 TEST(MemoryAllocatorTraits, ReboundAllocatorUsable)
 {
-  // 重绑后的 traits 是完整可用的分配器载体：能分配/构造/析构/释放。
   typedef cxx14::allocator_traits<SingleAlloc<int> > Traits;
   typedef Traits::rebind_traits<long> Rebound;
   typedef Rebound::allocator_type ReboundAlloc;
@@ -545,16 +470,12 @@ TEST(MemoryAllocatorTraits, ReboundAllocatorUsable)
   Rebound::deallocate(alloc, p, 1);
 }
 
-// CONTRACT: memory:24
-// CONTRACT: memory:25
 TEST(MemoryAllocatorTraits, PublicRebindAliases)
 {
-  // __alloc_rebind<A,U>::type 与 rebind_traits<U>::allocator_type 等价。
   EXPECT_TRUE((cxx14::is_same<
                cxx14::__alloc_rebind<cxx14::allocator<int>, char>::type,
                cxx14::allocator<char> >::value));
 
-  // __alloc_traits<A>：容器子集 traits 载体（五件套 + max_size）。
   typedef cxx14::__alloc_traits<cxx14::allocator<int> > SubsetTraits;
   EXPECT_TRUE((cxx14::is_same<SubsetTraits::value_type, int>::value));
   EXPECT_TRUE((cxx14::is_same<SubsetTraits::pointer, int *>::value));
@@ -568,18 +489,15 @@ TEST(MemoryAllocatorTraits, PublicRebindAliases)
   cxx14::allocator<int> alloc;
   EXPECT_EQ(alloc.max_size(), SubsetTraits::max_size(alloc));
 
-  // 与 allocator_traits 不是同一实体（P18 历史决策，契约 #25）。
   EXPECT_FALSE((cxx14::is_same<SubsetTraits,
                                cxx14::allocator_traits<cxx14::allocator<int> > >::value));
 
-  // __alloc_rebind_traits<A,U>：重绑后的子集 traits 载体。
   typedef cxx14::__alloc_rebind_traits<cxx14::allocator<int>, char> ReboundTraits;
   EXPECT_TRUE((cxx14::is_same<ReboundTraits::value_type, char>::value));
   EXPECT_TRUE((cxx14::is_same<ReboundTraits::allocator_type,
                               cxx14::allocator<char> >::value));
 }
 
-// CONTRACT: memory:19
 TEST(MemoryAllocatorTraits, AllocateDeallocateForwarding)
 {
   Counters::allocates = 0;
@@ -592,7 +510,6 @@ TEST(MemoryAllocatorTraits, AllocateDeallocateForwarding)
   Traits::deallocate(alloc, p, 3);
   EXPECT_EQ(1, Counters::deallocates);
 
-  // allocator<int> 的 traits 转发也正常（无计数，行为可观察）。
   typedef cxx14::allocator_traits<cxx14::allocator<int> > StdTraits;
   cxx14::allocator<int> std_alloc;
   StdTraits::pointer q = StdTraits::allocate(std_alloc, 2);
@@ -602,7 +519,6 @@ TEST(MemoryAllocatorTraits, AllocateDeallocateForwarding)
   StdTraits::deallocate(std_alloc, q, 2);
 }
 
-// CONTRACT: memory:20
 TEST(MemoryAllocatorTraits, AllocateForwardsHintWhenSupported)
 {
   typedef cxx14::allocator_traits<HintAlloc<int> > Traits;
@@ -615,20 +531,17 @@ TEST(MemoryAllocatorTraits, AllocateForwardsHintWhenSupported)
   Traits::pointer p = Traits::allocate(alloc, 2, hint);
   ASSERT_TRUE(p != 0);
   EXPECT_EQ(1, HintAlloc<int>::count().hint_calls);
-  EXPECT_EQ(hint, HintAlloc<int>::count().last_hint);   // hint 原样转发
+  EXPECT_EQ(hint, HintAlloc<int>::count().last_hint);
   Traits::deallocate(alloc, p, 2);
 
-  // 无 hint 的两参调用仍走单参 allocate，不增加 hint 计数。
   Traits::pointer q = Traits::allocate(alloc, 1);
   ASSERT_TRUE(q != 0);
   EXPECT_EQ(1, HintAlloc<int>::count().hint_calls);
   Traits::deallocate(alloc, q, 1);
 }
 
-// CONTRACT: memory:20
 TEST(MemoryAllocatorTraits, AllocateFallsBackWhenNoHintOverload)
 {
-  // MinimalAlloc 只有 allocate(n)：allocate(a,n,hint) 必须回退为 allocate(n)。
   typedef cxx14::allocator_traits<MinimalAlloc<int> > Traits;
   MinimalAlloc<int> alloc;
   const int marker = 0;
@@ -640,7 +553,6 @@ TEST(MemoryAllocatorTraits, AllocateFallsBackWhenNoHintOverload)
   EXPECT_EQ(6, p[0] + p[1] + p[2]);
   Traits::deallocate(alloc, p, 3);
 
-  // 无两参重载的计数分配器：回退路径只调用一次 allocate(n)。
   Counters::allocates = 0;
   Counters::deallocates = 0;
   typedef cxx14::allocator_traits<HookingAlloc<int> > HookingTraits;
@@ -652,10 +564,8 @@ TEST(MemoryAllocatorTraits, AllocateFallsBackWhenNoHintOverload)
   EXPECT_EQ(1, Counters::deallocates);
 }
 
-// CONTRACT: memory:21
 TEST(MemoryAllocatorTraits, ConstructDestroyWithoutHooks)
 {
-  // 无 construct/destroy 钩子：回退 placement new / 显式析构，0~8 元都要支持。
   typedef cxx14::allocator_traits<MinimalAlloc<ArgPack> > Traits;
   MinimalAlloc<ArgPack> alloc;
   ArgPack *p = Traits::allocate(alloc, 1);
@@ -708,7 +618,6 @@ TEST(MemoryAllocatorTraits, ConstructDestroyWithoutHooks)
 
   Traits::deallocate(alloc, p, 1);
 
-  // 1 元参数保非 const 左值引用（T(int&) / T(volatile int&) 可构造）。
   typedef cxx14::allocator_traits<MinimalAlloc<RefOnly> > RefTraits;
   MinimalAlloc<RefOnly> ref_alloc;
   RefOnly *rp = RefTraits::allocate(ref_alloc, 1);
@@ -722,7 +631,6 @@ TEST(MemoryAllocatorTraits, ConstructDestroyWithoutHooks)
   RefTraits::destroy(ref_alloc, rp);
   RefTraits::deallocate(ref_alloc, rp, 1);
 
-  // 无钩子回退路径的析构计数与 construct 异常透传。
   Lifetime::constructed = 0;
   Lifetime::destroyed = 0;
   typedef cxx14::allocator_traits<MinimalAlloc<Lifetime> > LifeTraits;
@@ -743,10 +651,8 @@ TEST(MemoryAllocatorTraits, ConstructDestroyWithoutHooks)
   ThrowTraits::deallocate(throw_alloc, tp, 1);
 }
 
-// CONTRACT: memory:21
 TEST(MemoryAllocatorTraits, ConstructDestroyHooksPreferred)
 {
-  // 分配器提供钩子时优先调用钩子（0/1/2/3 元实测），而不是 placement new。
   typedef cxx14::allocator_traits<HookingAlloc<ArgPack> > Traits;
   HookingAlloc<ArgPack> alloc;
   ArgPack *p = Traits::allocate(alloc, 1);
@@ -777,7 +683,6 @@ TEST(MemoryAllocatorTraits, ConstructDestroyHooksPreferred)
   EXPECT_EQ(3, p->arity);
   EXPECT_EQ(24, p->sum);
 
-  // 4 元没有对应钩子 → 回退 placement new（钩子计数不变）。
   Traits::construct(alloc, p, 1, 2, 3, 4);
   EXPECT_EQ(1, Counters::hook3);
   EXPECT_EQ(4, p->arity);
@@ -792,7 +697,6 @@ TEST(MemoryAllocatorTraits, ConstructDestroyHooksPreferred)
 
   Traits::deallocate(alloc, p, 1);
 
-  // 钩子抛出的构造/析构异常必须原样透传（不吞异常、不转换类型）。
   typedef cxx14::allocator_traits<ThrowingHookAlloc<int> > ThrowingTraits;
   ThrowingHookAlloc<int> throwing_alloc;
   int *throwing_p = ThrowingTraits::allocate(throwing_alloc, 1);
@@ -801,11 +705,8 @@ TEST(MemoryAllocatorTraits, ConstructDestroyHooksPreferred)
   ThrowingTraits::deallocate(throwing_alloc, throwing_p, 1);
 }
 
-// CONTRACT: memory:21
 TEST(MemoryAllocatorTraits, ConstructWithMoveTagCarrier)
 {
-  // cxx14::tag<T> 移动载体路径：traits::construct(a,p,tag) 必须把 tag 传给 T 的
-  // tag 构造入口（C++98 的移动载体）。
   typedef cxx14::allocator_traits<MinimalAlloc<TagMovable> > Traits;
   MinimalAlloc<TagMovable> alloc;
   TagMovable *p = Traits::allocate(alloc, 1);
@@ -819,20 +720,16 @@ TEST(MemoryAllocatorTraits, ConstructWithMoveTagCarrier)
   Traits::deallocate(alloc, p, 1);
 }
 
-// CONTRACT: memory:22
 TEST(MemoryAllocatorTraits, MaxSizeMemberAndFallback)
 {
-  // 有成员用成员。
   cxx14::allocator_traits<MemberMaxSizeAlloc>::allocator_type member_alloc;
   EXPECT_EQ(static_cast<std::size_t>(7),
             cxx14::allocator_traits<MemberMaxSizeAlloc>::max_size(member_alloc));
 
-  // allocator<T> 的 max_size 成员透传。
   cxx14::allocator<int> std_alloc;
   EXPECT_EQ(std_alloc.max_size(),
             cxx14::allocator_traits<cxx14::allocator<int> >::max_size(std_alloc));
 
-  // 缺失 max_size：回退 numeric_limits<size_type>::max() / sizeof(value_type)。
   MinimalAlloc<int> minimal_alloc;
   EXPECT_EQ(static_cast<std::size_t>(-1) / sizeof(int),
             cxx14::allocator_traits<MinimalAlloc<int> >::max_size(minimal_alloc));
@@ -841,17 +738,14 @@ TEST(MemoryAllocatorTraits, MaxSizeMemberAndFallback)
             cxx14::allocator_traits<MinimalAlloc<char> >::max_size(char_alloc));
 }
 
-// CONTRACT: memory:23
 TEST(MemoryAllocatorTraits, SelectOnContainerCopyConstruction)
 {
-  // 无钩子：返回副本（有状态分配器的状态一致）。
   StatefulAlloc alloc(42);
   StatefulAlloc copy =
     cxx14::allocator_traits<StatefulAlloc>::select_on_container_copy_construction(
       alloc);
   EXPECT_EQ(42, copy.id);
 
-  // 有钩子：调用钩子（计数）。
   typedef cxx14::allocator_traits<HookingAlloc<int> > HookTraits;
   HookingAlloc<int> hook_alloc;
   Counters::soccc = 0;
@@ -860,7 +754,6 @@ TEST(MemoryAllocatorTraits, SelectOnContainerCopyConstruction)
   EXPECT_EQ(1, Counters::soccc);
   (void)selected;
 
-  // 钩子异常必须透传。
   ThrowingSocccAlloc throwing_alloc;
   EXPECT_THROW(
     cxx14::allocator_traits<ThrowingSocccAlloc>::

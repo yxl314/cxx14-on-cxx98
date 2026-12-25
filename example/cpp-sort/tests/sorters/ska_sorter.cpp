@@ -1,7 +1,3 @@
-/*
- * Copyright (c) 2017-2023 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #include <algorithm>
 #include <cstdint>
 #include <deque>
@@ -103,9 +99,6 @@ namespace
 
 TEST_CASE( "is_ska_sortable", "[ska_sorter]" )
 {
-    // This isn't really common, but we will be testing
-    // a function that isn't exposed in the interface for
-    // the sake of it
 
     SECTION( "built-in integral types" )
     {
@@ -141,12 +134,10 @@ TEST_CASE( "is_ska_sortable", "[ska_sorter]" )
 
     SECTION( "standard collections" )
     {
-        // Srings
         STATIC_CHECK( is_ska_sortable<std::string> );
         STATIC_CHECK( is_ska_sortable<std::wstring> );
         STATIC_CHECK( is_ska_sortable<std::basic_string<char16_t>> );
 
-        // Other collections
         STATIC_CHECK( is_ska_sortable<cxx14::vector<int>> );
         STATIC_CHECK( is_ska_sortable<cxx14::vector<std::string>> );
         STATIC_CHECK( is_ska_sortable<cxx14::vector<cxx14::vector<std::string>>> );
@@ -156,13 +147,11 @@ TEST_CASE( "is_ska_sortable", "[ska_sorter]" )
 
     SECTION( "pairs and tuples" )
     {
-        // cxx14::pair
         STATIC_CHECK( is_ska_sortable<cxx14::pair<int, int>> );
         STATIC_CHECK( is_ska_sortable<cxx14::pair<int, cxx14::deque<bool>>> );
         STATIC_CHECK( is_ska_sortable<cxx14::pair<cxx14::vector<cxx14::pair<int, long>>, cxx14::deque<bool>>> );
         STATIC_CHECK_FALSE( is_ska_sortable<cxx14::pair<cxx14::vector<cxx14::pair<int, long double>>, cxx14::deque<bool>>> );
 
-        // cxx14::tuple
         STATIC_CHECK( is_ska_sortable<cxx14::tuple<int>> );
         STATIC_CHECK( is_ska_sortable<cxx14::tuple<long int, int, std::string, cxx14::vector<unsigned long long>>> );
         STATIC_CHECK_FALSE( is_ska_sortable<cxx14::tuple<std::string, cxx14::vector<unsigned long long>, cxx14::deque<long double>>> );

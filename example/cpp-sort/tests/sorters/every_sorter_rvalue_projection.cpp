@@ -1,7 +1,3 @@
-/*
- * Copyright (c) 2021-2022 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #include <algorithm>
 #include <deque>
 #include <forward_list>
@@ -41,9 +37,6 @@ TEMPLATE_TEST_CASE( "random-access sorters with a projection returning an rvalue
                     cppsort::verge_sorter,
                     cppsort::wiki_sorter<> )
 {
-    // This test is meant to check that sorters can correctly handle
-    // projections that return an rvalue, we use std::negate<int> as
-    // the projection for simplicity
 
     auto distribution = dist::shuffled{};
 

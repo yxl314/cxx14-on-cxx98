@@ -1,17 +1,5 @@
 
-// Copyright Aleksey Gurtovoy 2000-2004
-//
-// Distributed under the Boost Software License, Version 1.0. 
-// (See accompanying file LICENSE_1_0.txt or copy at 
-// http://www.boost.org/LICENSE_1_0.txt)
-//
-
-// Preprocessed version of "boost/mpl/aux_/reverse_iter_fold_impl.hpp" header
-// -- DO NOT modify by hand!
-
 namespace boost { namespace mpl { namespace aux {
-
-/// forward declaration
 
 template<
       long N
@@ -44,7 +32,6 @@ template<> struct reverse_iter_fold_chunk<0>
         typedef iter0 iterator;
     };
 
-    /// ETI workaround
     template<> struct result_< int,int,int,int,int >
     {
         typedef int state;
@@ -76,7 +63,6 @@ template<> struct reverse_iter_fold_chunk<1>
         typedef iter1 iterator;
     };
 
-    /// ETI workaround
     template<> struct result_< int,int,int,int,int >
     {
         typedef int state;
@@ -113,7 +99,6 @@ template<> struct reverse_iter_fold_chunk<2>
         typedef iter2 iterator;
     };
 
-    /// ETI workaround
     template<> struct result_< int,int,int,int,int >
     {
         typedef int state;
@@ -153,7 +138,6 @@ template<> struct reverse_iter_fold_chunk<3>
         typedef iter3 iterator;
     };
 
-    /// ETI workaround
     template<> struct result_< int,int,int,int,int >
     {
         typedef int state;
@@ -196,7 +180,6 @@ template<> struct reverse_iter_fold_chunk<4>
         typedef iter4 iterator;
     };
 
-    /// ETI workaround
     template<> struct result_< int,int,int,int,int >
     {
         typedef int state;
@@ -291,7 +274,6 @@ struct reverse_iter_fold_chunk< -1 >
         typedef typename res_::iterator iterator;
     };
 
-    /// ETI workaround
     template<> struct result_< int,int,int,int,int >
     {
         typedef int state;

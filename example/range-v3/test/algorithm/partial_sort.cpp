@@ -1,23 +1,3 @@
-// Range v3 library
-//
-//  Copyright Eric Niebler 2014-present
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-
-//===----------------------------------------------------------------------===//
-//
-//                     The LLVM Compiler Infrastructure
-//
-// This file is dual licensed under the MIT and the University of Illinois Open
-// Source Licenses. See LICENSE.TXT for details.
-//
-//===----------------------------------------------------------------------===//
-
 #include <memory>
 #include <random>
 #include <algorithm>
@@ -170,7 +150,6 @@ int main()
     test_larger_sorts(1000);
     test_larger_sorts(1009);
 
-    // Check move-only types
     {
         std::vector<std::unique_ptr<int> > v(1000);
         for(int j = 0; j < (int)v.size(); ++j)
@@ -180,7 +159,6 @@ int main()
             CHECK(*v[j] == j);
     }
 
-    // Check projections
     {
         std::vector<S> v(1000, S{});
         for(int j = 0; (std::size_t)j < v.size(); ++j)

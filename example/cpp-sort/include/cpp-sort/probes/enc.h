@@ -1,13 +1,6 @@
-/*
- * Copyright (c) 2016-2022 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #ifndef CPPSORT_PROBES_ENC_H_
 #define CPPSORT_PROBES_ENC_H_
 
-////////////////////////////////////////////////////////////
-// Headers
-////////////////////////////////////////////////////////////
 #include <functional>
 #include <iterator>
 #include <utility>
@@ -78,35 +71,27 @@ namespace probe
                     return 0;
                 }
 
-                // Heads an tails of encroaching lists
                 cxx14::vector<cxx14::pair<ForwardIterator, ForwardIterator>> lists;
                 lists.emplace_back(first, first);
                 ++first;
-
-                ////////////////////////////////////////////////////////////
-                // Create encroaching lists
 
                 while (first != last) {
                     auto&& value = proj(*first);
 
                     auto& last_list = lists.back();
                     if (not comp(value, proj(*last_list.second))) {
-                        // Element belongs to the tails (bigger elements)
                         auto insertion_point = enc_lower_bound(
                             lists, value, cppsort::flip(compare), proj,
                             &cxx14::pair<ForwardIterator, ForwardIterator>::second
                         );
                         insertion_point->second = first;
                     } else if (not comp(proj(*last_list.first), value)) {
-                        // Element belongs to the heads (smaller elements)
                         auto insertion_point = enc_lower_bound(
                             lists, value, compare, proj,
                             &cxx14::pair<ForwardIterator, ForwardIterator>::first
                         );
                         insertion_point->first = first;
                     } else {
-                        // Element does not belong to the existing encroaching lists,
-                        // create a new list for it
                         lists.emplace_back(first, first);
                     }
 
@@ -133,4 +118,4 @@ namespace probe
     }
 }}
 
-#endif // CPPSORT_PROBES_ENC_H_
+#endif

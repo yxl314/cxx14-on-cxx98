@@ -1,20 +1,3 @@
-// Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
-// 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
-// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
-
-// cxx14 error 模块 1.1.9 声明与链接（2-TU ODR）单元测试：主翻译单元。
-//
-// 与 error_linkage_odr_test_tu2.cpp 由 tests/CMakeLists.txt 的
-// `<stem>_test_*.cpp` 自动链接成同一可执行文件（不改 CMake、不新增链接库）。
-// 只包含公开聚合头 <cxx14/error/error.hpp>、标准头与 gtest；不引用
-// detail/、不写平台/编译器/标准宏，不使用 std::system_error/error_code 做
-// 标准对拍（C++98 宿主面；对拍在 tests/cxx14 的 C++14 兄弟用例）。
-//
-// 契约行：docs/test-contract/error.md 的 §1.4 B2、B3（B1 的默认实参约束
-// 以 C++14 static_assert + 3 个 C++14 负向用例锁定，见 cxx14 兄弟文件）。
-
 #include <gtest/gtest.h>
 
 #include <cxx14/error/error.hpp>
@@ -27,9 +10,6 @@
 #include <string>
 #include <typeinfo>
 
-// ---------------------------------------------------------------------------
-// 辅助 TU 的声明（与 error_linkage_odr_test_tu2.cpp 严格一致）。
-// ---------------------------------------------------------------------------
 namespace cxx14_test_error_link
 {
 
@@ -73,7 +53,7 @@ bool tu2_exception_ptr_has_value(const cxx14::exception_ptr &__a);
 int tu2_nested_flow();
 void tu2_throw_runtime_error(const char *__what);
 
-} // namespace cxx14_test_error_link
+}
 
 namespace
 {
@@ -94,13 +74,8 @@ struct same_type<_T, _T>
 as_string(const char *__p)
 { return __p != 0 ? ::std::string(__p) : ::std::string("<null>"); }
 
-} // namespace
+}
 
-// 1.1.9 B3：C++98 声明与链接载体——inline 自由/成员函数唯一性、inline 函数
-// 内的类别单例（函数局部静态）、模板静态成员的 integral_constant 类外定义
-// 在跨 TU 取址时同一实体；库面不含 extern "C"、extern template 或匿名命名
-// 空间定义，也不在命名空间作用域自造 static 数据对象。
-// CONTRACT: error:B3
 TEST(ErrorLinkageOdr, InlineFunctionsAndSingletonsAreOneEntityAcrossTUs)
 {
   using namespace cxx14_test_error_link;
@@ -114,8 +89,6 @@ TEST(ErrorLinkageOdr, InlineFunctionsAndSingletonsAreOneEntityAcrossTUs)
   EXPECT_TRUE(tu2_error_code_value_fn() == &cxx14::error_code::value);
   EXPECT_TRUE(tu2_error_code_category_fn() == &cxx14::error_code::category);
 
-  // errc / errc::_enum 的 is_error_*_enum 值跨 TU 一致；静态成员地址来自
-  // integral_constant 的类外定义（唯一实体）。
   EXPECT_FALSE(tu2_errc_code_trait());
   EXPECT_TRUE(tu2_errc_condition_trait());
   EXPECT_TRUE(tu2_errc_struct_condition_trait());
@@ -132,10 +105,6 @@ TEST(ErrorLinkageOdr, InlineFunctionsAndSingletonsAreOneEntityAcrossTUs)
 	    tu2_errc_condition_trait_addr());
 }
 
-// 1.1.9 B2：operator< 为裸指针类别序（沿用 GCC 6.4 语义，1.1.7 B③ 不重开）；
-// 同类别按 value 序，跨类别先按 &category 指针序——本测试只锁定同类别与
-// 「结果等于 &a < &b」的关系，不假设两类别指针的固定大小关系。
-// CONTRACT: error:B2
 TEST(ErrorLinkageOdr, DefaultArgumentsAndMakeHelpersFollowGcc64)
 {
   using namespace cxx14_test_error_link;
@@ -153,7 +122,6 @@ TEST(ErrorLinkageOdr, DefaultArgumentsAndMakeHelpersFollowGcc64)
   EXPECT_EQ(0, cxx14::error_condition().value());
   EXPECT_EQ(&cxx14::generic_category(), &cxx14::error_condition().category());
 
-  // errc 的 make_error_code/make_error_condition 在 generic 类别，值等于枚举值。
   const cxx14::error_code code_a = tu2_make_error_code(cxx14::errc::invalid_argument);
   EXPECT_EQ(static_cast<int>(cxx14::errc::invalid_argument), code_a.value());
   EXPECT_EQ(&cxx14::generic_category(), &code_a.category());
@@ -164,15 +132,12 @@ TEST(ErrorLinkageOdr, DefaultArgumentsAndMakeHelpersFollowGcc64)
   EXPECT_EQ(static_cast<int>(cxx14::errc::invalid_argument), cond_a.value());
   EXPECT_EQ(&cxx14::generic_category(), &cond_a.category());
 
-  // 单参 error_condition(errc) 走 enable_if 模板构造（C++98 载体），与
-  // make_error_condition(errc) 同值同类别。
   const cxx14::error_condition cond_b =
     tu2_condition_from_errc(cxx14::errc::invalid_argument);
   EXPECT_EQ(cond_a.value(), cond_b.value());
   EXPECT_EQ(&cond_a.category(), &cond_b.category());
   EXPECT_TRUE(cond_a == cond_b);
 
-  // system_error 默认实参 error_code() 与 (int, category) 默认 what。
   const cxx14::system_error se_default;
   EXPECT_EQ(0, se_default.code().value());
   EXPECT_EQ(&cxx14::system_category(), &se_default.code().category());
@@ -239,7 +204,6 @@ TEST(ErrorLinkageOdr, ExceptionPtrLinkAndComparisonsAcrossTUs)
   EXPECT_TRUE(p == copy);
   EXPECT_TRUE(tu2_exception_ptr_equal(p, copy));
 
-  // 复制/赋值经过 ABI 引用计数，跨 TU 重抛类型与 code 保持。
   try
     {
       tu2_rethrow_exception_ptr(p);
@@ -265,8 +229,6 @@ TEST(ErrorLinkageOdr, ExceptionPtrLinkAndComparisonsAcrossTUs)
     { ADD_FAILURE() << "expected std::runtime_error"; }
   EXPECT_TRUE(caught_copy);
 
-  // 自由 swap：TU2 内 ADL 到 cxx14::__exception_ptr::swap（inline），
-  // 本地成员 swap；都与 std::swap 泛型可区分。
   cxx14::exception_ptr q = cxx14::make_exception_ptr(
     cxx14::system_error(33, cxx14::generic_category(), "q"));
   tu2_swap_exception_ptr(p, q);
@@ -305,7 +267,6 @@ TEST(ErrorLinkageOdr, ExceptionPtrLinkAndComparisonsAcrossTUs)
     { ADD_FAILURE() << "expected 44 after member swap"; }
   EXPECT_TRUE(caught_44);
 
-  // current_exception() 在 catch 内捕获；再抛身份保持。
   try
     {
       throw cxx14::system_error(55, cxx14::generic_category(), "cur");
@@ -335,8 +296,6 @@ TEST(ErrorLinkageOdr, NestedExceptionRethrowAcrossTUs)
 {
   using namespace cxx14_test_error_link;
 
-  // 7（内层）被 9（外层）经 throw_with_nested 包在 catch 内抛出；
-  // rethrow_if_nested 在另一 TU 触发重抛，主 TU 捕获两层的 code。
   EXPECT_EQ(97, tu2_nested_flow());
 
   cxx14::exception_ptr nested;
@@ -366,7 +325,6 @@ TEST(ErrorLinkageOdr, NestedExceptionRethrowAcrossTUs)
     { ADD_FAILURE() << "expected inner 5"; }
   EXPECT_TRUE(caught_inner);
 
-  // nested_exception() 默认构造在 catch 内捕获当前正处理的异常。
   cxx14::exception_ptr cur;
   try
     {
@@ -389,7 +347,6 @@ TEST(ErrorLinkageOdr, NestedExceptionRethrowAcrossTUs)
     { ADD_FAILURE() << "expected current 8"; }
   EXPECT_TRUE(caught_current);
 
-  // 普通（非嵌套）多态异常上 rethrow_if_nested 是空操作：不抛、不终止。
   try
     {
       throw cxx14::system_error(12, cxx14::generic_category(), "plain");
@@ -402,8 +359,6 @@ TEST(ErrorLinkageOdr, UsingAliasesShareStdEntitiesAndHierarchy)
 {
   using namespace cxx14_test_error_link;
 
-  // using 引入宿主 C++98 实体：类型同一（不是复制定义），异常层级跨模块
-  // 一致（catch std::runtime_error/exception 能接住 cxx14 抛出的对象）。
   EXPECT_TRUE((same_type<cxx14::exception, ::std::exception>::value != 0));
   EXPECT_TRUE((same_type<cxx14::bad_exception, ::std::bad_exception>::value != 0));
   EXPECT_TRUE((same_type<cxx14::terminate_handler,
@@ -426,7 +381,6 @@ TEST(ErrorLinkageOdr, UsingAliasesShareStdEntitiesAndHierarchy)
   EXPECT_TRUE((same_type<cxx14::nothrow_t, ::std::nothrow_t>::value != 0));
   EXPECT_TRUE((same_type<cxx14::new_handler, ::std::new_handler>::value != 0));
 
-  // 函数/对象造物与宿主同一实体（地址一致）。
   EXPECT_TRUE(&cxx14::terminate == &::std::terminate);
   EXPECT_TRUE(&cxx14::set_terminate == &::std::set_terminate);
   EXPECT_TRUE(&cxx14::set_new_handler == &::std::set_new_handler);
@@ -448,7 +402,6 @@ TEST(ErrorLinkageOdr, UsingAliasesShareStdEntitiesAndHierarchy)
   catch (const ::std::exception &__e)
     { EXPECT_EQ(::std::string("tu2 boom 2"), as_string(__e.what())); }
 
-  // system_error 经宿主 runtime_error 继承面被宿主基类捕获。
   try
     {
       throw cxx14::system_error(2, cxx14::generic_category(), "sys");

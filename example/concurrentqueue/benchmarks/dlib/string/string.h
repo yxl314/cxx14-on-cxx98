@@ -1,5 +1,3 @@
-// Copyright (C) 2006  Davis E. King (davis@dlib.net)
-// License: Boost Software License   See LICENSE.txt for the full license.
 #ifndef DLIB_STRINg_
 #define DLIB_STRINg_ 
 
@@ -19,8 +17,6 @@
 
 namespace dlib
 {
-
-// ----------------------------------------------------------------------------------------
 
     template <
         typename charT,
@@ -56,8 +52,6 @@ namespace dlib
         return str;
     }
 
-// ----------------------------------------------------------------------------------------
-
     template <
         typename traits,
         typename alloc
@@ -76,8 +70,6 @@ namespace dlib
         return temp;
     }
 
-// ----------------------------------------------------------------------------------------
-
     template <
         typename traits,
         typename alloc
@@ -95,8 +87,6 @@ namespace dlib
 
         return temp;
     }
-
-// ----------------------------------------------------------------------------------------
 
     template <
         typename traits,
@@ -131,7 +121,6 @@ namespace dlib
         typename std::basic_string<char,traits,alloc>::size_type i;
         for (i = 0; i < str1.size(); ++i)
         {
-            // if we hit the end of str2 then the strings aren't the same length
             if (str2[i] == '\0')
                 return false;
 
@@ -139,7 +128,6 @@ namespace dlib
                 return false;
         }
 
-        // This happens when str2 is longer than str1
         if (str2[i] != '\0')
             return false;
 
@@ -157,8 +145,6 @@ namespace dlib
     {
         return strings_equal_ignore_case(str2, str1);
     }
-
-// ----------------------------------------------------------------------------------------
 
     template <
         typename traits,
@@ -195,7 +181,6 @@ namespace dlib
         typename std::basic_string<char,traits,alloc>::size_type i;
         for (i = 0; i < str1.size() && i < num; ++i)
         {
-            // if we hit the end of str2 then the strings aren't the same length
             if (str2[i] == '\0')
                 return false;
 
@@ -219,8 +204,6 @@ namespace dlib
         return strings_equal_ignore_case(str2, str1, num);
     }
 
-// ----------------------------------------------------------------------------------------
-
     class cast_to_string_error : public error
     {
     public:
@@ -241,8 +224,6 @@ namespace dlib
         return sout.str();
     }
 
-    // don't declare this if we are using mingw because it apparently doesn't
-    // support iostreams with wchar_t?
 #if !(defined(__MINGW32__) && (__GNUC__ < 4))
     template <
         typename T
@@ -259,8 +240,6 @@ namespace dlib
     }
 #endif
 
-// ----------------------------------------------------------------------------------------
-
     inline std::string pad_int_with_zeros (
         int i,
         unsigned long width = 6
@@ -270,8 +249,6 @@ namespace dlib
         sout << std::setw(width) << std::setfill('0') << i;
         return sout.str();
     }
-
-// ----------------------------------------------------------------------------------------
 
     class string_cast_error : public error
     {
@@ -387,8 +364,6 @@ namespace dlib
     template <typename T>
     inline const T string_cast (const wchar_t* str){ return string_cast<T>(std::wstring(str)); }
 
-// ----------------------------------------------------------------------------------------
-
     class string_assign
     {
         template <
@@ -414,8 +389,6 @@ namespace dlib
             const std::basic_string<charT,traits,alloc>& str;
         };
 
-    // -------------
-
         class char_assign_helper
         {
         public:
@@ -434,8 +407,6 @@ namespace dlib
             const char* str;
         };
 
-    // -------------
-
         class wchar_t_assign_helper
         {
         public:
@@ -453,8 +424,6 @@ namespace dlib
 
             const wchar_t* str;
         };
-
-    // -------------
 
     public:
 
@@ -486,8 +455,6 @@ namespace dlib
     };
 
     const string_assign sa = string_assign();
-
-// ----------------------------------------------------------------------------------------
 
     template <
         typename charT,
@@ -588,8 +555,6 @@ namespace dlib
         const unsigned long max_per_line = 79
     ) { return wrap_string(std::basic_string<charT>(str),first_pad,rest_pad,max_per_line); }
 
-// ----------------------------------------------------------------------------------------
-
     template <
         typename charT,
         typename traits,
@@ -617,8 +582,6 @@ namespace dlib
         const std::basic_string<charT,traits,alloc>& str,
         const charT* trim_chars = _dT(charT," \t\r\n")
     ) { return ltrim(str,std::basic_string<charT,traits,alloc>(trim_chars)); }
-
-// ----------------------------------------------------------------------------------------
 
     template <
         typename charT,
@@ -648,8 +611,6 @@ namespace dlib
         const std::basic_string<charT,traits,alloc>& str,
         const charT* trim_chars = _dT(charT," \t\r\n")
     ) { return rtrim(str,std::basic_string<charT,traits,alloc>(trim_chars)); }
-
-// ----------------------------------------------------------------------------------------
 
     template <
         typename charT,
@@ -684,8 +645,6 @@ namespace dlib
         const charT* trim_chars = _dT(charT," \t\r\n")
     ) { return trim(str,std::basic_string<charT,traits,alloc>(trim_chars)); }
 
-// ----------------------------------------------------------------------------------------
-
     template <
         typename charT,
         typename traits,
@@ -698,17 +657,14 @@ namespace dlib
     )
     {
         typedef std::basic_string<charT,traits,alloc> string;
-        // if str is too big then just return str
         if (pad_length <= static_cast<long>(str.size()))
             return str;
 
-        // make the string we will padd onto the string
         string P;
         while (P.size() < pad_length - str.size())
             P += pad_string;
         P = P.substr(0,pad_length - str.size());
 
-        // return the padded string
         return str + P;
     }
 
@@ -723,8 +679,6 @@ namespace dlib
         const charT* pad_string = _dT(charT," ")
     ) { return rpad(str,pad_length,std::basic_string<charT,traits,alloc>(pad_string)); }
 
-// ----------------------------------------------------------------------------------------
-
     template <
         typename charT,
         typename traits,
@@ -737,17 +691,14 @@ namespace dlib
     )
     {
         typedef std::basic_string<charT,traits,alloc> string;
-        // if str is too big then just return str
         if (pad_length <= static_cast<long>(str.size()))
             return str;
 
-        // make the string we will padd onto the string
         string P;
         while (P.size() < pad_length - str.size())
             P += pad_string;
         P = P.substr(0,pad_length - str.size());
 
-        // return the padded string
         return P + str;
     }
 
@@ -761,8 +712,6 @@ namespace dlib
         long pad_length,
         const charT* pad_string = _dT(charT," ")
     ) { return lpad(str,pad_length,std::basic_string<charT,traits,alloc>(pad_string)); }
-
-// ----------------------------------------------------------------------------------------
 
     template <
         typename charT,
@@ -792,8 +741,6 @@ namespace dlib
         const charT* pad_string = _dT(charT," ")
     ) { return pad(str,pad_length,std::basic_string<charT,traits,alloc>(pad_string)); }
 
-// ----------------------------------------------------------------------------------------
-
     template <
         typename charT,
         typename traits,
@@ -819,8 +766,6 @@ namespace dlib
     {
         return str.substr(0,str.find_first_of(delim));
     }
-
-// ----------------------------------------------------------------------------------------
 
     template <
         typename charT,
@@ -855,8 +800,6 @@ namespace dlib
         else
             return _dT(charT,"");
     }
-
-// ----------------------------------------------------------------------------------------
 
     template <
         typename charT,
@@ -890,8 +833,6 @@ namespace dlib
         return split_on_first(str, delim.c_str());
     }
 
-// ----------------------------------------------------------------------------------------
-
     template <
         typename charT,
         typename traits,
@@ -924,8 +865,6 @@ namespace dlib
         return split_on_last(str, delim.c_str());
     }
 
-// ----------------------------------------------------------------------------------------
-
     template <
         typename charT,
         typename traits,
@@ -942,7 +881,6 @@ namespace dlib
 
         for (unsigned long i = 0; i < str.size(); ++i)
         {
-            // check if delim contains the character str[i]
             bool hit = false;
             const charT* d = delim;
             while (*d != '\0')
@@ -996,9 +934,7 @@ namespace dlib
         return split(std::string(str),delim);
     }
 
-// ----------------------------------------------------------------------------------------
-
 }
 
-#endif // DLIB_STRINg_
+#endif
 

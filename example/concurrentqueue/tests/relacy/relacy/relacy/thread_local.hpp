@@ -1,12 +1,3 @@
-/*  Relacy Race Detector
- *  Copyright (c) 2008-2013, Dmitry S. Vyukov
- *  All rights reserved.
- *  This software is provided AS-IS with no warranty, either express or implied.
- *  This software is distributed under a license and may not be copied,
- *  modified or distributed except as expressly authorized under the
- *  terms of the license contained in the file LICENSE in this distribution.
- */
-
 #ifndef RL_THREAD_LOCAL_HPP
 #define RL_THREAD_LOCAL_HPP
 #ifdef _MSC_VER
@@ -37,7 +28,6 @@ public:
     void init(void (*dtor)(intptr_t), debug_info_param info)
     {
         sign_.check(info);
-        //RL_ASSERT(index_ == -1);
         index_ = ctx().thread_local_alloc(dtor);
     }
 
@@ -153,8 +143,6 @@ private:
 inline unsigned long rl_TlsAlloc(debug_info_param info)
 {
 #ifndef RL_GC
-    //!!! may break on x64 platform
-    // TLS index is exactly DWORD (not DWORD_PTR), so one has to use indirection
     return (unsigned long)new (info) thread_local_var<void*> ();
 #else
     void* p = ctx().alloc(sizeof(thread_local_var<void*>), false, info);

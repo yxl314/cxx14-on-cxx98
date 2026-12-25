@@ -1,16 +1,3 @@
-// Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
-// 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
-// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
-
-// tuple · C++14 标准模式测试辅助 TU（1.1.10，task-246）。
-//
-// 与 tuple_cxx14_attr_ctor_test.cpp 链接为同一测试可执行文件（tests/CMakeLists.txt
-// 按 `<stem>_*.cpp` 自动收拢，不改 CMake）。本 TU 在另一翻译单元实例化同一批
-// 1.1.10 受约束默认构造/隐式转换/tuple_cat 模板，验证 SFINAE 约束与默认模板
-// 实参选路跨 TU 一致（只经公开聚合头，不引用实现细节名，无平台/标准宏）。
-
 #include <cxx14/tuple/tuple.hpp>
 
 namespace
@@ -28,7 +15,7 @@ struct tu2_implicit_default
   tu2_implicit_default() : value(3) { }
 };
 
-} // namespace
+}
 
 bool tuple_attr_ctor_tu2_probe()
 {

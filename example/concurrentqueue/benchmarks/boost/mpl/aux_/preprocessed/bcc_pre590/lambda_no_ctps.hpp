@@ -1,14 +1,4 @@
 
-// Copyright Aleksey Gurtovoy 2000-2004
-//
-// Distributed under the Boost Software License, Version 1.0. 
-// (See accompanying file LICENSE_1_0.txt or copy at 
-// http://www.boost.org/LICENSE_1_0.txt)
-//
-
-// *Preprocessed* version of the main "lambda_no_ctps.hpp" header
-// -- DO NOT modify by hand!
-
 namespace boost { namespace mpl {
 
 namespace aux {
@@ -196,7 +186,7 @@ template<> struct lambda_impl< int_<5> >
     };
 };
 
-} // namespace aux
+}
 
 template<
       typename T
@@ -205,7 +195,6 @@ template<
     >
 struct lambda
 {
-    /// Metafunction forwarding confuses MSVC 6.x
     typedef typename aux::template_arity<T>::type arity_;
     typedef typename aux::lambda_impl<arity_>
         ::template result_< T,Tag,Protect > l_;

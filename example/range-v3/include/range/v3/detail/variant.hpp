@@ -1,15 +1,3 @@
-// Range v3 library
-//
-//  Copyright Eric Niebler 2014-present
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-//
-
 #ifndef RANGES_V3_DETAIL_VARIANT_HPP
 #define RANGES_V3_DETAIL_VARIANT_HPP
 
@@ -53,10 +41,10 @@ namespace ranges
         template<std::size_t I>
         constexpr auto & emplaced_index = static_const<emplaced_index_t<I>>::value;
     }
-#else  // RANGES_CXX_INLINE_VARIABLES >= RANGES_CXX_INLINE_VARIABLES_17
+#else
     template<std::size_t I>
     inline constexpr emplaced_index_t<I> emplaced_index{};
-#endif // RANGES_CXX_INLINE_VARIABLES
+#endif
 
     struct bad_variant_access : std::logic_error
     {
@@ -105,13 +93,12 @@ namespace ranges
         {}
     };
 
-    /// \cond
     namespace detail
     {
         struct indexed_element_fn;
 
         template(typename I, typename S, typename O)(
-            requires (!sized_sentinel_for<S, I>)) //
+            requires (!sized_sentinel_for<S, I>))
         O uninitialized_copy(I first, S last, O out)
         {
             for(; first != last; ++first, ++out)
@@ -142,21 +129,21 @@ namespace ranges
 
         public:
             CPP_member
-            constexpr CPP_ctor(indexed_datum)()(                          //
-                noexcept(ranges::cxx14_port::is_nothrow_default_constructible<T>::value) //
+            constexpr CPP_ctor(indexed_datum)()(
+                noexcept(ranges::cxx14_port::is_nothrow_default_constructible<T>::value)
                     requires default_constructible<T>)
               : datum_{}
             {}
             template(typename... Ts)(
-                requires constructible_from<T, Ts...> AND (sizeof...(Ts) != 0)) //
+                requires constructible_from<T, Ts...> AND (sizeof...(Ts) != 0))
             constexpr indexed_datum(Ts &&... ts) noexcept(
                     ranges::cxx14_port::is_nothrow_constructible<T, Ts...>::value)
               : datum_(static_cast<Ts &&>(ts)...)
             {}
             template(typename U)(
                 requires (!same_as<T, U>) AND convertible_to<U, T>)
-            constexpr indexed_datum(indexed_datum<U, Index> that) //
-                noexcept(ranges::cxx14_port::is_nothrow_constructible<T, U>::value) //
+            constexpr indexed_datum(indexed_datum<U, Index> that)
+                noexcept(ranges::cxx14_port::is_nothrow_constructible<T, U>::value)
               : datum_(std::move(that.datum_))
             {}
             constexpr auto ref() noexcept
@@ -475,13 +462,11 @@ namespace ranges
         struct emplace_fn
         {
             Variant * var_;
-            // clang-format off
             template<typename...Ts>
             auto CPP_auto_fun(operator())(Ts &&...ts) (const)
             (
                 return var_->template emplace<N>(static_cast<Ts &&>(ts)...)
             )
-            // clang-format on
         };
 
         template<typename Fun, typename Variant>
@@ -490,13 +475,11 @@ namespace ranges
             Fun fun_;
             Variant * var_;
 
-            // clang-format off
             template<typename U, std::size_t N>
             auto CPP_auto_fun(operator())(indexed_element<U, N> u)
             (
                 return compose(emplace_fn<Variant, N>{var_}, fun_)(u)
             )
-            // clang-format on
         };
 
         template<typename Variant, typename Fun>
@@ -538,8 +521,6 @@ namespace ranges
         template<typename Variant>
         struct variant_get
         {
-            //////////////////////////////////////////////////////////////////////////////
-            // get
             template<std::size_t N>
             friend meta::_t<
                 ranges::cxx14_port::add_lvalue_reference<meta::at_c<meta::as_list<Variant>, N>>>
@@ -611,11 +592,8 @@ namespace ranges
         using variant_visit_results_t =
             meta::_t<variant_visit_results<Fun, meta::list<Ts...>,
                                            meta::make_index_sequence<sizeof...(Ts)>>>;
-    } // namespace detail
-    /// \endcond
+    }
 
-    /// \addtogroup group-utility
-    /// @{
     template<typename... Ts>
     struct variant
       : private detail::variant_data<Ts...>
@@ -667,7 +645,7 @@ namespace ranges
           , index_((std::size_t)-1)
         {}
         template(typename... Args)(
-            requires (sizeof...(Args) == sizeof...(Ts))) //
+            requires (sizeof...(Args) == sizeof...(Ts)))
         static constexpr bool all_convertible_to(int) noexcept
         {
             return and_v<convertible_to<Args, Ts>...>;
@@ -680,8 +658,8 @@ namespace ranges
 
     public:
         CPP_member
-        constexpr CPP_ctor(variant)()(                                         //
-            noexcept(ranges::cxx14_port::is_nothrow_default_constructible<datum_t<0>>::value) //
+        constexpr CPP_ctor(variant)()(
+            noexcept(ranges::cxx14_port::is_nothrow_default_constructible<datum_t<0>>::value)
                 requires default_constructible<datum_t<0>>)
           : variant{emplaced_index<0>}
         {}
@@ -724,7 +702,7 @@ namespace ranges
         {}
         template(typename... Args)(
             requires (!same_as<variant<Args...>, variant>) AND
-            (all_convertible_to<Args...>(0))) //
+            (all_convertible_to<Args...>(0)))
         variant(variant<Args...> that)
           : detail::variant_data<Ts...>{}
           , index_(detail::variant_move_copy_(that.index(), data_(),
@@ -732,14 +710,12 @@ namespace ranges
         {}
         variant & operator=(variant && that)
         {
-            // TODO do a simple move assign when index()==that.index()
             this->clear_();
             this->assign_(detail::move(that));
             return *this;
         }
         variant & operator=(variant const & that)
         {
-            // TODO do a simple copy assign when index()==that.index()
             this->clear_();
             this->assign_(that);
             return *this;
@@ -749,7 +725,6 @@ namespace ranges
             (all_convertible_to<Args...>(0)))
         variant & operator=(variant<Args...> that)
         {
-            // TODO do a simple copy assign when index()==that.index() //
             this->clear_();
             this->assign_(that);
             return *this;
@@ -835,8 +810,6 @@ namespace ranges
         return !(lhs == rhs);
     }
 
-    //////////////////////////////////////////////////////////////////////////////////////
-    // emplace
     template(std::size_t N, typename... Ts, typename... Args)(
         requires constructible_from<detail::variant_datum_t<N, Ts...>, Args...>)
     void emplace(variant<Ts...> & var, Args &&... args)
@@ -844,8 +817,6 @@ namespace ranges
         var.template emplace<N>(static_cast<Args &&>(args)...);
     }
 
-    //////////////////////////////////////////////////////////////////////////////////////
-    // variant_unique
     template<typename Var>
     struct variant_unique
     {};
@@ -859,8 +830,6 @@ namespace ranges
     template<typename Var>
     using variant_unique_t = meta::_t<variant_unique<Var>>;
 
-    //////////////////////////////////////////////////////////////////////////////////////
-    // unique_variant
     template<typename... Ts>
     variant_unique_t<variant<Ts...>> unique_variant(variant<Ts...> const & var)
     {
@@ -871,8 +840,7 @@ namespace ranges
         RANGES_EXPECT(res.valid());
         return res;
     }
-    /// @}
-} // namespace ranges
+}
 
 RANGES_DIAGNOSTIC_PUSH
 RANGES_DIAGNOSTIC_IGNORE_MISMATCHED_TAGS
@@ -886,7 +854,7 @@ namespace std
     template<size_t I, typename... Ts>
     struct tuple_element<I, ::ranges::variant<Ts...>> : tuple_element<I, tuple<Ts...>>
     {};
-} // namespace std
+}
 
 RANGES_DIAGNOSTIC_POP
 

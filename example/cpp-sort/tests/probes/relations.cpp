@@ -1,7 +1,3 @@
-/*
- * Copyright (c) 2016-2025 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #include <cmath>
 #include <iterator>
 #include <vector>
@@ -15,29 +11,17 @@
 
 TEST_CASE( "relations between measures of presortedness", "[probe]" )
 {
-    // The adaptive sorting literature lists a number of relations between different
-    // measures of presortedness; the following tests check that these relations are
-    // respected in the library
 
     using namespace cppsort::probe;
     using difference_type = cxx14::vector<int>::difference_type;
-
-    // Measures of Presortedness and Optimal Sorting Algorithms
-    // by Heikki Mannila
 
     rc::prop("Exc(X) ≤ Inv(X)", [](const cxx14::vector<int>& sequence) {
         return exc(sequence) <= inv(sequence);
     });
 
-    // Splitsort - an adaptive sorting algorithm
-    // by Christos Levcopoulos and Ola Petersson
-
     rc::prop("Rem(X) ≤ Inv(X)", [](const cxx14::vector<int>& sequence) {
         return rem(sequence) <= inv(sequence);
     });
-
-    // A framework for adaptive sorting
-    // by Ola Petersson and Alistair Moffat
 
     rc::prop("Runs(X) ≤ Rem(X) + 1", [](const cxx14::vector<int>& sequence) {
         return runs(sequence) <= rem(sequence) + 1;
@@ -61,9 +45,6 @@ TEST_CASE( "relations between measures of presortedness", "[probe]" )
         return (dis == 0 && max == 0) || (dis < 2 * max);
     });
 
-    // A New Measure of Presortedness
-    // by Vladimir Estivill-Castro and Derick Wood
-
     rc::prop("Dis(X) ≤ Inv(X)", [](const cxx14::vector<int>& sequence) {
         return dis(sequence) <= inv(sequence);
     });
@@ -78,22 +59,13 @@ TEST_CASE( "relations between measures of presortedness", "[probe]" )
         return inv(sequence) <= size * dis(sequence) / 2;
     });
 
-    // Practical Adaptive Sorting
-    // by Vladimir Estivill-Castro and Derick Wood
-
     rc::prop("Rem(X) ≤ 2 Exc(X)", [](const cxx14::vector<int>& sequence) {
         return rem(sequence) <= 2 * exc(sequence);
     });
 
-    // Sorting, Measures of disorder, and Worst-case performance
-    // by Vladimir Estivill-Castro and Derick Wood
-
     rc::prop("Rem(X) ≤ Ham(X)", [](const cxx14::vector<int>& sequence) {
         return rem(sequence) <= ham(sequence);
     });
-
-    // Encroaching lists as a measure of presortedness
-    // by Steven S. Skiena
 
     rc::prop("Enc(X) ≤ Runs(X)", [](const cxx14::vector<int>& sequence) {
         return enc(sequence) <= runs(sequence);
@@ -121,9 +93,6 @@ TEST_CASE( "relations between measures of presortedness", "[probe]" )
         return enc(sequence) <= exc(sequence);
     });
 
-    // Sorting Shuffled Monotone Sequences
-    // by Christos Levcopoulos and Ola Petersson
-
     rc::prop("SUS(X) ≤ Runs(X)", [](const cxx14::vector<int>& sequence) {
         return sus(sequence) <= runs(sequence);
     });
@@ -135,9 +104,6 @@ TEST_CASE( "relations between measures of presortedness", "[probe]" )
     rc::prop("Enc(X) ≤ SUS(X)", [](const cxx14::vector<int>& sequence) {
         return enc(sequence) <= sus(sequence);
     });
-
-    // Heapsort - Adapted for Presorted Files
-    // by Christos Levcopoulos and Ola Petersson
 
     rc::prop("Osc(X) ≤ 4 Inv(X)", [](const cxx14::vector<int>& sequence) {
         return osc(sequence) <= 4 * inv(sequence);
@@ -153,22 +119,13 @@ TEST_CASE( "relations between measures of presortedness", "[probe]" )
         return osc(sequence) <= size * dis(sequence);
     });
 
-    // Sublinear Merging and Natural Mergesort
-    // by Svante Carlsson, Christos Levcopoulos and Ola Petersson
-
     rc::prop("Block(X) ≤ 3 Rem(X)", [](const cxx14::vector<int>& sequence) {
         return block(sequence) <= 3 * rem(sequence);
     });
 
-    // Computing and ranking measures of presortedness
-    // by Jingsen Chen
-
     rc::prop("Enc(X) ≤ Dis(X) + 1", [](const cxx14::vector<int>& sequence) {
         return enc(sequence) <= dis(sequence) + 1;
     });
-
-    // Spearman's Footrule as a Measure of Disarray
-    // by Persi Diaconis and Ronald Lewis Graham
 
     rc::prop("Inv(X) + Exc(X) ≤ Spear(X)", [](const cxx14::vector<int>& sequence) {
         return inv(sequence) + exc(sequence) <= spear(sequence);
@@ -177,9 +134,6 @@ TEST_CASE( "relations between measures of presortedness", "[probe]" )
     rc::prop("Spear(X) ≤ 2 Inv(X)", [](const cxx14::vector<int>& sequence) {
         return spear(sequence) <= 2 * inv(sequence);
     });
-
-    // Intuitive result: a descending run can be seen as several
-    // ascending runs
 
     rc::prop("Mono(X) ≤ Runs(X)", [](const cxx14::vector<int>& sequence) {
         return mono(sequence) <= runs(sequence);

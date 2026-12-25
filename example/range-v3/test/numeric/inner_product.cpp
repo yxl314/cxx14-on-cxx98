@@ -1,27 +1,3 @@
-// Range v3 library
-//
-//  Copyright Eric Niebler 2014-present
-//  Copyright Gonzalo Brito Gadeschi 2014
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-//
-// Implementation based on the code in libc++
-//   http://http://libcxx.llvm.org/
-
-//===----------------------------------------------------------------------===//
-//
-//                     The LLVM Compiler Infrastructure
-//
-// This file is dual licensed under the MIT and the University of Illinois Open
-// Source Licenses. See LICENSE.TXT for details.
-//
-//===----------------------------------------------------------------------===//
-
 #include <range/v3/core.hpp>
 #include <range/v3/numeric/inner_product.hpp>
 #include <range/v3/algorithm/equal.hpp>
@@ -44,7 +20,6 @@ namespace
       int b[] = {6, 5, 4, 3, 2, 1};
       unsigned sa = sizeof(a) / sizeof(a[0]);
 
-      // iterator test:
       auto it3 = [](int* b1, int l1, int* b2, int i)
       {
         return ranges::inner_product(Iter1(b1), Sent1(b1+l1), Iter2(b2), i);
@@ -71,7 +46,6 @@ namespace
       CHECK(it4(a, sa, b, 0) == 56);
       CHECK(it4(a, sa, b, 10) == 66);
 
-      // rng test:
       auto rng3 = [](int* b1, int l1, int* b2, int i)
       {
         return ranges::inner_product(ranges::make_subrange(Iter1(b1), Sent1(b1+l1)), Iter2(b2), i);
@@ -99,7 +73,6 @@ namespace
       CHECK(rng4(a, sa, b, 0) == 56);
       CHECK(rng4(a, sa, b, 10) == 66);
 
-      // rng + bops:
       auto bops = [](int* b1, int l1, int* b2, int i)
       {
         return ranges::inner_product(ranges::make_subrange(Iter1(b1), Sent1(b1+l1)),
@@ -149,7 +122,6 @@ int main()
     test<const int*, RandomAccessIterator<const int*> >();
     test<const int*, const int*>();
 
-    // test projections:
     {
       S a[] = {{1}, {2}, {3}, {4}, {5}, {6}};
       S b[] = {{6}, {5}, {4}, {3}, {2}, {1}};
@@ -159,7 +131,6 @@ int main()
       using Sent1 = InputIterator<const S*>;
       using Iter2 = Iter1;
 
-      // rng + bops:
       auto bops = [&](S* b1, int l1, S* b2, int i)
       {
         return ranges::inner_product(ranges::make_subrange(Iter1(b1), Sent1(b1+l1)),
@@ -182,7 +153,6 @@ int main()
         int a[] = {1, 2, 3, 4, 5, 6};
         int b[] = {6, 5, 4, 3, 2, 1};
 
-        // raw array test:
         CHECK(ranges::inner_product(a, b, 0) == 56);
         CHECK(ranges::inner_product(a, b, 10) == 66);
     }

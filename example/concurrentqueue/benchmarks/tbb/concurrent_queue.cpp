@@ -1,27 +1,6 @@
-/*
-    Copyright 2005-2014 Intel Corporation.  All Rights Reserved.
-
-    This file is part of Threading Building Blocks. Threading Building Blocks is free software;
-    you can redistribute it and/or modify it under the terms of the GNU General Public License
-    version 2  as  published  by  the  Free Software Foundation.  Threading Building Blocks is
-    distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the
-    implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
-    See  the GNU General Public License for more details.   You should have received a copy of
-    the  GNU General Public License along with Threading Building Blocks; if not, write to the
-    Free Software Foundation, Inc.,  51 Franklin St,  Fifth Floor,  Boston,  MA 02110-1301 USA
-
-    As a special exception,  you may use this file  as part of a free software library without
-    restriction.  Specifically,  if other files instantiate templates  or use macros or inline
-    functions from this file, or you compile this file and link it with other files to produce
-    an executable,  this file does not by itself cause the resulting executable to be covered
-    by the GNU General Public License. This exception does not however invalidate any other
-    reasons why the executable file might be covered by the GNU General Public License.
-*/
-
 #include "tbb/tbb_stddef.h"
 #include "tbb/tbb_machine.h"
 #include "tbb/tbb_exception.h"
-// Define required to satisfy test in internal file.
 #define  __TBB_concurrent_queue_H
 #include "tbb/internal/_concurrent_queue_impl.h"
 #include "concurrent_monitor.h"
@@ -29,12 +8,11 @@
 #include <new>
 
 #if !TBB_USE_EXCEPTIONS && _MSC_VER
-    // Suppress "C++ exception handler used, but unwind semantics are not enabled" warning in STL headers
     #pragma warning (push)
     #pragma warning (disable: 4530)
 #endif
 
-#include <cstring>   // for memset()
+#include <cstring>
 
 #if !TBB_USE_EXCEPTIONS && _MSC_VER
     #pragma warning (pop)
@@ -43,7 +21,6 @@
 using namespace std;
 
 #if defined(_MSC_VER) && defined(_Wp64)
-    // Workaround for overzealous compiler warnings in /Wp64 mode
     #pragma warning (disable: 4267)
 #endif
 
@@ -58,9 +35,6 @@ typedef concurrent_queue_base_v3 concurrent_queue_base;
 
 typedef size_t ticket;
 
-//! A queue using simple locking.
-/** For efficiency, this class has no constructor.
-    The caller is expected to zero-initialize it. */
 struct micro_queue {
     typedef concurrent_queue_base::page page;
 
@@ -90,7 +64,6 @@ struct micro_queue {
     void make_invalid( ticket k );
 };
 
-// we need to yank it out of micro_queue because of concurrent_queue_base::deallocate_page being virtual.
 class micro_queue_pop_finalizer: no_copy {
     typedef concurrent_queue_base::page page;
     ticket my_ticket;
@@ -123,22 +96,16 @@ struct predicate_leq {
     bool operator() ( uintptr_t p ) const {return (ticket)p<=t;}
 };
 
-//! Internal representation of a ConcurrentQueue.
-/** For efficiency, this class has no constructor.
-    The caller is expected to zero-initialize it. */
 class concurrent_queue_rep {
 public:
 private:
     friend struct micro_queue;
 
-    //! Approximately n_queue/golden ratio
     static const size_t phi = 3;
 
 public:
-    //! Must be power of 2
     static const size_t n_queue = 8;
 
-    //! Map ticket to an array index
     static size_t index( ticket k ) {
         return k*phi%n_queue;
     }
@@ -154,32 +121,25 @@ public:
     micro_queue array[n_queue];
 
     micro_queue& choose( ticket k ) {
-        // The formula here approximates LRU in a cache-oblivious way.
         return array[index(k)];
     }
 
-    //! Value for effective_capacity that denotes unbounded queue.
     static const ptrdiff_t infinite_capacity = ptrdiff_t(~size_t(0)/2);
 };
 
 #if _MSC_VER && !defined(__INTEL_COMPILER)
-    // unary minus operator applied to unsigned type, result still unsigned
     #pragma warning( push )
     #pragma warning( disable: 4146 )
 #endif
 
 static void* invalid_page;
 
-//------------------------------------------------------------------------
-// micro_queue
-//------------------------------------------------------------------------
 void micro_queue::push( const void* item, ticket k, concurrent_queue_base& base,
                         concurrent_queue_base::copy_specifics op_type ) {
     k &= -concurrent_queue_rep::n_queue;
     page* p = NULL;
-    // find index on page where we would put the data
     size_t index = modulo_power_of_two( k/concurrent_queue_rep::n_queue, base.items_per_page );
-    if( !index ) {  // make a new page
+    if( !index ) {
         __TBB_TRY {
             p = base.allocate_page();
         } __TBB_CATCH(...) {
@@ -190,19 +150,17 @@ void micro_queue::push( const void* item, ticket k, concurrent_queue_base& base,
         p->next = NULL;
     }
 
-    // wait for my turn
-    if( tail_counter!=k ) // The developer insisted on keeping first check out of the backoff loop
+    if( tail_counter!=k )
         for( atomic_backoff b(true);;b.pause() ) {
             ticket tail = tail_counter;
             if( tail==k ) break;
             else if( tail&0x1 ) {
-                // no memory. throws an exception; assumes concurrent_queue_rep::n_queue>1
                 ++base.my_rep->n_invalid_entries;
                 throw_exception( eid_bad_last_alloc );
             }
         }
 
-    if( p ) { // page is newly allocated; insert in micro_queue
+    if( p ) {
         spin_mutex::scoped_lock lock( page_mutex );
         if( page* q = tail_page )
             q->next = p;
@@ -227,10 +185,9 @@ void micro_queue::push( const void* item, ticket k, concurrent_queue_base& base,
             __TBB_RETHROW();
         }
         ITT_NOTIFY( sync_releasing, p );
-        // If no exception was thrown, mark item as present.
         p->mask |= uintptr_t(1)<<index;
     }
-    else // no item; this was called from abort_push
+    else
         ++base.my_rep->n_invalid_entries;
 
     tail_counter += concurrent_queue_rep::n_queue;
@@ -326,7 +283,6 @@ concurrent_queue_base::page* micro_queue::make_copy( concurrent_queue_base& base
 void micro_queue::make_invalid( ticket k )
 {
     static concurrent_queue_base::page dummy = {static_cast<page*>((void*)1), 0};
-    // mark it so that no more pushes are allowed.
     invalid_page = &dummy;
     {
         spin_mutex::scoped_lock lock( page_mutex );
@@ -342,11 +298,8 @@ void micro_queue::make_invalid( ticket k )
 
 #if _MSC_VER && !defined(__INTEL_COMPILER)
     #pragma warning( pop )
-#endif // warning 4146 is back
+#endif
 
-//------------------------------------------------------------------------
-// concurrent_queue_base
-//------------------------------------------------------------------------
 concurrent_queue_base_v3::concurrent_queue_base_v3( size_t item_sz ) {
     items_per_page = item_sz<=  8 ? 32 :
                      item_sz<= 16 ? 16 :
@@ -388,7 +341,7 @@ void concurrent_queue_base_v3::internal_insert_item( const void* src, copy_speci
 #if DO_ITT_NOTIFY
     bool sync_prepare_done = false;
 #endif
-    if( (ptrdiff_t)(k-r.head_counter)>=e ) { // queue is full
+    if( (ptrdiff_t)(k-r.head_counter)>=e ) {
 #if DO_ITT_NOTIFY
         if( !sync_prepare_done ) {
             ITT_NOTIFY( sync_prepare, &sync_prepare_done );
@@ -427,7 +380,7 @@ void concurrent_queue_base_v3::internal_pop( void* dst ) {
 #endif
     do {
         k=r.head_counter++;
-        if ( (ptrdiff_t)(r.tail_counter-k)<=0 ) { // queue is empty
+        if ( (ptrdiff_t)(r.tail_counter-k)<=0 ) {
 #if DO_ITT_NOTIFY
             if( !sync_prepare_done ) {
                 ITT_NOTIFY( sync_prepare, dst );
@@ -455,7 +408,6 @@ void concurrent_queue_base_v3::internal_pop( void* dst ) {
         __TBB_ASSERT((ptrdiff_t)(r.tail_counter-k)>0, NULL);
     } while( !r.choose(k).pop(dst,k,*this) );
 
-    // wake up a producer..
     r.slots_avail.notify( predicate_leq(k) );
 }
 
@@ -472,15 +424,12 @@ bool concurrent_queue_base_v3::internal_pop_if_present( void* dst ) {
         k = r.head_counter;
         for(;;) {
             if( (ptrdiff_t)(r.tail_counter-k)<=0 ) {
-                // Queue is empty
                 return false;
             }
-            // Queue had item with ticket k when we looked.  Attempt to get that item.
             ticket tk=k;
             k = r.head_counter.compare_and_swap( tk+1, tk );
             if( k==tk )
                 break;
-            // Another thread snatched the item, retry.
         }
     } while( !r.choose( k ).pop( dst, k, *this ) );
 
@@ -502,15 +451,12 @@ bool concurrent_queue_base_v3::internal_insert_if_not_full( const void* src, cop
     ticket k = r.tail_counter;
     for(;;) {
         if( (ptrdiff_t)(k-r.head_counter)>=my_capacity ) {
-            // Queue is full
             return false;
         }
-        // Queue had empty slot with ticket k when we looked.  Attempt to claim that slot.
         ticket tk=k;
         k = r.tail_counter.compare_and_swap( tk+1, tk );
         if( k==tk )
             break;
-        // Another thread claimed the slot, so retry.
     }
     r.choose(k).push(src, k, *this, op_type);
     r.items_avail.notify( predicate_leq(k) );
@@ -525,11 +471,10 @@ ptrdiff_t concurrent_queue_base_v3::internal_size() const {
 bool concurrent_queue_base_v3::internal_empty() const {
     ticket tc = my_rep->tail_counter;
     ticket hc = my_rep->head_counter;
-    // if tc!=r.tail_counter, the queue was not empty at some point between the two reads.
     return ( tc==my_rep->tail_counter && ptrdiff_t(tc-hc-my_rep->n_invalid_entries)<=0 );
 }
 
-void concurrent_queue_base_v3::internal_set_capacity( ptrdiff_t capacity, size_t /*item_sz*/ ) {
+void concurrent_queue_base_v3::internal_set_capacity( ptrdiff_t capacity, size_t  ) {
     my_capacity = capacity<0 ? concurrent_queue_rep::infinite_capacity : capacity;
 }
 
@@ -553,12 +498,10 @@ void concurrent_queue_base_v3::internal_assign( const concurrent_queue_base& src
     items_per_page = src.items_per_page;
     my_capacity = src.my_capacity;
 
-    // copy concurrent_queue_rep.
     my_rep->head_counter = src.my_rep->head_counter;
     my_rep->tail_counter = src.my_rep->tail_counter;
     my_rep->n_invalid_entries = src.my_rep->n_invalid_entries;
 
-    // copy micro_queues
     for( size_t i = 0; i<my_rep->n_queue; ++i )
         my_rep->array[i].assign( src.my_rep->array[i], *this, op_type );
 
@@ -574,9 +517,6 @@ void concurrent_queue_base_v8::move_content( concurrent_queue_base_v8& src ) {
     internal_assign( src, move );
 }
 
-//------------------------------------------------------------------------
-// concurrent_queue_iterator_rep
-//------------------------------------------------------------------------
 class concurrent_queue_iterator_rep: no_assign {
 public:
     ticket head_counter;
@@ -592,7 +532,6 @@ public:
         for( size_t k=0; k<concurrent_queue_rep::n_queue; ++k )
             array[k] = rep.array[k].head_page;
     }
-    //! Set item to point to kth element.  Return true if at end of queue or item is marked valid; false otherwise.
     bool get_item( void*& item, size_t k ) {
         if( k==my_queue.my_rep->tail_counter ) {
             item = NULL;
@@ -606,10 +545,6 @@ public:
         }
     }
 };
-
-//------------------------------------------------------------------------
-// concurrent_queue_iterator_base
-//------------------------------------------------------------------------
 
 void concurrent_queue_iterator_base_v3::initialize( const concurrent_queue_base& queue, size_t offset_of_last ) {
     my_rep = cache_aligned_allocator<concurrent_queue_iterator_rep>().allocate(1);
@@ -648,23 +583,21 @@ void concurrent_queue_iterator_base_v3::advance() {
     void* tmp;
     my_rep->get_item(tmp,k);
     __TBB_ASSERT( my_item==tmp, NULL );
-#endif /* TBB_USE_ASSERT */
+#endif
     size_t i = modulo_power_of_two( k/concurrent_queue_rep::n_queue, queue.items_per_page );
     if( i==queue.items_per_page-1 ) {
         concurrent_queue_base::page*& root = my_rep->array[concurrent_queue_rep::index(k)];
         root = root->next;
     }
-    // advance k
     my_rep->head_counter = ++k;
     if( !my_rep->get_item(my_item, k) ) advance();
 }
 
 concurrent_queue_iterator_base_v3::~concurrent_queue_iterator_base_v3() {
-    //delete my_rep;
     cache_aligned_allocator<concurrent_queue_iterator_rep>().deallocate(my_rep, 1);
     my_rep = NULL;
 }
 
-} // namespace internal
+}
 
-} // namespace tbb
+}

@@ -1,15 +1,3 @@
-/// \file
-// Range v3 library
-//
-//  Copyright Casey Carter 2016
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-//
 #include <range/v3/algorithm/aux_/sort_n_with_buffer.hpp>
 #include <functional>
 #include <iostream>
@@ -17,7 +5,6 @@
 #include <range/v3/range/primitives.hpp>
 #include "../simple_test.hpp"
 
-// BUGBUGBUG
 namespace std {
     template<typename F, typename S>
     ostream& operator<<(ostream& os, std::pair<F, S> const& p)

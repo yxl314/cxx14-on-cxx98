@@ -2,18 +2,6 @@
 #ifndef BOOST_MPL_AUX_MSVC_ETI_BASE_HPP_INCLUDED
 #define BOOST_MPL_AUX_MSVC_ETI_BASE_HPP_INCLUDED
 
-// Copyright Aleksey Gurtovoy 2001-2004
-//
-// Distributed under the Boost Software License, Version 1.0. 
-// (See accompanying file LICENSE_1_0.txt or copy at 
-// http://www.boost.org/LICENSE_1_0.txt)
-//
-// See http://www.boost.org/libs/mpl for documentation.
-
-// $Id$
-// $Date$
-// $Revision$
-
 #include <boost/mpl/aux_/is_msvc_eti_arg.hpp>
 #include <boost/mpl/aux_/config/eti.hpp>
 #include <boost/mpl/aux_/config/gcc.hpp>
@@ -50,7 +38,7 @@ template< typename T > struct msvc_eti_base
 {
 };
 
-#else // !BOOST_MPL_CFG_MSVC_70_ETI_BUG
+#else
 
 template< typename T > struct msvc_eti_base
     : T
@@ -74,4 +62,4 @@ template<> struct msvc_eti_base<int>
 
 }}}
 
-#endif // BOOST_MPL_AUX_MSVC_ETI_BASE_HPP_INCLUDED
+#endif

@@ -1,14 +1,3 @@
-// Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
-// 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
-// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
-
-// container 关联容器半区：`set` 单元测试（构造/赋值/迭代器/容量/修改器/查找/
-// 观察器/分配器/非成员比较）。
-//
-// 契约来源：docs/test-contract/container-associative.md §1.1 的 A/B 行（#1–#8、#10、#11）。
-// 只使用公开聚合头；纯 C++98 + gtest。
 #include <gtest/gtest.h>
 
 #include <cxx14/container/container.hpp>
@@ -42,10 +31,8 @@ void collect_values(const Container& c, int* values, std::size_t capacity,
   *count = n;
 }
 
-} // namespace
+}
 
-// CONTRACT: container-associative:1
-// 类型别名与标准一致；set 的 key_type == value_type，iterator 即 const_iterator。
 TEST(AssocSet, TypeAliases)
 {
   EXPECT_TRUE((cxx14::is_same<IntSet::key_type, int>::value));
@@ -68,8 +55,6 @@ TEST(AssocSet, TypeAliases)
                               const IntSet::value_type&>::value));
 }
 
-// CONTRACT: container-associative:2
-// 构造族：默认/比较器/比较器+分配器/单参分配器/范围族/拷贝/拷贝+alloc/tag 移动。
 TEST(AssocSet, Constructors)
 {
   IntSet defaulted;
@@ -105,7 +90,7 @@ TEST(AssocSet, Constructors)
   IntSet copied(from_range);
   EXPECT_EQ(from_range.size(), copied.size());
   copied.erase(1);
-  EXPECT_EQ(static_cast<std::size_t>(1), from_range.count(1)); // 深拷贝
+  EXPECT_EQ(static_cast<std::size_t>(1), from_range.count(1));
 
   AllocSet copied_alloc(from_range_alloc, assoc_support::TagAlloc<int>(7));
   EXPECT_EQ(from_range_alloc.size(), copied_alloc.size());
@@ -142,8 +127,6 @@ TEST(AssocSet, Constructors)
   EXPECT_EQ(static_cast<std::size_t>(0), unequal_source.size());
 }
 
-// CONTRACT: container-associative:3
-// 赋值：copy assign 不传播 allocator；tag 移动赋值相等/不等分派；自赋值安全。
 TEST(AssocSet, Assignment)
 {
   assoc_support::AllocLedger::reset();
@@ -193,8 +176,6 @@ TEST(AssocSet, Assignment)
   EXPECT_EQ(static_cast<std::size_t>(2), self_tag.size());
 }
 
-// CONTRACT: container-associative:4
-// 迭代器：按 key 升序；反向对称；cbegin/cend/crbegin/crend；const 形态。
 TEST(AssocSet, Iterators)
 {
   IntSet s;
@@ -237,8 +218,6 @@ TEST(AssocSet, Iterators)
   EXPECT_TRUE(cit == s.begin());
 }
 
-// CONTRACT: container-associative:5
-// 容量：empty / size / max_size 随插入/清空变化。
 TEST(AssocSet, Capacity)
 {
   IntSet s;
@@ -255,9 +234,6 @@ TEST(AssocSet, Capacity)
   EXPECT_TRUE(s.empty());
 }
 
-// CONTRACT: container-associative:6
-// 修改器：insert（value/tag/hint/range）、emplace 0~8、emplace_hint、
-// erase（pos/range/key）、swap、clear。
 TEST(AssocSet, Modifiers)
 {
   IntSet s;
@@ -268,20 +244,18 @@ TEST(AssocSet, Modifiers)
   EXPECT_FALSE(inserted.second);
   EXPECT_EQ(static_cast<std::size_t>(1), s.size());
 
-  // tag 形态：int 无 tag 构造入口 -> 退化为拷贝路径。
   int value = 4;
   EXPECT_TRUE(s.insert(cxx14::move(value)).second);
   EXPECT_EQ(static_cast<std::size_t>(1), s.count(4));
 
-  s.insert(s.begin(), 5); // hint + value
+  s.insert(s.begin(), 5);
   int hint_value = 6;
-  s.insert(s.cbegin(), cxx14::move(hint_value)); // hint + tag
+  s.insert(s.cbegin(), cxx14::move(hint_value));
 
   const int range[] = {7, 8, 9};
   s.insert(range, range + 3);
   EXPECT_EQ(static_cast<std::size_t>(7), s.size());
 
-  // tag 构造入口存在（Tracked 有 tag 构造）：insert(tag) 走就地构造分支。
   TrackedSet tracked_set;
   assoc_support::Tracked tracked(42);
   EXPECT_TRUE(tracked_set.insert(cxx14::move(tracked)).second);
@@ -290,7 +264,6 @@ TEST(AssocSet, Modifiers)
   tracked_set.insert(tracked_set.cbegin(), cxx14::move(hint_tracked));
   EXPECT_EQ(static_cast<std::size_t>(2), tracked_set.size());
 
-  // emplace 0~8 元（值类型 Multi 的 0~8 元构造）。
   cxx14::set<assoc_support::Multi> em;
   em.emplace();
   em.emplace(1);
@@ -315,7 +288,6 @@ TEST(AssocSet, Modifiers)
   hint_em.emplace_hint(hint_em.end(), 1, 2, 3, 4, 5, 6, 7, 8);
   EXPECT_EQ(static_cast<std::size_t>(9), hint_em.size());
 
-  // erase(pos) / erase(range) / erase(key)。
   IntSet erasing;
   for (int i = 1; i <= 6; ++i)
     erasing.insert(i);
@@ -328,7 +300,6 @@ TEST(AssocSet, Modifiers)
   IntSet::iterator last = erasing.erase(erasing.begin(), erasing.end());
   EXPECT_TRUE(last == erasing.end());
 
-  // swap：成员 / ADL 非成员。
   IntSet left;
   left.insert(1);
   IntSet right;
@@ -343,9 +314,6 @@ TEST(AssocSet, Modifiers)
   EXPECT_EQ(static_cast<std::size_t>(2), left.size());
 }
 
-// CONTRACT: container-associative:7
-// 查找：count/find/lower_bound/upper_bound/equal_range 的 const/非 const 形态；
-// 等价键区间连续且半开。
 TEST(AssocSet, Lookup)
 {
   IntSet s;
@@ -382,8 +350,6 @@ TEST(AssocSet, Lookup)
   EXPECT_TRUE(cs.equal_range(35).first == cs.equal_range(35).second);
 }
 
-// CONTRACT: container-associative:8
-// 观察器：key_comp 返回比较器副本（有状态比较器状态可观察）。
 TEST(AssocSet, Observers)
 {
   StatefulSet s((assoc_support::StatefulLess(5)));
@@ -396,8 +362,6 @@ TEST(AssocSet, Observers)
   EXPECT_EQ(5, copy.key_comp().bias);
 }
 
-// CONTRACT: container-associative:10
-// 分配器感知：get_allocator 返回构造用分配器；插入/拷贝/赋值/swap/clear 配平。
 TEST(AssocSet, AllocatorBalance)
 {
   assoc_support::AllocLedger::reset();
@@ -428,8 +392,6 @@ TEST(AssocSet, AllocatorBalance)
   EXPECT_TRUE(assoc_support::AllocLedger::balanced());
 }
 
-// CONTRACT: container-associative:11
-// 非成员比较：==/!=/</<=/>/>= 按字典序；大小不同与同大小不同值两向均测。
 TEST(AssocSet, Comparisons)
 {
   IntSet empty;
@@ -442,7 +404,7 @@ TEST(AssocSet, Comparisons)
   two.insert(2);
 
   IntSet empty_other;
-  EXPECT_TRUE(empty == empty_other); // 等价关系（不同对象）
+  EXPECT_TRUE(empty == empty_other);
   IntSet one_copy(one);
   EXPECT_TRUE(one == one_copy);
   EXPECT_FALSE(one == empty);

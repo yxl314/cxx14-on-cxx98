@@ -1,4 +1,3 @@
-//! [ints example]
 #include <iostream>
 #include <vector>
 #include <range/v3/view/iota.hpp>
@@ -9,4 +8,3 @@ int main()
 
     std::cout << numbers << '\n';
 }
-//! [ints example]

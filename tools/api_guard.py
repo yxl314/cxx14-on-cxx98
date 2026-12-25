@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# -*- coding: utf-8 -*-
 """api_guard.py —— 底层 API 调用层守卫（零白名单，违规硬失败）。
 
 用 Clang AST（clang-query）检查公共头/业务代码是否直接调用底层 API：
@@ -64,17 +63,14 @@ import tempfile
 _HERE = os.path.dirname(os.path.abspath(__file__))
 if _HERE not in sys.path:
     sys.path.insert(0, _HERE)
-from gate import proc as proc_mod  # noqa: E402
-from gate.console import configure_stdio  # noqa: E402
-from gate.configio import load_rules as _load_rules  # noqa: E402
+from gate import proc as proc_mod
+from gate.console import configure_stdio
+from gate.configio import load_rules as _load_rules
 
 DEFAULT_RULES = "tools/config/api_rules.json"
 TIMEOUT_QUERY = 240
 
 
-# ---------------------------------------------------------------------------
-# 配置
-# ---------------------------------------------------------------------------
 def load_rules(repo, explicit=None):
     return _load_rules("api_guard", repo, DEFAULT_RULES, explicit,
                        keys=("rules",))
@@ -100,17 +96,12 @@ def find_clang_query(explicit=None):
     return None
 
 
-# ---------------------------------------------------------------------------
-# 平台 / compile_commands
-# ---------------------------------------------------------------------------
 PLATFORM_CHOICES = ("auto", "posix", "windows")
-# 从 compile_commands.json 透传给 probe 的编译标志（Windows 目标头/宏/ABI）。
 _COMPILE_DB_PREFIXES = ("-D", "-U", "-I", "-isystem", "-iquote", "-idirafter",
                         "-std=", "-target=", "--target=", "-fms-", "-m",
                         "-fno-", "-f")
 _COMPILE_DB_SEPARATE = ("-I", "-isystem", "-iquote", "-idirafter",
                         "-target", "--target")
-# clang-cl 的 /D /I /std: /fms-* 需归一化为 clang driver 标志。
 _SLASH_MAP = (("/D", "-D"), ("/U", "-U"), ("/I", "-I"),
               ("/std:", "-std:"), ("/fms-", "-fms-"), ("/Fms-", "-fms-"))
 
@@ -245,9 +236,6 @@ def windows_preflight(clang_query, extra_args):
         shutil.rmtree(tmp, ignore_errors=True)
 
 
-# ---------------------------------------------------------------------------
-# clang-query 执行
-# ---------------------------------------------------------------------------
 _DIAG_ERROR_RE = re.compile(r":\d+:\d+:\s+(?:fatal\s+)?error:", re.IGNORECASE)
 _ERROR_PREFIXES = ("error:", "fatal error:", "error parsing matcher")
 
@@ -336,7 +324,7 @@ def _timeout_error(proc):
     proc.kill()
     try:
         out, _ = proc.communicate()
-    except Exception:  # noqa: BLE001 - 超时清理失败不覆盖原始超时
+    except Exception:
         out = b""
     text = out.decode("utf-8", "replace")
     return "clang-query 超时（%ss）：%s" % (TIMEOUT_QUERY,
@@ -389,9 +377,6 @@ def write_probes(include_dir, outdir, tu_mode):
     return probes
 
 
-# ---------------------------------------------------------------------------
-# 命中分类 / 白名单
-# ---------------------------------------------------------------------------
 def normalize_hit(path, cwd, include_dir, probe_paths):
     """把命中路径归一化为 (kind, rel)。
 
@@ -457,8 +442,6 @@ def _build_hit(rule, query, probe_name, hit, cwd, include_dir, probes):
         return None
     owners = rule.get("owner_paths", [])
     exps = _expand_macros(expansions, cwd, include_dir, probes, owners)
-    # 归属：root 在 owner_paths，或其合法平台收口宏定义也在 owner_paths
-    # （AST 证明 raw 调用来自平台宏展开）。
     owned = _is_owned(rel, owners) or any(e["owned"] for e in exps)
     return {
         "rule": rule["id"],
@@ -788,14 +771,11 @@ def _selftest_posix_run(tmp, inc, probe, rules, clang_query):
     hits, query_errors = scan(tmp, inc, clang_query, [("selftest", probe)],
                               rules)
     owned, violations = classify_hits(hits)
-    # 正常 POSIX 运行：本次运行证明覆盖 posix；win32 规则 N/A（不计未覆盖）。
     uncovered = uncovered_rules(rules, "posix", {"posix"})
     na_posix = partition_rules(rules, "posix")[1]
-    # 适用平台但无法证明覆盖（例如缺目标预检/跨目标执行）必须 FAIL。
     uncovered_missing = uncovered_rules(rules, "posix", set())
     cdb_flags, cdb_file = _selftest_compile_db(tmp, probe)
     win_uncovered = uncovered_rules(rules, "windows", {"windows"})
-    # Windows 模式在非 Windows 宿主必须“未验证=FAIL（退出 2）”，不能 PASS。
     win_rc, win_text = _run_selftest_cli(tmp, ["--platform", "windows"])
     return {"hits": hits, "query_errors": query_errors, "owned": owned,
             "violations": violations, "uncovered": uncovered,
@@ -876,7 +856,6 @@ def _selftest_win32_run(tmp, win_inc, win_probe, win_rules, clang_query):
               if h["file"].endswith("detail/platform/os/win32/fake_win32.hpp")]
     win_bad = [h for h in win_violations
                if h["file"].endswith("concurrency/bad_win32.hpp")]
-    # 缺 clang-query：环境失败 rc=2，不是 PASS。
     missing_rc, missing_text = _run_selftest_cli(
         tmp, ["--platform", "windows",
               "--clang-query", os.path.join(tmp, "no-such-clang-query")])
@@ -998,7 +977,6 @@ def selftest(clang_query, verbose=False):
         obs.update(_selftest_win32_run(tmp, win_inc, win_probe, win_rules,
                                        clang_query))
         cases = _selftest_cases(obs)
-        # 违规 → FAIL
         _ = print_report(obs["hits"], obs["owned"], obs["violations"],
                          obs["uncovered"], obs["na_posix"], rules,
                          "<selftest>", "selftest", verbose=False,

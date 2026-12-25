@@ -1,13 +1,6 @@
-/*
- * Copyright (c) 2015-2023 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #ifndef CPPSORT_DETAIL_COMPARISON_COUNTER_H_
 #define CPPSORT_DETAIL_COMPARISON_COUNTER_H_
 
-////////////////////////////////////////////////////////////
-// Headers
-////////////////////////////////////////////////////////////
 #include <utility>
 #include <cpp-sort/utility/as_function.h>
 #include <cpp-sort/utility/branchless_traits.h>
@@ -36,14 +29,10 @@ namespace cppsort
                     return comp(static_cast<T&&>(lhs), static_cast<U&&>(rhs));
                 }
 
-                // Accessible member data
                 Compare compare;
 
             private:
 
-                // Comparison functions are generally passed by value,
-                // therefore we need to know where is the original counter
-                // in order to increment it
                 CountType& count;
         };
     }
@@ -55,12 +44,9 @@ namespace cppsort
             cppsort::detail::comparison_counter<Compare, CountType>,
             T
         >:
-            // Lie about being branchless if needed: what matters is to get
-            // an accurate count of the number of comparisons performed by
-            // algorithms even when not under analysis
             is_probably_branchless_comparison<Compare, T>
         {};
     }
 }
 
-#endif // CPPSORT_DETAIL_COMPARISON_COUNTER_H_
+#endif

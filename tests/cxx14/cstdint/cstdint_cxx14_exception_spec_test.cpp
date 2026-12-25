@@ -1,28 +1,3 @@
-// Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
-// 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
-// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
-
-// cstdint · C++14 标准模式异常规范对拍（1.1.5 noexcept/throw 审计）。
-//
-// 1.1.5 主题：noexcept/throw/异常规范。cstdint 的公开面只有 28 个定宽类型别名
-// 与 55 个 limits/常量构造宏（无类、无函数、无成员、无模板），不存在可写
-// throw()/noexcept 的声明；本 TU 在 C++14 标准模式下逐项锁定：
-//   * 28 个别名与 std 同型（std::is_same），标量值初始化/拷贝/转换/赋值均
-//     noexcept；
-//   * 自立 trait（cxx14::is_nothrow_*）与 std（std::is_nothrow_*）对 28 别名
-//     逐值一致且为 true（默认/拷贝/移动构造、拷贝/移动赋值、析构、int 构造/
-//     赋值）；
-//   * 55 个宏的展开都只是标量常量表达式（noexcept 恒 true），且可参与算术/
-//     转换表达式（noexcept 仍为 true）；
-//   * noexcept(expr) 在 cxx14 别名与 std 别名上逐项一致。
-// 分类行来源：docs/API分析/api-surface/classification/cstdint.csv（本模块为
-// N/A 面：无异常规范声明对象）；C++98 侧由 tests/unit/cxx14/cstdint_* 锁定。
-//
-// 编译标准：-std=c++14（tests/CMakeLists.txt 源文件级 COMPILE_FLAGS）；只经
-// 公开聚合头；无平台/编译器分支。
-
 #include <cxx14/cstdint.hpp>
 #include <cxx14/type_traits/type_traits.hpp>
 
@@ -32,12 +7,6 @@
 #include <cstdint>
 #include <type_traits>
 #include <utility>
-
-// ---------------------------------------------------------------------------
-// 28 个类型别名：与 std 同型 + noexcept(expr)/is_nothrow_* 对拍
-// ---------------------------------------------------------------------------
-
-
 
 static_assert(::std::is_same<::cxx14::int8_t, ::std::int8_t>::value,
               "cxx14::int8_t 与 std::int8_t 不同型");
@@ -1804,11 +1773,6 @@ static_assert(
     "is_nothrow_assignable<uintmax_t&, int> 非 true 或与 std 不一致");
 
 
-// ---------------------------------------------------------------------------
-// 55 个宏：展开均为标量常量表达式，noexcept(M) 恒 true
-// ---------------------------------------------------------------------------
-
-
 static_assert(noexcept(INT8_MIN), "INT8_MIN 的展开不是 noexcept 标量表达式");
 
 static_assert(noexcept(INT16_MIN), "INT16_MIN 的展开不是 noexcept 标量表达式");
@@ -1920,7 +1884,6 @@ static_assert(noexcept(INTMAX_C(1)), "INTMAX_C(1) 的展开不是 noexcept 标�
 static_assert(noexcept(UINTMAX_C(1)), "UINTMAX_C(1) 的展开不是 noexcept 标量表达式");
 
 
-// 标量算术/转换/比较表达式沿用同一 noexcept 结论（不因类型而改变）。
 static_assert(noexcept(static_cast<::cxx14::int64_t>(::cxx14::uint32_t(1))),
               "int64_t 转换不应抛");
 static_assert(noexcept(static_cast<::cxx14::intmax_t>(UINTMAX_C(1))),

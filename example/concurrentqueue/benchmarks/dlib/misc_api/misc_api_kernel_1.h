@@ -1,5 +1,3 @@
-// Copyright (C) 2004  Davis E. King (davis@dlib.net)
-// License: Boost Software License   See LICENSE.txt for the full license.
 #ifndef DLIB_MISC_API_KERNEl_1_
 #define DLIB_MISC_API_KERNEl_1_
 
@@ -16,18 +14,12 @@
 namespace dlib
 {
 
-// ----------------------------------------------------------------------------------------
-
     void sleep (
         unsigned long milliseconds
     );
 
-// ----------------------------------------------------------------------------------------
-
     std::string get_current_dir (
     );
-
-// ----------------------------------------------------------------------------------------
 
     class set_current_dir_error : public error
     {
@@ -41,24 +33,8 @@ namespace dlib
         const std::string& new_dir
     );
 
-// ----------------------------------------------------------------------------------------
-
     class timestamper 
     {
-        /*!
-            INITIAL VALUE
-                - last_time == 0
-                - offset == 0
-                - dword_max == 2^32
-
-            CONVENTION
-                - last_time == the time returned by GetTickCount() the last time we
-                  called it.
-                - offset == the number of microseconds we should add to the result of
-                  GetTickCount() so that it is correct.
-                - dword_max == 2^32.  
-                  This is the number of values representable by a DWORD.  
-        !*/
 
         mutable unsigned long last_time;
         mutable uint64 offset;
@@ -78,8 +54,6 @@ namespace dlib
         ) const;
     };
 
-// ----------------------------------------------------------------------------------------
-
     class dir_create_error : public error 
     {
     public:
@@ -98,13 +72,11 @@ namespace dlib
         const std::string& dir
     );
 
-// ----------------------------------------------------------------------------------------
-
 }
 
 #ifdef NO_MAKEFILE
 #include "misc_api_kernel_1.cpp"
 #endif
 
-#endif // DLIB_MISC_API_KERNEl_1_
+#endif
 

@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# -*- coding: utf-8 -*-
 """tools/ 代码质量审计（CPD 重复代码 + PMD-lite 静态检查）。
 
 背景
@@ -57,14 +56,14 @@ _HERE = os.path.dirname(os.path.abspath(__file__))
 if _HERE not in sys.path:
     sys.path.insert(0, _HERE)
 
-from gate.console import configure_stdio  # noqa: E402
-from gate import profile                                # noqa: E402
-from gate.configio import load_json                     # noqa: E402
-from gate.layout import (EXIT_FAIL, EXIT_OK, EXIT_SKIP,  # noqa: E402
+from gate.console import configure_stdio
+from gate import profile
+from gate.configio import load_json
+from gate.layout import (EXIT_FAIL, EXIT_OK, EXIT_SKIP,
                          resolve_repo)
-from gate.proc import run as run_proc                   # noqa: E402
-from gate.selftest import SelfChecks                    # noqa: E402
-from gate.source import iter_files, read_text, rel_posix, write_text  # noqa: E402
+from gate.proc import run as run_proc
+from gate.selftest import SelfChecks
+from gate.source import iter_files, read_text, rel_posix, write_text
 
 PROF = profile.load()
 
@@ -87,9 +86,6 @@ RULES = (
 ANSI_RE = re.compile(r"\x1b\[[0-9;]*m")
 
 
-# ---------------------------------------------------------------------------
-# AST 度量（只依赖标准库；函数均保持短小以自证）
-# ---------------------------------------------------------------------------
 def iter_python_files(tools_dir, include_gate=False):
     """tools/ 下 Python 文件（排序）；默认只入口脚本（gate/ 为共享框架另行统计）。"""
     out = []
@@ -181,10 +177,10 @@ def _is_docstring(stmt):
     if not isinstance(stmt, ast.Expr):
         return False
     value = stmt.value
-    constant = getattr(ast, "Constant", None)      # Python >= 3.8
+    constant = getattr(ast, "Constant", None)
     if constant is not None and isinstance(value, constant):
         return isinstance(value.value, str)
-    str_node = getattr(ast, "Str", None)           # Python 3.5/3.6
+    str_node = getattr(ast, "Str", None)
     return str_node is not None and isinstance(value, str_node)
 
 
@@ -192,7 +188,7 @@ def _module_dump(body):
     """函数体 AST 文本：兼容 Python 3.5（ast.Module 无 type_ignores 字段）。"""
     try:
         module = ast.Module(body=body, type_ignores=[])
-    except TypeError:                              # Python < 3.8
+    except TypeError:
         module = ast.Module(body=body)
     return ast.dump(module)
 
@@ -205,9 +201,6 @@ def normalized_body(func):
     return _module_dump(body)
 
 
-# ---------------------------------------------------------------------------
-# 逐文件检查
-# ---------------------------------------------------------------------------
 def _function_rules(rel, tree, th):
     bad = []
     for node in iter_functions(tree):
@@ -286,9 +279,6 @@ def duplicate_bodies(trees):
     return bad
 
 
-# ---------------------------------------------------------------------------
-# CPD：优先 jscpd，其次 pmd cpd；都缺失 → SKIP
-# ---------------------------------------------------------------------------
 def _find_external(names):
     for name in names:
         path = shutil.which(name)
@@ -344,9 +334,6 @@ def run_cpd(tools_dir, th, ignore_tests=True):
     return "SKIP", "未找到外部 CPD 工具（jscpd / pmd cpd）：本轮不判定重复代码"
 
 
-# ---------------------------------------------------------------------------
-# 例外与汇总
-# ---------------------------------------------------------------------------
 def load_exceptions(root):
     """读取可审计例外：{(tools 相对路径, rule): reason}。"""
     path = os.path.join(root, EXCEPTIONS_REL)
@@ -360,7 +347,6 @@ def load_exceptions(root):
     return out
 
 
-# CPD 工具缺失时的默认退出码（77 = CTest 约定的 SKIP；config 可覆盖）。
 CPD_MISSING_EXIT_DEFAULT = EXIT_SKIP
 
 
@@ -372,7 +358,7 @@ def load_cpd_policy(root):
         return policy
     try:
         data = load_json(path)
-    except Exception:                                  # noqa: BLE001 - 配置坏不致命
+    except Exception:
         return policy
     cpd = data.get("cpd") or {}
     if isinstance(cpd.get("missing_tool_exit_code"), int):
@@ -504,9 +490,6 @@ def print_report(payload, skip_exit_code=None):
     return EXIT_OK
 
 
-# ---------------------------------------------------------------------------
-# 自检：合成树正例/反例（不依赖真实仓库）
-# ---------------------------------------------------------------------------
 def _fixture_good():
     return '''\
 """小工具。"""
@@ -598,7 +581,6 @@ def _selftest_rules(checks):
         checks.expect("违规合成树覆盖全部 PMD 规则",
                        set(want).issubset(got), "实际 %s" % sorted(got))
 
-        # 例外登记：bad.py 的全部 PMD 规则 + dup_a/dup_b 的 DUP 规则放行。
         rules_bad = [r for r, _t in RULES if r != "PMD-DUP-FUNC"]
         entries = [{"path": "bad.py", "rules": rules_bad, "reason": "合成例外"},
                    {"path": "dup_a.py", "rules": ["PMD-DUP-FUNC"],
@@ -659,9 +641,6 @@ def run_selftest():
     return checks.report("PMD-lite 全规则命中 + 例外生效 + CPD 判 FAIL/SKIP")
 
 
-# ---------------------------------------------------------------------------
-# CLI
-# ---------------------------------------------------------------------------
 def main():
     configure_stdio()
     ap = argparse.ArgumentParser(

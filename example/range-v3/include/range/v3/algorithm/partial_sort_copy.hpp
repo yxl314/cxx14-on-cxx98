@@ -1,15 +1,3 @@
-/// \file
-// Range v3 library
-//
-//  Copyright Eric Niebler 2013-present
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-//
 #ifndef RANGES_V3_ALGORITHM_PARTIAL_SORT_COPY_HPP
 #define RANGES_V3_ALGORITHM_PARTIAL_SORT_COPY_HPP
 
@@ -33,11 +21,8 @@
 
 namespace ranges
 {
-    /// \addtogroup group-algorithms
-    /// @{
     RANGES_FUNC_BEGIN(partial_sort_copy)
 
-        /// \brief function template \c partial_sort_copy
         template(typename I,
                  typename SI,
                  typename O,
@@ -55,7 +40,7 @@ namespace ranges
                                                    SO out_end,
                                                    C pred = C{},
                                                    PI in_proj = PI{},
-                                                   PO out_proj = PO{}) //
+                                                   PO out_proj = PO{})
         {
             O r = out_begin;
             if(r != out_end)
@@ -82,7 +67,6 @@ namespace ranges
             return r;
         }
 
-        /// \overload
         template(typename InRng,
                  typename OutRng,
                  typename C = less,
@@ -98,7 +82,7 @@ namespace ranges
                                                                              OutRng && out_rng,
                                                                              C pred = C{},
                                                                              PI in_proj = PI{},
-                                                                             PO out_proj = PO{}) //
+                                                                             PO out_proj = PO{})
         {
             return (*this)(begin(in_rng),
                            end(in_rng),
@@ -115,8 +99,7 @@ namespace ranges
     {
         using ranges::partial_sort_copy;
     }
-    /// @}
-} // namespace ranges
+}
 
 #include <range/v3/detail/epilogue.hpp>
 

@@ -1,7 +1,3 @@
-/*
- * Copyright (c) 2016-2021 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #include <algorithm>
 #include <iomanip>
 #include <iostream>
@@ -16,11 +12,9 @@ using sort_f = void (*)(Collection<T>&, Compare);
 
 struct compare_t
 {
-    // Count copies and moves
     int& copies;
     int& moves;
 
-    // Ensure that the class isn't ever used after a move
     bool has_moved = false;
 
     compare_t(int& copies, int& moves):
@@ -45,7 +39,6 @@ struct compare_t
         moves += 1;
     }
 
-    // Ensure that algorithms accept copy-constructible comparisons
     compare_t& operator=(const compare_t&) = delete;
     compare_t& operator=(compare_t&&) = delete;
 
@@ -85,18 +78,15 @@ int main()
         auto&& name = sort_item.first;
         auto&& sort = sort_item.second;
 
-        // Initialize collection to sort
         std::vector<int> collection(1'000, 0);
         std::iota(std::begin(collection), std::end(collection), 0);
-        std::mt19937 engine(1477332479); // constant seed
+        std::mt19937 engine(1477332479);
         std::shuffle(std::begin(collection), std::end(collection), engine);
 
-        // Initialize comparator
         int copies = 0;
         int moves = 0;
         compare_t compare(copies, moves);
 
-        // Perform the sort
         sort(collection, compare);
         std::cout << std::left << std::setw(25) << (name + ":"s)
                   << std::left << std::setw(10) << copies << " copies,\t"

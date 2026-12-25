@@ -1,13 +1,6 @@
-/*
- * Copyright (c) 2016-2026 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #ifndef CPPSORT_COMPARATORS_WEAK_LESS_H_
 #define CPPSORT_COMPARATORS_WEAK_LESS_H_
 
-////////////////////////////////////////////////////////////
-// Headers
-////////////////////////////////////////////////////////////
 #include <cmath>
 #include <type_traits>
 #include <utility>
@@ -22,8 +15,6 @@ namespace cppsort
 {
     namespace detail
     {
-        ////////////////////////////////////////////////////////////
-        // Weak order for floating point types
 
         template<typename T>
         auto weak_less(T lhs, T rhs)
@@ -38,9 +29,6 @@ namespace cppsort
             return lhs_weight < rhs_weight;
         }
 
-        ////////////////////////////////////////////////////////////
-        // Generic overload: a total order is also a weak order
-
         template<typename T>
         constexpr auto weak_less(const T& lhs, const T& rhs)
             noexcept(noexcept(cppsort::total_less(lhs, rhs)))
@@ -51,9 +39,6 @@ namespace cppsort
         {
             return cppsort::total_less(lhs, rhs);
         }
-
-        ////////////////////////////////////////////////////////////
-        // Customization point
 
         struct weak_less_fn
         {
@@ -78,8 +63,6 @@ namespace cppsort
         >::value;
     }
 
-    // Branchless traits
-
     namespace utility
     {
         template<typename T>
@@ -89,4 +72,4 @@ namespace cppsort
     }
 }
 
-#endif // CPPSORT_COMPARATORS_WEAK_LESS_H_
+#endif

@@ -1,7 +1,3 @@
-/*
- * Copyright (c) 2015-2022 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #include <functional>
 #include <type_traits>
 #include <vector>
@@ -101,14 +97,9 @@ namespace
 TEST_CASE( "sorter_facade with sorters overloaded for iterables",
            "[sorter_facade][comparison][projection]" )
 {
-    // Some sorters can optimize the computations a bit by adding
-    // overloaded operator() that take a full iteratable instead
-    // of a pair of iterators. We need to make sure that these
-    // optimizations work too.
 
     using wrapper = generic_wrapper<int>;
 
-    // Collection to "sort"
     cxx14::vector<int> vec;
     cxx14::vector<wrapper> vec_wrap;
 

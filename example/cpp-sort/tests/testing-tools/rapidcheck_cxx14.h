@@ -1,11 +1,3 @@
-/*
- * Copyright (c) 2026
- * SPDX-License-Identifier: MIT
- *
- * Port adaptation: RapidCheck only ships Arbitrary specialisations for the host
- * std containers; the tests generate cxx14 containers.  Bridge through
- * std::vector and rebuild the cxx14 container from the generated values.
- */
 #ifndef CPPSORT_TESTSUITE_RAPIDCHECK_CXX14_H_
 #define CPPSORT_TESTSUITE_RAPIDCHECK_CXX14_H_
 
@@ -44,4 +36,4 @@ namespace rc
       { return cppsort_test::arbitrary_container_from_vector<cxx14::forward_list<int>>(); } };
 }
 
-#endif // CPPSORT_TESTSUITE_RAPIDCHECK_CXX14_H_
+#endif

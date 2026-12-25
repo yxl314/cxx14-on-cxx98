@@ -1,12 +1,3 @@
-/*  Relacy Race Detector
- *  Copyright (c) 2008-2013, Dmitry S. Vyukov
- *  All rights reserved.
- *  This software is provided AS-IS with no warranty, either express or implied.
- *  This software is distributed under a license and may not be copied,
- *  modified or distributed except as expressly authorized under the
- *  terms of the license contained in the file LICENSE in this distribution.
- */
-
 #ifndef RL_PLATFORM_HPP
 #define RL_PLATFORM_HPP
 #ifdef _MSC_VER
@@ -75,7 +66,6 @@ inline void switch_to_fiber(fiber_t fib, fiber_t)
     SwitchToFiber(fib);
 }
 
-// work-around for some versions of cygwin
 extern "C" inline int __gxx_personality_v0()
 {
     return 0;
@@ -83,31 +73,6 @@ extern "C" inline int __gxx_personality_v0()
 
 #ifdef RL_WIN
 #else
-
-/*
-inline unsigned get_tick_count()
-{
-    return GetTickCount();
-}
-
-typedef void* fiber_t;
-
-struct ucontext_t
-{
-    struct stack_t
-    {
-        void* ss_sp;
-        size_t ss_size;
-    };
-    stack_t uc_stack;
-    void* uc_link;
-
-};
-void getcontext(void*) {}
-void makecontext(void*, void(*)(), int, void*) {}
-void swapcontext(void*, void*) {}
-
-*/
 
 #endif
 
@@ -152,7 +117,6 @@ inline void create_fiber(fiber_t& fib, void(*fiber_proc)(void*), void* ctx)
 
 inline void delete_fiber(fiber_t& fib)
 {
-    //(::free)(fib.uc_stack.ss_sp);
 }
 
 inline void switch_to_fiber(fiber_t& fib, fiber_t& prev)
@@ -214,7 +178,6 @@ inline void create_fiber(fiber_t& fib, void(*ufnc)(void*), void* uctx)
 
 inline void delete_fiber(fiber_t& fib)
 {
-    //(::free)(fib.uc_stack.ss_sp);
 }
 
 inline void switch_to_fiber(fiber_t& fib, fiber_t& prv)

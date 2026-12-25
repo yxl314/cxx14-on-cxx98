@@ -1,12 +1,3 @@
-// Range v3 library
-//
-//  Copyright Eric Niebler 2014-present
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-
 #include <array>
 #include <random>
 #include <vector>
@@ -49,8 +40,6 @@ int main()
     CHECK(is_sorted(v));
     CHECK(equal(v, v2));
 
-    // Container algorithms can also be called directly
-    // in which case they take and return by reference
     shuffle(v, gen);
     CHECK(!is_sorted(v));
     auto & v3 = actions::sort(v);
@@ -60,7 +49,6 @@ int main()
     auto r = views::ref(v);
     r |= actions::sort;
 
-    // Can pipe a view to a "container" algorithm.
     actions::sort(v, std::greater<int>());
     v | views::stride(2) | actions::sort;
     check_equal(views::take(v, 10), {1,98,3,96,5,94,7,92,9,90});

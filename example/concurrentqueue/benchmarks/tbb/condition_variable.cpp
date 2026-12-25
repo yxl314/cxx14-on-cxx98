@@ -1,23 +1,3 @@
-/*
-    Copyright 2005-2014 Intel Corporation.  All Rights Reserved.
-
-    This file is part of Threading Building Blocks. Threading Building Blocks is free software;
-    you can redistribute it and/or modify it under the terms of the GNU General Public License
-    version 2  as  published  by  the  Free Software Foundation.  Threading Building Blocks is
-    distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the
-    implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
-    See  the GNU General Public License for more details.   You should have received a copy of
-    the  GNU General Public License along with Threading Building Blocks; if not, write to the
-    Free Software Foundation, Inc.,  51 Franklin St,  Fifth Floor,  Boston,  MA 02110-1301 USA
-
-    As a special exception,  you may use this file  as part of a free software library without
-    restriction.  Specifically,  if other files instantiate templates  or use macros or inline
-    functions from this file, or you compile this file and link it with other files to produce
-    an executable,  this file does not by itself cause the resulting executable to be covered
-    by the GNU General Public License. This exception does not however invalidate any other
-    reasons why the executable file might be covered by the GNU General Public License.
-*/
-
 #include "tbb/tbb_config.h"
 #include "tbb/compat/condition_variable"
 #include "tbb/atomic.h"
@@ -29,7 +9,6 @@ namespace tbb {
 
 namespace internal {
 
-//condition_variable
 #if _WIN32||_WIN64
 using tbb::interface5::internal::condition_variable_using_event;
 
@@ -37,8 +16,7 @@ static atomic<do_once_state> condvar_api_state;
 
 void WINAPI init_condvar_using_event( condition_variable_using_event* cv_event )
 {
-    // TODO: For Metro port, we can always use the API for condition variables, without dynamic_link etc.
-    cv_event->event = CreateEventEx(NULL, NULL, 0x1 /*CREATE_EVENT_MANUAL_RESET*/, EVENT_ALL_ACCESS );
+    cv_event->event = CreateEventEx(NULL, NULL, 0x1 , EVENT_ALL_ACCESS );
     InitializeCriticalSectionEx( &cv_event->mutex, 4000, 0 );
     cv_event->n_waiters = 0;
     cv_event->release_count = 0;
@@ -53,7 +31,6 @@ BOOL WINAPI sleep_condition_variable_cs_using_event( condition_variable_using_ev
     LeaveCriticalSection( &cv_event->mutex );
     LeaveCriticalSection( cs );
     for (;;) {
-        // should come here at least once
         DWORD rc = WaitForSingleObjectEx( cv_event->event, dwMilliseconds, FALSE );
         EnterCriticalSection( &cv_event->mutex );
         if( rc!=WAIT_OBJECT_0 ) {
@@ -71,7 +48,6 @@ BOOL WINAPI sleep_condition_variable_cs_using_event( condition_variable_using_ev
         LeaveCriticalSection( &cv_event->mutex );
     }
 
-    // still in the critical section
     --cv_event->n_waiters;
     int count = --cv_event->release_count;
     LeaveCriticalSection( &cv_event->mutex );
@@ -88,7 +64,7 @@ void WINAPI wake_condition_variable_using_event( condition_variable_using_event*
 {
     EnterCriticalSection( &cv_event->mutex );
     if( cv_event->n_waiters>cv_event->release_count ) {
-        SetEvent( cv_event->event ); // Signal the manual-reset event.
+        SetEvent( cv_event->event );
         ++cv_event->release_count;
         ++cv_event->epoch;
     }
@@ -110,19 +86,17 @@ void WINAPI destroy_condvar_using_event( condition_variable_using_event* cv_even
 {
     HANDLE my_event = cv_event->event;
     EnterCriticalSection( &cv_event->mutex );
-    // NULL is an invalid HANDLE value
     cv_event->event = NULL;
     if( cv_event->n_waiters>0 ) {
         LeaveCriticalSection( &cv_event->mutex );
         spin_wait_until_eq( cv_event->n_waiters, 0 );
-        // make sure the last thread completes its access to cv
         EnterCriticalSection( &cv_event->mutex );
     }
     LeaveCriticalSection( &cv_event->mutex );
     CloseHandle( my_event );
 }
 
-void WINAPI destroy_condvar_noop( CONDITION_VARIABLE* /*cv*/ ) { /*no op*/ }
+void WINAPI destroy_condvar_noop( CONDITION_VARIABLE*  ) {  }
 
 static void (WINAPI *__TBB_init_condvar)( PCONDITION_VARIABLE ) = (void (WINAPI *)(PCONDITION_VARIABLE))&init_condvar_using_event;
 static BOOL (WINAPI *__TBB_condvar_wait)( PCONDITION_VARIABLE, LPCRITICAL_SECTION, DWORD ) = (BOOL (WINAPI *)(PCONDITION_VARIABLE,LPCRITICAL_SECTION, DWORD))&sleep_condition_variable_cs_using_event;
@@ -130,7 +104,6 @@ static void (WINAPI *__TBB_condvar_notify_one)( PCONDITION_VARIABLE ) = (void (W
 static void (WINAPI *__TBB_condvar_notify_all)( PCONDITION_VARIABLE ) = (void (WINAPI *)(PCONDITION_VARIABLE))&wake_all_condition_variable_using_event;
 static void (WINAPI *__TBB_destroy_condvar)( PCONDITION_VARIABLE ) = (void (WINAPI *)(PCONDITION_VARIABLE))&destroy_condvar_using_event;
 
-//! Table describing how to link the handlers.
 static const dynamic_link_descriptor CondVarLinkTable[] = {
     DLD(InitializeConditionVariable, __TBB_init_condvar),
     DLD(SleepConditionVariableCS,    __TBB_condvar_wait),
@@ -144,9 +117,9 @@ void init_condvar_module()
     if( dynamic_link( "Kernel32.dll", CondVarLinkTable, 4 ) )
         __TBB_destroy_condvar = (void (WINAPI *)(PCONDITION_VARIABLE))&destroy_condvar_noop;
 }
-#endif /* _WIN32||_WIN64 */
+#endif
 
-} // namespace internal
+}
 
 #if _WIN32||_WIN64
 
@@ -191,9 +164,9 @@ bool internal_condition_variable_wait( condvar_impl_t& cv, mutex* mtx, const tic
     return res?true:false;
 }
 
-} // namespace internal
-} // nameespace interface5
+}
+}
 
-#endif /* _WIN32||_WIN64 */
+#endif
 
-} // namespace tbb
+}

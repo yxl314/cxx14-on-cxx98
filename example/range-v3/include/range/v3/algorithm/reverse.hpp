@@ -1,15 +1,3 @@
-/// \file
-// Range v3 library
-//
-//  Copyright Eric Niebler 2013-present
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-//
 #ifndef RANGES_V3_ALGORITHM_REVERSE_HPP
 #define RANGES_V3_ALGORITHM_REVERSE_HPP
 
@@ -29,10 +17,7 @@
 
 namespace ranges
 {
-    /// \addtogroup group-algorithms
-    /// @{
 
-    /// \cond
     namespace detail
     {
         template<typename I>
@@ -54,12 +39,10 @@ namespace ranges
                 for(; first < --last; ++first)
                     ranges::iter_swap(first, last);
         }
-    } // namespace detail
-    /// \endcond
+    }
 
     RANGES_FUNC_BEGIN(reverse)
 
-        /// \brief function template \c reverse
         template(typename I, typename S)(
             requires bidirectional_iterator<I> AND sentinel_for<S, I> AND permutable<I>)
         constexpr I RANGES_FUNC(reverse)(I first, S end_)
@@ -69,10 +52,9 @@ namespace ranges
             return last;
         }
 
-        /// \overload
         template(typename Rng, typename I = iterator_t<Rng>)(
             requires bidirectional_range<Rng> AND permutable<I>)
-        constexpr borrowed_iterator_t<Rng> RANGES_FUNC(reverse)(Rng && rng) //
+        constexpr borrowed_iterator_t<Rng> RANGES_FUNC(reverse)(Rng && rng)
         {
             return (*this)(begin(rng), end(rng));
         }
@@ -83,8 +65,7 @@ namespace ranges
     {
         using ranges::reverse;
     }
-    /// @}
-} // namespace ranges
+}
 
 #include <range/v3/detail/epilogue.hpp>
 

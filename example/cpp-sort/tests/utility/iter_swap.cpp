@@ -1,7 +1,3 @@
-/*
- * Copyright (c) 2016-2022 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #include <utility>
 #include <testing-tools/cxx14_init.h>
 #include <vector>
@@ -34,7 +30,6 @@ namespace
         {
             Iterator base;
 
-            // Port adaptation: cxx14::iterator_traits requires nested typedefs.
             using iterator_category = cxx14::input_iterator_tag;
             using value_type = typename cxx14::remove_reference<decltype(*base)>::type;
             using difference_type = std::ptrdiff_t;
@@ -64,7 +59,6 @@ namespace
         {
             Iterator base;
 
-            // Port adaptation: cxx14::iterator_traits requires nested typedefs.
             using iterator_category = cxx14::input_iterator_tag;
             using value_type = typename cxx14::remove_reference<decltype(*base)>::type;
             using difference_type = std::ptrdiff_t;
@@ -93,7 +87,6 @@ namespace
         {
             Iterator base;
 
-            // Port adaptation: cxx14::iterator_traits requires nested typedefs.
             using iterator_category = cxx14::input_iterator_tag;
             using value_type = typename cxx14::remove_reference<decltype(*base)>::type;
             using difference_type = std::ptrdiff_t;

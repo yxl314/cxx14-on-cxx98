@@ -1,17 +1,3 @@
-// Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
-// 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
-// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
-
-// functional 模块 const 属性 1.1.1 回归测试：const 可调用对象可用性、
-// const 成员函数、const/non-const 边界、const 返回类型，以及 const 绑定对象
-// 的 const 调用路径（不再 const_cast 转发到非 const 版本）。
-//
-// 契约行：docs/test-contract/functional.md #15 / #16 / #17 / #20 / #21 / #23 /
-// #30 / #33 / #43 / #44 / #46 / #47。
-// 只包含模块聚合头 <cxx14/functional/functional.hpp>。
-
 #include <gtest/gtest.h>
 
 #include <cxx14/functional/functional.hpp>
@@ -39,8 +25,6 @@ struct same_type<_A, _A>
   };
 };
 
-// 引用 const 性探测（C++98 无 decltype）：`ref_probe(x)` 的返回类型
-// `is_const_ref<T&>` 在实参上是 const 左值时特化为 true。
 template <typename _T>
 struct is_const_ref
 {
@@ -66,7 +50,6 @@ ref_probe(_T&)
   return is_const_ref<_T&>();
 }
 
-// 0~8 元 const 可调用体（结果类型便于断言）。
 struct Nullary
 {
   typedef int result_type;
@@ -137,9 +120,6 @@ struct Octonary
   }
 };
 
-// 非 const 可调用体：const function 对象经 std 实现 语义仍可调用（function
-// 的 const 是包装器 const，不要求目标 const 可调用）；用于锁定 const function
-// 的调用路径。
 struct MutableTarget
 {
   int count;
@@ -147,8 +127,6 @@ struct MutableTarget
   int operator()() { return ++count; }
 };
 
-// 同时提供 const / 非 const operator()：const 绑定对象必须选中 const 版本
-// （修复前 const_cast 转发会选非 const 版本，见 docs/验证/1.1.1/functional.md）。
 struct BothOps
 {
   typedef int result_type;
@@ -156,14 +134,12 @@ struct BothOps
   int operator()() const { return 2; }
 };
 
-// reference_wrapper 绑定实参：const 绑定对象仍按 T& 持有并写回。
 struct Increment
 {
   typedef int result_type;
   int operator()(int& value) const { return ++value; }
 };
 
-// 嵌套 bind 外层（const 调用路径把内层结果按值接收）。
 struct Identity
 {
   typedef int result_type;
@@ -179,7 +155,6 @@ struct Widget
   int mutate() { return ++value; }
 };
 
-// 0~8 元 const 绑定对象调用辅助（以 const 引用接收 binder，强制走 const 档）。
 template <typename _Binder>
 int call_const(const _Binder &b)
 {
@@ -266,10 +241,8 @@ int free_octonary(int a, int b, int c, int d, int e, int f, int g, int h)
   return a + b + c + d + e + f + g + h;
 }
 
-} // namespace
+}
 
-// CONTRACT: functional:43
-// CONTRACT: functional:44
 TEST(ConstFunctional, ConstFunctionCallOperator)
 {
   const cxx14::function<int()> f0 = Nullary();
@@ -303,76 +276,59 @@ TEST(ConstFunctional, ConstFunctionCallOperator)
   EXPECT_EQ(28, f7(a1, a2, a3, a4, a5, a6, a7));
   EXPECT_EQ(36, f8(a1, a2, a3, a4, a5, a6, a7, a8));
 
-  // const function 引用接收并调用。
   const cxx14::function<int(int)> &const_ref = f1;
   EXPECT_EQ(2, const_ref(a1));
 
-  // std 实现 语义：const function 的 const 是包装器 const，非 const 目标仍可调用
-  //（目标对象本身非 const，内部以非 const 方式访问；与 C++14 std::function 一致）。
   const cxx14::function<int()> mutable_target = MutableTarget();
   EXPECT_EQ(1, mutable_target());
   EXPECT_EQ(2, mutable_target());
 
-  // const 空的 function：调用抛 bad_function_call，判空 API 可用。
   const cxx14::function<int()> empty;
   EXPECT_THROW(empty(), cxx14::bad_function_call);
   EXPECT_FALSE(empty);
   EXPECT_TRUE(!empty);
 }
 
-// CONTRACT: functional:33
-// CONTRACT: functional:46
-// CONTRACT: functional:47
 TEST(ConstFunctional, ConstFunctionTargetQuery)
 {
   cxx14::function<int(int)> full = Unary();
   const cxx14::function<int(int)> &const_full = full;
 
-  // const 目标的 target/target_type：返回 const T*、typeid 可比较。
   const Unary *target = const_full.target<Unary>();
   EXPECT_TRUE(target != 0);
   EXPECT_TRUE(const_full.target<Binary>() == 0);
   EXPECT_TRUE(const_full.target_type() == typeid(Unary));
 
-  // 非 const function 的 target 返回可写指针（C++14 T* vs const T* 的重载对）。
   Unary *writable = full.target<Unary>();
   EXPECT_TRUE(writable == target);
 
-  // 空 function 的 const target 查询：返回 0 / typeid(void)。
   const cxx14::function<int(int)> empty;
   EXPECT_TRUE(empty.target<Unary>() == 0);
   EXPECT_TRUE(empty.target_type() == typeid(void));
 
-  // const function 的 result_type 公开别名。
   EXPECT_TRUE((same_type<cxx14::function<int(int)>::result_type,
                          int>::value));
 
-  // const function 引用/指针均可查询与调用。
   const cxx14::function<int(int)> *ptr = &full;
   int a = 1;
   EXPECT_EQ(2, (*ptr)(a));
 }
 
-// CONTRACT: functional:15
-// CONTRACT: functional:16
 TEST(ConstFunctional, ConstReferenceWrapper)
 {
   int value = 5;
   const cxx14::reference_wrapper<int> wrapper(value);
 
-  // get()/转换函数均为 const：返回 T&（不因 wrapper const 而降为 const T&）。
   EXPECT_EQ(5, wrapper.get());
   int &ref = wrapper;
   EXPECT_TRUE(&wrapper.get() == &value);
   EXPECT_TRUE(&ref == &value);
   EXPECT_TRUE((same_type<cxx14::reference_wrapper<int>::type, int>::value));
 
-  // const wrapper 可调用（operator() const）；非 const 目标仍按 T& 调用。
   Nullary nullary;
   const cxx14::reference_wrapper<Nullary> callable = cxx14::ref(nullary);
   EXPECT_EQ(5, callable());
 
-  // cref 的 const wrapper：const T& 语义、const operator()。
   const int const_value = 9;
   const cxx14::reference_wrapper<const int> const_wrapper =
       cxx14::cref(const_value);
@@ -383,16 +339,12 @@ TEST(ConstFunctional, ConstReferenceWrapper)
   EXPECT_TRUE(ref_probe(const_wrapper.get()).value == 1);
   EXPECT_TRUE(ref_probe(wrapper.get()).value == 0);
 
-  // const wrapper 的拷贝/赋值（C++14 拷贝赋值非 const；const 对象上只读）。
   cxx14::reference_wrapper<int> copy(value);
   cxx14::reference_wrapper<int> assigned(value);
   assigned = copy;
   EXPECT_TRUE(&assigned.get() == &value);
 }
 
-// CONTRACT: functional:20
-// CONTRACT: functional:21
-// CONTRACT: functional:23
 TEST(ConstFunctional, ConstMemFnCall)
 {
   Widget widget;
@@ -408,18 +360,15 @@ TEST(ConstFunctional, ConstMemFnCall)
 
   const Widget const_widget = widget;
 
-  // const _Mem_fn 的 operator() const：const 成员函数可作用于 const/非 const 对象。
   EXPECT_EQ(10, mem_const(widget));
   EXPECT_EQ(10, mem_const(const_widget));
   EXPECT_EQ(10, mem_const(&widget));
   EXPECT_EQ(10, mem_const(cxx14::ref(widget)));
-  EXPECT_EQ(11, mem_arg(const_widget, 1)); // Widget::add(1) = 10 + 1
+  EXPECT_EQ(11, mem_arg(const_widget, 1));
 
-  // 非 const 成员函数作用于非 const 对象。
   EXPECT_EQ(11, mem_mutable(widget));
   EXPECT_EQ(11, widget.value);
 
-  // 成员数据指针：非 const 对象返回可写 int&；const 对象返回 const int&。
   int &mutable_ref = mem_data(widget);
   mutable_ref = 20;
   EXPECT_EQ(20, widget.value);
@@ -427,13 +376,10 @@ TEST(ConstFunctional, ConstMemFnCall)
   const int &const_mem_ref = mem_data(const_widget);
   EXPECT_EQ(10, const_mem_ref);
 
-  // mem_fn 返回对象本身为 const 时同样可调用（operator() const）。
-  // const function 承接 _Mem_fn 目标并可调用（类型擦除后仍保持 const 调用）。
   const cxx14::function<int(const Widget &)> erased = cxx14::mem_fn(pmf);
   EXPECT_EQ(10, erased(const_widget));
 }
 
-// CONTRACT: functional:30
 TEST(ConstFunctional, ConstBindConstCallOperator)
 {
   int a1 = 1;
@@ -445,7 +391,6 @@ TEST(ConstFunctional, ConstBindConstCallOperator)
   int a7 = 7;
   int a8 = 8;
 
-  // 0~8 元 const 绑定对象：函数指针目标 + 占位符。
   EXPECT_EQ(6, call_const(cxx14::bind(&free_nullary)));
   EXPECT_EQ(3, call_const1(cxx14::bind(&free_unary,
                                        cxx14::placeholders::_1), a1));
@@ -498,32 +443,25 @@ TEST(ConstFunctional, ConstBindConstCallOperator)
                                         cxx14::placeholders::_8),
                             a1, a2, a3, a4, a5, a6, a7, a8));
 
-  // 类可调用体（const operator()）作为绑定目标：const 档按 const 调用。
   EXPECT_EQ(5, call_const(cxx14::bind(Nullary())));
   EXPECT_EQ(2, call_const1(cxx14::bind(Unary(), cxx14::placeholders::_1),
                            a1));
 
-  // 同时提供 const/非 const operator() 的目标：const 档必须选 const 版本
-  // （1.1.1 修复前 const_cast 转发会选中非 const 版本 → 1；现在 → 2）。
   EXPECT_EQ(2, call_const(cxx14::bind(BothOps())));
 
-  // reference_wrapper 绑定实参：const 档仍按 T& 写回原对象。
   int value = 3;
   EXPECT_EQ(4, call_const(cxx14::bind(Increment(), cxx14::ref(value))));
   EXPECT_EQ(4, value);
 
-  // 成员函数指针自动包装：const 档以 reference_wrapper 对象调用 const 成员函数。
   Widget widget;
   EXPECT_EQ(10, call_const1(cxx14::bind(&Widget::get, cxx14::ref(widget)),
                             a1));
   EXPECT_EQ(11, call_const2(cxx14::bind(&Widget::add, cxx14::ref(widget),
                                         cxx14::placeholders::_1), a1, a1));
 
-  // 嵌套 bind 表达式：const 外层 + const 内层。
   EXPECT_EQ(5, call_const(cxx14::bind(Identity(),
                                       cxx14::bind(Nullary()))));
 
-  // bind<R> 结果（_Bind_result）的 const 调用与 result_type。
   const cxx14::_Bind_result<long, Nullary()> result_binder =
       cxx14::bind<long>(Nullary());
   EXPECT_EQ(5L, result_binder());
@@ -532,9 +470,6 @@ TEST(ConstFunctional, ConstBindConstCallOperator)
                long>::value));
 }
 
-// CONTRACT: functional:2
-// CONTRACT: functional:3
-// CONTRACT: functional:4
 TEST(ConstFunctional, ConstFunctionObjects)
 {
   const cxx14::less<int> less_int = cxx14::less<int>();
@@ -554,9 +489,6 @@ TEST(ConstFunctional, ConstFunctionObjects)
   EXPECT_EQ(0u, hash_int(0));
 }
 
-// CONTRACT: functional:9
-// CONTRACT: functional:10
-// CONTRACT: functional:12
 TEST(ConstFunctional, ConstInvoke)
 {
   const Nullary nullary = Nullary();
@@ -571,7 +503,6 @@ TEST(ConstFunctional, ConstInvoke)
   EXPECT_EQ(10, cxx14::invoke(pmf_const, widget));
   EXPECT_EQ(11, cxx14::invoke(pmf, widget));
 
-  // 成员数据指针：const 对象返回 const int&，非 const 对象返回可写 int&。
   int Widget::*pmd = &Widget::value;
   EXPECT_TRUE(ref_probe(cxx14::invoke(pmd, const_widget)).value == 1);
   int &value_ref = cxx14::invoke(pmd, widget);

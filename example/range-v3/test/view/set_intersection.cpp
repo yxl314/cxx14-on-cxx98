@@ -1,15 +1,3 @@
-// Range v3 library
-//
-//  Copyright Eric Niebler 2014-present
-//  Copyright Tomislav Ivek 2015-2016
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-
 #include <vector>
 #include <sstream>
 #include <range/v3/core.hpp>
@@ -45,7 +33,6 @@ int main()
         return x * x;
     });
 
-    // intersection of two finite ranges
     {
         auto res = views::set_intersection(i1_finite, i2_finite);
 
@@ -67,7 +54,6 @@ int main()
         CHECK(&*begin(res) == &*(begin(i1_finite) + 1));
     }
 
-    // intersection of two infinite ranges
     {
         auto res = views::set_intersection(i1_infinite, i2_infinite);
 
@@ -87,7 +73,6 @@ int main()
         ::check_equal(res | views::take(5), {0, 9, 36, 81, 144});
     }
 
-    // intersection of a finite and infinite range
     {
         auto res = views::set_intersection(i1_finite, i2_infinite);
 
@@ -124,7 +109,6 @@ int main()
         ::check_equal(res2 | views::take(500), {6, 9});
     }
 
-    // intersection of a set of unknown cardinality
     {
         auto rng0 = views::iota(10) | views::drop_while([](int i)
         {
@@ -136,7 +120,6 @@ int main()
         static_assert(range_cardinality<decltype(res)>::value == ranges::unknown, "Intersection with a set of unknown cardinality should have unknown cardinality!");
     }
 
-    // test const ranges
     {
         auto res1 = views::set_intersection(views::const_(i1_finite), views::const_(i2_finite));
         using R1 = decltype(res1);
@@ -151,7 +134,6 @@ int main()
         CPP_assert(same_as<range_rvalue_reference_t<R2>, const int&&>);
     }
 
-    // test different orderings
     {
         auto res = views::set_intersection(views::reverse(i1_finite), views::reverse(i2_finite), [](int a, int b)
         {
@@ -160,7 +142,6 @@ int main()
         ::check_equal(res, {4, 4, 2});
     }
 
-    // test projections and sets with different element types
     struct S
     {
         int val;
@@ -196,7 +177,6 @@ int main()
         ::check_equal(res2, {1, 3, 6, 8});
     }
 
-    // move
     {
         auto v0 = to<std::vector<MoveOnlyString>>({"a","b","b","c","x","x"});
         auto v1 = to<std::vector<MoveOnlyString>>({"b","x","y","z"});

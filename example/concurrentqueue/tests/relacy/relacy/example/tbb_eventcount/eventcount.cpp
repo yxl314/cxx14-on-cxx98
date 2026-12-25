@@ -2,21 +2,6 @@
 
 #include "../../relacy/windows.h"
 
-/*
-#define HANDLE rl::HANDLE
-
-#define CreateSemaphoreA rl::RL_CreateSemaphore($)
-#define CreateSemaphoreW rl::RL_CreateSemaphore($)
-#ifndef CreateSemaphore
-#   define CreateSemaphore CreateSemaphoreW
-#endif
-
-//#define CRITICAL_SECTION rl::CRITICAL_SECTION
-//#define InitializeCriticalSection rl::InitializeCriticalSection($)
-
-#define CloseHandle rl::RL_CloseHandle($)
-*/
-
 #include <stddef.h>
 
 
@@ -84,13 +69,6 @@ private:
     mutex(mutex const&);
     mutex& operator = (mutex const&);
 };
-
-//void full_memory_fence()
-//{
-//    _mm_mfence();
-//}
-
-//#define THREAD_LOCAL __declspec(thread)
 
 #elif defined(POSIX) && defined(GCC)
 
@@ -162,8 +140,6 @@ void full_memory_fence()
     __sync_synchronize();
 }
 
-//#define THREAD_LOCAL __thread
-
 #endif
 
 
@@ -192,9 +168,6 @@ private:
 
 
 
-/** simple single-threaded double-linked list
- *  nothing interesting
- */
 class dlist
 {
 public:
@@ -299,8 +272,6 @@ private:
 
 
 
-/** pre-thread descriptor for eventcount
- */
 struct ec_thread
 {
     dlist::node         node_;
@@ -324,22 +295,6 @@ struct ec_thread
             sema_.wait();
     }
 
-    /*
-    static ec_thread* current()
-    {
-        static THREAD_LOCAL ec_thread* ec_thread_instance = 0;
-        ec_thread* instance = ec_thread_instance;
-        if (instance == 0)
-        {
-            instance = new ec_thread;
-            ec_thread_instance = instance;
-        }
-        return instance;
-        // instance must be destroyed in DllMain() callback
-        // or in pthread_key_create() callback
-    }
-    */
-
 private:
     ec_thread(ec_thread const&);
     ec_thread& operator = (ec_thread const&);
@@ -347,8 +302,6 @@ private:
 
 
 
-/** fine-grained eventcount implementation
- */
 class eventcount
 {
 public:
@@ -360,7 +313,6 @@ public:
     void prepare_wait(ec_thread* th = 0, void* ctx = 0)
     {
         RL_ASSERT(th);
-        // this is good place to pump previous spurious wakeup
         if (th->spurious_($))
         {
             th->spurious_($) = false;
@@ -379,42 +331,31 @@ public:
     void commit_wait(ec_thread* th = 0)
     {
         RL_ASSERT(th);
-        // this check is just an optimization
-        //if (th->epoch_($) == epoch_($).load(rl::memory_order_relaxed))
         if (th->in_waitset_($).load(rl::memory_order_acquire))
             th->sema_.wait();
         else
-            cancel_wait(true, th); //!!! add 'th'
+            cancel_wait(true, th);
     }
 
-    void cancel_wait(bool /*from_commit*/, ec_thread* th = 0)
+    void cancel_wait(bool , ec_thread* th = 0)
     {
         RL_ASSERT(th);
-        // spurious wakeup will be pumped in the following prepare_wait()
         th->spurious_($)  = true;
-        // try to remove node from waitset
         if (th->in_waitset_($).load(rl::memory_order_acquire))
         {
             lock l (mtx_);
             if (th->in_waitset_($).load(rl::memory_order_relaxed))
             {
-                // successfully removed from waitset,
-                // so there will be no spurious wakeup
                 th->in_waitset_($).store(false, rl::memory_order_relaxed);
                 th->spurious_($) = false;
                 waitset_.remove(&th->node_);
             }
             else
             {
-                //if (from_commit)
-                    //int volatile x = 0;
             }
         }
         else
         {
-            //RL_ASSERT(from_commit == false);
-            //if (from_commit)
-              //  int volatile x = 0;
         }
     }
 
@@ -695,24 +636,24 @@ struct queue
 
     void enqueue(void* data)
     {
-        int idx = producer_idx_($).fetch_add(1) + 1; // atomic
+        int idx = producer_idx_($).fetch_add(1) + 1;
         buffer_[idx]($).store(data, rl::memory_order_relaxed);
 
         struct local
         {
             int         idx_;
-            bool operator () (void* ctx, size_t /*count*/, size_t /*idx*/)
+            bool operator () (void* ctx, size_t , size_t )
             {
                 return idx_ == (*(rl::var<int>*)ctx)($);
             }
         }
         pred = {idx};
-        ec_.notify(pred); // not relaxed!!!
+        ec_.notify(pred);
     }
 
     void* dequeue(ec_thread* th)
     {
-        int idx = consumer_idx_($).fetch_add(1) + 1; // atomic
+        int idx = consumer_idx_($).fetch_add(1) + 1;
         void* data = buffer_[idx]($).load(rl::memory_order_relaxed);
         if (data)
             return data;
@@ -733,7 +674,6 @@ struct queue
                 return data;
             }
             rl::yield($, 1);
-            //RL_ASSERT(false);
         }
     }
 };
@@ -834,9 +774,6 @@ int main()
 {
     rl::test_params p;
     p.iteration_count = 100000000;
-    //p.initial_state = "30000000";
-    //p.search_type = rl::fair_context_bound_scheduler_type;
     rl::simulate<queue_test>(p);
-    //rl::simulate<condvar_test>(p);
 }
 

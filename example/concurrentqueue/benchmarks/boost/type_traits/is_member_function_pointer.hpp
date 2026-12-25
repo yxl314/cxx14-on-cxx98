@@ -1,13 +1,4 @@
 
-//  (C) Copyright Dave Abrahams, Steve Cleary, Beman Dawes, Howard
-//  Hinnant & John Maddock 2000.  
-//  Use, modification and distribution are subject to the Boost Software License,
-//  Version 1.0. (See accompanying file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt).
-//
-//  See http://www.boost.org/libs/type_traits for most recent version including documentation.
-
-
 #ifndef BOOST_TT_IS_MEMBER_FUNCTION_POINTER_HPP_INCLUDED
 #define BOOST_TT_IS_MEMBER_FUNCTION_POINTER_HPP_INCLUDED
 
@@ -15,11 +6,6 @@
 #include <boost/detail/workaround.hpp>
 
 #if !BOOST_WORKAROUND(__BORLANDC__, < 0x600) && !defined(BOOST_TT_TEST_MS_FUNC_SIGS)
-   //
-   // Note: we use the "workaround" version for MSVC because it works for 
-   // __stdcall etc function types, where as the partial specialisation
-   // version does not do so.
-   //
 #   include <boost/type_traits/detail/is_mem_fun_pointer_impl.hpp>
 #   include <boost/type_traits/remove_cv.hpp>
 #   include <boost/type_traits/integral_constant.hpp>
@@ -81,7 +67,7 @@ struct is_member_function_pointer_impl
 template <typename T>
 struct is_member_function_pointer_impl<T&> : public false_type{};
 
-#else // Borland C++
+#else
 
 template <typename T>
 struct is_member_function_pointer_impl
@@ -107,7 +93,7 @@ template<> struct is_member_function_pointer_impl<void const volatile> : public 
 template<> struct is_member_function_pointer_impl<void volatile> : public false_type{};
 #endif
 
-} // namespace detail
+}
 
 template <class T>
 struct is_member_function_pointer
@@ -115,6 +101,6 @@ struct is_member_function_pointer
 
 #endif
 
-} // namespace boost
+}
 
-#endif // BOOST_TT_IS_MEMBER_FUNCTION_POINTER_HPP_INCLUDED
+#endif

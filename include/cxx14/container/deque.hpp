@@ -1,84 +1,3 @@
-// Deque implementation -*- C++ -*-
-
-// 版权与许可 —— 本文件改造自 GCC 6.4 libstdc++ <对应 GCC 6.4 libstdc++ 头>（third_party 只读参考），
-// 属 GNU ISO C++ Library 的衍生作品，版权与许可随原文件：
-//
-// Copyright (C) 2001-2016 Free Software Foundation, Inc.
-//
-// This file is part of the GNU ISO C++ Library.  This library is free
-// software; you can redistribute it and/or modify it under the terms of the
-// GNU General Public License as published by the Free Software Foundation;
-// either version 3, or (at your option) any later version.
-//
-// This library is distributed in the hope that it will be useful,
-// but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
-// GNU General Public License for more details.
-//
-// Under Section 7 of GPL version 3, you are granted additional permissions
-// described in the GCC Runtime Library Exception, version 3.1, as published
-// by the Free Software Foundation.
-//
-// You should have received a copy of the GNU General Public License and
-// a copy of the GCC Runtime Library Exception along with this program;
-// see the files COPYING3 and COPYING.RUNTIME respectively.  If not, see
-// <http://www.gnu.org/licenses/>.
-//
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-//
-
-/*
- *
- * Copyright (c) 1994
- * Hewlett-Packard Company
- *
- * Permission to use, copy, modify, distribute and sell this software
- * and its documentation for any purpose is hereby granted without fee,
- * provided that the above copyright notice appear in all copies and
- * that both that copyright notice and this permission notice appear
- * in supporting documentation.  Hewlett-Packard Company makes no
- * representations about the suitability of this software for any
- * purpose.  It is provided "as is" without express or implied warranty.
- *
- *
- * Copyright (c) 1997
- * Silicon Graphics Computer Systems, Inc.
- *
- * Permission to use, copy, modify, distribute and sell this software
- * and its documentation for any purpose is hereby granted without fee,
- * provided that the above copyright notice appear in all copies and
- * that both that copyright notice and this permission notice appear
- * in supporting documentation.  Silicon Graphics makes no
- * representations about the suitability of this software for any
- * purpose.  It is provided "as is" without express or implied warranty.
- */
-
-/** @file bits/stl_deque.h
- *  This is an internal header file, included by other library headers.
- *  Do not attempt to use it directly. @headername{deque}
- */
-
-// cxx14/container/deque.hpp —— std::deque 的 C++98 改造版（GCC 6.4 源码拷贝改造）
-
-// 来源：GCC 6.4 libstdc++ `bits/stl_deque.h` 与 `bits/deque.tcc`。保留
-// `_Deque_base` / `_Deque_iterator` / `_Deque_impl` / `_S_buffer_size` 等类名、
-// 成员名与控制流，逐段移植。
-
-// C++98 载体（B 类边界，必须按此使用才可移植）：
-//   1) emplace 族变参上限 0~8 元（variadic::construct 定长展开），第 9 个实参
-//      必须编译失败；超出请显式构造 value_type 再插入；
-//   2) C++11 右值重载一律改为 cxx14::tag<T> 载体：调用点写 cxx14::move(x) 才会
-//      命中移动重载，否则按 const T& 拷贝（C++14 的 `push_back(T(1))` 会命中
-//      T&&，C++98 无法区分；move-only 元素必须写 cxx14::move(named_lvalue)）；
-//   3) 不提供 initializer_list 构造/插入、容器级 constexpr 求值（C 类）。
-
-// 与 GCC 源的可观察差异（详见 docs/cxx14差分-02-STL.md）：移动构造/赋值不标注
-// noexcept；元素搬移按 move_if_noexcept 分派（有 tag 移动入口才真正搬移，否则
-// 拷贝；__uninitialized_* 区间构造仍为拷贝语义）；swap/tag 移动假设分配器相等；
-// 迭代器/引用失效语义与 GCC 6.4 完全一致（map 重分配使全部失效，首尾插入只使
-// 迭代器失效、引用保持有效）。
-// 本文件属于容器模块内部细头：只允许通过 <cxx14/container/container.hpp> 或伞头
-// <cxx14/cxx14.hpp> 使用（布局守卫 L4/L5）。
 #ifndef CXX14_CONTAINER_DEQUE_HPP
 #define CXX14_CONTAINER_DEQUE_HPP 1
 
@@ -98,11 +17,6 @@
 #include <cxx14/detail/container/iterator.hpp>
 #include <cxx14/detail/container/algorithm.hpp>
 
-// GCC 源在 deque::_M_destroy_data 里用 __has_trivial_destructor 判断元素是否
-// 平凡析构（stl_deque.h L2031-2036 的 std::allocator 特化路径）。clang 已废弃
-// 该 builtin（-Wdeprecated-builtins，probe_headers 92 条告警全部来自这里），
-// 改用 __is_trivially_destructible；GCC 4.4 只有 __has_trivial_destructor，
-// 故按编译器分档（本库 type_traits 不提供 is_trivially_destructible）。
 #if CXX14_COMPILER_HAS_BUILTIN_IS_TRIVIALLY_DESTRUCTIBLE
 # define CXX14_DEQUE_HAS_TRIVIAL_DESTRUCTOR(_Tp) __is_trivially_destructible(_Tp)
 #else
@@ -112,20 +26,12 @@
 namespace cxx14
 {
 
-// GCC 源在 std 命名空间内直接使用 size_t/ptrdiff_t；引入到 cxx14 作用域。
 using ::std::size_t;
 using ::std::ptrdiff_t;
 
-// deque 内部辅助设施（本头私有命名空间，避免与其它容器任务生成的重名符号
-// 在 container/container.hpp 聚合时冲突）。
-// GCC 6.4 的这些设施在 bits/stl_uninitialized.h 的 std 命名空间里；容器源码
-// 用 std::__uninitialized_* 调用。C++98 版只需拷贝语义（没有移动构造），
-// 这里按 GCC 语义实现所需子集，异常时销毁已构造区间并重新抛出。
 namespace __deque_detail
 {
 
-// GCC: allocator_traits<A>::reference / const_reference（6.4 的 traits 有这两
-// 个别名；容器支撑层的 C++98 简化契约没带，这里补一个轻量派生别名）。
 template <typename _Alloc>
 struct __alloc_traits : cxx14::detail::container::allocator_traits<_Alloc>
 {
@@ -134,8 +40,6 @@ struct __alloc_traits : cxx14::detail::container::allocator_traits<_Alloc>
   typedef value_type&		reference;
   typedef const value_type&	const_reference;
 
-  // GCC __alloc_traits 的分配器传播判据/钩子（容器拷贝赋值据此传播实例，
-  // 见 [container.requirements.general]/9）。
   static bool _S_propagate_on_copy_assign()
   {
     return cxx14::detail::container::allocator_traits<_Alloc>::
@@ -161,24 +65,13 @@ _Destroy(_ForwardIterator __first, _ForwardIterator __last, _Alloc& __alloc)
     _Traits::destroy(__alloc, cxx14::addressof(*__first));
 }
 
-// tag 载体的构造/赋值分派（BUG-COMPOSITE-001 / XM-2 适配）。
-// C++14 中 `push_back(std::move(x))` 对“有移动构造”的元素走移动构造，对
-// “无移动构造但可拷贝”的类型 T&& 绑定拷贝构造（可观察行为是拷贝）。本库用
-// tag<T> 载体表达右值，这里按同一规则分派（与 vector 的适配层 5b 同构）：
-//   - T 有 tag 移动构造 -> 真正转移；
-//   - T 无 tag 移动构造 -> 退化为拷贝；
-//   - 赋值优先用 tag 移动赋值，其次经 tag 临时对象 + 普通赋值，最后拷贝。
 template <typename _Tp>
 struct __has_tag_assign
 {
-  // A-CONTAINER-W2-002：与 vector 同构缺陷（true_type/false_type sizeof 均为 1
-  // → value 恒真、false 分支死代码）。C++98 用返回类型 sizeof 区分。
   struct __tag_assign_yes { char _M_pad[2]; };
   struct __tag_assign_no { char _M_pad; };
 
 #if !CXX14_COMPILER_HAS_DEPENDENT_SFINAE_IN_PARAMETER
-  /* MSVC 对形参类型里的依赖表达式 SFINAE 会误判（同 move.hpp has_tag_ctor
-     的注释）：改用 trailing return type + decltype，语义等价。 */
   template <typename _Up>
   static auto test(int)
     -> decltype(*(_Up *)0 = *(const cxx14::tag<_Up> *)0, __tag_assign_yes());
@@ -214,7 +107,6 @@ __construct_tag_impl(_Alloc& __a, _Tp* __p, const cxx14::tag<_Tp>& __x,
                                                                __x.get());
 }
 
-// 就地构造：tag 载体（T 有 tag 移动构造 -> 转移；否则拷贝）。
 template <typename _Alloc, typename _Tp>
 void
 __construct_tag(_Alloc& __a, _Tp* __p, const cxx14::tag<_Tp>& __x)
@@ -225,7 +117,6 @@ __construct_tag(_Alloc& __a, _Tp* __p, const cxx14::tag<_Tp>& __x)
           cxx14::move_detail::has_tag_ctor<_Tp>::value != 0>());
 }
 
-// 就地构造的实参分派：普通 const T& -> 拷贝构造；tag<T> -> 上面的分派。
 template <typename _Alloc, typename _Tp>
 void
 __construct_arg(_Alloc& __a, _Tp* __p, const _Tp& __x)
@@ -287,9 +178,6 @@ __assign_arg(_Tp& __dst, const cxx14::tag<_Tp>& __src)
       cxx14::integral_constant<bool, __has_tag_assign<_Tp>::value != 0>());
 }
 
-// 移动感知的区间搬移（GCC 6.4 的 move3 宏 / move_backward 宏的
-// C++98 等价）：逐元素 move_if_noexcept 赋值（有 tag 移动赋值的元素真正
-// 搬移，否则拷贝），向后处理保证重叠区间安全。
 template <typename _ForwardIterator>
 void
 __move_a(_ForwardIterator __first, _ForwardIterator __last,
@@ -313,11 +201,6 @@ __move_backward_a(_BidirectionalIterator __first,
     }
 }
 
-// emplace 慢路径的“就地构造器”（0~8 元定长，XM-2 / BUG-COMPOSITE-001 适配）。
-// GCC 6.4 的变参 emplace_back/emplace_front/emplace 慢路径把 std::forward 后
-// 的实参直接交给 _M_push_back_aux/_M_push_front_aux/_M_insert_aux 在目标节点
-// 就地构造；C++98 没有变参模板，这里用一组构造器对象携带定长实参，慢路径
-// helper 在新节点上调用它，等价于 allocator_traits::construct(实参...)。
 template <typename _Alloc, typename _Tp>
 struct __emplace_ctor0
 {
@@ -461,7 +344,6 @@ struct __emplace_ctor_tag
   { __construct_tag(_M_alloc, __p, _M_x); }
 };
 
-// GCC: __uninitialized_move_a / __uninitialized_fill_a 等（C++98 用拷贝代替移动）
 template <typename _InputIterator, typename _ForwardIterator, typename _Alloc>
 _ForwardIterator
 __uninitialized_move_a(_InputIterator __first, _InputIterator __last,
@@ -501,10 +383,6 @@ __uninitialized_fill_a(_ForwardIterator __first, _ForwardIterator __last,
     }
 }
 
-// GCC: std::__uninitialized_default_a（bits/stl_uninitialized.h）。C++14 的
-// deque(n)/resize(n) 按默认构造就地创建新元素（GCC 6.4 deque.tcc 的
-// _M_default_initialize / _M_default_append）；C++98 无移动/值初始化差异，
-// 逐元素默认构造，异常时销毁已构造区间并重抛。
 template <typename _ForwardIterator, typename _Alloc>
 void
 __uninitialized_default_a(_ForwardIterator __first, _ForwardIterator __last,
@@ -524,15 +402,9 @@ __uninitialized_default_a(_ForwardIterator __first, _ForwardIterator __last,
     }
 }
 
-// GCC: std::__shrink_to_fit_aux<deque>（bits/stl_vector.h 的 deque 特化）：
-// shrink_to_fit 是非绑定请求，拷贝到恰好 size 的临时容器后交换；拷贝抛出时
-// 原容器不变（强保证）。返回值对应 GCC 的 _S_do_it。
 template <typename _Deque>
 struct __shrink_to_fit_aux
 {
-  // GCC 6.4 bits/allocator.h:218-250：_S_do_it 为 noexcept 并在内部 try/catch，
-  // 分配/构造失败时保持原容器不变并返回 false；deque::shrink_to_fit() 因此可
-  // 无条件 noexcept（GCC 6.4 stl_deque.h:1341）。A-CONTAINER-1.1.5-001。
   static bool
   _S_do_it(_Deque& __c) CXX14_DETAIL_NOEXCEPT
   {
@@ -556,10 +428,6 @@ __uninitialized_move_fill(_InputIterator __first1, _InputIterator __last1,
                           _ForwardIterator __first2, _ForwardIterator __last2,
                           const _Tp& __x, _Alloc& __alloc)
 {
-  // GCC 6.4 bits/stl_uninitialized.h:418（__uninitialized_move_fill）：
-  // 先移动构造 [first1,last1) -> [first2,...)，再填充 [cur,last2)；填充抛出时
-  // 必须销毁本 helper 已构造的元素。A-CONTAINER-W2-003：移植时丢失该清理，
-  // deque::insert(pos,count,value) 异常回滚泄漏已构造元素（P1）。
   _ForwardIterator __cur = __deque_detail::__uninitialized_move_a(__first1, __last1,
                                                   __first2, __alloc);
   try
@@ -580,9 +448,6 @@ __uninitialized_fill_move(_ForwardIterator __first, _ForwardIterator __last,
                           const _Tp& __x, _InputIterator __first2,
                           _InputIterator __last2, _Alloc& __alloc)
 {
-  // GCC 6.4 bits/stl_uninitialized.h:437（__uninitialized_fill_move）：
-  // 先填充 [first,last)，再移动构造 [first2,last2) -> [last,...)；移动抛出时
-  // 销毁已填充元素（A-CONTAINER-W2-003 同批补齐）。
   __deque_detail::__uninitialized_fill_a(__first, __last, __x, __alloc);
   try
     {
@@ -637,9 +502,6 @@ __uninitialized_copy_move(_InputIterator1 __first1, _InputIterator1 __last1,
     }
 }
 
-// 迭代器 tag 归一：cxx14 迭代器设施用 cxx14::*_iterator_tag；用户迭代器
-// （如 std::istream_iterator）的 iterator_category 是 std::*_iterator_tag。
-// deque 的 tag 分派只认 cxx14 版，这里统一转换后再分派。
 template <typename _Tag>
 struct __tag_map
 {
@@ -659,7 +521,6 @@ inline typename __tag_map<_Tag>::type
 __to_tag(_Tag)
 { return typename __tag_map<_Tag>::type(); }
 
-// GCC: std::distance / std::advance（按 C++98 分类标签分派）
 template <typename _It>
 typename cxx14::iterator_traits<_It>::difference_type
 __do_distance(_It __first, _It __last, cxx14::input_iterator_tag)
@@ -716,8 +577,6 @@ __advance(_It& __i, _Dist __n)
   __do_advance(__i, __n, __to_tag(_Cat()));
 }
 
-// GCC 6.4 用 __throw_out_of_range_fmt(fmt, n, size) 报 at() 越界；C++98 没有
-// 该格式化设施，退化为标准 out_of_range 消息（消息文本不参与接口契约）。
 inline void
 __out_of_range_check(const char*, ::std::size_t, ::std::size_t)
 {
@@ -725,8 +584,6 @@ __out_of_range_check(const char*, ::std::size_t, ::std::size_t)
       "deque::_M_range_check: index out of range");
 }
 
-// C++14 _Alloc_traits::_S_on_swap 的等价钩子：POC-SW=true 时交换分配器
-// 实例，false 时不动（[container.requirements.general]；A-R5-ALLOC-002）。
 template <typename _Alloc>
 void
 __alloc_on_swap(_Alloc& __one, _Alloc& __two)
@@ -734,22 +591,13 @@ __alloc_on_swap(_Alloc& __one, _Alloc& __two)
   ::cxx14::detail::container::__alloc_on_swap(__one, __two);
 }
 
-} // namespace __deque_detail
-
-  // 每节点元素个数 = 512 / sizeof(_Tp)（SGI 遗留的编译期折衷）。
-  // 512 可调且其它代码无需改动，但改变它会破坏二进制兼容——不要动。
+}
 
    inline size_t
   __deque_buf_size(size_t __size)
   { return (__size < 512
 	    ? size_t(512 / __size) : size_t(1)); }
 
-  /**
-   *  @brief A deque::iterator.
-   *
-   *  deque 的大部分功能转交给本类：deque 内部持有两个迭代器标记有效区间，
-   *  元素访问按其中一个的偏移完成；除 _M_set_node 外都是运算符重载。
-  */
   template<typename _Tp, typename _Ref, typename _Ptr>
     struct _Deque_iterator
     {
@@ -781,23 +629,15 @@ __alloc_on_swap(_Alloc& __one, _Alloc& __two)
       _Deque_iterator() 
       : _M_cur(), _M_first(), _M_last(), _M_node() { }
 
-      // 自非 const 迭代器构造（iterator -> const_iterator；与旧
-      // `_Deque_iterator(const iterator&)` 同语义：源形态用 _P 精确限定，
-      // 不放开 const_iterator -> iterator 的反向转换）。
-      // 之所以改为成员模板：使下面可以为 _Self 显式声明非模板拷贝构造；拷贝
-      // 构造/赋值两侧都显式后，C++14 标准模式的 -Wdeprecated-copy /
-      // -Wdeprecated-copy-with-user-provided-copy 不再触发；C++98 语义不变。
       template<typename _P>
       _Deque_iterator(const _Deque_iterator<_Tp, _Tp&, _P>& __x) 
       : _M_cur(__x._M_cur), _M_first(__x._M_first),
         _M_last(__x._M_last), _M_node(__x._M_node) { }
 
-      // 显式拷贝构造（等价逐成员拷贝；同类型拷贝优先于上面的成员模板）。
       _Deque_iterator(const _Deque_iterator& __x) 
       : _M_cur(__x._M_cur), _M_first(__x._M_first),
         _M_last(__x._M_last), _M_node(__x._M_node) { }
 
-      // 显式拷贝赋值：与显式拷贝构造配对，C++98/11/14 行为一致。
       _Deque_iterator&
       operator=(const _Deque_iterator& __x)
       {
@@ -901,11 +741,6 @@ __alloc_on_swap(_Alloc& __one, _Alloc& __two)
       operator[](difference_type __n) const 
       { return *(*this + __n); }
 
-      /** 
-       *  Prepares to traverse new_node.  Sets everything except
-       *  _M_cur, which should therefore be set by the caller
-       *  immediately afterwards, based on _M_first and _M_last.
-       */
       void
       _M_set_node(_Map_pointer __new_node) 
       {
@@ -915,9 +750,6 @@ __alloc_on_swap(_Alloc& __one, _Alloc& __two)
       }
     };
 
-  // Note: we also provide overloads whose operands are of the same type in
-  // order to avoid ambiguous overload resolution when std::rel_ops operators
-  // are in scope (for additional details, see libstdc++/3628)
   template<typename _Tp, typename _Ref, typename _Ptr>
     inline bool
     operator==(const _Deque_iterator<_Tp, _Ref, _Ptr>& __x,
@@ -998,10 +830,6 @@ __alloc_on_swap(_Alloc& __one, _Alloc& __two)
 	       const _Deque_iterator<_Tp, _RefR, _PtrR>& __y) 
     { return !(__x < __y); }
 
-  // LWG 缺陷
-  // According to the resolution of DR179 not only the various comparison
-  // operators but also operator- must accept mixed iterator/const_iterator
-  // parameters.
   template<typename _Tp, typename _Ref, typename _Ptr>
     inline typename _Deque_iterator<_Tp, _Ref, _Ptr>::difference_type
     operator-(const _Deque_iterator<_Tp, _Ref, _Ptr>& __x,
@@ -1068,10 +896,6 @@ __alloc_on_swap(_Alloc& __one, _Alloc& __two)
 				const _Tp&, const _Tp*>(__last),
 				__result); }
 
-  /**
-   *  Deque base class：统一 deque 的分配面。构造/析构只分配/释放（不初始化）
-   *  存储，便于异常安全；本类从不构造/销毁 Tp 元素（deque 自己处理）。
-  */
   template<typename _Tp, typename _Alloc>
     class _Deque_base
     {
@@ -1111,7 +935,7 @@ __alloc_on_swap(_Alloc& __one, _Alloc& __two)
 
       _Deque_base(const allocator_type& __a)
       : _M_impl(__a)
-      { /* Caller must initialize map. */ }
+      {  }
 
       ~_Deque_base() ;
 
@@ -1208,7 +1032,6 @@ __alloc_on_swap(_Alloc& __one, _Alloc& __two)
 	}
     }
 
-  // Layout storage：为初始 __num_elements 个元素分配 map 与节点（不构造元素）。
   template<typename _Tp, typename _Alloc>
     void
     _Deque_base<_Tp, _Alloc>::
@@ -1220,11 +1043,6 @@ __alloc_on_swap(_Alloc& __one, _Alloc& __two)
       this->_M_impl._M_map_size = (cxx14::max)((size_t) _S_initial_map_size,
 					   size_t(__num_nodes + 2));
       this->_M_impl._M_map = _M_allocate_map(this->_M_impl._M_map_size);
-
-      // For "small" maps (needing less than _M_map_size nodes), allocation
-      // starts in the middle elements and grows outwards.  So nstart may be
-      // the beginning of _M_map, but for small maps it may be as far in as
-      // _M_map+3.
 
       _Map_pointer __nstart = (this->_M_impl._M_map
 			       + (this->_M_impl._M_map_size - __num_nodes) / 2);
@@ -1276,24 +1094,6 @@ __alloc_on_swap(_Alloc& __one, _Alloc& __two)
 	_M_deallocate_node(*__n);
     }
 
-  /**
-   *  @brief  A standard container using fixed-size memory allocation and
-   *  constant-time manipulation of elements at either end.
-   *
-   *  deque 的内存模型：成员 _M_map（Tp**）、_M_map_size、迭代器 _M_start/_M_finish；
-   *  map 是长度 >= 8 的指针数组，指向定长节点（每节点 512/sizeof(Tp) 个元素，
-   *  小 map 从中间向两端生长，两端指针可能未使用；新节点创建时只搬移 map 外侧
-   *  子集）。不要求各节点连续，迭代器负责跨节点跳转，deque 本身只通过
-   *  _M_start/_M_finish 操作，因此可复用标准算法。
-   *
-   *  Class invariants（非奇异迭代器 i）：
-   *  - i.node 指向 map 数组元素（它才指向节点），i.first == *(i.node)，
-   *    i.last == i.first + node_size，i.cur ∈ [i.first, i.last)（即使 i 是
-   *    past-the-end，i.cur 仍可解引用）；
-   *  - start/finish 恒非奇异（空 deque 也有一个节点）；除 start.node/finish.node
-   *    外每节点元素均已构造；[map, map+map_size) 非空，[start.node, finish.node]
-   *    含于其中，且 map 中指针指向已分配节点当且仅当它在该范围内。
-  */
   template<typename _Tp, typename _Alloc = cxx14::detail::container::allocator<_Tp> >
     class deque : protected _Deque_base<_Tp, _Alloc>
     {
@@ -1331,10 +1131,6 @@ __alloc_on_swap(_Alloc& __one, _Alloc& __two)
       using _Base::_M_deallocate_map;
       using _Base::_M_get_Tp_allocator;
 
-      /** 
-       *  A total of four data members accumulated down the hierarchy.
-       *  May be accessed via _M_impl.*
-       */
       using _Base::_M_impl;
 
     public:
@@ -1522,45 +1318,20 @@ __alloc_on_swap(_Alloc& __one, _Alloc& __two)
 	return *__tmp;
       }
 
-      // C++98 适配：tag 移动语义 / C++14 定长 emplace / C++14 纯增接口
-      // （GCC 6.4 源里这些成员属 C++11 新增接口，C++98 无法
-      //  直接编译；按本库 move 模块约定改为 tag<T>/rvalue<T> 载体，emplace
-      //  用 0~8 元定长重载 + allocator_traits::construct 就地构造。）
-
-      /** C++14 deque(deque&&) 的 C++98 载体形态：O(1) 接管源 map，源变为空。 */
       deque(const cxx14::tag<deque>& __x)
       : _Base(__x.get()._M_get_Tp_allocator(), 0)
       { this->_M_impl._M_swap_data(__x.get()._M_impl); }
 
-      /** C++14 `deque(deque&&, const Allocator&)` 的 C++98 载体形态
-       *  （契约 #54；A-R5-ALLOC-003 修复）。
-       *
-       *  C++14 [deque.cons] 语义：allocator 相等 → O(1) 接管源 map（源变
-       *  空，元素构造 0 次）；不等 → 用传入的 `__a` 分配存储、逐元素
-       *  move_if_noexcept 搬运后清空源（源节点由源 allocator 释放，禁止跨
-       *  allocator deallocate 的 UB；move-only 元素经 tag 移动入口可用）。
-       *  判据是运行期 allocator 相等性，不是编译期 is_always_equal 近似。
-       *
-       *  修复前：本构造函数缺失，`deque(cxx14::move(x), a)` 会经
-       *  `deque(const deque&, const allocator_type&)` 的隐式转换（tag 先
-       *  RVO 成临时 deque）落地 —— 等 allocator 下也逐元素拷贝、move-only
-       *  元素不可用。 */
       deque(const cxx14::tag<deque>& __x, const allocator_type& __a)
       : _Base(__a, 0)
       {
 	if (this->_M_get_Tp_allocator() == __x.get()._M_get_Tp_allocator())
 	  {
-	    // O(1)：只交换 map/start/finish（分配器实例相等，存储可安全易主）；
-	    // 源拿到本对象刚分配的 map，恢复为空容器。
 	    if (__x.get()._M_impl._M_map)
 	      this->_M_impl._M_swap_data(__x.get()._M_impl);
 	  }
 	else
 	  {
-	    // 用**传入的** __a 分配存储，逐元素 move_if_noexcept 搬运。
-	    // 注意用非 const iterator（tag::get() 返回 deque&，__x 是 const
-	    // 载体但被标记对象可搬空）：const 左值会让 move_if_noexcept 降级
-	    // 为拷贝，move-only 元素因此不可用。
 	    try
 	      {
 		for (iterator __i = __x.get().begin();
@@ -1569,8 +1340,6 @@ __alloc_on_swap(_Alloc& __one, _Alloc& __two)
 	      }
 	    catch (...)
 	      {
-		// 本对象（构造中）不会跑 ~deque()；先销毁已构造元素，节点/桶
-		// 由 _Deque_base 析构回收，避免元素资源泄漏。
 		this->_M_destroy_data(this->begin(), this->end(),
 				      this->_M_get_Tp_allocator());
 		throw;
@@ -1579,9 +1348,6 @@ __alloc_on_swap(_Alloc& __one, _Alloc& __two)
 	  }
       }
 
-      /** C++14 operator=(deque&&) 的 C++98 载体形态。
-       *  分配器相等 → O(1) 窃取；不相等 → 逐元素 move_if_noexcept 到自身
-       *  allocator（A-011 同族修复：避免跨 allocator deallocate 的 UB）。 */
       deque&
       operator=(const cxx14::tag<deque>& __x)
       {
@@ -1621,35 +1387,22 @@ __alloc_on_swap(_Alloc& __one, _Alloc& __two)
       crend() const CXX14_DETAIL_NOEXCEPT
       { return const_reverse_iterator(this->_M_impl._M_start); }
 
-      /** C++11 shrink_to_fit（非绑定请求）的 C++98 等价实现。 */
       void
       shrink_to_fit() CXX14_DETAIL_NOEXCEPT
       { _M_shrink_to_fit(); }
 
-      /** C++14 insert(pos, value_type&&) 的载体形态。
-       *  BUG-COMPOSITE-001：tag 命中移动/载体重载 —— 两端的插入复用
-       *  push_front/push_back(tag)（就构造/移动），中间位置先 tag 构造临时
-       *  对象（源被搬空，与 C++14 insert(pos, T&&) 的可观察语义一致），再按
-       *  deque 文档化的拷贝语义搬运（deque 元素搬移为拷贝，见文件头）。 */
       iterator
       insert(const_iterator __position, const cxx14::tag<value_type>& __x)
       { return _M_insert_tag(__position._M_const_cast(), __x); }
 
-      /** BUG-CONTAINER-001：C++14 insert(iterator, value_type&&) 的 C++98
-       *  载体形态。C++98 的 insert(iterator, const value_type&) 与 C++14 的
-       *  insert(const_iterator, const tag<value_type>&) 对 (iterator, tag<T>)
-       *  实参各胜一项 -> 二义；补一个精确实参重载消解。 */
       iterator
       insert(iterator __position, const cxx14::tag<value_type>& __x)
       { return _M_insert_tag(__position, __x); }
 
-      /** C++14 insert(iterator, ...) 的 const_iterator 重载。 */
       iterator
       insert(const_iterator __position, const value_type& __x)
       { return insert(__position._M_const_cast(), __x); }
 
-      /** C++14 insert(const_iterator, size_type, const value_type&)：返回指向
-          首个插入元素的迭代器（GCC 里该重载属 C++11 新增接口）。 */
       iterator
       insert(const_iterator __position, size_type __n, const value_type& __x)
       {
@@ -1658,8 +1411,6 @@ __alloc_on_swap(_Alloc& __one, _Alloc& __two)
 	return begin() + __offset;
       }
 
-      /** C++14 insert(const_iterator, first, last)：返回指向首个插入元素的
-          迭代器；C++14 的 _RequireInputIter 约束在 C++98 用整型分派等价实现。 */
       template<typename _InputIterator>
         iterator
         insert(const_iterator __position, _InputIterator __first,
@@ -1680,11 +1431,6 @@ __alloc_on_swap(_Alloc& __one, _Alloc& __two)
       erase(const_iterator __first, const_iterator __last)
       { return _M_erase(__first._M_const_cast(), __last._M_const_cast()); }
 
-      /** C++14 push_front/push_back 的 tag 载体形态。
-       *  BUG-COMPOSITE-001：tag 命中移动/载体重载（C++14 push_front(T&&) /
-       *  push_back(T&&)）；T 无 tag 移动构造时退化为拷贝（等价 C++14 中
-       *  T&& 绑定拷贝构造）。节点边界处的慢路径也直接就地构造，不经过临时
-       *  对象拷贝。 */
       void
       push_front(const cxx14::tag<value_type>& __x)
       {
@@ -2138,10 +1884,6 @@ __alloc_on_swap(_Alloc& __one, _Alloc& __two)
       }
 
 
-      // ===== C++98 扩展（B8）：emplace 非 const 左值引用档 =====
-      // 与既有 const& 档并存：非常量左值优先绑定本组重载，实参按非 const
-      // 左值引用原样交给元素构造（快路径 / 跨节点 aux 路径都不额外拷贝）；
-      // const 左值/临时量仍走 const& 档。
       template<typename _A1>
       void
       emplace_back(_A1& __a1)
@@ -2617,8 +2359,6 @@ __alloc_on_swap(_Alloc& __one, _Alloc& __two)
       { _M_erase_at_end(begin()); }
 
     protected:
-      // Internal constructor functions follow（[23.1.1]/9 dispatch 的辅助）。
-      // LWG 缺陷 438：整数实参与迭代器实参的歧义澄清。
       template<typename _Integer>
         void
         _M_initialize_dispatch(_Integer __n, _Integer __x, true_type)
@@ -2649,12 +2389,9 @@ __alloc_on_swap(_Alloc& __one, _Alloc& __two)
       void
       _M_fill_initialize(const value_type& __value);
 
-      // called by deque(n)（GCC stl_deque.h 里属 C++11 新增接口）。
       void
       _M_default_initialize();
 
-      // POC-CA=true 且分配器实例不等时的拷贝赋值：先按源实例构造完整副本，
-      // 再释放旧存储（旧实例），最后传播实例并接管副本存储。
       void
       _M_replace_map_copy(const deque& __x);
 
@@ -2714,9 +2451,6 @@ __alloc_on_swap(_Alloc& __one, _Alloc& __two)
 
       void _M_push_front_aux(const value_type&);
 
-      // XM-2 / BUG-COMPOSITE-001：节点边界处的就地构造版本（_Ctor 携带
-      // 定长实参，等价 GCC 变参 _M_push_back_aux/_M_push_front_aux 的
-      // std::forward 转发），不经过临时对象拷贝。
       template <typename _Ctor>
       void _M_push_back_aux_ctor(const _Ctor& __ctor);
 
@@ -2759,13 +2493,9 @@ __alloc_on_swap(_Alloc& __one, _Alloc& __two)
       iterator
       _M_insert_aux(iterator __pos, const value_type& __x);
 
-      // called by emplace(pos, args...) 的中间位置：__x 是独立临时对象（不
-      // 引用容器元素），无需再拷贝一份；搬运后用 move_if_noexcept 赋值。
       iterator
       _M_insert_aux_value(iterator __pos, value_type& __x);
 
-      // called by insert(p, tag)：tag 命中移动，中间位置先构造独立临时对象
-      // 再走 _M_insert_aux_value（T 无 tag 移动构造时回退到拷贝入口）。
       iterator
       _M_insert_tag(iterator __pos, const cxx14::tag<value_type>& __x);
 
@@ -2789,8 +2519,6 @@ __alloc_on_swap(_Alloc& __one, _Alloc& __two)
       void
       _M_destroy_data_aux(iterator __first, iterator __last);
 
-      // Called by ~deque().
-      // NB: Doesn't deallocate the nodes.
       template<typename _Alloc1>
         void
         _M_destroy_data(iterator __first, iterator __last, const _Alloc1&)
@@ -2929,15 +2657,12 @@ __alloc_on_swap(_Alloc& __one, _Alloc& __two)
     deque<_Tp, _Alloc>::
     _M_replace_map_copy(const deque& __x)
     {
-      // 先按源实例构造完整副本：分配失败/元素拷贝抛异常时本容器不变。
       deque __newobj(__x, __x.get_allocator());
-      // 旧存储只能由旧实例释放：元素析构 + 节点/map 释放。
       this->_M_erase_at_end(this->_M_impl._M_start);
       _M_deallocate_node(*this->begin()._M_node);
       _M_deallocate_map(this->_M_impl._M_map, this->_M_impl._M_map_size);
       this->_M_impl._M_map = _Map_pointer();
       this->_M_impl._M_map_size = 0;
-      // 传播实例后再接管副本存储：异常时本容器保持有效空状态。
       _Alloc_traits::_S_on_copy(_M_get_Tp_allocator(),
 				__x._M_get_Tp_allocator());
       this->_M_impl._M_swap_data(__newobj._M_impl);
@@ -2950,8 +2675,6 @@ __alloc_on_swap(_Alloc& __one, _Alloc& __two)
     {
       if (&__x != this)
 	{
-	  // [container.requirements.general]/9：POC-CA=true 时传播分配器实例；
-	  // 实例不等时旧存储只能由旧实例释放，走整体替换。
 	  if (_Alloc_traits::_S_propagate_on_copy_assign())
 	    {
 	      if (!_Alloc_traits::_S_always_equal()
@@ -3006,10 +2729,6 @@ __alloc_on_swap(_Alloc& __one, _Alloc& __two)
       iterator __next = __position;
       ++__next;
       const difference_type __index = __position - begin();
-      // R1（BUG-COMPOSITE-001 残余）：GCC 6.4 此处用 move_backward 宏 /
-      // move3 宏搬移剩余元素；C++98 用 __move_backward_a/__move_a（逐元素
-      // move_if_noexcept 赋值：有 tag 移动赋值的元素真移动，否则回退拷贝），
-      // 使 deque<unique_ptr> 的中间/首/尾 erase 可用。
       if (static_cast<size_type>(__index) < (size() >> 1))
 	{
 	  if (__position != begin())
@@ -3043,7 +2762,6 @@ __alloc_on_swap(_Alloc& __one, _Alloc& __two)
 	  const difference_type __elems_before = __first - begin();
 	  if (static_cast<size_type>(__elems_before) <= (size() - __n) / 2)
 	    {
-	      // R1：同 _M_erase(iterator)，逐元素 move_if_noexcept 搬移。
 	      if (__first != begin())
 		__deque_detail::__move_backward_a(begin(), __first, __last);
 	      _M_erase_at_begin(begin() + __n);
@@ -3116,9 +2834,6 @@ __alloc_on_swap(_Alloc& __one, _Alloc& __two)
         _M_insert_aux(__pos, __n, __x);
     }
 
-  // Called by deque(n)（GCC deque.tcc 里属 C++11 新增接口）：
-  // 逐节点默认构造元素；异常时销毁已构造区间并重抛（GCC 的 __uninitialized_
-  // default_a + _Destroy 回滚逻辑）。
   template <typename _Tp, typename _Alloc>
     void
     deque<_Tp, _Alloc>::
@@ -3144,7 +2859,6 @@ __alloc_on_swap(_Alloc& __one, _Alloc& __two)
         }
     }
 
-  // Called by resize(sz)：尾部就地默认构造 __n 个元素（GCC tcc 同名函数）。
   template <typename _Tp, typename _Alloc>
     void
     deque<_Tp, _Alloc>::
@@ -3169,8 +2883,6 @@ __alloc_on_swap(_Alloc& __one, _Alloc& __two)
 	}
     }
 
-  // Called by shrink_to_fit()（GCC tcc 同名函数）：非绑定请求；前/后空闲容量
-  // 不足一个节点时直接返回 false，否则拷贝到恰好 size 的容器后交换。
   template <typename _Tp, typename _Alloc>
     bool
     deque<_Tp, _Alloc>::
@@ -3270,7 +2982,6 @@ __alloc_on_swap(_Alloc& __one, _Alloc& __two)
           }
       }
 
-  // Called only if _M_impl._M_finish._M_cur == _M_impl._M_finish._M_last - 1.
   template<typename _Tp, typename _Alloc>
       void
       deque<_Tp, _Alloc>::
@@ -3292,10 +3003,6 @@ __alloc_on_swap(_Alloc& __one, _Alloc& __two)
 	  }
       }
 
-  // XM-2 / BUG-COMPOSITE-001：_M_push_back_aux 的“就地构造”版本（GCC 6.4
-  // 变参 _M_push_back_aux(args...) 的 C++98 等价）。新节点上直接由 __ctor
-  // 构造元素，不先构造临时对象再拷贝 -> move-only 元素（unique_ptr 等）
-  // 首次插入可用，emplace_back 慢路径不再多 1 次拷贝。
   template<typename _Tp, typename _Alloc>
     template<typename _Ctor>
       void
@@ -3318,7 +3025,6 @@ __alloc_on_swap(_Alloc& __one, _Alloc& __two)
 	  }
       }
 
-  // Called only if _M_impl._M_start._M_cur == _M_impl._M_start._M_first.
   template<typename _Tp, typename _Alloc>
       void
       deque<_Tp, _Alloc>::
@@ -3341,7 +3047,6 @@ __alloc_on_swap(_Alloc& __one, _Alloc& __two)
 	  }
       }
 
-  // XM-2 / BUG-COMPOSITE-001：_M_push_front_aux 的“就地构造”版本。
   template<typename _Tp, typename _Alloc>
     template<typename _Ctor>
       void
@@ -3365,7 +3070,6 @@ __alloc_on_swap(_Alloc& __one, _Alloc& __two)
 	  }
       }
 
-  // Called only if _M_impl._M_finish._M_cur == _M_impl._M_finish._M_first.
   template <typename _Tp, typename _Alloc>
     void deque<_Tp, _Alloc>::
     _M_pop_back_aux()
@@ -3377,11 +3081,6 @@ __alloc_on_swap(_Alloc& __one, _Alloc& __two)
 			     this->_M_impl._M_finish._M_cur);
     }
 
-  // Called only if _M_impl._M_start._M_cur == _M_impl._M_start._M_last - 1.
-  // Note that if the deque has at least one element (a precondition for this
-  // member function), and if
-  //   _M_impl._M_start._M_cur == _M_impl._M_start._M_last,
-  // then the deque must have at least two nodes.
   template <typename _Tp, typename _Alloc>
     void deque<_Tp, _Alloc>::
     _M_pop_front_aux()
@@ -3453,15 +3152,10 @@ __alloc_on_swap(_Alloc& __one, _Alloc& __two)
       deque<_Tp, _Alloc>::
       _M_insert_aux(iterator __pos, const value_type& __x)
       {
-	value_type __x_copy = __x; // XXX copy
+	value_type __x_copy = __x;
 	return _M_insert_aux_value(__pos, __x_copy);
       }
 
-  // XM-2 适配：待插入值由调用方保证是“独立对象”（不引用本容器元素），因此
-  // 无需像 GCC 原文那样先拷贝一份 __x_copy；搬运（deque 文档化为拷贝语义）后
-  // 用 move_if_noexcept 赋值（有 tag 移动赋值的元素真正搬移）。
-  // 调用方：emplace(中间位置)（独立临时对象）、insert(p, tag)（tag 构造的
-  // 独立临时对象）、_M_insert_aux（已先拷贝出 __x_copy）。
   template<typename _Tp, typename _Alloc>
     typename deque<_Tp, _Alloc>::iterator
       deque<_Tp, _Alloc>::
@@ -3494,10 +3188,6 @@ __alloc_on_swap(_Alloc& __one, _Alloc& __two)
 	return __pos;
       }
 
-  // BUG-COMPOSITE-001：insert(p, tag) 的中间位置实现。T 有 tag 移动构造时先
-  // 用 tag 构造独立临时对象（源被搬到临时对象，与 C++14 insert(pos, T&&)
-  // 一致），再走 _M_insert_aux_value；无 tag 移动构造时回退到拷贝入口
-  // （_M_insert_aux 先拷贝，保证实参引用容器元素时也安全）。
   template<typename _Tp, typename _Alloc>
     typename deque<_Tp, _Alloc>::iterator
       deque<_Tp, _Alloc>::
@@ -3519,7 +3209,7 @@ __alloc_on_swap(_Alloc& __one, _Alloc& __two)
       _M_insert_tag_impl(iterator __pos, const cxx14::tag<value_type>& __x,
 			 cxx14::true_type)
       {
-	value_type __tmp(__x); // tag 构造（源被搬空）
+	value_type __tmp(__x);
 	return _M_insert_aux_value(__pos, __tmp);
       }
 
@@ -3824,8 +3514,6 @@ __alloc_on_swap(_Alloc& __one, _Alloc& __two)
       this->_M_impl._M_finish._M_set_node(__new_nstart + __old_num_nodes - 1);
     }
 
-  // Overload for deque::iterators, exploiting the "segmented-iterator
-  // optimization".
   template<typename _Tp>
     void
     fill(const _Deque_iterator<_Tp, _Tp&, _Tp*>& __first,
@@ -3908,6 +3596,6 @@ __alloc_on_swap(_Alloc& __one, _Alloc& __two)
       return __result;
     }
 
-} // namespace cxx14
+}
 
-#endif // CXX14_CONTAINER_DEQUE_HPP
+#endif

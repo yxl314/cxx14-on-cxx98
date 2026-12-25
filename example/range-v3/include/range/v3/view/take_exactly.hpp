@@ -1,16 +1,3 @@
-/// \file
-// Range v3 library
-//
-//  Copyright Eric Niebler 2013-present
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-//
-
 #ifndef RANGES_V3_VIEW_TAKE_EXACTLY_HPP
 #define RANGES_V3_VIEW_TAKE_EXACTLY_HPP
 
@@ -36,7 +23,6 @@
 
 namespace ranges
 {
-    /// \cond
     namespace detail
     {
         template<typename Rng>
@@ -44,11 +30,8 @@ namespace ranges
           : meta::bool_<(bool)random_access_range<Rng> && (bool)common_range<Rng>>
         {};
 
-        // BUGBUG Per the discussion in https://github.com/ericniebler/stl2/issues/63,
-        // it's unclear if we can infer anything from random_access_range<Rng> &&
-        // common_range<Rng>
         template<typename Rng,
-                 bool IsRandomAccessCommon /*= is_random_access_common_<Rng>::value*/>
+                 bool IsRandomAccessCommon >
         struct take_exactly_view_
           : view_interface<take_exactly_view_<Rng, IsRandomAccessCommon>, finite>
         {
@@ -114,13 +97,13 @@ namespace ranges
                 return ranges::begin(rng_) + n_;
             }
             CPP_auto_member
-            auto CPP_fun(begin)()(const //
+            auto CPP_fun(begin)()(const
                 requires range<Rng const>)
             {
                 return ranges::begin(rng_);
             }
             CPP_auto_member
-            auto CPP_fun(end)()(const //
+            auto CPP_fun(end)()(const
                 requires range<Rng const>)
             {
                 return ranges::begin(rng_) + n_;
@@ -134,17 +117,14 @@ namespace ranges
                 return rng_;
             }
         };
-    } // namespace detail
-    /// \endcond
+    }
 
-    /// \addtogroup group-views
-    /// @{
     template<typename Rng>
     using take_exactly_view = detail::take_exactly_view_<Rng>;
 
     template<typename Rng, bool B>
-    RANGES_INLINE_VAR constexpr bool //
-        enable_borrowed_range<detail::take_exactly_view_<Rng, B>> = //
+    RANGES_INLINE_VAR constexpr bool
+        enable_borrowed_range<detail::take_exactly_view_<Rng, B>> =
             enable_borrowed_range<Rng>;
 
     namespace views
@@ -189,12 +169,9 @@ namespace ranges
             }
         };
 
-        /// \relates take_exactly_fn
-        /// \ingroup group-views
         RANGES_INLINE_VARIABLE(take_exactly_fn, take_exactly)
-    } // namespace views
-    /// @}
-} // namespace ranges
+    }
+}
 
 #include <range/v3/detail/epilogue.hpp>
 #include <range/v3/detail/satisfy_boost_range.hpp>

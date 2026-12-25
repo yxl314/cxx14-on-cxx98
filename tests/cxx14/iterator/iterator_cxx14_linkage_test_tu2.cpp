@@ -1,15 +1,3 @@
-// Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
-// 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
-// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
-
-// iterator 1.1.9 跨 TU 链接/ODR 用例（第二翻译单元）：
-// - 对公开 inline 函数模板/运算符模板取同一特化地址，与主 TU 比较，验证
-//   多个 TU 中地址一致（单一实体，无内部链接副本）；
-// - 在第二 TU 以默认实参/模板默认实参调用公开 API，验证声明跨 TU 可见且
-//   与主 TU 解析到同一实体。
-
 #include "iterator_cxx14_linkage_shared.hpp"
 
 #include <cxx14/algorithm/algorithm.hpp>
@@ -101,4 +89,4 @@ bool tu2_find_streambuf_default(const char* __text, char __target)
   return __hit != __last;
 }
 
-} // namespace iterator_linkage_test
+}

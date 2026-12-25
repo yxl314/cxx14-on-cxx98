@@ -21,7 +21,7 @@ def _emit(text: str) -> None:
     buf = getattr(sys.stdout, "buffer", None)
     if buf is not None:
         buf.write(data)
-    else:  # 极端情况：无 binary buffer 时转义为 ASCII
+    else:
         sys.stdout.write(data.decode("ascii", "backslashreplace"))
     sys.stdout.flush()
 

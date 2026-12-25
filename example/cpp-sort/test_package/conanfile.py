@@ -1,8 +1,4 @@
 #!/usr/bin/env python
-# -*- coding: utf-8 -*-
-
-# Copyright (c) 2018-2023 Morwenn
-# SPDX-License-Identifier: MIT
 
 import os.path
 

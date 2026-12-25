@@ -1,23 +1,3 @@
-// Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
-// 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
-// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
-
-// concurrency 单元测试：promise / packaged_task 的 allocator-aware 构造与
-// uses_allocator 偏特化（A 类）。
-//
-// 标准依据：C++14 [futures.promise]/[futures.task]/[allocator.uses] 与 LWG 2095
-// （promise/packaged_task 的 uses-allocator 构造）；参考面 C++14 <future>。
-// 契约行：docs/test-contract/concurrency.md #27 / #28 / #29。
-//
-// 证据口径：
-//   * 计数分配器证明 allocator_arg 构造真实使用传入分配器（状态/结果存储）；
-//   * allocator-extended 移动构造“a is not used”（标准注记）——不产生分配；
-//   * uses_allocator<promise/packaged_task, Alloc>::value 为 true（偏特化生效）。
-//
-// 全部单线程同步执行；无 sleep、无调度依赖、无平台/标准分支。
-
 #include <gtest/gtest.h>
 
 #include <cxx14/concurrency/concurrency.hpp>
@@ -29,9 +9,6 @@
 namespace
 {
 
-// 计数分配器：C++98 分配器最小面（value_type/allocate/deallocate/rebind/
-// 转换构造/相等比较），记录 allocate/deallocate 次数。计数体通过指针共享，
-// rebind 后的 CountingAlloc<U> 与原分配器指向同一组计数。
 template <typename _Tp>
 struct CountingAlloc
 {
@@ -84,7 +61,6 @@ bool operator!=(const CountingAlloc<_Tp> &__x, const CountingAlloc<_Up> &__y)
   return !(__x == __y);
 }
 
-// 有状态可调用体（返回自增后的计数），用于验证 reset 重建状态后仍调用原任务。
 struct Counter
 {
   typedef int result_type;
@@ -93,7 +69,6 @@ struct Counter
   int operator()() { return ++n; }
 };
 
-// 无 result_type 依赖的最小可调用体（结果类型由签名给出）。
 struct ReturnFive
 {
   int operator()() const { return 5; }
@@ -104,8 +79,6 @@ struct AddOne
   int operator()(int __a) const { return __a + 1; }
 };
 
-// move-only 可调用体：只提供 tag 移动构造（C++98 无右值引用），
-// 与 packaged_task 的 tag 载体构造路径匹配。
 struct MoveOnlyCallable
 {
   int *sink;
@@ -123,7 +96,6 @@ private:
   MoveOnlyCallable &operator=(const MoveOnlyCallable &);
 };
 
-// 0~8 元可调用体：验证 packaged_task 各元数签名的 allocator 构造均可用。
 struct ArityFunctor
 {
   typedef int result_type;
@@ -159,10 +131,8 @@ struct ArityFunctor
   }
 };
 
-} // namespace
+}
 
-// CONTRACT: concurrency:27
-// promise<T>(allocator_arg, a)：用 a 分配共享状态与结果存储，用完归还分配器。
 TEST(PromiseAllocator, UsesAllocatorForSharedStateAndStorage)
 {
   int allocs = 0;
@@ -178,9 +148,6 @@ TEST(PromiseAllocator, UsesAllocatorForSharedStateAndStorage)
   EXPECT_EQ(allocs, deallocs);
 }
 
-// CONTRACT: concurrency:27
-// promise<T>(allocator_arg, a, promise&&)：转移共享状态与存储，a 不参与
-// （标准注记 “a is not used”）；源对象失效。
 TEST(PromiseAllocator, MoveConstructorTransfersStateAndIgnoresAllocator)
 {
   int allocs1 = 0;
@@ -196,7 +163,6 @@ TEST(PromiseAllocator, MoveConstructorTransfersStateAndIgnoresAllocator)
 
     cxx14::promise<int> p2(cxx14::allocator_arg, alloc2, cxx14::move(p1));
     EXPECT_EQ(0, allocs2);
-    // 源对象已无共享状态：get_future 抛 future_error(no_state)（std 语义）。
     bool no_state = false;
     try
       {
@@ -216,8 +182,6 @@ TEST(PromiseAllocator, MoveConstructorTransfersStateAndIgnoresAllocator)
   EXPECT_EQ(allocs1, deallocs1);
 }
 
-// CONTRACT: concurrency:27
-// promise<T&> 与 promise<void> 的 allocator 构造 + allocator 移动构造同样可用。
 TEST(PromiseAllocator, ReferenceAndVoidForms)
 {
   int allocs = 0;
@@ -243,9 +207,6 @@ TEST(PromiseAllocator, ReferenceAndVoidForms)
   EXPECT_EQ(allocs, deallocs);
 }
 
-// CONTRACT: concurrency:29
-// uses_allocator<promise<_Res>, Alloc> 偏特化：promise 三形态对任意分配器为 true
-// （[allocator.uses]），非 allocator-aware 类型保持 false。
 TEST(UsesAllocatorTrait, PromiseIsAllocatorAware)
 {
   EXPECT_TRUE((cxx14::uses_allocator<cxx14::promise<int>,
@@ -258,8 +219,6 @@ TEST(UsesAllocatorTrait, PromiseIsAllocatorAware)
                  cxx14::allocator<int> >::value));
 }
 
-// CONTRACT: concurrency:28
-// packaged_task<R()>(allocator_arg, a, f)：用 a 分配共享状态/结果存储/存储任务。
 TEST(PackagedTaskAllocator, UsesAllocatorForStateAndResult)
 {
   int allocs = 0;
@@ -276,8 +235,6 @@ TEST(PackagedTaskAllocator, UsesAllocatorForStateAndResult)
   EXPECT_EQ(allocs, deallocs);
 }
 
-// CONTRACT: concurrency:28
-// packaged_task<R(Args...)> 的 allocator 构造覆盖 0~8 元签名（非变参固定签名）。
 TEST(PackagedTaskAllocator, ZeroToEightArities)
 {
   cxx14::allocator<int> alloc;
@@ -316,9 +273,6 @@ TEST(PackagedTaskAllocator, ZeroToEightArities)
   t2(1, 2);
   EXPECT_EQ(3, f2.get());
 
-  // reset() 对 0~8 元 allocator-aware 任务均按原分配器重建共享状态并沿用原
-  // 存储任务（1.1.8 _M_reset 经 _Task_state_reset 的 tag 载体重载；GCC 6.4
-  // _Task_state::_M_reset() 同义）。逐元数验证 reset 后的调用结果。
   t0.reset();
   EXPECT_TRUE(t0.valid());
   cxx14::future<int> g0 = t0.get_future();
@@ -366,8 +320,6 @@ TEST(PackagedTaskAllocator, ZeroToEightArities)
   EXPECT_EQ(36, g8.get());
 }
 
-// CONTRACT: concurrency:28
-// packaged_task<R()>(allocator_arg, a)：无共享状态/无存储任务（a 不参与）。
 TEST(PackagedTaskAllocator, EmptyTaskHasNoSharedState)
 {
   int allocs = 0;
@@ -378,9 +330,6 @@ TEST(PackagedTaskAllocator, EmptyTaskHasNoSharedState)
   EXPECT_EQ(0, allocs);
 }
 
-// CONTRACT: concurrency:28
-// packaged_task<R()>(allocator_arg, a, packaged_task&&)：转移共享状态与存储任务，
-// a 不参与（标准注记 “a is not used”）；源对象失效。
 TEST(PackagedTaskAllocator, MoveConstructorTransfersStateAndIgnoresAllocator)
 {
   int allocs1 = 0;
@@ -407,8 +356,6 @@ TEST(PackagedTaskAllocator, MoveConstructorTransfersStateAndIgnoresAllocator)
   EXPECT_EQ(allocs1, deallocs1);
 }
 
-// CONTRACT: concurrency:28
-// move-only 可调用体的 allocator 构造：tag 载体重载就地移动（不拷贝）。
 TEST(PackagedTaskAllocator, MoveOnlyCallableTagCarrier)
 {
   int sink = 0;
@@ -426,9 +373,6 @@ TEST(PackagedTaskAllocator, MoveOnlyCallableTagCarrier)
   EXPECT_EQ(allocs, deallocs);
 }
 
-// CONTRACT: concurrency:28
-// allocator 构造后 reset()：按标准 “as if *this = packaged_task(std::move(f))”
-// 重建共享状态，仍调用原存储任务；状态/结果存储分配最终全部归还。
 TEST(PackagedTaskAllocator, ResetRebuildsState)
 {
   int allocs = 0;
@@ -449,8 +393,6 @@ TEST(PackagedTaskAllocator, ResetRebuildsState)
   EXPECT_EQ(allocs, deallocs);
 }
 
-// CONTRACT: concurrency:29
-// uses_allocator<packaged_task<_Res>, Alloc> 偏特化：任意结果签名对任意分配器为 true。
 TEST(UsesAllocatorTrait, PackagedTaskIsAllocatorAware)
 {
   EXPECT_TRUE((cxx14::uses_allocator<cxx14::packaged_task<int()>,

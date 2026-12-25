@@ -1,16 +1,3 @@
-/// \file
-// Range v3 library
-//
-//  Copyright Eric Niebler 2013-present
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-//
-
 #ifndef RANGES_V3_ITERATOR_RANGE_HPP
 #define RANGES_V3_ITERATOR_RANGE_HPP
 
@@ -37,8 +24,6 @@ RANGES_DEPRECATED_HEADER(
 
 namespace ranges
 {
-    /// \addtogroup group-views
-    /// @{
 
     template<typename I, typename S>
     RANGES_INLINE_VAR constexpr bool enable_borrowed_range<iterator_range<I, S>> = true;
@@ -47,7 +32,7 @@ namespace ranges
     RANGES_INLINE_VAR constexpr bool enable_borrowed_range<sized_iterator_range<I, S>> =
         true;
 
-    template<typename I, typename S /*= I*/>
+    template<typename I, typename S >
     struct RANGES_EMPTY_BASES iterator_range
       : view_interface<iterator_range<I, S>,
                        same_as<S, unreachable_sentinel_t> ? infinite : unknown>
@@ -72,9 +57,7 @@ namespace ranges
     public:
         using iterator = I;
         using sentinel = S;
-        /// \cond
-        using const_iterator = I; // Mostly to avoid spurious errors in Boost.Range
-        /// \endcond
+        using const_iterator = I;
 
         constexpr I & begin() &
         {
@@ -128,13 +111,7 @@ namespace ranges
         }
     };
 
-    // Like iterator_range, but with a known size. The first and second members
-    // are private to prevent inadvertent violations of the class invariant.
-    //
-    // Class invariant:
-    //   distance(begin(), end()) == size()
-    //
-    template<typename I, typename S /* = I */>
+    template<typename I, typename S >
     struct sized_iterator_range
       : view_interface<sized_iterator_range<I, S>, finite>
     {
@@ -142,7 +119,7 @@ namespace ranges
         using iterator = I;
         using sentinel = S;
 #ifndef RANGES_DOXYGEN_INVOKED
-        using const_iterator = I; // Mostly to avoid spurious errors in Boost.Range
+        using const_iterator = I;
 #endif
 
     private:
@@ -218,19 +195,14 @@ namespace ranges
         {
             return rng_;
         }
-        // clang-format off
-        /// Tuple-like access for `sized_iterator_range`
         template(std::size_t N)(
-            requires (N < 2))        //
+            requires (N < 2))
         friend constexpr auto CPP_auto_fun(get)(sized_iterator_range const &p)
         (
-            // return ranges::get<N>(p.rng_)
-            return ranges::get<N>(p.*&sized_iterator_range::rng_) // makes clang happy
+            return ranges::get<N>(p.*&sized_iterator_range::rng_)
         )
-        // clang-format on
-        /// \overload
         template(std::size_t N)(
-            requires (N == 2)) //
+            requires (N == 2))
         friend constexpr size_type get(sized_iterator_range const & p) noexcept
         {
             return p.size();
@@ -239,7 +211,6 @@ namespace ranges
 
     struct make_iterator_range_fn
     {
-        /// \return `{first, last}`
         template(typename I, typename S)(
             requires sentinel_for<S, I>)
         constexpr iterator_range<I, S> operator()(I first, S last) const
@@ -247,30 +218,22 @@ namespace ranges
             return {detail::move(first), detail::move(last)};
         }
 
-        /// \return `{first, last, size}`
         template(typename I, typename S)(
             requires sentinel_for<S, I>)
-        constexpr sized_iterator_range<I, S> //
+        constexpr sized_iterator_range<I, S>
         operator()(I first, S last, detail::iter_size_t<I> sz) const
         {
             return {detail::move(first), detail::move(last), sz};
         }
     };
 
-    /// \sa `make_iterator_range_fn`
     RANGES_INLINE_VARIABLE(make_iterator_range_fn, make_iterator_range)
 
-    // TODO add specialization of range_cardinality for when we can determine the range is
-    // infinite
+}
 
-    /// @}
-} // namespace ranges
-
-// The standard is inconsistent about whether these are classes or structs
 RANGES_DIAGNOSTIC_PUSH
 RANGES_DIAGNOSTIC_IGNORE_MISMATCHED_TAGS
 
-/// \cond
 namespace std
 {
     template<typename I, typename S>
@@ -311,8 +274,7 @@ namespace std
     {
         using type = typename ::ranges::sized_iterator_range<I, S>::size_type;
     };
-} // namespace std
-/// \endcond
+}
 
 RANGES_DIAGNOSTIC_POP
 

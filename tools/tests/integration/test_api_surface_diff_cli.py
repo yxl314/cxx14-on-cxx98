@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """tools/api_surface_diff.py 端到端 CLI 测试。
 
 用合成 reference/target CSV 跑完整流程：产物写出、逐字节可复现、

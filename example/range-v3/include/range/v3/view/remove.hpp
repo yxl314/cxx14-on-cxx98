@@ -1,16 +1,3 @@
-/// \file
-// Range v3 library
-//
-//  Copyright Andrey Diduh 2019
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-//
-
 #ifndef RANGES_V3_VIEW_REMOVE_HPP
 #define RANGES_V3_VIEW_REMOVE_HPP
 
@@ -32,8 +19,6 @@
 
 namespace ranges
 {
-    /// \addtogroup group-views
-    /// @{
     namespace views
     {
         struct remove_base_fn
@@ -77,12 +62,12 @@ namespace ranges
         struct remove_bind_fn
         {
             template<typename Value>
-            constexpr auto operator()(Value value) const // TODO: underconstrained
+            constexpr auto operator()(Value value) const
             {
                 return make_view_closure(bind_back(remove_base_fn{}, std::move(value)));
             }
             template(typename Value, typename Proj)(
-                requires (!range<Value>)) // TODO: underconstrained
+                requires (!range<Value>))
             constexpr auto operator()(Value && value, Proj proj) const
             {
                 return make_view_closure(bind_back(
@@ -97,13 +82,10 @@ namespace ranges
             using remove_bind_fn::operator();
         };
 
-        /// \relates remove_fn
-        /// \ingroup group-views
         RANGES_INLINE_VARIABLE(remove_fn, remove)
-    } // namespace views
-    /// @}
-} // namespace ranges
+    }
+}
 
 #include <range/v3/detail/epilogue.hpp>
 
-#endif // RANGES_V3_VIEW_REMOVE_HPP
+#endif

@@ -1,7 +1,3 @@
-/*
- * Copyright (c) 2019-2022 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #include <algorithm>
 #include <testing-tools/cxx14_init.h>
 #include <iterator>
@@ -16,8 +12,6 @@
 
 namespace
 {
-    // Hacky struct to make sure that it is not directly constructible
-    // from a string but is comparable with one
     struct string_wrapper
     {
         cxx14::vector<char> yay;
@@ -74,14 +68,12 @@ namespace
     auto case_insensitive_less(const string_wrapper& lhs, const std::string& rhs)
         -> bool
     {
-        // Doesn't make sense, but...
         return cxx14::lexicographical_compare(lhs.begin(), lhs.end(), rhs.begin(), rhs.end());
     }
 
     auto case_insensitive_less(const std::string& lhs, const string_wrapper& rhs)
         -> bool
     {
-        // Doesn't make sense, but...
         return cxx14::lexicographical_compare(lhs.begin(), lhs.end(), rhs.begin(), rhs.end());
     }
 

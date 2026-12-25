@@ -1,17 +1,3 @@
-/// \file
-// Range v3 library
-//
-//  Copyright Eric Niebler 2014-present
-//  Copyright Casey Carter 2017
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-//
-
 #ifndef RANGES_V3_VIEW_ANY_VIEW_HPP
 #define RANGES_V3_VIEW_ANY_VIEW_HPP
 
@@ -40,24 +26,17 @@ RANGES_DIAGNOSTIC_SUGGEST_OVERRIDE
 
 namespace ranges
 {
-    /// \brief An enum that denotes the supported subset of range concepts supported by a
-    /// range.
     enum class category
     {
-        none = 0,             ///<\brief No concepts met.
-        input = 1,            ///<\brief satisfies ranges::concepts::input_range
-        forward = 3,          ///<\brief satisfies ranges::concepts::forward_range
-        bidirectional = 7,    ///<\brief satisfies ranges::concepts::bidirectional_range
-        random_access = 15,   ///<\brief satisfies ranges::concepts::random_access_range
-        mask = random_access, ///<\brief Mask away any properties other than iterator
-                              ///< category
-        sized = 16,           ///<\brief satisfies ranges::concepts::sized_range
+        none = 0,
+        input = 1,
+        forward = 3,
+        bidirectional = 7,
+        random_access = 15,
+        mask = random_access,
+        sized = 16,
     };
 
-    /** \name Binary operators for ranges::category
-     *  \relates ranges::category
-     *  \{
-     */
     constexpr category operator&(category lhs, category rhs) noexcept
     {
         return static_cast<category>(
@@ -99,10 +78,7 @@ namespace ranges
     {
         return (lhs = lhs ^ rhs);
     }
-    //!\}
 
-    /// \brief For a given range, return a ranges::category enum with the satisfied
-    /// concepts.
     template<typename Rng>
     constexpr category get_categories() noexcept
     {
@@ -113,10 +89,8 @@ namespace ranges
                (sized_range<Rng> ? category::sized : category::none);
     }
 
-    /// \cond
     namespace detail
     {
-        // workaround the fact that typeid ignores cv-qualifiers
         template<typename>
         struct rtti_tag
         {};
@@ -156,19 +130,13 @@ namespace ranges
             virtual std::unique_ptr<cloneable> clone() const = 0;
         };
 
-        // clang-format off
-        /// \concept any_compatible_range_
-        /// \brief The \c any_compatible_range_ concept
         template(typename Rng, typename Ref)(
         concept (any_compatible_range_)(Rng, Ref),
             convertible_to<range_reference_t<Rng>, Ref>
         );
-        /// \concept any_compatible_range
-        /// \brief The \c any_compatible_range concept
         template<typename Rng, typename Ref>
         CPP_concept any_compatible_range =
             CPP_concept_ref(detail::any_compatible_range_, Rng, Ref);
-        // clang-format on
 
         template<typename Rng, typename = void>
         struct any_view_sentinel_impl
@@ -286,7 +254,7 @@ namespace ranges
             {
                 ++current_;
             }
-            std::size_t size() // override-ish
+            std::size_t size()
             {
                 return static_cast<std::size_t>(ranges::size(rng_));
             }
@@ -304,7 +272,7 @@ namespace ranges
         {
             virtual ~any_cursor_interface() = default;
             virtual any_ref iter()
-                const = 0; // returns a const ref to the cursor's wrapped iterator
+                const = 0;
             virtual Ref read() const = 0;
             virtual bool equal(any_cursor_interface const &) const = 0;
             virtual void next() = 0;
@@ -369,16 +337,16 @@ namespace ranges
             {
                 return detail::make_unique<any_cursor_impl>(it_);
             }
-            void prev() // override (sometimes; it's complicated)
+            void prev()
             {
                 --it_;
             }
-            void advance(std::ptrdiff_t n) // override-ish
+            void advance(std::ptrdiff_t n)
             {
                 it_ += n;
             }
             std::ptrdiff_t distance_to(
-                any_cursor_interface<Ref, Cat> const & that_) const // override-ish
+                any_cursor_interface<Ref, Cat> const & that_) const
             {
                 auto & that = polymorphic_downcast<any_cursor_impl const &>(that_);
                 return static_cast<std::ptrdiff_t>(that.it_ - it_);
@@ -388,8 +356,7 @@ namespace ranges
         struct fully_erased_view
         {
             virtual bool at_end(
-                any_ref) = 0; // any_ref is a const ref to a wrapped iterator
-                              // to be compared to the erased view's last sentinel
+                any_ref) = 0;
         protected:
             ~fully_erased_view() = default;
         };
@@ -459,7 +426,7 @@ namespace ranges
                 ptr_->next();
             }
             CPP_member
-            auto prev() //
+            auto prev()
                 -> CPP_ret(void)(
                     requires (category::bidirectional == (Cat & category::bidirectional)))
             {
@@ -467,7 +434,7 @@ namespace ranges
                 ptr_->prev();
             }
             CPP_member
-            auto advance(std::ptrdiff_t n) //
+            auto advance(std::ptrdiff_t n)
                 -> CPP_ret(void)(
                     requires (category::random_access == (Cat & category::random_access)))
             {
@@ -475,7 +442,7 @@ namespace ranges
                 ptr_->advance(n);
             }
             CPP_member
-            auto distance_to(any_cursor const & that) const //
+            auto distance_to(any_cursor const & that) const
                 -> CPP_ret(std::ptrdiff_t)(
                     requires (category::random_access == (Cat & category::random_access)))
             {
@@ -517,7 +484,6 @@ namespace ranges
             any_view_impl(Rng rng)
               : range_box_t{std::move(rng)}
               , sentinel_box_t{range_box_t::get()}
-            // NB: initialization order dependence
             {}
 
         private:
@@ -537,16 +503,13 @@ namespace ranges
             {
                 return detail::make_unique<any_view_impl>(range_box_t::get());
             }
-            std::size_t size() // override-ish
+            std::size_t size()
             {
                 return static_cast<std::size_t>(ranges::size(range_box_t::get()));
             }
         };
-    } // namespace detail
-    /// \endcond
+    }
 
-    /// \brief A type-erased view
-    /// \ingroup group-views
     template<typename Ref, category Cat = category::input, typename enable = void>
     struct any_view
       : view_facade<any_view<Ref, Cat>,
@@ -557,7 +520,7 @@ namespace ranges
 
         any_view() = default;
         template(typename Rng)(
-            requires //
+            requires
                 (!same_as<detail::decay_t<Rng>, any_view>) AND
                 input_range<Rng> AND
                 detail::any_compatible_range<Rng, Ref>)
@@ -577,7 +540,7 @@ namespace ranges
         }
 
         CPP_member
-        auto size() //
+        auto size()
             -> CPP_ret(std::size_t)(
                 requires (category::sized == (Cat & category::sized)))
         {
@@ -611,7 +574,6 @@ namespace ranges
         std::unique_ptr<detail::any_cloneable_view_interface<Ref, Cat>> ptr_;
     };
 
-    // input and not forward
     template<typename Ref, category Cat>
     struct any_view<Ref, Cat, meta::if_c<(Cat & category::forward) == category::input>>
       : view_facade<any_view<Ref, Cat, void>,
@@ -621,7 +583,7 @@ namespace ranges
 
         any_view() = default;
         template(typename Rng)(
-            requires //
+            requires
                 (!same_as<detail::decay_t<Rng>, any_view>) AND
                 input_range<Rng> AND
                 detail::any_compatible_range<Rng, Ref>)
@@ -630,7 +592,7 @@ namespace ranges
         {}
 
         CPP_member
-        auto size() //
+        auto size()
             -> CPP_ret(std::size_t)(
                 requires (category::sized == (Cat & category::sized)))
         {
@@ -682,7 +644,7 @@ namespace ranges
     using any_random_access_view RANGES_DEPRECATED(
         "Use any_view<Ref, category::random_access> instead.") =
         any_view<Ref, category::random_access>;
-} // namespace ranges
+}
 
 #include <range/v3/detail/satisfy_boost_range.hpp>
 RANGES_SATISFY_BOOST_RANGE(::ranges::any_view)

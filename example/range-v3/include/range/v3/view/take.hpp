@@ -1,16 +1,3 @@
-/// \file
-// Range v3 library
-//
-//  Copyright Eric Niebler 2013-present
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-//
-
 #ifndef RANGES_V3_VIEW_TAKE_HPP
 #define RANGES_V3_VIEW_TAKE_HPP
 
@@ -34,8 +21,6 @@
 
 namespace ranges
 {
-    /// \addtogroup group-views
-    /// @{
 
     template<typename Rng>
     struct take_view : view_interface<take_view<Rng>, finite>
@@ -70,28 +55,28 @@ namespace ranges
             }
 #ifdef RANGES_WORKAROUND_MSVC_756601
             template<typename = void>
-#endif // RANGES_WORKAROUND_MSVC_756601
+#endif
             friend constexpr bool operator==(sentinel const & x, CI const & y)
             {
                 return y.count() == 0 || y.base() == x.end_;
             }
 #ifdef RANGES_WORKAROUND_MSVC_756601
             template<typename = void>
-#endif // RANGES_WORKAROUND_MSVC_756601
+#endif
             friend constexpr bool operator==(CI const & y, sentinel const & x)
             {
                 return y.count() == 0 || y.base() == x.end_;
             }
 #ifdef RANGES_WORKAROUND_MSVC_756601
             template<typename = void>
-#endif // RANGES_WORKAROUND_MSVC_756601
+#endif
             friend constexpr bool operator!=(sentinel const & x, CI const & y)
             {
                 return y.count() != 0 && y.base() != x.end_;
             }
 #ifdef RANGES_WORKAROUND_MSVC_756601
             template<typename = void>
-#endif // RANGES_WORKAROUND_MSVC_756601
+#endif
             friend constexpr bool operator!=(CI const & y, sentinel const & x)
             {
                 return y.count() != 0 && y.base() != x.end_;
@@ -133,13 +118,13 @@ namespace ranges
             return default_sentinel;
         }
         template<typename Take>
-        static auto end_sized_(Take & take, ranges::cxx14_port::true_type, ranges::cxx14_port::false_type) // sized
+        static auto end_sized_(Take & take, ranges::cxx14_port::true_type, ranges::cxx14_port::false_type)
         {
             return end_random_access_(
                 take, meta::bool_<random_access_range<decltype((take.base_))>>{});
         }
         static auto end_sized_(detail::ignore_t, ranges::cxx14_port::false_type,
-                               ranges::cxx14_port::true_type) // infinite
+                               ranges::cxx14_port::true_type)
         {
             return default_sentinel;
         }
@@ -175,7 +160,6 @@ namespace ranges
                     return ranges::begin(base_);
                 else
                 {
-                    // cannot always delegate to size() member on GCC with ConceptsTS
 #if defined(__cpp_concepts) && __cpp_concepts <= 201507
                     auto s = ranges::min(
                         static_cast<range_difference_t<Rng>>(count_),
@@ -193,7 +177,7 @@ namespace ranges
         }
 
         CPP_auto_member
-        constexpr auto CPP_fun(begin)()(const //
+        constexpr auto CPP_fun(begin)()(const
             requires range<Rng const>)
         {
 #if RANGES_CXX_IF_CONSTEXPR >= RANGES_CXX_IF_CONSTEXPR_17
@@ -223,7 +207,6 @@ namespace ranges
                            static_cast<range_difference_t<Rng>>(size());
                 else
                     return default_sentinel;
-            // Not to spec: Infinite ranges:
             else if constexpr(is_infinite<Rng>::value)
                 return default_sentinel;
             else
@@ -234,7 +217,7 @@ namespace ranges
         }
 
         CPP_auto_member
-        constexpr auto CPP_fun(end)()(const //
+        constexpr auto CPP_fun(end)()(const
             requires range<Rng const>)
         {
 #if RANGES_CXX_IF_CONSTEXPR >= RANGES_CXX_IF_CONSTEXPR_17
@@ -244,7 +227,6 @@ namespace ranges
                            static_cast<range_difference_t<Rng>>(size());
                 else
                     return default_sentinel;
-            // Not to spec: Infinite ranges:
             else if constexpr(is_infinite<Rng const>::value)
                 return default_sentinel;
             else
@@ -263,7 +245,7 @@ namespace ranges
             return ranges::min(n, static_cast<decltype(n)>(count_));
         }
         CPP_auto_member
-        constexpr auto CPP_fun(size)()(const //
+        constexpr auto CPP_fun(size)()(const
             requires sized_range<Rng const>)
         {
             auto n = ranges::size(base_);
@@ -272,7 +254,7 @@ namespace ranges
     };
 
     template<typename Rng>
-    RANGES_INLINE_VAR constexpr bool enable_borrowed_range<take_view<Rng>> = //
+    RANGES_INLINE_VAR constexpr bool enable_borrowed_range<take_view<Rng>> =
         enable_borrowed_range<Rng>;
 
 #if RANGES_CXX_DEDUCTION_GUIDES >= RANGES_CXX_DEDUCTION_GUIDES_17
@@ -305,9 +287,8 @@ namespace ranges
             }
         };
 
-        /// \relates take_fn
         RANGES_INLINE_VARIABLE(take_fn, take)
-    } // namespace views
+    }
 
     namespace cpp20
     {
@@ -318,9 +299,8 @@ namespace ranges
         template(typename Rng)(
             requires view_<Rng>)
         using take_view = ranges::take_view<Rng>;
-    } // namespace cpp20
-    /// @}
-} // namespace ranges
+    }
+}
 
 #include <range/v3/detail/epilogue.hpp>
 #include <range/v3/detail/satisfy_boost_range.hpp>

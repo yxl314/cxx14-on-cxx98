@@ -1,16 +1,3 @@
-// Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
-// 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
-// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
-
-// chrono_cxx14_link_odr_test 的跨 TU 辅助 TU（链接进同目标，不单独注册）。
-// 1.1.9 task-225 声明与链接审查 2-TU 测试：在辅助 TU 内取 ratio 静态常量
-// （ratio::num/den、ratio_add/multiply/divide/subtract 的 num/den）与时钟
-// is_steady 的地址、调用头内 inline 的 now()/to_time_t/from_time_t/
-// duration_cast/time_point_cast；主测试 TU 同时做相同操作并比较地址与结果，
-// 共同例化类外定义与 inline 模板，验证 -O0 多 TU 链接无缺失/重复强符号且
-// 指向同一实体。只经公开聚合头 <cxx14/chrono/chrono.hpp>。
 #include <cxx14/chrono/chrono.hpp>
 
 namespace cxx14_test_chrono_link
@@ -25,7 +12,7 @@ typedef cxx14::ratio_multiply<cxx14::ratio<2, 3>, cxx14::ratio<3, 4> > r_mul;
 typedef cxx14::ratio_divide<cxx14::ratio<1, 2>, cxx14::ratio<3, 4> > r_div;
 typedef cxx14::ratio_subtract<cxx14::ratio<1, 2>, cxx14::ratio<1, 3> > r_sub;
 
-} // namespace
+}
 
 const cxx14::intmax_t*
 ratio_num_address_from_other_tu()
@@ -110,4 +97,4 @@ time_point_cast_from_other_tu(cxx14::chrono::seconds s)
       tp_seconds(s));
 }
 
-} // namespace cxx14_test_chrono_link
+}

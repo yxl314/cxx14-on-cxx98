@@ -1,13 +1,6 @@
-/*
- * Copyright (c) 2022 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #ifndef CPPSORT_ADAPTERS_DROP_MERGE_ADAPTER_H_
 #define CPPSORT_ADAPTERS_DROP_MERGE_ADAPTER_H_
 
-////////////////////////////////////////////////////////////
-// Headers
-////////////////////////////////////////////////////////////
 #include <functional>
 #include <iterator>
 #include <type_traits>
@@ -22,8 +15,6 @@
 
 namespace cppsort
 {
-    ////////////////////////////////////////////////////////////
-    // Adapter
 
     namespace detail
     {
@@ -62,9 +53,6 @@ namespace cppsort
                                 this->get());
             }
 
-            ////////////////////////////////////////////////////////////
-            // Sorter traits
-
             using iterator_category = cxx14::bidirectional_iterator_tag;
             using is_always_stable = cxx14::false_type;
         };
@@ -82,4 +70,4 @@ namespace cppsort
     };
 }
 
-#endif // CPPSORT_ADAPTERS_DROP_MERGE_ADAPTER_H_
+#endif

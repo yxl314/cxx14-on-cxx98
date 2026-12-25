@@ -1,13 +1,6 @@
-/*
- * Copyright (c) 2015-2021 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #ifndef CPPSORT_UTILITY_SIZE_H_
 #define CPPSORT_UTILITY_SIZE_H_
 
-////////////////////////////////////////////////////////////
-// Headers
-////////////////////////////////////////////////////////////
 #include <cstddef>
 #include <iterator>
 #include <type_traits>
@@ -69,4 +62,4 @@ namespace utility
     }
 }}
 
-#endif // CPPSORT_UTILITY_SIZE_H_
+#endif

@@ -1,7 +1,3 @@
-/*
- * Copyright (c) 2020-2023 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #include <algorithm>
 #include <cstddef>
 #include <iterator>
@@ -19,7 +15,6 @@
 
 namespace
 {
-    // identity, but avoids special cases
     struct fake_identity
     {
         template<typename T>
@@ -48,7 +43,6 @@ TEST_CASE( "test adapters extended compatibility with LWG 3031", "[adapters]" )
             cppsort::selection_sorter
         >;
 
-        // Sort and check it's sorted
         std::size_t res = sorter{}(vec, non_const_compare);
         CHECK( res == 2080 );
         CHECK( cxx14::is_sorted(vec.begin(), vec.end()) );

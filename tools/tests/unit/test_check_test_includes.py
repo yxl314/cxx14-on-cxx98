@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """tools/check_test_includes.py 单元测试：允许头集合 + 测试 include 粒度规则。
 
 覆盖口径：直接导入 ``tools/check_test_includes.py``，用 ``tmp_path`` 合成
@@ -21,9 +20,6 @@ TOP_INCLUDES = {"%s/%s" % (PKG, name)
                 for name in check_test_includes.PROF.top_allowed_files}
 
 
-# ---------------------------------------------------------------------------
-# 合成目录树辅助
-# ---------------------------------------------------------------------------
 def _repo(tmp_path, extra_fine=True):
     """合成仓库：include/<pkg>/demo/demo.hpp 聚合头 + 可选细头。"""
     root = os.path.join(str(tmp_path), "repo")
@@ -34,12 +30,8 @@ def _repo(tmp_path, extra_fine=True):
     return root
 
 
-# ---------------------------------------------------------------------------
-# allowed_headers
-# ---------------------------------------------------------------------------
 def test_allowed_headers_includes_umbrella_tops_and_aggregates(tmp_path):
     root = _repo(tmp_path)
-    # include/<pkg>/other/ 存在但缺少 other/other.hpp -> 不算聚合头。
     _write(os.path.join(root, "include", PKG, "other", "extra.hpp"))
     allowed = check_test_includes.allowed_headers(
         os.path.join(root, "include"), PKG)
@@ -55,9 +47,6 @@ def test_allowed_headers_missing_include_root(tmp_path):
     assert allowed == ({UMBRELLA} | TOP_INCLUDES)
 
 
-# ---------------------------------------------------------------------------
-# scan：合规与各类违规
-# ---------------------------------------------------------------------------
 def test_scan_clean_tree(tmp_path):
     root = _repo(tmp_path)
     _write(os.path.join(root, "tests", "ok_test.cpp"), (
@@ -72,7 +61,6 @@ def test_scan_clean_tree(tmp_path):
     bad, total, allowed = check_test_includes.scan(
         root, os.path.join(root, "include"), os.path.join(root, "tests"))
     assert bad == []
-    # 只统计 <pkg/...> 的角括号 include；quoted/非本包不计数。
     assert total == 3
     assert "%s/demo/demo.hpp" % PKG in allowed
 
@@ -97,7 +85,6 @@ def test_scan_flags_test_in_detail_dir(tmp_path):
     bad, total, _allowed = check_test_includes.scan(
         root, os.path.join(root, "include"), os.path.join(root, "tests"))
     assert bad == [("tests/detail/bad_test.cpp", 0, "<测试位于 detail/ 目录>")]
-    # detail/ 目录规则命中后不再解析该文件的 include。
     assert total == 0
 
 
@@ -121,9 +108,6 @@ def test_scan_flags_macro_include(tmp_path):
     assert total == 1
 
 
-# ---------------------------------------------------------------------------
-# --selftest 与 CLI 入口
-# ---------------------------------------------------------------------------
 def test_selftest_passes(capsys):
     rc = check_test_includes.selftest()
     out = capsys.readouterr().out

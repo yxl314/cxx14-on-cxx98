@@ -10,7 +10,6 @@ import os
 import json
 from collections import Counter, defaultdict
 
-# ---------------------------------------------------------------- name tables
 TRAITS = """
  is_void is_integral is_floating_point is_array is_enum is_union is_class
  is_function is_pointer is_lvalue_reference is_rvalue_reference
@@ -103,7 +102,6 @@ ERROR = """
 
 MISC = " type_index ".split()
 
-# names that must stay host std even though similar facilities exist
 KEEP_STD = set("""
  move forward size_t ptrdiff_t nullptr_t bad_alloc nothrow bad_array_new_length
  numeric_limits malloc free memcpy memcmp memmove memset
@@ -137,10 +135,8 @@ KEEP_STD = set("""
  make_index_sequence index_sequence_for
 """.split())
 
-# `_t` / `_v` alias rewrites: base name -> cxx14 template (must be in tables)
 ALL_MAPPED = set(TRAITS + FUNCTIONAL + ITERATOR + ALGORITHM + NUMERIC + UTILITY + TUPLE + MEMORY + CONTAINER)
 
-# containers that cxx14 lacks -> keep host std
 KEEP_CONTAINERS = {"string", "basic_string", "wstring", "wstring_view",
                    "string_view", "initializer_list", "valarray", "tuple"}
 
@@ -159,7 +155,6 @@ def find_matching(text, start, open_ch, close_ch):
             if depth == 0:
                 return i + 1
         elif c == '"' :
-            # skip string literal
             i += 1
             while i < n and text[i] != '"':
                 if text[i] == '\\':
@@ -252,8 +247,6 @@ def rewrite_call(text, fname, mode):
             out.append(args[0].strip())
             stats['dropped'] += 1
         elif fname in ('move', 'move_backward'):
-            # keep the std algorithm overload on host std: the cxx14 algorithm
-            # requires tag assignment on element types (different contract)
             out.append('std::' + fname + '(' + inner + ')')
             stats['kept_std_multi'] += 1
         else:
@@ -274,12 +267,10 @@ def rewrite_alias(text, allow):
                 if j < 0:
                     break
                 k = j + len(pat)
-                # template argument list must follow
                 p = k
                 while p < len(text) and text[p] in ' \t\n':
                     p += 1
                 if p >= len(text) or text[p] != '<':
-                    # not this pattern; avoid infinite loop by recording
                     break
                 pend = find_matching(text, p, '<', '>')
                 if pend < 0:
@@ -296,17 +287,13 @@ def rewrite_alias(text, allow):
 
 def transform_text(text, move_mode):
     stats = Counter()
-    # 0) strip std:: prefix on keep-std names? no-op.
-    # 1) alias templates
     text, st = rewrite_alias(text, ALL_MAPPED - KEEP_STD)
     stats.update(st)
-    # 2) move / forward
     if move_mode in ('tag', 'drop', 'cast'):
         text, st = rewrite_call(text, 'move', move_mode)
         stats.update(st)
         text, st = rewrite_call(text, 'forward', move_mode)
         stats.update(st)
-    # 3) plain renames
     names = {}
     for tbl in (TRAITS, FUNCTIONAL, ITERATOR, ALGORITHM, NUMERIC,
                 UTILITY, TUPLE, MEMORY, CONTAINER, CHRONO, ERROR, MISC):
@@ -314,7 +301,6 @@ def transform_text(text, move_mode):
             names[nm] = True
     for nm in KEEP_STD:
         names.pop(nm, None)
-    # longer first to avoid prefix clashes
     for nm in sorted(names, key=len, reverse=True):
         pat = 'std::' + nm
         if nm in ('get', 'swap'):
@@ -324,7 +310,6 @@ def transform_text(text, move_mode):
         if cnt:
             stats[nm] += cnt
             text = new
-    # 4) move_backward etc. already covered by ALGORITHM
     return text, stats
 
 
@@ -347,10 +332,8 @@ def process_file(path, move_mode, dry_run):
         orig = f.read()
     text, stats = transform_text(orig, move_mode)
     text = apply_adaptations(text, path)
-    # add umbrella include if anything changed and not already present
     changed = text != orig
     if changed and '<cxx14/cxx14.hpp>' not in text:
-        # insert after the last #include in the first include block
         lines = text.split('\n')
         idx = None
         for i, ln in enumerate(lines):

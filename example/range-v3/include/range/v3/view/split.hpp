@@ -1,16 +1,3 @@
-/// \file
-// Range v3 library
-//
-//  Copyright Eric Niebler 2013-present
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-//
-
 #ifndef RANGES_V3_VIEW_SPLIT_HPP
 #define RANGES_V3_VIEW_SPLIT_HPP
 
@@ -39,13 +26,9 @@
 
 namespace ranges
 {
-    /// \addtogroup group-views
-    /// @{
 
-    /// \cond
     namespace detail
     {
-        // clang-format off
 #if defined(_MSC_VER) && !defined(__clang__) && \
     RANGES_CXX_VER <= RANGES_CXX_STD_17
         template<typename R, std::size_t Sz = static_cast<std::size_t>(R::size())>
@@ -57,30 +40,23 @@ namespace ranges
         {
             return false;
         }
-        /// \concept tiny_range
-        /// \brief The \c tiny_range concept
         template<typename R>
         CPP_concept tiny_range =
             sized_range<R> &&
             detail::_is_tiny_range_(static_cast<ranges::cxx14_port::add_pointer_t<R>>(nullptr));
-#else // ^^^^ workaround / no workaround vvvv
-        /// \concept tiny_range_
-        /// \brief The \c tiny_range_ concept
+#else
         template(typename R)(
         concept (tiny_range_)(R),
             ranges::type<
                 ranges::cxx14_port::integral_constant<decltype(R::size()), R::size()>> AND
             (R::size() <= 1)
         );
-        /// \concept tiny_range
-        /// \brief The \c tiny_range concept
         template<typename R>
         CPP_concept tiny_range =
             sized_range<R> &&
             CPP_concept_ref(detail::tiny_range_, ranges::cxx14_port::remove_reference_t<R>);
 #endif
-        // clang-format on
-    } // namespace detail
+    }
 
     template<typename V, typename Pattern>
 #if CPP_CXX_CONCEPTS
@@ -177,22 +153,22 @@ namespace ranges
                 return false;
             }
 #if RANGES_CXX_IF_CONSTEXPR < RANGES_CXX_IF_CONSTEXPR_17
-            constexpr void pre_inc(ranges::cxx14_port::true_type) // Forward
+            constexpr void pre_inc(ranges::cxx14_port::true_type)
             {
                 ++current_();
             }
-            constexpr void pre_inc(ranges::cxx14_port::false_type) // Input
+            constexpr void pre_inc(ranges::cxx14_port::false_type)
             {
                 if(Pattern::size() != 0)
                     ++current_();
             }
-            constexpr split_inner_iterator post_inc(ranges::cxx14_port::true_type) // Forward
+            constexpr split_inner_iterator post_inc(ranges::cxx14_port::true_type)
             {
                 auto tmp = *this;
                 pre_inc(ranges::cxx14_port::true_type{});
                 return tmp;
             }
-            constexpr void post_inc(ranges::cxx14_port::false_type) // Input
+            constexpr void post_inc(ranges::cxx14_port::false_type)
             {
                 pre_inc(ranges::cxx14_port::false_type{});
             }
@@ -206,8 +182,8 @@ namespace ranges
                     std::input_iterator_tag>;
             using value_type = range_value_t<Base>;
             using difference_type = range_difference_t<Base>;
-            using reference = range_reference_t<Base>;        // Not to spec
-            using pointer = iter_pointer_t<iterator_t<Base>>; // Not to spec
+            using reference = range_reference_t<Base>;
+            using pointer = iter_pointer_t<iterator_t<Base>>;
 
             split_inner_iterator() = default;
 
@@ -268,7 +244,7 @@ namespace ranges
             }
 #ifdef RANGES_WORKAROUND_MSVC_756601
             template<typename = void>
-#endif // RANGES_WORKAROUND_MSVC_756601
+#endif
             friend constexpr bool operator==(split_inner_iterator const & x,
                                              default_sentinel_t)
             {
@@ -276,7 +252,7 @@ namespace ranges
             }
 #ifdef RANGES_WORKAROUND_MSVC_756601
             template<typename = void>
-#endif // RANGES_WORKAROUND_MSVC_756601
+#endif
             friend constexpr bool operator==(default_sentinel_t,
                                              split_inner_iterator const & x)
             {
@@ -284,7 +260,7 @@ namespace ranges
             }
 #ifdef RANGES_WORKAROUND_MSVC_756601
             template<typename = void>
-#endif // RANGES_WORKAROUND_MSVC_756601
+#endif
             friend constexpr bool operator!=(split_inner_iterator const & x,
                                              default_sentinel_t)
             {
@@ -292,7 +268,7 @@ namespace ranges
             }
 #ifdef RANGES_WORKAROUND_MSVC_756601
             template<typename = void>
-#endif // RANGES_WORKAROUND_MSVC_756601
+#endif
             friend constexpr bool operator!=(default_sentinel_t,
                                              split_inner_iterator const & x)
             {
@@ -300,7 +276,7 @@ namespace ranges
             }
 #ifdef RANGES_WORKAROUND_MSVC_756601
             template<typename = void>
-#endif // RANGES_WORKAROUND_MSVC_756601
+#endif
             friend constexpr decltype(auto) iter_move(
                 split_inner_iterator const &
                     i) noexcept(noexcept(ranges::iter_move(i.current_())))
@@ -350,13 +326,13 @@ namespace ranges
                 return (parent_->base_);
             }
 #if RANGES_CXX_IF_CONSTEXPR < RANGES_CXX_IF_CONSTEXPR_17
-            constexpr split_outer_iterator post_inc(ranges::cxx14_port::true_type) // Forward
+            constexpr split_outer_iterator post_inc(ranges::cxx14_port::true_type)
             {
                 auto tmp = *this;
                 ++*this;
                 return tmp;
             }
-            constexpr void post_inc(ranges::cxx14_port::false_type) // Input
+            constexpr void post_inc(ranges::cxx14_port::false_type)
             {
                 ++*this;
             }
@@ -388,8 +364,8 @@ namespace ranges
                 }
             };
             using difference_type = range_difference_t<Base>;
-            using reference = value_type; // Not to spec
-            using pointer = value_type *; // Not to spec
+            using reference = value_type;
+            using pointer = value_type *;
 
             split_outer_iterator() = default;
 
@@ -437,7 +413,7 @@ namespace ranges
                         const auto ret = ranges::mismatch(current, last, pbegin, pend);
                         if(ret.in2 == pend)
                         {
-                            current = ret.in1; // The pattern matched; skip it
+                            current = ret.in1;
                             break;
                         }
                     } while(++current != last);
@@ -478,7 +454,7 @@ namespace ranges
             }
 #ifdef RANGES_WORKAROUND_MSVC_756601
             template<typename = void>
-#endif // RANGES_WORKAROUND_MSVC_756601
+#endif
             friend constexpr bool operator==(split_outer_iterator const & x,
                                              default_sentinel_t)
             {
@@ -486,7 +462,7 @@ namespace ranges
             }
 #ifdef RANGES_WORKAROUND_MSVC_756601
             template<typename = void>
-#endif // RANGES_WORKAROUND_MSVC_756601
+#endif
             friend constexpr bool operator==(default_sentinel_t,
                                              split_outer_iterator const & x)
             {
@@ -494,7 +470,7 @@ namespace ranges
             }
 #ifdef RANGES_WORKAROUND_MSVC_756601
             template<typename = void>
-#endif // RANGES_WORKAROUND_MSVC_756601
+#endif
             friend constexpr bool operator!=(split_outer_iterator const & x,
                                              default_sentinel_t)
             {
@@ -502,15 +478,14 @@ namespace ranges
             }
 #ifdef RANGES_WORKAROUND_MSVC_756601
             template<typename = void>
-#endif // RANGES_WORKAROUND_MSVC_756601
+#endif
             friend constexpr bool operator!=(default_sentinel_t,
                                              split_outer_iterator const & x)
             {
                 return x.current_() != ranges::end(x.base_());
             }
         };
-    } // namespace detail
-    /// \endcond
+    }
 
     template<typename V, typename Pattern>
 #if CPP_CXX_CONCEPTS
@@ -590,14 +565,14 @@ namespace ranges
 #endif
         }
         CPP_member
-        constexpr auto begin() const //
+        constexpr auto begin() const
             -> CPP_ret(outer_iterator<true>)(
                 requires forward_range<V> && forward_range<const V>)
         {
             return {this, ranges::begin(base_)};
         }
         CPP_member
-        constexpr auto end() //
+        constexpr auto end()
             -> CPP_ret(outer_iterator<simple_view<V>()>)(
                 requires forward_range<V> && common_range<V>)
         {
@@ -623,7 +598,7 @@ namespace ranges
         requires input_range<R> AND forward_range<P> AND viewable_range<R> AND
             viewable_range<P> AND
             indirectly_comparable<iterator_t<R>, iterator_t<P>, ranges::equal_to> AND
-            (forward_range<R> || detail::tiny_range<P>)) //
+            (forward_range<R> || detail::tiny_range<P>))
     split_view(R &&, P &&)
             ->split_view<views::all_t<R>, views::all_t<P>>;
 
@@ -642,7 +617,7 @@ namespace ranges
                     indirectly_comparable<iterator_t<Rng>,
                                           range_value_t<Rng> const *,
                                           ranges::equal_to>)
-            constexpr split_view<all_t<Rng>, single_view<range_value_t<Rng>>> //
+            constexpr split_view<all_t<Rng>, single_view<range_value_t<Rng>>>
             operator()(Rng && rng, range_value_t<Rng> val) const
             {
                 return {all(static_cast<Rng &&>(rng)), single(std::move(val))};
@@ -655,8 +630,8 @@ namespace ranges
                         iterator_t<Rng>,
                         iterator_t<Pattern>,
                         ranges::equal_to> AND
-                    (forward_range<Rng> || detail::tiny_range<Pattern>)) //
-            constexpr split_view<all_t<Rng>, all_t<Pattern>> //
+                    (forward_range<Rng> || detail::tiny_range<Pattern>))
+            constexpr split_view<all_t<Rng>, all_t<Pattern>>
             operator()(Rng && rng, Pattern && pattern) const
             {
                 return {all((Rng &&) rng), all((Pattern &&) pattern)};
@@ -674,10 +649,8 @@ namespace ranges
             }
         };
 
-        /// \relates split_fn
-        /// \ingroup group-views
         RANGES_INLINE_VARIABLE(split_fn, split)
-    } // namespace views
+    }
 
     namespace cpp20
     {
@@ -692,13 +665,12 @@ namespace ranges
                     iterator_t<Rng>,
                     iterator_t<Pattern>,
                     ranges::equal_to> AND
-                (forward_range<Rng> || ranges::detail::tiny_range<Pattern>)) //
+                (forward_range<Rng> || ranges::detail::tiny_range<Pattern>))
         using split_view =
             ranges::split_view<Rng, Pattern>;
-    } // namespace cpp20
+    }
 
-    /// @}
-} // namespace ranges
+}
 
 #include <range/v3/detail/epilogue.hpp>
 

@@ -1,23 +1,3 @@
-/*
-    Copyright 2005-2014 Intel Corporation.  All Rights Reserved.
-
-    This file is part of Threading Building Blocks. Threading Building Blocks is free software;
-    you can redistribute it and/or modify it under the terms of the GNU General Public License
-    version 2  as  published  by  the  Free Software Foundation.  Threading Building Blocks is
-    distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the
-    implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
-    See  the GNU General Public License for more details.   You should have received a copy of
-    the  GNU General Public License along with Threading Building Blocks; if not, write to the
-    Free Software Foundation, Inc.,  51 Franklin St,  Fifth Floor,  Boston,  MA 02110-1301 USA
-
-    As a special exception,  you may use this file  as part of a free software library without
-    restriction.  Specifically,  if other files instantiate templates  or use macros or inline
-    functions from this file, or you compile this file and link it with other files to produce
-    an executable,  this file does not by itself cause the resulting executable to be covered
-    by the GNU General Public License. This exception does not however invalidate any other
-    reasons why the executable file might be covered by the GNU General Public License.
-*/
-
 #ifndef _FGT_GRAPH_TRACE_IMPL_H
 #define _FGT_GRAPH_TRACE_IMPL_H
 
@@ -161,45 +141,45 @@ static inline void fgt_end_body( void * ) {
     itt_task_end( ITT_DOMAIN_FLOW );
 }
 
-#else // TBB_PREVIEW_FLOW_GRAPH_TRACE
+#else
 
-static inline void fgt_graph( void * /*g*/ ) { }
-
-template< typename NodeType >
-static inline void fgt_multioutput_node_desc( const NodeType * /*node*/, const char * /*desc*/ ) { }
+static inline void fgt_graph( void *  ) { }
 
 template< typename NodeType >
-static inline void fgt_node_desc( const NodeType * /*node*/, const char * /*desc*/ ) { }
+static inline void fgt_multioutput_node_desc( const NodeType * , const char *  ) { }
 
-static inline void fgt_graph_desc( void * /*g*/, const char * /*desc*/ ) { }
+template< typename NodeType >
+static inline void fgt_node_desc( const NodeType * , const char *  ) { }
 
-static inline void fgt_body( void * /*node*/, void * /*body*/ ) { }
+static inline void fgt_graph_desc( void * , const char *  ) { }
+
+static inline void fgt_body( void * , void *  ) { }
 
 template< typename OutputTuple, int N, typename PortsTuple > 
-static inline void fgt_multioutput_node( string_index /*t*/, void * /*g*/, void * /*input_port*/, PortsTuple & /*ports*/ ) { }
+static inline void fgt_multioutput_node( string_index , void * , void * , PortsTuple &  ) { }
 
 template< typename OutputTuple, int N, typename PortsTuple >
-static inline void fgt_multioutput_node_with_body( string_index /*t*/, void * /*g*/, void * /*input_port*/, PortsTuple & /*ports*/, void * /*body*/ ) { }
+static inline void fgt_multioutput_node_with_body( string_index , void * , void * , PortsTuple & , void *  ) { }
 
 template< typename InputTuple, int N, typename PortsTuple >
-static inline void fgt_multiinput_node( string_index /*t*/, void * /*g*/, PortsTuple & /*ports*/, void * /*output_port*/ ) { }
+static inline void fgt_multiinput_node( string_index , void * , PortsTuple & , void *  ) { }
 
-static inline void fgt_node( string_index /*t*/, void * /*g*/, void * /*output_port*/ ) { } 
-static inline void fgt_node( string_index /*t*/, void * /*g*/, void * /*input_port*/, void * /*output_port*/ ) { } 
-static inline void  fgt_node( string_index /*t*/, void * /*g*/, void * /*input_port*/, void * /*decrement_port*/, void * /*output_port*/ ) { }
+static inline void fgt_node( string_index , void * , void *  ) { } 
+static inline void fgt_node( string_index , void * , void * , void *  ) { } 
+static inline void  fgt_node( string_index , void * , void * , void * , void *  ) { }
 
-static inline void fgt_node_with_body( string_index /*t*/, void * /*g*/, void * /*output_port*/, void * /*body*/ ) { }
-static inline void fgt_node_with_body( string_index /*t*/, void * /*g*/, void * /*input_port*/, void * /*output_port*/, void * /*body*/ ) { }
+static inline void fgt_node_with_body( string_index , void * , void * , void *  ) { }
+static inline void fgt_node_with_body( string_index , void * , void * , void * , void *  ) { }
 
-static inline void fgt_make_edge( void * /*output_port*/, void * /*input_port*/ ) { }
-static inline void fgt_remove_edge( void * /*output_port*/, void * /*input_port*/ ) { }
+static inline void fgt_make_edge( void * , void *  ) { }
+static inline void fgt_remove_edge( void * , void *  ) { }
 
-static inline void fgt_begin_body( void * /*body*/ ) { }
-static inline void fgt_end_body( void *  /*body*/) { }
+static inline void fgt_begin_body( void *  ) { }
+static inline void fgt_end_body( void *  ) { }
 
-#endif // TBB_PREVIEW_FLOW_GRAPH_TRACE
+#endif
 
-    } // namespace internal
-} // namespace tbb
+    }
+}
 
 #endif

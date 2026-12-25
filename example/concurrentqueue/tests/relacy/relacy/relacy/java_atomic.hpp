@@ -1,12 +1,3 @@
-/*  Relacy Race Detector
- *  Copyright (c) 2008-2013, Dmitry S. Vyukov
- *  All rights reserved.
- *  This software is provided AS-IS with no warranty, either express or implied.
- *  This software is distributed under a license and may not be copied,
- *  modified or distributed except as expressly authorized under the
- *  terms of the license contained in the file LICENSE in this distribution.
- */
-
 #ifndef RL_JAVA_ATOMIC_HPP
 #define RL_JAVA_ATOMIC_HPP
 #ifdef _MSC_VER
@@ -91,7 +82,6 @@ private:
     jatomic<T>& var_;
     debug_info info_;
 
-    //typedef typename atomic_add_type<T>::type add_type;
     template<typename Y> friend class jatomic;
 
     jatomic_proxy(jatomic<T>& var, debug_info_param info)
@@ -117,21 +107,18 @@ public:
 
     jatomic(T value)
     {
-        //??? whether here must be mo_relaxed or mo_release?
         this->store(value, mo_seq_cst, $);
     }
 
     jatomic(jatomic const& r)
     {
         T const value = r.load(mo_seq_cst, $);
-        //??? whether here must be mo_relaxed or mo_release?
         this->store(value, mo_seq_cst, $);
     }
 
     jatomic(proxy_t const& r)
     {
         T const value = r.var_.load(mo_seq_cst, r.info_);
-        //??? whether here must be mo_relaxed or mo_release?
         this->store(value, mo_seq_cst, r.info_);
     }
 

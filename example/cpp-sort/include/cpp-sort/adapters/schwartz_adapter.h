@@ -1,13 +1,6 @@
-/*
- * Copyright (c) 2016-2022 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #ifndef CPPSORT_ADAPTERS_SCHWARTZ_ADAPTER_H_
 #define CPPSORT_ADAPTERS_SCHWARTZ_ADAPTER_H_
 
-////////////////////////////////////////////////////////////
-// Headers
-////////////////////////////////////////////////////////////
 #include <functional>
 #include <iterator>
 #include <type_traits>
@@ -37,7 +30,6 @@ namespace cppsort
             constexpr auto operator()(T&& value) const noexcept
                 -> decltype(auto)
             {
-                // Braces matter here
                 return (static_cast<T&&>(value).data);
             }
         };
@@ -53,8 +45,6 @@ namespace cppsort
 
     namespace detail
     {
-        ////////////////////////////////////////////////////////////
-        // Algorithm proper
 
         template<
             typename ForwardIterator,
@@ -76,14 +66,12 @@ namespace cppsort
             using value_t = association<ForwardIterator, proj_t>;
             using difference_type = difference_type_t<ForwardIterator>;
 
-            // Associate iterator to projected element
             immovable_vector<value_t> projected(size);
             for (difference_type count = 0; count != size; ++count) {
                 projected.emplace_back(first, proj(*first));
                 ++first;
             }
 
-            // Indirectly sort the original sequence
             return static_cast<Sorter&&>(sorter)(
                 make_associate_iterator(projected.begin()),
                 make_associate_iterator(projected.end()),
@@ -91,9 +79,6 @@ namespace cppsort
                 data_getter{}
             );
         }
-
-        ////////////////////////////////////////////////////////////
-        // Adapter
 
         template<typename Sorter>
         struct schwartz_adapter_impl:
@@ -147,7 +132,6 @@ namespace cppsort
                     decltype(this->get()(static_cast<ForwardIterable&&>(iterable), static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare)))
                 >
             {
-                // No projection to handle, forward everything to the adapted sorter
                 return this->get()(static_cast<ForwardIterable&&>(iterable), static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare));
             }
 
@@ -159,7 +143,6 @@ namespace cppsort
                     decltype(this->get()(static_cast<typename std::remove_reference<decltype((first))>::type&&>(first), static_cast<typename std::remove_reference<decltype((last))>::type&&>(last), static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare)))
                 >
             {
-                // No projection to handle, forward everything to the adapted sorter
                 return this->get()(static_cast<typename std::remove_reference<decltype((first))>::type&&>(first), static_cast<typename std::remove_reference<decltype((last))>::type&&>(last), static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare));
             }
 
@@ -167,7 +150,6 @@ namespace cppsort
             auto operator()(ForwardIterable&& iterable, Compare compare, utility::identity projection) const
                 -> decltype(this->get()(static_cast<ForwardIterable&&>(iterable), static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), projection))
             {
-                // utility::identity does nothing, bypass schartz_adapter entirely
                 return this->get()(static_cast<ForwardIterable&&>(iterable), static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), projection);
             }
 
@@ -176,7 +158,6 @@ namespace cppsort
                             Compare compare, utility::identity projection) const
                 -> decltype(this->get()(static_cast<typename std::remove_reference<decltype((first))>::type&&>(first), static_cast<typename std::remove_reference<decltype((last))>::type&&>(last), static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), projection))
             {
-                // utility::identity does nothing, bypass schartz_adapter entirely
                 return this->get()(static_cast<typename std::remove_reference<decltype((first))>::type&&>(first), static_cast<typename std::remove_reference<decltype((last))>::type&&>(last), static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), projection);
             }
 
@@ -185,7 +166,6 @@ namespace cppsort
             auto operator()(ForwardIterable&& iterable, Compare compare, std::identity projection) const
                 -> decltype(this->get()(static_cast<ForwardIterable&&>(iterable), static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), projection))
             {
-                // std::identity does nothing, bypass schartz_adapter entirely
                 return this->get()(static_cast<ForwardIterable&&>(iterable), static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), projection);
             }
 
@@ -194,7 +174,6 @@ namespace cppsort
                             Compare compare, std::identity projection) const
                 -> decltype(this->get()(static_cast<typename std::remove_reference<decltype((first))>::type&&>(first), static_cast<typename std::remove_reference<decltype((last))>::type&&>(last), static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), projection))
             {
-                // std::identity does nothing, bypass schartz_adapter entirely
                 return this->get()(static_cast<typename std::remove_reference<decltype((first))>::type&&>(first), static_cast<typename std::remove_reference<decltype((last))>::type&&>(last), static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), projection);
             }
 #endif
@@ -212,16 +191,6 @@ namespace cppsort
         {}
     };
 
-    // The following specialization exists for two reasons:
-    // - There does not seem to be a reason to pay twice the memory and indirection
-    //   cost when two schwarz_adapters happen to be nested, nobody should want to
-    //   pay such a cost for no apparent benefit (please open an issue if you do).
-    // - Most of the time the "normal" behaviour simply does not work: during the
-    //   first pass, the result of projections are copied. When doubly wrapping a
-    //   sorter with schwartz_adapter, the projected type is some 'association'
-    //   type which is not copyable, leading to various hard-to-debug issues. The
-    //   following speciaization helps to mitigate that specific issue.
-
     template<typename Sorter>
     struct schwartz_adapter<schwartz_adapter<Sorter>>:
         schwartz_adapter<Sorter>
@@ -237,9 +206,6 @@ namespace cppsort
         {}
     };
 
-    ////////////////////////////////////////////////////////////
-    // is_stable specialization
-
     template<typename Sorter, typename... Args>
     struct is_stable<schwartz_adapter<Sorter>(Args...)>:
         is_stable<Sorter(Args...)>
@@ -251,4 +217,4 @@ namespace cppsort
 #include <cxx14/cxx14.hpp>
 #endif
 
-#endif // CPPSORT_ADAPTERS_SCHWARTZ_ADAPTER_H_
+#endif

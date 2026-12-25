@@ -1,5 +1,3 @@
-// Copyright (C) 2003  Davis E. King (davis@dlib.net)
-// License: Boost Software License   See LICENSE.txt for the full license.
 #ifndef DLIB_QUEUE_KERNEl_C_
 #define DLIB_QUEUE_KERNEl_C_
 
@@ -12,7 +10,7 @@ namespace dlib
 
 
     template <
-        typename queue_base // is an implementation of queue_kernel_abstract.h
+        typename queue_base
         >
     class queue_kernel_c : public queue_base
     {
@@ -50,12 +48,6 @@ namespace dlib
         queue_kernel_c<queue_base>& b 
     ) { a.swap(b); }
 
-// ----------------------------------------------------------------------------------------
-// ----------------------------------------------------------------------------------------
-    // member function definitions
-// ----------------------------------------------------------------------------------------
-// ----------------------------------------------------------------------------------------
-
     template <
         typename queue_base
         >
@@ -65,19 +57,15 @@ namespace dlib
     )
     {
 
-        // make sure requires clause is not broken
         DLIB_CASSERT(this->size() != 0,
             "\tvoid queue::dequeue"
             << "\n\tsize of queue should not be zero"
             << "\n\tthis: " << this
             );
 
-        // call the real function
         queue_base::dequeue(item);
 
     }
-
-// ----------------------------------------------------------------------------------------
 
     template <
         typename queue_base
@@ -86,18 +74,14 @@ namespace dlib
     current (
     ) const
     {
-        // make sure requires clause is not broken
         DLIB_CASSERT(this->size() != 0,
             "\tconst T& queue::current"
             << "\n\tsize of queue should not be zero"
             << "\n\tthis: " << this
             );
 
-        // call the real function
         return queue_base::current();
     }
-
-// ----------------------------------------------------------------------------------------
 
     template <
         typename queue_base
@@ -106,18 +90,14 @@ namespace dlib
     current (
     ) 
     {
-        // make sure requires clause is not broken
         DLIB_CASSERT(this->size() != 0,
             "\tT& queue::current"
             << "\n\tsize of queue should not be zero"
             << "\n\tthis: " << this
             );
 
-        // call the real function
         return queue_base::current();
     }
-
-// ----------------------------------------------------------------------------------------
 
     template <
         typename queue_base
@@ -126,18 +106,14 @@ namespace dlib
     element (
     ) const
     {
-        // make sure requires clause is not broken
         DLIB_CASSERT(this->current_element_valid() == true,
             "\tconst T& queue::element"
             << "\n\tyou can't access the current element if it doesn't exist"
             << "\n\tthis: " << this
             );
 
-        // call the real function
         return queue_base::element();
     }
-
-// ----------------------------------------------------------------------------------------
 
     template <
         typename queue_base
@@ -146,18 +122,14 @@ namespace dlib
     element (
     ) 
     {
-        // make sure requires clause is not broken
         DLIB_CASSERT(this->current_element_valid() == true,
             "\tT& queue::element"
             << "\n\tyou can't access the current element if it doesn't exist"
             << "\n\tthis: " << this
             );
 
-        // call the real function
         return queue_base::element();
     }
-
-// ----------------------------------------------------------------------------------------
 
     template <
         typename queue_base
@@ -167,7 +139,6 @@ namespace dlib
         T& item
     ) 
     {
-        // make sure requires clause is not broken
         DLIB_CASSERT( (this->size() > 0),
             "\tvoid queue::remove_any"
             << "\n\tsize() must be greater than zero if something is going to be removed"
@@ -175,13 +146,10 @@ namespace dlib
             << "\n\tthis:   " << this
             );
 
-        // call the real function
         queue_base::remove_any(item);
     }
 
-// ----------------------------------------------------------------------------------------
-
 }
 
-#endif // DLIB_QUEUE_KERNEl_C_
+#endif
 

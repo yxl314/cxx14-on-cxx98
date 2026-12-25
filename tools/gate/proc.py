@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """子进程执行与可执行文件查找（外部进程访问的唯一底层封装）。"""
 from __future__ import print_function
 
@@ -6,7 +5,6 @@ import re
 import shutil
 import subprocess
 
-# 子进程超时异常（业务工具从本模块引用，禁止直接 import subprocess）。
 TimeoutExpired = subprocess.TimeoutExpired
 
 

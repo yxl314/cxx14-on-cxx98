@@ -1,70 +1,3 @@
-// 版权与许可 —— 本文件改造自 GCC 6.4 libstdc++ <functional>（_Placeholder / placeholders / is_placeholder / is_bind_expression / _Mu / bind 族）（third_party 只读参考），
-// 属 GNU ISO C++ Library 的衍生作品，版权与许可随原文件：
-//
-// Copyright (C) 2001-2016 Free Software Foundation, Inc.
-//
-// This file is part of the GNU ISO C++ Library.  This library is free
-// software; you can redistribute it and/or modify it under the terms of the
-// GNU General Public License as published by the Free Software Foundation;
-// either version 3, or (at your option) any later version.
-//
-// This library is distributed in the hope that it will be useful,
-// but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
-// GNU General Public License for more details.
-//
-// Under Section 7 of GPL version 3, you are granted additional permissions
-// described in the GCC Runtime Library Exception, version 3.1, as published
-// by the Free Software Foundation.
-//
-// You should have received a copy of the GNU General Public License and
-// a copy of the GCC Runtime Library Exception along with this program;
-// see the files COPYING3 and COPYING.RUNTIME respectively.  If not, see
-// <http://www.gnu.org/licenses/>.
-//
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-//
-// cxx14/functional/bind.hpp —— C++98 版 bind / _Bind / 占位符
-//
-// 来源：third_party/gcc-6.4/include/c++/6/functional（C++14 分支）的
-// _Placeholder / placeholders / is_placeholder / is_bind_expression / _Mu /
-// _Maybe_wrap_member_pointer / _Bind / _Bind_result / bind 重载逐段改造。
-// C++98 词汇替换：变参 bind -> 0~8 元定长重载；_Bind 变参签名 -> 0~8 元偏特化
-// （_M_f/_M_bound_args 语义保留，tuple 存储 -> _B0.._B(N-1) 直接成员）；转发
-// 引用/decltype 结果类型 -> _Weak_result_type_or_void；_Mu 的变参 operator() ->
-// 按元数 0~8 的 _bind_mu 自由函数重载。
-// 1.1.4（explicit/safe-bool/隐式转换版）：`_Bind` / `_Bind_result` 的取值构造
-// （`_Functor` 形参族及 `_Bind` 的 `tag<_Functor>` 形参族）补 `explicit` ——
-// 对齐 C++14 libstdc++（`functional:968/973/1144/1149` 的 `explicit _Bind(...)` /
-// `explicit _Bind_result(...)`）：可调用体/绑定实参到 binder 的隐式转换被禁止；
-// `bind()`/`bind<R>()` 内部 direct-init 与拷贝/移动构造（`tag<__self_type>` 载体，
-// 对齐 C++14 非 explicit 的 move ctor）不变。
-// 1.1.1（const/volatile/mutable 属性版）：`_Bind` / `_Bind_result` 的 const
-// operator() 由「const_cast 转发非 const 版本」改为 const 调用路径 —— 可调用体
-// 只按 const `operator()` 调用、普通绑定实参按 const 左值传递、嵌套 bind 走
-// `_bind_mu(const _Bind<_Sig>&, ...)`；修复 const 绑定对象在真 const 对象上
-// 调用非 const 可调用体的 UB，与 C++14 libstdc++ const 档可调用面一致。
-// 1.1.3（特殊成员/访问控制版）：`_Bind` / `_Bind_result` 的数据成员
-// （`_M_f` / `_M_bN`）改为 private —— 对齐 C++14 libstdc++（class 声明、成员
-// 私有；本库为 struct，此前默认公开）。同时二者拷贝赋值改为 **private 未定义
-// 声明**：C++14 参考中 move 构造存在使拷贝赋值被隐式删除，不允许 `b1 = b2`；
-// C++98 档用 private 未定义近似（错误形态为访问错误而非 "deleted function"，
-// 登记 P2）。缓存区成员仅由本类模板自身（含 tag 移动构造）访问。
-// 1.1.2（ref 限定属性版）：`_Bind` / `_Bind_result` 的 operator() 在既有
-// `_A&` 实参族之外补 `const _A&` 实参族（0~8 元 × 非 const/const 对象档）：
-// 右值实参与显式 const 左值实参按 const& 近似绑定（C++98 无转发引用/移动语义，
-// 登记 B）；非 const 左值实参仍选 `_A&` 族以保持可写引用语义。嵌套 bind 对应
-// 补 `_bind_mu(..., const _A&...)` 重载；返回类型里的调用实参 typelist 写
-// `typelist<const _A1, ...>`，使成员数据指针等弱结果类型的引用 const 性正确。
-// 移动入口：bind() 的 0~8 元 `const tag<_Func>&` 形参重载（std::bind(std::move(f),
-// ...) 的 C++98 等价），_Bind(const tag<_Functor>&) 就地移动存储；该族返回
-// cxx14::rvalue<_Bind<...>> 载体（C++98 无移动构造），调用点 direct-init 消费：
-//     cxx14::_Bind<F(_Placeholder<1>)> b(cxx14::bind(cxx14::move(f), _1));
-// 纯拷贝可调用体无 tag 移动构造时由 _Bind_tag_init 退化为拷贝；**绑定实参**
-// 没有 tag 形参入口（C++98 无完美转发，bind(f, move(x)) 仍按值拷贝 x）。
-//
-// reference_wrapper 解包原语复用 detail/callable_store.hpp 的
-// callable::_Unwrap_arg；bind 的占位符/子表达式/_Bind 公开 API 语义独立保留。
 #ifndef CXX14_FUNCTIONAL_BIND_HPP
 #define CXX14_FUNCTIONAL_BIND_HPP 1
 
@@ -79,17 +12,12 @@
 #include <cxx14/functional/detail/arity_macros.hpp>
 #include <cxx14/functional/detail/callable_store_include.hpp>
 
-/* 旧 GCC（4.4/4.5）不支持 #pragma GCC diagnostic push/pop；这两类告警
- * 在实例化点触发、无法用 push/pop 限定作用域 → 对包含本头的 TU 关闭
- * 该单类告警（仅 GCC<4.6；gcc5+/clang/MSVC 不受影响）。来源：_Bind 构造函数内联 fntest::widget 数组的 -Wuninitialized 假阳性 */
 #if CXX14_COMPILER_GNU_BEFORE_4006
 # pragma GCC diagnostic ignored "-Wuninitialized"
 #endif
 namespace cxx14
 {
 
-// GCC functional 中这些内部名字位于 std 命名空间；C++98 版把公共类放 cxx14，
-// 内部机制放 detail::functional，这里 using 引入公共/内部名（结构等价）。
 using detail::functional::_Mem_fn;
 using detail::functional::_Weak_result_type;
 using detail::functional::_Weak_result_type_or_void;
@@ -105,9 +33,6 @@ struct _Placeholder
 {
 };
 
-// 标准 [func.bind.place] / GCC 6.4 functional:687-696：占位符是外部链接的
-// 常量对象（`extern const`），定义由库实现 TU（src/libs.cpp）提供；这样跨 TU
-// 取地址得到同一实体，避免头文件内定义造成的内部链接与 ODR 冲突。
 namespace placeholders
 {
 extern const _Placeholder<1> _1;
@@ -139,7 +64,7 @@ extern const _Placeholder<26> _26;
 extern const _Placeholder<27> _27;
 extern const _Placeholder<28> _28;
 extern const _Placeholder<29> _29;
-} // namespace placeholders
+}
 
 template <typename _Tp>
 struct is_placeholder : public integral_constant<int, 0>
@@ -163,7 +88,6 @@ struct is_bind_expression : public false_type
 {
 };
 
-// is_reference_wrapper（_Mu 分派需要；GCC 6.4 functional 内部用 traits 判断）
 template <typename _Tp>
 struct is_reference_wrapper : public false_type
 {
@@ -175,9 +99,6 @@ struct is_reference_wrapper<reference_wrapper<_Tp> > : public true_type
 };
 
 #if CXX14_COMPILER_HAS_MSVC_WARNING_PRAGMA
-/* C4180 说明：标准 [dcl.fct]/7 规定函数类型上的 cv 限定被忽略（合法）；
- * MSVC /W4 仍对此给信息性告警。本段模板按标准显式支持函数类型实参，
- * 故定点抑制（仅 MSVC、仅本段，非全局关告警）。 */
 # pragma warning(push)
 # pragma warning(disable: 4180)
 #endif
@@ -214,9 +135,6 @@ struct _Maybe_wrap_member_pointer<void>
   typedef void type;
 };
 
-// bind 的返回类型按 INVOKE 结果静态推导。C++98 无 decltype，故先求“第 1 个绑定
-// 实参经 _bind_mu 后的对象值类型”，再按成员指针形态分派：成员数据指针按对象
-// const 性得到 R& / const R&；成员函数指针与普通函数对象沿用 TR1 弱结果类型。
 template <typename _B0, typename _CallTL>
 struct _Bind_mu_obj
 {
@@ -235,8 +153,6 @@ struct _Bind_mu_obj<_Placeholder<_N>, _CallTL>
   typedef typename tuple_element<_N - 1, _CallTL>::type type;
 };
 
-// 嵌套 bind：_bind_mu 以“值/引用”返回其结果类型。引用结果保持原 cv（非 const
-// 左值可写）；值结果按临时量补 const（[func.require]/1 的 prvalue 绑定）。
 template <typename _Tp>
 struct _Bind_mu_obj_ref
 {
@@ -287,8 +203,6 @@ struct _Bind_result_of<_Mem_fn<_MemPtr>, _B0, _CallTL>
       typename _Bind_mu_obj<_B0, _CallTL>::type>::type type;
 };
 
-// 0 元调用（无调用实参）：占位符无从取值，只有“绑定实参为 reference_wrapper”
-// 的形态能静态得知对象 const 性（其余沿用弱结果类型，0 元调用非法时本就不可用）。
 template <typename _Functor, typename _B0>
 struct _Bind_result_nocall
 {
@@ -302,8 +216,6 @@ struct _Bind_result_nocall<_Mem_fn<_MemPtr>, reference_wrapper<_Tp> >
       is_member_object_pointer<_MemPtr>::value, _MemPtr, _Tp>::type type;
 };
 
-// _bind_mu(_Bind<Sig>&, 调用实参...) 的返回类型：等于嵌套 bind 以该实参调用
-// 的返回类型（按 _Bind 的绑定元数取第 1 个绑定实参推导）。
 template <typename _BindT, typename _CallTL>
 struct _Bind_applied_result;
 
@@ -360,13 +272,6 @@ struct _Bind_applied_result<_Bind<_Functor(_B0, _B1, _B2, _B3, _B4, _B5, _B6, _B
 {
   typedef typename _Bind_result_of<_Functor, _B0, _CallTL>::type type;
 };
-
-// _bind_mu：GCC <functional> 中 _Mu 的 C++98 定长自由函数形态。
-// 分派规则 [func.bind.bind]/10：
-//   1. reference_wrapper<T> -> T&；
-//   2. bind 表达式 -> 以全部调用实参调用；
-//   3. 占位符 _N -> 第 N 个调用实参；
-//   4. 其它 -> 绑定值本身。
 
 template <typename _B>
 _B& _bind_mu(_B& __b)
@@ -914,11 +819,6 @@ struct _Bind<_Functor()>
   typedef _Bind<_Functor()> __self_type;
 
 private:
-  /* 1.1.3：C++14 libstdc++ 的 _Bind/_Bind_result 以 class 声明，
-     `_M_f`/`_M_bound_args` 为私有；且其 move 构造使拷贝赋值被隐式
-     删除。C++98 档用 private 未定义声明近似（错误形态为访问错误，
-     与 =delete 的「deleted function」诊断不同，登记 P2）。缓存区
-     内部实现只由本类模板自身（含 tag 移动构造）访问。 */
   __self_type& operator=(const __self_type&);
   _Functor _M_f;
 
@@ -933,16 +833,12 @@ public:
   {
   }
 
-  // 自移动（rvalue<_Bind> 载体/显式 tag 载体消费入口）：可调用体按
-  // _Bind_tag_init 分派就地移动（无 tag 移动构造则拷贝），绑定实参拷贝。
   _Bind(const cxx14::tag<__self_type>& __o)
       : _M_f(detail::callable::_Bind_tag_init<_Functor>::_M_get(
           cxx14::tag<_Functor>(__o.get()._M_f)))
   {
   }
 
-  // 可调用体的 tag 形参入口（std::bind 的 bind(std::move(f), ...) 形态）。
-  // 纯拷贝可调用体无 tag 移动构造时由 _Bind_tag_init 退化为拷贝。
   explicit _Bind(const cxx14::tag<_Functor>& __f)
       : _M_f(detail::callable::_Bind_tag_init<_Functor>::_M_get(__f))
   {
@@ -1046,15 +942,6 @@ public:
     return this->_M_f();
   }
 
-  // const 对象调用（std::bind 返回类型提供 const operator()）。1.1.1 起 const 档
-  // 走真正的 const 调用路径（不再 const_cast 转发到非 const 版本）：
-  //   * 可调用体按 `const _Functor&` 调用 —— 只有 const `operator()` 可用；
-  //   * 普通绑定实参在 const 成员里是 const 左值，`_bind_mu(_B&)` 推导
-  //     `_B = const B` 后以 `const B&` 传入；
-  //   * reference_wrapper / 占位符沿用按值 `_bind_mu` 重载（从 const 成员拷贝）；
-  //   * 嵌套 bind 由 `_bind_mu(const _Bind<_Sig>&, ...)` 重载按 const 档调用。
-  // 语义对齐 C++14 libstdc++ 参考实现：const 绑定对象**不能**调用非 const
-  // 可调用体（修复前经 const_cast 调用，真 const 对象上是 UB）。
   typename _Weak_result_type_or_void<_Functor>::type
   operator()() const
   {
@@ -1346,11 +1233,6 @@ struct _Bind<_Functor(_B0)>
   typedef _Bind<_Functor(_B0)> __self_type;
 
 private:
-  /* 1.1.3：C++14 libstdc++ 的 _Bind/_Bind_result 以 class 声明，
-     `_M_f`/`_M_bound_args` 为私有；且其 move 构造使拷贝赋值被隐式
-     删除。C++98 档用 private 未定义声明近似（错误形态为访问错误，
-     与 =delete 的「deleted function」诊断不同，登记 P2）。缓存区
-     内部实现只由本类模板自身（含 tag 移动构造）访问。 */
   __self_type& operator=(const __self_type&);
   _Functor _M_f;
   _B0 _M_b0;
@@ -1766,11 +1648,6 @@ struct _Bind<_Functor(_B0, _B1)>
   typedef _Bind<_Functor(_B0, _B1)> __self_type;
 
 private:
-  /* 1.1.3：C++14 libstdc++ 的 _Bind/_Bind_result 以 class 声明，
-     `_M_f`/`_M_bound_args` 为私有；且其 move 构造使拷贝赋值被隐式
-     删除。C++98 档用 private 未定义声明近似（错误形态为访问错误，
-     与 =delete 的「deleted function」诊断不同，登记 P2）。缓存区
-     内部实现只由本类模板自身（含 tag 移动构造）访问。 */
   __self_type& operator=(const __self_type&);
   _Functor _M_f;
   _B0 _M_b0;
@@ -2187,11 +2064,6 @@ struct _Bind<_Functor(_B0, _B1, _B2)>
   typedef _Bind<_Functor(_B0, _B1, _B2)> __self_type;
 
 private:
-  /* 1.1.3：C++14 libstdc++ 的 _Bind/_Bind_result 以 class 声明，
-     `_M_f`/`_M_bound_args` 为私有；且其 move 构造使拷贝赋值被隐式
-     删除。C++98 档用 private 未定义声明近似（错误形态为访问错误，
-     与 =delete 的「deleted function」诊断不同，登记 P2）。缓存区
-     内部实现只由本类模板自身（含 tag 移动构造）访问。 */
   __self_type& operator=(const __self_type&);
   _Functor _M_f;
   _B0 _M_b0;
@@ -2609,11 +2481,6 @@ struct _Bind<_Functor(_B0, _B1, _B2, _B3)>
   typedef _Bind<_Functor(_B0, _B1, _B2, _B3)> __self_type;
 
 private:
-  /* 1.1.3：C++14 libstdc++ 的 _Bind/_Bind_result 以 class 声明，
-     `_M_f`/`_M_bound_args` 为私有；且其 move 构造使拷贝赋值被隐式
-     删除。C++98 档用 private 未定义声明近似（错误形态为访问错误，
-     与 =delete 的「deleted function」诊断不同，登记 P2）。缓存区
-     内部实现只由本类模板自身（含 tag 移动构造）访问。 */
   __self_type& operator=(const __self_type&);
   _Functor _M_f;
   _B0 _M_b0;
@@ -3032,11 +2899,6 @@ struct _Bind<_Functor(_B0, _B1, _B2, _B3, _B4)>
   typedef _Bind<_Functor(_B0, _B1, _B2, _B3, _B4)> __self_type;
 
 private:
-  /* 1.1.3：C++14 libstdc++ 的 _Bind/_Bind_result 以 class 声明，
-     `_M_f`/`_M_bound_args` 为私有；且其 move 构造使拷贝赋值被隐式
-     删除。C++98 档用 private 未定义声明近似（错误形态为访问错误，
-     与 =delete 的「deleted function」诊断不同，登记 P2）。缓存区
-     内部实现只由本类模板自身（含 tag 移动构造）访问。 */
   __self_type& operator=(const __self_type&);
   _Functor _M_f;
   _B0 _M_b0;
@@ -3456,11 +3318,6 @@ struct _Bind<_Functor(_B0, _B1, _B2, _B3, _B4, _B5)>
   typedef _Bind<_Functor(_B0, _B1, _B2, _B3, _B4, _B5)> __self_type;
 
 private:
-  /* 1.1.3：C++14 libstdc++ 的 _Bind/_Bind_result 以 class 声明，
-     `_M_f`/`_M_bound_args` 为私有；且其 move 构造使拷贝赋值被隐式
-     删除。C++98 档用 private 未定义声明近似（错误形态为访问错误，
-     与 =delete 的「deleted function」诊断不同，登记 P2）。缓存区
-     内部实现只由本类模板自身（含 tag 移动构造）访问。 */
   __self_type& operator=(const __self_type&);
   _Functor _M_f;
   _B0 _M_b0;
@@ -3881,11 +3738,6 @@ struct _Bind<_Functor(_B0, _B1, _B2, _B3, _B4, _B5, _B6)>
   typedef _Bind<_Functor(_B0, _B1, _B2, _B3, _B4, _B5, _B6)> __self_type;
 
 private:
-  /* 1.1.3：C++14 libstdc++ 的 _Bind/_Bind_result 以 class 声明，
-     `_M_f`/`_M_bound_args` 为私有；且其 move 构造使拷贝赋值被隐式
-     删除。C++98 档用 private 未定义声明近似（错误形态为访问错误，
-     与 =delete 的「deleted function」诊断不同，登记 P2）。缓存区
-     内部实现只由本类模板自身（含 tag 移动构造）访问。 */
   __self_type& operator=(const __self_type&);
   _Functor _M_f;
   _B0 _M_b0;
@@ -4307,11 +4159,6 @@ struct _Bind<_Functor(_B0, _B1, _B2, _B3, _B4, _B5, _B6, _B7)>
   typedef _Bind<_Functor(_B0, _B1, _B2, _B3, _B4, _B5, _B6, _B7)> __self_type;
 
 private:
-  /* 1.1.3：C++14 libstdc++ 的 _Bind/_Bind_result 以 class 声明，
-     `_M_f`/`_M_bound_args` 为私有；且其 move 构造使拷贝赋值被隐式
-     删除。C++98 档用 private 未定义声明近似（错误形态为访问错误，
-     与 =delete 的「deleted function」诊断不同，登记 P2）。缓存区
-     内部实现只由本类模板自身（含 tag 移动构造）访问。 */
   __self_type& operator=(const __self_type&);
   _Functor _M_f;
   _B0 _M_b0;
@@ -4727,9 +4574,6 @@ public:
 
 };
 
-// 显式 bind<R> 的结果转换统一写 `static_cast<_Result>(...)`——R=void 时即
-// `static_cast<void>(expr)`，合法丢弃返回值（对齐 libstdc++ `_Bind_result`
-// 的 `__invoke_r<void>` 语义）。
 template <typename _Result, typename _Functor>
 struct _Bind_result<_Result, _Functor()>
 {
@@ -4737,11 +4581,6 @@ struct _Bind_result<_Result, _Functor()>
   typedef _Result result_type;
 
 private:
-  /* 1.1.3：C++14 libstdc++ 的 _Bind/_Bind_result 以 class 声明，
-     `_M_f`/`_M_bound_args` 为私有；且其 move 构造使拷贝赋值被隐式
-     删除。C++98 档用 private 未定义声明近似（错误形态为访问错误，
-     与 =delete 的「deleted function」诊断不同，登记 P2）。缓存区
-     内部实现只由本类模板自身（含 tag 移动构造）访问。 */
   __self_type& operator=(const __self_type&);
   _Functor _M_f;
 
@@ -5149,11 +4988,6 @@ struct _Bind_result<_Result, _Functor(_B0)>
   typedef _Result result_type;
 
 private:
-  /* 1.1.3：C++14 libstdc++ 的 _Bind/_Bind_result 以 class 声明，
-     `_M_f`/`_M_bound_args` 为私有；且其 move 构造使拷贝赋值被隐式
-     删除。C++98 档用 private 未定义声明近似（错误形态为访问错误，
-     与 =delete 的「deleted function」诊断不同，登记 P2）。缓存区
-     内部实现只由本类模板自身（含 tag 移动构造）访问。 */
   __self_type& operator=(const __self_type&);
   _Functor _M_f;
   _B0 _M_b0;
@@ -5562,11 +5396,6 @@ struct _Bind_result<_Result, _Functor(_B0, _B1)>
   typedef _Result result_type;
 
 private:
-  /* 1.1.3：C++14 libstdc++ 的 _Bind/_Bind_result 以 class 声明，
-     `_M_f`/`_M_bound_args` 为私有；且其 move 构造使拷贝赋值被隐式
-     删除。C++98 档用 private 未定义声明近似（错误形态为访问错误，
-     与 =delete 的「deleted function」诊断不同，登记 P2）。缓存区
-     内部实现只由本类模板自身（含 tag 移动构造）访问。 */
   __self_type& operator=(const __self_type&);
   _Functor _M_f;
   _B0 _M_b0;
@@ -5976,11 +5805,6 @@ struct _Bind_result<_Result, _Functor(_B0, _B1, _B2)>
   typedef _Result result_type;
 
 private:
-  /* 1.1.3：C++14 libstdc++ 的 _Bind/_Bind_result 以 class 声明，
-     `_M_f`/`_M_bound_args` 为私有；且其 move 构造使拷贝赋值被隐式
-     删除。C++98 档用 private 未定义声明近似（错误形态为访问错误，
-     与 =delete 的「deleted function」诊断不同，登记 P2）。缓存区
-     内部实现只由本类模板自身（含 tag 移动构造）访问。 */
   __self_type& operator=(const __self_type&);
   _Functor _M_f;
   _B0 _M_b0;
@@ -6391,11 +6215,6 @@ struct _Bind_result<_Result, _Functor(_B0, _B1, _B2, _B3)>
   typedef _Result result_type;
 
 private:
-  /* 1.1.3：C++14 libstdc++ 的 _Bind/_Bind_result 以 class 声明，
-     `_M_f`/`_M_bound_args` 为私有；且其 move 构造使拷贝赋值被隐式
-     删除。C++98 档用 private 未定义声明近似（错误形态为访问错误，
-     与 =delete 的「deleted function」诊断不同，登记 P2）。缓存区
-     内部实现只由本类模板自身（含 tag 移动构造）访问。 */
   __self_type& operator=(const __self_type&);
   _Functor _M_f;
   _B0 _M_b0;
@@ -6807,11 +6626,6 @@ struct _Bind_result<_Result, _Functor(_B0, _B1, _B2, _B3, _B4)>
   typedef _Result result_type;
 
 private:
-  /* 1.1.3：C++14 libstdc++ 的 _Bind/_Bind_result 以 class 声明，
-     `_M_f`/`_M_bound_args` 为私有；且其 move 构造使拷贝赋值被隐式
-     删除。C++98 档用 private 未定义声明近似（错误形态为访问错误，
-     与 =delete 的「deleted function」诊断不同，登记 P2）。缓存区
-     内部实现只由本类模板自身（含 tag 移动构造）访问。 */
   __self_type& operator=(const __self_type&);
   _Functor _M_f;
   _B0 _M_b0;
@@ -7224,11 +7038,6 @@ struct _Bind_result<_Result, _Functor(_B0, _B1, _B2, _B3, _B4, _B5)>
   typedef _Result result_type;
 
 private:
-  /* 1.1.3：C++14 libstdc++ 的 _Bind/_Bind_result 以 class 声明，
-     `_M_f`/`_M_bound_args` 为私有；且其 move 构造使拷贝赋值被隐式
-     删除。C++98 档用 private 未定义声明近似（错误形态为访问错误，
-     与 =delete 的「deleted function」诊断不同，登记 P2）。缓存区
-     内部实现只由本类模板自身（含 tag 移动构造）访问。 */
   __self_type& operator=(const __self_type&);
   _Functor _M_f;
   _B0 _M_b0;
@@ -7642,11 +7451,6 @@ struct _Bind_result<_Result, _Functor(_B0, _B1, _B2, _B3, _B4, _B5, _B6)>
   typedef _Result result_type;
 
 private:
-  /* 1.1.3：C++14 libstdc++ 的 _Bind/_Bind_result 以 class 声明，
-     `_M_f`/`_M_bound_args` 为私有；且其 move 构造使拷贝赋值被隐式
-     删除。C++98 档用 private 未定义声明近似（错误形态为访问错误，
-     与 =delete 的「deleted function」诊断不同，登记 P2）。缓存区
-     内部实现只由本类模板自身（含 tag 移动构造）访问。 */
   __self_type& operator=(const __self_type&);
   _Functor _M_f;
   _B0 _M_b0;
@@ -8061,11 +7865,6 @@ struct _Bind_result<_Result, _Functor(_B0, _B1, _B2, _B3, _B4, _B5, _B6, _B7)>
   typedef _Result result_type;
 
 private:
-  /* 1.1.3：C++14 libstdc++ 的 _Bind/_Bind_result 以 class 声明，
-     `_M_f`/`_M_bound_args` 为私有；且其 move 构造使拷贝赋值被隐式
-     删除。C++98 档用 private 未定义声明近似（错误形态为访问错误，
-     与 =delete 的「deleted function」诊断不同，登记 P2）。缓存区
-     内部实现只由本类模板自身（含 tag 移动构造）访问。 */
   __self_type& operator=(const __self_type&);
   _Functor _M_f;
   _B0 _M_b0;
@@ -8595,10 +8394,6 @@ bind(const _Func& __f, const _B0& __b0, const _B1& __b1, const _B2& __b2, const 
       _Maybe_wrap_member_pointer<_Func>::__do_wrap(__f), __b0, __b1, __b2, __b3, __b4, __b5, __b6, __b7);
 }
 
-// tag<_Func> 形参族——std::bind(std::move(f), ...) 的 C++98 等价入口
-// （move-only 可调用体）。返回 cxx14::rvalue<_Bind<...>> 载体（C++98 无移动
-// 构造，见头注释），调用点 direct-init 消费；绑定**实参**仍按值存储、无 tag
-// 入口（C++98 无完美转发）。
 template <typename _Func>
 cxx14::rvalue<_Bind<typename _Maybe_wrap_member_pointer<typename decay<_Func>::type>::type()> >
 bind(const cxx14::tag<_Func>& __f)
@@ -8680,7 +8475,6 @@ bind(const cxx14::tag<_Func>& __f, const _B0& __b0, const _B1& __b1, const _B2& 
   return cxx14::rvalue<__bind_type>(__bind);
 }
 
-// bind<R>() 兼容重载（显式指定结果类型；TR1 起为 libstdc++ 扩展）。
 template <typename _Result, typename _Func>
 _Bind_result<_Result,
              typename _Maybe_wrap_member_pointer<
@@ -8781,6 +8575,6 @@ bind(const _Func& __f, const _B0& __b0, const _B1& __b1, const _B2& __b2, const 
       _Maybe_wrap_member_pointer<_Func>::__do_wrap(__f), __b0, __b1, __b2, __b3, __b4, __b5, __b6, __b7);
 }
 
-} // namespace cxx14
+}
 
-#endif // CXX14_FUNCTIONAL_BIND_HPP
+#endif

@@ -1,14 +1,3 @@
-// Range v3 library
-//
-//  Copyright Eric Niebler 2014-present
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-
 #include <sstream>
 #include <range/v3/core.hpp>
 #include <range/v3/view/intersperse.hpp>
@@ -24,13 +13,13 @@ auto c_str(char const (&sz)[N])
 {
     return ranges::subrange<char const*>{&sz[0], &sz[N-1]};
 }
-#else // ^^^ workaround / no workaround vvv
+#else
 template<std::size_t N>
 ranges::subrange<char const*> c_str(char const (&sz)[N])
 {
     return {&sz[0], &sz[N-1]};
 }
-#endif // RANGES_WORKAROUND_MSVC_790554
+#endif
 
 ranges::delimit_view<ranges::subrange<char const *, ranges::unreachable_sentinel_t>, char>
 c_str_(char const *sz)

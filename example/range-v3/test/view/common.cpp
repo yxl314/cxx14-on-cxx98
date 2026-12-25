@@ -1,14 +1,3 @@
-// Range v3 library
-//
-//  Copyright Eric Niebler 2014-present
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-
 #include <list>
 #include <vector>
 #include <sstream>
@@ -27,7 +16,7 @@ int main()
 
     {
         std::stringstream sinx("1 2 3 4 5 6 7 8 9 1 2 3 4 5 6 7 8 9 1 2 3 4 42 6 7 8 9 ");
-        auto rng1 = istream<int>(sinx) | views::delimit(42); // | views::common;
+        auto rng1 = istream<int>(sinx) | views::delimit(42);
         CPP_assert(!common_range<decltype(rng1)>);
         CPP_assert(input_range<decltype(rng1)>);
         CPP_assert(!forward_range<decltype(rng1)>);
@@ -52,8 +41,8 @@ int main()
         CPP_assert(forward_iterator<decltype(rng1.begin())>);
         CPP_assert(!bidirectional_iterator<decltype(rng1.begin())>);
         auto const & crng1 = rng1;
-        auto i = rng1.begin(); // non-const
-        auto j = crng1.begin(); // const
+        auto i = rng1.begin();
+        auto j = crng1.begin();
         j = i;
         ::check_equal(rng1, {1, 2, 3, 4, 5, 6, 7, 8, 9, 0});
     }
@@ -74,7 +63,6 @@ int main()
         CHECK((e-e) == 0);
         CHECK((next(b)-b) == 1);
 
-        // Pass-through of already-common ranges is OK:
         rng3 = rng3 | views::common;
     }
 
@@ -88,7 +76,6 @@ int main()
     }
 
     {
-        // Regression test for issue#504:
         auto rng1 = views::repeat_n( 0, 10 );
         CPP_assert(view_<decltype(rng1)>);
         CPP_assert(!common_range<decltype(rng1)>);

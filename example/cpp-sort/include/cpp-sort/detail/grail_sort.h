@@ -1,23 +1,6 @@
-/*
- * Copyright (c) 2015-2026 Morwenn
- * SPDX-License-Identifier: MIT
- */
-
-/*
- * Grail sorting
- *
- * (c) 2013 by Andrey Astrelin
- *
- * Stable sorting that works in O(N*log(N)) time
- * and uses O(1) extra memory
- *
- */
 #ifndef CPPSORT_DETAIL_GRAIL_SORT_H_
 #define CPPSORT_DETAIL_GRAIL_SORT_H_
 
-////////////////////////////////////////////////////////////
-// Headers
-////////////////////////////////////////////////////////////
 #include <algorithm>
 #include <iterator>
 #include <tuple>
@@ -42,7 +25,6 @@ namespace detail
 {
 namespace grail
 {
-    // cost: 2 * len + nk^2 / 2
     template<typename RandomAccessIterator, typename Compare, typename Projection>
     auto find_keys(RandomAccessIterator first, RandomAccessIterator last,
                    difference_type_t<RandomAccessIterator> key_count,
@@ -66,7 +48,6 @@ namespace grail
         return dist;
     }
 
-    // cost: min(L1, L2)^2 + max(L1, L2)
     template<typename RandomAccessIterator, typename Compare, typename Projection>
     auto merge_without_buffer(RandomAccessIterator first, RandomAccessIterator middle,
                               RandomAccessIterator last,
@@ -77,7 +58,6 @@ namespace grail
 
         if (middle - first < last - middle) {
             while (first != middle) {
-                // Binary search left
                 auto it = lower_bound(middle, last, proj(*first), compare.base(), projection);
                 if (it != middle) {
                     detail::rotate(first, middle, it);
@@ -92,7 +72,6 @@ namespace grail
             }
         } else {
             while (middle != last) {
-                // Binary search right
                 auto it = upper_bound(first, middle, proj(*cxx14::prev(last)), compare.base(), projection);
                 if (it != middle) {
                     detail::rotate(it, middle, last);
@@ -108,7 +87,6 @@ namespace grail
         }
     }
 
-    // arr[M..-1] - buffer, arr[0,L1-1]++arr[L1,L1+L2-1] -> arr[M,M+L1+L2-1]
     template<typename RandomAccessIterator, typename Compare, typename Projection>
     auto merge_left(RandomAccessIterator first, RandomAccessIterator middle,
                     RandomAccessIterator last, RandomAccessIterator M,
@@ -159,9 +137,6 @@ namespace grail
             }
             --p0;
         }
-        // Same as the previous loop, just avoids decrementing p1,
-        // which can make it end up before the origin, causing
-        // issues with some kinds of iterators
         if (p1 == first) {
             while (not (p2 < middle || compare(proj(*p1), proj(*p2)) > 0)) {
                 iter_swap(p0, p2);
@@ -196,7 +171,7 @@ namespace grail
         auto out_it = first - block_len,
              left_it = first,
              right_it = middle;
-        int frag_type  = 1 - left_over_frag;  // 1 if inverted
+        int frag_type  = 1 - left_over_frag;
 
         while (left_it != middle && right_it != last) {
             if (compare(proj(*left_it), proj(*right_it)) - frag_type  < 0) {
@@ -209,7 +184,6 @@ namespace grail
             ++out_it;
         }
 
-        //auto p1 = left_it, q1 = middle, p2 = right_it, q2 = last;
         difference_type_t<RandomAccessIterator> len;
         if (left_it < middle) {
             len = middle - left_it;
@@ -255,8 +229,6 @@ namespace grail
         return { (last - middle), frag_type };
     }
 
-    // Sort With Extra Buffer
-
     template<typename ForwardIterator, typename Compare, typename Projection>
     auto merge_left_with_extra_buffer(ForwardIterator first, ForwardIterator middle,
                                       ForwardIterator last, ForwardIterator out,
@@ -296,7 +268,7 @@ namespace grail
         auto out = first - block_len;
         auto it = middle;
 
-        int frag_type = 1 - left_over_frag;  // 1 if inverted
+        int frag_type = 1 - left_over_frag;
         while (first < middle && it < last) {
             if (compare(proj(*first), proj(*it)) - frag_type < 0) {
                 *out = iter_move(first);
@@ -318,11 +290,6 @@ namespace grail
         return { (last - it), frag_type };
     }
 
-    // arr - starting array. arr[-lblock..-1] - buffer (if havebuf).
-    // lblock - length of regular blocks. First nblocks are stable sorted by 1st elements and key-coded
-    // keys - arrays of keys, in same order as blocks. key<midkey means stream A
-    // nblock2 are regular blocks from stream A. llast is length of last (irregular) block from stream B, that should go before nblock2 blocks.
-    // llast=0 requires nblock2=0 (no irregular blocks). llast>0, nblock2=0 is possible.
     template<typename RandomAccessIterator, typename Compare, typename Projection>
     auto merge_buffers_left_with_extra_buffer(RandomAccessIterator keys, RandomAccessIterator midkey, RandomAccessIterator arr,
                                               difference_type_t<RandomAccessIterator> nblock,
@@ -373,14 +340,6 @@ namespace grail
         }
     }
 
-    /***** End Sort With Extra Buffer *****/
-
-    // arr - starting array. arr[-lblock..-1] - buffer (if havebuf).
-    // lblock - length of regular blocks. First nblocks are stable sorted by 1st elements and key-coded
-    // keys - arrays of keys, in same order as blocks. key<midkey means stream A
-    // nblock2 are regular blocks from stream A. llast is length of last (irregular) block from stream B,
-    // that should go before nblock2 blocks.
-    // llast=0 requires nblock2=0 (no irregular blocks). llast>0, nblock2=0 is possible.
     template<typename RandomAccessIterator, typename Compare, typename Projection>
     auto merge_buffers_left(RandomAccessIterator keys, RandomAccessIterator midkey, RandomAccessIterator arr,
                             difference_type_t<RandomAccessIterator> nblock,
@@ -455,9 +414,6 @@ namespace grail
         }
     }
 
-    // build blocks of length K
-    // input: [-K,-1] elements are buffer
-    // output: first K elements are buffer, blocks 2*K and last subblock sorted
     template<typename RandomAccessIterator, typename BufferIterator,
              typename Compare, typename Projection>
     auto build_blocks(RandomAccessIterator first, RandomAccessIterator last,
@@ -474,7 +430,7 @@ namespace grail
 
         auto kbuf = (cxx14::min)(K, LExtBuf);
         while (kbuf & (kbuf - 1)) {
-            kbuf &= kbuf - 1;  // max power or 2 - just in case
+            kbuf &= kbuf - 1;
         }
 
         difference_type h;
@@ -557,8 +513,6 @@ namespace grail
         }
     }
 
-    // keys are on the left of arr. Blocks of length LL combined. We'll combine them in pairs
-    // LL and nkeys are powers of 2. (2*LL/lblock) keys are guarantied
     template<typename RandomAccessIterator, typename BufferIterator,
              typename Compare, typename Projection>
     auto combine_blocks(RandomAccessIterator keys, RandomAccessIterator arr,
@@ -713,7 +667,6 @@ namespace grail
             build_blocks(ptr, last, cbuf, static_cast<T*>(nullptr), 0, compare, projection);
         }
 
-        // 2*cbuf are built
         while ((last - ptr) > (cbuf *= 2)) {
             auto lb = lblock;
             bool chavebuf = havebuf;
@@ -746,7 +699,6 @@ namespace grail
                     Compare compare, Projection projection)
         -> void
     {
-        // Allocate temporary buffer
         auto size = last - first;
         typename BufferProvider::template buffer<rvalue_type_t<RandomAccessIterator>> buffer(size);
 
@@ -757,4 +709,4 @@ namespace grail
     }
 }}}
 
-#endif // CPPSORT_DETAIL_GRAIL_SORT_H_
+#endif

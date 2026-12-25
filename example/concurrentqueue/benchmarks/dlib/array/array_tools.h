@@ -1,5 +1,3 @@
-// Copyright (C) 2013  Davis E. King (davis@dlib.net)
-// License: Boost Software License   See LICENSE.txt for the full license.
 #ifndef DLIB_ARRAY_tOOLS_H_
 #define DLIB_ARRAY_tOOLS_H_
 
@@ -15,7 +13,6 @@ namespace dlib
         double frac
     )
     {
-        // make sure requires clause is not broken
         DLIB_ASSERT(0 <= frac && frac <= 1,
             "\t void split_array()"
             << "\n\t frac must be between 0 and 1."
@@ -34,5 +31,5 @@ namespace dlib
     }
 }
 
-#endif // DLIB_ARRAY_tOOLS_H_
+#endif
 

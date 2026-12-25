@@ -1,5 +1,3 @@
-// Copyright (C) 2003  Davis E. King (davis@dlib.net)
-// License: Boost Software License   See LICENSE.txt for the full license.
 #ifndef DLIB_MAP_KERNEl_1_
 #define DLIB_MAP_KERNEl_1_
 
@@ -23,19 +21,6 @@ namespace dlib
                          public asc_pair_remover<domain,range,typename bst_base::compare_type>
     {
 
-        /*!
-            REQUIREMENTS ON BST_BASE
-                bst_base is instantiated with domain and range and
-                implements binary_search_tree/binary_search_tree_kernel_abstract.h
-
-            INITIAL VALUE
-                bst has its initial value
-
-            CONVENTION
-                bst.size() == the number of elements in the map and
-                the elements in map are stored in bst_base
-        !*/
-        
         public:
 
             typedef domain domain_type;
@@ -90,7 +75,6 @@ namespace dlib
                 map_kernel_1& item
             );
 
-            // functions from the enumerable interface
             inline size_t size (
             ) const;
 
@@ -117,7 +101,6 @@ namespace dlib
 
             bst_base bst;
 
-            // restricted functions
             map_kernel_1(map_kernel_1&);      
             map_kernel_1& operator= ( map_kernel_1&);
     };
@@ -167,12 +150,6 @@ namespace dlib
         }
     }
 
-// ----------------------------------------------------------------------------------------
-// ----------------------------------------------------------------------------------------
-    // member function definitions
-// ----------------------------------------------------------------------------------------
-// ----------------------------------------------------------------------------------------
-
     template <
         typename domain,
         typename range,
@@ -186,8 +163,6 @@ namespace dlib
         bst.clear();
     }
 
-// ----------------------------------------------------------------------------------------
-
     template <
         typename domain,
         typename range,
@@ -200,11 +175,8 @@ namespace dlib
         range& r
     )
     {
-        // try to add pair to bst_base
         bst.add(d,r); 
     }
-
-// ----------------------------------------------------------------------------------------
 
     template <
         typename domain,
@@ -220,8 +192,6 @@ namespace dlib
         return (bst[d] != 0);
     }
 
-// ----------------------------------------------------------------------------------------
-
     template <
         typename domain,
         typename range,
@@ -236,8 +206,6 @@ namespace dlib
     {
         bst.remove_any(d,r);
     }
-
-// ----------------------------------------------------------------------------------------
 
     template <
         typename domain,
@@ -255,8 +223,6 @@ namespace dlib
         bst.remove(d,d_copy,r);
     }
 
-// ----------------------------------------------------------------------------------------
-
     template <
         typename domain,
         typename range,
@@ -270,8 +236,6 @@ namespace dlib
     {
         bst.destroy(d);
     }
-
-// ----------------------------------------------------------------------------------------
 
     template <
         typename domain,
@@ -287,8 +251,6 @@ namespace dlib
         return *bst[d];
     }
 
-// ----------------------------------------------------------------------------------------
-
     template <
         typename domain,
         typename range,
@@ -303,8 +265,6 @@ namespace dlib
         return *bst[d];
     }
 
-// ----------------------------------------------------------------------------------------
-
     template <
         typename domain,
         typename range,
@@ -317,8 +277,6 @@ namespace dlib
     {
         return bst.size();
     }
-
-// ----------------------------------------------------------------------------------------
 
     template <
         typename domain,
@@ -334,12 +292,6 @@ namespace dlib
         bst.swap(item.bst);
     }
 
-// ----------------------------------------------------------------------------------------
-// ----------------------------------------------------------------------------------------
-    // enumerable function definitions
-// ----------------------------------------------------------------------------------------
-// ----------------------------------------------------------------------------------------
-
     template <
         typename domain,
         typename range,
@@ -352,8 +304,6 @@ namespace dlib
     {
         return bst.at_start();
     }
-
-// ----------------------------------------------------------------------------------------
 
     template <
         typename domain,
@@ -368,8 +318,6 @@ namespace dlib
         bst.reset();
     }
 
-// ----------------------------------------------------------------------------------------
-
     template <
         typename domain,
         typename range,
@@ -382,8 +330,6 @@ namespace dlib
     {
         return bst.current_element_valid();
     }
-
-// ----------------------------------------------------------------------------------------
 
     template <
         typename domain,
@@ -398,8 +344,6 @@ namespace dlib
         return bst.element();
     }
 
-// ----------------------------------------------------------------------------------------
-
     template <
         typename domain,
         typename range,
@@ -412,8 +356,6 @@ namespace dlib
     {
         return bst.element();
     }
-
-// ----------------------------------------------------------------------------------------
 
     template <
         typename domain,
@@ -428,9 +370,7 @@ namespace dlib
         return bst.move_next();
     }
 
-// ----------------------------------------------------------------------------------------
-
 }
 
-#endif // DLIB_MAP_KERNEl_1_
+#endif
 

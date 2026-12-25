@@ -1,13 +1,6 @@
-/*
- * Copyright (c) 2017-2023 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #ifndef CPPSORT_ADAPTERS_VERGE_ADAPTER_H_
 #define CPPSORT_ADAPTERS_VERGE_ADAPTER_H_
 
-////////////////////////////////////////////////////////////
-// Headers
-////////////////////////////////////////////////////////////
 #include <functional>
 #include <iterator>
 #include <type_traits>
@@ -23,8 +16,6 @@
 
 namespace cppsort
 {
-    ////////////////////////////////////////////////////////////
-    // Adapter
 
     namespace detail
     {
@@ -89,9 +80,6 @@ namespace cppsort
                                     this->get());
             }
 
-            ////////////////////////////////////////////////////////////
-            // Sorter traits
-
             using iterator_category = typename bidir_at_best_tag<Sorter>::type;
             using is_always_stable = cxx14::integral_constant<bool, Stable>;
         };
@@ -120,4 +108,4 @@ namespace cppsort
     };
 }
 
-#endif // CPPSORT_ADAPTERS_VERGE_ADAPTER_H_
+#endif

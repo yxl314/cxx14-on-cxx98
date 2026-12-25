@@ -1,13 +1,6 @@
-/*
- * Copyright (c) 2016-2023 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #ifndef CPPSORT_ADAPTERS_SCHWARTZ_SMALL_ARRAY_H_
 #define CPPSORT_ADAPTERS_SCHWARTZ_SMALL_ARRAY_H_
 
-////////////////////////////////////////////////////////////
-// Headers
-////////////////////////////////////////////////////////////
 #include <array>
 #include <cstddef>
 #include <type_traits>
@@ -61,7 +54,7 @@ namespace cppsort
         fixed_sorter_traits<FixedSizeSorter>,
         detail::sorter_facade_fptr<
             schwartz_adapter<small_array_adapter<FixedSizeSorter, void>>,
-            true // TODO: not sure how to specify that one
+            true
         >
     {
         template<typename T, std::size_t N, typename... Args>
@@ -82,4 +75,4 @@ namespace cppsort
     };
 }
 
-#endif // CPPSORT_ADAPTERS_SCHWARTZ_SMALL_ARRAY_H_
+#endif

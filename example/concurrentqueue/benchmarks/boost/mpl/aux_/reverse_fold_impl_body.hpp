@@ -1,19 +1,5 @@
 
-// NO INCLUDE GUARDS, THE HEADER IS INTENDED FOR MULTIPLE INCLUSION!
-
 #if !defined(BOOST_PP_IS_ITERATING)
-
-// Copyright Aleksey Gurtovoy 2000-2004
-//
-// Distributed under the Boost Software License, Version 1.0. 
-// (See accompanying file LICENSE_1_0.txt or copy at 
-// http://www.boost.org/LICENSE_1_0.txt)
-//
-// See http://www.boost.org/libs/mpl for documentation.
-
-// $Id$
-// $Date$
-// $Revision$
 
 #   include <boost/mpl/limits/unrolling.hpp>
 #   include <boost/mpl/aux_/preprocessor/repeat.hpp>
@@ -26,8 +12,6 @@
 #   include <boost/preprocessor/inc.hpp>
 #   include <boost/preprocessor/cat.hpp>
 
-// local macros, #undef-ined at the end of the header
-
 #   define AUX778076_ITER_FOLD_FORWARD_STEP(unused, n_, unused2) \
     typedef typename apply2< \
           ForwardOp \
@@ -36,7 +20,6 @@
         >::type BOOST_PP_CAT(fwd_state,BOOST_PP_INC(n_)); \
     typedef typename mpl::next<BOOST_PP_CAT(iter,n_)>::type \
         BOOST_PP_CAT(iter,BOOST_PP_INC(n_)); \
-    /**/
 
 #   define AUX778076_ITER_FOLD_BACKWARD_STEP_FUNC(n_) \
     typedef typename apply2< \
@@ -44,29 +27,23 @@
         , BOOST_PP_CAT(bkwd_state,n_) \
         , AUX778076_FOLD_IMPL_OP(BOOST_PP_CAT(iter,BOOST_PP_DEC(n_))) \
         >::type BOOST_PP_CAT(bkwd_state,BOOST_PP_DEC(n_)); \
-    /**/
 
 #   define AUX778076_ITER_FOLD_BACKWARD_STEP(unused, n_, j) \
     AUX778076_ITER_FOLD_BACKWARD_STEP_FUNC( \
           BOOST_PP_SUB_D(1,j,n_) \
         ) \
-    /**/
 
 #   define AUX778076_FIRST_BACKWARD_STATE_TYPEDEF(n_) \
     typedef typename nested_chunk::state BOOST_PP_CAT(bkwd_state,n_);
-    /**/
 
 #   define AUX778076_FOLD_IMPL_NAME \
     BOOST_PP_CAT(AUX778076_FOLD_IMPL_NAME_PREFIX,_impl) \
-    /**/
 
 #   define AUX778076_FOLD_CHUNK_NAME \
     BOOST_PP_CAT(AUX778076_FOLD_IMPL_NAME_PREFIX,_chunk) \
-    /**/
 
 namespace boost { namespace mpl { namespace aux {
 
-/// forward declaration
 template<
       BOOST_MPL_AUX_NTTP_DECL(long, N)
     , typename First
@@ -84,7 +61,6 @@ struct AUX778076_FOLD_IMPL_NAME;
     (3,(0, BOOST_MPL_LIMIT_UNROLLING, <boost/mpl/aux_/reverse_fold_impl_body.hpp>))
 #   include BOOST_PP_ITERATE()
 
-// implementation for N that exceeds BOOST_MPL_LIMIT_UNROLLING
 template<
       BOOST_MPL_AUX_NTTP_DECL(long, N)
     , typename First
@@ -125,7 +101,6 @@ struct AUX778076_FOLD_IMPL_NAME
     typedef typename nested_chunk::iterator iterator;
 };
 
-// fallback implementation for sequences of unknown size
 template<
       typename First
     , typename Last
@@ -165,7 +140,7 @@ struct AUX778076_FOLD_IMPL_NAME<-1,Last,Last,State,BackwardOp,ForwardOp>
     typedef Last iterator;
 };
 
-#else // BOOST_NO_TEMPLATE_PARTIAL_SPECIALIZATION
+#else
 
 template< BOOST_MPL_AUX_NTTP_DECL(long, N) >
 struct AUX778076_FOLD_CHUNK_NAME;
@@ -174,7 +149,6 @@ struct AUX778076_FOLD_CHUNK_NAME;
     (3,(0, BOOST_MPL_LIMIT_UNROLLING, <boost/mpl/aux_/reverse_fold_impl_body.hpp>))
 #   include BOOST_PP_ITERATE()
 
-// implementation for N that exceeds BOOST_MPL_LIMIT_UNROLLING
 template< BOOST_MPL_AUX_NTTP_DECL(long, N) > 
 struct AUX778076_FOLD_CHUNK_NAME
 {
@@ -218,7 +192,6 @@ struct AUX778076_FOLD_CHUNK_NAME
     };
 };
 
-// fallback implementation for sequences of unknown size
 template<
       typename First
     , typename Last
@@ -261,7 +234,6 @@ struct AUX778076_FOLD_CHUNK_NAME<-1>
     };
 
 #if defined(BOOST_MPL_CFG_MSVC_60_ETI_BUG)
-    /// ETI workaround
     template<> struct result_<int,int,int,int,int>
     {
         typedef int state;
@@ -310,7 +282,7 @@ struct AUX778076_FOLD_IMPL_NAME
 {
 };
 
-#endif // BOOST_NO_TEMPLATE_PARTIAL_SPECIALIZATION
+#endif
 
 }}}
 
@@ -321,8 +293,6 @@ struct AUX778076_FOLD_IMPL_NAME
 
 #undef AUX778076_FOLD_IMPL_OP
 #undef AUX778076_FOLD_IMPL_NAME_PREFIX
-
-///// iteration
 
 #else
 
@@ -396,7 +366,6 @@ template<> struct AUX778076_FOLD_CHUNK_NAME<n_>
     };
 
 #if defined(BOOST_MPL_CFG_MSVC_60_ETI_BUG)
-    /// ETI workaround
     template<> struct result_<int,int,int,int,int>
     {
         typedef int state;
@@ -405,8 +374,8 @@ template<> struct AUX778076_FOLD_CHUNK_NAME<n_>
 #endif
 };
 
-#endif // BOOST_NO_TEMPLATE_PARTIAL_SPECIALIZATION
+#endif
 
 #   undef n_
 
-#endif // BOOST_PP_IS_ITERATING
+#endif

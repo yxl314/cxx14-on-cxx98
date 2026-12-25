@@ -1,12 +1,3 @@
-/*  Relacy Race Detector
- *  Copyright (c) 2008-2013, Dmitry S. Vyukov
- *  All rights reserved.
- *  This software is provided AS-IS with no warranty, either express or implied.
- *  This software is distributed under a license and may not be copied,
- *  modified or distributed except as expressly authorized under the
- *  terms of the license contained in the file LICENSE in this distribution.
- */
-
 #ifndef RL_CLI_VOLATILE_HPP
 #define RL_CLI_VOLATILE_HPP
 #ifdef _MSC_VER
@@ -16,9 +7,6 @@
 #include "base.hpp"
 #include "atomic.hpp"
 
-
-//!!! fix Java volatiles!
-// they must be modeled as seq_cst stores/loads
 
 namespace rl
 {
@@ -130,21 +118,18 @@ public:
 
     explicit nvolatile(T value)
     {
-        //??? whether here must be mo_relaxed or mo_release?
         this->store(value, mo_release, $);
     }
 
     nvolatile(nvolatile const& r)
     {
         T const value = r.load(mo_acquire, $);
-        //??? whether here must be mo_relaxed or mo_release?
         this->store(value, mo_release, $);
     }
 
     nvolatile(proxy_t const& r)
     {
         T const value = r.var_.load(mo_acquire, r.info_);
-        //??? whether here must be mo_relaxed or mo_release?
         this->store(value, mo_release, r.info_);
     }
 

@@ -2,18 +2,6 @@
 #ifndef BOOST_MPL_AUX_ARITY_SPEC_HPP_INCLUDED
 #define BOOST_MPL_AUX_ARITY_SPEC_HPP_INCLUDED
 
-// Copyright Aleksey Gurtovoy 2001-2004
-//
-// Distributed under the Boost Software License, Version 1.0. 
-// (See accompanying file LICENSE_1_0.txt or copy at 
-// http://www.boost.org/LICENSE_1_0.txt)
-//
-// See http://www.boost.org/libs/mpl for documentation.
-
-// $Id$
-// $Date$
-// $Revision$
-
 #include <boost/mpl/int.hpp>
 #include <boost/mpl/limits/arity.hpp>
 #include <boost/mpl/aux_/config/dtp.hpp>
@@ -38,14 +26,12 @@ struct arity< \
         ); \
 }; \
 } \
-/**/
 #else
-#   define BOOST_MPL_AUX_NONTYPE_ARITY_SPEC(i,type,name) /**/
+#   define BOOST_MPL_AUX_NONTYPE_ARITY_SPEC(i,type,name)
 #endif
 
 #   define BOOST_MPL_AUX_ARITY_SPEC(i,name) \
     BOOST_MPL_AUX_NONTYPE_ARITY_SPEC(i,typename,name) \
-/**/
 
 
 #if defined(BOOST_MPL_CFG_EXTENDED_TEMPLATE_PARAMETERS_MATCHING) \
@@ -58,10 +44,9 @@ struct template_arity< name<BOOST_MPL_PP_PARAMS(i,T)> > \
 { \
 }; \
 } \
-/**/
 #else
-#   define BOOST_MPL_AUX_TEMPLATE_ARITY_SPEC(i, name) /**/
+#   define BOOST_MPL_AUX_TEMPLATE_ARITY_SPEC(i, name)
 #endif
 
 
-#endif // BOOST_MPL_AUX_ARITY_SPEC_HPP_INCLUDED
+#endif

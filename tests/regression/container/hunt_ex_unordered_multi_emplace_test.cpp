@@ -1,23 +1,3 @@
-// Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
-// 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
-// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
-
-// 回归用例：HUNT-EX-EM-01 —— 关联/无序容器 8 元 emplace/emplace_hint 返回类型。
-//
-// 缺陷行为（修复前）：`unordered_multiset::emplace` 的 const& 8 元重载把 multi
-// hashtable 的 iterator 返回值误存为 `cxx14::pair<iterator, bool>`，任何对该重载
-// 的实例化都会编译失败（base f7fca533 起即存在；默认/INFRA 测试从未实例化它，
-// 故门禁全绿但公开重载不可用）。
-//
-// 修复后固化：
-//   * 8 元 const& / 非 const& emplace 与 emplace_hint 在 unordered_multiset 上
-//     返回 iterator（multi 语义），指向新插入元素且允许同键重复插入；
-//   * 同族 multi 容器（multiset / multimap / unordered_multimap）8 元档同样返回
-//     iterator；unique 容器（set / map / unordered_set / unordered_map）8 元档
-//     返回 pair<iterator, bool>，首插 true、重复插入 false。
-// 回归用例不使用 CONTRACT 标记；纯 C++98 + gtest，只使用公开聚合头。
 #include <gtest/gtest.h>
 
 #include <cxx14/container/container.hpp>
@@ -27,7 +7,6 @@
 namespace
 {
 
-// 8 元定长构造载体：value = 各实参之和（校验实参转发）。
 struct E
 {
   E(int a) : v(a) { }
@@ -55,9 +34,8 @@ struct EEq
   bool operator()(const E& l, const E& r) const { return l.v == r.v; }
 };
 
-} // namespace
+}
 
-// REGRESSION: HUNT-EX-EM-01
 TEST(ContainerRegression, HuntExEm01UnorderedMultisetEmplace8ReturnsIterator)
 {
   typedef cxx14::unordered_multiset<E, EHash, EEq> Set;
@@ -65,23 +43,19 @@ TEST(ContainerRegression, HuntExEm01UnorderedMultisetEmplace8ReturnsIterator)
   const int c = 1;
   int a = 1;
 
-  // const& 8 元：修复前编译失败（误用 pair<iterator,bool>）；修复后返回 iterator。
   Set::iterator it = values.emplace(c, c, c, c, c, c, c, c);
   EXPECT_EQ(8, it->v);
   EXPECT_EQ(static_cast<std::size_t>(1), values.size());
 
-  // multi 语义：同键/同值可重复插入，size 递增且返回新元素 iterator。
   Set::iterator again = values.emplace(c, c, c, c, c, c, c, c);
   EXPECT_EQ(8, again->v);
   EXPECT_EQ(static_cast<std::size_t>(2), values.size());
 
-  // 非 const 左值 8 元：命中非 const 引用档，返回类型同样为 iterator。
   Set::iterator nc = values.emplace(a, a, a, a, a, a, a, a);
   EXPECT_EQ(8, nc->v);
   EXPECT_EQ(static_cast<std::size_t>(3), values.size());
 }
 
-// REGRESSION: HUNT-EX-EM-01
 TEST(ContainerRegression, HuntExEm01UnorderedMultisetEmplaceHint8ReturnsIterator)
 {
   typedef cxx14::unordered_multiset<E, EHash, EEq> Set;
@@ -98,13 +72,11 @@ TEST(ContainerRegression, HuntExEm01UnorderedMultisetEmplaceHint8ReturnsIterator
   EXPECT_EQ(static_cast<std::size_t>(2), values.size());
 }
 
-// REGRESSION: HUNT-EX-EM-01
 TEST(ContainerRegression, HuntExEm01MultiFamily8EmplaceReturnsIterator)
 {
   const int c = 1;
   int a = 1;
 
-  // multiset：8 元 const& / 非 const& emplace 与 emplace_hint 均返回 iterator。
   {
     cxx14::multiset<E> values;
     cxx14::multiset<E>::iterator it = values.emplace(c, c, c, c, c, c, c, c);
@@ -116,7 +88,6 @@ TEST(ContainerRegression, HuntExEm01MultiFamily8EmplaceReturnsIterator)
     EXPECT_EQ(8, nc->v);
     EXPECT_EQ(static_cast<std::size_t>(3), values.size());
   }
-  // multimap：8 元（key + 7 个 mapped 实参）返回 iterator，键值转发正确。
   {
     cxx14::multimap<int, E> values;
     cxx14::multimap<int, E>::iterator it =
@@ -132,7 +103,6 @@ TEST(ContainerRegression, HuntExEm01MultiFamily8EmplaceReturnsIterator)
     EXPECT_EQ(3, nc->first);
     EXPECT_EQ(7, nc->second.v);
   }
-  // unordered_multimap：同上（multi hashtable 返回 iterator）。
   {
     cxx14::unordered_multimap<int, E> values;
     cxx14::unordered_multimap<int, E>::iterator it =
@@ -150,13 +120,11 @@ TEST(ContainerRegression, HuntExEm01MultiFamily8EmplaceReturnsIterator)
   }
 }
 
-// REGRESSION: HUNT-EX-EM-01
 TEST(ContainerRegression, HuntExEm01UniqueFamily8EmplaceReturnsPair)
 {
   const int c = 1;
   int a = 1;
 
-  // set：8 元档返回 pair<iterator,bool>，首插 true、重复 false。
   {
     cxx14::set<E> values;
     cxx14::pair<cxx14::set<E>::iterator, bool> r =
@@ -169,7 +137,6 @@ TEST(ContainerRegression, HuntExEm01UniqueFamily8EmplaceReturnsPair)
         values.emplace_hint(values.begin(), a, a, a, a, a, a, a, a);
     EXPECT_EQ(8, h->v);
   }
-  // map：8 元（key + 7 个 mapped 实参）返回 pair<iterator,bool>，重复键 false。
   {
     cxx14::map<int, E> values;
     cxx14::pair<cxx14::map<int, E>::iterator, bool> r =
@@ -184,7 +151,6 @@ TEST(ContainerRegression, HuntExEm01UniqueFamily8EmplaceReturnsPair)
     EXPECT_EQ(2, h->first);
     EXPECT_EQ(7, h->second.v);
   }
-  // unordered_set / unordered_map：同 unique 语义。
   {
     cxx14::unordered_set<E, EHash, EEq> values;
     cxx14::pair<cxx14::unordered_set<E, EHash, EEq>::iterator, bool> r =

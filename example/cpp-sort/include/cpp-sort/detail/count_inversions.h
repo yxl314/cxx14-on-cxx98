@@ -1,13 +1,6 @@
-/*
- * Copyright (c) 2016-2021 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #ifndef CPPSORT_DETAIL_COUNT_INVERSIONS_H_
 #define CPPSORT_DETAIL_COUNT_INVERSIONS_H_
 
-////////////////////////////////////////////////////////////
-// Headers
-////////////////////////////////////////////////////////////
 #include <utility>
 #include <cpp-sort/utility/as_function.h>
 #include <cpp-sort/utility/iter_move.h>
@@ -37,7 +30,6 @@ namespace detail
 
         ResultType inversions = 0;
 
-        // Shrink the problem size on the left side
         while (comp(proj(*first), proj(*middle))) {
             ++first;
         }
@@ -59,9 +51,6 @@ namespace detail
             }
         }
 
-        // Move everything back to the original array, note that
-        // everything after first2 hasn't been moved to the cache
-        // since it's already in its final place
         detail::move(cache, cache + (first2 - first), first);
 
         return inversions;
@@ -95,4 +84,4 @@ namespace detail
     }
 }}
 
-#endif // CPPSORT_DETAIL_COUNT_INVERSIONS_H_
+#endif

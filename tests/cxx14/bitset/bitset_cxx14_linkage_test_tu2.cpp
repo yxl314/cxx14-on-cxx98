@@ -1,14 +1,3 @@
-// Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
-// 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
-// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
-
-// bitset 1.1.9 跨 TU 链接/ODR 用例：第二翻译单元。
-// 提供 tu2_addresses() 与全部默认实参调用点、标准异常抛出点、流往返、
-// hash/位运算/查找调用点；与 bitset_cxx14_linkage_test.cpp 链接为同一测试
-// 可执行文件（tests/CMakeLists.txt 按 <stem>_test_*.cpp 自动收拢）。
-
 #include "bitset_cxx14_linkage_shared.hpp"
 
 #include <sstream>
@@ -103,7 +92,7 @@ AddressTable make_addresses()
   return __t;
 }
 
-} // namespace
+}
 
 const AddressTable& tu2_addresses()
 {
@@ -147,7 +136,6 @@ bitset65 tu2_ctor_charptr_n()
 
 bitset65 tu2_ctor_charptr_zo()
 {
-  // zero 非默认（'x'），one 取默认 '1'：只有 '1'/'x' 是合法字符。
   return bitset65("1x1", 3, 'x');
 }
 
@@ -285,4 +273,4 @@ cxx14::size_t tu2_find_checksum()
          (__b._Find_next(9) * 10) + __b._Find_next(60);
 }
 
-} // namespace bitset_linkage_test
+}

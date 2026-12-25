@@ -1,7 +1,3 @@
-/*
- * Copyright (c) 2015-2022 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #include <algorithm>
 #include <functional>
 #include <iterator>
@@ -16,9 +12,6 @@
 TEST_CASE( "spread_sorter generate overloads",
            "[spread_sorter][sorter_facade]" )
 {
-    // These tests use spread_sorter as a real-world Guinea pig
-    // to make sure that sorter_facade generates the expected
-    // operator() overloads for non-comparison sorters
 
     SECTION( "default operator() with cxx14::less<>" )
     {

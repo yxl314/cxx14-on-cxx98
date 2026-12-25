@@ -1,15 +1,3 @@
-/// \file
-// Range v3 library
-//
-//  Copyright Eric Niebler 2014-present
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-//
 #ifndef RANGES_V3_VIEW_ALL_HPP
 #define RANGES_V3_VIEW_ALL_HPP
 
@@ -33,14 +21,11 @@
 
 namespace ranges
 {
-    /// \addtogroup group-views
-    /// @{
     namespace views
     {
         struct all_fn
         {
         private:
-            /// If it's a view already, pass it though.
             template<typename T>
             static constexpr auto from_range_(T && t, ranges::cxx14_port::true_type, detail::ignore_t,
                                               detail::ignore_t)
@@ -48,8 +33,6 @@ namespace ranges
                 return static_cast<T &&>(t);
             }
 
-            /// If it is container-like, turn it into a view, being careful
-            /// to preserve the Sized-ness of the range.
             template<typename T>
             static constexpr auto from_range_(T && t, ranges::cxx14_port::false_type, ranges::cxx14_port::true_type,
                                               detail::ignore_t)
@@ -57,8 +40,6 @@ namespace ranges
                 return ranges::views::ref(t);
             }
 
-            /// Not a view and not an lvalue? If it's a borrowed_range, then
-            /// return a subrange holding the range's begin/end.
             template<typename T>
             static constexpr auto from_range_(T && t, ranges::cxx14_port::false_type, ranges::cxx14_port::false_type,
                                               ranges::cxx14_port::true_type)
@@ -85,13 +66,11 @@ namespace ranges
             }
         };
 
-        /// \relates all_fn
-        /// \ingroup group-views
         RANGES_INLINE_VARIABLE(view_closure<all_fn>, all)
 
         template<typename Rng>
         using all_t = decltype(all(std::declval<Rng>()));
-    } // namespace views
+    }
 
     template<typename Rng>
     struct identity_adaptor : Rng
@@ -119,9 +98,8 @@ namespace ranges
         using all_view RANGES_DEPRECATED(
             "Please use ranges::cpp20::views::all_t instead.") =
                 ranges::views::all_t<Rng>;
-    } // namespace cpp20
-    /// @}
-} // namespace ranges
+    }
+}
 
 #include <range/v3/detail/epilogue.hpp>
 

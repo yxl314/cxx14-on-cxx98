@@ -1,13 +1,6 @@
-/*
- * Copyright (c) 2015-2021 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #ifndef CPPSORT_ADAPTERS_SELF_SORT_ADAPTER_H_
 #define CPPSORT_ADAPTERS_SELF_SORT_ADAPTER_H_
 
-////////////////////////////////////////////////////////////
-// Headers
-////////////////////////////////////////////////////////////
 #include <forward_list>
 #include <list>
 #include <type_traits>
@@ -23,8 +16,6 @@ namespace cppsort
 {
     namespace detail
     {
-        ////////////////////////////////////////////////////////////
-        // Whether a class has a member sort method
 
         template<
             typename Iterable,
@@ -55,9 +46,6 @@ namespace cppsort
             = is_detected_v<has_stable_sort_method_t, Iterable, Args...>;
     }
 
-    ////////////////////////////////////////////////////////////
-    // Adapter
-
     template<typename Sorter>
     struct self_sort_adapter:
         utility::adapter_storage<Sorter>,
@@ -67,17 +55,12 @@ namespace cppsort
             cxx14::is_empty<Sorter>::value
         >
     {
-        ////////////////////////////////////////////////////////////
-        // Construction
 
         self_sort_adapter() = default;
 
         constexpr explicit self_sort_adapter(Sorter sorter):
             utility::adapter_storage<Sorter>(static_cast<typename std::remove_reference<decltype((sorter))>::type&&>(sorter))
         {}
-
-        ////////////////////////////////////////////////////////////
-        // Function call operator
 
         template<typename Iterable, typename... Args>
         auto operator()(Iterable&& iterable, Args&&... args) const
@@ -120,14 +103,8 @@ namespace cppsort
                                static_cast<Args&&>(args)...);
         }
 
-        ////////////////////////////////////////////////////////////
-        // Sorter traits
-
         using is_always_stable = cxx14::false_type;
     };
-
-    ////////////////////////////////////////////////////////////
-    // is_stable specializations
 
     template<typename Sorter, typename Iterator, typename... Args>
     struct is_stable<self_sort_adapter<Sorter>(Iterator, Iterator, Args...)>:
@@ -183,4 +160,4 @@ namespace cppsort
 
 #define CPPSORT_ADAPTERS_SELF_SORT_ADAPTER_DONE_
 
-#endif // CPPSORT_ADAPTERS_SELF_SORT_ADAPTER_H_
+#endif

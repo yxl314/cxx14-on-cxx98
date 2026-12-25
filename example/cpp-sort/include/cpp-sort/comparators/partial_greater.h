@@ -1,13 +1,6 @@
-/*
- * Copyright (c) 2016-2026 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #ifndef CPPSORT_COMPARATORS_PARTIAL_GREATER_H_
 #define CPPSORT_COMPARATORS_PARTIAL_GREATER_H_
 
-////////////////////////////////////////////////////////////
-// Headers
-////////////////////////////////////////////////////////////
 #include <type_traits>
 #include <utility>
 #include <cpp-sort/comparators/weak_greater.h>
@@ -20,8 +13,6 @@ namespace cppsort
 {
     namespace detail
     {
-        ////////////////////////////////////////////////////////////
-        // Weak order for floating point types
 
         template<typename T>
         auto partial_greater(T lhs, T rhs) noexcept
@@ -29,9 +20,6 @@ namespace cppsort
         {
             return lhs > rhs;
         }
-
-        ////////////////////////////////////////////////////////////
-        // Generic overload: a weak order is also a partial order
 
         template<typename T>
         constexpr auto partial_greater(const T& lhs, const T& rhs)
@@ -43,9 +31,6 @@ namespace cppsort
         {
             return cppsort::weak_greater(lhs, rhs);
         }
-
-        ////////////////////////////////////////////////////////////
-        // Customization point
 
         struct partial_greater_fn
         {
@@ -70,8 +55,6 @@ namespace cppsort
         >::value;
     }
 
-    // Branchless traits
-
     namespace utility
     {
         template<typename T>
@@ -81,4 +64,4 @@ namespace cppsort
     }
 }
 
-#endif // CPPSORT_COMPARATORS_PARTIAL_GREATER_H_
+#endif

@@ -1,32 +1,8 @@
-// Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
-// 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
-// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
-//
 #ifndef CXX14_DETAIL_PLATFORM_COMPILER_BUILTINS_HPP
 #define CXX14_DETAIL_PLATFORM_COMPILER_BUILTINS_HPP 1
 
-// cxx14/detail/platform/compiler/builtins.hpp —— 内建函数/分支提示适配
-//
-// GNU/Clang 的 __builtin_* 与 __has_builtin 探测在 MSVC 上的等价物集中在本
-// 文件；宏名/展开值/退化语义与平台层既有实现逐字一致（调用点不受影响）：
-//   __has_builtin(x)：GCC 10+/Clang 透传；MSVC 未定义 → 0
-//   __builtin_expect(x, c) → (x)；__builtin_abort() → std::abort()；
-//   __builtin_memset/ceil → std::memset/ceil；__builtin_clz/clzl/ctzl/popcountl
-//   → 内联循环
-// 使用约定：不要手写 __builtin_*，改用这里的 CXX14_ 宏（新增编译器只改平台层
-// compiler 轴）；CXX14_BUILTIN_* 一律为函数式宏；本文件不定义 C++ 类型/函数
-// 接口（MSVC 分支的 C 库头与其辅助函数只为给宏提供等价实现）。
-// 不覆盖/不清理宿主宏；MSVC 分支多拉 <cstring>/<cmath>/<cstdlib>，GNU 分支
-// 零额外依赖。CXX14_HAS_BUILTIN 用 #ifndef 保护：与 atomic/atomic.hpp 同名宏
-// 共存时以先出现者为准。
-
 #include <cxx14/detail/platform/compiler/version.hpp>
 
-/* ---------------------------------------------------------------------------
- * 1. CXX14_HAS_BUILTIN(x)：与 GCC/Clang 的 __has_builtin 对齐的统一探测入口
- * ------------------------------------------------------------------------- */
 #ifndef CXX14_HAS_BUILTIN
 # if defined(__has_builtin)
 #  define CXX14_HAS_BUILTIN(x) __has_builtin(x)
@@ -35,25 +11,16 @@
 # endif
 #endif
 
-/* ---------------------------------------------------------------------------
- * 2. 分支预测
- * ------------------------------------------------------------------------- */
 #if CXX14_COMPILER_MSVC
 # define CXX14_BUILTIN_EXPECT(x, c) (x)
 #else
 # define CXX14_BUILTIN_EXPECT(x, c) __builtin_expect((x), (c))
 #endif
 
-/* ---------------------------------------------------------------------------
- * 3. 常用 __builtin_* 的跨后端等价物
- *
- * 调用点原本是 __builtin_xxx(...)（GCC/Clang 内建）。MSVC 走标准库/内联兜底，
- * 语义保持「同一结果」；性能可接受的退化优先于不可编译。
- * ------------------------------------------------------------------------- */
 #if CXX14_COMPILER_MSVC
-# include <cstring> /* std::memset */
-# include <cmath>   /* std::ceil   */
-# include <cstdlib> /* std::abort  */
+# include <cstring>
+# include <cmath>
+# include <cstdlib>
 
 # define CXX14_BUILTIN_ABORT() ::std::abort()
 # define CXX14_BUILTIN_MEMSET(p, v, n) ::std::memset((p), (v), (n))
@@ -63,8 +30,6 @@ namespace cxx14
 {
 namespace detail
 {
-/* MSVC 无 __builtin_clz 族：给 libstdc++ 等价语义的内联兜底（0 输入按位宽
-   返回，与 GCC 的 UB 不同——本库调用点都保证输入非 0）。 */
 namespace compiler_port
 {
 
@@ -110,9 +75,9 @@ popcount32(unsigned int __x)
 	return __n;
 }
 
-} // namespace compiler_port
-} // namespace detail
-} // namespace cxx14
+}
+}
+}
 
 # define CXX14_BUILTIN_CLZ(x) ::cxx14::detail::compiler_port::clz32(static_cast<unsigned int>(x))
 # define CXX14_BUILTIN_CLZL(x) ::cxx14::detail::compiler_port::clz32(static_cast<unsigned int>(x))
@@ -129,11 +94,6 @@ popcount32(unsigned int __x)
 #endif
 
 
-/* ---------------------------------------------------------------------------
- * P6b 归一化消费名与编译器栅栏
- * ------------------------------------------------------------------------- */
-
-/* __has_feature 统一封装（原 atomic.hpp 自带；搬到 compiler 轴后端）。 */
 #ifndef CXX14_HAS_FEATURE
 # if defined(__has_feature)
 #  define CXX14_HAS_FEATURE(x) __has_feature(x)
@@ -142,12 +102,8 @@ popcount32(unsigned int __x)
 # endif
 #endif
 
-/* 业务头归一化名（= CXX14_HAS_BUILTIN；原 CXX14_HAS_* 名保留给测试/历史）。 */
 #define CXX14_COMPILER_HAS_BUILTIN(x) CXX14_HAS_BUILTIN(x)
 
-/* __is_trivially_destructible 内建可用档：clang 提供，GCC 只有
- * __has_trivial_destructor（已废弃，-Wdeprecated-builtins）。container/deque.hpp
- * 按该能力选择平凡析构判据（不在公共头写编译器族判断）。 */
 #if CXX14_COMPILER_CLANG \
     && CXX14_COMPILER_HAS_BUILTIN(__is_trivially_destructible)
 # define CXX14_COMPILER_HAS_BUILTIN_IS_TRIVIALLY_DESTRUCTIBLE 1
@@ -155,14 +111,6 @@ popcount32(unsigned int __x)
 # define CXX14_COMPILER_HAS_BUILTIN_IS_TRIVIALLY_DESTRUCTIBLE 0
 #endif
 
-/* 编译器/CPU 全内存屏障（seq_cst 栅栏的等价物）：
- *   GNU/Clang  : __asm__ __volatile__("" ::: "memory") —— 编译器序 + 调用方
- *                需要 CPU 序时由 __sync_synchronize 族承担（本宏只做编译屏障，
- *                与平台层原实现逐字一致；atomic 后端的 CPU 栅栏在
- *                atomic_backend.hpp 用 __sync_* 与 _Interlocked 族表达）。
- *   MSVC       : _ReadWriteBarrier()（纯编译器屏障；CPU 栅栏由 _Interlocked* /
- *                _mm_mfence 在 msvc_atomic.hpp 内承担）。
- * 该宏放在 compiler 轴后端是因为拼写是编译器方言；业务头只消费名字。 */
 #if CXX14_COMPILER_MSVC
 # include <intrin.h>
 # define CXX14_COMPILER_MEMORY_BARRIER() ::_ReadWriteBarrier()
@@ -170,4 +118,4 @@ popcount32(unsigned int __x)
 # define CXX14_COMPILER_MEMORY_BARRIER() __asm__ __volatile__("" ::: "memory")
 #endif
 
-#endif // CXX14_DETAIL_PLATFORM_COMPILER_BUILTINS_HPP
+#endif

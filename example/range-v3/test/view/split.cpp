@@ -1,14 +1,3 @@
-// Range v3 library
-//
-//  Copyright Eric Niebler 2014-present
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-
 #include <string>
 #include <cctype>
 #include <sstream>
@@ -26,7 +15,6 @@
 RANGES_DIAGNOSTIC_IGNORE_SIGN_CONVERSION
 
 #if defined(__clang__) && __clang_major__ < 6
-// Workaround https://bugs.llvm.org/show_bug.cgi?id=33314
 RANGES_DIAGNOSTIC_IGNORE_UNDEFINED_FUNC_TEMPLATE
 #endif
 
@@ -47,13 +35,13 @@ namespace
     {
         return ranges::subrange<char const*>{&sz[0], &sz[N-1]};
     }
-#else // ^^^ workaround / no workaround vvv
+#else
     template<std::size_t N>
     ranges::subrange<char const*> c_str(char const (&sz)[N])
     {
         return {&sz[0], &sz[N-1]};
     }
-#endif // RANGES_WORKAROUND_MSVC_790554
+#endif
 }
 
 void moar_tests()
@@ -395,20 +383,20 @@ int main()
         }
     }
 
-    {   // Regression test for https://stackoverflow.com/questions/49015671
+    {
         auto const str = "quick brown fox";
         auto rng = views::c_str(str) | views::split(' ');
         CPP_assert(forward_range<decltype(rng)>);
     }
 
-    {   // Regression test for #986
+    {
         std::string s;
         s | ranges::views::split_when([](char) { return true; });
     }
 
     moar_tests();
 
-    {   // Regression test for #1041
+    {
         auto is_escape = [](auto first, auto last) {
             return std::make_pair(next(first) != last, first);
         };

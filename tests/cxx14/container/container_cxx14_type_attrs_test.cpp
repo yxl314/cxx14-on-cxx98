@@ -1,45 +1,3 @@
-// Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
-// 授权，并依 GNU Runtime Library Exception v3.1 授予额外许可；
-// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
-
-// container · C++14 标准模式「类型 / 成员 / 模板属性」对拍测试（1.1.10 审查）。
-//
-// 目标：锁定 1.1.10 三个 P0 修复与 GCC 6.4 类型属性基线：
-//   * P0-1（associative #46）：`map`/`multimap::value_compare` 补
-//     `first_argument_type`/`second_argument_type`/`result_type` 三个实参/结果别名
-//     （GCC 6.4 `stl_map.h:114-127`/`stl_multimap.h:113-126` 经 `binary_function`
-//     提供；本库不引入废弃基类，直接 typedef，可观察别名与 traits 一致）；
-//   * P0-2（sequences #137）：`vector<T>::iterator`/`const_iterator`
-//     （`__normal_iterator`）的 default/explicit 构造按 GCC 6.4
-//     `stl_iterator.h:773-778` 带 `CXX14_DETAIL_CONSTEXPR` → C++14 下为 literal type
-//     且可常量构造；转换构造保持非 constexpr（GCC 6.4 同）；`vector<bool>` 位迭代器
-//     保持非 literal（`_Bit_iterator` 无 constexpr 构造）；
-//   * P0-3（associative #47）：9 个透明 `<void>` 特化（`less<void>` + 8 个比较/逻辑
-//     特化）迁入 `detail/container/functional.hpp`，只包含容器公开头即可用
-//     `map<int,int,cxx14::less<>>`、`set<int,cxx14::greater<>>`、
-//     `unordered_set<int,cxx14::hash<int>,cxx14::equal_to<>>` 的异构查找；
-//   * A（sequences #138 / associative #48）：序列/关联/无序/适配器容器的
-//     trivial/trivially_copyable/standard_layout/literal/empty/default/copy 属性表
-//     与本地 GCC 6.4 头基线（`-nostdinc++` 直测）逐项一致；默认比较器别名
-//     `map/set/multimap/multiset::key_compare == cxx14::less<int>`、
-//     `priority_queue::value_compare == cxx14::less<int>`（1.1.9 P0-3 后续）；
-//   * B（sequences #139 / associative #49）：实现定义边界登记——
-//     `list<int>` 在 GCC 6.4 CXX11 ABI 下 `is_standard_layout=0`（`_List_node<size_t>`
-//     派生节点），本库 `_List_node_base` 两指针 → `=1`、sizeof 16 vs 24；
-//     `vector<bool>::reference` 默认构造（GCC 6.4/本库=1、宿主 libstdc++ 15=0）与
-//     `vector<bool>::iterator` literal（GCC 6.4/本库=0、宿主=1）锁 GCC 6.4。
-//
-// 口径说明：实现定义项（容器对象 `is_standard_layout`、布局、`vector<bool>` 代理）
-// 一律锁本地 GCC 6.4 基线；宿主 `::std` 只在标准强制可观察语义上对拍（如
-// `value_compare` 比较结果、异构查找结果、`less<>` 函数对象结果）。
-//
-// 编译标准：-std=c++14（tests/CMakeLists.txt 源文件级）；只经公开聚合头
-// `<cxx14/container/container.hpp>`（不引 `<cxx14/functional/functional.hpp>`
-// 或 `<cxx14/cxx14.hpp>`，使「仅容器单头可用」自身被测试锁定）。
-// 不含条件编译/平台探测/实现宏；不引 `cxx14::detail::` 内部名。
-
 #include <cxx14/container/container.hpp>
 
 #include <gtest/gtest.h>
@@ -65,7 +23,6 @@
 namespace
 {
 
-// 检测嵌套 `is_transparent` 的 C++98 兼容 SFINAE 探针（仅依赖公开 typedef）。
 template <typename _Tp>
 struct HasIsTransparent
 {
@@ -91,20 +48,14 @@ typedef cxx14::list<int> CxxList;
 typedef ::std::list<int> StdList;
 typedef cxx14::forward_list<int> CxxForwardList;
 
-} // namespace
+}
 
-// P0-2：`vector<T>::iterator`/`const_iterator` 在 C++14 下是 literal type，且
-// default / explicit 构造为 constexpr（GCC 6.4 `stl_iterator.h:773-778`）。
-// CONTRACT: container-sequences:137
 TEST(ContainerCxx14TypeAttrs, VectorIteratorsAreLiteralAndConstexprConstructible)
 {
   static_assert(::std::is_literal_type<CxxVec::iterator>::value,
                 "vector<int>::iterator must be a literal type in C++14");
   static_assert(::std::is_literal_type<CxxVec::const_iterator>::value,
                 "vector<int>::const_iterator must be a literal type in C++14");
-  /* 1.1.10 收口：MSVC std::_Vector_iterator 非 literal（无 constexpr 构造）
-   * 且无 .base()；GCC/Clang std 与本库同为 literal。固定 GCC 6.4 真值由上方
-   * 两条 static_assert 锁定，不再以宿主 std 对拍 literal 性。 */
   static_assert(::std::is_trivially_copyable<CxxVec::iterator>::value,
                 "iterator stays trivially copyable (GCC 6.4 baseline)");
   static_assert(::std::is_standard_layout<CxxVec::iterator>::value,
@@ -112,9 +63,6 @@ TEST(ContainerCxx14TypeAttrs, VectorIteratorsAreLiteralAndConstexprConstructible
   static_assert(::std::is_default_constructible<CxxVec::iterator>::value,
                 "iterator stays default-constructible");
 
-  // 常量表达式构造：default ctor 与 explicit 指针 ctor 必须可在常量表达式求值
-  // （GCC 6.4 `_GLIBCXX_CONSTEXPR __normal_iterator() : _M_current() { }` /
-  //  `_GLIBCXX_CONSTEXPR explicit __normal_iterator(const _Iterator& __i)`）。
   constexpr CxxVec::iterator __it0;
   constexpr CxxVec::const_iterator __cit0;
   constexpr int *__null_ptr = 0;
@@ -122,7 +70,6 @@ TEST(ContainerCxx14TypeAttrs, VectorIteratorsAreLiteralAndConstexprConstructible
   constexpr CxxVec::iterator __it1(__null_ptr);
   constexpr CxxVec::const_iterator __cit1(__cnull_ptr);
 
-  // 运行期：常量构造出的迭代器与默认构造等价（null 基址），且迭代器语义不变。
   EXPECT_EQ(__it0.base(), static_cast<int *>(0));
   EXPECT_EQ(__cit0.base(), static_cast<const int *>(0));
   EXPECT_EQ(__it1.base(), static_cast<int *>(0));
@@ -142,19 +89,16 @@ TEST(ContainerCxx14TypeAttrs, VectorIteratorsAreLiteralAndConstexprConstructible
   EXPECT_EQ(*(__it + 2), 11);
   EXPECT_EQ(__v.end().base(), __v.data() + 3);
 
-  // iterator → const_iterator 转换构造仍可用（转换构造按 GCC 6.4 保持非 constexpr）。
   CxxVec::const_iterator __ci = __v.begin();
   EXPECT_EQ(*__ci, 7);
   ++__ci;
   EXPECT_EQ(*__ci, 9);
   EXPECT_EQ(__ci.base(), __v.data() + 1);
 
-  // 默认构造的迭代器两两相等（null 基址），与 std 一致。
   EXPECT_TRUE(CxxVec::iterator() == CxxVec::iterator());
   EXPECT_TRUE(CxxVec::const_iterator() == CxxVec::const_iterator());
   EXPECT_FALSE(CxxVec::iterator() != CxxVec::iterator());
 
-  // 与 ::std 的同表达式运行期对拍。
   StdVec __sv;
   __sv.push_back(7);
   __sv.push_back(9);
@@ -164,11 +108,6 @@ TEST(ContainerCxx14TypeAttrs, VectorIteratorsAreLiteralAndConstexprConstructible
   EXPECT_EQ(*(__sit + 2), *(__it + 2));
 }
 
-// B（sequences #139）：`vector<bool>` 位迭代器保持非 literal（`_Bit_iterator`
-// 无 constexpr 构造，GCC 6.4/本库=0；宿主 libstdc++ 15 为 1，锁 GCC 6.4）；
-// `vector<bool>::reference` 默认构造在 GCC 6.4/本库为真（宿主 15 为假，锁 GCC 6.4）；
-// `const_reference` 为 bool（GCC 6.4 与标准一致）。
-// CONTRACT: container-sequences:139
 TEST(ContainerCxx14TypeAttrs, VectorBoolIteratorAndReferenceBoundaries)
 {
   static_assert(!::std::is_literal_type<CxxVecBool::iterator>::value,
@@ -182,8 +121,6 @@ TEST(ContainerCxx14TypeAttrs, VectorBoolIteratorAndReferenceBoundaries)
   static_assert(::std::is_default_constructible<CxxVecBool::iterator>::value,
                 "vector<bool>::iterator stays default-constructible");
 
-  // 位代理 reference：默认构造=1、trivially_copyable=0、standard-layout=1、
-  // literal=0（GCC 6.4 实测；宿主 libstdc++ 15 的默认构造为 0）。
   static_assert(::std::is_default_constructible<CxxVecBool::reference>::value,
                 "vector<bool>::reference default-constructible (GCC 6.4 baseline)");
   static_assert(::std::is_standard_layout<CxxVecBool::reference>::value,
@@ -197,11 +134,9 @@ TEST(ContainerCxx14TypeAttrs, VectorBoolIteratorAndReferenceBoundaries)
   static_assert(::std::is_same<CxxVecBool::const_reference, bool>::value,
                 "vector<bool>::const_reference is bool (GCC 6.4 / [vector.bool])");
 
-  // 默认构造的 reference 不读取位存储（GCC 6.4 `_Bit_reference()` 置空指针/掩码）。
   CxxVecBool::reference __def_ref;
   (void)__def_ref;
 
-  // 位迭代器运行期语义不变（跨字遍历）。
   CxxVecBool __vb;
   for (int __i = 0; __i < 70; ++__i)
   {
@@ -233,9 +168,6 @@ TEST(ContainerCxx14TypeAttrs, VectorBoolIteratorAndReferenceBoundaries)
   EXPECT_EQ(__vb.size(), static_cast<std::size_t>(70));
 }
 
-// P0-1：`map`/`multimap::value_compare` 三个实参/结果别名（GCC 6.4 经
-// `binary_function` 提供；本库直接 typedef，可观察面一致）。
-// CONTRACT: container-associative:46
 TEST(ContainerCxx14TypeAttrs, MapAndMultimapValueCompareArgumentTypes)
 {
   typedef cxx14::map<int, ::std::string> CxxMap;
@@ -264,8 +196,6 @@ TEST(ContainerCxx14TypeAttrs, MapAndMultimapValueCompareArgumentTypes)
   static_assert(::std::is_same<CxxIntMap::value_compare::result_type, bool>::value,
                 "map<int,int>::value_compare::result_type is bool");
 
-  // 与 ::std 对拍 result_type（两侧都是 bool；first/second 的类型命名空间不同，
-  // 不能判 is_same，只作别名存在性与可调用性对拍）。
   static_assert(::std::is_same<CxxMap::value_compare::result_type,
                                ::std::map<int, ::std::string>::value_compare::result_type>::value,
                 "result_type matches std");
@@ -273,7 +203,6 @@ TEST(ContainerCxx14TypeAttrs, MapAndMultimapValueCompareArgumentTypes)
                                ::std::multimap<int, ::std::string>::value_compare::result_type>::value,
                 "multimap result_type matches std");
 
-  // 三个别名存在 ⇒ `value_compare` 可作二元谓词参数（C++98 风格边界的正面可观察面）。
   static_assert(
       ::std::is_same<
           decltype(::std::declval<CxxIntMap::value_compare>()(
@@ -287,9 +216,6 @@ TEST(ContainerCxx14TypeAttrs, MapAndMultimapValueCompareArgumentTypes)
       "first_argument_type is usable as value_type");
 }
 
-// P0-1（语义与 traits）：`value_compare` 受保护构造、不可默认构造、可拷贝、
-// 比较结果与 ::std 逐项对拍。
-// CONTRACT: container-associative:46
 TEST(ContainerCxx14TypeAttrs, MapAndMultimapValueCompareTraitsAndCall)
 {
   typedef cxx14::map<int, int> CxxMap;
@@ -339,7 +265,6 @@ TEST(ContainerCxx14TypeAttrs, MapAndMultimapValueCompareTraitsAndCall)
   ::std::map<int, int>::const_iterator __ssecond = __sfirst;
   ++__ssecond;
 
-  // 同键：两个方向都 false；不同键：小者为 true，反之为 false。
   EXPECT_FALSE(__vc(*__first, *__first));
   EXPECT_EQ(__vc(*__first, *__first), __svc(*__sfirst, *__sfirst));
   EXPECT_TRUE(__vc(*__first, *__second));
@@ -347,14 +272,12 @@ TEST(ContainerCxx14TypeAttrs, MapAndMultimapValueCompareTraitsAndCall)
   EXPECT_EQ(__vc(*__first, *__second), __svc(*__sfirst, *__ssecond));
   EXPECT_EQ(__vc(*__second, *__first), __svc(*__ssecond, *__sfirst));
 
-  // 构造 value_type 形态的实参直接比较（别名可作谓词使用的可观察证据）。
   CxxMap::value_type __a(1, 0);
   CxxMap::value_type __b(2, 0);
   EXPECT_TRUE(__vc(__a, __b));
   EXPECT_FALSE(__vc(__b, __a));
   EXPECT_FALSE(__vc(__a, __a));
 
-  // multimap：同键不同 value 仍为等价（false）；不同键按 key 比较。
   CxxMultiMap __mm;
   __mm.insert(cxx14::make_pair(1, 10));
   __mm.insert(cxx14::make_pair(1, 20));
@@ -365,14 +288,13 @@ TEST(ContainerCxx14TypeAttrs, MapAndMultimapValueCompareTraitsAndCall)
   ++__mj;
   EXPECT_FALSE(__mvc(*__mi, *__mj));
   EXPECT_FALSE(__mvc(*__mj, *__mi));
-  ++__mj; // 指向 key=2
+  ++__mj;
   EXPECT_TRUE(__mvc(*__mi, *__mj));
   CxxMultiMap::value_type __ma(1, 0);
   CxxMultiMap::value_type __mb(2, 0);
   EXPECT_TRUE(__mvc(__ma, __mb));
   EXPECT_FALSE(__mvc(__mb, __ma));
 
-  // 与 ::std 的 multimap 对拍。
   ::std::multimap<int, int> __smm;
   __smm.insert(::std::make_pair(1, 10));
   __smm.insert(::std::make_pair(1, 20));
@@ -382,10 +304,6 @@ TEST(ContainerCxx14TypeAttrs, MapAndMultimapValueCompareTraitsAndCall)
   EXPECT_EQ(__mvc(__mb, __ma), __smvc(::std::make_pair(2, 0), ::std::make_pair(1, 0)));
 }
 
-// P0-3：9 个透明 `<void>` 特化带 `is_transparent` 且按 GCC 6.4 `stl_function.h`
-// 语义工作（`less<void>` 在 cxx14 顶层，其余 8 个在 `detail::container` 并经
-// using 公开到 `cxx14`；`less<int>` 等主模板保持非透明）。
-// CONTRACT: container-associative:47
 TEST(ContainerCxx14TypeAttrs, TransparentSpecializationsHaveIsTransparentAndWork)
 {
   static_assert(HasIsTransparent<cxx14::less<> >::value,
@@ -407,7 +325,6 @@ TEST(ContainerCxx14TypeAttrs, TransparentSpecializationsHaveIsTransparentAndWork
   static_assert(HasIsTransparent<cxx14::logical_not<> >::value,
                 "logical_not<void> has nested is_transparent");
 
-  // 主模板（具体类型实参）不带 is_transparent，保持 1.1.5/1.1.9 口径。
   static_assert(!HasIsTransparent<cxx14::less<int> >::value,
                 "less<int> is not transparent");
   static_assert(!HasIsTransparent<cxx14::greater<int> >::value,
@@ -417,7 +334,6 @@ TEST(ContainerCxx14TypeAttrs, TransparentSpecializationsHaveIsTransparentAndWork
   static_assert(!HasIsTransparent<cxx14::logical_and<int> >::value,
                 "logical_and<int> is not transparent");
 
-  // 异构实参可调用（两个实参类型不同，无需先转换）。
   cxx14::less<> __less;
   cxx14::greater<> __greater;
   cxx14::equal_to<> __eq;
@@ -465,7 +381,6 @@ TEST(ContainerCxx14TypeAttrs, TransparentSpecializationsHaveIsTransparentAndWork
   EXPECT_FALSE(__not(1));
   EXPECT_EQ(__not(0), ::std::logical_not<>()(0));
 
-  // 主模板具体类型仍照旧工作。
   EXPECT_TRUE(cxx14::less<int>()(1, 2));
   EXPECT_FALSE(cxx14::less<int>()(2, 1));
   EXPECT_TRUE(cxx14::less<long>()(1L, 2L));
@@ -474,12 +389,8 @@ TEST(ContainerCxx14TypeAttrs, TransparentSpecializationsHaveIsTransparentAndWork
   EXPECT_TRUE(cxx14::logical_and<int>()(1, 0) == false);
 }
 
-// P0-3：只经容器公开头（`container.hpp`，不含 `functional/functional.hpp`/
-// `cxx14.hpp`）即可用透明比较器启用 map/set/unordered_* 的异构查找。
-// CONTRACT: container-associative:47
 TEST(ContainerCxx14TypeAttrs, TransparentComparatorsEnableHeterogeneousLookupFromSingleHeader)
 {
-  // map + less<>：float/long 键查找直接参与重载。
   cxx14::map<int, int, cxx14::less<> > __m;
   __m[1] = 10;
   __m[2] = 20;
@@ -507,7 +418,6 @@ TEST(ContainerCxx14TypeAttrs, TransparentComparatorsEnableHeterogeneousLookupFro
   EXPECT_EQ(__er.second->first, 3);
   EXPECT_EQ(__m.find(2L)->second, __m.find(2)->second);
 
-  // set + greater<>：降序 + 异构查找。
   cxx14::set<int, cxx14::greater<> > __s;
   __s.insert(1);
   __s.insert(2);
@@ -523,7 +433,6 @@ TEST(ContainerCxx14TypeAttrs, TransparentComparatorsEnableHeterogeneousLookupFro
   EXPECT_EQ(__s.count(1L), static_cast<std::size_t>(1));
   EXPECT_TRUE(__s.find(7L) == __s.end());
 
-  // multiset + less<>。
   cxx14::multiset<int, cxx14::less<> > __ms;
   __ms.insert(2);
   __ms.insert(2);
@@ -531,7 +440,6 @@ TEST(ContainerCxx14TypeAttrs, TransparentComparatorsEnableHeterogeneousLookupFro
   EXPECT_EQ(__ms.count(2L), static_cast<std::size_t>(2));
   EXPECT_EQ(__ms.lower_bound(2L), __ms.begin());
 
-  // unordered_set + equal_to<> + hash：异构键查找（long 键）。
   cxx14::unordered_set<int, cxx14::hash<int>, cxx14::equal_to<> > __us;
   __us.insert(1);
   __us.insert(2);
@@ -546,7 +454,6 @@ TEST(ContainerCxx14TypeAttrs, TransparentComparatorsEnableHeterogeneousLookupFro
   EXPECT_EQ(__us.count(3L), static_cast<std::size_t>(1));
   EXPECT_EQ(__us.count(2L), __sus.count(2));
 
-  // unordered_map + equal_to<>。
   cxx14::unordered_map<int, int, cxx14::hash<int>, cxx14::equal_to<> > __um;
   __um[5] = 50;
   __um[6] = 60;
@@ -554,7 +461,6 @@ TEST(ContainerCxx14TypeAttrs, TransparentComparatorsEnableHeterogeneousLookupFro
   EXPECT_EQ(__um.find(5L)->second, 50);
   EXPECT_EQ(__um.count(6L), static_cast<std::size_t>(1));
 
-  // 字符串键 + const char* 异构查找（less<> 直接比较 string 与 C 串）。
   cxx14::map<::std::string, int, cxx14::less<> > __maps;
   __maps["a"] = 1;
   __maps["b"] = 2;
@@ -566,7 +472,6 @@ TEST(ContainerCxx14TypeAttrs, TransparentComparatorsEnableHeterogeneousLookupFro
   EXPECT_EQ(__maps.find("b")->second, __smaps.find("b")->second);
   EXPECT_TRUE(__maps.find("z") == __maps.end());
 
-  // 比较器别名与默认值：key_compare 即 cxx14::less<>/less<int>。
   static_assert(::std::is_same<cxx14::map<int, int, cxx14::less<> >::key_compare,
                                cxx14::less<> >::value,
                 "map key_compare is less<>");
@@ -575,15 +480,10 @@ TEST(ContainerCxx14TypeAttrs, TransparentComparatorsEnableHeterogeneousLookupFro
                 "set key_compare is greater<>");
 }
 
-// A（sequences #138）：序列容器公开类型属性表与 GCC 6.4 头基线逐项一致。
-// 数值来源：`-nostdinc++ -isystem third_party/gcc-6.4/include/c++/6` 直测
-// （triv/tc/sl/lit/empty/def/copy）。
-// CONTRACT: container-sequences:138
 TEST(ContainerCxx14TypeAttrs, SequenceTypeAttributesMatchGcc64Baseline)
 {
   typedef cxx14::deque<int> CxxDeque;
 
-  // vector<int> / deque<int> / forward_list<int>：0/0/1/0/0/1/1。
   static_assert(!::std::is_trivial<CxxVec>::value, "vector not trivial");
   static_assert(!::std::is_trivially_copyable<CxxVec>::value,
                 "vector not trivially copyable");
@@ -621,7 +521,6 @@ TEST(ContainerCxx14TypeAttrs, SequenceTypeAttributesMatchGcc64Baseline)
   static_assert(::std::is_default_constructible<CxxForwardList>::value,
                 "forward_list default-constructible");
 
-  // list<int>：0/0/1/0/0/1/1（standard_layout=1 为 B 边界，GCC 6.4 为 0，见 #139）。
   static_assert(!::std::is_trivial<CxxList>::value, "list not trivial");
   static_assert(!::std::is_trivially_copyable<CxxList>::value,
                 "list not trivially copyable");
@@ -634,7 +533,6 @@ TEST(ContainerCxx14TypeAttrs, SequenceTypeAttributesMatchGcc64Baseline)
   static_assert(::std::is_copy_constructible<CxxList>::value,
                 "list copy-constructible");
 
-  // array<int,3> / array<int,0>：1/1/1/1/0/1/1（聚合、literal）。
   static_assert(::std::is_trivial<cxx14::array<int, 3> >::value,
                 "array<int,3> trivial (GCC 6.4)");
   static_assert(::std::is_trivially_copyable<cxx14::array<int, 3> >::value,
@@ -654,7 +552,6 @@ TEST(ContainerCxx14TypeAttrs, SequenceTypeAttributesMatchGcc64Baseline)
   static_assert(::std::is_standard_layout<cxx14::array<int, 0> >::value,
                 "array<int,0> standard-layout");
 
-  // vector<bool>：0/0/1/0/0/1/1；位迭代器 0/1/1/0/0/1/1（literal=0 见 #139）。
   static_assert(!::std::is_trivial<CxxVecBool>::value, "vector<bool> not trivial");
   static_assert(!::std::is_trivially_copyable<CxxVecBool>::value,
                 "vector<bool> not trivially copyable");
@@ -671,7 +568,6 @@ TEST(ContainerCxx14TypeAttrs, SequenceTypeAttributesMatchGcc64Baseline)
   static_assert(::std::is_trivially_copyable<CxxVecBool::const_iterator>::value,
                 "vector<bool>::const_iterator trivially copyable (GCC 6.4)");
 
-  // 运行期烟测：上述类型均可用（属性断言之外的可构造/可遍历证据）。
   CxxVec __v(3, 7);
   EXPECT_EQ(__v.size(), static_cast<std::size_t>(3));
   CxxDeque __d;
@@ -697,12 +593,6 @@ TEST(ContainerCxx14TypeAttrs, SequenceTypeAttributesMatchGcc64Baseline)
   EXPECT_EQ(sizeof(__a), 3 * sizeof(int));
 }
 
-// A（associative #48）：关联/无序/适配器容器类型属性表与 GCC 6.4 一致
-// （0/0/1/0/0/1/1 全表），默认比较器别名为 cxx14::less<int>（1.1.9 P0-3 后续）。
-// B 注记（#49）：此表 `standard_layout=1` 与 GCC 6.4 一致，而宿主 libstdc++ 15
-// 的 map/set/unordered_* 为 0——锁 GCC 6.4，不随宿主漂移。
-// CONTRACT: container-associative:48
-// CONTRACT: container-associative:49
 TEST(ContainerCxx14TypeAttrs, AssociativeAndAdaptorTypeAttributesMatchGcc64Baseline)
 {
   typedef cxx14::multimap<int, int> CxxMultiMap;
@@ -773,7 +663,6 @@ TEST(ContainerCxx14TypeAttrs, AssociativeAndAdaptorTypeAttributesMatchGcc64Basel
   static_assert(!::std::is_literal_type<CxxUSet>::value,
                 "unordered_set not literal");
 
-  // 适配器：queue/stack/pq 在 GCC 6.4 均为 0/0/1/0/0/1/1（沿底层容器属性）。
   static_assert(!::std::is_trivial<CxxQueue>::value, "queue not trivial");
   static_assert(!::std::is_trivially_copyable<CxxQueue>::value,
                 "queue not trivially copyable");
@@ -808,8 +697,6 @@ TEST(ContainerCxx14TypeAttrs, AssociativeAndAdaptorTypeAttributesMatchGcc64Basel
   static_assert(::std::is_copy_constructible<CxxPQ>::value,
                 "priority_queue copy-constructible");
 
-  // 默认比较器别名（1.1.9 P0-3 后续）：map/multimap/set/multiset 默认 key_compare
-  // 与 priority_queue 默认 value_compare 为 cxx14::less<int> 同一类型。
   static_assert(::std::is_same<cxx14::map<int, int>::key_compare,
                                cxx14::less<int> >::value,
                 "map default key_compare is cxx14::less<int>");
@@ -832,7 +719,6 @@ TEST(ContainerCxx14TypeAttrs, AssociativeAndAdaptorTypeAttributesMatchGcc64Basel
                                cxx14::vector<int> >::value,
                 "priority_queue default container_type is cxx14::vector<int>");
 
-  // 运行期烟测：默认比较器与 ::std 行为一致。
   cxx14::map<int, int> __m;
   __m[2] = 20;
   __m[1] = 10;
@@ -862,14 +748,6 @@ TEST(ContainerCxx14TypeAttrs, AssociativeAndAdaptorTypeAttributesMatchGcc64Basel
   EXPECT_EQ(__pq.size(), static_cast<std::size_t>(3));
 }
 
-// B（associative #50）：无序容器 `local_iterator`/`const_local_iterator` 的
-// `is_trivially_copyable` 为实现定义边界：本库 `_Hashtable_traits<true,…>`
-// 固定 cache=true → `_Local_iterator_base<true>` 成员均默认 → tc=1；GCC 6.4
-// 对 `std::hash<int>` 走 `__cache_default=false` → `<false>` 带用户拷贝/赋值/
-// 析构 → tc=0（宿主 libstdc++ 15 亦 0）。该属性非 C++14 [iterator.requirements]
-// 强制；改 cache 会牵动节点布局与既有设计，登记 B 不修。其余标准布局/默认构造/
-// 拷贝/桶内遍历语义与 GCC 6.4 一致。
-// CONTRACT: container-associative:50
 TEST(ContainerCxx14TypeAttrs, UnorderedLocalIteratorTriviallyCopyableBoundary)
 {
   typedef cxx14::unordered_set<int> CxxUSet;
@@ -887,7 +765,6 @@ TEST(ContainerCxx14TypeAttrs, UnorderedLocalIteratorTriviallyCopyableBoundary)
   static_assert(::std::is_trivially_copyable<CxxUMap::local_iterator>::value,
                 "cxx14 map local_iterator trivially copyable (B)");
 
-  // 与 GCC 6.4 一致的部分：标准布局、可默认构造、可拷贝/赋值。
   static_assert(::std::is_standard_layout<CxxUSet::local_iterator>::value,
                 "local_iterator standard-layout (GCC 6.4 matches)");
   static_assert(::std::is_default_constructible<CxxUSet::local_iterator>::value,
@@ -897,7 +774,6 @@ TEST(ContainerCxx14TypeAttrs, UnorderedLocalIteratorTriviallyCopyableBoundary)
   static_assert(::std::is_copy_assignable<CxxUSet::local_iterator>::value,
                 "local_iterator copy-assignable (GCC 6.4 matches)");
 
-  // 运行期：桶内遍历/递增/解引用语义不受平凡性差异影响。
   CxxUSet __us;
   __us.insert(1);
   __us.insert(17);
@@ -925,11 +801,6 @@ TEST(ContainerCxx14TypeAttrs, UnorderedLocalIteratorTriviallyCopyableBoundary)
   EXPECT_TRUE(__cit == __um.end(__mbkt));
 }
 
-// B（sequences #139）：`list<int>` 的 `is_standard_layout` 为实现定义边界——
-// GCC 6.4 CXX11 ABI 节点带数据（`_List_node<size_t>`，派生→非 SL、24B），
-// 本库节点基类 `_List_node_base` 仅两指针（16B）→ SL=1。不修（改布局会破坏
-// 既有 ABI/EBO 与节点基类复用）；测试锁定当前值并在契约登记。
-// CONTRACT: container-sequences:139
 TEST(ContainerCxx14TypeAttrs, ListStandardLayoutBoundaryIsImplementationDefined)
 {
   static_assert(::std::is_standard_layout<CxxList>::value,
@@ -937,13 +808,9 @@ TEST(ContainerCxx14TypeAttrs, ListStandardLayoutBoundaryIsImplementationDefined)
   static_assert(::std::is_standard_layout<CxxForwardList>::value,
                 "cxx14 forward_list<int> standard-layout (GCC 6.4 matches)");
 
-  // 布局证据：当前节点基类仅两指针（64 位 16B）；GCC 6.4 CXX11 ABI 为 24B。
   EXPECT_EQ(sizeof(CxxList), static_cast<std::size_t>(2) * sizeof(void *));
-  // 宿主 std::list 大小是实现定义；MSVC 16/32 位下可与本库同为两指针，
-  // 故不要求严格小于，只记录本库布局并验证后续语义不变。
   EXPECT_LE(sizeof(CxxList), sizeof(StdList));
 
-  // 标准可观察语义不因布局差异改变：双向遍历、size、splice、reverse 正常。
   CxxList __l;
   __l.push_back(1);
   __l.push_back(2);
@@ -956,7 +823,6 @@ TEST(ContainerCxx14TypeAttrs, ListStandardLayoutBoundaryIsImplementationDefined)
   EXPECT_EQ(*__l.begin(), 9);
   __l.reverse();
   EXPECT_EQ(*__l.begin(), 3);
-  // 逆序后（3,2,1,9）rbegin 指向末尾元素 9。
   CxxList::reverse_iterator __ri = __l.rbegin();
   EXPECT_EQ(*__ri, 9);
   ++__ri;

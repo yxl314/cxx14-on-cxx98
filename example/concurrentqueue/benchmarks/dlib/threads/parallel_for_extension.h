@@ -1,5 +1,3 @@
-// Copyright (C) 2013  Davis E. King (davis@dlib.net)
-// License: Boost Software License   See LICENSE.txt for the full license.
 #ifndef DLIB_PARALLEL_FoR_Hh_
 #define DLIB_PARALLEL_FoR_Hh_ 
 
@@ -10,8 +8,6 @@
 
 namespace dlib
 {
-
-// ----------------------------------------------------------------------------------------
 
     namespace impl
     {
@@ -71,9 +67,6 @@ namespace dlib
         };
     }
 
-// ----------------------------------------------------------------------------------------
-// ----------------------------------------------------------------------------------------
-
     template <typename T>
     void parallel_for_blocked (
         thread_pool& tp,
@@ -84,7 +77,6 @@ namespace dlib
         long chunks_per_thread = 8
     )
     {
-        // make sure requires clause is not broken
         DLIB_ASSERT(begin <= end && chunks_per_thread > 0,
             "\t void parallel_for_blocked()"
             << "\n\t Invalid inputs were given to this function"
@@ -97,7 +89,6 @@ namespace dlib
         {
             const long num = end-begin;
             const long num_workers = static_cast<long>(tp.num_threads_in_pool());
-            // How many samples to process in a single task (aim for chunks_per_thread jobs per worker)
             const long block_size = std::max(1L, num/(num_workers*chunks_per_thread));
             for (long i = 0; i < num; i+=block_size)
             {
@@ -107,14 +98,9 @@ namespace dlib
         }
         else
         {
-            // Since there aren't any threads in the pool we might as well just invoke
-            // the function directly since that's all the thread_pool object would do.
-            // But doing it ourselves skips a mutex lock.
             (obj.*funct)(begin, end);
         }
     }
-
-// ----------------------------------------------------------------------------------------
 
     template <typename T>
     void parallel_for_blocked (
@@ -126,7 +112,6 @@ namespace dlib
         long chunks_per_thread = 8
     )
     {
-        // make sure requires clause is not broken
         DLIB_ASSERT(begin <= end && chunks_per_thread > 0,
             "\t void parallel_for_blocked()"
             << "\n\t Invalid inputs were given to this function"
@@ -139,8 +124,6 @@ namespace dlib
         parallel_for_blocked(tp, begin, end, obj, funct, chunks_per_thread);
     }
 
-// ----------------------------------------------------------------------------------------
-
     template <typename T>
     void parallel_for_blocked (
         thread_pool& tp,
@@ -150,7 +133,6 @@ namespace dlib
         long chunks_per_thread = 8
     )
     {
-        // make sure requires clause is not broken
         DLIB_ASSERT(begin <= end && chunks_per_thread > 0,
             "\t void parallel_for_blocked()"
             << "\n\t Invalid inputs were given to this function"
@@ -163,8 +145,6 @@ namespace dlib
         parallel_for_blocked(tp, begin, end,  helper, &impl::helper_parallel_for_funct2<T>::run,  chunks_per_thread);
     }
 
-// ----------------------------------------------------------------------------------------
-
     template <typename T>
     void parallel_for_blocked (
         unsigned long num_threads,
@@ -174,7 +154,6 @@ namespace dlib
         long chunks_per_thread = 8
     )
     {
-        // make sure requires clause is not broken
         DLIB_ASSERT(begin <= end && chunks_per_thread > 0,
             "\t void parallel_for_blocked()"
             << "\n\t Invalid inputs were given to this function"
@@ -198,9 +177,6 @@ namespace dlib
         parallel_for_blocked(default_thread_pool(), begin, end, funct, chunks_per_thread);
     }
 
-// ----------------------------------------------------------------------------------------
-// ----------------------------------------------------------------------------------------
-
     template <typename T>
     void parallel_for (
         thread_pool& tp,
@@ -211,7 +187,6 @@ namespace dlib
         long chunks_per_thread = 8
     )
     {
-        // make sure requires clause is not broken
         DLIB_ASSERT(begin <= end && chunks_per_thread > 0,
             "\t void parallel_for()"
             << "\n\t Invalid inputs were given to this function"
@@ -224,8 +199,6 @@ namespace dlib
         parallel_for_blocked(tp, begin, end, helper, &impl::helper_parallel_for<T>::process_block, chunks_per_thread);
     }
 
-// ----------------------------------------------------------------------------------------
-
     template <typename T>
     void parallel_for (
         unsigned long num_threads,
@@ -236,7 +209,6 @@ namespace dlib
         long chunks_per_thread = 8
     )
     {
-        // make sure requires clause is not broken
         DLIB_ASSERT(begin <= end && chunks_per_thread > 0,
             "\t void parallel_for()"
             << "\n\t Invalid inputs were given to this function"
@@ -249,8 +221,6 @@ namespace dlib
         parallel_for(tp, begin, end, obj, funct, chunks_per_thread);
     }
 
-// ----------------------------------------------------------------------------------------
-
     template <typename T>
     void parallel_for (
         thread_pool& tp,
@@ -260,7 +230,6 @@ namespace dlib
         long chunks_per_thread = 8
     )
     {
-        // make sure requires clause is not broken
         DLIB_ASSERT(begin <= end && chunks_per_thread > 0,
             "\t void parallel_for()"
             << "\n\t Invalid inputs were given to this function"
@@ -273,8 +242,6 @@ namespace dlib
         parallel_for(tp, begin, end,  helper, &impl::helper_parallel_for_funct<T>::run,  chunks_per_thread);
     }
 
-// ----------------------------------------------------------------------------------------
-
     template <typename T>
     void parallel_for (
         unsigned long num_threads,
@@ -284,7 +251,6 @@ namespace dlib
         long chunks_per_thread = 8
     )
     {
-        // make sure requires clause is not broken
         DLIB_ASSERT(begin <= end && chunks_per_thread > 0,
             "\t void parallel_for()"
             << "\n\t Invalid inputs were given to this function"
@@ -297,8 +263,6 @@ namespace dlib
         parallel_for(tp, begin, end, funct, chunks_per_thread);
     }
 
-// ----------------------------------------------------------------------------------------
-
     template <typename T>
     void parallel_for (
         long begin,
@@ -309,9 +273,6 @@ namespace dlib
     {
         parallel_for(default_thread_pool(), begin, end, funct, chunks_per_thread);
     }
-
-// ----------------------------------------------------------------------------------------
-// ----------------------------------------------------------------------------------------
 
     namespace impl
     {
@@ -438,7 +399,6 @@ namespace dlib
         long chunks_per_thread = 8
     )
     {
-        // make sure requires clause is not broken
         DLIB_ASSERT(begin <= end && chunks_per_thread > 0,
             "\t void parallel_for_verbose()"
             << "\n\t Invalid inputs were given to this function"
@@ -451,8 +411,6 @@ namespace dlib
         parallel_for(tp, begin, end, helper, chunks_per_thread);
     }
 
-// ----------------------------------------------------------------------------------------
-
     template <typename T>
     void parallel_for_verbose (
         unsigned long num_threads,
@@ -463,7 +421,6 @@ namespace dlib
         long chunks_per_thread = 8
     )
     {
-        // make sure requires clause is not broken
         DLIB_ASSERT(begin <= end && chunks_per_thread > 0,
             "\t void parallel_for_verbose()"
             << "\n\t Invalid inputs were given to this function"
@@ -476,8 +433,6 @@ namespace dlib
         parallel_for(num_threads, begin, end, helper, chunks_per_thread);
     }
 
-// ----------------------------------------------------------------------------------------
-
     template <typename T>
     void parallel_for_verbose (
         thread_pool& tp,
@@ -487,7 +442,6 @@ namespace dlib
         long chunks_per_thread = 8
     )
     {
-        // make sure requires clause is not broken
         DLIB_ASSERT(begin <= end && chunks_per_thread > 0,
             "\t void parallel_for_verbose()"
             << "\n\t Invalid inputs were given to this function"
@@ -500,8 +454,6 @@ namespace dlib
         parallel_for(tp, begin, end,  helper, chunks_per_thread);
     }
 
-// ----------------------------------------------------------------------------------------
-
     template <typename T>
     void parallel_for_verbose (
         unsigned long num_threads,
@@ -511,7 +463,6 @@ namespace dlib
         long chunks_per_thread = 8
     )
     {
-        // make sure requires clause is not broken
         DLIB_ASSERT(begin <= end && chunks_per_thread > 0,
             "\t void parallel_for_verbose()"
             << "\n\t Invalid inputs were given to this function"
@@ -524,8 +475,6 @@ namespace dlib
         parallel_for(num_threads, begin, end, helper, chunks_per_thread);
     }
 
-// ----------------------------------------------------------------------------------------
-
     template <typename T>
     void parallel_for_verbose (
         long begin,
@@ -534,7 +483,6 @@ namespace dlib
         long chunks_per_thread = 8
     )
     {
-        // make sure requires clause is not broken
         DLIB_ASSERT(begin <= end && chunks_per_thread > 0,
             "\t void parallel_for_verbose()"
             << "\n\t Invalid inputs were given to this function"
@@ -547,8 +495,6 @@ namespace dlib
         parallel_for(begin, end, helper, chunks_per_thread);
     }
 
-// ----------------------------------------------------------------------------------------
-
     template <typename T>
     void parallel_for_blocked_verbose (
         thread_pool& tp,
@@ -559,7 +505,6 @@ namespace dlib
         long chunks_per_thread = 8
     )
     {
-        // make sure requires clause is not broken
         DLIB_ASSERT(begin <= end && chunks_per_thread > 0,
             "\t void parallel_for_blocked_verbose()"
             << "\n\t Invalid inputs were given to this function"
@@ -572,8 +517,6 @@ namespace dlib
         parallel_for_blocked(tp, begin, end, helper, chunks_per_thread);
     }
 
-// ----------------------------------------------------------------------------------------
-
     template <typename T>
     void parallel_for_blocked_verbose (
         unsigned long num_threads,
@@ -584,7 +527,6 @@ namespace dlib
         long chunks_per_thread = 8
     )
     {
-        // make sure requires clause is not broken
         DLIB_ASSERT(begin <= end && chunks_per_thread > 0,
             "\t void parallel_for_blocked_verbose()"
             << "\n\t Invalid inputs were given to this function"
@@ -597,8 +539,6 @@ namespace dlib
         parallel_for_blocked(num_threads, begin, end, helper, chunks_per_thread);
     }
 
-// ----------------------------------------------------------------------------------------
-
     template <typename T>
     void parallel_for_blocked_verbose (
         thread_pool& tp,
@@ -608,7 +548,6 @@ namespace dlib
         long chunks_per_thread = 8
     )
     {
-        // make sure requires clause is not broken
         DLIB_ASSERT(begin <= end && chunks_per_thread > 0,
             "\t void parallel_for_blocked_verbose()"
             << "\n\t Invalid inputs were given to this function"
@@ -621,8 +560,6 @@ namespace dlib
         parallel_for_blocked(tp, begin, end,  helper, chunks_per_thread);
     }
 
-// ----------------------------------------------------------------------------------------
-
     template <typename T>
     void parallel_for_blocked_verbose (
         unsigned long num_threads,
@@ -632,7 +569,6 @@ namespace dlib
         long chunks_per_thread = 8
     )
     {
-        // make sure requires clause is not broken
         DLIB_ASSERT(begin <= end && chunks_per_thread > 0,
             "\t void parallel_for_blocked_verbose()"
             << "\n\t Invalid inputs were given to this function"
@@ -645,8 +581,6 @@ namespace dlib
         parallel_for_blocked(num_threads, begin, end, helper, chunks_per_thread);
     }
 
-// ----------------------------------------------------------------------------------------
-
     template <typename T>
     void parallel_for_blocked_verbose (
         long begin,
@@ -655,7 +589,6 @@ namespace dlib
         long chunks_per_thread = 8
     )
     {
-        // make sure requires clause is not broken
         DLIB_ASSERT(begin <= end && chunks_per_thread > 0,
             "\t void parallel_for_blocked_verbose()"
             << "\n\t Invalid inputs were given to this function"
@@ -668,9 +601,7 @@ namespace dlib
         parallel_for_blocked(begin, end, helper, chunks_per_thread);
     }
 
-// ----------------------------------------------------------------------------------------
-
 }
 
-#endif // DLIB_PARALLEL_FoR_Hh_
+#endif
 

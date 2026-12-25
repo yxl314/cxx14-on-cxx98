@@ -1,13 +1,6 @@
-/*
- * Copyright (c) 2015 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #ifndef CPPSORT_DETAIL_FRONT_INSERT_H_
 #define CPPSORT_DETAIL_FRONT_INSERT_H_
 
-////////////////////////////////////////////////////////////
-// Headers
-////////////////////////////////////////////////////////////
 #include <cstddef>
 #include <utility>
 
@@ -15,14 +8,6 @@ namespace cppsort
 {
 namespace detail
 {
-    //
-    // Family of fixed-size functions which will try to insert
-    // *first in the rest of the collection, assuming that the
-    // following elements are sorted with compare
-    //
-    // When there are enough elements, binary search is used to
-    // locate the position where to insert *first
-    //
 
     template<std::size_t N>
     struct front_inserter_n;
@@ -40,7 +25,6 @@ namespace detail
     }
 }}
 
-// Specializations of low_moves_sorter_n for some values of N
 #include "front_inserter/inserter0.h"
 #include "front_inserter/inserter1.h"
 #include "front_inserter/inserter2.h"
@@ -55,4 +39,4 @@ namespace detail
 #include "front_inserter/inserter11.h"
 #include <cxx14/cxx14.hpp>
 
-#endif // CPPSORT_DETAIL_FRONT_INSERT_H_
+#endif

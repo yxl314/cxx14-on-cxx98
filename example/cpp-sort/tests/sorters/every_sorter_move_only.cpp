@@ -1,7 +1,3 @@
-/*
- * Copyright (c) 2016-2022 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #include <algorithm>
 #include <iterator>
 #include <vector>
@@ -39,9 +35,6 @@ TEMPLATE_TEST_CASE( "test every sorter with move-only types", "[sorters]",
                     cppsort::verge_sorter,
                     cppsort::wiki_sorter<cppsort::utility::fixed_buffer<0>> )
 {
-    // General test to make sure that every sorter compiles fine with
-    // move-only types, additionally checking that no read-after-move
-    // operation is performed and that no self-move is performed
 
     cxx14::vector<move_only<double>> collection;
     collection.reserve(491);

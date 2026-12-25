@@ -1,13 +1,6 @@
-/*
- * Copyright (c) 2016-2025 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #ifndef CPPSORT_PROBES_EXC_H_
 #define CPPSORT_PROBES_EXC_H_
 
-////////////////////////////////////////////////////////////
-// Headers
-////////////////////////////////////////////////////////////
 #include <functional>
 #include <iterator>
 #include <utility>
@@ -52,48 +45,29 @@ namespace probe
                 return 0;
             }
 
-            ////////////////////////////////////////////////////////////
-            // Indirectly sort the iterators
-
-            // Copy the iterators in a vector
             cppsort::detail::immovable_vector<ForwardIterator> iterators(size);
             for (auto it = first; it != last; ++it) {
                 iterators.emplace_back(it);
             }
 
-            // Sort the iterators on pointed values
             cppsort::detail::pdqsort(
                 iterators.begin(), iterators.end(),
                 compare, utility::indirect{} | projection
             );
 
-            ////////////////////////////////////////////////////////////
-            // Count the number of cycles
-
-            // Element where the current cycle starts
             auto start = first;
 
             difference_type cycles = 0;
             do {
-                // Find the element to put in current's place
                 auto current = start;
                 auto next_pos = cxx14::distance(first, current);
-                // We replace all "sorted" iterators with last to make it
-                // possible to find unsorted iterators between cycles
                 auto next = cxx14::exchange(iterators[next_pos], last);
 
-                // Process the current cycle
                 if (next == current) {
-                    // An element already in its final position counts as one cycle
                     ++cycles;
                 } else {
                     bool all_equivalent = true;
 
-                    // If an element is in the place of another element that compares
-                    // equivalent, it means that this element was actually already in
-                    // a suitable place, so we count one more cycle as if it was an
-                    // already suitably placed element, this handles collections with
-                    // several elements which compare equivalent
                     if (compare_equivalent(current, next, comp, proj)) {
                         ++cycles;
                     } else {
@@ -101,7 +75,6 @@ namespace probe
                     }
 
                     while (next != start) {
-                        // Locate the next element of the cycle
                         current = next;
                         auto next_pos = cxx14::distance(first, next);
                         next = cxx14::exchange(iterators[next_pos], last);
@@ -113,15 +86,11 @@ namespace probe
                         }
                     }
 
-                    // If all elements of a cycle compare equivalent, we already added one
-                    // cycle per element, so we only add one there if at least two elements
-                    // compared different
                     if (not all_equivalent) {
                         ++cycles;
                     }
                 }
 
-                // Find the next cycle
                 auto&& iterators_it = iterators.begin() + cxx14::distance(first, start);
                 do {
                     ++start;
@@ -184,4 +153,4 @@ namespace probe
     }
 }}
 
-#endif // CPPSORT_PROBES_EXC_H_
+#endif

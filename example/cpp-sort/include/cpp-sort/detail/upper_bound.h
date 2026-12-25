@@ -1,13 +1,6 @@
-/*
- * Copyright (c) 2015-2022 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #ifndef CPPSORT_DETAIL_UPPER_BOUND_H_
 #define CPPSORT_DETAIL_UPPER_BOUND_H_
 
-////////////////////////////////////////////////////////////
-// Headers
-////////////////////////////////////////////////////////////
 #include <iterator>
 #include <utility>
 #include <cpp-sort/comparators/flip.h>
@@ -49,4 +42,4 @@ namespace detail
     }
 }}
 
-#endif // CPPSORT_DETAIL_UPPER_BOUND_H_
+#endif

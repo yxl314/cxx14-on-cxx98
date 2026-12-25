@@ -1,23 +1,3 @@
-/// \file
-// Range v3 library
-//
-//  Copyright Eric Niebler 2014-present
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-//
-//===-------------------------- algorithm ---------------------------------===//
-//
-//                     The LLVM Compiler Infrastructure
-//
-// This file is dual licensed under the MIT and the University of Illinois Open
-// Source Licenses. See LICENSE.TXT for details.
-//
-//===----------------------------------------------------------------------===//
 #ifndef RANGES_V3_UTILITY_MEMORY_HPP
 #define RANGES_V3_UTILITY_MEMORY_HPP
 
@@ -39,7 +19,6 @@
 
 namespace ranges
 {
-    /// \cond
     namespace detail
     {
         template<typename T>
@@ -54,12 +33,12 @@ namespace ranges
 #if RANGES_CXX_ALIGNED_NEW < RANGES_CXX_ALIGNED_NEW_17
                 static_assert(alignof(T) <= alignof(std::max_align_t),
                               "Sorry: over-aligned types are supported only with C++17.");
-#else  // RANGES_CXX_ALIGNED_NEW
+#else
                 if(RANGES_CONSTEXPR_IF(alignof(T) > __STDCPP_DEFAULT_NEW_ALIGNMENT__))
                     ptr = ::operator new(
                         sizeof(T) * n, std::align_val_t{alignof(T)}, std::nothrow);
                 else
-#endif // RANGES_CXX_ALIGNED_NEW
+#endif
                 ptr = ::operator new(sizeof(T) * n, std::nothrow);
             }
 
@@ -81,26 +60,23 @@ namespace ranges
 #if RANGES_CXX_ALIGNED_NEW < RANGES_CXX_ALIGNED_NEW_17
                 static_assert(alignof(T) <= alignof(std::max_align_t),
                               "Sorry: over-aligned types are supported only with C++17.");
-#else  // RANGES_CXX_ALIGNED_NEW
+#else
                 if(RANGES_CONSTEXPR_IF(alignof(T) > __STDCPP_DEFAULT_NEW_ALIGNMENT__))
                     ::operator delete(p, std::align_val_t{alignof(T)});
                 else
-#endif // RANGES_CXX_ALIGNED_NEW
+#endif
                 ::operator delete(p);
             }
         };
 
         template(typename T, typename... Args)(
-            requires (!cxx14::is_array<T>::value)) //
+            requires (!cxx14::is_array<T>::value))
         std::unique_ptr<T> make_unique(Args &&... args)
         {
             return std::unique_ptr<T>{new T(static_cast<Args &&>(args)...)};
         }
-    } // namespace detail
-    /// \endcond
+    }
 
-    /// \addtogroup group-utility
-    /// @{
     template<typename O, typename Val>
     struct raw_storage_iterator
     {
@@ -120,7 +96,7 @@ namespace ranges
             return *this;
         }
         CPP_member
-        auto operator=(Val const & val) //
+        auto operator=(Val const & val)
             -> CPP_ret(raw_storage_iterator &)(
                 requires copy_constructible<Val>)
         {
@@ -128,7 +104,7 @@ namespace ranges
             return *this;
         }
         CPP_member
-        auto operator=(Val && val) //
+        auto operator=(Val && val)
             -> CPP_ret(raw_storage_iterator &)(
                 requires move_constructible<Val>)
         {
@@ -141,14 +117,14 @@ namespace ranges
             return *this;
         }
         CPP_member
-        auto operator++(int) //
+        auto operator++(int)
             -> CPP_ret(void)(
                 requires (!forward_iterator<O>))
         {
             ++out_;
         }
         CPP_member
-        auto operator++(int) //
+        auto operator++(int)
             -> CPP_ret(raw_storage_iterator)(
                 requires forward_iterator<O>)
         {
@@ -186,12 +162,10 @@ namespace ranges
         iterator_wrapper(I & i)
           : i_(cxx14::addressof(i))
         {}
-        // clang-format off
         auto CPP_auto_fun(operator*)()(const)
         (
             return **i_
         )
-            // clang-format on
             iterator_wrapper &
             operator++()
         {
@@ -250,8 +224,7 @@ namespace ranges
     {
         return raw_buffer<Val>(val);
     }
-    /// @}
-} // namespace ranges
+}
 
 #include <range/v3/detail/epilogue.hpp>
 

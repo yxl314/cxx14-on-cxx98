@@ -1,13 +1,6 @@
-/*
- * Copyright (c) 2016-2022 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #ifndef CPPSORT_UTILITY_ITER_MOVE_H_
 #define CPPSORT_UTILITY_ITER_MOVE_H_
 
-////////////////////////////////////////////////////////////
-// Headers
-////////////////////////////////////////////////////////////
 #include <iterator>
 #include <type_traits>
 #include <utility>
@@ -18,11 +11,6 @@ namespace cppsort
 {
     namespace detail
     {
-        ////////////////////////////////////////////////////////////
-        // Check whether iter_move and iter_swap are available for
-        // the given iterators. Having those checks outside of the
-        // utility namespace avoids its iter_move and iter_swap
-        // overloads getting in the way
 
         struct call_iter_move
         {
@@ -60,9 +48,6 @@ namespace cppsort
         template<typename Iterator>
         constexpr bool has_iter_swap_v = detail::is_invocable_v<call_iter_swap, Iterator, Iterator>;
 
-        ////////////////////////////////////////////////////////////
-        // Result type of a non-specialized iter_move call
-
         template<typename Iterator>
         using iter_move_t = cppsort::detail::conditional_t<
             std::is_reference<typename cxx14::iterator_traits<Iterator>::reference>::value,
@@ -73,9 +58,6 @@ namespace cppsort
 
     namespace utility
     {
-        // Port adaptation: ADL-first swap used by the iter_swap fallback.
-        // (a plain "using std::swap; swap(a, b)" is ambiguous for cxx14
-        // class types because cxx14::swap is found through ADL)
         template<typename T>
         auto swap_adl_or_std_test(T& a, T& b, int)
             -> decltype(swap(a, b))
@@ -96,9 +78,6 @@ namespace cppsort
         {
             swap_adl_or_std_test(a, b, 0);
         }
-
-        ////////////////////////////////////////////////////////////
-        // Generic iter_move and iter_swap
 
         template<typename Iterator>
         constexpr auto iter_move(Iterator it)
@@ -129,20 +108,13 @@ namespace cppsort
                 not cppsort::detail::has_iter_swap_v<Iterator> &&
                 not cppsort::detail::has_iter_move_v<Iterator>
             >,
-            typename = void // dummy parameter for ODR
+            typename = void
         >
         constexpr auto iter_swap(Iterator lhs, Iterator rhs)
             -> void
         {
-            // While this overload is not strictly needed, it
-            // ensures that an ADL-found swap is used when the
-            // iterator type does not have a dedicated iter_move
-            // ADL-found overload
             cppsort::utility::swap_adl_or_std(*lhs, *rhs);
         }
-
-        ////////////////////////////////////////////////////////////
-        // cxx14::reverse_iterator overloads
 
         template<
             typename Iterator,
@@ -168,9 +140,6 @@ namespace cppsort
             iter_swap(cxx14::prev(lhs.base()), cxx14::prev(rhs.base()));
         }
 
-        ////////////////////////////////////////////////////////////
-        // cxx14::move_iterator overloads
-
         template<
             typename Iterator,
             typename = cppsort::detail::enable_if_t<
@@ -195,12 +164,9 @@ namespace cppsort
             iter_swap(lhs.base(), rhs.base());
         }
 
-        ////////////////////////////////////////////////////////////
-        // rvalue_reference_t type trait
-
         template<typename Iterator>
         using rvalue_reference_t = decltype(iter_move(cxx14::declval<Iterator>()));
     }
 }
 
-#endif // CPPSORT_UTILITY_ITER_MOVE_H_
+#endif

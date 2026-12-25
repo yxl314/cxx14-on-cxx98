@@ -1,16 +1,3 @@
-// Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
-// 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
-// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
-
-// move 模块单元测试：move_traits 公开定制点与 move_if_noexcept（契约 #8/#18/#32）。
-//
-// 只使用公开接口：<cxx14/move/move.hpp>、<cxx14/type_traits/type_traits.hpp>
-// （aligned_storage/alignment_of 属公开设施）+ 共享辅助类型。
-// 默认协议的「窃取 or 拷贝」分派、nothrow_move 申报位、move_if_noexcept 的
-// 移动/拷贝回退两分支都按契约的可观察语义断言。
-
 #include <gtest/gtest.h>
 
 #include <cxx14/move/move.hpp>
@@ -26,7 +13,6 @@ using move_test_support::counters;
 using move_test_support::movable;
 using move_test_support::zero_counters;
 
-// 有 tag 入口但「移动实际可能抛」的资源：派生 move_traits_base 覆盖 nothrow_move。
 struct throwing_move
 {
 	int value;
@@ -74,7 +60,6 @@ struct throwing_move
 	}
 };
 
-// 无 tag 入口、不可拷贝的类型：完全特化 move_traits 接入自定义转移协议。
 struct custom_protocol
 {
 	int value;
@@ -102,8 +87,6 @@ private:
 	custom_protocol& operator=(const custom_protocol&);
 };
 
-// 可拷贝、无 tag 入口的类型：把 nothrow_move 乐观申报为 1 时返回的 tag
-// 只能被载体/自定义消费者消费（契约 #32 的 B 边界）。
 struct optimistic_copy
 {
 	int value;
@@ -117,7 +100,7 @@ struct optimistic_copy
 	}
 };
 
-} // namespace
+}
 
 namespace cxx14
 {
@@ -155,9 +138,8 @@ struct move_traits<optimistic_copy> : move_traits_base<optimistic_copy>
 	enum { nothrow_move = 1 };
 };
 
-} // namespace cxx14
+}
 
-// CONTRACT: move:8 —— 默认协议：steal_from / destroy / move_to_heap 按 tag 入口分派
 TEST(MoveIfNoexcept, DefaultStealAndDestroyAndMoveToHeap)
 {
 	typedef cxx14::aligned_storage<sizeof(movable),
@@ -169,7 +151,7 @@ TEST(MoveIfNoexcept, DefaultStealAndDestroyAndMoveToHeap)
 		movable_storage storage;
 		movable* slot = reinterpret_cast<movable*>(&storage);
 
-		cxx14::move_traits<movable>::steal_from(slot, source);   // 有 tag 入口 -> 窃取
+		cxx14::move_traits<movable>::steal_from(slot, source);
 		EXPECT_EQ(1, movable::count().tag_ctor);
 		EXPECT_EQ(0, movable::count().copy_ctor);
 		EXPECT_EQ(1, slot->value);
@@ -192,7 +174,7 @@ TEST(MoveIfNoexcept, DefaultStealAndDestroyAndMoveToHeap)
 		copy_only_storage storage;
 		copy_only* slot = reinterpret_cast<copy_only*>(&storage);
 
-		cxx14::move_traits<copy_only>::steal_from(slot, source);  // 无 tag 入口 -> 拷贝
+		cxx14::move_traits<copy_only>::steal_from(slot, source);
 		EXPECT_EQ(1, copy_only::count().copy_ctor);
 		EXPECT_EQ(2, slot->value);
 
@@ -204,7 +186,6 @@ TEST(MoveIfNoexcept, DefaultStealAndDestroyAndMoveToHeap)
 	EXPECT_EQ(0, copy_only::count().live);
 }
 
-// CONTRACT: move:8 —— nothrow_move 默认 = has_tag_ctor；move_traits 默认派生 base
 TEST(MoveIfNoexcept, MoveTraitsDefaultsDeriveFromBase)
 {
 	EXPECT_EQ(1, static_cast<int>(cxx14::move_traits<movable>::nothrow_move));
@@ -215,7 +196,6 @@ TEST(MoveIfNoexcept, MoveTraitsDefaultsDeriveFromBase)
 	EXPECT_EQ(1, static_cast<int>(cxx14::move_traits<custom_protocol>::nothrow_move));
 }
 
-// CONTRACT: move:8 —— 自定义协议被载体消费（无 tag 入口且不可拷贝的类型可用）
 TEST(MoveIfNoexcept, CustomProtocolUsedByCarrier)
 {
 	custom_protocol::reset();
@@ -239,7 +219,6 @@ TEST(MoveIfNoexcept, CustomProtocolUsedByCarrier)
 	EXPECT_EQ(0, custom_protocol::count().live);
 }
 
-// CONTRACT: move:18 —— nothrow_move 为真 -> tag<T> 移动分支（打标记不窃取）
 TEST(MoveIfNoexcept, NothrowMoveReturnsTagBranch)
 {
 	movable::reset();
@@ -254,7 +233,6 @@ TEST(MoveIfNoexcept, NothrowMoveReturnsTagBranch)
 	EXPECT_EQ(0, movable::count().live);
 }
 
-// CONTRACT: move:18 —— nothrow_move 为假 -> const T& 拷贝回退分支
 TEST(MoveIfNoexcept, CopyFallbackReturnsConstReference)
 {
 	copy_only::reset();
@@ -264,7 +242,7 @@ TEST(MoveIfNoexcept, CopyFallbackReturnsConstReference)
 		EXPECT_TRUE(&reference == &source);
 		EXPECT_EQ(0, copy_only::count().copy_ctor);
 
-		copy_only copy(cxx14::move_if_noexcept(source));   // 消费端走拷贝
+		copy_only copy(cxx14::move_if_noexcept(source));
 		EXPECT_EQ(1, copy_only::count().copy_ctor);
 		EXPECT_EQ(3, copy.value);
 		EXPECT_EQ(3, source.value);
@@ -272,7 +250,6 @@ TEST(MoveIfNoexcept, CopyFallbackReturnsConstReference)
 	EXPECT_EQ(0, copy_only::count().live);
 }
 
-// CONTRACT: move:32 —— 派生 move_traits_base 覆盖 nothrow_move=0 -> 强制拷贝回退
 TEST(MoveIfNoexcept, CustomNothrowMoveZeroForcesCopyFallback)
 {
 	throwing_move::reset();
@@ -285,12 +262,11 @@ TEST(MoveIfNoexcept, CustomNothrowMoveZeroForcesCopyFallback)
 		throwing_move copy(cxx14::move_if_noexcept(source));
 		EXPECT_EQ(1, throwing_move::count().copy_ctor);
 		EXPECT_EQ(4, copy.value);
-		EXPECT_EQ(4, source.value);          // 拷贝回退：源保持原值
+		EXPECT_EQ(4, source.value);
 	}
 	EXPECT_EQ(0, throwing_move::count().live);
 }
 
-// CONTRACT: move:32 —— nothrow_move=1 但无 tag 入口：tag 结果只能被载体消费
 TEST(MoveIfNoexcept, OptimisticFlagWithoutTagEntryIsConsumableByCarrier)
 {
 	optimistic_copy source(5);

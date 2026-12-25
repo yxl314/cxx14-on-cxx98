@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """tools/api_surface_lib/cxx98.py 单元测试：inherited/delta 判定与报告生成。
 
 全部使用合成表格行，不依赖真实 GCC 头/差异产物；覆盖每条判定依据、
@@ -17,9 +16,6 @@ import pytest
 from api_surface_lib import common, cxx98
 
 
-# ---------------------------------------------------------------------------
-# 行构造 helper
-# ---------------------------------------------------------------------------
 def _diff(**over):
     row = {
         "diff_type": "reference_only", "module": "algorithm",
@@ -59,9 +55,6 @@ def _annotate_one(diff_row, class_rows, cxx98_rows):
     return cxx98.annotate([diff_row], class_rows or [_class()], cxx98_rows)[0]
 
 
-# ---------------------------------------------------------------------------
-# 规范化和括号剥离
-# ---------------------------------------------------------------------------
 def test_norm_strips_representation():
     text = ("virtual _GLIBCXX14_CONSTEXPR bool f() const "
             "noexcept(noexcept(g())) throw() = default")
@@ -80,9 +73,6 @@ def test_param_text_variants():
     assert cxx98._param_text("void f(int") == ""
 
 
-# ---------------------------------------------------------------------------
-# 判定依据：函数/构造/命名实体/macro
-# ---------------------------------------------------------------------------
 def test_signature_inherited():
     row = _annotate_one(_diff(), [_class()], [_cxx98()])
     assert row["inherited_or_delta"] == cxx98.INHERITED
@@ -160,9 +150,6 @@ def test_alias_branches():
     assert row["inherited_or_delta"] == cxx98.DELTA
 
 
-# ---------------------------------------------------------------------------
-# delta 依据
-# ---------------------------------------------------------------------------
 def test_delta_branches():
     assert _annotate_one(_diff(ref_kind="", ref_qualname=""),
                          [_class()], [])["cxx98_basis"] == "target_only"
@@ -180,9 +167,6 @@ def test_delta_branches():
     assert row["cxx98_declaration"] == "void g(long)"
 
 
-# ---------------------------------------------------------------------------
-# classification 对齐
-# ---------------------------------------------------------------------------
 def test_attach_classes_single_and_missing():
     diff_row = _diff()
     class_row = _class(reference_declaration="void f(int)",
@@ -221,9 +205,6 @@ def test_owner_name_variants():
     assert cxx98._owner_name("") == ""
 
 
-# ---------------------------------------------------------------------------
-# 汇总口径
-# ---------------------------------------------------------------------------
 def _impl_rows():
     rows = []
     for idx in range(65):
@@ -287,9 +268,6 @@ def test_cell_truncates_and_escapes():
     assert cxx98._cell("a\nb") == "a b"
 
 
-# ---------------------------------------------------------------------------
-# CLI 入口 run()
-# ---------------------------------------------------------------------------
 def _write(path, text):
     parent = os.path.dirname(str(path))
     os.makedirs(parent, exist_ok=True)

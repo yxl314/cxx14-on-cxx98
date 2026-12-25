@@ -1,17 +1,7 @@
-# Copyright Louis Dionne 2015
-# Copyright Gonzalo Brito Gadeschi 2015
-# Distributed under the Boost Software License, Version 1.0.
-# (See accompanying file LICENSE.md or copy at http://boost.org/LICENSE_1_0.txt)
-#
-# Setup compiler flags (more can be set on a per-target basis or in
-# subdirectories)
-
-# Enable all warnings:
 ranges_append_flag(RANGES_HAS_WEVERYTHING -Weverything)
 ranges_append_flag(RANGES_HAS_PEDANTIC -pedantic)
 ranges_append_flag(RANGES_HAS_PEDANTIC_ERRORS -pedantic-errors)
 
-# Selectively disable those warnings that are not worth it:
 ranges_append_flag(RANGES_HAS_WNO_CXX98_COMPAT -Wno-c++98-compat)
 ranges_append_flag(RANGES_HAS_WNO_CXX98_COMPAT_PEDANTIC -Wno-c++98-compat-pedantic)
 ranges_append_flag(RANGES_HAS_WNO_WEAK_VTABLES -Wno-weak-vtables)

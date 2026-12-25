@@ -1,13 +1,6 @@
-/*
- * Copyright (c) 2015-2021 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #ifndef CPPSORT_SORTERS_WIKI_SORTER_H_
 #define CPPSORT_SORTERS_WIKI_SORTER_H_
 
-////////////////////////////////////////////////////////////
-// Headers
-////////////////////////////////////////////////////////////
 #include <functional>
 #include <iterator>
 #include <type_traits>
@@ -24,8 +17,6 @@
 
 namespace cppsort
 {
-    ////////////////////////////////////////////////////////////
-    // Sorter
 
     namespace detail
     {
@@ -56,9 +47,6 @@ namespace cppsort
                                           static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
             }
 
-            ////////////////////////////////////////////////////////////
-            // Sorter traits
-
             using iterator_category = cxx14::random_access_iterator_tag;
             using is_always_stable = cxx14::true_type;
         };
@@ -71,9 +59,6 @@ namespace cppsort
         sorter_facade<detail::wiki_sorter_impl<BufferProvider>>
     {};
 
-    ////////////////////////////////////////////////////////////
-    // Sort function
-
     namespace
     {
         constexpr auto&& wiki_sort
@@ -81,4 +66,4 @@ namespace cppsort
     }
 }
 
-#endif // CPPSORT_SORTERS_WIKI_SORTER_H_
+#endif

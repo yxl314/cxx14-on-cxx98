@@ -1,16 +1,3 @@
-/// \file
-// Range v3 library
-//
-//  Copyright Eric Niebler 2013-present
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-//
-
 #ifndef RANGES_V3_VIEW_FILTER_HPP
 #define RANGES_V3_VIEW_FILTER_HPP
 
@@ -28,8 +15,6 @@
 
 namespace ranges
 {
-    /// \addtogroup group-views
-    /// @{
     template<typename Rng, typename Pred>
     struct filter_view : remove_if_view<Rng, logical_negate<Pred>>
     {
@@ -42,7 +27,7 @@ namespace ranges
 #if RANGES_CXX_DEDUCTION_GUIDES >= RANGES_CXX_DEDUCTION_GUIDES_17
     template(typename Rng, typename Pred)(
         requires input_range<Rng> AND indirect_unary_predicate<Pred, iterator_t<Rng>> AND
-            view_<Rng> AND cxx14::is_object<Pred>::value) //
+            view_<Rng> AND cxx14::is_object<Pred>::value)
         filter_view(Rng &&, Pred)
             ->filter_view<views::all_t<Rng>, Pred>;
 #endif
@@ -51,14 +36,12 @@ namespace ranges
     {
         struct filter_fn;
 
-        /// Given a source range and a unary predicate,
-        /// present a view of the elements that satisfy the predicate.
         struct cpp20_filter_base_fn
         {
             template(typename Rng, typename Pred)(
                 requires viewable_range<Rng> AND input_range<Rng> AND
                     indirect_unary_predicate<Pred, iterator_t<Rng>>)
-            constexpr filter_view<all_t<Rng>, Pred> operator()(Rng && rng, Pred pred) //
+            constexpr filter_view<all_t<Rng>, Pred> operator()(Rng && rng, Pred pred)
                 const
             {
                 return filter_view<all_t<Rng>, Pred>{all(static_cast<Rng &&>(rng)),
@@ -78,8 +61,6 @@ namespace ranges
             }
         };
 
-        /// Given a source range, unary predicate, and optional projection,
-        /// present a view of the elements that satisfy the predicate.
         struct filter_base_fn : cpp20_filter_base_fn
         {
             using cpp20_filter_base_fn::operator();
@@ -87,7 +68,7 @@ namespace ranges
             template(typename Rng, typename Pred, typename Proj)(
                 requires viewable_range<Rng> AND input_range<Rng> AND
                     indirect_unary_predicate<Pred, projected<iterator_t<Rng>, Proj>>)
-            constexpr filter_view<all_t<Rng>, composed<Pred, Proj>> //
+            constexpr filter_view<all_t<Rng>, composed<Pred, Proj>>
             operator()(Rng && rng, Pred pred, Proj proj) const
             {
                 return filter_view<all_t<Rng>, composed<Pred, Proj>>{
@@ -96,38 +77,6 @@ namespace ranges
             }
         };
 
-        /// # ranges::views::filter
-        /// The filter view takes in a predicate function `T -> bool` and converts an
-        /// input range of `T` into an output range of `T` by keeping all elements for
-        /// which the predicate returns true.
-        ///
-        /// ## Example
-        /// \snippet example/view/filter.cpp filter example
-        ///
-        /// ### Output
-        /// \include example/view/filter_golden.txt
-        ///
-        /// ## Syntax
-        /// ```cpp
-        /// auto output_range = input_range | ranges::views::filter(filter_func);
-        /// ```
-        ///
-        /// ## Parameters
-        /// <pre><b>filter_func</b></pre>
-        ///   - Called once for each element of the input range
-        ///   - Returns true for elements that should present in the output range
-        ///
-        /// <pre><b>input_range</b></pre>
-        ///   - The range of elements to filter
-        ///   - Reference type: `T`
-        ///
-        /// <pre><b>output_range</b></pre>
-        ///   - The range of filtered values
-        ///     - Is either a `forward_range` or the concept satisfied by the input
-        ///     - Is a `common_range` if the input is a `common_range`
-        ///     - Is not a `sized_range` or `borrowed_range`
-        ///   - Reference type: `T`
-        ///
         struct filter_fn : filter_base_fn
         {
             using filter_base_fn::operator();
@@ -147,10 +96,8 @@ namespace ranges
             }
         };
 
-        /// \relates filter_fn
-        /// \ingroup group-views
         RANGES_INLINE_VARIABLE(filter_fn, filter)
-    } // namespace views
+    }
 
     namespace cpp20
     {
@@ -160,11 +107,10 @@ namespace ranges
         }
         template(typename V, typename Pred)(
             requires input_range<V> AND indirect_unary_predicate<Pred, iterator_t<V>> AND
-                view_<V> AND cxx14::is_object<Pred>::value) //
+                view_<V> AND cxx14::is_object<Pred>::value)
             using filter_view = ranges::filter_view<V, Pred>;
-    } // namespace cpp20
-    /// @}
-} // namespace ranges
+    }
+}
 
 #include <range/v3/detail/epilogue.hpp>
 #include <range/v3/detail/satisfy_boost_range.hpp>

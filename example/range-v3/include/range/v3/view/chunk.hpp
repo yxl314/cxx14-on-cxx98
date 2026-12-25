@@ -1,16 +1,3 @@
-/// \file
-// Range v3 library
-//
-//  Copyright Eric Niebler 2013-present
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-//
-
 #ifndef RANGES_V3_VIEW_CHUNK_HPP
 #define RANGES_V3_VIEW_CHUNK_HPP
 
@@ -28,7 +15,7 @@
 #include <range/v3/range/concepts.hpp>
 #include <range/v3/range/traits.hpp>
 #include <range/v3/utility/box.hpp>
-#include <range/v3/utility/optional.hpp> // for non_propagating_cache
+#include <range/v3/utility/optional.hpp>
 #include <range/v3/utility/static_const.hpp>
 #include <range/v3/view/adaptor.hpp>
 #include <range/v3/view/all.hpp>
@@ -40,7 +27,6 @@
 
 namespace ranges
 {
-    /// \cond
     namespace detail
     {
         template<typename Rng, bool Const>
@@ -73,11 +59,8 @@ namespace ranges
                 return T(0);
             }
         };
-    } // namespace detail
-    /// \endcond
+    }
 
-    /// \addtogroup group-views
-    /// @{
     template<typename Rng, bool IsForwardRange>
     struct chunk_view_
       : view_adaptor<chunk_view_<Rng, IsForwardRange>, Rng,
@@ -127,7 +110,7 @@ namespace ranges
               , end_(ranges::end(cv->base()))
             {}
             template(bool Other)(
-                requires Const AND CPP_NOT(Other)) //
+                requires Const AND CPP_NOT(Other))
             constexpr adaptor(adaptor<Other> that)
               : box<offset_t<Const>>(that.offset())
               , n_(that.n_)
@@ -147,7 +130,7 @@ namespace ranges
                 offset() = ranges::advance(it, n_, end_);
             }
             CPP_member
-            constexpr auto prev(iterator_t<CRng> & it) //
+            constexpr auto prev(iterator_t<CRng> & it)
                 -> CPP_ret(void)(
                     requires bidirectional_range<CRng>)
             {
@@ -162,14 +145,11 @@ namespace ranges
                     requires (detail::can_sized_sentinel_<Rng, Const>()))
             {
                 auto const delta = (there - here) + (that.offset() - offset());
-                // This can fail for cyclic base ranges when the chunk size does not
-                // divide the cycle length. Such iterator pairs are NOT in the domain of
-                // -.
                 RANGES_ENSURE(0 == delta % n_);
                 return delta / n_;
             }
             CPP_member
-            constexpr auto advance(iterator_t<CRng> & it, range_difference_t<Rng> n) //
+            constexpr auto advance(iterator_t<CRng> & it, range_difference_t<Rng> n)
                 -> CPP_ret(void)(
                     requires random_access_range<CRng>)
             {
@@ -196,7 +176,7 @@ namespace ranges
             return adaptor<simple_view<Rng>()>{this};
         }
         CPP_member
-        constexpr auto begin_adaptor() const //
+        constexpr auto begin_adaptor() const
             -> CPP_ret(adaptor<true>)(
                 requires forward_range<Rng const>)
         {
@@ -410,7 +390,6 @@ namespace ranges
         {}
     };
 
-    // Need to keep extra state for input_range, but forward_range is transparent
     template<typename Rng>
     RANGES_INLINE_VAR constexpr bool enable_borrowed_range<chunk_view<Rng>> =
         enable_borrowed_range<Rng> && forward_range<Rng>;
@@ -423,14 +402,11 @@ namespace ranges
 
     namespace views
     {
-        // In:  range<T>
-        // Out: range<range<T>>, where each inner range has $n$ elements.
-        //                       The last range may have fewer.
         struct chunk_base_fn
         {
             template(typename Rng)(
                 requires viewable_range<Rng> AND input_range<Rng>)
-            constexpr chunk_view<all_t<Rng>> //
+            constexpr chunk_view<all_t<Rng>>
             operator()(Rng && rng, range_difference_t<Rng> n) const
             {
                 return {all(static_cast<Rng &&>(rng)), n};
@@ -449,12 +425,9 @@ namespace ranges
             }
         };
 
-        /// \relates chunk_fn
-        /// \ingroup group-views
         RANGES_INLINE_VARIABLE(chunk_fn, chunk)
-    } // namespace views
-    /// @}
-} // namespace ranges
+    }
+}
 
 #include <range/v3/detail/epilogue.hpp>
 #include <range/v3/detail/satisfy_boost_range.hpp>

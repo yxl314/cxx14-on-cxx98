@@ -1,18 +1,3 @@
-/// \file
-// Range v3 library
-//
-//  Copyright Eric Niebler 2013-present
-//  Copyright Gonzalo Brito Gadeschi 2014
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-//
-// Implementation based on the code in libc++
-//   http://http://libcxx.llvm.org/
 #ifndef RANGES_V3_ALGORITHM_IS_SORTED_UNTIL_HPP
 #define RANGES_V3_ALGORITHM_IS_SORTED_UNTIL_HPP
 
@@ -32,21 +17,7 @@
 
 namespace ranges
 {
-    /// \addtogroup group-algorithms
-    /// @{
     RANGES_FUNC_BEGIN(is_sorted_until)
-        /// \brief template function \c is_sorted_until
-        ///
-        /// range-based version of the \c is_sorted_until std algorithm
-        ///
-        /// Works on forward_ranges
-        ///
-        /// \pre `Rng` is a model of the `forward_range` concept
-        /// \pre `I` is a model of the `forward_iterator` concept
-        /// \pre `S` and `I` model the `sentinel_for<S, I>` concept
-        /// \pre `R` and `projected<I, P>` model the `indirect_strict_weak_order<R,
-        /// projected<I, P>>` concept
-        ///
         template(typename I, typename S, typename R = less, typename P = identity)(
             requires forward_iterator<I> AND sentinel_for<S, I> AND
             indirect_strict_weak_order<R, projected<I, P>>)
@@ -65,11 +36,10 @@ namespace ranges
             return i;
         }
 
-        /// \overload
         template(typename Rng, typename R = less, typename P = identity)(
             requires forward_range<Rng> AND
             indirect_strict_weak_order<R, projected<iterator_t<Rng>, P>>)
-        constexpr borrowed_iterator_t<Rng> //
+        constexpr borrowed_iterator_t<Rng>
         RANGES_FUNC(is_sorted_until)(Rng && rng, R pred = R{}, P proj = P{})
         {
             return (*this)(begin(rng), end(rng), std::move(pred), std::move(proj));
@@ -81,8 +51,7 @@ namespace ranges
     {
         using ranges::is_sorted_until;
     }
-    /// @}
-} // namespace ranges
+}
 
 #include <range/v3/detail/epilogue.hpp>
 

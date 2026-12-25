@@ -95,17 +95,6 @@ private:
             {
                 if (full_head.compare_exchange_strong(n, next, std::memory_order_seq_cst))
                 {
-                    //node* n2 = free_head;
-                    //node* next2 = n2->next.load(std::memory_order_acquire);
-                    //if (next2)
-                    //{
-                    //    n->next.store(0, std::memory_order_release);
-                    //    node* prev = free_tail.exchange(n, std::memory_order_acq_rel);
-                    //    prev->next.store(n, std::memory_order_release);
-                    //    free_head = next2;
-                    //    return n2;
-                    //}
-                    //else
                     {
                         return n;
                     }
@@ -155,10 +144,8 @@ unsigned RL_STDCALL consumer_thread(void* ctx)
         assert(data > prev_data);
         prev_data = data;
         q->dequeue_commit();
-        //printf("%d\n", prev_data);
         if (prev_data == 11)
             break;
-        //Sleep(5);
     }
     return 0;
 }
@@ -171,7 +158,6 @@ unsigned RL_STDCALL producer_thread(void* ctx)
         VAR_T(int)& data = q->enqueue_prepare();
         VAR(data) = i;
         q->enqueue_commit();
-        //Sleep(1);
     }
     return 0;
 }

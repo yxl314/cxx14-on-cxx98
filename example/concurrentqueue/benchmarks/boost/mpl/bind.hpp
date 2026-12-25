@@ -1,23 +1,8 @@
 
 #if !defined(BOOST_PP_IS_ITERATING)
 
-///// header body
-
 #ifndef BOOST_MPL_BIND_HPP_INCLUDED
 #define BOOST_MPL_BIND_HPP_INCLUDED
-
-// Copyright Peter Dimov 2001
-// Copyright Aleksey Gurtovoy 2001-2004
-//
-// Distributed under the Boost Software License, Version 1.0. 
-// (See accompanying file LICENSE_1_0.txt or copy at 
-// http://www.boost.org/LICENSE_1_0.txt)
-//
-// See http://www.boost.org/libs/mpl for documentation.
-
-// $Id$
-// $Date$
-// $Revision$
 
 #if !defined(BOOST_MPL_PREPROCESSING_MODE)
 #   include <boost/mpl/bind_fwd.hpp>
@@ -72,10 +57,8 @@
 
 namespace boost { namespace mpl {
 
-// local macros, #undef-ined at the end of the header
 #   define AUX778076_APPLY \
     BOOST_PP_CAT(apply_wrap,BOOST_MPL_LIMIT_METAFUNCTION_ARITY) \
-    /**/
 
 #   if defined(BOOST_MPL_CFG_DMC_AMBIGUOUS_CTPS)
 #       define AUX778076_DMC_PARAM() , int dummy_
@@ -88,7 +71,6 @@ namespace boost { namespace mpl {
           BOOST_MPL_LIMIT_METAFUNCTION_ARITY \
         , param \
         ) \
-    /**/
 
 #   define AUX778076_BIND_DEFAULT_PARAMS(param, value) \
     BOOST_MPL_PP_DEFAULT_PARAMS( \
@@ -96,25 +78,20 @@ namespace boost { namespace mpl {
         , param \
         , value \
         ) \
-    /**/
 
 #   define AUX778076_BIND_N_PARAMS(n, param) \
     BOOST_PP_COMMA_IF(n) BOOST_MPL_PP_PARAMS(n, param) \
-    /**/
 
 #   define AUX778076_BIND_N_SPEC_PARAMS(n, param, def) \
     BOOST_PP_COMMA_IF(n) \
     BOOST_MPL_PP_PARTIAL_SPEC_PARAMS(n, param, def) \
-    /**/
 
 #if !defined(BOOST_MPL_CFG_NO_DEFAULT_PARAMETERS_IN_NESTED_TEMPLATES)
 #   define AUX778076_BIND_NESTED_DEFAULT_PARAMS(param, value) \
     AUX778076_BIND_DEFAULT_PARAMS(param, value) \
-    /**/
 #else
 #   define AUX778076_BIND_NESTED_DEFAULT_PARAMS(param, value) \
     AUX778076_BIND_PARAMS(param) \
-    /**/
 #endif
 
 namespace aux {
@@ -150,7 +127,7 @@ struct replace_unnamed_arg< arg<-1>,Arg >
     typedef Arg type;
 };
 
-#   endif // BOOST_MPL_CFG_NO_UNNAMED_PLACEHOLDER_SUPPORT
+#   endif
 
 template<
       BOOST_MPL_AUX_NTTP_DECL(int, N), AUX778076_BIND_PARAMS(typename U)
@@ -171,11 +148,8 @@ struct resolve_bind_arg< bind<F,AUX778076_BIND_PARAMS(T)>,AUX778076_BIND_PARAMS(
 };
 #endif
 
-#else // BOOST_NO_TEMPLATE_PARTIAL_SPECIALIZATION
+#else
 
-// agurt, 15/jan/02: it's not a intended to be used as a function class, and 
-// MSVC6.5 has problems with 'apply' name here (the code compiles, but doesn't
-// work), so I went with the 'result_' here, and in all other similar cases
 template< bool >
 struct resolve_arg_impl
 {
@@ -197,7 +171,6 @@ struct resolve_arg_impl<true>
     };
 };
 
-// for 'resolve_bind_arg'
 template< typename T > struct is_bind_template;
 
 template< 
@@ -237,19 +210,13 @@ struct replace_unnamed_arg
 {
 };
 
-#   endif // BOOST_MPL_CFG_NO_UNNAMED_PLACEHOLDER_SUPPORT
+#   endif
 
-// agurt, 10/mar/02: the forward declaration has to appear before any of
-// 'is_bind_helper' overloads, otherwise MSVC6.5 issues an ICE on it
 template< BOOST_MPL_AUX_NTTP_DECL(int, arity_) > struct bind_chooser;
 
 aux::no_tag is_bind_helper(...);
 template< typename T > aux::no_tag is_bind_helper(protect<T>*);
 
-// overload for "main" form
-// agurt, 15/mar/02: MSVC 6.5 fails to properly resolve the overload 
-// in case if we use 'aux::type_wrapper< bind<...> >' here, and all 
-// 'bind' instantiations form a complete type anyway
 #if !defined(BOOST_MPL_CFG_NO_BIND_TEMPLATE)
 template<
       typename F, AUX778076_BIND_PARAMS(typename T)
@@ -287,9 +254,9 @@ template< typename T > struct is_bind_template
 {
 };
 
-#endif // BOOST_NO_TEMPLATE_PARTIAL_SPECIALIZATION
+#endif
 
-} // namespace aux
+}
 
 
 #define BOOST_PP_ITERATION_PARAMS_1 \
@@ -298,7 +265,6 @@ template< typename T > struct is_bind_template
 
 #if !defined(BOOST_NO_TEMPLATE_PARTIAL_SPECIALIZATION) \
     && !defined(BOOST_MPL_CFG_NO_TEMPLATE_TEMPLATE_PARAMETERS)
-/// if_/eval_if specializations
 #   define AUX778076_SPEC_NAME if_
 #   define BOOST_PP_ITERATION_PARAMS_1 (3,(3, 3, <boost/mpl/bind.hpp>))
 #   include BOOST_PP_ITERATE()
@@ -310,19 +276,16 @@ template< typename T > struct is_bind_template
 #endif
 #endif
 
-// real C++ version is already taken care of
 #if defined(BOOST_NO_TEMPLATE_PARTIAL_SPECIALIZATION) \
     && !defined(BOOST_MPL_CFG_NO_BIND_TEMPLATE)
 
 namespace aux {
-// apply_count_args
 #define AUX778076_COUNT_ARGS_PREFIX bind
 #define AUX778076_COUNT_ARGS_DEFAULT na
 #define AUX778076_COUNT_ARGS_ARITY BOOST_MPL_LIMIT_METAFUNCTION_ARITY
 #include <boost/mpl/aux_/count_args.hpp>
 }
 
-// bind
 template<
       typename F, AUX778076_BIND_PARAMS(typename T) AUX778076_DMC_PARAM()
     >
@@ -344,7 +307,7 @@ BOOST_MPL_AUX_TEMPLATE_ARITY_SPEC(
     )
 
 
-#endif // BOOST_NO_TEMPLATE_PARTIAL_SPECIALIZATION
+#endif
 
 #   undef AUX778076_BIND_NESTED_DEFAULT_PARAMS
 #   undef AUX778076_BIND_N_SPEC_PARAMS
@@ -356,21 +319,16 @@ BOOST_MPL_AUX_TEMPLATE_ARITY_SPEC(
 
 }}
 
-#endif // BOOST_MPL_CFG_NO_PREPROCESSED_HEADERS
-#endif // BOOST_MPL_BIND_HPP_INCLUDED
+#endif
+#endif
 
-///// iteration, depth == 1
-
-// For gcc 4.4 compatability, we must include the
-// BOOST_PP_ITERATION_DEPTH test inside an #else clause.
-#else // BOOST_PP_IS_ITERATING
+#else
 #if BOOST_PP_ITERATION_DEPTH() == 1
 
 #   define i_ BOOST_PP_FRAME_ITERATION(1)
 
 #if defined(AUX778076_SPEC_NAME)
 
-// lazy metafunction specialization
 template< template< BOOST_MPL_PP_PARAMS(i_, typename T) > class F, typename Tag >
 struct BOOST_PP_CAT(quote,i_);
 
@@ -406,7 +364,7 @@ struct BOOST_PP_CAT(bind,i_)<
 
 #undef AUX778076_SPEC_NAME
 
-#else // AUX778076_SPEC_NAME
+#else
 
 template<
       typename F AUX778076_BIND_N_PARAMS(i_, typename T) AUX778076_DMC_PARAM()
@@ -425,11 +383,10 @@ struct BOOST_PP_CAT(bind,i_)
         typedef typename r0::type a0;
         typedef typename r0::next n1;
         typedef typename aux::resolve_bind_arg<a0,AUX778076_BIND_PARAMS(U)>::type f_;
-        ///
 #   else
         typedef typename aux::resolve_bind_arg<F,AUX778076_BIND_PARAMS(U)>::type f_;
 
-#   endif // BOOST_MPL_CFG_NO_UNNAMED_PLACEHOLDER_SUPPORT
+#   endif
 
 #   if i_ > 0
 #       define BOOST_PP_ITERATION_PARAMS_2 (3,(1, i_, <boost/mpl/bind.hpp>))
@@ -441,7 +398,6 @@ struct BOOST_PP_CAT(bind,i_)
 #   define AUX778076_ARG(unused, i_, t) \
     BOOST_PP_COMMA_IF(i_) \
     typename BOOST_PP_CAT(t,BOOST_PP_INC(i_))::type \
-/**/
 
         typedef typename BOOST_PP_CAT(apply_wrap,i_)<
               f_ 
@@ -475,9 +431,9 @@ template<
 aux::yes_tag
 is_bind_helper(BOOST_PP_CAT(bind,i_)<F AUX778076_BIND_N_PARAMS(i_,T)>*);
 
-#endif // BOOST_NO_TEMPLATE_PARTIAL_SPECIALIZATION
+#endif
 
-} // namespace aux
+}
 
 BOOST_MPL_AUX_ARITY_SPEC(BOOST_PP_INC(i_), BOOST_PP_CAT(bind,i_))
 BOOST_MPL_AUX_TEMPLATE_ARITY_SPEC(BOOST_PP_INC(i_), BOOST_PP_CAT(bind,i_))
@@ -486,7 +442,6 @@ BOOST_MPL_AUX_TEMPLATE_ARITY_SPEC(BOOST_PP_INC(i_), BOOST_PP_CAT(bind,i_))
 #   if !defined(BOOST_NO_TEMPLATE_PARTIAL_SPECIALIZATION)
     
 #if i_ == BOOST_MPL_LIMIT_METAFUNCTION_ARITY
-/// primary template (not a specialization!)
 template<
       typename F AUX778076_BIND_N_PARAMS(i_, typename T) AUX778076_DMC_PARAM()
     >
@@ -504,7 +459,7 @@ struct bind< F AUX778076_BIND_N_SPEC_PARAMS(i_, T, na) >
 };
 #endif
 
-#   else // BOOST_NO_TEMPLATE_PARTIAL_SPECIALIZATION
+#   else
 
 namespace aux {
 
@@ -520,16 +475,14 @@ struct bind_chooser<i_>
     };
 };
 
-} // namespace aux
+}
 
-#   endif // BOOST_NO_TEMPLATE_PARTIAL_SPECIALIZATION
-#   endif // BOOST_MPL_CFG_NO_BIND_TEMPLATE
+#   endif
+#   endif
 
-#endif // AUX778076_SPEC_NAME
+#endif
 
 #   undef i_
-
-///// iteration, depth == 2
 
 #elif BOOST_PP_ITERATION_DEPTH() == 2
 
@@ -540,12 +493,11 @@ struct bind_chooser<i_>
         typedef typename BOOST_PP_CAT(r,j_)::type BOOST_PP_CAT(a,j_);
         typedef typename BOOST_PP_CAT(r,j_)::next BOOST_PP_CAT(n,BOOST_PP_INC(j_));
         typedef aux::resolve_bind_arg<BOOST_PP_CAT(a,j_), AUX778076_BIND_PARAMS(U)> BOOST_PP_CAT(t,j_);
-        ///
 #   else
         typedef aux::resolve_bind_arg< BOOST_PP_CAT(T,j_),AUX778076_BIND_PARAMS(U)> BOOST_PP_CAT(t,j_);
 
 #   endif
 #   undef j_
 
-#endif // BOOST_PP_ITERATION_DEPTH()
-#endif // BOOST_PP_IS_ITERATING
+#endif
+#endif

@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """公开面表单渲染：CSV / JSONL / Markdown 索引与分模块表。"""
 
 from __future__ import print_function

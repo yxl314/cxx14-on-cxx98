@@ -1,27 +1,3 @@
-// Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
-// 授权，并依 GCC Runtime Exception v3.1 授予额外许可；
-// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
-
-// chrono 单元测试：1.1.4 属性族「explicit / safe-bool / 隐式转换 / move-only」。
-//
-// 覆盖目标（只 include 公开模块聚合头，黑盒、纯 C++98）：
-//   * explicit：rep 构造与 time_point(duration) 构造显式；转换构造/转换赋值隐式；
-//     拷贝初始化（`seconds s = 1;` 等）不可用（is_convertible / is_constructible）；
-//   * 隐式转换方向矩阵：duration 安全方向（秒→毫秒、int→long、int→double、
-//     浮点→浮点、ratio 倍数方向）、time_point 安全方向（秒→毫秒→纳秒、
-//     整型→浮点 duration）、有损方向与跨时钟方向拒绝；
-//   * safe-bool：chrono 类型没有 bool / 整型 / 浮点隐式转换，无 `!`/`if`/`&&`
-//     可用性（无转换运算符）；
-//   * move-only：duration/time_point/ratio 均可拷贝（非 move-only）、拷贝赋值、
-//     平凡可拷贝；C++14 模式的 std::move 语义（经拷贝构造/赋值绑定）与
-//     `cxx14::move` tag 载体边界见报告（不在此断言编译失败）；
-//   * 赋值/函数实参/返回值/三元条件/const 引用绑定中的隐式转换边界。
-//
-// 本文件不锁定既有 B 边界（`cxx14::move` 对无 tag 入口的拷贝型类型返回
-// tag<T>、C++14 模式隐式 move 成员形态），登记见 docs/验证/1.1.4/chrono.md。
-
 #include <gtest/gtest.h>
 
 #include <cxx14/chrono/chrono.hpp>
@@ -73,9 +49,8 @@ cxx14::int64_t count_milliseconds(milliseconds value)
   return value.count();
 }
 
-} // namespace
+}
 
-// explicit：rep 构造与 time_point(duration) 构造显式；拷贝初始化被拒。
 TEST(ChronoConv, ExplicitRepConstruction)
 {
   const seconds direct(1);
@@ -91,13 +66,11 @@ TEST(ChronoConv, ExplicitRepConstruction)
   EXPECT_FALSE((cxx14::is_convertible<int, duration<double> >::value));
   EXPECT_FALSE((cxx14::is_convertible<double, duration<double> >::value));
 
-  /* 浮点 rep → 整型 rep 的 rep 构造被拒（有损方向） */
   EXPECT_FALSE((cxx14::is_constructible<seconds, double>::value));
   EXPECT_FALSE((cxx14::is_constructible<duration<int>, double>::value));
   EXPECT_FALSE((cxx14::is_constructible<duration<int>, float>::value));
 }
 
-// duration 隐式转换：安全方向可用、有损方向被拒（与 C++14 一致）。
 TEST(ChronoConv, ImplicitDurationConversions)
 {
   const milliseconds from_seconds = seconds(2);
@@ -121,7 +94,6 @@ TEST(ChronoConv, ImplicitDurationConversions)
   const duration<double> from_float = duration<float>(2.5f);
   EXPECT_EQ(2.5, from_float.count());
 
-  /* ratio 倍数方向：秒 → 半秒（1 秒 = 2 个半秒）安全；反向有损 */
   const duration<int, cxx14::ratio<1, 2> > half_seconds = seconds(1);
   EXPECT_EQ(2, half_seconds.count());
   const seconds from_twice = duration<int, cxx14::ratio<2, 1> >(1);
@@ -146,19 +118,16 @@ TEST(ChronoConv, ImplicitDurationConversions)
   EXPECT_FALSE((cxx14::is_convertible<seconds,
                                       duration<int, cxx14::ratio<2, 1> > >::value));
 
-  /* 显式构造从可转换 duration：秒 → 毫秒（非拷贝初始化） */
   const milliseconds explicit_construct(seconds(9));
   EXPECT_EQ(9000, explicit_construct.count());
   const duration<int> explicit_from_seconds(seconds(10));
   EXPECT_EQ(10, explicit_from_seconds.count());
 
-  /* 比较运算中的隐式公共类型转换 */
   EXPECT_TRUE(seconds(1) == milliseconds(1000));
   EXPECT_TRUE(milliseconds(999) < seconds(1));
   EXPECT_FALSE(seconds(1) > milliseconds(1000));
 }
 
-// time_point 隐式转换：同 clock 安全方向可用、跨时钟/有损方向被拒。
 TEST(ChronoConv, ImplicitTimePointConversions)
 {
   const tp_ms from_s = tp_s(seconds(2));
@@ -173,7 +142,6 @@ TEST(ChronoConv, ImplicitTimePointConversions)
   const tp_double from_s_to_double = tp_s(seconds(2));
   EXPECT_EQ(2.0, from_s_to_double.time_since_epoch().count());
 
-  /* 显式 time_point(duration) 构造接受可隐式转换的 duration */
   const tp_ns explicit_from_seconds(seconds(1));
   EXPECT_EQ(1000000000, explicit_from_seconds.time_since_epoch().count());
   const tp_ms explicit_from_seconds_ms(seconds(2));
@@ -192,12 +160,10 @@ TEST(ChronoConv, ImplicitTimePointConversions)
   EXPECT_FALSE((cxx14::is_convertible<tp_ns::duration, tp_ns>::value));
   EXPECT_FALSE((cxx14::is_convertible<tp_ns, tp_ns::duration>::value));
 
-  /* time_point 比较中的隐式公共类型转换 */
   EXPECT_TRUE(tp_ns(seconds(1)) == tp_ms(milliseconds(1000)));
   EXPECT_TRUE(tp_ms(milliseconds(999)) < tp_ns(seconds(1)));
 }
 
-// explicit 的 time_point 边界与构造/转换能力 traits。
 TEST(ChronoConv, ExplicitTimePointBoundaries)
 {
   EXPECT_TRUE((cxx14::is_constructible<tp_ms, const tp_s &>::value));
@@ -206,12 +172,10 @@ TEST(ChronoConv, ExplicitTimePointBoundaries)
   EXPECT_FALSE((cxx14::is_constructible<tp_ms, const tp_ns &>::value));
   EXPECT_FALSE((cxx14::is_constructible<tp_ns, const tp_s &, int>::value));
 
-  /* time_point 与 duration 之间没有隐式转换，也没有转换运算符 */
   EXPECT_FALSE((cxx14::is_constructible<tp_ns, int>::value));
   EXPECT_FALSE((cxx14::is_convertible<int, tp_ns>::value));
 }
 
-// safe-bool：无 bool / 整型 / 浮点隐式转换，无转换运算符。
 TEST(ChronoConv, NoBoolOrArithmeticConversions)
 {
   EXPECT_FALSE((cxx14::is_convertible<seconds, bool>::value));
@@ -233,7 +197,6 @@ TEST(ChronoConv, NoBoolOrArithmeticConversions)
   EXPECT_FALSE((cxx14::is_convertible<tp_ns, tp_ns::duration>::value));
 }
 
-// 赋值中的隐式转换边界（安全方向可赋值，有损方向不可）。
 TEST(ChronoConv, AssignmentConversionBoundaries)
 {
   milliseconds target(0);
@@ -252,7 +215,6 @@ TEST(ChronoConv, AssignmentConversionBoundaries)
   EXPECT_FALSE((cxx14::is_assignable<tp_ns &, const seconds &>::value));
 }
 
-// 函数实参 / 返回值 / 三元条件 / const 引用绑定中的隐式转换。
 TEST(ChronoConv, FunctionAndTernaryBoundaries)
 {
   EXPECT_EQ(2000, accept_seconds(seconds(2)).count());
@@ -268,8 +230,6 @@ TEST(ChronoConv, FunctionAndTernaryBoundaries)
   EXPECT_EQ(4000, bound_point.time_since_epoch().count());
 }
 
-// 可拷贝性（非 move-only）：duration/time_point/ratio 均可拷贝、可赋值、
-// 平凡可拷贝；拷贝语义与 C++14 一致（C++98 目标档移动即拷贝）。
 TEST(ChronoConv, CopyableNotMoveOnly)
 {
   const seconds source(5);
@@ -304,7 +264,6 @@ TEST(ChronoConv, CopyableNotMoveOnly)
   EXPECT_TRUE((cxx14::is_copy_assignable<cxx14::ratio<1, 2> >::value));
 }
 
-// 时间单位与时钟类型别名下的转换边界回归（小时/分钟/微秒/纳秒）。
 TEST(ChronoConv, UnitAliasConversionRegression)
 {
   const minutes from_hours = hours(1);
@@ -326,7 +285,6 @@ TEST(ChronoConv, UnitAliasConversionRegression)
   EXPECT_FALSE((cxx14::is_convertible<nanoseconds, microseconds>::value));
   EXPECT_FALSE((cxx14::is_convertible<minutes, hours>::value));
 
-  /* duration_cast / time_point_cast 结果作为对应类型可隐式使用 */
   const seconds cast_seconds = duration_cast<seconds>(milliseconds(1500));
   EXPECT_EQ(1, cast_seconds.count());
   const tp_ms cast_point = time_point_cast<milliseconds>(tp_ns(seconds(2)));

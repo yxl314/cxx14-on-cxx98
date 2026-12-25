@@ -1,14 +1,3 @@
-// Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
-// 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
-// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
-
-// smart_ptr 单元测试：make_shared / allocate_shared 工厂（0~8 元、ref/cref 解包、回滚）。
-//
-// 契约行：S14、S15。
-// 只使用公开接口：<cxx14/smart_ptr/smart_ptr.hpp> 与 "unit/smart_ptr/support_smart_ptr_types.hpp"。
-// 无平台/编译器分支；断言对象 = 实参落位、use_count、分配器调用计次、异常类型。
 #include <gtest/gtest.h>
 
 #include <cxx14/smart_ptr/smart_ptr.hpp>
@@ -28,10 +17,8 @@ using smart_ptr_test_support::throwing_default;
 using smart_ptr_test_support::tracking_allocator;
 using smart_ptr_test_support::value_initialized;
 
-} // namespace
+}
 
-// CONTRACT: smart_ptr:S14
-// make_shared<T>()：0 元值初始化；use_count()==1。
 TEST(SharedPtrMake, zero_args_value_initializes)
 {
   cxx14::shared_ptr<value_initialized> p =
@@ -46,8 +33,6 @@ TEST(SharedPtrMake, zero_args_value_initializes)
   EXPECT_EQ(0, m->sum);
 }
 
-// CONTRACT: smart_ptr:S14
-// make_shared<T>(args...) 1~8 元：实参落位，单控制块、use_count()==1。
 TEST(SharedPtrMake, arities_one_to_eight)
 {
   cxx14::shared_ptr<many_args> a1 = cxx14::make_shared<many_args>(1);
@@ -90,8 +75,6 @@ TEST(SharedPtrMake, arities_one_to_eight)
   EXPECT_NE(a1.get(), a2.get());
 }
 
-// CONTRACT: smart_ptr:S14
-// cxx14::ref 解包为 T&：可绑定 ctor(T&) 并写穿透原左值。
 TEST(SharedPtrMake, ref_unwraps_to_mutable_lvalue)
 {
   int referred = 17;
@@ -107,8 +90,6 @@ TEST(SharedPtrMake, ref_unwraps_to_mutable_lvalue)
   EXPECT_EQ(18, m->sum);
 }
 
-// CONTRACT: smart_ptr:S14
-// cxx14::cref 解包为 const T&：可绑定 ctor(const T&)。
 TEST(SharedPtrMake, cref_unwraps_to_const_lvalue)
 {
   int referred = 19;
@@ -118,8 +99,6 @@ TEST(SharedPtrMake, cref_unwraps_to_const_lvalue)
   EXPECT_EQ(&referred, p->referred);
 }
 
-// CONTRACT: smart_ptr:S14
-// 1 元裸非 const 左值转发（HUNT-MEMORY-REF-001）：目标构造需要 T& 时仍可工厂构造。
 TEST(SharedPtrMake, bare_lvalue_constructs_mutable_ref_target)
 {
   int referred = 21;
@@ -138,8 +117,6 @@ TEST(SharedPtrMake, bare_lvalue_constructs_mutable_ref_target)
   EXPECT_EQ(&referred, q->referred);
 }
 
-// CONTRACT: smart_ptr:S14
-// 元素构造抛出：异常传播、构造只尝试一次，不泄漏（进程不残留控制块）。
 TEST(SharedPtrMake, ctor_throw_propagates)
 {
   throwing_ctor::reset();
@@ -172,9 +149,6 @@ TEST(SharedPtrMake, ctor_throw_propagates)
   EXPECT_EQ(1, throwing_ctor::attempts());
 }
 
-// CONTRACT: smart_ptr:S15
-// allocate_shared<T>(A)：0~8 元每次创建都调用用户分配器 allocate 1 次，
-// 释放时 deallocate 1 次（单次 inplace 分配）。
 TEST(SharedPtrMake, allocate_shared_arities_zero_to_eight)
 {
   alloc_stats s0;
@@ -254,8 +228,6 @@ TEST(SharedPtrMake, allocate_shared_arities_zero_to_eight)
   EXPECT_EQ(1L, s8.deallocate_calls);
 }
 
-// CONTRACT: smart_ptr:S15
-// allocate_shared 的 ref/cref 解包：可绑定 ctor(T&) / ctor(const T&)。
 TEST(SharedPtrMake, allocate_shared_unwraps_ref_and_cref)
 {
   int referred = 23;
@@ -282,8 +254,6 @@ TEST(SharedPtrMake, allocate_shared_unwraps_ref_and_cref)
   EXPECT_EQ(1L, stats2.deallocate_calls);
 }
 
-// CONTRACT: smart_ptr:S14
-// 控制块与对象同块：共享计数在复制/释放中保持一致（单次分配语义的可观察面）。
 TEST(SharedPtrMake, control_block_shares_object_allocation)
 {
   cxx14::shared_ptr<many_args> p = cxx14::make_shared<many_args>(2, 3);
@@ -298,9 +268,6 @@ TEST(SharedPtrMake, control_block_shares_object_allocation)
   EXPECT_EQ(5, p->sum);
 }
 
-// CONTRACT: smart_ptr:S14
-// CONTRACT: smart_ptr:S15
-// 各元数工厂的构造抛出：异常从 make_shared / allocate_shared 传播，分配回滚。
 TEST(SharedPtrMake, ctor_throw_through_public_factory_arities)
 {
   throwing_default::reset();
@@ -373,7 +340,6 @@ TEST(SharedPtrMake, ctor_throw_through_public_factory_arities)
     }
   EXPECT_TRUE(threw);
 
-  // allocate_shared 同档（用户分配器路径）：构造抛出后分配回滚。
   alloc_stats s0;
   threw = false;
   try

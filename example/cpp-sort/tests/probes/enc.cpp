@@ -1,7 +1,3 @@
-/*
- * Copyright (c) 2016-2022 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #include <forward_list>
 #include <testing-tools/cxx14_init.h>
 #include <vector>
@@ -27,8 +23,6 @@ TEST_CASE( "presortedness measure: enc", "[probe][enc]" )
 
     SECTION( "upper bound" )
     {
-        // The upper bound should correspond to half the size
-        // of the input sequence minus one
 
         auto li = cppsort_test::make<cxx14::forward_list<int>>({ 10, 0, 9, 1, 8, 2, 7, 3, 6, 4, 5 });
         auto max_n = enc.max_for_size(cppsort::utility::size(li));

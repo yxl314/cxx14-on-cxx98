@@ -9,8 +9,6 @@
 #endif
 
 #if defined(_MSC_VER) && (_MSC_VER <= 1310)
-//#    pragma warning (disable: 4511)
-//#    pragma warning (disable: 4512)
 #endif
 
 

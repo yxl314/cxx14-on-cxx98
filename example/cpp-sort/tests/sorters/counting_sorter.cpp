@@ -1,7 +1,3 @@
-/*
- * Copyright (c) 2016-2022 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #include <algorithm>
 #include <testing-tools/cxx14_init.h>
 #include <forward_list>
@@ -16,9 +12,7 @@
 
 TEST_CASE( "counting_sorter tests", "[counting_sorter]" )
 {
-    // Distribution used to generate the data to sort
     auto distribution = dist::shuffled{};
-    // Size of the collections to sort
     auto size = 100'000;
 
     SECTION( "sort with int iterable" )
@@ -73,10 +67,6 @@ TEST_CASE( "counting_sorter tests", "[counting_sorter]" )
 
     SECTION( "GitHub issue #103" )
     {
-        // Specific bug in counting_sort due to another specific bug in
-        // minmax_element_and_is_sorted due to another specific bug in
-        // minmax_element... found while investigating GitHub issue #103;
-        // better have a test
 
         auto vec = cppsort_test::make<cxx14::vector<int>>({ -47, -46, -45, -44, -43, -42, -41, -39, -40, -38 });
         cppsort::counting_sort(vec);

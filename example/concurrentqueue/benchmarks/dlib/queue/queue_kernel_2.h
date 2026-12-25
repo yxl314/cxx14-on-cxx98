@@ -1,5 +1,3 @@
-// Copyright (C) 2004  Davis E. King (davis@dlib.net)
-// License: Boost Software License   See LICENSE.txt for the full license.
 #ifndef DLIB_QUEUE_KERNEl_2_
 #define DLIB_QUEUE_KERNEl_2_
 
@@ -21,39 +19,6 @@ namespace dlib
     class queue_kernel_2 : public enumerable<T>,
                            public remover<T>
     {
-
-        /*!
-            REQUIREMENTS ON block_size
-                0 < block_size < 2000000000
-
-            INITIAL VALUE
-                queue_size == 0   
-                current_element == 0
-                at_start_ == true
-            
-            CONVENTION
-                queue_size == the number of elements in the queue
-                at_start() == at_start_
-                current_element_valid() == (current_element != 0)
-                if (current_element_valid()) then
-                    element() == current_element->item[current_element_pos]
-
-                if (queue_size > 0)                
-                {                    
-                    in->item[in_pos] == the spot where we will put the next item added
-                                        into the queue
-                    out->item[out_pos] == current()
-
-                    when enqueuing elements inside each node item[0] is filled first, then 
-                    item[1], then item[2], etc.
-                                                         
-
-                    each node points to the node inserted after it except for the most 
-                    recently inserted node.  
-                }
-                
-        !*/
-
 
         struct node
         {
@@ -106,12 +71,10 @@ namespace dlib
                 queue_kernel_2& item
             );
 
-            // functions from the remover interface
             inline void remove_any (
                 T& item
             );
 
-            // functions from the enumerable interface
             inline size_t size (
             ) const;
 
@@ -139,17 +102,6 @@ namespace dlib
                 node* start,
                 node* end
             );
-            /*!
-                requires
-                    - start points to a node in a singly linked list 
-                    - start->next points to the next node in the list 
-                    - by following the next pointers you eventually hit the node pointed
-                      to by end
-                ensures
-                    - calls delete on the start node, the end node, and all nodes in between
-            !*/
-
-            // data members
 
             typename mem_manager::template rebind<node>::other pool; 
 
@@ -164,9 +116,8 @@ namespace dlib
             mutable size_t current_element_pos;
             mutable bool at_start_;
 
-            // restricted functions
-            queue_kernel_2(queue_kernel_2&);        // copy constructor
-            queue_kernel_2& operator=(queue_kernel_2&);    // assignment operator
+            queue_kernel_2(queue_kernel_2&);
+            queue_kernel_2& operator=(queue_kernel_2&);
 
     };
 
@@ -209,12 +160,6 @@ namespace dlib
         }
     }
 
-// ----------------------------------------------------------------------------------------
-// ----------------------------------------------------------------------------------------
-    // member function definitions
-// ----------------------------------------------------------------------------------------
-// ----------------------------------------------------------------------------------------
-
     template <
         typename T,
         unsigned long block_size,
@@ -229,8 +174,6 @@ namespace dlib
         if (queue_size > 0)
             delete_nodes(out,in);
     }
-
-// ----------------------------------------------------------------------------------------
 
     template <
         typename T,
@@ -247,11 +190,8 @@ namespace dlib
             queue_size = 0;
         }
 
-        // put the enumerator at the start
         reset();
     }
-
-// ----------------------------------------------------------------------------------------
 
     template <
         typename T,
@@ -281,11 +221,8 @@ namespace dlib
 
         ++queue_size;
 
-        // put the enumerator at the start
         reset();
     }
-
-// ----------------------------------------------------------------------------------------
 
     template <
         typename T,
@@ -297,13 +234,11 @@ namespace dlib
         T& item
     )
     {
-        // swap out into item
         exchange(item,out->item[out_pos]);
         
         ++out_pos;
         --queue_size;
 
-        // if this was the last element in this node then remove this node
         if (out_pos == block_size)
         {
             out_pos = 0;
@@ -316,11 +251,8 @@ namespace dlib
             pool.deallocate(out);
         }
 
-        // put the enumerator at the start
         reset();
     }
-
-// ----------------------------------------------------------------------------------------
 
     template <
         typename T,
@@ -352,12 +284,9 @@ namespace dlib
             queue_size = item.queue_size;
             item.queue_size = 0;
 
-            // put the enumerator at the start
             reset();
         }       
     }
-
-// ----------------------------------------------------------------------------------------
 
     template <
         typename T,
@@ -371,8 +300,6 @@ namespace dlib
         return out->item[out_pos];
     }
 
-// ----------------------------------------------------------------------------------------
-
     template <
         typename T,
         unsigned long block_size,
@@ -384,8 +311,6 @@ namespace dlib
     {
         return out->item[out_pos];
     }
-
-// ----------------------------------------------------------------------------------------
 
     template <
         typename T,
@@ -408,12 +333,6 @@ namespace dlib
         pool.swap(item.pool);
     }
 
-// ----------------------------------------------------------------------------------------
-// ----------------------------------------------------------------------------------------
-    // enumerable function definitions
-// ----------------------------------------------------------------------------------------
-// ----------------------------------------------------------------------------------------
-
     template <
         typename T,
         unsigned long block_size,
@@ -426,8 +345,6 @@ namespace dlib
         return queue_size;
     }
 
-// ----------------------------------------------------------------------------------------
-
     template <
         typename T,
         unsigned long block_size,
@@ -439,8 +356,6 @@ namespace dlib
     {
         return at_start_;
     }
-
-// ----------------------------------------------------------------------------------------
 
     template <
         typename T,
@@ -455,8 +370,6 @@ namespace dlib
         current_element = 0;
     }
 
-// ----------------------------------------------------------------------------------------
-
     template <
         typename T,
         unsigned long block_size,
@@ -468,8 +381,6 @@ namespace dlib
     {
         return (current_element != 0);
     }
-
-// ----------------------------------------------------------------------------------------
 
     template <
         typename T,
@@ -483,8 +394,6 @@ namespace dlib
         return current_element->item[current_element_pos];
     }
 
-// ----------------------------------------------------------------------------------------
-
     template <
         typename T,
         unsigned long block_size,
@@ -496,8 +405,6 @@ namespace dlib
     {
         return current_element->item[current_element_pos];
     }
-
-// ----------------------------------------------------------------------------------------
 
     template <
         typename T,
@@ -511,7 +418,6 @@ namespace dlib
         if (at_start_)
         {
             at_start_ = false;
-            // if the queue is empty then there is nothing to do
             if (queue_size == 0)
             {
                 return false;
@@ -530,7 +436,6 @@ namespace dlib
         else
         {
             ++current_element_pos;
-            // if we are at the last element then the enumeration has finished
             if (current_element == in && current_element_pos == in_pos )
             {
                 current_element = 0;
@@ -546,12 +451,6 @@ namespace dlib
         }
     }
 
-// ----------------------------------------------------------------------------------------
-// ----------------------------------------------------------------------------------------
-    // remover function definitions
-// ----------------------------------------------------------------------------------------
-// ----------------------------------------------------------------------------------------
-
     template <
         typename T,
         unsigned long block_size,
@@ -564,12 +463,6 @@ namespace dlib
     {
         dequeue(item);
     }
-
-// ----------------------------------------------------------------------------------------
-// ----------------------------------------------------------------------------------------
-    // private member function definitions
-// ----------------------------------------------------------------------------------------
-// ----------------------------------------------------------------------------------------
 
     template <
         typename T,
@@ -592,9 +485,7 @@ namespace dlib
         pool.deallocate(start);
     }
 
-// ----------------------------------------------------------------------------------------
-
 }
 
-#endif // DLIB_QUEUE_KERNEl_2_
+#endif
 

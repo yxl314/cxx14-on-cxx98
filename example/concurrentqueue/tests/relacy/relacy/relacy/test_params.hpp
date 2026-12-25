@@ -1,12 +1,3 @@
-/*  Relacy Race Detector
- *  Copyright (c) 2008-2013, Dmitry S. Vyukov
- *  All rights reserved.
- *  This software is provided AS-IS with no warranty, either express or implied.
- *  This software is distributed under a license and may not be copied,
- *  modified or distributed except as expressly authorized under the
- *  terms of the license contained in the file LICENSE in this distribution.
- */
-
 #ifndef RL_TEST_PARAMS_HPP
 #define RL_TEST_PARAMS_HPP
 #ifdef _MSC_VER
@@ -49,7 +40,6 @@ inline char const* format(scheduler_type_e t)
 
 struct test_params
 {
-    // input params
     iteration_t                 iteration_count;
     std::ostream*               output_stream;
     std::ostream*               progress_stream;
@@ -61,7 +51,6 @@ struct test_params
     unsigned                    execution_depth_limit;
     string                      initial_state;
 
-    // output params
     test_result_e               test_result;
     iteration_t                 stop_iteration;
     string                      test_name;

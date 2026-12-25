@@ -1,23 +1,3 @@
-/*
-    Copyright 2005-2014 Intel Corporation.  All Rights Reserved.
-
-    This file is part of Threading Building Blocks. Threading Building Blocks is free software;
-    you can redistribute it and/or modify it under the terms of the GNU General Public License
-    version 2  as  published  by  the  Free Software Foundation.  Threading Building Blocks is
-    distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the
-    implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
-    See  the GNU General Public License for more details.   You should have received a copy of
-    the  GNU General Public License along with Threading Building Blocks; if not, write to the
-    Free Software Foundation, Inc.,  51 Franklin St,  Fifth Floor,  Boston,  MA 02110-1301 USA
-
-    As a special exception,  you may use this file  as part of a free software library without
-    restriction.  Specifically,  if other files instantiate templates  or use macros or inline
-    functions from this file, or you compile this file and link it with other files to produce
-    an executable,  this file does not by itself cause the resulting executable to be covered
-    by the GNU General Public License. This exception does not however invalidate any other
-    reasons why the executable file might be covered by the GNU General Public License.
-*/
-
 #include "tbb/tbb_config.h"
 #include "tbb_main.h"
 #include "governor.h"
@@ -28,16 +8,8 @@
 namespace tbb {
 namespace internal {
 
-//------------------------------------------------------------------------
-// Begin shared data layout.
-// The following global data items are mostly read-only after initialization.
-//------------------------------------------------------------------------
-
-//! Padding in order to prevent false sharing.
 static const char _pad[NFS_MaxLineSize - sizeof(int)] = {};
 
-//------------------------------------------------------------------------
-// governor data
 basic_tls<generic_scheduler*> governor::theTLS;
 unsigned governor::DefaultNumberOfThreads;
 rml::tbb_factory governor::theRMLServerFactory;
@@ -48,20 +20,13 @@ bool governor::IsBlockingTerminationInProgress;
 #endif
 bool governor::is_speculation_enabled;
 
-//------------------------------------------------------------------------
-// market data
 market* market::theMarket;
 market::global_market_mutex_type market::theMarketMutex;
 
-//------------------------------------------------------------------------
-// One time initialization data
-
-//! Counter of references to global shared resources such as TLS.
 atomic<int> __TBB_InitOnce::count;
 
 __TBB_atomic_flag __TBB_InitOnce::InitializationLock;
 
-//! Flag that is set to true after one-time initializations are done.
 bool __TBB_InitOnce::InitializationDone;
 
 #if DO_ITT_NOTIFY
@@ -73,16 +38,9 @@ bool __TBB_InitOnce::InitializationDone;
     static __TBB_InitOnce __TBB_InitOnceHiddenInstance;
 #endif
 
-//------------------------------------------------------------------------
-// generic_scheduler data
-
-//! Pointer to the scheduler factory function
 generic_scheduler* (*AllocateSchedulerPtr)( arena*, size_t index );
 
 #if __TBB_OLD_PRIMES_RNG
-//! Table of primes used by fast random-number generator (FastRandom).
-/** Also serves to keep anything else from being placed in the same
-    cache line as the global data items preceding it. */
 static const unsigned Primes[] = {
     0x9e3779b1, 0xffe6cc59, 0x2109f6dd, 0x43977ab5,
     0xba5703f5, 0xb495a877, 0xe1626741, 0x79695e6b,
@@ -102,22 +60,10 @@ static const unsigned Primes[] = {
     0x3d2402a3, 0x6bdef3c9, 0xbec333cd, 0x40c9520f
 };
 
-//------------------------------------------------------------------------
-// End of shared data layout
-//------------------------------------------------------------------------
-
-//------------------------------------------------------------------------
-// Shared data accessors
-//------------------------------------------------------------------------
-
 unsigned GetPrime ( unsigned seed ) {
     return Primes[seed%(sizeof(Primes)/sizeof(Primes[0]))];
 }
-#endif //__TBB_OLD_PRIMES_RNG
-
-//------------------------------------------------------------------------
-// __TBB_InitOnce
-//------------------------------------------------------------------------
+#endif
 
 void __TBB_InitOnce::add_ref() {
     if( ++count==1 )
@@ -133,14 +79,8 @@ void __TBB_InitOnce::remove_ref() {
     }
 }
 
-//------------------------------------------------------------------------
-// One-time Initializations
-//------------------------------------------------------------------------
-
-//! Defined in cache_aligned_allocator.cpp
 void initialize_cache_aligned_allocator();
 
-//! Defined in scheduler.cpp
 void Scheduler_OneTimeInitialization ( bool itt_present );
 
 #if DO_ITT_NOTIFY
@@ -154,9 +94,6 @@ struct resource_string {
     __itt_string_handle *itt_str_handle;
 };
 
-//
-// populate resource strings
-//
 #define TBB_STRING_RESOURCE( index_name, str ) { str, NULL },
 static resource_string strings_for_itt[] = {
     #include "tbb/internal/_tbb_strings.h"
@@ -189,10 +126,8 @@ static void ITT_init() {
     ITT_init_strings();
 }
 
-#endif // __TBB_ITT_STRUCTURE_API
+#endif
 
-/** Thread-unsafe lazy one-time initialization of tools interop.
-    Used by both dummy handlers and general TBB one-time initialization routine. **/
 void ITT_DoUnsafeOneTimeInitialization () {
     if ( !ITT_InitializationDone ) {
         ITT_Present = (__TBB_load_ittnotify()!=0);
@@ -204,21 +139,17 @@ void ITT_DoUnsafeOneTimeInitialization () {
     }
 }
 
-/** Thread-safe lazy one-time initialization of tools interop.
-    Used by dummy handlers only. **/
 extern "C"
 void ITT_DoOneTimeInitialization() {
     __TBB_InitOnce::lock();
     ITT_DoUnsafeOneTimeInitialization();
     __TBB_InitOnce::unlock();
 }
-#endif /* DO_ITT_NOTIFY */
+#endif
 
-//! Performs thread-safe lazy one-time general TBB initialization.
 void DoOneTimeInitializations() {
     suppress_unused_warning(_pad);
     __TBB_InitOnce::lock();
-    // No fence required for load of InitializationDone, because we are inside a critical section.
     if( !__TBB_InitOnce::InitializationDone ) {
         __TBB_InitOnce::add_ref();
         if( GetBoolEnvironmentVariable("TBB_VERSION") )
@@ -227,13 +158,11 @@ void DoOneTimeInitializations() {
 #if DO_ITT_NOTIFY
         ITT_DoUnsafeOneTimeInitialization();
         itt_present = ITT_Present;
-#endif /* DO_ITT_NOTIFY */
+#endif
         initialize_cache_aligned_allocator();
         governor::initialize_rml_factory();
         Scheduler_OneTimeInitialization( itt_present );
-        // Force processor groups support detection
         governor::default_num_threads();
-        // Dump version data
         governor::print_version_info();
         PrintExtraVersionInfo( "Tools support", itt_present ? "enabled" : "disabled" );
         __TBB_InitOnce::InitializationDone = true;
@@ -242,18 +171,14 @@ void DoOneTimeInitializations() {
 }
 
 #if (_WIN32||_WIN64) && !__TBB_SOURCE_DIRECTLY_INCLUDED
-//! Windows "DllMain" that handles startup and shutdown of dynamic library.
-extern "C" bool WINAPI DllMain( HANDLE /*hinstDLL*/, DWORD reason, LPVOID /*lpvReserved*/ ) {
+extern "C" bool WINAPI DllMain( HANDLE , DWORD reason, LPVOID  ) {
     switch( reason ) {
         case DLL_PROCESS_ATTACH:
             __TBB_InitOnce::add_ref();
             break;
         case DLL_PROCESS_DETACH:
             __TBB_InitOnce::remove_ref();
-            // It is assumed that InitializationDone is not set after DLL_PROCESS_DETACH,
-            // and thus no race on InitializationDone is possible.
             if( __TBB_InitOnce::initialization_done() ) {
-                // Remove reference that we added in DoOneTimeInitializations.
                 __TBB_InitOnce::remove_ref();
             }
             break;
@@ -263,7 +188,7 @@ extern "C" bool WINAPI DllMain( HANDLE /*hinstDLL*/, DWORD reason, LPVOID /*lpvR
     }
     return true;
 }
-#endif /* (_WIN32||_WIN64) && !__TBB_SOURCE_DIRECTLY_INCLUDED */
+#endif
 
 void itt_store_pointer_with_release_v3( void* dst, void* src ) {
     ITT_NOTIFY(sync_releasing, dst);
@@ -286,7 +211,7 @@ void call_itt_notify_v5(int t, void *ptr) {
     }
 }
 #else
-void call_itt_notify_v5(int /*t*/, void* /*ptr*/) {}
+void call_itt_notify_v5(int , void* ) {}
 #endif
 
 #if __TBB_ITT_STRUCTURE_API
@@ -349,7 +274,7 @@ void itt_relation_add_v7( itt_domain_enum domain, void *addr0, unsigned long lon
 }
 
 void itt_task_begin_v7( itt_domain_enum domain, void *task, unsigned long long task_extra, 
-                        void *parent, unsigned long long parent_extra, string_index /* name_index */ ) {
+                        void *parent, unsigned long long parent_extra, string_index  ) {
     if ( __itt_domain *d = get_itt_domain( domain ) ) {
         __itt_id task_id = itt_null_id;
         __itt_id parent_id = itt_null_id;
@@ -367,7 +292,7 @@ void itt_task_end_v7( itt_domain_enum domain ) {
     }
 }
 
-#else // DO_ITT_NOTIFY
+#else
 
 void itt_make_task_group_v7( itt_domain_enum domain, void *group, unsigned long long group_extra, 
                              void *parent, unsigned long long parent_extra, string_index name_index ) { }
@@ -379,16 +304,15 @@ void itt_relation_add_v7( itt_domain_enum domain, void *addr0, unsigned long lon
                           itt_relation relation, void *addr1, unsigned long long addr1_extra ) { }
 
 void itt_task_begin_v7( itt_domain_enum domain, void *task, unsigned long long task_extra, 
-                        void * /*parent*/, unsigned long long /* parent_extra */, string_index /* name_index */ ) { }
+                        void * , unsigned long long , string_index  ) { }
 
 void itt_task_end_v7( itt_domain_enum domain ) { }
 
-#endif // DO_ITT_NOTIFY
+#endif
 
-#endif // __TBB_ITT_STRUCTURE_API
+#endif
 
 void* itt_load_pointer_v3( const void* src ) {
-    //TODO: replace this with __TBB_load_relaxed
     void* result = *static_cast<void*const*>(src);
     return result;
 }
@@ -399,5 +323,5 @@ void itt_set_sync_name_v3( void* obj, const tchar* name) {
 }
 
 
-} // namespace internal
-} // namespace tbb
+}
+}

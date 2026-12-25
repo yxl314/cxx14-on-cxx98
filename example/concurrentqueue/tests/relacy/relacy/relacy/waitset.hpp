@@ -1,12 +1,3 @@
-/*  Relacy Race Detector
- *  Copyright (c) 2008-2013, Dmitry S. Vyukov
- *  All rights reserved.
- *  This software is provided AS-IS with no warranty, either express or implied.
- *  This software is distributed under a license and may not be copied,
- *  modified or distributed except as expressly authorized under the
- *  terms of the license contained in the file LICENSE in this distribution.
- */
-
 #ifndef RL_WAITSET_HPP
 #define RL_WAITSET_HPP
 #ifdef _MSC_VER
@@ -93,7 +84,6 @@ public:
     {
         if (0 == size_)
             return false;
-        //!!! too high preassure on full sched
         thread_id_t idx = c.rand(size_, sched_type_user);
         if (try_remove(c, idx, info))
             return true;
@@ -133,9 +123,9 @@ private:
     struct thread_desc
     {
         thread_info_base*       th_;
-        unsigned                count_;     // 0 - wfso, !0 - wfmo
-        waitset**               ws_;        // 0 - wfso, !0 - wfmo
-        win_waitable_object**   wo_;        // 0 - wfso, !0 - wfmo
+        unsigned                count_;
+        waitset**               ws_;
+        win_waitable_object**   wo_;
         bool                    wait_all_;
         bool                    do_switch_;
     };

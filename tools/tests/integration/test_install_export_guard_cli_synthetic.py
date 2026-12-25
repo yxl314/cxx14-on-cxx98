@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Integration CLI tests: tools/install_export_guard.py（合成仓库 + 假 cmake）。
 
 用可执行的 fake cmake（Python 脚本）隔离真实 cmake/编译：fake `cmake` 负责

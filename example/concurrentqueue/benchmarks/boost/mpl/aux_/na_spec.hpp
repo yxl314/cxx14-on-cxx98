@@ -2,18 +2,6 @@
 #ifndef BOOST_MPL_AUX_NA_SPEC_HPP_INCLUDED
 #define BOOST_MPL_AUX_NA_SPEC_HPP_INCLUDED
 
-// Copyright Aleksey Gurtovoy 2001-2004
-//
-// Distributed under the Boost Software License, Version 1.0. 
-// (See accompanying file LICENSE_1_0.txt or copy at 
-// http://www.boost.org/LICENSE_1_0.txt)
-//
-// See http://www.boost.org/libs/mpl for documentation.
-
-// $Id$
-// $Date$
-// $Revision$
-
 #if !defined(BOOST_MPL_PREPROCESSING_MODE)
 #   include <boost/mpl/lambda_fwd.hpp>
 #   include <boost/mpl/int.hpp>
@@ -37,7 +25,6 @@
 
 #define BOOST_MPL_AUX_NA_PARAMS(i) \
     BOOST_MPL_PP_ENUM(i, na) \
-/**/
 
 #if defined(BOOST_MPL_CFG_BROKEN_DEFAULT_PARAMETERS_IN_NESTED_TEMPLATES)
 #   define BOOST_MPL_AUX_NA_SPEC_ARITY(i, name) \
@@ -51,9 +38,8 @@ struct arity< \
 { \
 }; \
 } \
-/**/
 #else
-#   define BOOST_MPL_AUX_NA_SPEC_ARITY(i, name) /**/
+#   define BOOST_MPL_AUX_NA_SPEC_ARITY(i, name)
 #endif
 
 #define BOOST_MPL_AUX_NA_SPEC_MAIN(i, name) \
@@ -69,7 +55,6 @@ struct name< BOOST_MPL_AUX_NA_PARAMS(i) > \
     { \
     }; \
 }; \
-/**/
 
 #if defined(BOOST_MPL_CFG_NO_FULL_LAMBDA_SUPPORT)
 #   define BOOST_MPL_AUX_NA_SPEC_LAMBDA(i, name) \
@@ -93,7 +78,6 @@ struct lambda< \
     typedef false_ is_le; \
     typedef name< BOOST_MPL_AUX_NA_PARAMS(i) > type; \
 }; \
-/**/
 #else
 #   define BOOST_MPL_AUX_NA_SPEC_LAMBDA(i, name) \
 template< typename Tag > \
@@ -107,7 +91,6 @@ struct lambda< \
     typedef name< BOOST_MPL_AUX_NA_PARAMS(i) > result_; \
     typedef name< BOOST_MPL_AUX_NA_PARAMS(i) > type; \
 }; \
-/**/
 #endif
 
 #if defined(BOOST_MPL_CFG_EXTENDED_TEMPLATE_PARAMETERS_MATCHING) \
@@ -131,9 +114,8 @@ struct template_arity< \
 { \
 }; \
 } \
-/**/
 #else
-#   define BOOST_MPL_AUX_NA_SPEC_TEMPLATE_ARITY(i, j, name) /**/
+#   define BOOST_MPL_AUX_NA_SPEC_TEMPLATE_ARITY(i, j, name)
 #endif
 
 #if defined(BOOST_MPL_CFG_MSVC_ETI_BUG)
@@ -144,9 +126,8 @@ struct name< BOOST_MPL_PP_ENUM(i, int) > \
     typedef int type; \
     enum { value = 0 }; \
 }; \
-/**/
 #else
-#   define BOOST_MPL_AUX_NA_SPEC_ETI(i, name) /**/
+#   define BOOST_MPL_AUX_NA_SPEC_ETI(i, name)
 #endif
 
 #define BOOST_MPL_AUX_NA_PARAM(param) param = na
@@ -156,12 +137,10 @@ BOOST_MPL_AUX_NA_SPEC_MAIN(i, name) \
 BOOST_MPL_AUX_NA_SPEC_LAMBDA(i, name) \
 BOOST_MPL_AUX_NA_SPEC_ARITY(i, name) \
 BOOST_MPL_AUX_NA_SPEC_TEMPLATE_ARITY(i, i, name) \
-/**/
 
 #define BOOST_MPL_AUX_NA_SPEC(i, name) \
 BOOST_MPL_AUX_NA_SPEC_NO_ETI(i, name) \
 BOOST_MPL_AUX_NA_SPEC_ETI(i, name) \
-/**/
 
 #define BOOST_MPL_AUX_NA_SPEC2(i, j, name) \
 BOOST_MPL_AUX_NA_SPEC_MAIN(i, name) \
@@ -169,7 +148,6 @@ BOOST_MPL_AUX_NA_SPEC_ETI(i, name) \
 BOOST_MPL_AUX_NA_SPEC_LAMBDA(i, name) \
 BOOST_MPL_AUX_NA_SPEC_ARITY(i, name) \
 BOOST_MPL_AUX_NA_SPEC_TEMPLATE_ARITY(i, j, name) \
-/**/
 
 
-#endif // BOOST_MPL_AUX_NA_SPEC_HPP_INCLUDED
+#endif

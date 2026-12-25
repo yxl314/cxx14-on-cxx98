@@ -1,7 +1,3 @@
-/*
- * Copyright (c) 2021-2022 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #include <forward_list>
 #include <testing-tools/cxx14_init.h>
 #include <iterator>
@@ -29,8 +25,6 @@ TEST_CASE( "presortedness measure: block", "[probe][block]" )
 
     SECTION( "upper bound" )
     {
-        // The upper bound should correspond to the size of
-        // the input sequence minus one
 
         auto li = cppsort_test::make<cxx14::forward_list<int>>({ 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0 });
         auto max_n = block.max_for_size(cppsort::utility::size(li));

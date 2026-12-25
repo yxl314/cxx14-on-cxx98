@@ -1,13 +1,3 @@
-// Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
-// 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
-// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
-//
-// [1.1.5 构建参数公平迁移] 自 tests/unit/cxx14/cstdint_{const,conv,ref,test}.cpp
-// 迁出的 64 位/最大宽度常量构造宏与极限宏 C++14 语义测试：LLP64（Windows）下
-// INT64_C/UINT64_C/INTMAX_C/UINTMAX_C 等展开为 long long 字面量，C++98 严格档
-// -Wlong-long 不可消除；本文件在 C++14 标准模式下验证这些宏的标准语义。
 #include <gtest/gtest.h>
 
 #include <cstddef>
@@ -16,14 +6,11 @@
 #include <cxx14/cstdint.hpp>
 #include <cxx14/cstddef.hpp>
 
-// 左值性探针：左值可绑定 T& -> 1 字节；右值落到省略号 -> 2 字节。
-// 声明在全局命名空间，避免 Clang 将仅用于 sizeof 的探针判为未用内部声明。
 template <typename T>
 char probe_lvalue(T &);
 
 char (&probe_lvalue(...))[2];
 
-// 非 const 左值引用可绑定性探针：右值不可绑定 T&。
 template <typename T>
 char probe_lref(T &);
 
@@ -38,7 +25,7 @@ bool type_is_signed(T)
   return ::std::is_signed<T>::value;
 }
 
-} // namespace
+}
 
 #define CSTDINT_IS_LVALUE(expr) (sizeof(probe_lvalue(expr)) == 1)
 #define CSTDINT_BINDS_LREF(expr) (sizeof(probe_lref(expr)) == 1)

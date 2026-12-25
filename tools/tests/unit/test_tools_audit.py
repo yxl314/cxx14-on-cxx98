@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Unit tests for ``tools/tools_audit.py`` (CPD + PMD-lite audit).
 
 All external CPD tools (jscpd / pmd) are faked: the suite never depends on
@@ -33,8 +32,6 @@ def _load_tool_module():
 
     path = os.path.join(_TOOLS_DIR, "tools_audit.py")
     spec = importlib.util.spec_from_file_location("tools/tools_audit.py", path)
-    # Force the module's own sys.path bootstrap (tools/ normally already on
-    # sys.path via conftest.py) so that branch is covered deterministically.
     removed = [entry for entry in sys.path
                if os.path.abspath(entry or os.curdir) == _TOOLS_DIR]
     for entry in removed:
@@ -51,9 +48,6 @@ def _load_tool_module():
 tools_audit = _load_tool_module()
 
 
-# ---------------------------------------------------------------------------
-# helpers
-# ---------------------------------------------------------------------------
 def _parse(source):
     return ast.parse(source)
 
@@ -81,9 +75,6 @@ def _payload(**overrides):
     return payload
 
 
-# ---------------------------------------------------------------------------
-# file iteration / AST helpers
-# ---------------------------------------------------------------------------
 def test_iter_python_files_skips_gate_by_default(tmp_path):
     tools = _tools_tree(tmp_path)
     _write(tools / "nested" / "deep.py", "x = 1\n")
@@ -135,7 +126,6 @@ def test_complexity_counts_branches_and_boolops():
         "        pass\n"
         "    return 1\n")
     func = tree.body[0]
-    # 1 base + if + for + while + except + 2 extra bool operands = 7
     assert tools_audit.complexity(func) == 7
 
 
@@ -166,7 +156,6 @@ def test_max_nesting_ignores_nested_function_defs():
         "        pass\n"
         "    return 1\n")
     func = tree.body[0]
-    # ``def`` statements nested in generic nodes are skipped entirely.
     assert tools_audit.max_nesting(func) == 0
 
 
@@ -220,9 +209,6 @@ def test_normalized_body_strips_docstring():
         tools_audit.normalized_body(empty)
 
 
-# ---------------------------------------------------------------------------
-# per-file rules
-# ---------------------------------------------------------------------------
 def _thresholds(**overrides):
     th = dict(tools_audit.GATE_THRESHOLDS)
     th.update(overrides)
@@ -315,9 +301,6 @@ def test_duplicate_bodies_same_file_is_not_reported():
     assert tools_audit.duplicate_bodies(trees) == []
 
 
-# ---------------------------------------------------------------------------
-# CPD
-# ---------------------------------------------------------------------------
 def test_find_external(monkeypatch):
     def fake_which(name):
         return "/usr/bin/" + name if name == "jscpd" else None
@@ -389,9 +372,6 @@ def test_run_cpd_dispatch(monkeypatch):
     assert calls == ["jscpd", "pmd"]
 
 
-# ---------------------------------------------------------------------------
-# exceptions / policy
-# ---------------------------------------------------------------------------
 def test_load_exceptions(tmp_path):
     assert tools_audit.load_exceptions(str(tmp_path)) == {}
     _write(tmp_path / "tools" / "config" / "tools_audit.json", json.dumps({
@@ -425,9 +405,6 @@ def test_load_cpd_policy(tmp_path):
             ["missing_tool_exit_code"]) == 5
 
 
-# ---------------------------------------------------------------------------
-# evaluate
-# ---------------------------------------------------------------------------
 def test_evaluate_report_and_gate(tmp_path, monkeypatch):
     tools = _tools_tree(tmp_path)
     _write(tools / "bad.py",
@@ -453,7 +430,6 @@ def test_evaluate_report_and_gate(tmp_path, monkeypatch):
     assert no_cpd["cpd"] == ("SKIP", "未执行（--no-cpd）")
     assert len(no_cpd["violations"]) == len(report["violations"])
 
-    # gate profile honours registered exceptions (both PMD and DUP keys).
     _write(tmp_path / "tools" / "config" / "tools_audit.json", json.dumps({
         "exceptions": [
             {"path": "bad.py", "rules": ["PMD-BARE-EXCEPT"], "reason": "legacy"},
@@ -468,9 +444,6 @@ def test_evaluate_report_and_gate(tmp_path, monkeypatch):
     assert "PMD-BARE-EXCEPT" not in {item[0] for item in gated["violations"]}
 
 
-# ---------------------------------------------------------------------------
-# reporting
-# ---------------------------------------------------------------------------
 def test_rule_label_formatting():
     th = dict(tools_audit.GATE_THRESHOLDS)
     assert tools_audit._rule_label("PMD-FUNC-LEN", th) == "函数过长（> 80 行）"
@@ -527,7 +500,6 @@ def test_print_report_cpd_skip_exit_codes(capsys):
     out = capsys.readouterr().out
     assert "--cpd-missing-ok" in out
 
-    # Payload policy without the key falls back to the module default (77).
     no_policy = _payload(cpd=("SKIP", "missing"), cpd_policy={})
     assert tools_audit.print_report(no_policy) == tools_audit.EXIT_SKIP
 
@@ -537,9 +509,6 @@ def test_print_report_pass(capsys):
     assert "小结：PASS" in capsys.readouterr().out
 
 
-# ---------------------------------------------------------------------------
-# selftest + main
-# ---------------------------------------------------------------------------
 def test_run_selftest_skip_and_fail_paths(monkeypatch):
     monkeypatch.setattr(tools_audit, "run_cpd",
                         lambda tools_dir, th: ("SKIP", "no tool"))

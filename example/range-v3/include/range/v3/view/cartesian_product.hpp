@@ -1,17 +1,3 @@
-/// \file
-// Range v3 library
-//
-//  Copyright Eric Niebler 2013-2014.
-//  Copyright Casey Carter 2017.
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-//
-
 #ifndef RANGES_V3_VIEW_CARTESIAN_PRODUCT_HPP
 #define RANGES_V3_VIEW_CARTESIAN_PRODUCT_HPP
 
@@ -34,13 +20,12 @@
 #include <range/v3/view/all.hpp>
 #include <range/v3/view/empty.hpp>
 #include <range/v3/view/facade.hpp>
-#include <range/v3/view/view.hpp> // for dereference_fn
+#include <range/v3/view/view.hpp>
 
 #include <range/v3/detail/prologue.hpp>
 
 namespace ranges
 {
-    /// \cond
     namespace detail
     {
         template<typename State, typename Value>
@@ -75,74 +60,50 @@ namespace ranges
                        ranges::cxx14_port::integral_constant<cardinality, static_cast<cardinality>(
                                                                (sizeof...(Views) > 0))>,
                        meta::quote<detail::product_cardinality>>;
-    } // namespace detail
-      /// \endcond
+    }
 
-    /// \addtogroup group-views
-    /// @{
-
-    // clang-format off
-    /// \concept cartesian_produce_view_can_const
-    /// \brief The \c cartesian_produce_view_can_const concept
     template<typename...Views>
     CPP_concept cartesian_produce_view_can_const =
         and_v<range<Views const>...>;
 
-    /// \concept cartesian_produce_view_can_size_
-    /// \brief The \c cartesian_produce_view_can_size_ concept
     template(typename IsConst, typename... Views)(
     concept (cartesian_produce_view_can_size_)(IsConst, Views...),
         and_v<common_with<std::uintmax_t, range_size_t<meta::const_if<IsConst, Views>>>...>
     );
-    /// \concept cartesian_produce_view_can_size
-    /// \brief The \c cartesian_produce_view_can_size concept
     template<typename IsConst, typename...Views>
     CPP_concept cartesian_produce_view_can_size =
         and_v<sized_range<meta::const_if<IsConst, Views>>...> &&
         CPP_concept_ref(ranges::cartesian_produce_view_can_size_, IsConst, Views...);
 
-    /// \concept cartesian_produce_view_can_distance_
-    /// \brief The \c cartesian_produce_view_can_distance_ concept
     template(typename IsConst, typename... Views)(
     concept (cartesian_produce_view_can_distance_)(IsConst, Views...),
         and_v<sized_sentinel_for<
             iterator_t<meta::const_if<IsConst, Views>>,
             iterator_t<meta::const_if<IsConst, Views>>>...>
     );
-    /// \concept cartesian_produce_view_can_distance
-    /// \brief The \c cartesian_produce_view_can_distance concept
     template<typename IsConst, typename...Views>
     CPP_concept cartesian_produce_view_can_distance =
         cartesian_produce_view_can_size<IsConst, Views...> &&
         CPP_concept_ref(ranges::cartesian_produce_view_can_distance_, IsConst, Views...);
 
-    /// \concept cartesian_produce_view_can_random_
-    /// \brief The \c cartesian_produce_view_can_random_ concept
     template(typename IsConst, typename... Views)(
     concept (cartesian_produce_view_can_random_)(IsConst, Views...),
         and_v<random_access_iterator<iterator_t<meta::const_if<IsConst, Views>>>...>
     );
-    /// \concept cartesian_produce_view_can_random
-    /// \brief The \c cartesian_produce_view_can_random concept
     template<typename IsConst, typename...Views>
     CPP_concept cartesian_produce_view_can_random =
         cartesian_produce_view_can_distance<IsConst, Views...> &&
         CPP_concept_ref(ranges::cartesian_produce_view_can_random_, IsConst, Views...);
 
-    /// \concept cartesian_produce_view_can_bidi_
-    /// \brief The \c cartesian_produce_view_can_bidi_ concept
     template(typename IsConst, typename... Views)(
     concept (cartesian_produce_view_can_bidi_)(IsConst, Views...),
         and_v<common_range<meta::const_if<IsConst, Views>>...,
             bidirectional_iterator<iterator_t<meta::const_if<IsConst, Views>>>...>
     );
-    /// \concept cartesian_produce_view_can_bidi
-    /// \brief The \c cartesian_produce_view_can_bidi concept
     template<typename IsConst, typename...Views>
     CPP_concept cartesian_produce_view_can_bidi =
         cartesian_produce_view_can_random<IsConst, Views...> ||
         CPP_concept_ref(ranges::cartesian_produce_view_can_bidi_, IsConst, Views...);
-    // clang-format on
 
     template<typename... Views>
     struct cartesian_product_view
@@ -206,8 +167,6 @@ namespace ranges
                 if(i == ranges::begin(v))
                 {
                     CPP_assert(cartesian_produce_view_can_bidi<IsConst, Views...>);
-                    // cartesian_produce_view_can_bidi<IsConst, Views...> implies this
-                    // advance call is O(1)
                     ranges::advance(i, ranges::end(v));
                     prev_(meta::size_t<N - 1>{});
                 }
@@ -306,7 +265,7 @@ namespace ranges
                                    ranges::end(std::get<N - 1>(view_->views_))));
             }
             cursor(end_tag, constify_if<cartesian_product_view> * view,
-                   ranges::cxx14_port::true_type) // common_with
+                   ranges::cxx14_port::true_type)
               : cursor(begin_tag{}, view)
             {
                 CPP_assert(
@@ -314,7 +273,7 @@ namespace ranges
                 std::get<0>(its_) = ranges::end(std::get<0>(view->views_));
             }
             cursor(end_tag, constify_if<cartesian_product_view> * view,
-                   ranges::cxx14_port::false_type) // !common_with
+                   ranges::cxx14_port::false_type)
               : cursor(begin_tag{}, view)
             {
                 using View0 = meta::at_c<meta::list<constify_if<Views>...>, 0>;
@@ -331,8 +290,6 @@ namespace ranges
               : view_(view)
               , its_(tuple_transform(view->views_, ranges::begin))
             {
-                // If any of the constituent views is empty, the cartesian_product is
-                // empty and this "begin" iterator needs to become an "end" iterator.
                 check_at_end_(meta::size_t<sizeof...(Views)>{});
             }
             explicit cursor(end_tag, constify_if<cartesian_product_view> * view)
@@ -342,7 +299,7 @@ namespace ranges
                         common_range<meta::at_c<meta::list<constify_if<Views>...>, 0>>>{})
             {}
             template(bool Other)(
-                requires IsConst_ AND CPP_NOT(Other)) //
+                requires IsConst_ AND CPP_NOT(Other))
             cursor(cursor<Other> that)
               : view_(that.view_)
               , its_(std::move(that.its_))
@@ -376,7 +333,7 @@ namespace ranges
                 return distance_(that, meta::size_t<sizeof...(Views)>{});
             }
             CPP_member
-            auto advance(difference_type n) //
+            auto advance(difference_type n)
                 -> CPP_ret(void)(
                     requires cartesian_produce_view_can_random<IsConst, Views...>)
             {
@@ -388,28 +345,28 @@ namespace ranges
             return cursor<false>{begin_tag{}, this};
         }
         CPP_member
-        auto begin_cursor() const //
+        auto begin_cursor() const
             -> CPP_ret(cursor<true>)(
                 requires cartesian_produce_view_can_const<Views...>)
         {
             return cursor<true>{begin_tag{}, this};
         }
         CPP_member
-        auto end_cursor() //
+        auto end_cursor()
             -> CPP_ret(cursor<false>)(
                 requires cartesian_produce_view_can_bidi<ranges::cxx14_port::false_type, Views...>)
         {
             return cursor<false>{end_tag{}, this};
         }
         CPP_member
-        auto end_cursor() const //
+        auto end_cursor() const
             -> CPP_ret(cursor<true>)(
                 requires cartesian_produce_view_can_bidi<ranges::cxx14_port::true_type, Views...>)
         {
             return cursor<true>{end_tag{}, this};
         }
         CPP_member
-        auto end_cursor() const //
+        auto end_cursor() const
             -> CPP_ret(default_sentinel_t)(
                 requires (!cartesian_produce_view_can_bidi<ranges::cxx14_port::true_type, Views...>))
         {
@@ -422,13 +379,13 @@ namespace ranges
           : views_{detail::move(views)...}
         {}
         template(typename...)(
-            requires (my_cardinality >= 0)) //
+            requires (my_cardinality >= 0))
         static constexpr std::size_t size() noexcept
         {
             return std::size_t{my_cardinality};
         }
         CPP_auto_member
-        auto CPP_fun(size)()(const //
+        auto CPP_fun(size)()(const
             requires (my_cardinality < 0) &&
                 cartesian_produce_view_can_size<ranges::cxx14_port::true_type, Views...>)
         {
@@ -445,7 +402,7 @@ namespace ranges
 
 #if RANGES_CXX_DEDUCTION_GUIDES >= RANGES_CXX_DEDUCTION_GUIDES_17
     template<typename... Rng>
-    cartesian_product_view(Rng &&...) //
+    cartesian_product_view(Rng &&...)
         -> cartesian_product_view<views::all_t<Rng>...>;
 #endif
 
@@ -477,33 +434,32 @@ namespace ranges
             template(typename Rng0, typename Rng1)(
                 requires forward_range<Rng0> AND viewable_range<Rng0> AND
                              forward_range<Rng1> AND viewable_range<Rng1>)
-            constexpr cartesian_product_view<all_t<Rng0>, all_t<Rng1>> //
+            constexpr cartesian_product_view<all_t<Rng0>, all_t<Rng1>>
             operator()(Rng0 && rng0, Rng1 && rng1) const
             {
                 return cartesian_product_view<all_t<Rng0>, all_t<Rng1>>{
-                    all(static_cast<Rng0 &&>(rng0)), //
+                    all(static_cast<Rng0 &&>(rng0)),
                     all(static_cast<Rng1 &&>(rng1))};
             }
             template(typename Rng0, typename Rng1, typename Rng2)(
                 requires forward_range<Rng0> AND viewable_range<Rng0> AND
                     forward_range<Rng1> AND viewable_range<Rng1> AND
                     forward_range<Rng2> AND viewable_range<Rng2>)
-            constexpr cartesian_product_view<all_t<Rng0>, all_t<Rng1>, all_t<Rng2>> //
+            constexpr cartesian_product_view<all_t<Rng0>, all_t<Rng1>, all_t<Rng2>>
             operator()(Rng0 && rng0, Rng1 && rng1, Rng2 && rng2) const
             {
                 return cartesian_product_view<all_t<Rng0>, all_t<Rng1>, all_t<Rng2>>{
-                    all(static_cast<Rng0 &&>(rng0)), //
-                    all(static_cast<Rng1 &&>(rng1)), //
+                    all(static_cast<Rng0 &&>(rng0)),
+                    all(static_cast<Rng1 &&>(rng1)),
                     all(static_cast<Rng2 &&>(rng2))};
             }
 #endif
         };
 
         RANGES_INLINE_VARIABLE(cartesian_product_fn, cartesian_product)
-    } // namespace views
+    }
 
-    /// @}
-} // namespace ranges
+}
 
 #include <range/v3/detail/epilogue.hpp>
 

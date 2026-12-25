@@ -1,21 +1,7 @@
-// Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
-// 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
-// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
-
-// algorithm · 1.1.10 模板实例化 2-TU 测试（第二 TU：显式实例化定义）
-//
-// 本 TU 为 9 个公开函数模板特化提供唯一的显式实例化定义，并导出其地址；
-// 主 TU（algorithm_cxx14_template_instantiation_test.cpp）用 extern template
-// 声明同一组特化，两边地址必须相等，且主 TU 不产生隐式实例化副本。
-// 覆盖契约行：algorithm:42/51/55/56/67/79/80/84/88。
-
 #include "algorithm_cxx14_template_instantiation_shared.hpp"
 
 #include <cxx14/algorithm/algorithm.hpp>
 
-// 显式实例化定义：函数模板 inline 且实例化唯一，跨 TU 复用同一实体。
 template void cxx14::sort<int*>(int*, int*);
 template void cxx14::sort<int*, algorithm_template_instantiation_test::Descending>(
     int*, int*, algorithm_template_instantiation_test::Descending);
@@ -57,4 +43,4 @@ accumulate_int_fn tu2_accumulate_int_address()
 transform_square_fn tu2_transform_square_address()
 { return &cxx14::transform<int*, int*, Square>; }
 
-}  // namespace algorithm_template_instantiation_test
+}

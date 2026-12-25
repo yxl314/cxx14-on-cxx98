@@ -1,28 +1,15 @@
-// Provides an efficient implementation of a semaphore (LightweightSemaphore).
-// This is an extension of Jeff Preshing's sempahore implementation (licensed 
-// under the terms of its separate zlib license) that has been adapted and
-// extended by Cameron Desrochers.
-
 #pragma once
 
-#include <cassert> // assert
-#include <cerrno> // For EINTR
-/* B13：尺寸/定宽类型改用本仓公开头；本头是公开头，需单头自足
- * （M5：此前使用 ::cxx14::atomic/make_signed 却未包含对应 cxx14 头，
- *  单独 include 本头无法编译；此处补齐）。 */
+#include <cassert>
+#include <cerrno>
 #include <cxx14/atomic/atomic.hpp>
 #include <cxx14/cstddef.hpp>
 #include <cxx14/cstdint.hpp>
 #include <cxx14/type_traits/type_traits.hpp>
-#include "internal/cxx14_compat.hpp" // portstd::fence 适配层（本头内含栅栏调用）
-#include <ctime> // For clock_gettime
+#include "internal/cxx14_compat.hpp"
+#include <ctime>
 
 #if defined(_WIN32)
-// Avoid including windows.h in a header; we only need a handful of
-// items, so we'll redeclare them here (this is relatively safe since
-// the API generally has to remain stable between Windows versions).
-// I know this is an ugly hack but it still beats polluting the global
-// namespace with thousands of generic names or adding a .cpp for nothing.
 extern "C" {
 	struct _SECURITY_ATTRIBUTES;
 	__declspec(dllimport) void* __stdcall CreateSemaphoreW(_SECURITY_ATTRIBUTES* lpSemaphoreAttributes, long lInitialCount, long lMaximumCount, const wchar_t* lpName);
@@ -57,27 +44,6 @@ namespace moodycamel
 namespace details
 {
 
-// Code in the mpmc_sema namespace below is an adaptation of Jeff Preshing's
-// portable + lightweight semaphore implementations, originally from
-// https://github.com/preshing/cpp11-on-multicore/blob/master/common/sema.h
-// LICENSE:
-// Copyright (c) 2015 Jeff Preshing
-//
-// This software is provided 'as-is', without any express or implied
-// warranty. In no event will the authors be held liable for any damages
-// arising from the use of this software.
-//
-// Permission is granted to anyone to use this software for any purpose,
-// including commercial applications, and to alter it and redistribute it
-// freely, subject to the following restrictions:
-//
-// 1. The origin of this software must not be misrepresented; you must not
-//	claim that you wrote the original software. If you use this software
-//	in a product, an acknowledgement in the product documentation would be
-//	appreciated but is not required.
-// 2. Altered source versions must be plainly marked as such, and must not be
-//	misrepresented as being the original software.
-// 3. This notice may not be removed or altered from any source distribution.
 #if defined(_WIN32)
 class Semaphore
 {
@@ -123,10 +89,6 @@ public:
 	}
 };
 #elif defined(__MACH__)
-//---------------------------------------------------------
-// Semaphore (Apple iOS and OSX)
-// Can't use POSIX semaphores due to http://lists.apple.com/archives/darwin-kernel/2009/Apr/msg00010.html
-//---------------------------------------------------------
 class Semaphore
 {
 private:
@@ -165,7 +127,6 @@ public:
 		ts.tv_sec = static_cast<unsigned int>(timeout_usecs / 1000000);
 		ts.tv_nsec = static_cast<int>((timeout_usecs % 1000000) * 1000);
 
-		// added in OSX 10.10: https://developer.apple.com/library/prerelease/mac/documentation/General/Reference/APIDiffsMacOSX10_10SeedDiff/modules/Darwin.html
 		kern_return_t rc = semaphore_timedwait(m_sema, ts);
 		return rc == KERN_SUCCESS;
 	}
@@ -184,9 +145,6 @@ public:
 	}
 };
 #elif defined(__unix__) || defined(__MVS__)
-//---------------------------------------------------------
-// Semaphore (POSIX, Linux, zOS)
-//---------------------------------------------------------
 class Semaphore
 {
 private:
@@ -211,7 +169,6 @@ public:
 
 	bool wait()
 	{
-		// http://stackoverflow.com/questions/2013181/gdb-causes-sem-wait-to-fail-with-eintr-error
 		int rc;
 		do {
 			rc = sem_wait(&m_sema);
@@ -240,8 +197,6 @@ public:
 #endif
 		ts.tv_sec += static_cast<time_t>(usecs / usecs_in_1_sec);
 		ts.tv_nsec += static_cast<long>(usecs % usecs_in_1_sec) * 1000;
-		// sem_timedwait bombs if you have more than 1e9 in tv_nsec
-		// so we have to clean things up before passing it in
 		if (ts.tv_nsec >= nsecs_in_1_sec) {
 			ts.tv_nsec -= nsecs_in_1_sec;
 			++ts.tv_sec;
@@ -275,12 +230,9 @@ public:
 #error Unsupported platform! (No semaphore wrapper available)
 #endif
 
-}	// end namespace details
+}
 
 
-//---------------------------------------------------------
-// LightweightSemaphore
-//---------------------------------------------------------
 class LightweightSemaphore
 {
 public:
@@ -300,7 +252,7 @@ private:
 			oldCount = m_count.load();
 			if ((oldCount > 0) && m_count.compare_exchange_strong(oldCount, oldCount - 1))
 				return true;
-			::moodycamel::details::portstd::fence();	 // Prevent the compiler from collapsing the loop.
+			::moodycamel::details::portstd::fence();
 		}
 		oldCount = m_count.fetch_sub(1);
 		if (oldCount > 0)
@@ -312,11 +264,6 @@ private:
 		}
 		if (timeout_usecs > 0 && m_sema.timed_wait(static_cast<cxx14::uint64_t>(timeout_usecs)))
 			return true;
-		// At this point, we've timed out waiting for the semaphore, but the
-		// count is still decremented indicating we may still be waiting on
-		// it. So we have to re-adjust the count, but only if the semaphore
-		// wasn't signaled enough times for us too since then. If it was, we
-		// need to release the semaphore too.
 		while (true)
 		{
 			oldCount = m_count.load();
@@ -391,7 +338,6 @@ public:
 		return tryWait() || waitWithPartialSpinning(timeout_usecs);
 	}
 
-	// Acquires between 0 and (greedily) max, inclusive
 	ssize_t tryWaitMany(ssize_t max)
 	{
 		assert(max >= 0);
@@ -405,7 +351,6 @@ public:
 		return 0;
 	}
 
-	// Acquires at least one, and (greedily) at most max
 	ssize_t waitMany(ssize_t max, cxx14::int64_t timeout_usecs)
 	{
 		assert(max >= 0);
@@ -440,4 +385,4 @@ public:
 	}
 };
 
-}   // end namespace moodycamel
+}

@@ -1,7 +1,3 @@
-/*
- * Copyright (c) 2015-2022 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #include <iterator>
 #include <string>
 #include <type_traits>
@@ -14,7 +10,6 @@
 
 namespace
 {
-    // Type of sorter used for checks
     enum class sorter_type
     {
         integer,
@@ -84,10 +79,7 @@ namespace
 TEST_CASE( "sfinae forwarding in hybrid_adapter",
            "[hybrid_adapter][sfinae]" )
 {
-    // Check that hybrid_adapter takes into account
-    // the SFINAE in the aggregated sorters
 
-    // Vectors to "sort"
     cxx14::vector<int> vec1(3);
     cxx14::vector<float> vec2(3);
     cxx14::vector<std::string> vec3(3);
@@ -95,7 +87,6 @@ TEST_CASE( "sfinae forwarding in hybrid_adapter",
     cppsort::hybrid_adapter<
         float_sorter,
         integer_sorter,
-        // Should act as a fallback
         generic_sorter
     > sorter;
 
@@ -139,10 +130,7 @@ TEST_CASE( "sfinae forwarding in hybrid_adapter",
 TEST_CASE( "sfinae forwarding in nested hybrid_adapter",
            "[hybrid_adapter][sfinae]" )
 {
-    // Check that hybrid_adapter takes into account
-    // the SFINAE in the aggregated sorters
 
-    // Vectors to "sort"
     cxx14::vector<int> vec1(3);
     cxx14::vector<float> vec2(3);
     cxx14::vector<std::string> vec3(3);
@@ -152,7 +140,6 @@ TEST_CASE( "sfinae forwarding in nested hybrid_adapter",
             float_sorter,
             integer_sorter
         >,
-        // Should act as a fallback
         generic_sorter
     > sorter;
 

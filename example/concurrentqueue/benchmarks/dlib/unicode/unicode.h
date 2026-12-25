@@ -1,5 +1,3 @@
-// Copyright (C) 2007  Davis E. King (davis@dlib.net), and Nils Labugt
-// License: Boost Software License   See LICENSE.txt for the full license.
 #ifndef DLIB_UNICODe_H_
 #define DLIB_UNICODe_H_
 
@@ -13,8 +11,6 @@
 
 namespace dlib
 {
-
-// ----------------------------------------------------------------------------------------
 
     typedef uint32 unichar;
 
@@ -106,8 +102,6 @@ namespace dlib
     typedef std::basic_string<unichar> ustring;
 #endif
 
-// ----------------------------------------------------------------------------------------
-
     namespace unicode_helpers
     {
 
@@ -118,17 +112,6 @@ namespace dlib
             charT& result,
             std::istream& in
         )
-        /*!
-            ensures
-                - if (there just wasn't any more data and we hit EOF) then
-                    - returns 0
-                - else if (we decoded another character without error) then
-                    - #result == the decoded character
-                    - returns the number of bytes consumed to make this character
-                - else
-                    - some error occurred
-                    - returns -1
-        !*/
         {
             int val = in.get();
             if (val == EOF)
@@ -143,7 +126,6 @@ namespace dlib
             }
             if ( ( ch[0] & ~0x3F ) == 0x80 )
             {
-                // invalid leading byte
                 return -1;
             }
             if ( ( ch[0] & ~0x1F ) == 0xC0 )
@@ -154,9 +136,9 @@ namespace dlib
                 
                 ch[1] = zero_extend_cast<unichar>(val); 
                 if ( ( ch[1] & ~0x3F ) != 0x80 )
-                    return -1; // invalid tail
+                    return -1;
                 if ( ( ch[0] & ~0x01 ) == 0xC0 )
-                    return -1; // overlong form
+                    return -1;
                 ch[0] &= 0x1F;
                 ch[1] &= 0x3F;
                 result = static_cast<charT>(( ch[0] << 6 ) | ch[1]);
@@ -171,19 +153,19 @@ namespace dlib
                         return -1;
                     ch[n] = zero_extend_cast<unichar>(val); 
                     if ( ( ch[n] & ~0x3F ) != 0x80 )
-                        return -1; // invalid tail
+                        return -1;
                     ch[n] &= 0x3F;
                 }
                 ch[0] &= 0x0F;
                 result = static_cast<charT>(( ch[0] << 12 ) | ( ch[1] << 6 ) | ch[2]);
                 if ( result < 0x0800 )
-                    return -1; // overlong form
+                    return -1;
                 if ( result >= 0xD800 && result < 0xE000 )
-                    return -1; // invalid character (UTF-16 surrogate pairs)
+                    return -1;
                 if ( result >= 0xFDD0 && result <= 0xFDEF )
-                    return -1; // noncharacter
+                    return -1;
                 if ( result >= 0xFFFE )
-                    return -1; // noncharacter
+                    return -1;
                 return 3;
             }
             if ( ( ch[0] & ~0x07 ) == 0xF0 )
@@ -195,7 +177,7 @@ namespace dlib
                         return -1;
                     ch[n] = zero_extend_cast<unichar>(val); 
                     if ( ( ch[n] & ~0x3F ) != 0x80 )
-                        return -1; // invalid tail
+                        return -1;
                     ch[n] &= 0x3F;
                 }
                 if ( ( ch[0] ^ 0xF6 ) < 4 )
@@ -203,15 +185,13 @@ namespace dlib
                 ch[0] &= 0x07;
                 result  = static_cast<charT>(( ch[0] << 18 ) | ( ch[1] << 12 ) | ( ch[2] << 6 ) | ch[3]);
                 if ( result < 0x10000 )
-                    return -1; // overlong form
+                    return -1;
                 if ( (result & 0xFFFF) >= 0xFFFE )
-                    return -1; // noncharacter
+                    return -1;
                 return 4;
             }
             return -1;
         }
-
-    // ------------------------------------------------------------------------------------
 
         template <typename charT>
         class basic_utf8_streambuf : public std::basic_streambuf<charT>
@@ -231,7 +211,6 @@ namespace dlib
 
             typedef typename std::basic_streambuf<charT>::int_type int_type;
 
-            // input functions
             int_type underflow( 
             )
             {
@@ -246,11 +225,9 @@ namespace dlib
                     num_put_back = max_putback;
                 }
 
-                // copy the putback characters into the putback end of the in_buffer
                 std::memmove(in_buffer+(max_putback-num_put_back), this->gptr()-num_put_back, num_put_back);
 
 
-                // fill the buffer with characters
                 int n = in_buffer_size-max_putback;
                 int i;
                 for (i = 0; i < n; ++i)
@@ -268,11 +245,9 @@ namespace dlib
 
                 if (i == 0)
                 {
-                    // an error occurred or we hit EOF
                     return EOF;
                 }
 
-                // reset in_buffer pointers
                 this->setg (in_buffer+(max_putback-num_put_back),
                       in_buffer+max_putback,
                       in_buffer+max_putback+i);
@@ -288,7 +263,6 @@ namespace dlib
         };
     }
 
-// ----------------------------------------------------------------------------------------
 #if defined(__GNUC__) && __GNUC__ >= 6
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wmisleading-indentation"
@@ -485,8 +459,6 @@ namespace dlib
 #pragma GCC diagnostic pop
 #endif
 
-// ----------------------------------------------------------------------------------------
-
     class invalid_utf8_error : public error
     {
     public:
@@ -514,8 +486,6 @@ namespace dlib
         return temp;
     }
 
-// ----------------------------------------------------------------------------------------
-
     bool is_surrogate(unichar ch);
 
     unichar surrogate_pair_to_unichar(unichar first, unichar second);
@@ -539,8 +509,6 @@ namespace dlib
         const std::wstring &src
     );
 
-// ----------------------------------------------------------------------------------------
-
     template <typename charT>
     class basic_utf8_ifstream : public std::basic_istream<charT>
     {
@@ -557,7 +525,6 @@ namespace dlib
             buf(fin)
         {
             fin.open(file_name,mode);
-            // make this have the same error state as fin
             this->clear(fin.rdstate());
         }
 
@@ -569,7 +536,6 @@ namespace dlib
             buf(fin)
         {
             fin.open(file_name.c_str(),mode);
-            // make this have the same error state as fin
             this->clear(fin.rdstate());
         }
 
@@ -589,7 +555,6 @@ namespace dlib
             fin.close();
             fin.clear();
             fin.open(file_name,mode);
-            // make this have the same error state as fin
             this->clear(fin.rdstate());
         }
 
@@ -597,7 +562,6 @@ namespace dlib
         )
         {
             fin.close();
-            // make this have the same error state as fin
             this->clear(fin.rdstate());
         }
 
@@ -610,13 +574,11 @@ namespace dlib
     typedef basic_utf8_ifstream<unichar> utf8_uifstream;
     typedef basic_utf8_ifstream<wchar_t> utf8_wifstream;
 
-// ----------------------------------------------------------------------------------------
-
 }
 
 #ifdef NO_MAKEFILE
 #include "unicode.cpp"
 #endif
 
-#endif // DLIB_UNICODe_H_
+#endif
 

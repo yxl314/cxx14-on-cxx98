@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """libclang 声明抽取：公开面 reference / target 的声明级模型。"""
 
 from __future__ import print_function
@@ -156,7 +155,6 @@ def _split_assignment(text):
         elif char in ")>]}":
             depth = max(0, depth - 1)
         elif char == "=" and depth == 0:
-            # 排除 ==、>=、<=、!=
             if idx > 0 and text[idx - 1] in "=!<>":
                 continue
             if idx + 1 < len(text) and text[idx + 1] == "=":
@@ -169,7 +167,7 @@ def _function_signature(cursor, kind, params):
     result = ""
     try:
         result = cursor.result_type.spelling
-    except Exception:  # noqa: BLE001
+    except Exception:
         pass
     if kind == "CONSTRUCTOR":
         owner = common.safe_attr(cursor.semantic_parent, "spelling", "")
@@ -179,7 +177,7 @@ def _function_signature(cursor, kind, params):
         return "~%s()" % owner
     try:
         canonical = cursor.type.spelling
-    except Exception:  # noqa: BLE001
+    except Exception:
         canonical = ""
     if canonical:
         return canonical
@@ -224,7 +222,7 @@ def _qualifiers(cursor, kind, declaration):
         try:
             if getattr(cursor, attr)():
                 flags.append(name)
-        except Exception:  # noqa: BLE001
+        except Exception:
             pass
     for token in ("constexpr", "noexcept", "inline", "override", "final",
                   "volatile"):
@@ -243,7 +241,7 @@ def _bases(cursor, cache):
             continue
         try:
             name = child.type.spelling
-        except Exception:  # noqa: BLE001
+        except Exception:
             name = ""
         text = common.normalize_space(_source(child, cache))
         access = _access(child)
@@ -326,14 +324,14 @@ def _fill_enum(row, cursor):
     row["enum_values"] = _enum_values(cursor)
     try:
         row["underlying_type"] = cursor.enum_type.spelling
-    except Exception:  # noqa: BLE001
+    except Exception:
         pass
 
 
 def _fill_alias(row, cursor):
     try:
         row["underlying_type"] = cursor.underlying_typedef_type.spelling
-    except Exception:  # noqa: BLE001
+    except Exception:
         pass
     row["template_params"] = common.template_params(row.get("declaration", ""))
 
@@ -418,7 +416,7 @@ def _cursor_row(cursor, surface, inventory, patterns, cache, config):
             return None
         return _record(cursor, kind, surface, inventory, patterns, cache,
                        config)
-    except Exception:  # noqa: BLE001 - 单个异常 cursor 不拖垮全量抽取
+    except Exception:
         return None
 
 

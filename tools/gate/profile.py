@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """项目档案（project profile）：工具与项目事实之间的唯一数据通道。
 
 包层（layout/source/results/...）保持零项目专有名词；工具需要的
@@ -24,7 +23,6 @@ ENV_VAR = "CXXGATE_PROFILE"
 _PROFILES_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)),
                              "profiles")
 
-# 各键的默认值（未声明键的档案可安全加载；必填键见 REQUIRED）。
 _DEFAULTS = {
     "package": "pkg",
     "modules": [],
@@ -52,7 +50,6 @@ class Profile(object):
     def get(self, key, default=None):
         return self._d.get(key, default)
 
-    # -- 高频字段 ---------------------------------------------------------
     @property
     def package(self):
         return self._d["package"]

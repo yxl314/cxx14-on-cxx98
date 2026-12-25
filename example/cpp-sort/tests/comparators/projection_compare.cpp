@@ -1,7 +1,3 @@
-/*
- * Copyright (c) 2022 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #include <functional>
 #include <testing-tools/cxx14_init.h>
 #include <map>
@@ -13,7 +9,6 @@
 
 namespace
 {
-    // identity-like, but avoids special cases
 
     struct fake_identity
     {

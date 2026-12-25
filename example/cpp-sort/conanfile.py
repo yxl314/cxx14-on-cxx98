@@ -1,8 +1,3 @@
-# -*- coding: utf-8 -*-
-
-# Copyright (c) 2018-2026 Morwenn
-# SPDX-License-Identifier: MIT
-
 import os.path
 
 from conan import ConanFile
@@ -24,7 +19,6 @@ class CppSortConan(ConanFile):
     topics = "cpp-sort", "sorting", "algorithms"
     author = "Morwenn <morwenn29@hotmail.fr>"
 
-    # Minimal export (excludes tests, coverage, etc.)
     exports = ["LICENSE.txt", "NOTICE.txt"]
     exports_sources = [
         "include/*",
@@ -49,12 +43,10 @@ class CppSortConan(ConanFile):
         tc.generate()
 
     def package(self):
-        # Install with CMake
         cmake = CMake(self)
         cmake.configure()
         cmake.install()
 
-        # Copy license files
         for file in ["LICENSE.txt", "NOTICE.txt"]:
             copy(self, file, self.recipe_folder, os.path.join(self.package_folder, "licenses"), keep_path=False)
 
@@ -68,4 +60,4 @@ class CppSortConan(ConanFile):
             self.cpp_info.cxxflags = ["/permissive-", "/Zc:preprocessor"]
 
     def package_id(self):
-        self.info.clear()  # Header-only
+        self.info.clear()

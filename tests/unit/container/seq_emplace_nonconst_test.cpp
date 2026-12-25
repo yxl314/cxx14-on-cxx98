@@ -1,19 +1,3 @@
-// Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
-// 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
-// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
-
-// container 序列容器半区：emplace 族“非 const 左值引用”重载（B8）。
-//
-// 缺陷背景（example/移植问题发现.md B8）：容器的 emplace(pos, ...) /
-// emplace_back / emplace_front 历史上只有 const& 定长重载，非 const 左值实参
-// 会被升级成 const 引用，无法转发给“要求非 const 左值引用形参”的元素构造
-// （典型：节点池对象、引用成员）。修复后：
-//   * 非 const 左值实参 → 绑定非 const 引用档，元素构造绑定原对象（地址一致）；
-//   * const 左值 / 临时量 → 仍走既有 const& 档（拷贝），行为不变；
-//   * 0~8 元上限、tag 移动/复制语义、异常安全与 allocator 行为不变。
-// 只使用公开聚合头；纯 C++98 + gtest。
 #include <gtest/gtest.h>
 
 #include <cxx14/container/container.hpp>
@@ -44,7 +28,6 @@ typedef cxx14::vector<emplace_probe::ThrowProbe> ThrowProbeVector;
 typedef cxx14::deque<emplace_probe::ThrowProbe> ThrowProbeDeque;
 typedef cxx14::list<emplace_probe::ThrowProbe> ThrowProbeList;
 
-// 断言“刚才那次元素构造是引用构造，且绑定到 source、元数为 arity”。
 void expect_ref_ctor(const emplace_probe::Probe* source, int arity)
 {
   EXPECT_EQ(1, emplace_probe::Probe::ref_ctors());
@@ -53,12 +36,8 @@ void expect_ref_ctor(const emplace_probe::Probe* source, int arity)
   EXPECT_EQ(arity, emplace_probe::Probe::last_arity());
 }
 
-} // namespace
+}
 
-// ---------------------------------------------------------------------------
-// vector::emplace_back：快路径（有备容量）与扩容 aux 路径都按非 const 引用转发；
-// 0~8 元全档。
-// ---------------------------------------------------------------------------
 TEST(SeqEmplaceNonConst, VectorEmplaceBackBindsNonConstReference)
 {
   emplace_probe::Probe source(10);
@@ -70,7 +49,6 @@ TEST(SeqEmplaceNonConst, VectorEmplaceBackBindsNonConstReference)
   int a6 = 6;
   int a7 = 7;
 
-  // 快路径：容量充足，就地构造（0 次元素自身拷贝）。
   ProbeVector fast;
   fast.reserve(static_cast<std::size_t>(16));
   emplace_probe::Probe::reset();
@@ -99,7 +77,6 @@ TEST(SeqEmplaceNonConst, VectorEmplaceBackBindsNonConstReference)
   expect_ref_ctor(&source, 8);
   EXPECT_EQ(static_cast<std::size_t>(8), fast.size());
 
-  // 扩容 aux 路径：每个元数都在“无剩余容量”的 vector 上触发慢路径。
   {
     ProbeVector aux;
     aux.reserve(1);
@@ -166,10 +143,6 @@ TEST(SeqEmplaceNonConst, VectorEmplaceBackBindsNonConstReference)
   }
 }
 
-// ---------------------------------------------------------------------------
-// vector::emplace(pos, ...)：末尾 pos 复用 emplace_back，中间 pos 先按非 const
-// 引用构造临时对象再搬移（与既有 const& 档同一路径）；0~8 元全档。
-// ---------------------------------------------------------------------------
 TEST(SeqEmplaceNonConst, VectorEmplacePositionBindsNonConstReference)
 {
   emplace_probe::Probe source(10);
@@ -237,10 +210,6 @@ TEST(SeqEmplaceNonConst, VectorEmplacePositionBindsNonConstReference)
   EXPECT_TRUE(values.size() >= static_cast<std::size_t>(17));
 }
 
-// ---------------------------------------------------------------------------
-// vector<bool>：元素是位代理，非 const 左值实参按值写入（引用档与 const 档
-// 可观察的位语义一致）。
-// ---------------------------------------------------------------------------
 TEST(SeqEmplaceNonConst, VectorBoolKeepsValueSemantics)
 {
   cxx14::vector<bool> bits;
@@ -264,10 +233,6 @@ TEST(SeqEmplaceNonConst, VectorBoolKeepsValueSemantics)
   EXPECT_TRUE(bits[0]);
 }
 
-// ---------------------------------------------------------------------------
-// deque：两端 emplace 的快路径与节点边界 aux 路径都按非 const 引用转发；
-// 0~8 元全档（每条循环跨过节点边界触发 aux）。
-// ---------------------------------------------------------------------------
 TEST(SeqEmplaceNonConst, DequeBackAndFrontBindNonConstReferenceAtBoundaries)
 {
   emplace_probe::Probe source(10);
@@ -400,7 +365,6 @@ TEST(SeqEmplaceNonConst, DequeBackAndFrontBindNonConstReferenceAtBoundaries)
   }
 }
 
-// deque::emplace(pos, ...)：begin / end / 中间三条分支，0~8 元全档。
 TEST(SeqEmplaceNonConst, DequeEmplacePositionPathsBindNonConstReference)
 {
   emplace_probe::Probe source(10);
@@ -494,9 +458,6 @@ TEST(SeqEmplaceNonConst, DequeEmplacePositionPathsBindNonConstReference)
   EXPECT_TRUE(values.size() >= static_cast<std::size_t>(44));
 }
 
-// ---------------------------------------------------------------------------
-// list：emplace / emplace_back / emplace_front 三入口，节点内就地构造。
-// ---------------------------------------------------------------------------
 TEST(SeqEmplaceNonConst, ListAllEntryPointsBindNonConstReference)
 {
   emplace_probe::Probe source(10);
@@ -588,9 +549,6 @@ TEST(SeqEmplaceNonConst, ListAllEntryPointsBindNonConstReference)
   EXPECT_EQ(static_cast<std::size_t>(24), values.size());
 }
 
-// ---------------------------------------------------------------------------
-// forward_list：emplace_front / emplace_after 两入口。
-// ---------------------------------------------------------------------------
 TEST(SeqEmplaceNonConst, ForwardListEntryPointsBindNonConstReference)
 {
   emplace_probe::Probe source(10);
@@ -661,10 +619,6 @@ TEST(SeqEmplaceNonConst, ForwardListEntryPointsBindNonConstReference)
   EXPECT_EQ(static_cast<std::size_t>(16), count);
 }
 
-// ---------------------------------------------------------------------------
-// 适配器：queue / stack / priority_queue 的 emplace 委派底层容器，非 const
-// 引用应一路透传（0~8 元全档）。
-// ---------------------------------------------------------------------------
 TEST(SeqEmplaceNonConst, AdaptersForwardNonConstReferences)
 {
   emplace_probe::Probe source(10);
@@ -763,9 +717,6 @@ TEST(SeqEmplaceNonConst, AdaptersForwardNonConstReferences)
   }
 }
 
-// ---------------------------------------------------------------------------
-// 向后兼容：const 左值、临时量仍走既有 const& 档（拷贝构造，不绑定非 const 引用）。
-// ---------------------------------------------------------------------------
 TEST(SeqEmplaceNonConst, ConstLvalueAndTemporaryKeepConstSemantics)
 {
   const emplace_probe::Probe constant(5);
@@ -790,7 +741,6 @@ TEST(SeqEmplaceNonConst, ConstLvalueAndTemporaryKeepConstSemantics)
   EXPECT_EQ(0, emplace_probe::Probe::ref_ctors());
   EXPECT_EQ(1, emplace_probe::Probe::copy_ctors());
 
-  // 非 const 左值走引用构造：值语义与 const 档一致（都只做一次值复制）。
   emplace_probe::Probe mutable_source(7);
   emplace_probe::Probe::reset();
   values.emplace_back(mutable_source);
@@ -799,10 +749,6 @@ TEST(SeqEmplaceNonConst, ConstLvalueAndTemporaryKeepConstSemantics)
   EXPECT_EQ(7, values.back().value);
 }
 
-// ---------------------------------------------------------------------------
-// 引用成员 / 节点池场景：元素持非 const 引用成员时，emplace 后成员必须绑定
-// 调用方传入的原池对象（不是 const 副本、不是中间临时对象）。
-// ---------------------------------------------------------------------------
 TEST(SeqEmplaceNonConst, ReferenceMemberBindsOriginalPool)
 {
   emplace_probe::Pool pool(7);
@@ -815,9 +761,9 @@ TEST(SeqEmplaceNonConst, ReferenceMemberBindsOriginalPool)
     EXPECT_EQ(&pool, &values[0].pool);
     EXPECT_EQ(3, values[0].key);
 
-    values.emplace_back(pool, key); // 扩容路径也绑定原池
+    values.emplace_back(pool, key);
     EXPECT_EQ(&pool, &values[1].pool);
-    EXPECT_EQ(&pool, &values[0].pool); // 旧元素拷贝仍绑定原池
+    EXPECT_EQ(&pool, &values[0].pool);
   }
   {
     PooledDeque values;
@@ -840,9 +786,6 @@ TEST(SeqEmplaceNonConst, ReferenceMemberBindsOriginalPool)
   }
 }
 
-// ---------------------------------------------------------------------------
-// tag 载体不冲突：非 const 左值的 tag 对象经引用档转发，元素仍走 tag 移动构造。
-// ---------------------------------------------------------------------------
 TEST(SeqEmplaceNonConst, MoveOnlyTagElementStillMovesThroughNonConstEntry)
 {
   seq_support::MoveOnly source(11);
@@ -866,15 +809,10 @@ TEST(SeqEmplaceNonConst, MoveOnlyTagElementStillMovesThroughNonConstEntry)
   }
 }
 
-// ---------------------------------------------------------------------------
-// 异常安全：元素构造抛异常时，非 const 引用档与 const 档走同一回收路径：
-// 容器保持原状、无泄漏（存活计数不变）。
-// ---------------------------------------------------------------------------
 TEST(SeqEmplaceNonConst, CtorThrowLeavesContainerConsistent)
 {
   emplace_probe::ThrowProbe::reset();
   {
-    // vector 快路径：就地构造抛异常 → size 不变、无泄漏。
     ThrowProbeVector values;
     values.reserve(static_cast<std::size_t>(4));
     values.emplace_back();
@@ -886,7 +824,6 @@ TEST(SeqEmplaceNonConst, CtorThrowLeavesContainerConsistent)
     EXPECT_EQ(static_cast<std::size_t>(1), values.size());
     EXPECT_EQ(alive_before, emplace_probe::ThrowProbe::alive());
 
-    // vector 扩容 aux 路径：新存储上构造抛异常 → 原容器不变、无泄漏。
     ThrowProbeVector growing;
     growing.reserve(static_cast<std::size_t>(1));
     growing.emplace_back();
@@ -897,7 +834,6 @@ TEST(SeqEmplaceNonConst, CtorThrowLeavesContainerConsistent)
     EXPECT_EQ(growing_alive, emplace_probe::ThrowProbe::alive());
   }
   {
-    // list 节点：构造抛异常 → 节点回收、size 不变、无泄漏。
     ThrowProbeList values;
     values.emplace_back();
     emplace_probe::ThrowProbe source(3);
@@ -909,7 +845,6 @@ TEST(SeqEmplaceNonConst, CtorThrowLeavesContainerConsistent)
     EXPECT_EQ(alive_before, emplace_probe::ThrowProbe::alive());
   }
   {
-    // deque：构造抛异常 → 无泄漏、已有元素不变。
     ThrowProbeDeque values;
     values.emplace_back();
     emplace_probe::ThrowProbe source(5);

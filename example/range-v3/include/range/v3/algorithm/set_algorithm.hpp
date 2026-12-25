@@ -1,23 +1,3 @@
-/// \file
-// Range v3 library
-//
-//  Copyright Eric Niebler 2014-present
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-//
-//===----------------------------------------------------------------------===//
-//
-//                     The LLVM Compiler Infrastructure
-//
-// This file is dual licensed under the MIT and the University of Illinois Open
-// Source Licenses. See LICENSE.TXT for details.
-//
-//===----------------------------------------------------------------------===//
 #ifndef RANGES_V3_ALGORITHM_SET_ALGORITHM_HPP
 #define RANGES_V3_ALGORITHM_SET_ALGORITHM_HPP
 
@@ -42,11 +22,8 @@
 
 namespace ranges
 {
-    /// \addtogroup group-algorithms
-    /// @{
     RANGES_FUNC_BEGIN(includes)
 
-        /// \brief function template \c includes
         template(typename I1,
                  typename S1,
                  typename I2,
@@ -63,7 +40,7 @@ namespace ranges
                                              S2 end2,
                                              C pred = C{},
                                              P1 proj1 = P1{},
-                                             P2 proj2 = P2{}) //
+                                             P2 proj2 = P2{})
         {
             for(; begin2 != end2; ++begin1)
             {
@@ -76,7 +53,6 @@ namespace ranges
             return true;
         }
 
-        /// \overload
         template(typename Rng1,
                  typename Rng2,
                  typename C = less,
@@ -87,7 +63,7 @@ namespace ranges
                                            projected<iterator_t<Rng1>, P1>,
                                            projected<iterator_t<Rng2>, P2>>)
         constexpr bool RANGES_FUNC(includes)(
-            Rng1 && rng1, Rng2 && rng2, C pred = C{}, P1 proj1 = P1{}, P2 proj2 = P2{}) //
+            Rng1 && rng1, Rng2 && rng2, C pred = C{}, P1 proj1 = P1{}, P2 proj2 = P2{})
         {
             return (*this)(begin(rng1),
                            end(rng1),
@@ -110,7 +86,6 @@ namespace ranges
 
     RANGES_FUNC_BEGIN(set_union)
 
-        /// \brief function template \c set_union
         template(typename I1,
                  typename S1,
                  typename I2,
@@ -128,7 +103,7 @@ namespace ranges
                                                                      O out,
                                                                      C pred = C{},
                                                                      P1 proj1 = P1{},
-                                                                     P2 proj2 = P2{}) //
+                                                                     P2 proj2 = P2{})
         {
             for(; begin1 != end1; ++out)
             {
@@ -154,7 +129,6 @@ namespace ranges
             return {begin1, tmp.in, tmp.out};
         }
 
-        /// \overload
         template(typename Rng1,
                  typename Rng2,
                  typename O,
@@ -163,13 +137,13 @@ namespace ranges
                  typename P2 = identity)(
             requires range<Rng1> AND range<Rng2> AND
                 mergeable<iterator_t<Rng1>, iterator_t<Rng2>, O, C, P1, P2>)
-        constexpr set_union_result<borrowed_iterator_t<Rng1>, borrowed_iterator_t<Rng2>, O> //
+        constexpr set_union_result<borrowed_iterator_t<Rng1>, borrowed_iterator_t<Rng2>, O>
         RANGES_FUNC(set_union)(Rng1 && rng1,
                                Rng2 && rng2,
                                O out,
                                C pred = C{},
                                P1 proj1 = P1{},
-                               P2 proj2 = P2{}) //
+                               P2 proj2 = P2{})
         {
             return (*this)(begin(rng1),
                            end(rng1),
@@ -187,11 +161,10 @@ namespace ranges
     {
         using ranges::set_union;
         using ranges::set_union_result;
-    } // namespace cpp20
+    }
 
     RANGES_FUNC_BEGIN(set_intersection)
 
-        /// \brief function template \c set_intersection
         template(typename I1,
                  typename S1,
                  typename I2,
@@ -209,7 +182,7 @@ namespace ranges
                                                   O out,
                                                   C pred = C{},
                                                   P1 proj1 = P1{},
-                                                  P2 proj2 = P2{}) //
+                                                  P2 proj2 = P2{})
         {
             while(begin1 != end1 && begin2 != end2)
             {
@@ -229,7 +202,6 @@ namespace ranges
             return out;
         }
 
-        /// \overload
         template(typename Rng1,
                  typename Rng2,
                  typename O,
@@ -243,7 +215,7 @@ namespace ranges
                                                   O out,
                                                   C pred = C{},
                                                   P1 proj1 = P1{},
-                                                  P2 proj2 = P2{}) //
+                                                  P2 proj2 = P2{})
         {
             return (*this)(begin(rng1),
                            end(rng1),
@@ -267,7 +239,6 @@ namespace ranges
 
     RANGES_FUNC_BEGIN(set_difference)
 
-        /// \brief function template \c set_difference
         template(typename I1,
                  typename S1,
                  typename I2,
@@ -285,7 +256,7 @@ namespace ranges
                                                                            O out,
                                                                            C pred = C{},
                                                                            P1 proj1 = P1{},
-                                                                           P2 proj2 = P2{}) //
+                                                                           P2 proj2 = P2{})
         {
             while(begin1 != end1)
             {
@@ -310,7 +281,6 @@ namespace ranges
             return {begin1, out};
         }
 
-        /// \overload
         template(typename Rng1,
                  typename Rng2,
                  typename O,
@@ -319,13 +289,13 @@ namespace ranges
                  typename P2 = identity)(
             requires range<Rng1> AND range<Rng2> AND
                 mergeable<iterator_t<Rng1>, iterator_t<Rng2>, O, C, P1, P2>)
-        constexpr set_difference_result<borrowed_iterator_t<Rng1>, O> //
+        constexpr set_difference_result<borrowed_iterator_t<Rng1>, O>
         RANGES_FUNC(set_difference)(Rng1 && rng1,
                                     Rng2 && rng2,
                                     O out,
                                     C pred = C{},
                                     P1 proj1 = P1{},
-                                    P2 proj2 = P2{}) //
+                                    P2 proj2 = P2{})
         {
             return (*this)(begin(rng1),
                            end(rng1),
@@ -343,14 +313,13 @@ namespace ranges
     {
         using ranges::set_difference;
         using ranges::set_difference_result;
-    } // namespace cpp20
+    }
 
     template<typename I1, typename I2, typename O>
     using set_symmetric_difference_result = detail::in1_in2_out_result<I1, I2, O>;
 
     RANGES_FUNC_BEGIN(set_symmetric_difference)
 
-        /// \brief function template \c set_symmetric_difference
         template(typename I1,
                  typename S1,
                  typename I2,
@@ -361,7 +330,7 @@ namespace ranges
                  typename P2 = identity)(
             requires sentinel_for<S1, I1> AND sentinel_for<S2, I2> AND
                 mergeable<I1, I2, O, C, P1, P2>)
-        constexpr set_symmetric_difference_result<I1, I2, O> //
+        constexpr set_symmetric_difference_result<I1, I2, O>
         RANGES_FUNC(set_symmetric_difference)(I1 begin1,
                                               S1 end1,
                                               I2 begin2,
@@ -369,7 +338,7 @@ namespace ranges
                                               O out,
                                               C pred = C{},
                                               P1 proj1 = P1{},
-                                              P2 proj2 = P2{}) //
+                                              P2 proj2 = P2{})
         {
             while(begin1 != end1)
             {
@@ -400,7 +369,6 @@ namespace ranges
             return {begin1, tmp.in, tmp.out};
         }
 
-        /// \overload
         template(typename Rng1,
                  typename Rng2,
                  typename O,
@@ -417,7 +385,7 @@ namespace ranges
                                               O out,
                                               C pred = C{},
                                               P1 proj1 = P1{},
-                                              P2 proj2 = P2{}) //
+                                              P2 proj2 = P2{})
         {
             return (*this)(begin(rng1),
                            end(rng1),
@@ -435,9 +403,8 @@ namespace ranges
     {
         using ranges::set_symmetric_difference;
         using ranges::set_symmetric_difference_result;
-    } // namespace cpp20
-    /// @}
-} // namespace ranges
+    }
+}
 
 #include <range/v3/detail/epilogue.hpp>
 

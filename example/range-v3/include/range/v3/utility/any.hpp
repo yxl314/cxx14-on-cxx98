@@ -1,16 +1,3 @@
-/// \file
-// Range v3 library
-//
-//  Copyright Eric Niebler 2015-present
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-//
-
 #ifndef RANGES_V3_UTILITY_ANY_HPP
 #define RANGES_V3_UTILITY_ANY_HPP
 
@@ -125,7 +112,7 @@ namespace ranges
     public:
         any() noexcept = default;
         template(typename TRef, typename T = detail::decay_t<TRef>)(
-            requires copyable<T> AND (!same_as<T, any>)) //
+            requires copyable<T> AND (!same_as<T, any>))
         any(TRef && t)
           : ptr_(new impl<T>(static_cast<TRef &&>(t)))
         {}
@@ -140,7 +127,7 @@ namespace ranges
             return *this;
         }
         template(typename TRef, typename T = detail::decay_t<TRef>)(
-            requires copyable<T> AND (!same_as<T, any>)) //
+            requires copyable<T> AND (!same_as<T, any>))
         any & operator=(TRef && t)
         {
             any{static_cast<TRef &&>(t)}.swap(*this);
@@ -178,10 +165,9 @@ namespace ranges
         {
             x.swap(y);
         }
-    } // namespace _any_
+    }
 #endif
 
-    /// \throw bad_any_cast
     template<typename T>
     meta::if_c<ranges::cxx14_port::is_reference<T>() || copyable<T>, T> any_cast(any & x)
     {
@@ -190,7 +176,6 @@ namespace ranges
         return static_cast<any::impl<detail::decay_t<T>> *>(x.ptr_.get())->get();
     }
 
-    /// \overload
     template<typename T>
     meta::if_c<ranges::cxx14_port::is_reference<T>() || copyable<T>, T> any_cast(any const & x)
     {
@@ -199,7 +184,6 @@ namespace ranges
         return static_cast<any::impl<detail::decay_t<T>> const *>(x.ptr_.get())->get();
     }
 
-    /// \overload
     template<typename T>
     meta::if_c<ranges::cxx14_port::is_reference<T>() || copyable<T>, T> any_cast(any && x)
     {
@@ -208,7 +192,6 @@ namespace ranges
         return static_cast<any::impl<detail::decay_t<T>> *>(x.ptr_.get())->get();
     }
 
-    /// \overload
     template<typename T>
     T * any_cast(any * p) noexcept
     {
@@ -218,7 +201,6 @@ namespace ranges
         return nullptr;
     }
 
-    /// \overload
     template<typename T>
     T const * any_cast(any const * p) noexcept
     {
@@ -227,7 +209,7 @@ namespace ranges
                 return &q->get();
         return nullptr;
     }
-} // namespace ranges
+}
 
 RANGES_DIAGNOSTIC_POP
 

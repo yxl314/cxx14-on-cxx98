@@ -1,15 +1,3 @@
-/// \file
-// Range v3 library
-//
-//  Copyright Eric Niebler 2014-present
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-//
 #ifndef RANGES_V3_VIEW_COMMON_HPP
 #define RANGES_V3_VIEW_COMMON_HPP
 
@@ -34,19 +22,12 @@
 
 namespace ranges
 {
-    /// \addtogroup group-views
-    /// @{
 
-    /// \cond
     namespace detail
     {
-        // clang-format off
-        /// \concept random_access_and_sized_range
-        /// \brief The \c random_access_and_sized_range concept
         template<typename R>
         CPP_concept random_access_and_sized_range =
             random_access_range<R> && sized_range<R>;
-        // clang-format on
 
         template<typename R>
         using common_view_iterator_t =
@@ -56,8 +37,7 @@ namespace ranges
         template<typename Rng>
         struct is_common_range : meta::bool_<common_range<Rng>>
         {};
-    } // namespace detail
-    /// \endcond
+    }
 
     template<typename Rng, bool = detail::is_common_range<Rng>::value>
     struct common_view : view_interface<common_view<Rng>, range_cardinality<Rng>::value>
@@ -140,12 +120,12 @@ namespace ranges
     };
 
     template<typename Rng, bool B>
-    RANGES_INLINE_VAR constexpr bool enable_borrowed_range<common_view<Rng, B>> = //
+    RANGES_INLINE_VAR constexpr bool enable_borrowed_range<common_view<Rng, B>> =
         enable_borrowed_range<Rng>;
 
 #if RANGES_CXX_DEDUCTION_GUIDES >= RANGES_CXX_DEDUCTION_GUIDES_17
     template(typename Rng)(
-        requires (!common_range<Rng>)) //
+        requires (!common_range<Rng>))
         common_view(Rng &&)
             ->common_view<views::all_t<Rng>>;
 #endif
@@ -169,7 +149,7 @@ namespace ranges
             }
 
             template(typename Rng)(
-                requires viewable_range<Rng> AND (!common_range<Rng>)) //
+                requires viewable_range<Rng> AND (!common_range<Rng>))
             common_view<all_t<Rng>> operator()(Rng && rng) const
             {
                 return common_view<all_t<Rng>>{all(static_cast<Rng &&>(rng))};
@@ -186,35 +166,28 @@ namespace ranges
             }
         };
 
-        /// \relates common_fn
-        /// \ingroup group-views
         RANGES_INLINE_VARIABLE(view_closure<common_fn>, common)
-    } // namespace views
-    /// @}
+    }
 
-    /// \cond
     template<typename Rng>
     using bounded_view RANGES_DEPRECATED(
         "The name bounded_view is deprecated. "
         "Please use common_view instead.") = common_view<Rng>;
-    /// \endcond
 
     namespace views
     {
-        /// \cond
         namespace
         {
             RANGES_DEPRECATED(
                 "The name views::bounded is deprecated. "
                 "Please use views::common instead.")
             RANGES_INLINE_VAR constexpr auto & bounded = common;
-        } // namespace
+        }
 
         template<typename Rng>
         using bounded_t RANGES_DEPRECATED("The name views::bounded_t is deprecated.") =
             decltype(common(std::declval<Rng>()));
-        /// \endcond
-    } // namespace views
+    }
 
     namespace cpp20
     {
@@ -224,10 +197,10 @@ namespace ranges
                 ranges::views::view_closure<ranges::views::cpp20_common_fn>, common)
         }
         template(typename Rng)(
-            requires view_<Rng> && (!common_range<Rng>)) //
+            requires view_<Rng> && (!common_range<Rng>))
             using common_view = ranges::common_view<Rng>;
-    } // namespace cpp20
-} // namespace ranges
+    }
+}
 
 #include <range/v3/detail/epilogue.hpp>
 

@@ -1,22 +1,8 @@
 
 #if !defined(BOOST_PP_IS_ITERATING)
 
-///// header body
-
 #ifndef BOOST_MPL_AUX_TEMPLATE_ARITY_HPP_INCLUDED
 #define BOOST_MPL_AUX_TEMPLATE_ARITY_HPP_INCLUDED
-
-// Copyright Aleksey Gurtovoy 2001-2004
-//
-// Distributed under the Boost Software License, Version 1.0. 
-// (See accompanying file LICENSE_1_0.txt or copy at 
-// http://www.boost.org/LICENSE_1_0.txt)
-//
-// See http://www.boost.org/libs/mpl for documentation.
-
-// $Id$
-// $Date$
-// $Revision$
 
 #include <boost/mpl/aux_/config/ttp.hpp>
 #include <boost/mpl/aux_/config/lambda.hpp>
@@ -70,7 +56,6 @@ template< BOOST_MPL_AUX_NTTP_DECL(int, N) > struct arity_tag
 
 #   define AUX778076_MAX_ARITY_OP(unused, state, i_) \
     ( BOOST_PP_CAT(C,i_) > 0 ? BOOST_PP_CAT(C,i_) : state ) \
-/**/
 
 template<
       BOOST_MPL_PP_PARAMS(AUX778076_ARITY, BOOST_MPL_AUX_NTTP_DECL(int, C))
@@ -104,7 +89,6 @@ struct template_arity_impl
 
 #   define AUX778076_TEMPLATE_ARITY_IMPL_INVOCATION(unused, i_, F) \
     BOOST_PP_COMMA_IF(i_) template_arity_impl<F,BOOST_PP_INC(i_)>::value \
-/**/
 
 template< typename F >
 struct template_arity
@@ -126,8 +110,8 @@ struct template_arity
 
 }}}
 
-#   endif // BOOST_MPL_CFG_EXTENDED_TEMPLATE_PARAMETERS_MATCHING
-#   else // BOOST_MPL_CFG_NO_FULL_LAMBDA_SUPPORT
+#   endif
+#   else
 
 #   include <boost/mpl/aux_/config/eti.hpp>
 
@@ -168,12 +152,10 @@ struct template_arity<int>
 
 }}}
 
-#   endif // BOOST_MPL_CFG_NO_FULL_LAMBDA_SUPPORT
+#   endif
 
-#endif // BOOST_MPL_CFG_NO_PREPROCESSED_HEADERS
-#endif // BOOST_MPL_AUX_TEMPLATE_ARITY_HPP_INCLUDED
-
-///// iteration
+#endif
+#endif
 
 #else
 #define i_ BOOST_PP_FRAME_ITERATION(1)
@@ -186,4 +168,4 @@ typename arity_tag<i_>::type
 arity_helper(type_wrapper< F<BOOST_MPL_PP_PARAMS(i_, T)> >, arity_tag<i_>);
 
 #undef i_
-#endif // BOOST_PP_IS_ITERATING
+#endif

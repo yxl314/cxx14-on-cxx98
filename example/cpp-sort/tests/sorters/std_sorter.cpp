@@ -1,7 +1,3 @@
-/*
- * Copyright (c) 2016-2022 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #include <algorithm>
 #include <functional>
 #include <iterator>
@@ -47,7 +43,6 @@ TEST_CASE( "std_sorter tests", "[std_sorter]" )
 TEST_CASE( "std_sorter tests with projections",
            "[std_sorter][projection]" )
 {
-    // Wrapper to hide the integer
     using wrapper = generic_wrapper<int>;
 
     cxx14::vector<wrapper> vec;

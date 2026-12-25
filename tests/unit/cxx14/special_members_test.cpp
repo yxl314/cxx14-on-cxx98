@@ -1,37 +1,3 @@
-// Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
-// 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
-// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
-
-// cxx14 伞头单元测试（八）：特殊成员 / delete / default / 访问控制（1.1.3 第一轮）。
-//
-// 审计面（docs/验证/1.1.3/umbrella-version.md）：
-//   * 伞头/版本头自有面：`cxx14.hpp` 纯聚合（20 个 include、无 class/struct/enum/
-//     union 声明 ⇒ 无特殊成员、无访问段）；`version.hpp` 仅 7 个对象式宏 + 1 个
-//     公开自由函数声明（`const char *smart_ptr_module_version();`），无类、无
-//     `=delete`/`=default`、无 private/protected；两文件均不宏化关键字/访问名。
-//   * 伞头聚合导出的特殊成员/访问语义（只 include 伞头即可观察）：
-//     - 可拷贝类型（`=default` 等价）：`shared_ptr`/`weak_ptr`/`bad_weak_ptr`/
-//       `shared_future`/`function`/`vector`/`pair`/`tuple`/`bitset`/`duration`/
-//       `error_code`/`type_index`/`exception_ptr`/`system_error`；
-//     - move-only / 不可拷贝类型（`=delete`→private 未定义，编译期拒绝由探针
-//       锁定）：`unique_ptr`/`unique_ptr<T[]>`/`thread`/`mutex`/`lock_guard`/
-//       `unique_lock`/`atomic`/`atomic_flag`/`condition_variable`/`promise`/
-//       `packaged_task`/`future`（赋值）；
-//     - 访问控制：`enable_shared_from_this` 特殊成员 protected（直接实例化拒绝，
-//       派生类可构造/拷贝/`shared_from_this`）。
-//   * 包含顺序/重复包含：本 TU 先 include 模块聚合头（smart_ptr/container/
-//     concurrency/functional/chrono/error）再 include 伞头两次；特殊成员与版本
-//     宏语义不因顺序/重复包含改变。
-//
-// 说明：1.1.2 基线尚未合并 1.1.3 各模块分支的 P0 修复（smart_ptr `_Sp_locker`/
-// `_Sp_counted_ptr` 拷贝封印、functional `_Bind` 成员访问/拷贝赋值、chrono 默认
-// 实参越权、concurrency `future` 拷贝、container trivial 修复）；这些跨模块
-// 修复的基线形态在报告 §2.4 与桌面探针登记，合并后伞头消费者自动受益。本 TU
-// 只断言与模块修复无关的稳定公开语义，不依赖待修形态。
-//
-// 只使用公开接口：模块聚合头、伞头 + 标准头；无平台/编译器/标准分支。
 #include <gtest/gtest.h>
 
 #include <cxx14/smart_ptr/smart_ptr.hpp>
@@ -42,7 +8,6 @@
 #include <cxx14/error/error.hpp>
 
 #include <cxx14/cxx14.hpp>
-// 重复包含幂等（契约 #3 的包含面部分）。
 #include <cxx14/cxx14.hpp>
 
 #include <typeinfo>
@@ -59,10 +24,8 @@ struct esft_object : public cxx14::enable_shared_from_this<esft_object>
   explicit esft_object(int v) : value(v) { }
 };
 
-} // namespace
+}
 
-// CONTRACT: cxx14:8 —— 版本面自有形态：自由函数返回只读 `const char*`（无类、
-// 无特殊成员/访问段）；版本宏为纯右值常量表达式，函数内容嵌入版本串。
 TEST(UmbrellaSpecialMembers, VersionSurfaceFreeFunctionAndMacros)
 {
   const char *version = cxx14::smart_ptr_module_version();
@@ -82,9 +45,6 @@ TEST(UmbrellaSpecialMembers, VersionSurfaceFreeFunctionAndMacros)
   EXPECT_TRUE(CXX14_VERSION_ATLEAST(1, 0, 0));
 }
 
-// CONTRACT: cxx14:8 —— 伞头聚合导出的可拷贝类型特殊成员（`=default` 等价）：
-// 默认构造/拷贝构造/拷贝赋值可用且语义独立（引用计数、容器副本、可调用体、
-// 共享 future、错误对象）。
 TEST(UmbrellaSpecialMembers, UmbrellaCopyableTypeSpecialMembers)
 {
   cxx14::shared_ptr<int> shared(new int(1));
@@ -125,7 +85,7 @@ TEST(UmbrellaSpecialMembers, UmbrellaCopyableTypeSpecialMembers)
   callable_assigned = callable_copy;
   EXPECT_EQ(11, callable_assigned());
   callable_copy = &other_result;
-  EXPECT_EQ(11, callable()); /* 拷贝独立 */
+  EXPECT_EQ(11, callable());
   EXPECT_EQ(22, callable_copy());
 
   cxx14::shared_future<int> shared_future_default;
@@ -142,9 +102,6 @@ TEST(UmbrellaSpecialMembers, UmbrellaCopyableTypeSpecialMembers)
   EXPECT_EQ(7, shared_result_copy.get());
 }
 
-// CONTRACT: cxx14:8 —— 伞头聚合导出的 move-only / 非拷贝类型特殊成员：默认构造、
-// tag 移动（`unique_ptr`）；并发/原子/承诺类默认构造与正常使用（拷贝封印由探针
-// 在编译期锁定）。
 TEST(UmbrellaSpecialMembers, UmbrellaMoveOnlyAndNonCopyableTypeSpecialMembers)
 {
   cxx14::unique_ptr<int> source(new int(5));
@@ -189,10 +146,10 @@ TEST(UmbrellaSpecialMembers, UmbrellaMoveOnlyAndNonCopyableTypeSpecialMembers)
   EXPECT_EQ(2, atomic_value.exchange(3));
   EXPECT_EQ(3, atomic_value.load());
 
-  cxx14::atomic_flag flag; /* 默认构造显式清零（cxx14 文档化差异，atomic A16） */
+  cxx14::atomic_flag flag;
   flag.clear();
-  EXPECT_FALSE(flag.test_and_set()); /* 返回旧值：清态 -> false 且置位 */
-  EXPECT_TRUE(flag.test_and_set());  /* 已置位 -> true */
+  EXPECT_FALSE(flag.test_and_set());
+  EXPECT_TRUE(flag.test_and_set());
   flag.clear();
 
   cxx14::condition_variable condition;
@@ -206,8 +163,6 @@ TEST(UmbrellaSpecialMembers, UmbrellaMoveOnlyAndNonCopyableTypeSpecialMembers)
   EXPECT_FALSE(invalid_future.valid());
 }
 
-// CONTRACT: cxx14:8 —— 伞头聚合导出的默认构造矩阵：move-only/容器/时间/错误/
-// 函数/并发对象默认构造后的可观察空态。
 TEST(UmbrellaSpecialMembers, UmbrellaDefaultConstructionMatrix)
 {
   cxx14::unique_ptr<int> unique_empty;
@@ -250,8 +205,6 @@ TEST(UmbrellaSpecialMembers, UmbrellaDefaultConstructionMatrix)
   (void)flag_empty;
 }
 
-// CONTRACT: cxx14:8 —— 访问控制：`enable_shared_from_this` 特殊成员 protected——
-// 派生类可默认构造/拷贝并正常使用 `shared_from_this`（直接实例化由探针锁定拒绝）。
 TEST(UmbrellaSpecialMembers, UmbrellaProtectedAccessThroughDerivation)
 {
   cxx14::shared_ptr<esft_object> owner = cxx14::make_shared<esft_object>(4);
@@ -267,8 +220,6 @@ TEST(UmbrellaSpecialMembers, UmbrellaProtectedAccessThroughDerivation)
   EXPECT_EQ(raw_owner.get(), raw_from_this.get());
 }
 
-// CONTRACT: cxx14:8 —— 聚合值类型与错误对象的拷贝/赋值独立语义（pair/tuple/
-// bitset/duration/type_index/exception_ptr/system_error）。
 TEST(UmbrellaSpecialMembers, UmbrellaCopyIndependenceAndValueSemantics)
 {
   cxx14::pair<int, int> pair_value(1, 2);
@@ -328,8 +279,6 @@ TEST(UmbrellaSpecialMembers, UmbrellaCopyIndependenceAndValueSemantics)
   EXPECT_TRUE(error_assigned.what() != 0);
 }
 
-// CONTRACT: cxx14:3 —— 「先模块头、后伞头、重复伞头」包含顺序下（本 TU 顶部即该
-// 顺序），版本面与特殊成员语义不变。
 TEST(UmbrellaSpecialMembers, SpecialMemberSemanticsAfterModuleFirstAndRepeatedInclude)
 {
   EXPECT_EQ(CXX14_VERSION, CXX14_VERSION_ENCODE(CXX14_VERSION_MAJOR,

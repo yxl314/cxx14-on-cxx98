@@ -1,15 +1,3 @@
-// Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
-// 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
-// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
-
-// cxx14 error 模块 nested_exception / throw_with_nested / rethrow_if_nested 单元测试。
-//
-// 契约行：docs/test-contract/error.md 的 #14、#15、#16（A 类），以及 #3 的
-// terminate 路径证据。只包含公开聚合头 <cxx14/error/error.hpp>；
-// 不依赖实现差异（terminate 用 set_terminate + 退出码观测）。
-
 #include <gtest/gtest.h>
 
 #include <cxx14/error/error.hpp>
@@ -22,7 +10,6 @@
 namespace
 {
 
-// 非多态类类型：#15 的「包装成同时派生自 T 与 nested_exception 的对象」。
 struct plain_value
 {
   int value;
@@ -31,13 +18,11 @@ struct plain_value
   explicit plain_value(int __value) : value(__value) { }
 };
 
-// 用户声明析构（C++98 中可抛规范）的类型：#15 的 BUG-error-003 回归边界。
 struct user_destructor
 {
   ~user_destructor() { }
 };
 
-// 已派生自 nested_exception 的类型：#15 的「原样 throw」分支。
 struct already_nested : cxx14::nested_exception
 {
   int tag;
@@ -45,13 +30,11 @@ struct already_nested : cxx14::nested_exception
   already_nested() : tag(7) { }
 };
 
-// 多态但未派生 nested_exception：#16 的「无效果」分支。
 struct polymorphic_plain
 {
   virtual ~polymorphic_plain() { }
 };
 
-// 多态且派生 nested_exception：#16 的重抛分支。
 struct polymorphic_nested : cxx14::nested_exception
 {
   int tag;
@@ -87,16 +70,14 @@ void rethrow_if_nested_empty_base()
   cxx14::rethrow_if_nested(empty);
 }
 
-} // namespace
+}
 
-// CONTRACT: error:14 —— 默认构造在 catch 之外不捕获任何异常
 TEST(ErrorNested, DefaultConstructorOutsideCatchIsEmpty)
 {
   cxx14::nested_exception holder;
   EXPECT_FALSE(holder.nested_ptr());
 }
 
-// CONTRACT: error:14 —— 默认构造在 catch 内捕获当前异常
 TEST(ErrorNested, DefaultConstructorCapturesCurrentException)
 {
   cxx14::nested_exception holder;
@@ -116,7 +97,6 @@ TEST(ErrorNested, DefaultConstructorCapturesCurrentException)
   EXPECT_FALSE(!holder.nested_ptr());
 }
 
-// CONTRACT: error:14 —— 拷贝/赋值保持 nested_ptr 指向同一异常对象
 TEST(ErrorNested, CopyAndAssignmentPreserveNestedPointer)
 {
   cxx14::nested_exception original;
@@ -138,7 +118,6 @@ TEST(ErrorNested, CopyAndAssignmentPreserveNestedPointer)
   EXPECT_TRUE(assigned.nested_ptr() == original.nested_ptr());
 }
 
-// CONTRACT: error:14 —— 虚析构：经 nested_exception* 删除派生对象
 TEST(ErrorNested, VirtualDestructorRunsForDerived)
 {
   bool destroyed = false;
@@ -149,7 +128,6 @@ TEST(ErrorNested, VirtualDestructorRunsForDerived)
   EXPECT_TRUE(destroyed);
 }
 
-// CONTRACT: error:14 —— rethrow_nested 重抛捕获到的内层异常（保留动态类型）
 TEST(ErrorNested, RethrowNestedThrowsCapturedException)
 {
   cxx14::nested_exception holder;
@@ -180,8 +158,6 @@ TEST(ErrorNested, RethrowNestedThrowsCapturedException)
   EXPECT_TRUE(caught);
 }
 
-// CONTRACT: error:3 —— rethrow_nested 无内层时调用 terminate（处理器用退出码观测）
-// CONTRACT: error:14 —— 无内层嵌套的终止行为
 TEST(ErrorNested, RethrowNestedWithoutNestedTerminates)
 {
   cxx14::terminate_handler previous = cxx14::set_terminate(&terminate_handler_exits_with_code);
@@ -192,7 +168,6 @@ TEST(ErrorNested, RethrowNestedWithoutNestedTerminates)
   cxx14::set_terminate(previous);
 }
 
-// CONTRACT: error:15 —— 类类型包装：异常对象同时派生自 T 与 nested_exception
 TEST(ErrorNested, ThrowWithNestedWrapsClassType)
 {
   try
@@ -211,7 +186,6 @@ TEST(ErrorNested, ThrowWithNestedWrapsClassType)
     }
 }
 
-// CONTRACT: error:15 —— 非类类型原样 throw（不得实例化 _Nested_exception<int>）
 TEST(ErrorNested, ThrowWithNestedNonClassThrowsValue)
 {
   try
@@ -228,7 +202,6 @@ TEST(ErrorNested, ThrowWithNestedNonClassThrowsValue)
     }
 }
 
-// CONTRACT: error:15 —— BUG-error-003：用户声明析构的类型仍可包装
 TEST(ErrorNested, ThrowWithNestedUserDeclaredDestructor)
 {
   try
@@ -246,7 +219,6 @@ TEST(ErrorNested, ThrowWithNestedUserDeclaredDestructor)
     }
 }
 
-// CONTRACT: error:15 —— 已派生 nested_exception 的类型原样 throw（不再包装）
 TEST(ErrorNested, ThrowWithNestedDerivedThrowsAsIs)
 {
   try
@@ -264,7 +236,6 @@ TEST(ErrorNested, ThrowWithNestedDerivedThrowsAsIs)
     }
 }
 
-// CONTRACT: error:16 —— 动态类型派生 nested_exception 时重抛内层异常
 TEST(ErrorNested, RethrowIfNestedRethrowsCaptured)
 {
   polymorphic_nested holder;
@@ -295,7 +266,6 @@ TEST(ErrorNested, RethrowIfNestedRethrowsCaptured)
   EXPECT_TRUE(caught);
 }
 
-// CONTRACT: error:16 —— 经 nested_exception 基类引用同样重抛
 TEST(ErrorNested, RethrowIfNestedThroughBaseReference)
 {
   polymorphic_nested holder;
@@ -327,28 +297,23 @@ TEST(ErrorNested, RethrowIfNestedThroughBaseReference)
   EXPECT_TRUE(caught);
 }
 
-// CONTRACT: error:16 —— 非多态类型无效果（BUG-error-005：SFINAE 守卫，不硬错误）
 TEST(ErrorNested, RethrowIfNestedNonPolymorphicHasNoEffect)
 {
   EXPECT_NO_THROW(cxx14::rethrow_if_nested(polymorphic_plain()));
   EXPECT_NO_THROW(cxx14::rethrow_if_nested(plain_value()));
 }
 
-// CONTRACT: error:16 —— 非类类型无效果（不得触发 dynamic_cast 硬错误）
 TEST(ErrorNested, RethrowIfNestedNonClassHasNoEffect)
 {
   EXPECT_NO_THROW(cxx14::rethrow_if_nested(5));
 }
 
-// CONTRACT: error:16 —— 多态但未派生 nested_exception 的类型无效果
 TEST(ErrorNested, RethrowIfNestedPolymorphicNonNestedHasNoEffect)
 {
   polymorphic_plain plain;
   EXPECT_NO_THROW(cxx14::rethrow_if_nested(plain));
 }
 
-// CONTRACT: error:3 —— rethrow_if_nested 命中空 nested_exception 时调用 terminate
-// CONTRACT: error:16 —— 空嵌套基的重抛终止行为
 TEST(ErrorNested, RethrowIfNestedEmptyBaseTerminates)
 {
   cxx14::terminate_handler previous = cxx14::set_terminate(&terminate_handler_exits_with_code);

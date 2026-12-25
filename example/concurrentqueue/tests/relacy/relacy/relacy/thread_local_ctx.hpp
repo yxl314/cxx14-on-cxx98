@@ -1,12 +1,3 @@
-/*  Relacy Race Detector
- *  Copyright (c) 2008-2013, Dmitry S. Vyukov
- *  All rights reserved.
- *  This software is provided AS-IS with no warranty, either express or implied.
- *  This software is distributed under a license and may not be copied,
- *  modified or distributed except as expressly authorized under the
- *  terms of the license contained in the file LICENSE in this distribution.
- */
-
 #ifndef RL_THREAD_LOCAL_CTX_HPP
 #define RL_THREAD_LOCAL_CTX_HPP
 #ifdef _MSC_VER
@@ -27,7 +18,7 @@ struct thread_local_context_iface
     virtual void        thread_local_free           (int index) = 0;
     virtual void        thread_local_set            (int index, intptr_t value) = 0;
     virtual intptr_t    thread_local_get            (int index) = 0;
-    virtual             ~thread_local_context_iface () {} // to calm down g++
+    virtual             ~thread_local_context_iface () {}
 };
 
 

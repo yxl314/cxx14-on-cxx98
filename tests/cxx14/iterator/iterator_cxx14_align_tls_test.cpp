@@ -1,30 +1,3 @@
-// Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
-// 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
-// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
-
-// iterator · C++14 标准模式对齐 / over-aligned 元素 / thread_local 审查（1.1.8）
-//
-// 审查口径（C++14 标准 / GCC 6.4 参考实现 / 审查范围 §5）：
-//   * 对齐：iterator 模块自身不分配堆内存（无 new/malloc），也不使用
-//     alignas/alignof/aligned_storage/max_align_t/operator new；对齐面集中在
-//     「迭代器/适配器持有或解引用 over-aligned 元素」的地址保持：指针迭代器、
-//     reverse_iterator、move_iterator、插入迭代器与 istream_iterator 成员
-//     _Tp _M_value。本用例用 alignas(64)/alignas(1024) 元素与带私有
-//     operator& 的元素验证：解引用/operator-> 返回元素真实地址且满足
-//     alignof(T)；TLS 对象作为输入时同样成立。
-//   * thread_local：C++14 标准存储期说明符；iterator 公开面不提供 TLS API，
-//     也无 thread_local/__thread 载体（1.1.8 报告 B/C 登记）。本用例验证
-//     thread_local over-aligned 数组作为迭代器输入时地址对齐、TLS 实例按线程
-//     隔离，且迭代器不携带隐式跨线程状态。
-//   * [[noreturn]] / [[deprecated]] / [[carries_dependency]]：iterator 公开面
-//     没有适用消费点（1.1.8 报告 B/C 登记，grep 证据见报告）；本用例不伪造
-//     消费点；严格档 -Werror -Wdeprecated-declarations 编译并调用公开面即哨兵。
-// 不引用任何内部名；不写平台/编译器条件分支（tests/cxx14 目录规则：允许 std
-// 对拍，禁测试侧宏）。
-// 覆盖契约行见各 TEST 前的 // CONTRACT: iterator:<row>。
-
 #include <cxx14/iterator/iterator.hpp>
 
 #include <cstddef>
@@ -39,8 +12,6 @@
 
 namespace
 {
-
-// ---- over-aligned 测试元素 ----
 
 struct Pinned64
 {
@@ -59,9 +30,6 @@ struct PinnedWide
   explicit PinnedWide(int k) : key(k) {}
 };
 
-// 私有 operator&：reverse_iterator/istream_iterator 的 operator-> 必须用
-// addressof 绕过用户重载取真实地址（DR 2188 / 契约 #14、#24）。self() 返回
-// 真实 this 而不经 operator&，作为期望地址对照。
 struct PinnedNoAmp
 {
   alignas(64) int key;
@@ -74,9 +42,6 @@ private:
   PinnedNoAmp* operator&() const { return 0; }
 };
 
-// istream_iterator 的成员 _Tp _M_value 必须按 alignof(_Tp) 对齐；字面类型使
-// 1.1.6 的 constexpr 默认构造可正常实例化。私有 operator& 验证 operator-> 走
-// addressof（契约 #24）。
 struct PinnedRead
 {
   alignas(64) int value;
@@ -98,7 +63,6 @@ std::istream& operator>>(std::istream& in, PinnedRead& value)
   return in >> value.value;
 }
 
-// TLS 用例元素：可默认构造/赋值即可。
 struct PinnedTls
 {
   alignas(64) int key;
@@ -106,8 +70,6 @@ struct PinnedTls
   PinnedTls() : key(0) {}
 };
 
-// over-aligned 插入目标容器：固定存储、无动态分配；容器地址/元素地址均受控。
-// 私有 operator& 验证插入器构造走 addressof（契约 #18–#20 的地址绕过备注）。
 struct PinnedSink
 {
   typedef Pinned64 value_type;
@@ -146,10 +108,7 @@ private:
   PinnedSink* operator&() const { return 0; }
 };
 
-// 宿主 std tag 派生类型：用于验证 normalize_iterator_tag 的「最派生类别」归一。
 struct HostDerivedTag : std::bidirectional_iterator_tag {};
-
-// ---- 编译期断言：对齐与 traits（实现定义项锁 GCC 6.4 可观察形态） ----
 
 static_assert(alignof(Pinned64) == 64, "Pinned64 对齐 64");
 static_assert(sizeof(Pinned64) % 64 == 0, "Pinned64 大小为对齐整数倍");
@@ -160,12 +119,10 @@ static_assert(alignof(PinnedRead) == 64, "PinnedRead 对齐 64");
 static_assert(alignof(PinnedTls) == 64, "PinnedTls 对齐 64");
 static_assert(alignof(PinnedSink) == 64, "PinnedSink 对齐 64");
 
-// istream_iterator 持有 _Tp _M_value 成员；成员对齐不得弱于元素对齐。
 static_assert(alignof(cxx14::istream_iterator<PinnedRead>)
                   >= alignof(PinnedRead),
               "istream_iterator 成员 _Tp 对齐保持");
 
-// 1.1.6 不回退：字面 T 的 istream_iterator 拷贝仍平凡/noexcept/平凡析构。
 static_assert(std::is_trivially_copyable<PinnedRead>::value,
               "PinnedRead 平凡可拷贝");
 static_assert(
@@ -178,7 +135,6 @@ static_assert(
     std::is_nothrow_copy_constructible<cxx14::istream_iterator<PinnedRead> >::value,
     "istream_iterator 拷贝不抛不回退");
 
-// 指针 traits（契约 #7/#8）。
 static_assert(
     std::is_same<cxx14::iterator_traits<Pinned64*>::iterator_category,
                  cxx14::random_access_iterator_tag>::value,
@@ -212,7 +168,6 @@ static_assert(
                  const Pinned64&>::value,
     "const Pinned64* reference");
 
-// 适配器 traits（契约 #37）与非回归：move_iterator 的 B 载体 tag<T>、pointer=底层迭代器。
 static_assert(
     std::is_same<cxx14::reverse_iterator<Pinned64*>::value_type,
                  Pinned64>::value,
@@ -258,7 +213,6 @@ static_assert(
                  const PinnedRead&>::value,
     "istream_iterator reference");
 
-// 宿主 std 互操作断言（契约 #35/#36/#39/#40）。
 static_assert(
     std::is_same<cxx14::iterator_traits<std::vector<int>::iterator>::
                      iterator_category,
@@ -282,22 +236,9 @@ static_assert(
                  cxx14::random_access_iterator_tag>::value,
     "iterator_category_t 指针对齐 random_access（#40）");
 
-// ---- TLS 载体（用户侧）：thread_local over-aligned 数组与计数器 ----
 thread_local PinnedTls g_tls_values[8];
 thread_local int g_tls_sum = 0;
 
-// ---------------------------------------------------------------------------
-// 指针/数组 range access：over-aligned 元素的地址保持与 begin/end/rbegin/rend。
-// ---------------------------------------------------------------------------
-// CONTRACT: iterator:7
-// CONTRACT: iterator:8
-// CONTRACT: iterator:9
-// CONTRACT: iterator:10
-// CONTRACT: iterator:11
-// CONTRACT: iterator:28
-// CONTRACT: iterator:29
-// CONTRACT: iterator:30
-// CONTRACT: iterator:31
 TEST(IteratorCxx14AlignTls, OverAlignedPointerRangeAccessKeepsAlignment)
 {
   Pinned64 values[4];
@@ -324,7 +265,6 @@ TEST(IteratorCxx14AlignTls, OverAlignedPointerRangeAccessKeepsAlignment)
       EXPECT_EQ(values[i].serial, 10 + i);
     }
 
-  // advance/next/prev 只做指针算术，结果仍指向对齐的元素。
   Pinned64* cursor = cxx14::begin(values);
   cxx14::advance(cursor, 2);
   EXPECT_EQ(cursor, values + 2);
@@ -336,7 +276,6 @@ TEST(IteratorCxx14AlignTls, OverAlignedPointerRangeAccessKeepsAlignment)
   EXPECT_EQ(cxx14::prev(values + 2, 2), values);
   EXPECT_EQ(cxx14::next(values + 1, 2)->key, 4);
 
-  // 数组反向 range access 走 reverse_iterator；解引用/operator-> 地址保持。
   cxx14::reverse_iterator<Pinned64*> rb = cxx14::rbegin(values);
   EXPECT_EQ(rb.base(), values + 4);
   EXPECT_EQ(rb.operator->(), values + 3);
@@ -349,7 +288,6 @@ TEST(IteratorCxx14AlignTls, OverAlignedPointerRangeAccessKeepsAlignment)
   EXPECT_EQ(cxx14::crend(values).base(), values);
   EXPECT_EQ(cxx14::distance(cxx14::rbegin(values), cxx14::rend(values)), 4);
 
-  // alignas(1024)：更大对齐档位在 range/反向路径上同样保持。
   PinnedWide wide[3];
   for (int i = 0; i < 3; ++i)
     wide[i].key = i + 1;
@@ -370,18 +308,6 @@ TEST(IteratorCxx14AlignTls, OverAlignedPointerRangeAccessKeepsAlignment)
   EXPECT_EQ((*wr).key, 3);
 }
 
-// ---------------------------------------------------------------------------
-// reverse_iterator / move_iterator：over-aligned 元素的解引用与 operator->
-// 地址保持（reverse 不缓存、move 的 pointer=底层迭代器）。
-// ---------------------------------------------------------------------------
-// CONTRACT: iterator:12
-// CONTRACT: iterator:13
-// CONTRACT: iterator:14
-// CONTRACT: iterator:15
-// CONTRACT: iterator:16
-// CONTRACT: iterator:17
-// CONTRACT: iterator:21
-// CONTRACT: iterator:23
 TEST(IteratorCxx14AlignTls, OverAlignedReverseAndMoveIteratorsKeepAlignment)
 {
   Pinned64 values[4];
@@ -391,7 +317,6 @@ TEST(IteratorCxx14AlignTls, OverAlignedReverseAndMoveIteratorsKeepAlignment)
       values[i].serial = 20 + i;
     }
 
-  // reverse_iterator 解引用与 operator-> 均指向真实元素，地址满足 64 对齐。
   cxx14::reverse_iterator<Pinned64*> rev(values + 4);
   for (int i = 3; i >= 0; --i)
     {
@@ -418,8 +343,6 @@ TEST(IteratorCxx14AlignTls, OverAlignedReverseAndMoveIteratorsKeepAlignment)
   EXPECT_EQ(r2[2].key, 2);
   EXPECT_EQ(reinterpret_cast<std::size_t>(&r2[2]) % alignof(Pinned64),
             std::size_t(0));
-  // reverse_iterator 的关系/差语义按标准反向：r2 指向 values[3]，r3 指向
-  // values[1]，故 r2 < r3；r2 - r3 = r3.base() - r2.base() = -2。
   EXPECT_TRUE(r2 < cxx14::reverse_iterator<Pinned64*>(values + 2));
   EXPECT_FALSE(r2 > cxx14::reverse_iterator<Pinned64*>(values + 2));
   cxx14::reverse_iterator<Pinned64*> r3 =
@@ -429,8 +352,6 @@ TEST(IteratorCxx14AlignTls, OverAlignedReverseAndMoveIteratorsKeepAlignment)
   EXPECT_EQ(r2 - r3, -2);
   EXPECT_TRUE(r3 > r2);
 
-  // move_iterator：解引用返回 tag<T> 载体（既有 B），载体所标对象地址保持对齐；
-  // operator-> 返回底层指针；运算符保持指针语义。
   cxx14::move_iterator<Pinned64*> mit(values);
   for (int i = 0; i < 4; ++i)
     {
@@ -464,8 +385,6 @@ TEST(IteratorCxx14AlignTls, OverAlignedReverseAndMoveIteratorsKeepAlignment)
   EXPECT_TRUE(m3 > m2);
   EXPECT_EQ(m2 - cxx14::move_iterator<Pinned64*>(values + 4), -4);
 
-  // move_iterator<const T*>：cv 类引用按 keep-ref 保留为 const T&（非 tag；
-  // 1.1.1 B），地址仍满足 over-aligned 要求。
   cxx14::move_iterator<const Pinned64*> cmit(values);
   EXPECT_EQ(&(*cmit), values);
   EXPECT_EQ(reinterpret_cast<std::size_t>(&(*cmit)) % alignof(Pinned64),
@@ -474,7 +393,6 @@ TEST(IteratorCxx14AlignTls, OverAlignedReverseAndMoveIteratorsKeepAlignment)
   EXPECT_EQ(cmit.operator->(), values);
   EXPECT_EQ(cmit[3].key, 4);
 
-  // alignas(1024)：更大对齐档位的反向/移动解引用。
   PinnedWide wide[2];
   wide[0].key = 7;
   wide[1].key = 8;
@@ -492,12 +410,6 @@ TEST(IteratorCxx14AlignTls, OverAlignedReverseAndMoveIteratorsKeepAlignment)
             std::size_t(0));
 }
 
-// ---------------------------------------------------------------------------
-// istream_iterator 的成员 _Tp _M_value 按 alignof(_Tp) 对齐；operator-> 走
-// addressof；读取值/状态/后置自增语义不变。
-// ---------------------------------------------------------------------------
-// CONTRACT: iterator:24
-// CONTRACT: iterator:37
 TEST(IteratorCxx14AlignTls, OverAlignedStreamIteratorKeepsMemberAlignment)
 {
   std::istringstream in("11 22 33");
@@ -527,10 +439,8 @@ TEST(IteratorCxx14AlignTls, OverAlignedStreamIteratorKeepsMemberAlignment)
   EXPECT_EQ(seen[2], 33);
   EXPECT_EQ(first, last);
 
-  // 默认构造的 end 迭代器不读取；与值初始化实例相等。
   EXPECT_EQ(last, cxx14::istream_iterator<PinnedRead>());
 
-  // 后置自增：旧副本保留已读值，迭代器前进到下一值。
   std::istringstream in2("7 8");
   cxx14::istream_iterator<PinnedRead> it(in2);
   cxx14::istream_iterator<PinnedRead> end2;
@@ -542,7 +452,6 @@ TEST(IteratorCxx14AlignTls, OverAlignedStreamIteratorKeepsMemberAlignment)
   ++it;
   EXPECT_EQ(it, end2);
 
-  // istream_iterator<const PinnedRead> 式 const 读取路径：T 本身即 PinnedRead。
   std::istringstream in3("9");
   cxx14::istream_iterator<PinnedRead> single(in3);
   EXPECT_EQ(single->value, 9);
@@ -554,13 +463,6 @@ TEST(IteratorCxx14AlignTls, OverAlignedStreamIteratorKeepsMemberAlignment)
   EXPECT_EQ(single, end2);
 }
 
-// ---------------------------------------------------------------------------
-// 插入迭代器：写入 over-aligned 容器；构造经 addressof 绕过容器私有
-// operator&；元素落在容器存储的真实对齐地址。
-// ---------------------------------------------------------------------------
-// CONTRACT: iterator:18
-// CONTRACT: iterator:19
-// CONTRACT: iterator:20
 TEST(IteratorCxx14AlignTls, OverAlignedInsertersWriteAlignedElements)
 {
   PinnedSink back_sink;
@@ -609,7 +511,6 @@ TEST(IteratorCxx14AlignTls, OverAlignedInsertersWriteAlignedElements)
   EXPECT_EQ(ins_sink.used, 2);
   EXPECT_EQ(ins_sink.storage[0].key, 1);
   EXPECT_EQ(ins_sink.storage[1].key, 2);
-  // 尾插之后在中间位置插入：位于 storage[1] 的元素后移。
   cxx14::insert_iterator<PinnedSink> mid_out =
       cxx14::inserter(ins_sink, ins_sink.storage + 1);
   *mid_out = Pinned64(9, 90);
@@ -624,19 +525,12 @@ TEST(IteratorCxx14AlignTls, OverAlignedInsertersWriteAlignedElements)
               std::size_t(0));
 }
 
-// ---------------------------------------------------------------------------
-// addressof 绕过私有 operator&：reverse_iterator/istream_iterator 的
-// operator-> 返回真实元素地址（DR 2188，契约 #14/#24）。
-// ---------------------------------------------------------------------------
-// CONTRACT: iterator:14
-// CONTRACT: iterator:24
 TEST(IteratorCxx14AlignTls, AddressofArrowBypassesPrivateOperatorAmp)
 {
   PinnedNoAmp values[4];
   for (int i = 0; i < 4; ++i)
     values[i].key = i + 1;
 
-  // 数组元素地址经 values+i 取得；operator-> 不得调用私有 operator&。
   cxx14::reverse_iterator<PinnedNoAmp*> rev(values + 4);
   for (int i = 3; i >= 0; --i)
     {
@@ -667,20 +561,10 @@ TEST(IteratorCxx14AlignTls, AddressofArrowBypassesPrivateOperatorAmp)
   EXPECT_EQ(sit, send);
 }
 
-// ---------------------------------------------------------------------------
-// thread_local：over-aligned TLS 数组作为迭代器输入时地址对齐、按线程隔离；
-// 迭代器不携带隐式跨线程状态（主线程 TLS 数组不被子线程排序/修改污染）。
-// ---------------------------------------------------------------------------
-// CONTRACT: iterator:12
-// CONTRACT: iterator:13
 TEST(IteratorCxx14AlignTls, ThreadLocalOverAlignedIteratorsAreIsolated)
 {
   const std::size_t main_addr =
       reinterpret_cast<std::size_t>(g_tls_values);
-  // 注：AppleClang 的 thread_local 对 alignas(64) 的 TLS 块仅保证 16 字节对齐
-  // （实测基址可落在 48 mod 64；见 docs/验证/1.1.8/iterator.md B 边界），
-  // 因此此处不把 TLS 基址的绝对地址对齐作为可移植断言；下面的元素地址
-  // 保持（operator-> 与 g_tls_values+i 逐元素相等）与线程隔离断言仍然成立。
 
   g_tls_sum = 0;
   for (int i = 0; i < 8; ++i)
@@ -716,7 +600,6 @@ TEST(IteratorCxx14AlignTls, ThreadLocalOverAlignedIteratorsAreIsolated)
   EXPECT_EQ(worker_sum, 836);
   EXPECT_NE(worker_addr, main_addr);
 
-  // 子线程已结束：主线程 TLS 实例保持原值，迭代器无跨线程残留状态。
   EXPECT_EQ(g_tls_sum, 36);
   for (int i = 0; i < 8; ++i)
     EXPECT_EQ(g_tls_values[i].key, i + 1);
@@ -730,16 +613,6 @@ TEST(IteratorCxx14AlignTls, ThreadLocalOverAlignedIteratorsAreIsolated)
   EXPECT_EQ(main_rev, cxx14::reverse_iterator<PinnedTls*>(g_tls_values));
 }
 
-// ---------------------------------------------------------------------------
-// 公开面哨兵：宿主 std 迭代器互操作、normalize/category 辅助与反向适配在
-// 严格警告（-Wall -Wextra -Werror -pedantic-errors）下全部可用；无
-// [[noreturn]]/[[deprecated]]/[[carries_dependency]] 公开消费点。
-// ---------------------------------------------------------------------------
-// CONTRACT: iterator:35
-// CONTRACT: iterator:36
-// CONTRACT: iterator:37
-// CONTRACT: iterator:39
-// CONTRACT: iterator:40
 TEST(IteratorCxx14AlignTls, PublicSurfaceSentinelCompilesUnderStrictWarnings)
 {
   std::vector<int> host;
@@ -775,4 +648,4 @@ TEST(IteratorCxx14AlignTls, PublicSurfaceSentinelCompilesUnderStrictWarnings)
   EXPECT_EQ(cxx14::make_reverse_iterator(host.end()).operator->(), &host[2]);
 }
 
-} // namespace
+}

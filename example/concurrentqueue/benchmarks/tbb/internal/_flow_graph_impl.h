@@ -1,23 +1,3 @@
-/*
-    Copyright 2005-2014 Intel Corporation.  All Rights Reserved.
-
-    This file is part of Threading Building Blocks. Threading Building Blocks is free software;
-    you can redistribute it and/or modify it under the terms of the GNU General Public License
-    version 2  as  published  by  the  Free Software Foundation.  Threading Building Blocks is
-    distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the
-    implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
-    See  the GNU General Public License for more details.   You should have received a copy of
-    the  GNU General Public License along with Threading Building Blocks; if not, write to the
-    Free Software Foundation, Inc.,  51 Franklin St,  Fifth Floor,  Boston,  MA 02110-1301 USA
-
-    As a special exception,  you may use this file  as part of a free software library without
-    restriction.  Specifically,  if other files instantiate templates  or use macros or inline
-    functions from this file, or you compile this file and link it with other files to produce
-    an executable,  this file does not by itself cause the resulting executable to be covered
-    by the GNU General Public License. This exception does not however invalidate any other
-    reasons why the executable file might be covered by the GNU General Public License.
-*/
-
 #ifndef __TBB__flow_graph_impl_H
 #define __TBB__flow_graph_impl_H
 
@@ -31,9 +11,6 @@ namespace internal {
         enum graph_buffer_policy { rejecting, reserving, queueing, tag_matching };
     }
 
-// -------------- function_body containers ----------------------
-
-    //! A functor that takes no input and generates a value of type Output
     template< typename Output >
     class source_body : tbb::internal::no_assign {
     public:
@@ -45,17 +22,16 @@ namespace internal {
 #endif
     };
 
-    //! The leaf for source_body
     template< typename Output, typename Body>
     class source_body_leaf : public source_body<Output> {
     public:
         source_body_leaf( const Body &_body ) : body(_body), init_body(_body) { }
-        /*override*/ bool operator()(Output &output) { return body( output ); }
-        /*override*/ source_body_leaf* clone() {
+         bool operator()(Output &output) { return body( output ); }
+         source_body_leaf* clone() {
             return new source_body_leaf< Output, Body >(init_body);
         }
 #if TBB_PREVIEW_FLOW_GRAPH_FEATURES
-        /*override*/ void reset_body() {
+         void reset_body() {
             body = init_body;
         }
 #endif
@@ -65,7 +41,6 @@ namespace internal {
         Body init_body;
     };
 
-    //! A functor that takes an Input and generates an Output
     template< typename Input, typename Output >
     class function_body : tbb::internal::no_assign {
     public:
@@ -77,19 +52,18 @@ namespace internal {
 #endif
     };
 
-    //! the leaf for function_body
     template <typename Input, typename Output, typename B>
     class function_body_leaf : public function_body< Input, Output > {
     public:
         function_body_leaf( const B &_body ) : body(_body), init_body(_body) { }
         Output operator()(const Input &i) { return body(i); }
 #if TBB_PREVIEW_FLOW_GRAPH_FEATURES
-        /*override*/ void reset_body() {
+         void reset_body() {
             body = init_body;
         }
 #endif
         B get_body() { return body; }
-        /*override*/ function_body_leaf* clone() {
+         function_body_leaf* clone() {
             return new function_body_leaf< Input, Output, B >(init_body);
         }
     private:
@@ -97,7 +71,6 @@ namespace internal {
         B init_body;
     };
 
-    //! the leaf for function_body specialized for Input and output of continue_msg
     template <typename B>
     class function_body_leaf< continue_msg, continue_msg, B> : public function_body< continue_msg, continue_msg > {
     public:
@@ -107,12 +80,12 @@ namespace internal {
             return i;
         }
 #if TBB_PREVIEW_FLOW_GRAPH_FEATURES
-        /*override*/ void reset_body() {
+         void reset_body() {
             body = init_body;
         }
 #endif
         B get_body() { return body; }
-        /*override*/ function_body_leaf* clone() {
+         function_body_leaf* clone() {
            return new function_body_leaf< continue_msg, continue_msg, B >(init_body);
         }
     private:
@@ -120,7 +93,6 @@ namespace internal {
         B init_body;
     };
 
-    //! the leaf for function_body specialized for Output of continue_msg
     template <typename Input, typename B>
     class function_body_leaf< Input, continue_msg, B> : public function_body< Input, continue_msg > {
     public:
@@ -130,12 +102,12 @@ namespace internal {
             return continue_msg();
         }
 #if TBB_PREVIEW_FLOW_GRAPH_FEATURES
-        /*override*/ void reset_body() {
+         void reset_body() {
             body = init_body;
         }
 #endif
         B get_body() { return body; }
-        /*override*/ function_body_leaf* clone() {
+         function_body_leaf* clone() {
             return new function_body_leaf< Input, continue_msg, B >(init_body);
         }
     private:
@@ -143,7 +115,6 @@ namespace internal {
         B init_body;
     };
 
-    //! the leaf for function_body specialized for Input of continue_msg
     template <typename Output, typename B>
     class function_body_leaf< continue_msg, Output, B > : public function_body< continue_msg, Output > {
     public:
@@ -152,12 +123,12 @@ namespace internal {
             return body(i);
         }
 #if TBB_PREVIEW_FLOW_GRAPH_FEATURES
-        /*override*/ void reset_body() {
+         void reset_body() {
             body = init_body;
         }
 #endif
         B get_body() { return body; }
-        /*override*/ function_body_leaf* clone() {
+         function_body_leaf* clone() {
             return new function_body_leaf< continue_msg, Output, B >(init_body);
         }
     private:
@@ -165,33 +136,31 @@ namespace internal {
         B init_body;
     };
 
-    //! function_body that takes an Input and a set of output ports
     template<typename Input, typename OutputSet>
     class multifunction_body : tbb::internal::no_assign {
     public:
         virtual ~multifunction_body () {}
-        virtual void operator()(const Input &/* input*/, OutputSet &/*oset*/) = 0;
+        virtual void operator()(const Input & , OutputSet & ) = 0;
         virtual multifunction_body* clone() = 0;
 #if TBB_PREVIEW_FLOW_GRAPH_FEATURES
         virtual void reset_body() = 0;
 #endif
     };
 
-    //! leaf for multifunction.  OutputSet can be a std::tuple or a vector.
     template<typename Input, typename OutputSet, typename B>
     class multifunction_body_leaf : public multifunction_body<Input, OutputSet> {
     public:
         multifunction_body_leaf(const B &_body) : body(_body), init_body(_body) { }
         void operator()(const Input &input, OutputSet &oset) {
-            body(input, oset); // body may explicitly put() to one or more of oset.
+            body(input, oset);
         }
 #if TBB_PREVIEW_FLOW_GRAPH_FEATURES
-        /*override*/ void reset_body() {
+         void reset_body() {
             body = init_body;
         }
 #endif
         B get_body() { return body; }
-        /*override*/ multifunction_body_leaf* clone() {
+         multifunction_body_leaf* clone() {
             return new multifunction_body_leaf<Input, OutputSet,B>(init_body);
         }
     private:
@@ -199,11 +168,6 @@ namespace internal {
         B init_body;
     };
 
-// --------------------------- end of function_body containers ------------------------
-
-// --------------------------- node task bodies ---------------------------------------
-
-    //! A task that calls a node's forward_task function
     template< typename NodeType >
     class forward_task_bypass : public task {
 
@@ -220,8 +184,6 @@ namespace internal {
         }
     };
 
-    //! A task that calls a node's apply_body_bypass function, passing in an input of type Input
-    //  return the task* unless it is SUCCESSFULLY_ENQUEUED, in which case return NULL
     template< typename NodeType, typename Input >
     class apply_body_task_bypass : public task {
 
@@ -239,7 +201,6 @@ namespace internal {
         }
     };
 
-    //! A task that calls a node's apply_body function with no input
     template< typename NodeType >
     class source_task_bypass : public task {
 
@@ -256,15 +217,11 @@ namespace internal {
         }
     };
 
-// ------------------------ end of node task bodies -----------------------------------
-
-    //! An empty functor that takes an Input and returns a default constructed Output
     template< typename Input, typename Output >
     struct empty_body {
        Output operator()( const Input & ) const { return Output(); }
     };
 
-    //! A node_cache maintains a std::queue of elements of type T.  Each operation is protected by a lock.
     template< typename T, typename M=spin_mutex >
     class node_cache {
         public:
@@ -285,7 +242,7 @@ namespace internal {
             typename my_mutex_type::scoped_lock lock( my_mutex );
             for ( size_t i = internal_size(); i != 0; --i ) {
                 T &s = internal_pop();
-                if ( &s == &n )  return;  // only remove one predecessor per request
+                if ( &s == &n )  return;
                 internal_push(s);
             }
         }
@@ -311,7 +268,7 @@ namespace internal {
             typename my_mutex_type::scoped_lock lock(my_mutex);
             return (size_t)(my_built_predecessors.edge_count());
         }
-#endif  /* TBB_PREVIEW_FLOW_GRAPH_FEATURES */ 
+#endif   
 
     protected:
 
@@ -322,22 +279,18 @@ namespace internal {
         edge_container<T> my_built_predecessors;
 #endif
 
-        // Assumes lock is held
         inline bool internal_empty( )  {
             return my_q.empty();
         }
 
-        // Assumes lock is held
         inline size_type internal_size( )  {
             return my_q.size();
         }
 
-        // Assumes lock is held
         inline void internal_push( T &n )  {
             my_q.push(&n);
         }
 
-        // Assumes lock is held
         inline T &internal_pop() {
             T *v = my_q.front();
             my_q.pop();
@@ -346,7 +299,6 @@ namespace internal {
 
     };
 
-    //! A cache of predecessors that only supports try_get
     template< typename T, typename M=spin_mutex >
     class predecessor_cache : public node_cache< sender<T>, M > {
     public:
@@ -373,15 +325,12 @@ namespace internal {
                     src = &this->internal_pop();
                 }
 
-                // Try to get from this sender
                 msg = src->try_get( v );
 
                 if (msg == false) {
-                    // Relinquish ownership of the edge
                     if ( my_owner)
                         src->register_successor( *my_owner );
                 } else {
-                    // Retain ownership of the edge
                     this->add(*src);
                 }
             } while ( msg == false );
@@ -414,7 +363,6 @@ namespace internal {
         successor_type *my_owner;
     };
 
-    //! An cache of predecessors that supports requests and reservations
     template< typename T, typename M=spin_mutex >
     class reservable_predecessor_cache : public predecessor_cache< T, M > {
     public:
@@ -438,16 +386,13 @@ namespace internal {
                     reserved_src = &this->internal_pop();
                 }
 
-                // Try to get from this sender
                 msg = reserved_src->try_reserve( v );
 
                 if (msg == false) {
                     typename my_mutex_type::scoped_lock lock(this->my_mutex);
-                    // Relinquish ownership of the edge
                     reserved_src->register_successor( *this->my_owner );
                     reserved_src = NULL;
                 } else {
-                    // Retain ownership of the edge
                     this->add( *reserved_src );
                 }
             } while ( msg == false );
@@ -479,7 +424,6 @@ namespace internal {
     };
 
 
-    //! An abstract cache of successors
     template<typename T, typename M=spin_rw_mutex >
     class successor_cache : tbb::internal::no_copy {
     protected:
@@ -523,7 +467,7 @@ namespace internal {
             if (f&rf_extract && my_owner) 
                 my_built_successors.sender_extract(*my_owner);
         }
-#endif /* TBB_PREVIEW_FLOW_GRAPH_FEATURES */
+#endif
 
         successor_cache( ) : my_owner(NULL) {}
 
@@ -562,7 +506,6 @@ namespace internal {
         virtual task * try_put_task( const T &t ) = 0;
      };
 
-    //! An abstract cache of successors, specialized to continue_msg
     template<>
     class successor_cache< continue_msg > : tbb::internal::no_copy {
     protected:
@@ -607,7 +550,7 @@ namespace internal {
             if (f&rf_extract && my_owner) 
                 my_built_successors.sender_extract(*my_owner);
         }
-#endif  /* TBB_PREVIEW_FLOW_GRAPH_FEATURES */
+#endif
 
         successor_cache( ) : my_owner(NULL) {}
 
@@ -628,8 +571,6 @@ namespace internal {
             for ( my_successors_type::iterator i = my_successors.begin();
                   i != my_successors.end(); ++i ) {
                 if ( *i == & r ) {
-                    // TODO: Check if we need to test for continue_receiver before
-                    // removing from r.
                     if ( my_owner )
                         r.remove_predecessor( *my_owner );
                     my_successors.erase(i);
@@ -654,7 +595,6 @@ namespace internal {
 
      };
 
-    //! A cache of successors that are broadcast to
     template<typename T, typename M=spin_rw_mutex>
     class broadcast_cache : public successor_cache<T, M> {
         typedef M my_mutex_type;
@@ -664,19 +604,18 @@ namespace internal {
 
         broadcast_cache( ) {}
 
-        // as above, but call try_put_task instead, and return the last task we received (if any)
-        /*override*/ task * try_put_task( const T &t ) {
+         task * try_put_task( const T &t ) {
             task * last_task = NULL;
             bool upgraded = true;
             typename my_mutex_type::scoped_lock l(this->my_mutex, upgraded);
             typename my_successors_type::iterator i = this->my_successors.begin();
             while ( i != this->my_successors.end() ) {
                 task *new_task = (*i)->try_put_task(t);
-                last_task = combine_tasks(last_task, new_task);  // enqueue if necessary
+                last_task = combine_tasks(last_task, new_task);
                 if(new_task) {
                     ++i;
                 }
-                else {  // failed
+                else {
                     if ( (*i)->register_predecessor(*this->my_owner) ) {
                         if (!upgraded) {
                             l.upgrade_to_writer();
@@ -693,7 +632,6 @@ namespace internal {
 
     };
 
-    //! A cache of successors that are put in a round-robin fashion
     template<typename T, typename M=spin_rw_mutex >
     class round_robin_cache : public successor_cache<T, M> {
         typedef size_t size_type;
@@ -709,7 +647,7 @@ namespace internal {
             return this->my_successors.size();
         }
 
-        /*override*/task *try_put_task( const T &t ) {
+        task *try_put_task( const T &t ) {
             bool upgraded = true;
             typename my_mutex_type::scoped_lock l(this->my_mutex, upgraded);
             typename my_successors_type::iterator i = this->my_successors.begin();
@@ -753,5 +691,5 @@ namespace internal {
 
 }
 
-#endif // __TBB__flow_graph_impl_H
+#endif
 

@@ -1,32 +1,3 @@
-// Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
-// 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
-// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
-
-// algorithm · C++14 标准模式对齐 / over-aligned 临时缓冲区 / thread_local 审查（1.1.8）
-//
-// 审查口径（C++14 标准 / GCC 6.4 参考实现 / 审查范围 §5）：
-//   * 对齐：stable_sort / stable_partition / inplace_merge 的临时缓冲区在原始
-//     存储上直接构造元素。C++14 全局 operator new 只保证基础对齐（long double
-//     量级）；alignof(T) 更大的 over-aligned 元素必须由实现自行保证对齐。
-//     1.1.8 P0 修复：over-aligned 类型改走手工对齐分配/释放，基础对齐类型仍
-//     走 ::operator new/delete（失败折半重试与回退语义不变）。
-//     本用例用 alignas(64)/alignas(128)/alignas(1024) 的带键元素记录每次
-//     构造/赋值/析构地址：数组区间内的地址属于元素本体，区间外地址只可能来自
-//     临时缓冲区；任何此类地址不满足 alignof(T) 即记为错位。
-//   * 异常安全：缓冲区元素拷贝构造抛异常时，已构造的缓冲区元素须被销毁、原始
-//     存储须按同一对齐路径释放、异常原样传播，输入区间保持原值。
-//   * thread_local：C++14 标准存储期说明符；algorithm 公开面不提供 TLS API
-//     （无 thread_local/__thread 载体，B/C 登记见 1.1.8 报告）。本用例验证
-//     thread_local 对象作为算法输入时缓冲区仍按元素对齐，且 TLS 实例按线程
-//     隔离（子线程排序不改变主线程 TLS 数组）。
-//   * [[noreturn]] / [[deprecated]] / [[carries_dependency]]：algorithm 公开
-//     面没有适用消费点（1.1.8 报告登记 B/C），本用例不伪造消费点。
-// 不引用任何内部名；不写平台/编译器条件分支（tests/cxx14 目录规则：允许 std
-// 对拍，禁测试侧宏）。
-// 覆盖契约行见各 TEST 前的 // CONTRACT: algorithm:<row>。
-
 #include <cxx14/algorithm/algorithm.hpp>
 
 #include <gtest/gtest.h>
@@ -36,8 +7,6 @@
 
 namespace
 {
-
-// ---- 地址追踪：只记录与元素类型对齐有关的事实 ----
 
 thread_local int g_ops = 0;
 thread_local int g_misaligned = 0;
@@ -104,9 +73,6 @@ bool matches(const T (&values)[N], const int* keys, const int* serials)
   return true;
 }
 
-// ---- 带追踪的 over-aligned 元素类型 ----
-
-// 对齐 64：可拷贝；构造/赋值/析构都记录自身地址。稳定排序用 key+serial。
 struct PinnedOrder
 {
   alignas(64) int key;
@@ -128,7 +94,6 @@ struct PinnedOrder
   bool operator<(const PinnedOrder& other) const { return key < other.key; }
 };
 
-// 对齐 1024：超过常用 256 字节对齐上限，验证没有硬编码上限。
 struct PinnedWide
 {
   alignas(1024) int key;
@@ -150,8 +115,6 @@ struct PinnedWide
   bool operator<(const PinnedWide& other) const { return key < other.key; }
 };
 
-// 对齐 128：仅实现 tag 搬移（拷贝构造/赋值删除），验证对齐路径仍走
-// placement-new 构造 + tag 搬移，不按字节拷贝。
 struct PinnedTag
 {
   alignas(128) int key;
@@ -176,7 +139,6 @@ struct PinnedTag
   bool operator<(const PinnedTag& other) const { return key < other.key; }
 };
 
-// 对齐 64：拷贝构造按预算抛异常，用于验证 over-aligned 缓冲区的异常清理。
 struct copy_failure
 {
 };
@@ -217,7 +179,6 @@ struct PinnedThrow
   bool operator<(const PinnedThrow& other) const { return key < other.key; }
 };
 
-// 普通对齐：thread_local 数组元素类型（可拷贝），用于 TLS 隔离用例。
 struct TlsItem
 {
   int key;
@@ -269,8 +230,6 @@ TlsWorkerResult run_tls_worker()
   return result;
 }
 
-// ---- 编译期对齐断言 ----
-
 static_assert(alignof(PinnedOrder) == 64, "PinnedOrder 对齐 64");
 static_assert(alignof(PinnedOrder) > alignof(long double),
               "PinnedOrder 超过基础对齐（C++14 operator new 只保证基础对齐）");
@@ -285,13 +244,8 @@ static_assert(sizeof(PinnedOrder) % 64 == 0, "PinnedOrder 大小为对齐整数�
 static_assert(sizeof(PinnedWide) % 1024 == 0, "PinnedWide 大小为对齐整数倍");
 static_assert(sizeof(PinnedTag) % 128 == 0, "PinnedTag 大小为对齐整数倍");
 
-} // namespace
+}
 
-// ---------------------------------------------------------------------------
-// stable_sort：over-aligned 元素的临时缓冲区按 alignof(T) 对齐（alignas(64)、
-// 17 元素触发带缓冲归并 + adaptive 合并）；稳定性与元素内容不受影响。
-// ---------------------------------------------------------------------------
-// CONTRACT: algorithm:56
 TEST(AlgorithmCxx14AlignTls, OverAlignedStableSortUsesAlignedBuffer)
 {
   reset_tracking();
@@ -316,11 +270,6 @@ TEST(AlgorithmCxx14AlignTls, OverAlignedStableSortUsesAlignedBuffer)
   EXPECT_LE(values[0].key, values[16].key);
 }
 
-// ---------------------------------------------------------------------------
-// inplace_merge：16 元素（8+8）的 over-aligned 归并使用对齐临时缓冲区；
-// 等价键按左半区在前保持稳定。
-// ---------------------------------------------------------------------------
-// CONTRACT: algorithm:67
 TEST(AlgorithmCxx14AlignTls, OverAlignedInplaceMergeUsesAlignedBuffer)
 {
   reset_tracking();
@@ -351,11 +300,6 @@ TEST(AlgorithmCxx14AlignTls, OverAlignedInplaceMergeUsesAlignedBuffer)
     }
 }
 
-// ---------------------------------------------------------------------------
-// stable_partition：16 元素 over-aligned 稳定划分使用对齐临时缓冲区；
-// 谓词为真的元素保持原相对顺序排在后面。
-// ---------------------------------------------------------------------------
-// CONTRACT: algorithm:51
 TEST(AlgorithmCxx14AlignTls, OverAlignedStablePartitionUsesAlignedBuffer)
 {
   reset_tracking();
@@ -375,7 +319,6 @@ TEST(AlgorithmCxx14AlignTls, OverAlignedStablePartitionUsesAlignedBuffer)
       values, values + 16,
       [](const PinnedOrder& value) { return value.key % 2 == 0; });
 
-  // 标准语义：满足谓词（偶数）的元素在前，且相对顺序稳定。
   const int expected_keys[16] = {2, 4, 6, 8, 0, 10, 12, 14,
                                  5, 7, 9, 1, 3, 11, 13, 15};
   EXPECT_EQ(0, g_misaligned);
@@ -389,11 +332,6 @@ TEST(AlgorithmCxx14AlignTls, OverAlignedStablePartitionUsesAlignedBuffer)
     }
 }
 
-// ---------------------------------------------------------------------------
-// 对齐上限：alignas(1024) 的 over-aligned 元素（超过 256 字节）在 stable_sort
-// 的缓冲区中仍满足 1024 对齐，不被硬编码上限截断。
-// ---------------------------------------------------------------------------
-// CONTRACT: algorithm:56
 TEST(AlgorithmCxx14AlignTls, OverWideAlignmentHasNoCap)
 {
   reset_tracking();
@@ -415,11 +353,6 @@ TEST(AlgorithmCxx14AlignTls, OverWideAlignmentHasNoCap)
     EXPECT_EQ(static_cast<int>(i), values[i].key);
 }
 
-// ---------------------------------------------------------------------------
-// tag 搬移 + 对齐：拷贝构造/赋值被删除的 over-aligned 类型可经 tag 搬移进入
-// 临时缓冲区（对齐路径仍 placement-new 构造 + tag 搬移，而非字节拷贝）。
-// ---------------------------------------------------------------------------
-// CONTRACT: algorithm:56
 TEST(AlgorithmCxx14AlignTls, OverAlignedTagMoveTypeThroughBuffer)
 {
   reset_tracking();
@@ -439,11 +372,6 @@ TEST(AlgorithmCxx14AlignTls, OverAlignedTagMoveTypeThroughBuffer)
   EXPECT_TRUE(is_stable_sorted(values));
 }
 
-// ---------------------------------------------------------------------------
-// 异常安全：对齐缓冲区中第二个元素拷贝构造抛异常时，已构造元素被销毁
-// （存活计数回到数组元素数）、输入数组保持原值、无错位地址、异常原样传播。
-// ---------------------------------------------------------------------------
-// CONTRACT: algorithm:56
 TEST(AlgorithmCxx14AlignTls, OverAlignedBufferCleansUpOnCopyThrow)
 {
   reset_tracking();
@@ -476,12 +404,6 @@ TEST(AlgorithmCxx14AlignTls, OverAlignedBufferCleansUpOnCopyThrow)
   EXPECT_EQ(0, g_live);
 }
 
-// ---------------------------------------------------------------------------
-// thread_local：TLS 数组作为 stable_sort 输入；子线程的 TLS 实例独立（地址不同、
-// 排序互不影响），主线程实例保持自己的值。元素用普通对齐（Apple TLS 基址对
-// over-aligned 不保证对齐，见文件头）；over-aligned 缓冲对齐由本 TU 其余用例锁定。
-// ---------------------------------------------------------------------------
-// CONTRACT: algorithm:56
 TEST(AlgorithmCxx14AlignTls, ThreadLocalSortIsIsolated)
 {
   reset_tracking();
@@ -519,7 +441,6 @@ TEST(AlgorithmCxx14AlignTls, ThreadLocalSortIsIsolated)
   EXPECT_TRUE(worker_result.sorted);
   EXPECT_TRUE(worker_result.aligned);
 
-  // 主线程 TLS 实例未被工作线程改动。
   EXPECT_TRUE(matches(g_tls_values, main_keys, main_serials));
   EXPECT_TRUE(array_is_aligned(g_tls_values));
 }

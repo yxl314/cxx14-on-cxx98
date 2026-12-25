@@ -1,27 +1,3 @@
-// Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
-// 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
-// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
-
-// tests/cxx14/functional/functional_cxx14_type_member_attrs_test.cpp
-//
-// functional · 1.1.10「类型/成员/模板属性」审计（C++14 档，std 对拍）：
-//   P0-1 function<R(Args...)> 成员 typedef 缺失：1 元 argument_type、
-//        2 元 first_argument_type/second_argument_type（[func.wrap.func]/2；
-//        GCC 6.4 functional:1835 经 `_Maybe_unary_or_binary_function` 分派）；
-//   P0-2 reference_wrapper<T> 成员 typedef 缺失：二元函数/函数指针/成员函数
-//        形态的 first/second_argument_type、类嵌套 typedef 检测、0~8 元
-//        operator() 的弱结果类型（[refwrap] p2-p4；GCC 6.4 functional:425-515）；
-//   P0-3 mem_fn(pmf) 成员 typedef 缺失：PMF0 的 argument_type（= cv C*）、
-//        PMF1 的 first_argument_type/second_argument_type（[func.memfn] p2-p4；
-//        GCC 6.4 functional:334-345/623-632）；
-//   模板/标准属性：is_placeholder/is_bind_expression/透明特化默认实参与
-//        `is_transparent`、_Placeholder 类型属性、函数对象成员 typedef/trait；
-//   已知 B 边界锁定（不回退/不误判 P0）：#64 透明算术/位运算缺失（负向锁定）、
-//        #65 PMD 弱结果类型扩展（reference_wrapper<PMD>/mem_fn(PMD) 暴露
-//        result_type=R& 而 GCC 6.4/host std 不暴露）、function 移动非 noexcept。
-
 #include <gtest/gtest.h>
 
 #include <cxx14/functional/functional.hpp>
@@ -34,7 +10,6 @@
 namespace
 {
 
-// ---- SFINAE 成员 typedef 探测器（std 对拍只依赖公开聚合头） ----
 template <typename...>
 struct make_void
 {
@@ -147,8 +122,6 @@ struct second_argument_type_or_void<T, true>
   typedef typename T::second_argument_type type;
 };
 
-// 四个成员 typedef 的「存在性 + 值类型」与 std 对拍（存在性单独比较，避免
-// result_type=void 时与「缺失」混淆）。
 template <typename C, typename S>
 struct member_typedefs_match
     : std::integral_constant<
@@ -170,7 +143,6 @@ struct member_typedefs_match
 {
 };
 
-// 函数对象：额外对拍 is_transparent 存在性。
 template <typename C, typename S>
 struct functor_attributes_match
     : std::integral_constant<
@@ -180,8 +152,6 @@ struct functor_attributes_match
 {
 };
 
-// reference_wrapper 成员 typedef 的固定 GCC 6.4 期望检查（不依赖宿主 std）：
-// 存在性 + 值类型逐项比较，缺失项用 void 占位。
 template <typename W, bool HasR, typename R, bool HasA, typename A,
           bool HasF, typename F, bool HasS, typename S>
 struct rw_typedefs_are
@@ -206,7 +176,6 @@ struct rw_typedefs_are
   static_assert(functor_attributes_match<C, S>::value,                     \
                 #C " 成员 typedef/is_transparent 与 std 对拍不一致")
 
-// ---- 被测类型 ----
 struct Sample
 {
   int f0() const { return 0; }
@@ -274,16 +243,8 @@ int add_pair(int a, long b)
   return a + static_cast<int>(b);
 }
 
-} // namespace
+}
 
-// ===========================================================================
-// P0-1 function<R(Args...)> 成员 typedef（契约 #61）
-// [func.wrap.func]/2：result_type = R；1 元 argument_type = T1；
-// 2 元 first_argument_type = T1 / second_argument_type = T2；0 元/≥3 元无这些
-// 别名。GCC 6.4 functional:1835 单一变参模板 + `_Maybe_unary_or_binary_function`
-// 只在 1 元/2 元给基类别名。
-// CONTRACT: functional:61
-// ===========================================================================
 typedef cxx14::function<void()> c_fn0;
 typedef std::function<void()> s_fn0;
 typedef cxx14::function<int(int)> c_fn1;
@@ -307,7 +268,6 @@ CXX14_CHECK_TYPEDEFS(c_fn_ref, s_fn_ref);
 CXX14_CHECK_TYPEDEFS(c_fn_void, s_fn_void);
 CXX14_CHECK_TYPEDEFS(c_fn_refarg, s_fn_refarg);
 
-// 直接锁定标准点名形态（即使 std 实现差异也能定位）。
 static_assert(std::is_same<cxx14::function<int(int)>::argument_type, int>::value,
               "1 元 function::argument_type 必须为 T1");
 static_assert(
@@ -329,13 +289,6 @@ static_assert(!has_first_argument_type<cxx14::function<int(int, long, short)> >:
 static_assert(!has_second_argument_type<cxx14::function<int(int)> >::value,
               "1 元 function 不得暴露 second_argument_type");
 
-// ===========================================================================
-// P0-2 reference_wrapper<T> 成员 typedef（契约 #62）
-// [refwrap] p2-p4：type = T；弱结果类型 + 1 元/2 元函数/函数指针/成员函数
-// 形态的 argument_type/first/second；类类型按 T 的嵌套 typedef 检测。
-// GCC 6.4 functional:425-515（`_Reference_wrapper_base_impl` + 显式特化）。
-// CONTRACT: functional:62
-// ===========================================================================
 typedef cxx14::reference_wrapper<int(int)> c_rw_f1;
 typedef std::reference_wrapper<int(int)> s_rw_f1;
 typedef cxx14::reference_wrapper<int(int, long)> c_rw_f2;
@@ -369,11 +322,6 @@ typedef std::reference_wrapper<NestedResultOnly> s_rw_nested_rt;
 typedef cxx14::reference_wrapper<Plain> c_rw_plain;
 typedef std::reference_wrapper<Plain> s_rw_plain;
 
-// 1.1.10 收口修订：reference_wrapper 成员 typedef 固定锁定 GCC 6.4
-// `_Reference_wrapper_base` 基线（functional:425-515），不再与宿主 std 对拍：
-// 函数/函数指针/成员函数指针形态两宿主一致；类类型嵌套 typedef 传播
-// （NestedAll 等）是 GCC 6.4 `_Reference_wrapper_base_impl` 的扩展形态，
-// libc++ 仅提供 result_type（NestedAll 的 argument/first/second 缺失）。
 static_assert(rw_typedefs_are<c_rw_f1, true, int, true, int,
                               false, void, false, void>::value,
               "reference_wrapper<int(int)> typedefs 按 GCC 6.4");
@@ -423,7 +371,6 @@ static_assert(rw_typedefs_are<c_rw_plain, false, void, false, void,
                               false, void, false, void>::value,
               "reference_wrapper<Plain> 无 typedef（GCC 6.4）");
 
-// `type` 必须为 T 本身（即使 T 自带嵌套 type 也不得被遮蔽）。
 static_assert(std::is_same<cxx14::reference_wrapper<int>::type, int>::value,
               "reference_wrapper<int>::type 必须为 int");
 static_assert(
@@ -435,7 +382,6 @@ static_assert(
 static_assert(
     std::is_same<cxx14::reference_wrapper<NestedAll>::type, NestedAll>::value,
     "reference_wrapper<T>::type 必须为 T，不被 T::type 遮蔽");
-// 标准点名形态：
 static_assert(std::is_same<cxx14::reference_wrapper<int(int)>::result_type, int>::value,
               "reference_wrapper<int(int)>::result_type");
 static_assert(std::is_same<cxx14::reference_wrapper<int(int)>::argument_type, int>::value,
@@ -458,13 +404,6 @@ static_assert(
         !has_first_argument_type<cxx14::reference_wrapper<NestedFirstOnly> >::value,
     "类嵌套 typedef 检测须成对约束（first/second 同时存在才暴露）");
 
-// ===========================================================================
-// P0-3 mem_fn(pmf) 成员 typedef（契约 #63）
-// [func.memfn] p2-p4：PMF0 -> argument_type = cv C*, result_type = R；
-// PMF1 -> first = cv C*, second = T1, result_type = R；PMF2+ -> 仅 result_type
-// （GCC 6.4 `_Mem_fn_traits` + `_Maybe_unary_or_binary_function` 仅 1/2 元基类）。
-// CONTRACT: functional:63
-// ===========================================================================
 typedef decltype(cxx14::mem_fn(&Sample::f0)) c_mf0;
 typedef decltype(std::mem_fn(&Sample::f0)) s_mf0;
 typedef decltype(cxx14::mem_fn(&Sample::vf0)) c_mf0v;
@@ -500,7 +439,6 @@ CXX14_CHECK_TYPEDEFS(c_mf0_void, s_mf0_void);
 CXX14_CHECK_TYPEDEFS(c_mf1_void, s_mf1_void);
 CXX14_CHECK_TYPEDEFS(c_mf0_ref, s_mf0_ref);
 
-// 标准点名形态：
 static_assert(std::is_same<c_mf0::argument_type, const Sample*>::value,
               "mem_fn(0 元 const PMF)::argument_type 必须为 const C*");
 static_assert(std::is_same<c_mf0::result_type, int>::value,
@@ -525,15 +463,6 @@ static_assert(std::is_same<c_mf1_void::result_type, void>::value &&
 static_assert(std::is_same<c_mf0_ref::result_type, int&>::value,
               "mem_fn(引用返回 PMF)::result_type 必须保持引用");
 
-// ===========================================================================
-// 标准属性：is_placeholder / is_bind_expression / 透明特化（契约 #58/#64 等）
-// GCC 6.4 functional:687-696（_Placeholder 外部链接常量）、734-754
-// （is_placeholder 仅 _Placeholder 与 const _Placeholder）、
-// 1323-1335（is_bind_expression 八个 cv 特化）、bits/stl_function.h:144/409-511
-// （透明特化仅 is_transparent，主模板默认实参 = void 的部分族）。
-// CONTRACT: functional:64
-// ===========================================================================
-// 透明比较/逻辑：主模板带 `= void` 默认实参 + <void> 特化只暴露 is_transparent。
 static_assert(std::is_same<cxx14::less<>, cxx14::less<void> >::value,
               "less<> 默认实参必须为 void");
 static_assert(std::is_same<cxx14::greater<>, cxx14::greater<void> >::value,
@@ -553,7 +482,6 @@ static_assert(std::is_same<cxx14::logical_or<>, cxx14::logical_or<void> >::value
 static_assert(std::is_same<cxx14::logical_not<>, cxx14::logical_not<void> >::value,
               "logical_not<> 默认实参必须为 void");
 
-// 透明与非透明函数对象对拍（含 is_transparent 存在性）。
 typedef cxx14::less<int> c_less_i;
 typedef std::less<int> s_less_i;
 typedef cxx14::less<void> c_less_v;
@@ -623,7 +551,6 @@ static_assert(!has_result_type<cxx14::less<void> >::value &&
 static_assert(!has_is_transparent<cxx14::less<int> >::value,
               "非透明 less<int> 不得暴露 is_transparent");
 
-// 算术/位运算/取反函数对象（非透明形态）成员 typedef 对拍。
 typedef cxx14::plus<int> c_plus_i;
 typedef std::plus<int> s_plus_i;
 typedef cxx14::minus<int> c_minus_i;
@@ -656,9 +583,6 @@ CXX14_CHECK_FUNCTOR(c_bo_i, s_bo_i);
 CXX14_CHECK_FUNCTOR(c_bx_i, s_bx_i);
 CXX14_CHECK_FUNCTOR(c_bn_i, s_bn_i);
 
-// 1.1.10 B-64：透明算术/位运算缺失（C++98 无 decltype/转发；1.1.6 P1-B-2）。
-// 负向 neg_functional_transparent_{arithmetic,bitwise}_absent.cpp 锁定；
-// 对应 std 的 plus<void>/bit_and<void>/negate<void> 存在（GCC 6.4 stl_function.h）。
 static_assert(has_is_transparent<std::plus<void> >::value,
               "std C++14 有透明 arithmetic 特化（对拍基准）");
 static_assert(has_is_transparent<std::bit_and<void> >::value,
@@ -666,12 +590,10 @@ static_assert(has_is_transparent<std::bit_and<void> >::value,
 static_assert(has_is_transparent<std::negate<void> >::value,
               "std C++14 有透明 negate 特化（对拍基准）");
 
-// 扩展 identity<T>（非 std）：argument_type/result_type = T。
 static_assert(std::is_same<cxx14::identity<int>::argument_type, int>::value &&
                   std::is_same<cxx14::identity<int>::result_type, int>::value,
               "identity<T> 成员别名");
 
-// is_placeholder：仅 _Placeholder 与 const _Placeholder（GCC 6.4 functional:734）。
 static_assert(cxx14::is_placeholder<cxx14::_Placeholder<1> >::value == 1,
               "_Placeholder<1> 是 1 号占位符");
 static_assert(cxx14::is_placeholder<cxx14::_Placeholder<29> >::value == 29,
@@ -689,15 +611,10 @@ static_assert(cxx14::is_placeholder<decltype(cxx14::placeholders::_1)>::value ==
               "placeholders::_1 的声明类型（const _Placeholder<1>）是占位符");
 static_assert(cxx14::is_placeholder<decltype(cxx14::placeholders::_29)>::value == 29,
               "placeholders::_29 是 29 号占位符");
-// 1.1.10 收口修订：`_Placeholder` 是宿主内部名（libc++ 无 `std::_Placeholder`），
-// 且 volatile/cv 的 is_placeholder 取值为实现定义（libstdc++ 为 0、libc++ 为 3）；
-// cxx14 按 GCC 6.4 仅特化 `_Placeholder<N>` 与 `const _Placeholder<N>`（上面已锁定）。
-// 与宿主仅按标准公开占位符对象类型对拍 const 形态数值。
 static_assert(cxx14::is_placeholder<const cxx14::_Placeholder<3> >::value ==
                   std::is_placeholder<decltype(std::placeholders::_3)>::value,
               "const _Placeholder 形态数值与 std::placeholders::_3 一致");
 
-// is_bind_expression：bind 结果 8 个 cv 特化（GCC 6.4 functional:1323-1335）。
 typedef decltype(cxx14::bind(cxx14::plus<int>(), 1, 2)) c_bind_obj;
 typedef decltype(std::bind(std::plus<int>(), 1, 2)) s_bind_obj;
 typedef decltype(cxx14::bind<int>(cxx14::plus<int>(), 1, 2)) c_bind_res_obj;
@@ -719,14 +636,10 @@ static_assert(cxx14::is_bind_expression<c_bind_obj>::value ==
                   std::is_bind_expression<s_bind_obj>::value,
               "is_bind_expression 对拍 std");
 
-// ===========================================================================
-// 类型属性对拍（std 为 C++14 口径参照；[func.wrap.func]/[refwrap] 类属性）
-// ===========================================================================
 #define CXX14_CHECK_TRAIT(Trait, C, S)                                     \
   static_assert(Trait<C>::value == Trait<S>::value,                        \
                 #Trait "<" #C "> 与 std 对拍不一致")
 
-// reference_wrapper：可平凡拷贝、标准布局、字面量不可（C++14 非 constexpr 构造）。
 CXX14_CHECK_TRAIT(std::is_empty, cxx14::reference_wrapper<int>, std::reference_wrapper<int>);
 CXX14_CHECK_TRAIT(std::is_trivially_copyable, cxx14::reference_wrapper<int>,
                   std::reference_wrapper<int>);
@@ -740,13 +653,11 @@ CXX14_CHECK_TRAIT(std::is_nothrow_copy_constructible, cxx14::reference_wrapper<i
                   std::reference_wrapper<int>);
 CXX14_CHECK_TRAIT(std::is_nothrow_move_assignable, cxx14::reference_wrapper<int>,
                   std::reference_wrapper<int>);
-// 函数类型实参的 reference_wrapper 属性同样对拍。
 CXX14_CHECK_TRAIT(std::is_trivially_copyable, cxx14::reference_wrapper<int(int)>,
                   std::reference_wrapper<int(int)>);
 CXX14_CHECK_TRAIT(std::is_standard_layout, cxx14::reference_wrapper<int(int)>,
                   std::reference_wrapper<int(int)>);
 
-// 函数对象：空基类/平凡/字面量/标准布局。
 CXX14_CHECK_TRAIT(std::is_empty, c_less_i, s_less_i);
 CXX14_CHECK_TRAIT(std::is_empty, c_less_v, s_less_v);
 CXX14_CHECK_TRAIT(std::is_trivially_copyable, c_less_i, s_less_i);
@@ -758,7 +669,6 @@ CXX14_CHECK_TRAIT(std::is_standard_layout, c_plus_i, s_plus_i);
 CXX14_CHECK_TRAIT(std::is_empty, c_plus_i, s_plus_i);
 CXX14_CHECK_TRAIT(std::is_literal_type, c_bn_i, s_bn_i);
 
-// function：非多态、可拷贝/可移动、析构（move noexcept 为既有 B，另见下）。
 CXX14_CHECK_TRAIT(std::is_polymorphic, c_fn1, s_fn1);
 CXX14_CHECK_TRAIT(std::is_empty, c_fn1, s_fn1);
 CXX14_CHECK_TRAIT(std::is_copy_constructible, c_fn1, s_fn1);
@@ -766,13 +676,9 @@ CXX14_CHECK_TRAIT(std::is_move_constructible, c_fn1, s_fn1);
 CXX14_CHECK_TRAIT(std::is_copy_assignable, c_fn1, s_fn1);
 CXX14_CHECK_TRAIT(std::is_move_assignable, c_fn1, s_fn1);
 CXX14_CHECK_TRAIT(std::is_trivially_copyable, c_fn2, s_fn2);
-// 1.1.10 收口修订：std::function 的 is_standard_layout 为宿主实现细节
-// （libc++=1、libstdc++(含 GCC 6.4)=0，因 _Function_base 含数据成员）；
-// cxx14 按 GCC 6.4 固定非标准布局，不再与宿主对拍。
 static_assert(!std::is_standard_layout<cxx14::function<int(int, long)> >::value,
               "function 非 standard layout（GCC 6.4 _Function_base 基类含数据）");
 
-// bad_function_call：多态、非空、noexcept 可移动（1.1.7 已有结论不回退）。
 CXX14_CHECK_TRAIT(std::is_polymorphic, cxx14::bad_function_call, std::bad_function_call);
 CXX14_CHECK_TRAIT(std::is_empty, cxx14::bad_function_call, std::bad_function_call);
 CXX14_CHECK_TRAIT(std::is_nothrow_move_constructible, cxx14::bad_function_call,
@@ -780,8 +686,6 @@ CXX14_CHECK_TRAIT(std::is_nothrow_move_constructible, cxx14::bad_function_call,
 CXX14_CHECK_TRAIT(std::is_nothrow_move_assignable, cxx14::bad_function_call,
                   std::bad_function_call);
 
-// _Placeholder 与 hash<T> 属性。_Placeholder 固定按 GCC 6.4：空、平凡可拷贝、
-// literal、标准布局（不引用宿主内部名 std::_Placeholder）。
 static_assert(std::is_empty<cxx14::_Placeholder<1> >::value
                   && std::is_trivially_copyable<cxx14::_Placeholder<1> >::value
                   && std::is_literal_type<cxx14::_Placeholder<1> >::value
@@ -791,14 +695,6 @@ CXX14_CHECK_TRAIT(std::is_empty, cxx14::hash<int>, std::hash<int>);
 CXX14_CHECK_TRAIT(std::is_trivially_copyable, cxx14::hash<int>, std::hash<int>);
 CXX14_CHECK_TRAIT(std::is_literal_type, cxx14::hash<int>, std::hash<int>);
 
-// ===========================================================================
-// B 边界锁定（不回退、不误判 P0）
-// ===========================================================================
-// B-65：PMD 弱结果类型扩展 —— 本库 `_Weak_result_type` 对 PMD 给 `R&`，
-// 故 reference_wrapper<PMD> 与 mem_fn(PMD) 结果对象暴露 result_type=R&；
-// GCC 6.4 / host std 的 reference_wrapper<PMD> / mem_fn(PMD) 不暴露 result_type。
-// 既有登记：#23（mem_fn PMD result_type=R&）、#51（result_of/refwrap 委托）。
-// CONTRACT: functional:65
 typedef cxx14::reference_wrapper<int Sample::*> c_rw_pmd;
 typedef std::reference_wrapper<int Sample::*> s_rw_pmd;
 typedef decltype(cxx14::mem_fn(&Sample::data)) c_mf_pmd;
@@ -816,8 +712,6 @@ static_assert(!has_result_type<s_mf_pmd>::value,
 static_assert(!has_argument_type<c_rw_pmd>::value && !has_argument_type<c_mf_pmd>::value,
               "PMD 形态无 argument_type");
 
-// B（1.1.5 既有）：function 的移动构造/赋值未标 noexcept（std 为 noexcept），
-// 但拷贝/移动构造/赋值可用性一致（上面已对拍）；此处仅锁定现状，不改实现。
 static_assert(!std::is_nothrow_move_constructible<cxx14::function<int(int)> >::value,
               "既有 B：function 移动构造非 noexcept（1.1.5 已登记）");
 static_assert(std::is_nothrow_move_constructible<std::function<int(int)> >::value,
@@ -825,9 +719,6 @@ static_assert(std::is_nothrow_move_constructible<std::function<int(int)> >::valu
 static_assert(!std::is_nothrow_move_assignable<cxx14::function<int(int)> >::value,
               "既有 B：function 移动赋值非 noexcept（1.1.5 已登记）");
 
-// ===========================================================================
-// 运行期冒烟：成员 typedef 可用于构造/调用（不改变运行语义）
-// ===========================================================================
 TEST(FunctionalCxx14TypeMemberAttrs, FunctionMemberTypedefsMatchStd)
 {
   EXPECT_TRUE((member_typedefs_match<c_fn0, s_fn0>::value));
@@ -838,7 +729,6 @@ TEST(FunctionalCxx14TypeMemberAttrs, FunctionMemberTypedefsMatchStd)
   EXPECT_TRUE((member_typedefs_match<c_fn_void, s_fn_void>::value));
   EXPECT_TRUE((member_typedefs_match<c_fn_refarg, s_fn_refarg>::value));
 
-  // 用成员别名声明变量类型，确认不是"只存在不可用"。
   typedef cxx14::function<int(int, long)>::first_argument_type arg1_t;
   typedef cxx14::function<int(int, long)>::second_argument_type arg2_t;
   typedef cxx14::function<int(int, long)>::result_type res_t;
@@ -898,7 +788,6 @@ TEST(FunctionalCxx14TypeMemberAttrs, MemFnMemberTypedefsMatchStd)
 
 TEST(FunctionalCxx14TypeMemberAttrs, PlaceholderAndTransparentAttributes)
 {
-  // is_placeholder / is_bind_expression 运行期对照（编译期值已在上面锁定）。
   EXPECT_EQ((cxx14::is_placeholder<cxx14::_Placeholder<2> >::value), 2);
   EXPECT_EQ((cxx14::is_placeholder<const cxx14::_Placeholder<2> >::value), 2);
   EXPECT_EQ((cxx14::is_placeholder<volatile cxx14::_Placeholder<2> >::value), 0);
@@ -907,7 +796,6 @@ TEST(FunctionalCxx14TypeMemberAttrs, PlaceholderAndTransparentAttributes)
   EXPECT_TRUE((cxx14::is_bind_expression<const volatile c_bind_obj>::value));
   EXPECT_FALSE((cxx14::is_bind_expression<int>::value));
 
-  // 透明比较/逻辑转发与透明特化可调用性冒烟（返回 bool）。
   cxx14::less<> l;
   cxx14::greater<> g;
   cxx14::logical_and<> la;
@@ -916,7 +804,6 @@ TEST(FunctionalCxx14TypeMemberAttrs, PlaceholderAndTransparentAttributes)
   EXPECT_TRUE(la(true, true));
   EXPECT_FALSE(la(true, false));
 
-  // 非透明算术/位运算成员 typedef 可用（成员别名存在且值正确）。
   cxx14::plus<int> p;
   EXPECT_EQ(p(2, 3), 5);
   typedef cxx14::bit_not<int>::argument_type bn_arg_t;
@@ -929,7 +816,6 @@ TEST(FunctionalCxx14TypeMemberAttrs, PlaceholderAndTransparentAttributes)
 
 TEST(FunctionalCxx14TypeMemberAttrs, KnownBoundariesLocked)
 {
-  // B-65：PMD 弱结果类型扩展（与 std 不同的已登记边界）。
   int Sample::*pmd = &Sample::data;
   c_rw_pmd rw(pmd);
   EXPECT_TRUE((std::is_same<c_rw_pmd::result_type, int&>::value));
@@ -939,7 +825,6 @@ TEST(FunctionalCxx14TypeMemberAttrs, KnownBoundariesLocked)
   c_mf_pmd mf = cxx14::mem_fn(&Sample::data);
   EXPECT_EQ(mf(&s), 11);
 
-  // B：function 移动非 noexcept（已有登记；不得静默改为 noexcept 破坏 ABI 面）。
   EXPECT_FALSE((std::is_nothrow_move_constructible<cxx14::function<int(int)> >::value));
   EXPECT_TRUE((std::is_nothrow_move_constructible<std::function<int(int)> >::value));
 }

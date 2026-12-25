@@ -1,13 +1,6 @@
-/*
- * Copyright (c) 2016-2021 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #ifndef CPPSORT_STABLE_SORT_H_
 #define CPPSORT_STABLE_SORT_H_
 
-////////////////////////////////////////////////////////////
-// Headers
-////////////////////////////////////////////////////////////
 #include <type_traits>
 #include <utility>
 #include <cpp-sort/adapters/stable_adapter.h>
@@ -19,8 +12,6 @@
 
 namespace cppsort
 {
-    ////////////////////////////////////////////////////////////
-    // With default_sorter
 
     template<typename Iterable>
     CPPSORT_DEPRECATED("cppsort::stable_sort() is deprecated and will be removed in version 2.0.0")
@@ -95,9 +86,6 @@ namespace cppsort
         return stable_t<default_sorter>{}(static_cast<typename std::remove_reference<decltype((first))>::type&&>(first), static_cast<typename std::remove_reference<decltype((last))>::type&&>(last),
                                           static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
     }
-
-    ////////////////////////////////////////////////////////////
-    // With a given sorter
 
     template<
         typename Sorter,
@@ -190,4 +178,4 @@ namespace cppsort
     }
 }
 
-#endif // CPPSORT_STABLE_SORT_H_
+#endif

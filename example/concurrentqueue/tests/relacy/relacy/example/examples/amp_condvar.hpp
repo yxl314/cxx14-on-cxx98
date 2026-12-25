@@ -78,15 +78,15 @@ int amp_raw_condition_variable_init(amp_raw_condition_variable_t cond)
     
     cond->wake_waiting_threads_mutex = CreateMutex(0, 0, 0);
 
-    cond->waking_waiting_threads_count_control_sem = CreateSemaphore(NULL, /* No inheritance to child processes */
-                                                                     0, /* Initially no threads can pass */
-                                                                     LONG_MAX, /* Max semaphore count */
-                                                                     NULL); /* Only intra-process semaphore */
+    cond->waking_waiting_threads_count_control_sem = CreateSemaphore(NULL,
+                                                                     0,
+                                                                     LONG_MAX,
+                                                                     NULL);
 
-    cond->finished_waking_waiting_threads_event = CreateEvent(NULL, /* Default security and no inheritance to child processes */
-                                                              FALSE, /* No manual reset */
-                                                              0, /* Initially not signaled */
-                                                              NULL /* Not inter-process available */
+    cond->finished_waking_waiting_threads_event = CreateEvent(NULL,
+                                                              FALSE,
+                                                              0,
+                                                              NULL
                                                               );
     
     
@@ -122,7 +122,7 @@ int amp_raw_condition_variable_signal(amp_raw_condition_variable_t cond)
         LONG prev_sem_count = 0;
         ReleaseSemaphore(cond->waking_waiting_threads_count_control_sem,
                                                      1,
-                                                     &prev_sem_count /* No interest in the previous sem count. */
+                                                     &prev_sem_count
                                                      );
 
         WaitForSingleObject(cond->finished_waking_waiting_threads_event,
@@ -145,17 +145,10 @@ int amp_raw_condition_variable_broadcast(amp_raw_condition_variable_t cond)
     if (0 < waiting_thread_count) {
         
         cond->VAR(broadcast_in_progress) = TRUE;
-        /* Releasing the sem here and waiting on it should update the memory of
-* the waiting threads to see that a broadcast is in progress.
-*/
         LONG prev_sem_count = 0;
-        /* Assuming that less threads exist than max possible semaphore count.
-* TODO: @todo Decide if to spin here if the assumption doesn't hold
-* true in the future?
-*/
         ReleaseSemaphore(cond->waking_waiting_threads_count_control_sem,
                                                      waiting_thread_count,
-                                                     &prev_sem_count /* No interest in the previous sem count. */
+                                                     &prev_sem_count
                                                      );
 
         WaitForSingleObject(cond->finished_waking_waiting_threads_event,
@@ -299,7 +292,6 @@ struct amp_condvar_test2 : rl::test_suite<amp_condvar_test2, 4>
             while (stage($) != 2)
                 amp_raw_condition_variable_wait(&cv, &mtx);
             stage($) += 1;
-            //amp_raw_condition_variable_broadcast(&cv);
             amp_raw_mutex_unlock(&mtx);
             amp_raw_condition_variable_signal(&cv);
         }

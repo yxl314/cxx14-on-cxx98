@@ -1,9 +1,6 @@
-// Copyright (C) 2016  Davis E. King (davis@dlib.net)
-// License: Boost Software License   See LICENSE.txt for the full license.
 #ifndef DLIB_AsYNC_Hh_
 #define DLIB_AsYNC_Hh_ 
 
-// C++11 things don't work in old versions of visual studio 
 #if !defined( _MSC_VER) ||  _MSC_VER >= 1900
 
 #include "async_abstract.h"
@@ -13,8 +10,6 @@
 
 namespace dlib
 {
-
-// ----------------------------------------------------------------------------------------
 
     namespace impl
     {
@@ -55,11 +50,7 @@ namespace dlib
 #endif
     }
 
-// ----------------------------------------------------------------------------------------
-
     thread_pool& default_thread_pool();
-
-// ----------------------------------------------------------------------------------------
 
     template < 
         typename Function, 
@@ -89,8 +80,6 @@ namespace dlib
         return ret;
     }
 
-// ----------------------------------------------------------------------------------------
-
     template < 
         typename Function, 
         typename ...Args
@@ -105,14 +94,12 @@ namespace dlib
 
 }
 
-// ----------------------------------------------------------------------------------------
-
 #ifdef NO_MAKEFILE
 #include "async.cpp"
 #endif
 
 #endif
-#endif // DLIB_AsYNC_Hh_
+#endif
 
 
 

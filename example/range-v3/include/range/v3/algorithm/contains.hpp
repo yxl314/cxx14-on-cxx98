@@ -1,15 +1,3 @@
-/// \file
-// Range v3 library
-//
-//  Copyright Johel Guerrero 2019
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-//
 #ifndef RANGES_V3_ALGORITHM_CONTAINS_HPP
 #define RANGES_V3_ALGORITHM_CONTAINS_HPP
 
@@ -29,11 +17,8 @@
 
 namespace ranges
 {
-    /// \addtogroup group-algorithms
-    /// @{
     RANGES_FUNC_BEGIN(contains)
 
-        /// \brief function template \c contains
         template(typename I, typename S, typename T, typename P = identity)(
             requires input_iterator<I> AND sentinel_for<S, I> AND
             indirect_relation<equal_to, projected<I, P>, const T *>)
@@ -42,7 +27,6 @@ namespace ranges
             return find(std::move(first), last, val, std::move(proj)) != last;
         }
 
-        /// \overload
         template(typename Rng, typename T, typename P = identity)(
             requires input_range<Rng> AND
             indirect_relation<equal_to, projected<iterator_t<Rng>, P>, const T *>)
@@ -52,9 +36,8 @@ namespace ranges
         }
 
     RANGES_FUNC_END(contains)
-    /// @}
-} // namespace ranges
+}
 
 #include <range/v3/detail/epilogue.hpp>
 
-#endif // RANGES_V3_ALGORITHM_CONTAINS_HPP
+#endif

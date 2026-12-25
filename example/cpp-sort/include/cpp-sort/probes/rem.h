@@ -1,13 +1,6 @@
-/*
- * Copyright (c) 2016-2022 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #ifndef CPPSORT_PROBES_REM_H_
 #define CPPSORT_PROBES_REM_H_
 
-////////////////////////////////////////////////////////////
-// Headers
-////////////////////////////////////////////////////////////
 #include <functional>
 #include <iterator>
 #include <utility>
@@ -48,11 +41,6 @@ namespace probe
                             Compare compare={}, Projection projection={}) const
                 -> decltype(auto)
             {
-                // While most algorithms use utility::size() for everything, we only
-                // want to handle data structures that provide their own size() method
-                // with the assumption that it's better than O(n) - which is at least
-                // consistent as far as the standard library is concerned. We also
-                // handle C arrays whose size is known and part of the type.
                 auto res = cppsort::detail::longest_non_descending_subsequence<false>(
                     std::begin(iterable), std::end(iterable),
                     utility::size(iterable),
@@ -74,9 +62,6 @@ namespace probe
                             Compare compare={}, Projection projection={}) const
                 -> decltype(auto)
             {
-                // We give 0 as a "dummy" value since it will be recomputed, but it
-                // is also used by the non-random-access iterators version as the
-                // initial value used for the size count
                 auto res = cppsort::detail::longest_non_descending_subsequence<true>(
                     first, last, 0, static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection)
                 );
@@ -101,4 +86,4 @@ namespace probe
     }
 }}
 
-#endif // CPPSORT_PROBES_REM_H_
+#endif

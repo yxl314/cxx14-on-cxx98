@@ -1,12 +1,3 @@
-/*  Relacy Race Detector
- *  Copyright (c) 2008-2013, Dmitry S. Vyukov
- *  All rights reserved.
- *  This software is provided AS-IS with no warranty, either express or implied.
- *  This software is distributed under a license and may not be copied,
- *  modified or distributed except as expressly authorized under the
- *  terms of the license contained in the file LICENSE in this distribution.
- */
-
 #ifndef RL_SEMAPHORE_HPP
 #define RL_SEMAPHORE_HPP
 #ifdef _MSC_VER
@@ -58,7 +49,7 @@ struct sema_data
     virtual bool is_signaled(debug_info_param info) = 0;
     virtual void memory_acquire(debug_info_param info) = 0;
     virtual void* prepare_wait(debug_info_param info) = 0;
-    virtual ~sema_data() {} // just to calm down gcc
+    virtual ~sema_data() {}
 };
 
 
@@ -78,7 +69,6 @@ public:
 
     ~sema_data_impl()
     {
-        //!!! detect destruction with waiters
     }
 
     struct wait_event

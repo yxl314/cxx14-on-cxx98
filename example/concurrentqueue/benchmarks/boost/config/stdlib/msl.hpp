@@ -1,13 +1,3 @@
-//  (C) Copyright John Maddock 2001. 
-//  (C) Copyright Darin Adler 2001. 
-//  Use, modification and distribution are subject to the 
-//  Boost Software License, Version 1.0. (See accompanying file 
-//  LICENSE_1_0.txt or copy at http://www.boost.org/LICENSE_1_0.txt)
-
-//  See http://www.boost.org for most recent version.
-
-//  Metrowerks standard library:
-
 #ifndef __MSL_CPP__
 #  include <boost/config/no_tr1/utility.hpp>
 #  ifndef __MSL_CPP__
@@ -15,7 +5,7 @@
 #  endif
 #endif
 
-#if __MSL_CPP__ >= 0x6000  // Pro 6
+#if __MSL_CPP__ >= 0x6000
 #  define BOOST_HAS_HASH
 #  define BOOST_STD_EXTENSION_NAMESPACE Metrowerks
 #endif
@@ -25,7 +15,6 @@
 #  define BOOST_NO_STD_MESSAGES
 #endif
 
-// check C lib version for <stdint.h>
 #include <cstddef>
 
 #if defined(__MSL__) && (__MSL__ >= 0x5000)
@@ -33,7 +22,6 @@
 #  if !defined(__PALMOS_TRAPS__)
 #    define BOOST_HAS_UNISTD_H
 #  endif
-   // boilerplate code:
 #  include <boost/config/posix_features.hpp>
 #endif
 
@@ -46,8 +34,6 @@
 #  define BOOST_HAS_TWO_ARG_USE_FACET
 #endif
 
-//  C++0x headers not yet implemented
-//
 #  define BOOST_NO_CXX11_HDR_ARRAY
 #  define BOOST_NO_CXX11_HDR_CHRONO
 #  define BOOST_NO_CXX11_HDR_CODECVT

@@ -1,15 +1,3 @@
-/// \file
-// Range v3 library
-//
-//  Copyright Eric Niebler 2014-present
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-//
 #ifndef RANGES_V3_ALGORITHM_REMOVE_IF_HPP
 #define RANGES_V3_ALGORITHM_REMOVE_IF_HPP
 
@@ -33,11 +21,8 @@
 
 namespace ranges
 {
-    /// \addtogroup group-algorithms
-    /// @{
     RANGES_FUNC_BEGIN(remove_if)
 
-        /// \brief function template \c remove_if
         template(typename I, typename S, typename C, typename P = identity)(
             requires permutable<I> AND sentinel_for<S, I> AND
             indirect_unary_predicate<C, projected<I, P>>)
@@ -58,7 +43,6 @@ namespace ranges
             return first;
         }
 
-        /// \overload
         template(typename Rng, typename C, typename P = identity)(
             requires forward_range<Rng> AND permutable<iterator_t<Rng>> AND
             indirect_unary_predicate<C, projected<iterator_t<Rng>, P>>)
@@ -73,8 +57,7 @@ namespace ranges
     {
         using ranges::remove_if;
     }
-    /// @}
-} // namespace ranges
+}
 
 #include <range/v3/detail/epilogue.hpp>
 

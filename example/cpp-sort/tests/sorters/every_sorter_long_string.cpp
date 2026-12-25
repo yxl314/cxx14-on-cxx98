@@ -1,7 +1,3 @@
-/*
- * Copyright (c) 2019-2022 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #include <algorithm>
 #include <iterator>
 #include <string>
@@ -72,14 +68,6 @@ TEMPLATE_TEST_CASE( "test every sorter with long std::string", "[sorters]",
                         cppsort::utility::dynamic_buffer<cppsort::utility::half>
                     > )
 {
-    // This test primarily exists to detect self-move issues in the library:
-    // long std::string instances actually self-destruct on self-move and can
-    // thus give incorrect results or even destroy the values of the collection
-    //
-    // Instead of checking that the result is sorted, we check that it is equal
-    // to the same array is sorted exactly the same way with cxx14::sort, which
-    // is actually a stronger check and even requires a total order for the
-    // comparison function
 
     cxx14::vector<std::string> collection;
     collection.reserve(491);

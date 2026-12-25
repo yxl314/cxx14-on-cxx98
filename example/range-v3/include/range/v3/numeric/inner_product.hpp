@@ -1,16 +1,3 @@
-/// \file
-// Range v3 library
-//
-//  Copyright Eric Niebler 2013-present
-//  Copyright Gonzalo Brito Gadeschi 2014
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-//
 #ifndef RANGES_V3_NUMERIC_INNER_PRODUCT_HPP
 #define RANGES_V3_NUMERIC_INNER_PRODUCT_HPP
 
@@ -32,11 +19,6 @@
 
 namespace ranges
 {
-    /// \addtogroup group-numerics
-    /// @{
-    // clang-format off
-    /// \concept inner_product_constraints_
-    /// \brief The \c inner_product_constraints_ concept
     template(typename I1, typename I2, typename T, typename BOp1, typename BOp2,
         typename P1, typename P2)(
     concept (inner_product_constraints_)(I1, I2, T, BOp1, BOp2, P1, P2),
@@ -63,15 +45,12 @@ namespace ranges
                     invoke_result_t<P1&, iter_value_t<I1>>,
                     invoke_result_t<P2&, iter_value_t<I2>>>>>
     );
-    /// \concept inner_product_constraints
-    /// \brief The \c inner_product_constraints concept
     template<typename I1, typename I2, typename T, typename BOp1 = plus,
         typename BOp2 = multiplies, typename P1 = identity, typename P2 = identity>
     CPP_concept inner_product_constraints =
         input_iterator<I1> &&
         input_iterator<I2> &&
         CPP_concept_ref(ranges::inner_product_constraints_, I1, I2, T, BOp1, BOp2, P1, P2);
-    // clang-format on
 
     struct inner_product_fn
     {
@@ -152,8 +131,7 @@ namespace ranges
     };
 
     RANGES_INLINE_VARIABLE(inner_product_fn, inner_product)
-    /// @}
-} // namespace ranges
+}
 
 #include <range/v3/detail/epilogue.hpp>
 

@@ -1,13 +1,6 @@
-/*
- * Copyright (c) 2015-2021 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #ifndef CPPSORT_SORTER_FACADE_H_
 #define CPPSORT_SORTER_FACADE_H_
 
-////////////////////////////////////////////////////////////
-// Headers
-////////////////////////////////////////////////////////////
 #include <functional>
 #include <type_traits>
 #include <utility>
@@ -26,11 +19,6 @@ namespace cppsort
         template<typename Sorter>
         struct invoker
         {
-            // These functions are used to create function pointers
-            // from stateless sorters: the first overload allows to
-            // create function pointers with a result similar to that
-            // of the sorter, the second one allows to cast away the
-            // result to void
 
             template<
                 typename Ret,
@@ -59,11 +47,6 @@ namespace cppsort
             }
         };
 
-        // Helper class to allow to convert a sorter_facade into a variety
-        // of function pointers, but only if the wrapped sorter is empty:
-        // conversion to function pointer does not make sense when state
-        // is involved
-
         template<typename Sorter, bool IsEmpty>
         class sorter_facade_fptr;
 
@@ -72,16 +55,10 @@ namespace cppsort
         {
             protected:
 
-                // A type alias is required for the function pointer
-                // conversion operator syntax to be valid
-
                 template<typename Ret, typename... Args>
                 using fptr_t = Ret(*)(Args...);
 
             public:
-
-                ////////////////////////////////////////////////////////////
-                // Conversion to function pointers
 
                 template<typename Ret, typename Iterable>
                 constexpr operator fptr_t<Ret, Iterable&>() const
@@ -142,10 +119,6 @@ namespace cppsort
         class sorter_facade_fptr<Sorter, false> {};
     }
 
-    // This class takes an incomplete sorter, analyses it and creates
-    // all the methods needed to complete it: additional overloads to
-    // operator() and conversions to function pointers
-
     template<typename Sorter>
     struct sorter_facade:
         Sorter,
@@ -154,8 +127,6 @@ namespace cppsort
             cxx14::is_empty<Sorter>::value
         >
     {
-        ////////////////////////////////////////////////////////////
-        // Constructors
 
         sorter_facade() = default;
 
@@ -163,9 +134,6 @@ namespace cppsort
         constexpr sorter_facade(Args&&... args):
             Sorter(static_cast<Args&&>(args)...)
         {}
-
-        ////////////////////////////////////////////////////////////
-        // Non-comparison overloads
 
         template<typename Iterator>
         constexpr auto operator()(Iterator first, Iterator last) const
@@ -193,9 +161,6 @@ namespace cppsort
         {
             return Sorter::operator()(std::begin(iterable), std::end(iterable));
         }
-
-        ////////////////////////////////////////////////////////////
-        // Comparison overloads
 
         template<typename Iterator, typename Compare>
         constexpr auto operator()(Iterator first, Iterator last, Compare compare) const
@@ -249,9 +214,6 @@ namespace cppsort
             return Sorter::operator()(std::begin(iterable), std::end(iterable),
                                       refined<decltype(*std::begin(iterable))>(static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare)));
         }
-
-        ////////////////////////////////////////////////////////////
-        // Projection overloads
 
         template<typename Iterator, typename Projection>
         constexpr auto operator()(Iterator first, Iterator last, Projection projection) const
@@ -414,9 +376,6 @@ namespace cppsort
                                       refined<decltype(*std::begin(iterable))>(static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection)));
         }
 
-        ////////////////////////////////////////////////////////////
-        // cxx14::less<> overloads
-
         template<typename Iterator>
         constexpr auto operator()(Iterator first, Iterator last, cxx14::less<>) const
             -> detail::enable_if_t<
@@ -466,9 +425,6 @@ namespace cppsort
             return operator()(static_cast<Iterable&&>(iterable));
         }
 #endif
-
-        ////////////////////////////////////////////////////////////
-        // utility::identity overloads
 
         template<typename Iterator>
         constexpr auto operator()(Iterator first, Iterator last, utility::identity) const
@@ -544,9 +500,6 @@ namespace cppsort
         }
 #endif
 
-        ////////////////////////////////////////////////////////////
-        // Fused comparison-projection overloads
-
         template<typename Iterator, typename Compare, typename Projection>
         constexpr auto operator()(Iterator first, Iterator last, Compare compare, Projection projection) const
             -> detail::enable_if_t<
@@ -609,9 +562,6 @@ namespace cppsort
                                       refined<decltype(*std::begin(iterable))>(static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare)),
                                       refined<decltype(*std::begin(iterable))>(static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection)));
         }
-
-        ////////////////////////////////////////////////////////////
-        // cxx14::less<> and utility::identity overloads
 
         template<typename Iterator>
         constexpr auto operator()(Iterator first, Iterator last, cxx14::less<>, utility::identity) const
@@ -987,9 +937,6 @@ namespace cppsort
         }
 #endif
 
-        ////////////////////////////////////////////////////////////
-        // Embed projection in comparison
-
         template<typename Iterator, typename Projection>
         constexpr auto operator()(Iterator first, Iterator last, Projection projection) const
             -> detail::enable_if_t<
@@ -1176,4 +1123,4 @@ namespace cppsort
     };
 }
 
-#endif // CPPSORT_SORTER_FACADE_H_
+#endif

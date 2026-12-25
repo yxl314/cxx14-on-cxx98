@@ -1,17 +1,3 @@
-/*
- * Distributed under the Boost Software License, Version 1.0.
- * (See accompanying file LICENSE_1_0.txt or copy at
- * http://www.boost.org/LICENSE_1_0.txt)
- *
- * Copyright (c) 2009 Helge Bahmann
- * Copyright (c) 2014 Andrey Semashev
- */
-/*!
- * \file   atomic/detail/platform.hpp
- *
- * This header defines macros for the target platform detection
- */
-
 #ifndef BOOST_ATOMIC_DETAIL_PLATFORM_HPP_INCLUDED_
 #define BOOST_ATOMIC_DETAIL_PLATFORM_HPP_INCLUDED_
 
@@ -23,11 +9,8 @@
 
 #if !defined(BOOST_ATOMIC_FORCE_FALLBACK)
 
-// Compiler-based backends
 #if (defined(__ibmxl__) || defined(__IBMCPP__)) && defined(__PPC__)
 
-// IBM XL C++ Compiler has to be checked before GCC/Clang as it pretends to be one but does not support __atomic* intrinsics.
-// It does support GCC inline assembler though.
 #define BOOST_ATOMIC_DETAIL_PLATFORM gcc_ppc
 
 #elif ((defined(__GNUC__) && ((__GNUC__ * 100 + __GNUC_MINOR__) >= 407)) ||\
@@ -51,8 +34,6 @@
 
 #define BOOST_ATOMIC_DETAIL_PLATFORM gcc_ppc
 
-// This list of ARM architecture versions comes from Apple's arm/arch.h header.
-// I don't know how complete it is.
 #elif defined(__GNUC__) &&\
     (\
         defined(__ARM_ARCH_6__)  || defined(__ARM_ARCH_6J__) ||\
@@ -94,7 +75,6 @@
 
 #endif
 
-// OS-based backends
 #if !defined(BOOST_ATOMIC_DETAIL_PLATFORM)
 
 #if defined(__linux__) && defined(__arm__)
@@ -107,9 +87,9 @@
 
 #endif
 
-#endif // !defined(BOOST_ATOMIC_DETAIL_PLATFORM)
+#endif
 
-#endif // !defined(BOOST_ATOMIC_FORCE_FALLBACK)
+#endif
 
 #if !defined(BOOST_ATOMIC_DETAIL_PLATFORM)
 #define BOOST_ATOMIC_DETAIL_PLATFORM emulated
@@ -118,4 +98,4 @@
 
 #define BOOST_ATOMIC_DETAIL_HEADER(prefix) <BOOST_JOIN(prefix, BOOST_ATOMIC_DETAIL_PLATFORM).hpp>
 
-#endif // BOOST_ATOMIC_DETAIL_PLATFORM_HPP_INCLUDED_
+#endif

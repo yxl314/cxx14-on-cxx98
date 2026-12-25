@@ -1,13 +1,6 @@
-/*
- * Copyright (c) 2015-2021 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #ifndef CPPSORT_FIXED_LOW_COMPARISONS_SORTER_H_
 #define CPPSORT_FIXED_LOW_COMPARISONS_SORTER_H_
 
-////////////////////////////////////////////////////////////
-// Headers
-////////////////////////////////////////////////////////////
 #include <cstddef>
 #include <iterator>
 #include <type_traits>
@@ -18,8 +11,6 @@
 
 namespace cppsort
 {
-    ////////////////////////////////////////////////////////////
-    // Adapter
 
     namespace detail
     {
@@ -48,18 +39,11 @@ namespace cppsort
         sorter_facade<detail::low_comparisons_sorter_impl<N>>
     {};
 
-    ////////////////////////////////////////////////////////////
-    // Sorter traits
-
     template<std::size_t N>
     struct sorter_traits<low_comparisons_sorter<N>>
     {
         using iterator_category = cxx14::random_access_iterator_tag;
 
-        // Some of the algorithms are stable, some other are not,
-        // the stability *could* be documented depending on which
-        // fixed-size algorithms are used, but it would be lots of
-        // work...
         using is_always_stable = cxx14::false_type;
     };
 
@@ -72,7 +56,6 @@ namespace cppsort
     };
 }
 
-// Common includes for specializations
 #include <functional>
 #include <cpp-sort/sorter_traits.h>
 #include <cpp-sort/utility/as_function.h>
@@ -82,7 +65,6 @@ namespace cppsort
 #include "../detail/swap_if.h"
 #include "../detail/type_traits.h"
 
-// Specializations of low_comparisons_sorter for some values of N
 #include "../detail/low_comparisons/sort2.h"
 #include "../detail/low_comparisons/sort3.h"
 #include "../detail/low_comparisons/sort4.h"
@@ -97,4 +79,4 @@ namespace cppsort
 #include "../detail/low_comparisons/sort13.h"
 #include <cxx14/cxx14.hpp>
 
-#endif // CPPSORT_FIXED_LOW_COMPARISONS_SORTER_H_
+#endif

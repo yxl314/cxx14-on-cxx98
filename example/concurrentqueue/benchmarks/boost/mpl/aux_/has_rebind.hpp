@@ -2,18 +2,6 @@
 #ifndef BOOST_MPL_AUX_HAS_REBIND_HPP_INCLUDED
 #define BOOST_MPL_AUX_HAS_REBIND_HPP_INCLUDED
 
-// Copyright Aleksey Gurtovoy 2002-2004
-//
-// Distributed under the Boost Software License, Version 1.0. 
-// (See accompanying file LICENSE_1_0.txt or copy at 
-// http://www.boost.org/LICENSE_1_0.txt)
-//
-// See http://www.boost.org/libs/mpl for documentation.
-
-// $Id$
-// $Date$
-// $Revision$
-
 #include <boost/mpl/aux_/config/msvc.hpp>
 #include <boost/mpl/aux_/config/intel.hpp>
 #include <boost/mpl/aux_/config/workaround.hpp>
@@ -57,7 +45,7 @@ struct has_rebind
 {
 };
 
-#else // the rest
+#else
 
 template< typename T > struct has_rebind_tag {};
 no_tag operator|(has_rebind_tag<int>, void const volatile*);
@@ -71,7 +59,7 @@ struct has_rebind
           sizeof(has_rebind_tag<int>() | get()) == sizeof(yes_tag)
         );
 };
-#   else // __BORLANDC__
+#   else
 template< typename T >
 struct has_rebind_impl
 {
@@ -90,10 +78,10 @@ struct has_rebind
         >::type
 {
 };
-#   endif // __BORLANDC__
+#   endif
 
 #endif
 
 }}}
 
-#endif // BOOST_MPL_AUX_HAS_REBIND_HPP_INCLUDED
+#endif

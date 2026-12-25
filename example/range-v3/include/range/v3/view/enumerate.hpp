@@ -1,16 +1,3 @@
-/// \file
-// Range v3 library
-//
-//  Copyright Casey Carter 2018-present
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-//
-
 #ifndef RANGES_V3_VIEW_ENUMERATE_HPP
 #define RANGES_V3_VIEW_ENUMERATE_HPP
 
@@ -24,12 +11,8 @@
 
 namespace ranges
 {
-    /// \cond
     namespace detail
     {
-        // Counts from zero up.
-        // See https://github.com/ericniebler/range-v3/issues/1141
-        // for why we don't just use iota_view.
         template<typename Size, typename Diff>
         struct index_view : view_facade<index_view<Size, Diff>, infinite>
         {
@@ -86,19 +69,14 @@ namespace ranges
             index_view() = default;
         };
 
-    } // namespace detail
+    }
 
     template<typename Size, typename Diff>
     RANGES_INLINE_VAR constexpr bool enable_borrowed_range<detail::index_view<Size, Diff>> =
         true;
 
-    /// \endcond
-    /// \addtogroup group-views
-    /// @{
     namespace views
     {
-        /// Lazily pairs each element in a source range with
-        /// its corresponding index.
         struct enumerate_fn
         {
             template(typename Rng)(
@@ -111,12 +89,9 @@ namespace ranges
             }
         };
 
-        /// \relates enumerate_fn
-        /// \ingroup group-views
         RANGES_INLINE_VARIABLE(view_closure<enumerate_fn>, enumerate)
-    } // namespace views
-    /// @}
-} // namespace ranges
+    }
+}
 
 #include <range/v3/detail/epilogue.hpp>
 

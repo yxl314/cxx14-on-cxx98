@@ -1,13 +1,6 @@
-/*
- * Copyright (c) 2015-2021 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #ifndef CPPSORT_SORTERS_STD_SORTER_H_
 #define CPPSORT_SORTERS_STD_SORTER_H_
 
-////////////////////////////////////////////////////////////
-// Headers
-////////////////////////////////////////////////////////////
 #include <algorithm>
 #include <functional>
 #include <iterator>
@@ -24,8 +17,6 @@
 
 namespace cppsort
 {
-    ////////////////////////////////////////////////////////////
-    // Sorter
 
     namespace detail
     {
@@ -54,9 +45,6 @@ namespace cppsort
                           utility::as_function(compare));
             }
 
-            ////////////////////////////////////////////////////////////
-            // Sorter traits
-
             using iterator_category = cxx14::random_access_iterator_tag;
             using is_always_stable = cxx14::false_type;
         };
@@ -65,9 +53,6 @@ namespace cppsort
     struct std_sorter:
         sorter_facade<detail::std_sorter_impl>
     {};
-
-    ////////////////////////////////////////////////////////////
-    // Stable sorter
 
     namespace detail
     {
@@ -96,9 +81,6 @@ namespace cppsort
                                  utility::as_function(compare));
             }
 
-            ////////////////////////////////////////////////////////////
-            // Sorter traits
-
             using iterator_category = cxx14::random_access_iterator_tag;
             using is_always_stable = cxx14::true_type;
         };
@@ -115,9 +97,6 @@ namespace cppsort
         {}
     };
 
-    ////////////////////////////////////////////////////////////
-    // Sort function
-
     namespace
     {
         constexpr auto&& std_sort
@@ -125,4 +104,4 @@ namespace cppsort
     }
 }
 
-#endif // CPPSORT_SORTERS_STD_SORTER_H_
+#endif

@@ -1,16 +1,3 @@
-/*
- * Distributed under the Boost Software License, Version 1.0.
- * (See accompanying file LICENSE_1_0.txt or copy at
- * http://www.boost.org/LICENSE_1_0.txt)
- *
- * Copyright (c) 2014 Andrey Semashev
- */
-/*!
- * \file   atomic/detail/ops_gcc_atomic.hpp
- *
- * This header contains implementation of the \c operations template.
- */
-
 #ifndef BOOST_ATOMIC_DETAIL_OPS_GCC_ATOMIC_HPP_INCLUDED_
 #define BOOST_ATOMIC_DETAIL_OPS_GCC_ATOMIC_HPP_INCLUDED_
 
@@ -28,7 +15,6 @@
     __GCC_ATOMIC_INT_LOCK_FREE != BOOST_ATOMIC_INT_LOCK_FREE || __GCC_ATOMIC_SHORT_LOCK_FREE != BOOST_ATOMIC_SHORT_LOCK_FREE ||\
     __GCC_ATOMIC_CHAR_LOCK_FREE != BOOST_ATOMIC_CHAR_LOCK_FREE || __GCC_ATOMIC_BOOL_LOCK_FREE != BOOST_ATOMIC_BOOL_LOCK_FREE ||\
     __GCC_ATOMIC_WCHAR_T_LOCK_FREE != BOOST_ATOMIC_WCHAR_T_LOCK_FREE
-// There are platforms where we need to use larger storage types
 #include <boost/atomic/detail/int_sizes.hpp>
 #include <boost/atomic/detail/ops_extending_cas_based.hpp>
 #endif
@@ -38,10 +24,6 @@
 #endif
 
 #if defined(__INTEL_COMPILER)
-// This is used to suppress warning #32013 described below for Intel Compiler.
-// In debug builds the compiler does not inline any functions, so basically
-// every atomic function call results in this warning. I don't know any other
-// way to selectively disable just this one warning.
 #pragma system_header
 #endif
 
@@ -49,30 +31,6 @@ namespace boost {
 namespace atomics {
 namespace detail {
 
-/*!
- * The function converts \c boost::memory_order values to the compiler-specific constants.
- *
- * NOTE: The intention is that the function is optimized away by the compiler, and the
- *       compiler-specific constants are passed to the intrinsics. I know constexpr doesn't
- *       work in this case because the standard atomics interface require memory ordering
- *       constants to be passed as function arguments, at which point they stop being constexpr.
- *       However it is crucial that the compiler sees constants and not runtime values,
- *       because otherwise it just ignores the ordering value and always uses seq_cst.
- *       This is the case with Intel C++ Compiler 14.0.3 (Composer XE 2013 SP1, update 3) and
- *       gcc 4.8.2. Intel Compiler issues a warning in this case:
- *
- *       warning #32013: Invalid memory order specified. Defaulting to seq_cst memory order.
- *
- *       while gcc acts silently.
- *
- *       To mitigate the problem ALL functions, including the atomic<> members must be
- *       declared with BOOST_FORCEINLINE. In this case the compilers are able to see that
- *       all functions are called with constant orderings and call intrinstcts properly.
- *
- *       Unfortunately, this still doesn't work in debug mode as the compiler doesn't
- *       inline functions even when marked with BOOST_FORCEINLINE. In this case all atomic
- *       operaions will be executed with seq_cst semantics.
- */
 BOOST_FORCEINLINE BOOST_CONSTEXPR int convert_memory_order_to_gcc(memory_order order) BOOST_NOEXCEPT
 {
     return (order == memory_order_relaxed ? __ATOMIC_RELAXED : (order == memory_order_consume ? __ATOMIC_CONSUME :
@@ -166,8 +124,6 @@ struct gcc_atomic_operations
 #if BOOST_ATOMIC_INT128_LOCK_FREE > 0
 #if defined(__clang__) && defined(BOOST_ATOMIC_DETAIL_X86_HAS_CMPXCHG16B)
 
-// Workaround for clang bug: http://llvm.org/bugs/show_bug.cgi?id=19149
-// Clang 3.4 does not implement 128-bit __atomic* intrinsics even though it defines __GCC_HAVE_SYNC_COMPARE_AND_SWAP_16
 template< bool Signed >
 struct operations< 16u, Signed > :
     public cas_based_operations< gcc_dcas_x86_64< Signed > >
@@ -190,7 +146,6 @@ struct operations< 16u, Signed > :
 #if BOOST_ATOMIC_INT64_LOCK_FREE > 0
 #if defined(__clang__) && defined(BOOST_ATOMIC_DETAIL_X86_HAS_CMPXCHG8B)
 
-// Workaround for clang bug http://llvm.org/bugs/show_bug.cgi?id=19355
 template< bool Signed >
 struct operations< 8u, Signed > :
     public cas_based_operations< gcc_dcas_x86< Signed > >
@@ -242,7 +197,7 @@ struct operations< 4u, Signed > :
     typedef typename make_storage_type< 8u, Signed >::aligned aligned_storage_type;
 };
 
-#else // !defined(BOOST_ATOMIC_DETAIL_INT64_EXTENDED)
+#else
 
 template< bool Signed >
 struct operations< 4u, Signed > :
@@ -251,7 +206,7 @@ struct operations< 4u, Signed > :
     typedef typename make_storage_type< 16u, Signed >::aligned aligned_storage_type;
 };
 
-#endif // !defined(BOOST_ATOMIC_DETAIL_INT64_EXTENDED)
+#endif
 
 #else
 
@@ -388,8 +343,8 @@ BOOST_FORCEINLINE void signal_fence(memory_order order) BOOST_NOEXCEPT
     __atomic_signal_fence(atomics::detail::convert_memory_order_to_gcc(order));
 }
 
-} // namespace detail
-} // namespace atomics
-} // namespace boost
+}
+}
+}
 
-#endif // BOOST_ATOMIC_DETAIL_OPS_GCC_ATOMIC_HPP_INCLUDED_
+#endif

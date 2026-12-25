@@ -1,26 +1,9 @@
-/*
- * Copyright (c) 2020 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #ifndef CPPSORT_TESTSUITE_FUNCTIONAL_CHECKS_H_
 #define CPPSORT_TESTSUITE_FUNCTIONAL_CHECKS_H_
 
-////////////////////////////////////////////////////////////
-// Headers
-////////////////////////////////////////////////////////////
 #include <stdexcept>
 #include <utility>
 #include <cxx14/cxx14.hpp>
-
-////////////////////////////////////////////////////////////
-// Move-only type for benchmarks
-//
-// Comparison and projection functions are std::moved all
-// over the place to avoid copies of expensive comparison
-// or projection functions. The classes in this header are
-// meant to check that no algorithm in the library calls a
-// moved-from comparison or projection function.
-//
 
 struct move_check_compare
 {
@@ -92,4 +75,4 @@ struct move_check_projection
             bool valid = true;
 };
 
-#endif // CPPSORT_TESTSUITE_FUNCTIONAL_CHECKS_H_
+#endif

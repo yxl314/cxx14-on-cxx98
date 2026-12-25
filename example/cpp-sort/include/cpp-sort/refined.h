@@ -1,13 +1,6 @@
-/*
- * Copyright (c) 2016-2021 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #ifndef CPPSORT_REFINED_H_
 #define CPPSORT_REFINED_H_
 
-////////////////////////////////////////////////////////////
-// Headers
-////////////////////////////////////////////////////////////
 #include <type_traits>
 #include <utility>
 #include "detail/type_traits.h"
@@ -17,8 +10,6 @@ namespace cppsort
 {
     namespace detail
     {
-        ////////////////////////////////////////////////////////////
-        // Whether a comparator has a member refine method
 
         template<typename Function, typename T>
         using has_refine_method_t
@@ -28,10 +19,6 @@ namespace cppsort
         constexpr bool has_refine_method
             = is_detected_v<has_refine_method_t, Function, T>;
     }
-
-    ////////////////////////////////////////////////////////////
-    // Return a refined comparison function if possible else
-    // the original comparison function
 
     template<
         typename T,
@@ -62,4 +49,4 @@ namespace cppsort
     >;
 }
 
-#endif // CPPSORT_REFINED_H_
+#endif

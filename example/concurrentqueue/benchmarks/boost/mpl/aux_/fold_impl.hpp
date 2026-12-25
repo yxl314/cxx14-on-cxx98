@@ -2,18 +2,6 @@
 #ifndef BOOST_MPL_AUX_FOLD_IMPL_HPP_INCLUDED
 #define BOOST_MPL_AUX_FOLD_IMPL_HPP_INCLUDED
 
-// Copyright Aleksey Gurtovoy 2000-2004
-//
-// Distributed under the Boost Software License, Version 1.0. 
-// (See accompanying file LICENSE_1_0.txt or copy at 
-// http://www.boost.org/LICENSE_1_0.txt)
-//
-// See http://www.boost.org/libs/mpl for documentation.
-
-// $Id$
-// $Date$
-// $Revision$
-
 #if !defined(BOOST_MPL_PREPROCESSING_MODE)
 #   include <boost/mpl/next_prior.hpp>
 #   include <boost/mpl/apply.hpp>
@@ -39,5 +27,5 @@
 #   define AUX778076_FOLD_IMPL_NAME_PREFIX fold
 #   include <boost/mpl/aux_/fold_impl_body.hpp>
 
-#endif // BOOST_MPL_CFG_NO_PREPROCESSED_HEADERS
-#endif // BOOST_MPL_AUX_FOLD_IMPL_HPP_INCLUDED
+#endif
+#endif

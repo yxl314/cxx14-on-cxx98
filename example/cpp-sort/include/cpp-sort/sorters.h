@@ -1,13 +1,6 @@
-/*
- * Copyright (c) 2015-2022 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #ifndef CPPSORT_SORTERS_H_
 #define CPPSORT_SORTERS_H_
 
-////////////////////////////////////////////////////////////
-// Headers
-////////////////////////////////////////////////////////////
 #include <cpp-sort/sorters/adaptive_shivers_sorter.h>
 #include <cpp-sort/sorters/block_sorter.h>
 #include <cpp-sort/sorters/cartesian_tree_sorter.h>
@@ -38,4 +31,4 @@
 #include <cpp-sort/sorters/verge_sorter.h>
 #include <cpp-sort/sorters/wiki_sorter.h>
 
-#endif // CPPSORT_SORTERS_H_
+#endif

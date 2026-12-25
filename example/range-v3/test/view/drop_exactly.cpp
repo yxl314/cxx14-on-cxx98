@@ -1,14 +1,3 @@
-// Range v3 library
-//
-//  Copyright Eric Niebler 2014-present
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-
 #include <list>
 #include <vector>
 #include <range/v3/core.hpp>
@@ -83,7 +72,6 @@ int main()
     CHECK(size(rng5) == 10u);
 
     {
-        // drop_exactly should work with random-access mutable-only Views.
         auto odds = views::iota(0) |
             views::chunk(2) |
             views::transform(views::drop_exactly(1)) |

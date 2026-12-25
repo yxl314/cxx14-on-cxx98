@@ -1,17 +1,3 @@
-// Range v3 library
-//
-//  Copyright Eric Niebler 2014-present
-//  Copyright Google LLC 2020-present
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-
-//#define RANGES_USE_LEGACY_CONCEPTS 1
-
 #include <sstream>
 #include <vector>
 #include <concepts/concepts.hpp>
@@ -224,9 +210,6 @@ static_assert(!ranges::copyable<int const>, "");
 static_assert(!ranges::copyable<moveonly>, "");
 static_assert(!ranges::copyable<nonmovable>, "");
 
-// static_assert(ranges::predicate<std::less<int>, int, int>, "");
-// static_assert(!ranges::predicate<std::less<int>, char*, int>, "");
-
 static_assert(ranges::input_iterator<int*>, "");
 static_assert(!ranges::input_iterator<int>, "");
 
@@ -294,7 +277,7 @@ static_assert(ranges::three_way_comparable_with<IntComparable, int>);
 static_assert(ranges::three_way_comparable_with<IntComparable, int, std::partial_ordering>);
 static_assert(ranges::three_way_comparable_with<IntComparable, int, std::weak_ordering>);
 static_assert(ranges::three_way_comparable_with<IntComparable, int, std::strong_ordering>);
-#endif // supports spaceship
+#endif
 
 static_assert(
     std::is_same<

@@ -1,13 +1,6 @@
-/*
- * Copyright (c) 2015-2022 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #ifndef CPPSORT_DETAIL_SWAP_IF_H_
 #define CPPSORT_DETAIL_SWAP_IF_H_
 
-////////////////////////////////////////////////////////////
-// Headers
-////////////////////////////////////////////////////////////
 #include <algorithm>
 #include <functional>
 #include <type_traits>
@@ -23,8 +16,6 @@ namespace cppsort
 {
 namespace detail
 {
-    ////////////////////////////////////////////////////////////
-    // swap_if
 
     template<typename T, typename Compare, typename Projection>
     auto swap_if(T& lhs, T& rhs, Compare compare, Projection projection)
@@ -171,9 +162,6 @@ namespace detail
     }
 #endif
 
-    ////////////////////////////////////////////////////////////
-    // iter_swap_if
-
     template<
         typename Iterator,
         typename Compare,
@@ -203,17 +191,14 @@ namespace detail
             not cppsort::detail::has_iter_move_v<Iterator> &&
             not cppsort::detail::has_iter_swap_v<Iterator>
         >,
-        typename = void // dummy parameter for ODR
+        typename = void
     >
     auto iter_swap_if(Iterator lhs, Iterator rhs, Compare compare, Projection projection)
         noexcept(noexcept(swap_if(*lhs, *rhs, static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection))))
         -> void
     {
-        // Take advantage of the swap_if optimizations
-        // only when the iterators don't have dedicated
-        // iter_move or iter_swap ADL-found functions
         swap_if(*lhs, *rhs, static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
     }
 }}
 
-#endif // CPPSORT_DETAIL_SWAP_IF_H_
+#endif

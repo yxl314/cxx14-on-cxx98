@@ -1,22 +1,6 @@
-/*
- * Copyright (c) 2015-2021 Morwenn
- * SPDX-License-Identifier: MIT
- */
-
-//===----------------------------------------------------------------------===//
-//
-// Part of the LLVM Project, under the Apache License v2.0 with LLVM Exceptions.
-// See https://llvm.org/LICENSE.txt for license information.
-// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-//
-//===----------------------------------------------------------------------===//
-
 #ifndef CPPSORT_DETAIL_BUFFERED_INPLACE_MERGE_H_
 #define CPPSORT_DETAIL_BUFFERED_INPLACE_MERGE_H_
 
-////////////////////////////////////////////////////////////
-// Headers
-////////////////////////////////////////////////////////////
 #include <iterator>
 #include <memory>
 #include <utility>
@@ -34,8 +18,6 @@ namespace cppsort
 {
 namespace detail
 {
-    ////////////////////////////////////////////////////////////
-    // Blind merge with a buffer
 
     template<typename InputIterator1, typename InputIterator2,
              typename OutputIterator, typename Size,
@@ -64,7 +46,6 @@ namespace detail
         }
 
         if (first1 == last1) {
-            // first2 through last2 are already in the right spot
             return;
         }
 
@@ -88,17 +69,12 @@ namespace detail
                 *result = iter_move(first1);
                 ++first1;
                 if (first1 == last1) {
-                    // first2 through last2 are already in the right spot
                     return;
                 }
             }
             ++result;
         }
     }
-
-    ////////////////////////////////////////////////////////////
-    // Prepare the buffer prior to the blind merge (only for
-    // bidirectional iterator)
 
     template<typename BidirectionalIterator, typename Compare, typename Projection>
     auto buffered_inplace_merge(BidirectionalIterator first, BidirectionalIterator middle,
@@ -129,4 +105,4 @@ namespace detail
     }
 }}
 
-#endif // CPPSORT_DETAIL_BUFFERED_INPLACE_MERGE_H_
+#endif

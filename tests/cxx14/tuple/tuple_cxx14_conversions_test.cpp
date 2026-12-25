@@ -1,36 +1,3 @@
-// Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
-// 授权，并依 GCC Runtime Exception v3.1 授予额外许可；
-// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
-//
-// [C++14 迁移] 自 tests/unit/tuple/conversions_test.cpp 迁出的 C++14 精确类类型 trait / 特殊成员测试；
-// 仅在现代 C++14 标准模式下构建运行（旧 C++98 编译器不注册）。
-//
-// tuple 单元测试：1.1.4 属性族「explicit / safe-bool / 隐式转换 / move-only」。
-//
-// 覆盖目标（只 include 公开模块聚合头，黑盒、纯 C++98）：
-//   * 条件 explicit（C++14 [tuple.cnstr]/8-13）：
-//       - 逐元素/转发构造：元素隐式可转换时非 explicit（`tuple<int> t = 1;`、
-//         `tuple<IE> t = 1;`、`tuple<int&> t = x;`）；仅显式可转换时 explicit
-//         （`tuple<E> t(1)` 直接初始化可用、`tuple<E> t = 1` 拒绝）；
-//       - 转换 copy/tag 构造：全部元素隐式可转换 → 非 explicit；否则 explicit
-//         （`tuple<E> t(make_tuple(1))` 直接初始化可用、`= make_tuple(1)` 拒绝）；
-//       - pair 互操作构造：同口径（`tuple<IE,IE> t = make_pair(1,2)` 可用、
-//         `tuple<E,int> t = make_pair(1,2)` 拒绝、直接初始化可用）；
-//   * 引用元素隐式绑定：`tuple<int&> r = x` 绑定原 referent 并可写穿；
-//     `tuple<const int&> cr = x` 绑定 x（非按值形参副本，修复悬垂）；
-//     非 const 左值引用拒绝右值；const 引用可绑定右值/转换临时量；
-//   * 元数严格性：`tuple<int,int> t = 1` / `is_constructible<tuple<int,int>, int>`
-//     拒绝（K7-C 假阳性修复）；`tuple<int> t = 1` 合法；
-//   * safe-bool：tuple/pair 无转换运算符，bool/整型/浮点隐式转换全部不可用；
-//   * move-only（unique_ptr 元素）：tag 直接移动构造/赋值、跨类型 tag 转换
-//     直接初始化可用；拷贝赋值拒绝；tag 拷贝初始化（C++98 从不同类型拷贝初始化
-//     需可访问拷贝构造）为已登记 B 边界（见 docs/验证/1.1.4/tuple.md）。
-//
-// 本文件不锁定既有 B 边界（K7-B 默认构造 trait、tag 拷贝初始化 move-only、
-// 含非 const 引用元素与仅显式可转换元素混合的直接初始化），登记见报告。
-
 #include <gtest/gtest.h>
 
 #include <cxx14/move/move.hpp>
@@ -69,7 +36,6 @@ struct derived_type : base_type
 {
 };
 
-/* move-only 元素（C++14 move-only 的 C++98 tag 载体形态：私有拷贝 + tag 移动）。 */
 struct move_only_int
 {
   int value;
@@ -91,7 +57,6 @@ private:
   move_only_int &operator=(const move_only_int &);
 };
 
-/* 跨类型 tag 转换的 move-only 目标（对应 unique_ptr<Derived> → unique_ptr<Base>）。 */
 struct move_only_base
 {
   int value;
@@ -139,9 +104,8 @@ typedef cxx14::pair<int, int> p_int;
 typedef cxx14::tuple<move_only_int> t_move_only;
 typedef cxx14::tuple<move_only_base> t_move_base;
 
-} // namespace
+}
 
-// 逐元素/转发构造的条件 explicit：仅显式可转换元素 → 直接初始化可用、拷贝初始化拒绝。
 TEST(TupleConv, ExplicitElementConstruction)
 {
   t_explicit from_int(1);
@@ -162,7 +126,6 @@ TEST(TupleConv, ExplicitElementConstruction)
   EXPECT_EQ(9, cxx14::get<0>(from_pair_object).value);
   EXPECT_EQ(10, cxx14::get<1>(from_pair_object));
 
-  /* 仅显式可转换：可构造但不可隐式转换 */
   EXPECT_TRUE((cxx14::is_constructible<t_explicit, int>::value));
   EXPECT_FALSE((cxx14::is_convertible<int, t_explicit>::value));
   EXPECT_TRUE((cxx14::is_constructible<t_explicit, const t_int &>::value));
@@ -173,13 +136,11 @@ TEST(TupleConv, ExplicitElementConstruction)
   EXPECT_TRUE((cxx14::is_constructible<t_explicit_pair, const p_int &>::value));
   EXPECT_FALSE((cxx14::is_convertible<p_int, t_explicit_pair>::value));
 
-  /* 隐式可转换元素：非 explicit */
   EXPECT_TRUE((cxx14::is_convertible<int, t_implicit>::value));
   EXPECT_TRUE((cxx14::is_convertible<int, t_int>::value));
   EXPECT_TRUE((cxx14::is_convertible<explicit_copy, cxx14::tuple<explicit_copy> >::value));
 }
 
-// 引用元素的隐式绑定：左值绑定原 referent（不复制、不悬垂），右值只进 const 引用。
 TEST(TupleConv, ReferenceElementImplicitBinding)
 {
   int x = 1;
@@ -190,7 +151,7 @@ TEST(TupleConv, ReferenceElementImplicitBinding)
   int y = 3;
   t_const_int_ref const_bound = y;
   y = 4;
-  EXPECT_EQ(4, cxx14::get<0>(const_bound)); /* 绑定 y 本身，而非按值形参副本 */
+  EXPECT_EQ(4, cxx14::get<0>(const_bound));
 
   t_int_ref direct(x);
   cxx14::get<0>(direct) = 5;
@@ -213,7 +174,6 @@ TEST(TupleConv, ReferenceElementImplicitBinding)
   EXPECT_EQ(12, cxx14::get<0>(const_pair));
   EXPECT_EQ(13, cxx14::get<1>(const_pair));
 
-  /* 隐式可转换性：左值引用可绑定左值；非 const 引用拒绝右值；const 引用接受右值 */
   EXPECT_TRUE((cxx14::is_convertible<int &, t_int_ref>::value));
   EXPECT_TRUE((cxx14::is_convertible<int &, t_const_int_ref>::value));
   EXPECT_TRUE((cxx14::is_convertible<int, t_const_int_ref>::value));
@@ -224,13 +184,11 @@ TEST(TupleConv, ReferenceElementImplicitBinding)
   EXPECT_TRUE((cxx14::is_constructible<t_value_ref, int, int &>::value));
   EXPECT_FALSE((cxx14::is_constructible<t_ref_value, int, int>::value));
 
-  /* 派生类左值隐式绑定基类 const 引用 */
   derived_type derived;
   cxx14::tuple<const base_type &> base_ref = derived;
   EXPECT_TRUE(&cxx14::get<0>(base_ref) == static_cast<base_type *>(&derived));
 }
 
-// 转换 tag（移动）构造的条件 explicit 与隐式拷贝初始化。
 TEST(TupleConv, TagMoveExplicitBoundaries)
 {
   t_int source(1);
@@ -250,7 +208,6 @@ TEST(TupleConv, TagMoveExplicitBoundaries)
   EXPECT_EQ(4, cxx14::get<0>(pair_moved).value);
   EXPECT_EQ(5, cxx14::get<1>(pair_moved).value);
 
-  /* 仅显式可转换元素：tag 转换构造为 explicit（直接初始化可用、拷贝初始化拒绝） */
   EXPECT_FALSE((cxx14::is_convertible<const cxx14::tag<t_int> &, t_explicit>::value));
   EXPECT_TRUE((cxx14::is_constructible<t_explicit, const cxx14::tag<t_int> &>::value));
   EXPECT_FALSE((cxx14::is_convertible<const cxx14::tag<t_int> &,
@@ -265,7 +222,6 @@ TEST(TupleConv, TagMoveExplicitBoundaries)
                                      t_implicit_pair>::value));
 }
 
-// pair 互操作构造的条件 explicit（与 C++14 一致）。
 TEST(TupleConv, PairInteropExplicitBoundaries)
 {
   p_int pair_value(1, 2);
@@ -287,7 +243,6 @@ TEST(TupleConv, PairInteropExplicitBoundaries)
   EXPECT_TRUE((cxx14::is_convertible<p_int, cxx14::tuple<int, int> >::value));
 }
 
-// const 元素与显式拷贝元素：直接初始化/拷贝初始化边界。
 TEST(TupleConv, ConstAndExplicitCopyElements)
 {
   cxx14::tuple<const int> const_value(1);
@@ -308,8 +263,6 @@ TEST(TupleConv, ConstAndExplicitCopyElements)
   EXPECT_EQ(7, cxx14::get<1>(two_direct).value);
 }
 
-// move-only 元素（私有拷贝 + tag 移动）：tag 直接移动构造/赋值与跨类型 tag 转换
-// 可用，拷贝赋值拒绝；C++98 目标档不使用 tag 拷贝初始化（已登记 B）。
 TEST(TupleConv, MoveOnlyElementSemantics)
 {
   move_only_int first(5);

@@ -1,12 +1,3 @@
-/*  Relacy Race Detector
- *  Copyright (c) 2008-2013, Dmitry S. Vyukov
- *  All rights reserved.
- *  This software is provided AS-IS with no warranty, either express or implied.
- *  This software is distributed under a license and may not be copied,
- *  modified or distributed except as expressly authorized under the
- *  terms of the license contained in the file LICENSE in this distribution.
- */
-
 #ifndef RL_PTHREAD_HPP
 #define RL_PTHREAD_HPP
 #ifdef _MSC_VER
@@ -45,7 +36,7 @@ typedef void* rl_pthread_attr_t;
 inline int rl_pthread_create(rl_pthread_t* th, rl_pthread_attr_t* attr, void* (*func) (void*), void* arg, debug_info_param info)
 {
     (void)attr;
-    (void)info;//!!!
+    (void)info;
     RL_VERIFY(th && func);
     th[0] = ctx().create_thread(func, arg);
     return 0;
@@ -54,7 +45,7 @@ inline int rl_pthread_create(rl_pthread_t* th, rl_pthread_attr_t* attr, void* (*
 inline int rl_pthread_join(rl_pthread_t th, void** res, debug_info_param info)
 {
     RL_VERIFY(th && res);
-    res[0] = 0; //!!!
+    res[0] = 0;
     th->wait(false, false, info);
     return 0;
 }
@@ -65,7 +56,7 @@ inline int rl_pthread_join(rl_pthread_t th, void** res, debug_info_param info)
 struct sem_tag_pthread;
 typedef semaphore<sem_tag_pthread> rl_sem_t;
 
-inline int rl_sem_init(rl_sem_t* sema, int /*pshared*/, unsigned int initial_count, debug_info_param info)
+inline int rl_sem_init(rl_sem_t* sema, int , unsigned int initial_count, debug_info_param info)
 {
     RL_VERIFY(initial_count >= 0);
     sema->init(true, initial_count, INT_MAX, info);
@@ -216,7 +207,7 @@ inline int rl_pthread_mutex_unlock(rl_pthread_mutex_t* m, debug_info_param info)
 struct mutex_tag_pthread_rwlock;
 typedef generic_mutex<mutex_tag_pthread_rwlock> rl_pthread_rwlock_t;
 
-inline int rl_pthread_rwlock_init(rl_pthread_rwlock_t* lock, void const* /*attr*/, debug_info_param info)
+inline int rl_pthread_rwlock_init(rl_pthread_rwlock_t* lock, void const* , debug_info_param info)
 {
     lock->init(true, false, true, false, info);
     return 0;
@@ -265,7 +256,7 @@ struct condvar_tag_pthread;
 typedef condvar<condvar_tag_pthread> rl_pthread_cond_t;
 typedef int rl_pthread_condattr_t;
 
-inline int rl_pthread_cond_init(rl_pthread_cond_t* cv, rl_pthread_condattr_t* /*condattr*/, debug_info_param info)
+inline int rl_pthread_cond_init(rl_pthread_cond_t* cv, rl_pthread_condattr_t* , debug_info_param info)
 {
     cv->init(true, info);
     return 0;
@@ -289,7 +280,7 @@ inline int rl_pthread_cond_signal(rl_pthread_cond_t* cv, debug_info_param info)
     return 0;
 }
 
-inline int rl_pthread_cond_timedwait(rl_pthread_cond_t* cv, rl_pthread_mutex_t* m, void const* /*timespec*/, debug_info_param info)
+inline int rl_pthread_cond_timedwait(rl_pthread_cond_t* cv, rl_pthread_mutex_t* m, void const* , debug_info_param info)
 {
     sema_wakeup_reason res = cv->wait(*m, true, info);
     if (res == sema_wakeup_reason_success)

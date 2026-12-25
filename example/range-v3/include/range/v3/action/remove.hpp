@@ -1,15 +1,3 @@
-/// \file
-// Range v3 library
-//
-//  Copyright Andrey Diduh 2019
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-//
 #ifndef RANGES_V3_ACTION_REMOVE_HPP
 #define RANGES_V3_ACTION_REMOVE_HPP
 
@@ -29,8 +17,6 @@
 
 namespace ranges
 {
-    /// \addtogroup group-actions
-    /// @{
     namespace actions
     {
         struct remove_fn
@@ -63,11 +49,9 @@ namespace ranges
             }
         };
 
-        /// \relates actions::remove_fn
         RANGES_INLINE_VARIABLE(remove_fn, remove)
-    } // namespace actions
-    /// @}
-} // namespace ranges
+    }
+}
 
 #include <range/v3/detail/epilogue.hpp>
 

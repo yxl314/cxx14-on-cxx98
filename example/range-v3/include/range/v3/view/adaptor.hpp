@@ -1,15 +1,3 @@
-/// \file
-// Range v3 library
-//
-// Copyright Eric Niebler 2014-present
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-//
 #ifndef RANGES_V3_VIEW_ADAPTOR_HPP
 #define RANGES_V3_VIEW_ADAPTOR_HPP
 
@@ -34,7 +22,6 @@
 
 namespace ranges
 {
-    /// \cond
     namespace detail
     {
         template<typename Derived>
@@ -63,13 +50,13 @@ namespace ranges
         }
         template<typename BaseIter, typename Adapt>
         constexpr always_<int, decltype(Adapt::read(cxx14::declval<BaseIter const &>(),
-                                                    adaptor_base_current_mem_fn{}))> //
+                                                    adaptor_base_current_mem_fn{}))>
         which_adaptor_value_(priority_tag<1>)
         {
             return 1;
         }
         template<typename BaseIter, typename Adapt>
-        constexpr always_<int, typename Adapt::value_type> //
+        constexpr always_<int, typename Adapt::value_type>
         which_adaptor_value_(priority_tag<2>)
         {
             return 2;
@@ -92,16 +79,13 @@ namespace ranges
         {
 #ifdef RANGES_WORKAROUND_MSVC_688606
             using value_type = typename indirectly_readable_traits<Adapt>::value_type;
-#else  // ^^^ workaround ^^^ / vvv no workaround vvv
+#else
             using value_type = typename Adapt::value_type;
-#endif // RANGES_WORKAROUND_MSVC_688606
+#endif
             compressed_pair<BaseIter, Adapt> data_;
         };
-    } // namespace detail
-    /// \endcond
+    }
 
-    /// \addtogroup group-views
-    /// @{
     template<typename BaseIt, typename Adapt>
     struct adaptor_cursor;
 
@@ -118,7 +102,6 @@ namespace ranges
 
         adaptor_base(detail::ignore_t, detail::ignore_t = {}, detail::ignore_t = {})
         {}
-        // clang-format off
         template<typename Rng>
         static constexpr auto CPP_auto_fun(begin)(Rng &rng)
         (
@@ -129,7 +112,6 @@ namespace ranges
         (
             return ranges::end(rng.base())
         )
-            // clang-format on
             template(typename I)(
                 requires equality_comparable<I>)
             static bool equal(I const & it0, I const & it1)
@@ -176,8 +158,6 @@ namespace ranges
         }
     };
 
-    // Build a sentinel out of a sentinel into the adapted range, and an
-    // adaptor that customizes behavior.
     template<typename BaseSent, typename Adapt>
     struct base_adaptor_sentinel
     {
@@ -192,15 +172,12 @@ namespace ranges
           : data_{std::move(sent), std::move(adapt)}
         {}
 
-        // All sentinels into adapted ranges have a base() member for fetching
-        // the underlying sentinel.
         BaseSent base() const
         {
             return data_.first();
         }
 
     protected:
-        // Adaptor accessor
         Adapt & get()
         {
             return data_.second();
@@ -211,7 +188,6 @@ namespace ranges
         }
     };
 
-    /// \cond
     namespace detail
     {
         template<typename BaseSent, typename Adapt>
@@ -228,8 +204,7 @@ namespace ranges
 
         template<typename BaseSent, typename Adapt>
         using adaptor_sentinel_ = meta::_t<base_adaptor_sentinel_<BaseSent, Adapt>>;
-    } // namespace detail
-    /// \endcond
+    }
 
     template<typename BaseSent, typename Adapt>
     struct adaptor_sentinel : detail::adaptor_sentinel_<BaseSent, Adapt>
@@ -237,8 +212,6 @@ namespace ranges
         using detail::adaptor_sentinel_<BaseSent, Adapt>::adaptor_sentinel_;
     };
 
-    // Build a cursor out of an iterator into the adapted range, and an
-    // adaptor that customizes behavior.
     template<typename BaseIter, typename Adapt>
     struct adaptor_cursor : private detail::adaptor_value_type_<BaseIter, Adapt>
     {
@@ -263,15 +236,12 @@ namespace ranges
               : basic_mixin<adaptor_cursor>(cur)
             {}
             #endif
-            // All iterators into adapted ranges have a base() member for fetching
-            // the underlying iterator.
             BaseIter base() const
             {
                 return basic_adaptor_mixin::basic_mixin::get().data_.first();
             }
 
         protected:
-            // Adaptor accessor
             Adapt & get()
             {
                 return basic_adaptor_mixin::basic_mixin::get().data_.second();
@@ -387,7 +357,6 @@ namespace ranges
         {
             return this->distance_to_(that, 42);
         }
-        // If the adaptor has an iter_move function, use it.
         template<typename A = Adapt,
                  typename X = decltype(cxx14::declval<A const &>().iter_move(
                      cxx14::declval<BaseIter const &>()))>
@@ -407,8 +376,6 @@ namespace ranges
                 "function.");
             return this->data_.second().iter_move(this->data_.first());
         }
-        // If there is no iter_move member and the adaptor has not overridden the read
-        // member function, then dispatch to the base iterator's iter_move function.
         template<typename A = Adapt,
                  typename R = decltype(cxx14::declval<A const &>().read(
                      cxx14::declval<BaseIter const &>(),
@@ -419,8 +386,6 @@ namespace ranges
         {
             return ranges::iter_move(this->data_.first());
         }
-        // If the adaptor does not have an iter_move function but overrides the read
-        // member function, apply std::move to the result of calling read.
         template<typename A = Adapt,
                  typename R = decltype(
                      cxx14::declval<A const &>().read(cxx14::declval<BaseIter const &>())),
@@ -437,7 +402,6 @@ namespace ranges
                 "function. Consider defining an iter_move function in your adaptor.");
             return static_cast<X &&>(this->data_.second().read(this->data_.first()));
         }
-        // Gives users a way to override the default iter_move function in their adaptors.
         auto move() const
             noexcept(noexcept(cxx14::declval<const adaptor_cursor &>().iter_move_(42)))
                 -> decltype(cxx14::declval<const adaptor_cursor &>().iter_move_(42))
@@ -451,7 +415,7 @@ namespace ranges
           : base_t{{std::move(iter), std::move(adapt)}}
         {}
         template(typename OtherIter, typename OtherAdapt)(
-            requires //
+            requires
                 (!same_as<adaptor_cursor<OtherIter, OtherAdapt>, adaptor_cursor>) AND
                 convertible_to<OtherIter, BaseIter> AND
                 convertible_to<OtherAdapt, Adapt>)
@@ -472,7 +436,7 @@ namespace ranges
         adaptor_sentinel<detail::adapted_sentinel_t<D>, detail::end_adaptor_t<D>>>;
 
     template<typename Derived, typename BaseRng,
-             cardinality Cardinality /*= range_cardinality<BaseRng>::value*/>
+             cardinality Cardinality >
     struct view_adaptor : view_facade<Derived, Cardinality>
     {
     private:
@@ -562,15 +526,13 @@ namespace ranges
         {
             return rng_;
         }
-        /// \overload
         constexpr base_range_t const & base() const noexcept
         {
             return rng_;
         }
     };
 
-    /// @}
-} // namespace ranges
+}
 
 #include <range/v3/detail/epilogue.hpp>
 

@@ -1,5 +1,3 @@
-// Copyright (C) 2012  Davis E. King (davis@dlib.net)
-// License: Boost Software License   See LICENSE.txt for the full license.
 #ifndef DLIB_CIRCULAR_BuFFER_Hh_
 #define DLIB_CIRCULAR_BuFFER_Hh_
 
@@ -11,8 +9,6 @@
 
 namespace dlib
 {
-
-// ----------------------------------------------------------------------------------------
 
     template <
         typename T
@@ -156,8 +152,6 @@ namespace dlib
         unsigned long offset = 0;
     };
 
-// ----------------------------------------------------------------------------------------
-
     template <
         typename T
         >
@@ -165,8 +159,6 @@ namespace dlib
         circular_buffer<T>& a, 
         circular_buffer<T>& b 
     ) { a.swap(b); }   
-
-// ----------------------------------------------------------------------------------------
 
     template <
         typename T
@@ -188,8 +180,6 @@ namespace dlib
         }
 
     }
-
-// ----------------------------------------------------------------------------------------
 
     template <
         typename T
@@ -214,8 +204,6 @@ namespace dlib
         }
     }
 
-// ----------------------------------------------------------------------------------------
-
     template <
         typename T
         >
@@ -227,9 +215,7 @@ namespace dlib
         return matrix_op<op>(op(m));
     }
 
-// ----------------------------------------------------------------------------------------
-
 }
 
-#endif // DLIB_CIRCULAR_BuFFER_Hh_
+#endif
 

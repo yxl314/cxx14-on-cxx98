@@ -1,20 +1,3 @@
-// Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
-// 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
-// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
-
-// functional 单元测试：bind / _Bind / _Bind_result / 占位符（契约驱动，从
-// docs/test-contract/functional.md 的 A/B 契约行出发）。
-//
-// 契约行：#24（placeholders _1.._29）、#25（is_placeholder）、
-//          #26（is_bind_expression）、#27（is_reference_wrapper）、
-//          #28（bind 0~8 个绑定实参 + tag 移动形参族）、
-//          #29（bind<R> 显式结果类型，B 类 TR1 扩展）、
-//          #30（const operator() 0~8 元）、#31（成员指针自动包装）。
-// 只使用公开接口：<cxx14/functional/functional.hpp>。
-// 不依赖实现差异：绑定实参均为具名左值（§2 差异 #4/#11 的 C++98 口径）。
-
 #include <gtest/gtest.h>
 
 #include <cxx14/functional/functional.hpp>
@@ -23,10 +6,8 @@
 
 #include "unit/functional/support_functional_fixtures.hpp"
 
-// CONTRACT: functional:24
 TEST(FunctionalBind, PlaceholdersAndArity)
 {
-  // _1.._29 全部存在（公开常量对象）；引用即占用，值语义为占位符类型。
   (void)cxx14::placeholders::_1;
   (void)cxx14::placeholders::_2;
   (void)cxx14::placeholders::_3;
@@ -57,7 +38,6 @@ TEST(FunctionalBind, PlaceholdersAndArity)
   (void)cxx14::placeholders::_28;
   (void)cxx14::placeholders::_29;
 
-  // 占位符实参映射：_N 取第 N 个调用实参（重排、重复皆可观察）。
   int a1 = 10;
   int a2 = 20;
   EXPECT_EQ(20, cxx14::bind(&functional_test::free_sum1,
@@ -69,17 +49,14 @@ TEST(FunctionalBind, PlaceholdersAndArity)
                             cxx14::placeholders::_1,
                             cxx14::placeholders::_1)(a1, a2));
 
-  // 高编号占位符仅 trait 可判（§8-7：bind 绑定实参上限 8）。
   EXPECT_EQ(9, cxx14::is_placeholder<
                const cxx14::_Placeholder<9> >::value);
   EXPECT_EQ(29, cxx14::is_placeholder<
                 const cxx14::_Placeholder<29> >::value);
 }
 
-// CONTRACT: functional:25
 TEST(FunctionalBind, IsPlaceholderTrait)
 {
-  // 占位符类型及其 cv：值为 N；其他类型为 0。
   EXPECT_EQ(1, cxx14::is_placeholder<cxx14::_Placeholder<1> >::value);
   EXPECT_EQ(3, cxx14::is_placeholder<cxx14::_Placeholder<3> >::value);
   EXPECT_EQ(7, cxx14::is_placeholder<
@@ -91,7 +68,6 @@ TEST(FunctionalBind, IsPlaceholderTrait)
                cxx14::reference_wrapper<int> >::value);
 }
 
-// CONTRACT: functional:26
 TEST(FunctionalBind, IsBindExpressionTrait)
 {
   typedef cxx14::_Bind<int (*)(int)> plain_bind_type;
@@ -105,7 +81,6 @@ TEST(FunctionalBind, IsBindExpressionTrait)
   EXPECT_FALSE((cxx14::is_bind_expression<
                 functional_test::Unary>::value));
 
-  // 运行期同实体：bind 的结果类型就是上面被判为 bind 表达式的类型。
   int a1 = 1;
   int a2 = 2;
   EXPECT_EQ(3, cxx14::bind(&functional_test::free_sum2,
@@ -113,7 +88,6 @@ TEST(FunctionalBind, IsBindExpressionTrait)
                            cxx14::placeholders::_2)(a1, a2));
 }
 
-// CONTRACT: functional:27
 TEST(FunctionalBind, IsReferenceWrapperTrait)
 {
   EXPECT_TRUE((cxx14::is_reference_wrapper<
@@ -124,7 +98,6 @@ TEST(FunctionalBind, IsReferenceWrapperTrait)
   EXPECT_FALSE((cxx14::is_reference_wrapper<int>::value));
   EXPECT_FALSE((cxx14::is_reference_wrapper<int&>::value));
 
-  // 对应运行期语义：ref 绑定实参保持引用（见 BoundArgumentDecay）。
   int value = 3;
   cxx14::reference_wrapper<int> wrapper = cxx14::ref(value);
   EXPECT_TRUE((cxx14::is_reference_wrapper<
@@ -132,13 +105,10 @@ TEST(FunctionalBind, IsReferenceWrapperTrait)
   EXPECT_EQ(3, wrapper.get());
 }
 
-// CONTRACT: functional:28
 TEST(FunctionalBind, BasicFormsAndArity)
 {
-  // 0 个绑定实参。
   EXPECT_EQ(11, cxx14::bind(&functional_test::free_nullary)());
 
-  // 1~8 个绑定实参（全部按值绑定）。
   EXPECT_EQ(1, cxx14::bind(&functional_test::free_sum1, 1)());
   EXPECT_EQ(3, cxx14::bind(&functional_test::free_sum2, 1, 2)());
   EXPECT_EQ(6, cxx14::bind(&functional_test::free_sum3, 1, 2, 3)());
@@ -151,7 +121,6 @@ TEST(FunctionalBind, BasicFormsAndArity)
   EXPECT_EQ(36, cxx14::bind(&functional_test::free_sum8,
                             1, 2, 3, 4, 5, 6, 7, 8)());
 
-  // 0~8 元占位符混合形态（绑定实参 + 调用实参 eva 顺序按成员指针签名）。
   int a1 = 1;
   int a2 = 2;
   int a3 = 3;
@@ -176,13 +145,11 @@ TEST(FunctionalBind, BasicFormsAndArity)
                             cxx14::placeholders::_8)(
                     a1, a2, a3, a4, a5, a6, a7, a8));
 
-  // 嵌套 binder：内层结果作为外层绑定实参求值。
   EXPECT_EQ(14, cxx14::bind(&functional_test::free_sum2,
                             cxx14::bind(&functional_test::free_unary,
                                         cxx14::placeholders::_1),
                             cxx14::placeholders::_2)(a1, a2));
 
-  // 绑定到成员函数：成员指针自动包装（_Maybe_wrap_member_pointer）。
   functional_test::Widget widget(5);
   EXPECT_EQ(8, cxx14::bind(&functional_test::Widget::add,
                            &widget, 3)());
@@ -190,7 +157,6 @@ TEST(FunctionalBind, BasicFormsAndArity)
   EXPECT_EQ(9, cxx14::bind(&functional_test::Widget::add_const,
                            cxx14::cref(widget), 1)());
 
-  // 成员数据指针：bind(&C::m, _1)(obj) 返回 R&（BUG-FUNCTIONAL-009 回归）。
   int& member_reference = cxx14::bind(&functional_test::Widget::value,
                                       cxx14::placeholders::_1)(widget);
   member_reference = 9;
@@ -201,17 +167,14 @@ TEST(FunctionalBind, BasicFormsAndArity)
   EXPECT_EQ(10, widget.value);
 }
 
-// CONTRACT: functional:28
 TEST(FunctionalBind, BoundArgumentDecayAndReference)
 {
-  // 绑定实参按值 decay 保存：绑定后修改源对象不影响已持有的 binder。
   functional_test::CopyCounting counted(5);
   cxx14::function<int()> by_value =
       cxx14::bind(&functional_test::free_copy_value, counted);
   counted.value = 9;
   EXPECT_EQ(5, by_value());
 
-  // ref 绑定实参保持引用：源对象变化对后续调用可见。
   int referenced = 7;
   cxx14::function<int()> by_reference =
       cxx14::bind(&functional_test::free_sum1,
@@ -220,22 +183,18 @@ TEST(FunctionalBind, BoundArgumentDecayAndReference)
   referenced = 8;
   EXPECT_EQ(8, by_reference());
 
-  // 字符串字面量 decay 为 const char*（BUG-FUNCTIONAL-008 回归）。
   EXPECT_EQ(4, cxx14::bind(&functional_test::free_string_length, "abcd")());
   const std::string wxyz("wxyz");
   EXPECT_EQ(4, cxx14::bind(&functional_test::free_string_length, wxyz)());
 }
 
-// CONTRACT: functional:28
 TEST(FunctionalBind, TagMoveFamily)
 {
-  // move-only 可调用体：tag 形参族（bind(cxx14::move(f), ...)）就地移动存储，
-  // 返回 rvalue<_Bind> 载体，调用点 direct-init 消费（§2 差异 #12）。
   functional_test::MoveOnlyFunctor zero_functor(6);
   cxx14::_Bind<functional_test::MoveOnlyFunctor()> zero_binder(
       cxx14::bind(cxx14::move(zero_functor)));
   EXPECT_EQ(6, zero_binder());
-  EXPECT_EQ(-1, zero_functor.weight);   // 源被搬空
+  EXPECT_EQ(-1, zero_functor.weight);
 
   functional_test::MoveOnlyFunctor unary_functor(10);
   cxx14::_Bind<functional_test::MoveOnlyFunctor(cxx14::_Placeholder<1>)> unary_binder(
@@ -244,7 +203,6 @@ TEST(FunctionalBind, TagMoveFamily)
   EXPECT_EQ(15, unary_binder(a1));
   EXPECT_EQ(-1, unary_functor.weight);
 
-  // 纯拷贝可调用体走 tag 形参时退化为拷贝：源对象不变。
   functional_test::CopyCounting copyable(7);
   cxx14::_Bind<functional_test::CopyCounting(cxx14::_Placeholder<1>)>
       copyable_binder(cxx14::bind(cxx14::move(copyable),
@@ -253,10 +211,8 @@ TEST(FunctionalBind, TagMoveFamily)
   EXPECT_EQ(12, copyable_binder(a1));
 }
 
-// CONTRACT: functional:29
 TEST(FunctionalBind, ExplicitResultType)
 {
-  // bind<R> 0~8 元：调用结果按 R 存储。
   EXPECT_EQ(3, cxx14::bind<int>(&functional_test::free_sum2, 1, 2)());
   EXPECT_EQ(6, cxx14::bind<long>(&functional_test::free_sum3, 1, 2, 3)());
   EXPECT_EQ(36, cxx14::bind<int>(&functional_test::free_sum8,
@@ -269,7 +225,6 @@ TEST(FunctionalBind, ExplicitResultType)
                                    cxx14::placeholders::_2)(a1, a2);
   EXPECT_EQ(42, widened);
 
-  // bind<R> 4~7 元档（0~8 元全覆盖的中间档）。
   EXPECT_EQ(10, cxx14::bind<int>(&functional_test::free_sum4, 1, 2, 3, 4)());
   EXPECT_EQ(15, cxx14::bind<long>(&functional_test::free_sum5,
                                   1, 2, 3, 4, 5)());
@@ -278,16 +233,12 @@ TEST(FunctionalBind, ExplicitResultType)
   EXPECT_EQ(28, cxx14::bind<int>(&functional_test::free_sum7,
                                  1, 2, 3, 4, 5, 6, 7)());
 
-  // R = void：调用表达式合法、返回值丢弃（对齐 std 实现 __invoke_r<void>）。
   cxx14::bind<void>(&functional_test::free_sum2, 1, 2)();
   cxx14::bind<void>(&functional_test::free_sum1, 3)();
   cxx14::bind<void>(&functional_test::free_sum8, 1, 2, 3, 4, 5, 6, 7, 8)();
 
-  // _Bind_result 的 const operator() 由回归 HUNT-R1-C6-02 补齐（契约 #29/#30）；
-  // const 对象调用见 tests/unit/functional/const_test.cpp（1.1.1 const 属性版）。
 }
 
-// CONTRACT: functional:30
 TEST(FunctionalBind, ConstCallOperator)
 {
   int a1 = 1;
@@ -299,7 +250,6 @@ TEST(FunctionalBind, ConstCallOperator)
   int a7 = 7;
   int a8 = 8;
 
-  // 0~8 元 const operator()：绑定对象按 const 引用调用（helpers 取 const _Binder&）。
   EXPECT_EQ(11, functional_test::call_const0(
                     cxx14::bind(&functional_test::free_nullary)));
   EXPECT_EQ(1, functional_test::call_const1(
@@ -359,19 +309,16 @@ TEST(FunctionalBind, ConstCallOperator)
                                 cxx14::placeholders::_8),
                     a1, a2, a3, a4, a5, a6, a7, a8));
 
-  // 绑定全部实参的 const 调用（0 个调用实参）。
   EXPECT_EQ(36, functional_test::call_const0(
                     cxx14::bind(&functional_test::free_sum8,
                                 1, 2, 3, 4, 5, 6, 7, 8)));
 }
 
-// CONTRACT: functional:31
 TEST(FunctionalBind, MemberPointerAutoWrapping)
 {
   functional_test::Widget widget(3);
   int a1 = 4;
 
-  // 成员函数指针自动包装成可调用体：对象由绑定实参（指针/ref）提供。
   EXPECT_EQ(7, cxx14::bind(&functional_test::Widget::add,
                            &widget, cxx14::placeholders::_1)(a1));
   EXPECT_EQ(7, widget.value);
@@ -379,13 +326,11 @@ TEST(FunctionalBind, MemberPointerAutoWrapping)
                             cxx14::cref(widget),
                             cxx14::placeholders::_1)(a1));
 
-  // 成员数据指针：返回对象 cv 合并后的引用。
   int& data = cxx14::bind(&functional_test::Widget::value,
                           cxx14::placeholders::_1)(widget);
   data = 21;
   EXPECT_EQ(21, widget.value);
 
-  // 成员数据指针 + reference_wrapper：经解引用 INVOKE 返回原对象引用。
   cxx14::reference_wrapper<functional_test::Widget> reference =
       cxx14::ref(widget);
   int& through_reference = cxx14::bind(&functional_test::Widget::value,

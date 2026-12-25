@@ -1,26 +1,3 @@
-// Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
-// 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
-// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
-
-// bitset 单元测试：1.1.3 属性轮 —— 特殊成员 / default / delete / 访问控制。
-//
-// 覆盖（docs/验证/1.1.3/bitset.md）：
-//   1. `bitset` 隐式特殊成员：默认构造（零初始化）、拷贝构造/拷贝赋值
-//      （独立副本）、析构；trivially copyable / standard layout（C++14 同形）；
-//   2. `bitset::reference` 代理特殊成员：拷贝构造/拷贝赋值公开；默认构造
-//      不可用；非 trivially copyable、standard layout；**`(bitset&, size_t)`
-//      构造不公开（1.1.3 P0 修复：`is_constructible<reference, bitset&, size_t>`
-//      与 C++14 std 同为 false）**；只能经 `operator[]` 获得；
-//   3. `hash<bitset>` 特殊成员：默认构造/拷贝/const 调用；
-//   4. explicit 构造边界：`const char*`/字符串构造可显式构造、不可隐式转换；
-//   5. 公开扩展面：`_Find_first/_Find_next`（SGI 扩展）与 `_Unchecked_*`；
-//   6. N=0 空集、数组、大位宽对象的拷贝/赋值/哈希。
-//
-// 否定形态（直接构造 reference、私有成员/私有基类访问、默认构造 reference、
-// bool 隐式构造 reference）无法在 gtest 内表达，由桌面 tmp 探针锁定（§6）。
-// 只经公开聚合头；无平台/编译器分支；纯 C++98。
 #include <cxx14/bitset/bitset.hpp>
 #include <cxx14/cstddef.hpp>
 #include <cxx14/container/container.hpp>
@@ -33,35 +10,29 @@
 
 #include "unit/bitset/support_bitset_types.hpp"
 
-// CONTRACT: bitset:1
-// CONTRACT: bitset:2
 TEST(BitsetSpecialMembers, DefaultCopyAssignAndLifetime)
 {
-  /* 默认构造：全零 */
   cxx14::bitset<8> zero;
   EXPECT_EQ(8u, zero.size());
   EXPECT_EQ(0u, zero.count());
   EXPECT_TRUE(zero.none());
 
-  /* 拷贝构造：独立副本 */
   cxx14::bitset<8> source(bstest::u64_t(0xA5UL));
   cxx14::bitset<8> copied(source);
   EXPECT_EQ(source, copied);
   copied.reset(0);
   EXPECT_NE(source, copied);
 
-  /* 拷贝赋值：独立副本；自赋值安全 */
   cxx14::bitset<8> assigned;
   assigned = source;
   EXPECT_EQ(source, assigned);
   assigned.flip();
   EXPECT_NE(source, assigned);
   cxx14::bitset<8>& self_alias = assigned;
-  assigned = self_alias;            /* 自赋值安全：经引用别名执行，保持翻转后的值 */
+  assigned = self_alias;
   EXPECT_EQ(4u, assigned.count());
   EXPECT_NE(source, assigned);
 
-  /* 数组与作用域生命周期 */
   cxx14::bitset<8> array[3];
   array[1] = source;
   EXPECT_EQ(source, array[1]);
@@ -72,37 +43,29 @@ TEST(BitsetSpecialMembers, DefaultCopyAssignAndLifetime)
   EXPECT_EQ(source, array[1]);
 }
 
-// CONTRACT: bitset:14
-// CONTRACT: bitset:17
 TEST(BitsetSpecialMembers, ReferenceCopyAndViewSemantics)
 {
   cxx14::bitset<8> bits;
   bits.set(1);
 
-  /* 只能经 operator[] 获得代理；拷贝构造得到同一代理视图 */
   cxx14::bitset<8>::reference first = bits[1];
   cxx14::bitset<8>::reference second(first);
   EXPECT_TRUE(static_cast<bool>(second));
   second = false;
-  EXPECT_FALSE(bits.test(1));        /* 视图共享：写经 second 反映到原 bitset */
+  EXPECT_FALSE(bits.test(1));
   EXPECT_FALSE(static_cast<bool>(first));
 
-  /* 代理间赋值是位值拷贝，不重绑定：源位清除后目标保持 */
   bits.set(1);
   cxx14::bitset<8>::reference target = bits[5];
-  target = first;                    /* first 指向 bit1 = 1 */
+  target = first;
   EXPECT_TRUE(bits.test(5));
   bits.reset(1);
   EXPECT_TRUE(bits.test(5));
 
-  /* const 代理可拷贝、可读 */
   const cxx14::bitset<8>::reference copied = bits[5];
   EXPECT_TRUE(static_cast<bool>(copied));
 }
 
-// CONTRACT: bitset:16
-// CONTRACT: bitset:18
-// CONTRACT: bitset:20
 TEST(BitsetSpecialMembers, ReferencePublicOperations)
 {
   cxx14::bitset<8> bits;
@@ -122,8 +85,6 @@ TEST(BitsetSpecialMembers, ReferencePublicOperations)
   EXPECT_TRUE(static_cast<bool>(bits[4]));
 }
 
-// CONTRACT: bitset:51
-// CONTRACT: bitset:52
 TEST(BitsetSpecialMembers, HashSpecialMembers)
 {
   cxx14::hash< cxx14::bitset<8> > hasher;
@@ -137,7 +98,6 @@ TEST(BitsetSpecialMembers, HashSpecialMembers)
   EXPECT_EQ(hasher(value), assigned(value));
   EXPECT_EQ(hasher(value), const_hasher(value));
 
-  /* hash 特殊成员属性 */
   EXPECT_TRUE((bool)cxx14::is_default_constructible<
               cxx14::hash< cxx14::bitset<8> > >::value);
   EXPECT_TRUE((bool)cxx14::is_copy_constructible<
@@ -146,11 +106,8 @@ TEST(BitsetSpecialMembers, HashSpecialMembers)
               cxx14::hash< cxx14::bitset<8> > >::value);
 }
 
-// CONTRACT: bitset:1
-// CONTRACT: bitset:2
 TEST(BitsetSpecialMembers, ZeroWidthAndLargeBitsetCopy)
 {
-  /* N=0 空集：默认构造/拷贝/赋值/哈希 */
   cxx14::bitset<0> empty;
   cxx14::bitset<0> empty_copy(empty);
   cxx14::bitset<0> empty_assigned;
@@ -162,7 +119,6 @@ TEST(BitsetSpecialMembers, ZeroWidthAndLargeBitsetCopy)
   cxx14::hash< cxx14::bitset<0> > empty_hash;
   EXPECT_EQ(0u, empty_hash(empty));
 
-  /* N=100 跨字对象：拷贝/赋值/比较/哈希 */
   cxx14::bitset<100> wide;
   wide.set(0);
   wide.set(64);
@@ -179,11 +135,8 @@ TEST(BitsetSpecialMembers, ZeroWidthAndLargeBitsetCopy)
   EXPECT_NE(wide, not_wide);
 }
 
-// CONTRACT: bitset:53
-// CONTRACT: bitset:54
 TEST(BitsetSpecialMembers, PublicExtensionSurface)
 {
-  /* SGI 扩展与 _Unchecked_* 为公开扩展面（GCC 6.4 同；契约 #53/#54 B 行） */
   cxx14::bitset<100> bits;
   bits._Unchecked_set(3);
   bits._Unchecked_set(64, 1);

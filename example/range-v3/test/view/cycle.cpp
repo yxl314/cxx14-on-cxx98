@@ -1,15 +1,3 @@
-// Range v3 library
-//
-//  Copyright Eric Niebler 2013-present
-//  Copyright Gonzalo Brito Gadeschi 2015
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-
 #include <list>
 #include <array>
 #include <vector>
@@ -224,7 +212,6 @@ void test_random_access_it(Rng const &rng)
 
 int main()
 {
-    // initializer list
     {
         auto il = {0, 1, 2};
         test_random_access_it(il);
@@ -235,7 +222,6 @@ int main()
         test_const_forward_reversed_range(cil);
     }
 
-    // array
     {
         std::array<int, 3> a = {{0, 1, 2}};
         test_random_access_it(a);
@@ -246,7 +232,6 @@ int main()
         test_const_forward_reversed_range(ca);
     }
 
-    // list
     {
         std::list<int> l = {0, 1, 2};
         test_bidirectional_it(l);
@@ -257,7 +242,6 @@ int main()
         test_const_forward_reversed_range(cl);
     }
 
-    // forward list
     {
         std::forward_list<int> l = {0, 1, 2};
         test_forward_it(l);
@@ -268,7 +252,6 @@ int main()
         test_const_forward_range(cl);
     }
 
-    // move-only types
     {
         std::array<std::unique_ptr<int>, 3> a = {{
             std::unique_ptr<int>(new int(0)),
@@ -280,7 +263,6 @@ int main()
         CHECK((*(b)) == 1);
     }
 
-    // infinite
     {
         int count = 0;
         auto il = {0, 1, 2};
@@ -295,7 +277,6 @@ int main()
         CHECK(v == 2);
     }
 
-    // non-bounded
     {
         auto sz = views::c_str((char const *)"hi! ");
         ::check_equal(
@@ -320,16 +301,12 @@ int main()
         CHECK(*it == 'h');
     }
 
-    // Cycle of an infinite range,
-    // https://github.com/ericniebler/range-v3/issues/780
     {
         auto view = ranges::views::iota(0)
                     | ranges::views::cycle;
         CHECK(view[5] == 5);
     }
 
-    // Composing ranges::views::cycle with ranges::views::slice
-    // https://github.com/ericniebler/range-v3/issues/778
     {
         const auto length = 512;
         const auto k = 16;

@@ -1,13 +1,6 @@
-/*
- * Copyright (c) 2016-2022 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #ifndef CPPSORT_DETAIL_RAW_CHECKERS_H_
 #define CPPSORT_DETAIL_RAW_CHECKERS_H_
 
-////////////////////////////////////////////////////////////
-// Headers
-////////////////////////////////////////////////////////////
 #include <type_traits>
 #include "any_all.h"
 #include "type_traits.h"
@@ -17,12 +10,6 @@ namespace cppsort
 {
 namespace detail
 {
-    // Raw checkers: type traits that check whether a specific type member
-    // exists within a type. Inheriting from the checker will give to the
-    // child type the same type member aliasing the same type.
-
-    ////////////////////////////////////////////////////////////
-    // iterator_category
 
     template<typename T, typename=void>
     struct has_iterator_category:
@@ -52,9 +39,6 @@ namespace detail
             Sorters...
         >
     {};
-
-    ////////////////////////////////////////////////////////////
-    // is_always_stable
 
     template<typename T, typename=void>
     struct has_is_always_stable:
@@ -86,9 +70,6 @@ namespace detail
         >
     {};
 
-    ////////////////////////////////////////////////////////////
-    // is_transparent
-
     template<typename T, typename=void>
     struct has_is_transparent:
         cxx14::false_type
@@ -119,4 +100,4 @@ namespace detail
     {};
 }}
 
-#endif // CPPSORT_DETAIL_RAW_CHECKERS_H_
+#endif

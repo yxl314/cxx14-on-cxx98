@@ -22,7 +22,6 @@ struct pdr
 
     void init(size_t count)
     {
-        //assert(0 == instance);
         instance = this;
 
         thread_count = count;
@@ -208,11 +207,6 @@ public:
 
     void* pop_unbalanced()
     {
-		//!!! optimize
-
-		//! fast-path for empty deque
-
-		//! make comparasion faster
 
 		if ((bottom_.block_id_ != bottom_.real_block_id_
             || bottom_.index_ != bottom_.real_index_)
@@ -247,7 +241,7 @@ public:
 			pop_check_result const rv = pop_check(i);
 			if (pop_check_cont != rv)
 				return pop_check_succ == rv ? i : 0;
-			return pop_unbalanced(); // recursion, must succeed
+			return pop_unbalanced();
 		}
 	}
 
@@ -274,14 +268,9 @@ retry:
 				do
 				{
 					b = b->header_.next_($).load(std::memory_order_relaxed);
-                    //RL_ASSERT(b);
-                    //!!! temp stub - is it right?
-                    // it seems that we always return 0 after we hit this goto
                     if (0 == b)
                         goto retry;
 				}
-				//!!! AV
-				// b == 0
 				while (b->header_.id_ != old.top_block_id_);
 
                 if (top_.block_($).compare_swap(old_b, b, std::memory_order_seq_cst))
@@ -331,8 +320,6 @@ retry:
 	unsigned size() const
 	{
         top::info const top = top_.info_($).load(std::memory_order_relaxed);
-		//unsigned volatile const top_block_id = top_.info_.part_.top_block_id_;
-		//unsigned volatile const top_index = top_.info_.part_.top_index_;
 
 		if (bottom_.real_block_id_ == top.top_block_id_)
 		{
@@ -358,7 +345,6 @@ private:
 			ws_deque* deque_;
 			unsigned id_;
 
-            //!!!
             ~header()
             {
                 id_ = 0;
@@ -425,8 +411,6 @@ private:
 
 	void alloc_block()
 	{
-		//!!! check whether we already have next block in 
-		// bottom_.block_->header_.next_
 		block* b = bottom_.block_($) ? bottom_.block_($)->header_.next_($).load(std::memory_order_relaxed) : 0;
 		if (0 == b)
 		{
@@ -434,7 +418,6 @@ private:
 			b->header_.deque_ = this;
 			bottom_.block_seq_ += 1;
 
-			//!!!
 			if (bottom_.block_seq_ > 0xffff) __asm int 3;
 
 			bottom_.block_seq_ &= 0xffff;
@@ -448,7 +431,6 @@ private:
 		{
             b = b;
 			bottom_.block_seq_ += 1;
-			//__asm int 3;
 		}
 		bottom_.block_($) = b;
 		bottom_.real_block_id_ = b->header_.id_;
@@ -490,13 +472,6 @@ private:
 		bottom_.block_seq_ &= 0xffff;
         bottom_.block_($) = bottom_.block_($)->header_.prev_($).load(std::memory_order_relaxed);
 
-		//!!! AV: when core count set to 16
-		// bottom_.block_ = 0
-		// bottom.real_block_id = 1
-		// bottom.block_id = 8
-
-		//!!! AV in xscale too (thread count is 4)
-		// the same variables values
 		bottom_.real_block_id_ = bottom_.block_($)->header_.id_;
 		bottom_.real_index_ = block::item_count - 1;
 
@@ -512,8 +487,6 @@ private:
 
 	void check_bottom()
 	{
-		//!!! must leave at least 1 element unreserved
-		// because owner have to steal it
 
 		for (;;)
 		{
@@ -532,8 +505,6 @@ private:
 			unsigned const r = reserved();
 			if (!(0 == r || (r > 1 && 4*r > 3*s)))
 			{
-				//bottom_.check_order_ = 2;
-				//!!! bottom_.check_order_ = s / 8 + 2;
 				bottom_.check_order_ = s / 2 + 2;
 				return;
 			}
@@ -559,25 +530,10 @@ private:
 			i.bottom_block_id_ = static_cast<unsigned short>(bottom_block_id);
 			i.bottom_index_ = static_cast<unsigned short>(bottom_index);
 
-			/*
-			bottom volatile btm = bottom_;
-			if (i.part_.top_block_id_ > i.part_.bottom_block_id_)
-				__asm int 3;
-			if (i.part_.top_block_id_ == i.part_.bottom_block_id_
-				&& i.part_.top_index_ >= i.part_.bottom_index_)
-				__asm int 3;
-			if (i.part_.bottom_block_id_ > btm.real_block_id_)
-				__asm int 3;
-			if (i.part_.bottom_block_id_ == btm.real_block_id_
-				&& i.part_.bottom_index_ > btm.real_index_)
-				__asm int 3;
-			*/
-
             if (top_.info_($).compare_swap(old, i, std::memory_order_seq_cst))
 			{
 				bottom_.block_id_ = bottom_block_id;
 				bottom_.index_ = bottom_index;
-				//!!! bottom_.check_order_ = s / 8 + 2;
 				bottom_.check_order_ = s / 2 + 2;
 
 				return;

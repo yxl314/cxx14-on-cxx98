@@ -1,7 +1,3 @@
-/*
- * Copyright (c) 2022 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #include <algorithm>
 #include <testing-tools/cxx14_init.h>
 #include <cstddef>

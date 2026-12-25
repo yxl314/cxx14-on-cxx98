@@ -1,51 +1,6 @@
 #ifndef CXX14_CONTAINER_MEMORY_HPP
 #define CXX14_CONTAINER_MEMORY_HPP 1
 
-//
-// 版权与许可 —— 本文件改造自 GCC 6.4 libstdc++ <bits/stl_construct.h>（third_party 只读参考），
-// 属 GNU ISO C++ Library 的衍生作品，版权与许可随原文件：
-//
-// Copyright (C) 2001-2016 Free Software Foundation, Inc.
-//
-// This file is part of the GNU ISO C++ Library.  This library is free
-// software; you can redistribute it and/or modify it under the terms of the
-// GNU General Public License as published by the Free Software Foundation;
-// either version 3, or (at your option) any later version.
-//
-// This library is distributed in the hope that it will be useful,
-// but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
-// GNU General Public License for more details.
-//
-// Under Section 7 of GPL version 3, you are granted additional permissions
-// described in the GCC Runtime Library Exception, version 3.1, as published
-// by the Free Software Foundation.
-//
-// You should have received a copy of the GNU General Public License and
-// a copy of the GCC Runtime Library Exception along with this program;
-// see the files COPYING3 and COPYING.RUNTIME respectively.  If not, see
-// <http://www.gnu.org/licenses/>.
-//
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-//
-//
-
-// cxx14/detail/container/memory.hpp —— 容器支撑层：原始内存与未初始化存储
-//
-// 来源（GCC 6.4 libstdc++，third_party 只读参考）：bits/stl_construct.h
-// （_Construct / _Destroy / addressof）、bits/stl_uninitialized.h
-// （uninitialized_copy/copy_n/fill/fill_n、__uninitialized_*_a 分配器版本、
-// 异常安全）、bits/allocated_ptr.h（__allocated_ptr 异常安全分配守卫）。
-//
-// C++98 改造约定：
-//   - namespace std → cxx14（公共构造/销毁设施在顶层；内部 helper 放
-//     cxx14::detail::container，避免与 smart_ptr 兼容层重名）。
-//   - C++11 的完美转发 `_Args&&...` → 0~8 元固定重载；转发走
-//     cxx14::variadic::construct（引用实参由 construct_param 折叠）。
-//   - 不使用 GCC 的平凡类型快速路径（__is_trivial 等需要内建 trait）→
-//     **统一走逐元素循环**（语义等价，少量性能差异，文档写明）。
-//   - C++17 废弃的 get_temporary_buffer / raw_storage_iterator 不实现。
-
 #include <cstddef>
 #include <new>
 
@@ -59,11 +14,6 @@
 namespace cxx14
 {
 
-// 1. addressof（GCC: bits/stl_construct.h 用 std::__addressof 的等价物）
-//    唯一实现在 <detail/container/addressof.hpp>，本头 include 后即公开
-//    cxx14::addressof（同一个实体，签名/语义不变）。
-
-// 2. 构造/销毁（GCC: bits/stl_construct.h 的 _Construct/_Destroy）
 namespace detail
 {
 namespace container
@@ -97,11 +47,9 @@ _Destroy(_Tp *__pointer)
 	__pointer->~_Tp();
 }
 
-} // namespace container
-} // namespace detail
+}
+}
 
-// 公共销毁设施（GCC 6.4 只有内部 _Destroy；C++17 的 std::destroy 这里提前
-// 提供等价物，容器实现可直接用）。
 template <typename _ForwardIterator>
 inline void
 destroy(_ForwardIterator __first, _ForwardIterator __last)
@@ -119,8 +67,6 @@ destroy_n(_ForwardIterator __first, _Size __n)
 	return __first;
 }
 
-// 3. 未初始化拷贝/填充（GCC: bits/stl_uninitialized.h）
-//    异常安全：构造到第 K 个元素抛异常时，销毁已构造的 [result, cur)。
 template <typename _InputIterator, typename _ForwardIterator>
 _ForwardIterator
 uninitialized_copy(_InputIterator __first, _InputIterator __last,
@@ -203,8 +149,6 @@ uninitialized_fill_n(_ForwardIterator __first, _Size __n, const _Tp &__x)
 	}
 }
 
-// 默认值初始化填充（GCC: __uninitialized_default_n_a 的等价物；C++98 无
-// value-initialization 差异，直接 T()）。
 template <typename _ForwardIterator, typename _Size>
 _ForwardIterator
 uninitialized_default_n(_ForwardIterator __first, _Size __n)
@@ -224,9 +168,6 @@ uninitialized_default_n(_ForwardIterator __first, _Size __n)
 	}
 }
 
-// 4. 分配器版本（GCC: stl_uninitialized.h 的 __uninitialized_*_a）
-//    简化契约：构造统一走 allocator_traits::construct；destroy 统一走
-//    allocator_traits::destroy（容器传入的分配器不参与钩子探测）。
 namespace detail
 {
 namespace container
@@ -301,13 +242,9 @@ __uninitialized_fill_n_a(_ForwardIterator __first, _Size __n, const _Tp &__x,
 	}
 }
 
-// 5. __allocated_ptr / __allocate_guarded
-//    唯一实体在 <detail/container/allocated_ptr.hpp>（容器与 smart_ptr 兼容层
-//    都只 using 它）。
+}
+}
 
-} // namespace container
-} // namespace detail
+}
 
-} // namespace cxx14
-
-#endif // CXX14_CONTAINER_MEMORY_HPP
+#endif

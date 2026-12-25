@@ -1,5 +1,3 @@
-// Copyright (C) 2004  Davis E. King (davis@dlib.net)
-// License: Boost Software License   See LICENSE.txt for the full license.
 #ifndef DLIB_SLIDING_BUFFEr_
 #define DLIB_SLIDING_BUFFEr_
 
@@ -22,9 +20,6 @@ namespace dlib
         sliding_buffer() {}
     public:
         
-        //----------- kernels ---------------
-
-        // kernel_1a        
         typedef     sliding_buffer_kernel_1<T>    
                     kernel_1a;
         typedef     sliding_buffer_kernel_c<kernel_1a>
@@ -34,5 +29,5 @@ namespace dlib
     };
 }
 
-#endif // DLIB_SLIDING_BUFFEr_
+#endif
 

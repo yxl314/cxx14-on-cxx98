@@ -1,13 +1,6 @@
-/*
- * Copyright (c) 2016-2025 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #ifndef CPPSORT_DETAIL_THREE_WAY_COMPARE_H_
 #define CPPSORT_DETAIL_THREE_WAY_COMPARE_H_
 
-////////////////////////////////////////////////////////////
-// Headers
-////////////////////////////////////////////////////////////
 #include <functional>
 #include <string>
 #include <type_traits>
@@ -110,7 +103,6 @@ namespace detail
         constexpr auto base() const noexcept
             -> Compare
         {
-            // If the comparator is empty, we don't need to store it
             return {};
         }
     };
@@ -230,4 +222,4 @@ namespace detail
 #endif
 }}
 
-#endif // CPPSORT_DETAIL_THREE_WAY_COMPARE_H_
+#endif

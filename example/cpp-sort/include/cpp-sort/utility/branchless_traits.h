@@ -1,13 +1,6 @@
-/*
- * Copyright (c) 2017-2021 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #ifndef CPPSORT_UTILITY_BRANCHLESS_TRAITS_H_
 #define CPPSORT_UTILITY_BRANCHLESS_TRAITS_H_
 
-////////////////////////////////////////////////////////////
-// Headers
-////////////////////////////////////////////////////////////
 #include <functional>
 #include <type_traits>
 #include "../detail/config.h"
@@ -18,9 +11,6 @@ namespace cppsort
 {
 namespace utility
 {
-    ////////////////////////////////////////////////////////////
-    // Whether a comparison function is likely branchless when
-    // called with instances of a specific type
 
     namespace detail
     {
@@ -64,8 +54,6 @@ namespace utility
         {};
     }
 
-    // Strip types from cv and reference qualifications if needed
-
     template<typename Compare, typename T>
     struct is_probably_branchless_comparison:
         cppsort::detail::conditional_t<
@@ -88,10 +76,6 @@ namespace utility
     template<typename Compare, typename T>
     constexpr bool is_probably_branchless_comparison_v
         = is_probably_branchless_comparison<Compare, T>::value;
-
-    ////////////////////////////////////////////////////////////
-    // Whether a projection function is likely branchless when
-    // called with an instance of a specific type
 
     namespace detail
     {
@@ -120,8 +104,6 @@ struct is_probably_branchless_projection_impl<std::_Mem_fn<T Class::*>, U>:
 #endif
     }
 
-    // Strip types from cv and reference qualifications if needed
-
     template<typename Projection, typename T>
     struct is_probably_branchless_projection:
         cppsort::detail::conditional_t<
@@ -146,4 +128,4 @@ struct is_probably_branchless_projection_impl<std::_Mem_fn<T Class::*>, U>:
         = is_probably_branchless_projection<Projection, T>::value;
 }}
 
-#endif // CPPSORT_UTILITY_BRANCHLESS_TRAITS_H_
+#endif

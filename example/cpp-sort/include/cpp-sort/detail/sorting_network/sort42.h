@@ -1,8 +1,4 @@
 #include <cxx14/cxx14.hpp>
-/*
-* Copyright (c) 2023-2024 Morwenn
-* SPDX-License-Identifier: MIT
-*/
 #ifndef CPPSORT_DETAIL_SORTING_NETWORK_SORT42_H_
 #define CPPSORT_DETAIL_SORTING_NETWORK_SORT42_H_
 
@@ -347,4 +343,4 @@ namespace detail
     };
 }}
 
-#endif // CPPSORT_DETAIL_SORTING_NETWORK_SORT42_H_
+#endif

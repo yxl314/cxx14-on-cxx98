@@ -1,10 +1,3 @@
-// Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
-// 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
-// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
-//
-// cxx14/functional/detail/arity_macros.hpp —— 0~8 元定长参数宏（内部实现）
 #ifndef CXX14_FUNCTIONAL_DETAIL_ARITY_MACROS_HPP
 #define CXX14_FUNCTIONAL_DETAIL_ARITY_MACROS_HPP 1
 
@@ -68,4 +61,4 @@
 #define CXX14_FUNCTIONAL_CONSTREF_PARAMS_7 const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6, const _A7& __a7
 #define CXX14_FUNCTIONAL_CONSTREF_PARAMS_8 const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6, const _A7& __a7, const _A8& __a8
 
-#endif // CXX14_FUNCTIONAL_DETAIL_ARITY_MACROS_HPP
+#endif

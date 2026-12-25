@@ -1,25 +1,3 @@
-// Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
-// 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
-// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
-
-// type_traits 单元测试 · 1.1.9 声明与链接 ODR 回归（纯 C++98 主交付档）。
-//
-// 契约行：`docs/test-contract/type_traits.md` §1 A30（true_type/false_type）、
-// A31（integral_constant::value 类外定义 / ODR）、A05（is_pointer）、
-// A27（is_same）、A50（rank）、A51（extent）、B30（is_convertible）、
-// B32（aligned_union::alignment_value）、B33（alignment_of）、B39（内部探针 ODR
-// 定义边界）。
-//
-// 口径：C++98 档下公开静态数据成员取址 / const& 绑定必须链接到唯一类外定义；
-// 2-TU 链接后同一实体的地址一致，同值公开 trait 的 value 共享
-// integral_constant<bool|size_t, V>::value 实体，不同实体地址互异。
-//
-// 2-TU 约定：本文件（主 TU）+ `odr_link_test_tu2.cpp`（辅助 TU，由
-// tests/CMakeLists.txt 按 `<stem>_*.cpp` 自动链接，不改 CMake）。只使用公开
-// 聚合头，不引用实现细节名（铁面测试规范 R14），不做条件编译分支。
-
 #include <gtest/gtest.h>
 
 #include <cxx14/type_traits/type_traits.hpp>
@@ -31,7 +9,6 @@
 namespace tt_odr
 {
 
-// 辅助 TU `odr_link_test_tu2.cpp` 提供的地址 / 引用 / 读取函数。
 const bool* true_value_address_tu2();
 const bool* false_value_address_tu2();
 const int* integral_value_address_tu2();
@@ -56,13 +33,8 @@ bool tu2_is_convertible_int_long();
 ::std::size_t tu2_rank_int2_3();
 ::std::size_t tu2_extent_int2_3_1();
 
-} // namespace tt_odr
+}
 
-// 契约 A30 / A31 / B39：C++98 档 2-TU 链接后，公开静态数据成员取址必须指向
-// 同一实体且非空（类外定义 ODR 回归面）。
-// CONTRACT: type_traits:A30
-// CONTRACT: type_traits:A31
-// CONTRACT: type_traits:B39
 TEST(TypeTraitsOdrLink, StaticMembersHaveSingleAddressAcrossTUs)
 {
   ttfix::static_check<sizeof(&cxx14::true_type::value) == sizeof(const bool*)>();
@@ -102,13 +74,6 @@ TEST(TypeTraitsOdrLink, StaticMembersHaveSingleAddressAcrossTUs)
   EXPECT_EQ(extent_addr, tt_odr::extent_address_tu2());
 }
 
-// 契约 A05 / A27 / A50 / A51 / B30：公开 trait 的 value 实体身份归属
-// integral_constant<bool|size_t, V>::value；同值同实体、不同实体互异。
-// CONTRACT: type_traits:A05
-// CONTRACT: type_traits:A27
-// CONTRACT: type_traits:A50
-// CONTRACT: type_traits:A51
-// CONTRACT: type_traits:B30
 TEST(TypeTraitsOdrLink, PublicTraitValuesShareIntegralConstantEntity)
 {
   const bool* true_addr = &cxx14::true_type::value;
@@ -131,7 +96,6 @@ TEST(TypeTraitsOdrLink, PublicTraitValuesShareIntegralConstantEntity)
   EXPECT_EQ((&cxx14::extent<int[2][3], 1>::value),
             (&cxx14::integral_constant< ::std::size_t, 3>::value));
 
-  // 不同实体地址互异（防误合并/误引用）。
   EXPECT_TRUE(true_addr != false_addr);
   EXPECT_TRUE((&cxx14::integral_constant<int, 1>::value)
               != (&cxx14::integral_constant<int, 2>::value));
@@ -139,11 +103,6 @@ TEST(TypeTraitsOdrLink, PublicTraitValuesShareIntegralConstantEntity)
               != (&cxx14::rank<int[3]>::value));
 }
 
-// 契约 A31 / B32 / B33：常量对象绑定到 const 引用（合法 odr-use）必须链接到
-// 头内唯一类外定义；跨 TU 引用与地址一致。
-// CONTRACT: type_traits:A31
-// CONTRACT: type_traits:B32
-// CONTRACT: type_traits:B33
 TEST(TypeTraitsOdrLink, ConstReferenceBindingsAreLinkable)
 {
   const bool& true_ref = cxx14::true_type::value;
@@ -174,17 +133,12 @@ TEST(TypeTraitsOdrLink, ConstReferenceBindingsAreLinkable)
   EXPECT_EQ((&union_ref), (&tt_odr::aligned_union_alignment_ref_tu2()));
   EXPECT_EQ((&pointer_ref), tt_odr::is_pointer_address_tu2());
 
-  // 数组/对齐的关联性（C++98 无可移植的 alignof，按库内既有口径比较）。
   EXPECT_EQ(union_ref, cxx14::alignment_of<long double>::value);
   EXPECT_TRUE(align_ref > 0);
   EXPECT_EQ(static_cast< ::std::size_t>(2),
             static_cast< ::std::size_t>(cxx14::rank<int[2][3]>::value));
 }
 
-// 契约 A30 / A31 / B30：两 TU 读到的静态成员数值一致且等于编译期常量。
-// CONTRACT: type_traits:A30
-// CONTRACT: type_traits:A31
-// CONTRACT: type_traits:B30
 TEST(TypeTraitsOdrLink, StaticMemberValuesAgreeAcrossTUs)
 {
   EXPECT_TRUE(tt_odr::tu2_is_same_int_int());

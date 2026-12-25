@@ -1,7 +1,3 @@
-/*
- * Copyright (c) 2016-2022 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #include <functional>
 #include <iterator>
 #include <vector>
@@ -15,10 +11,8 @@
 TEST_CASE( "merge_insertion_sorter tests with projections",
            "[merge_insertion_sorter][projection]" )
 {
-    // Wrapper to hide the integer
     using wrapper = generic_wrapper<int>;
 
-    // Collection to sort
     cxx14::vector<wrapper> vec;
     auto distribution = dist::shuffled{};
     distribution(cxx14::back_inserter(vec), 80);

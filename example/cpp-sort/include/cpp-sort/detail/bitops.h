@@ -1,13 +1,6 @@
-/*
- * Copyright (c) 2015-2023 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #ifndef CPPSORT_DETAIL_BITOPS_H_
 #define CPPSORT_DETAIL_BITOPS_H_
 
-////////////////////////////////////////////////////////////
-// Headers
-////////////////////////////////////////////////////////////
 #include <cstddef>
 #include <limits>
 #include <type_traits>
@@ -20,7 +13,6 @@ namespace cppsort
 {
 namespace detail
 {
-    // Cast signed value to unsigned one
     template<typename Integer>
     CPPSORT_ATTRIBUTE_NODISCARD
     constexpr auto as_unsigned(Integer value)
@@ -29,7 +21,6 @@ namespace detail
         return static_cast<typename cxx14::make_unsigned<Integer>::type>(value);
     }
 
-    // Returns 2^floor(log2(n)), assumes n > 0
     template<typename Unsigned>
     constexpr auto hyperfloor(Unsigned n)
         -> Unsigned
@@ -41,7 +32,6 @@ namespace detail
         return n & ~(n >> 1);
     }
 
-    // Returns 2^ceil(log2(n)), assumes n > 0
     template<typename Unsigned>
     constexpr auto hyperceil(Unsigned n)
         -> Unsigned
@@ -53,8 +43,6 @@ namespace detail
         }
         return ++n;
     }
-
-    // Returns floor(log2(n)), assumes n > 0
 
 #if defined(__GNUC__) || defined(__clang__)
     constexpr auto log2(unsigned int n)
@@ -87,7 +75,6 @@ namespace detail
         return log;
     }
 
-    // Returns ceil(log2(n)), assumes n > 0
     template<typename Integer>
     constexpr auto ceil_log2(Integer n)
         -> Integer
@@ -100,8 +87,6 @@ namespace detail
         }
         return log;
     }
-
-    // Halves a positive number, using unsigned division if possible
 
     template<typename Integer>
     constexpr auto half(Integer value)
@@ -117,10 +102,6 @@ namespace detail
         return value / 2;
     }
 
-    // Returns whether an integer has a single bit set, generally
-    // used to check whether an integer is a power of 2,
-    // assumes n >= 0
-
     template<typename Integer>
     constexpr auto has_single_bit(Integer n) noexcept
         -> bool
@@ -130,7 +111,6 @@ namespace detail
         return x != 0 && (x & (x - 1)) == 0;
     }
 
-    // Left bit rotation
     template<typename Unsigned>
     constexpr auto rotl(Unsigned x, int s)
         -> Unsigned
@@ -141,4 +121,4 @@ namespace detail
     }
 }}
 
-#endif // CPPSORT_DETAIL_BITOPS_H_
+#endif

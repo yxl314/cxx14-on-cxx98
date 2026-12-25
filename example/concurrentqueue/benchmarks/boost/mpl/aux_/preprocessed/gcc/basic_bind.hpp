@@ -1,15 +1,4 @@
 
-// Copyright Peter Dimov 2001
-// Copyright Aleksey Gurtovoy 2001-2004
-//
-// Distributed under the Boost Software License, Version 1.0. 
-// (See accompanying file LICENSE_1_0.txt or copy at 
-// http://www.boost.org/LICENSE_1_0.txt)
-//
-
-// Preprocessed version of "boost/mpl/aux_/basic_bind.hpp" header
-// -- DO NOT modify by hand!
-
 namespace boost { namespace mpl {
 
 namespace aux {
@@ -42,7 +31,7 @@ struct resolve_bind_arg< bind< F,T1,T2,T3,T4,T5 >, U1, U2, U3, U4, U5 >
     typedef typename apply_wrap5< f_,U1,U2,U3,U4,U5 >::type type;
 };
 
-} // namespace aux
+}
 
 template<
       typename F
@@ -80,7 +69,7 @@ struct resolve_bind_arg<
     typedef typename apply_wrap5< f_,U1,U2,U3,U4,U5 >::type type;
 };
 
-} // namespace aux
+}
 
 BOOST_MPL_AUX_ARITY_SPEC(1, bind0)
 BOOST_MPL_AUX_TEMPLATE_ARITY_SPEC(1, bind0)
@@ -131,7 +120,7 @@ struct resolve_bind_arg<
     typedef typename apply_wrap5< f_,U1,U2,U3,U4,U5 >::type type;
 };
 
-} // namespace aux
+}
 
 BOOST_MPL_AUX_ARITY_SPEC(2, bind1)
 BOOST_MPL_AUX_TEMPLATE_ARITY_SPEC(2, bind1)
@@ -183,7 +172,7 @@ struct resolve_bind_arg<
     typedef typename apply_wrap5< f_,U1,U2,U3,U4,U5 >::type type;
 };
 
-} // namespace aux
+}
 
 BOOST_MPL_AUX_ARITY_SPEC(3, bind2)
 BOOST_MPL_AUX_TEMPLATE_ARITY_SPEC(3, bind2)
@@ -236,7 +225,7 @@ struct resolve_bind_arg<
     typedef typename apply_wrap5< f_,U1,U2,U3,U4,U5 >::type type;
 };
 
-} // namespace aux
+}
 
 BOOST_MPL_AUX_ARITY_SPEC(4, bind3)
 BOOST_MPL_AUX_TEMPLATE_ARITY_SPEC(4, bind3)
@@ -291,7 +280,7 @@ struct resolve_bind_arg<
     typedef typename apply_wrap5< f_,U1,U2,U3,U4,U5 >::type type;
 };
 
-} // namespace aux
+}
 
 BOOST_MPL_AUX_ARITY_SPEC(5, bind4)
 BOOST_MPL_AUX_TEMPLATE_ARITY_SPEC(5, bind4)
@@ -349,12 +338,10 @@ struct resolve_bind_arg<
     typedef typename apply_wrap5< f_,U1,U2,U3,U4,U5 >::type type;
 };
 
-} // namespace aux
+}
 
 BOOST_MPL_AUX_ARITY_SPEC(6, bind5)
 BOOST_MPL_AUX_TEMPLATE_ARITY_SPEC(6, bind5)
-
-/// primary template (not a specialization!)
 
 template<
       typename F, typename T1, typename T2, typename T3, typename T4
@@ -365,7 +352,6 @@ struct bind
 {
 };
 
-/// if_/eval_if specializations
 template< template< typename T1, typename T2, typename T3 > class F, typename Tag >
 struct quote3;
 

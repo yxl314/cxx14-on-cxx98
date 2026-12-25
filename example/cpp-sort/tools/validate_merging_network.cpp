@@ -1,16 +1,9 @@
-/*
- * Copyright (c) 2016 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #include <algorithm>
 #include <array>
 #include <cstddef>
 #include <iostream>
 #include <iterator>
 #include <cpp-sort/utility/iter_move.h>
-
-////////////////////////////////////////////////////////////
-// Helper function
 
 template<typename Iterator>
 auto iter_swap_if(Iterator lhs, Iterator rhs)
@@ -21,9 +14,6 @@ auto iter_swap_if(Iterator lhs, Iterator rhs)
         iter_swap(lhs, rhs);
     }
 }
-
-////////////////////////////////////////////////////////////
-// Merging networks to test
 
 template<std::size_t M, std::size_t N>
 struct merging_network
@@ -173,9 +163,6 @@ struct merging_network<16, 13>
     }
 };
 
-////////////////////////////////////////////////////////////
-// Test merging network with zero-one principle
-
 template<typename T, std::size_t M, std::size_t N>
 auto validate_merging_network()
     -> void
@@ -189,7 +176,6 @@ auto validate_merging_network()
 
     std::fill(begin, end, 1);
 
-    // Loop on every combination of sorted M + N sub-collections
     for (std::size_t i = 0 ; i <= M ; ++i) {
         if (i != 0) {
             collection[i - 1] = 0;
@@ -200,13 +186,10 @@ auto validate_merging_network()
                 collection[j - 1] = 0;
             }
 
-            // Copy then merge collection
             std::array<int, M+N> to_merge = collection;
             merger(to_merge);
 
-            // Check whether it is sorted
             if (not std::is_sorted(std::begin(to_merge), std::end(to_merge))) {
-                // Log the faulty array
                 std::cout << "\n  failed to merge the following input:\n  ";
                 for (const auto& value: collection) {
                     std::cout << value << ' ';
@@ -217,7 +200,6 @@ auto validate_merging_network()
                 }
                 std::cout << '\n';
 
-                // Abort for this size
                 return;
             }
         }
@@ -226,16 +208,8 @@ auto validate_merging_network()
     std::cout << "ok\n";
 }
 
-////////////////////////////////////////////////////////////
-// Main
-
 int main()
 {
-    // The zero-one principle states that a sorting network is
-    // valid if it can sort all the permutations of 0 and 1 for
-    // a given size of array. This program uses this principle
-    // to validate some merging networks (if the merged array is
-    // sorted, the property holds).
 
     validate_merging_network<int, 16, 12>();
     validate_merging_network<int, 16, 13>();

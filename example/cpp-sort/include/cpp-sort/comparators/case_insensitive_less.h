@@ -1,13 +1,6 @@
-/*
- * Copyright (c) 2016-2022 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #ifndef CPPSORT_COMPARATORS_CASE_INSENSITIVE_LESS_H_
 #define CPPSORT_COMPARATORS_CASE_INSENSITIVE_LESS_H_
 
-////////////////////////////////////////////////////////////
-// Headers
-////////////////////////////////////////////////////////////
 #include <algorithm>
 #include <iterator>
 #include <locale>
@@ -21,8 +14,6 @@ namespace cppsort
 {
     namespace detail
     {
-        ////////////////////////////////////////////////////////////
-        // Case insensitive comparison for char sequences
 
         template<typename CharT>
         struct char_less
@@ -59,9 +50,6 @@ namespace cppsort
             std::locale loc;
             return case_insensitive_less(lhs, rhs, loc);
         }
-
-        ////////////////////////////////////////////////////////////
-        // Customization point
 
         struct case_insensitive_less_fn;
         struct case_insensitive_less_locale_fn;
@@ -145,7 +133,6 @@ namespace cppsort
 
         namespace adl_barrier
         {
-            // Hide the generic case_insensitive_less from the enclosing namespace
             struct nope_type {};
             template<typename T>
             auto case_insensitive_less(const T& lhs, const T& rhs, const std::locale& loc)
@@ -154,7 +141,6 @@ namespace cppsort
             auto case_insensitive_less(const T& lhs, const T& rhs)
                 -> nope_type;
 
-            // It makes is_invocable easier to work with
             struct caller
             {
                 template<typename T>
@@ -280,4 +266,4 @@ namespace cppsort
     }
 }
 
-#endif // CPPSORT_COMPARATORS_CASE_INSENSITIVE_LESS_H_
+#endif

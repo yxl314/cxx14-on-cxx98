@@ -1,44 +1,3 @@
-// Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
-// 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
-// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
-
-// error · C++14 标准模式测试（1.1.7 virtual / override / final 审查）
-//
-// 1.1.7 审计结论（证据见 docs/验证/1.1.7/error.md）：
-//   * P0（已修）：`throw_with_nested` 原先只按 `!is_class || is_base_of<nested_exception>`
-//     判断是否包装，缺少参考实现 GCC 6.4 `bits/nested_exception.h` 的 `!__is_final(_Tp)`
-//     守卫；用户 `final` 类（非 nested_exception 派生）被派生出 `_Nested_exception<_Tp>`
-//     时触发库头硬错误（g++：`cannot derive from 'final' base`；clang++：`base class
-//     '...' is marked 'final'`）。修复后 final 类按标准语义原样抛出，不实例化包装类。
-//   * override 补齐：`_Nested_exception::~_Nested_exception` 与
-//     `system_error`/`_Generic_error_category`/`_System_error_category` 的 9 处虚覆盖补
-//     `CXX14_DETAIL_OVERRIDE`（C++14 展开 `override`、C++98/11 为空）；`-Wsuggest-override`
-//     9 告警清零。
-//   * 公开多态类 3 个（`nested_exception` / `error_category` / `system_error`）虚析构、
-//     多态性、纯虚、不可拷贝、非 final 与宿主 std 同值；本库保持用户可派生。
-//
-// 本 TU 锁定上述结论：
-//   * 编译期：公开多态类的 `has_virtual_destructor`/`is_polymorphic`/`is_abstract`/
-//     `is_final`/`is_copy_*`/基类关系与 `std::` 对拍；派生类别与派生异常类用 C++14
-//     `override`/`final` 关键字直接编译（库头虚函数签名、const、返回型、异常规范或
-//     虚析构一旦改动，本 TU 编译失败）；`error_category` 纯虚契约（缺 `message` 仍抽象）。
-//   * 运行期：经基类指针/引用的虚派发、虚析构与多态删除；`system_error::what()` 经
-//     `std::runtime_error&`/`std::exception&` 的覆写派发；`final` 用户类经
-//     `throw_with_nested` 原样抛出、非 final 类正确包装；`final` 类经
-//     `rethrow_if_nested` 的正确处理（非多态/多态非 nested 无效果；final 派生
-//     nested_exception 仍重抛内层）。
-//
-// 对拍口径：本文件只断言标准强制且各实现一致的可观察语义（trait 值、动态类型、
-// 派发目标、异常类型及文本自洽）；不写宿主 std 实现定义差异断言，不依赖 ABI 名、
-// 具体诊断文案或 `error_category::operator<` 的指针序方向；`what()`/`message()`
-// 文本只做本库自洽断言（契约 #20 B 边界）。
-// 分类行来源：docs/test-contract/error.md §1（A 行 #14/#15/#16/#19/#26）。
-//
-// 编译标准：-std=c++14（tests/CMakeLists.txt 对 `cxx14/*/*_test.cpp` 追加源文件级
-// `-std=c++14`；旧编译器不注册本目录，见 tests/cxx14/README.md）。只经公开聚合头。
-
 #include <cxx14/error/error.hpp>
 
 #include <gtest/gtest.h>
@@ -54,9 +13,6 @@
 namespace
 {
 
-// ===========================================================================
-// 1. 编译期不变量：3 个公开多态类 × 宿主 std 对拍
-// ===========================================================================
 static_assert(
   std::has_virtual_destructor<cxx14::error_category>::value
     == std::has_virtual_destructor<std::error_category>::value,
@@ -96,7 +52,6 @@ static_assert(
     == std::is_abstract<std::system_error>::value,
   "system_error 抽象性必须与 std 对拍");
 
-// 公开多态类必须保持用户可派生（非 final）：若库头误加 final，本文件派生编译失败。
 static_assert(
   std::is_final<cxx14::error_category>::value
     == std::is_final<std::error_category>::value,
@@ -136,7 +91,6 @@ static_assert(
     == std::is_base_of<std::runtime_error, std::system_error>::value,
   "system_error 须派生 std::runtime_error 且与 std 对拍");
 
-// 1.1.6 已锁的 noexcept 面在本轮 override 补齐后保持：what() 与析构仍 noexcept。
 static_assert(
   noexcept(std::declval<const cxx14::system_error &>().what()),
   "system_error::what() 必须保持 noexcept");
@@ -146,12 +100,6 @@ static_assert(
     && noexcept(std::declval<cxx14::system_error &>().~system_error()),
   "3 个公开多态类析构必须保持 noexcept");
 
-// ===========================================================================
-// 2. 用户派生类型（C++14 关键字直接锁定库头虚函数签名）
-// ===========================================================================
-
-// 2.1 用户类别：以 `override` 逐一覆写 error_category 的全部 5 个虚函数。
-//     若库头任一虚函数的签名/const/返回型/异常规范不符合 C++14 契约，本类编译失败。
 class user_category final : public cxx14::error_category
 {
  public:
@@ -182,7 +130,6 @@ class user_category final : public cxx14::error_category
   }
 };
 
-// 同一语义的宿主 std 对照类别。
 class std_user_category final : public std::error_category
 {
  public:
@@ -212,7 +159,6 @@ class std_user_category final : public std::error_category
   }
 };
 
-// 2.2 纯虚契约：只覆写 name() 时仍为抽象类；两条纯虚都覆写后可实例化。
 class partial_category : public cxx14::error_category
 {
  public:
@@ -235,7 +181,6 @@ static_assert(!std::is_abstract<user_category>::value,
 static_assert(std::is_default_constructible<user_category>::value,
               "error_category 默认构造必须 public 且可被派生类使用");
 
-// 2.3 虚析构/多态删除跟踪类别（final 用户类 + 非 final 基类）。
 class tracked_category final : public cxx14::error_category
 {
  public:
@@ -274,7 +219,6 @@ class std_tracked_category final : public std::error_category
   int *_alive;
 };
 
-// 2.4 用户派生 system_error：final 类覆写 what()，校验基类虚析构/what 虚性。
 class user_system_error final : public cxx14::system_error
 {
  public:
@@ -292,7 +236,6 @@ class user_system_error final : public cxx14::system_error
   int *_alive;
 };
 
-// 2.5 用户派生 nested_exception：final 类覆写虚析构，校验基类虚析构。
 class user_nested final : public cxx14::nested_exception
 {
  public:
@@ -315,7 +258,6 @@ class std_user_nested final : public std::nested_exception
   int *_alive;
 };
 
-// 2.6 throw_with_nested / rethrow_if_nested 的 final 用户类型矩阵。
 struct final_plain_payload final
 {
   int value;
@@ -359,10 +301,6 @@ struct final_nested_capture final : public cxx14::nested_exception
   int tag;
   explicit final_nested_capture(int __tag) : tag(__tag) {}
 };
-
-// ===========================================================================
-// 3. 探针函数：异常路径以返回值编码结果，断言集中在 TEST 体内。
-// ===========================================================================
 
 int throw_final_plain_probe()
 {
@@ -543,13 +481,6 @@ int rethrow_final_thrown_payload_probe()
     }
 }
 
-// ===========================================================================
-// 4. 测试
-// ===========================================================================
-
-// CONTRACT: error:14
-// CONTRACT: error:19
-// CONTRACT: error:26
 TEST(ErrorOverrideFinal, PublicPolymorphicTraitsMatchStd)
 {
   EXPECT_TRUE(std::has_virtual_destructor<cxx14::error_category>::value);
@@ -571,7 +502,6 @@ TEST(ErrorOverrideFinal, PublicPolymorphicTraitsMatchStd)
   EXPECT_TRUE((std::is_base_of<std::runtime_error, cxx14::system_error>::value));
 }
 
-// CONTRACT: error:19
 TEST(ErrorOverrideFinal, ErrorCategoryOverridesDispatchThroughBase)
 {
   user_category cat;
@@ -590,7 +520,6 @@ TEST(ErrorOverrideFinal, ErrorCategoryOverridesDispatchThroughBase)
   EXPECT_TRUE(base.equivalent(cxx14::error_code(7, cat), 7));
   EXPECT_FALSE(base.equivalent(cxx14::error_code(7, cat), 8));
 
-  // 与宿主 std 同名对照类别逐值对拍派发结果。
   std_user_category std_cat;
   std::error_category &std_base = std_cat;
   EXPECT_STREQ(std_base.name(), base.name());
@@ -605,7 +534,6 @@ TEST(ErrorOverrideFinal, ErrorCategoryOverridesDispatchThroughBase)
             base.equivalent(cxx14::error_code(7, cat), 7));
 }
 
-// CONTRACT: error:19
 TEST(ErrorOverrideFinal, ErrorCategoryVirtualDestructorRunsThroughBase)
 {
   int alive = 0;
@@ -629,7 +557,6 @@ TEST(ErrorOverrideFinal, ErrorCategoryVirtualDestructorRunsThroughBase)
   EXPECT_EQ(0, std_alive);
 }
 
-// CONTRACT: error:26
 TEST(ErrorOverrideFinal, SystemErrorWhatOverrideDispatchesThroughStandardBases)
 {
   user_category cat;
@@ -644,7 +571,6 @@ TEST(ErrorOverrideFinal, SystemErrorWhatOverrideDispatchesThroughStandardBases)
   EXPECT_EQ("ctx: user:other", std::string(err.what()));
 }
 
-// CONTRACT: error:26
 TEST(ErrorOverrideFinal, SystemErrorSupportsUserOverrideAndPolymorphicDelete)
 {
   user_category cat;
@@ -669,7 +595,6 @@ TEST(ErrorOverrideFinal, SystemErrorSupportsUserOverrideAndPolymorphicDelete)
   EXPECT_EQ(0, alive);
 }
 
-// CONTRACT: error:14
 TEST(ErrorOverrideFinal, NestedExceptionSupportsUserOverrideAndPolymorphicDelete)
 {
   int alive = 0;
@@ -691,7 +616,6 @@ TEST(ErrorOverrideFinal, NestedExceptionSupportsUserOverrideAndPolymorphicDelete
   EXPECT_EQ(0, std_alive);
 }
 
-// CONTRACT: error:15
 TEST(ErrorOverrideFinal, ThrowWithNestedFinalClassThrowsAsIs)
 {
   EXPECT_EQ(0, throw_final_plain_probe());
@@ -699,7 +623,6 @@ TEST(ErrorOverrideFinal, ThrowWithNestedFinalClassThrowsAsIs)
   EXPECT_EQ(0, throw_final_nested_probe());
 }
 
-// CONTRACT: error:15
 TEST(ErrorOverrideFinal, ThrowWithNestedNonFinalSemanticsUnchanged)
 {
   EXPECT_EQ(0, throw_plain_payload_probe());
@@ -707,7 +630,6 @@ TEST(ErrorOverrideFinal, ThrowWithNestedNonFinalSemanticsUnchanged)
   EXPECT_EQ(0, throw_int_probe());
 }
 
-// CONTRACT: error:16
 TEST(ErrorOverrideFinal, RethrowIfNestedFinalTypeSemantics)
 {
   EXPECT_EQ(0, rethrow_final_non_polymorphic_probe());
@@ -716,4 +638,4 @@ TEST(ErrorOverrideFinal, RethrowIfNestedFinalTypeSemantics)
   EXPECT_EQ(0, rethrow_final_thrown_payload_probe());
 }
 
-} // namespace
+}

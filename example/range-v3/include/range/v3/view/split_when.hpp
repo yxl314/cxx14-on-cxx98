@@ -1,16 +1,3 @@
-/// \file
-// Range v3 library
-//
-//  Copyright Eric Niebler 2013-present
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-//
-
 #ifndef RANGES_V3_VIEW_SPLIT_WHEN_HPP
 #define RANGES_V3_VIEW_SPLIT_WHEN_HPP
 
@@ -41,8 +28,6 @@
 
 namespace ranges
 {
-    /// \addtogroup group-views
-    /// @{
 
     template<typename Rng, typename Fun>
     struct split_when_view
@@ -89,7 +74,6 @@ namespace ranges
             void next()
             {
                 RANGES_EXPECT(cur_ != last_);
-                // If the last match consumed zero elements, bump the position.
                 if(zero_)
                 {
                     zero_ = false;
@@ -119,7 +103,6 @@ namespace ranges
               , last_(last)
               , fun_(fun)
             {
-                // For skipping an initial zero-length match
                 auto p = invoke(fun, first, last);
                 zero_ = p.first && first == p.second;
             }
@@ -127,7 +110,7 @@ namespace ranges
         public:
             cursor() = default;
             template(bool Other)(
-                requires IsConst AND CPP_NOT(Other)) //
+                requires IsConst AND CPP_NOT(Other))
             cursor(cursor<Other> that)
               : cursor{std::move(that.cur_), std::move(that.last_), std::move(that.fun_)}
             {}
@@ -188,7 +171,7 @@ namespace ranges
                     convertible_to<
                         invoke_result_t<Fun &, iterator_t<Rng>, sentinel_t<Rng>>,
                         std::pair<bool, iterator_t<Rng>>>)
-            split_when_view<all_t<Rng>, Fun> operator()(Rng && rng, Fun fun) const //
+            split_when_view<all_t<Rng>, Fun> operator()(Rng && rng, Fun fun) const
             {
                 return {all(static_cast<Rng &&>(rng)), std::move(fun)};
             }
@@ -196,7 +179,7 @@ namespace ranges
                 requires viewable_range<Rng> AND forward_range<Rng> AND
                     predicate<Fun const &, range_reference_t<Rng>> AND
                     copy_constructible<Fun>)
-            split_when_view<all_t<Rng>, predicate_pred_<Fun>> //
+            split_when_view<all_t<Rng>, predicate_pred_<Fun>>
             operator()(Rng && rng, Fun fun) const
             {
                 return {all(static_cast<Rng &&>(rng)),
@@ -216,12 +199,9 @@ namespace ranges
             }
         };
 
-        /// \relates split_when_fn
-        /// \ingroup group-views
         RANGES_INLINE_VARIABLE(split_when_fn, split_when)
-    } // namespace views
-    /// @}
-} // namespace ranges
+    }
+}
 
 #include <range/v3/detail/epilogue.hpp>
 #include <range/v3/detail/satisfy_boost_range.hpp>

@@ -149,7 +149,7 @@ public:
     void enqueue(T data)
     {
         base_t::enqueue(data);
-        ec.signal/*_relaxed*/();
+        ec.signal ();
     }
 
     T dequeue()

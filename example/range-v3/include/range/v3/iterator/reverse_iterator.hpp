@@ -1,15 +1,3 @@
-/// \file
-// Range v3 library
-//
-//  Copyright Eric Niebler 2014-present
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-//
 #ifndef RANGES_V3_ITERATOR_REVERSE_ITERATOR_HPP
 #define RANGES_V3_ITERATOR_REVERSE_ITERATOR_HPP
 
@@ -24,10 +12,7 @@
 
 namespace ranges
 {
-    /// \addtogroup group-iterator
-    /// @{
 
-    /// \cond
     namespace detail
     {
         template<typename I>
@@ -97,7 +82,7 @@ namespace ranges
                 ++it_;
             }
             CPP_member
-            constexpr auto advance(iter_difference_t<I> n) //
+            constexpr auto advance(iter_difference_t<I> n)
                 -> CPP_ret(void)(
                     requires random_access_iterator<I>)
             {
@@ -105,7 +90,7 @@ namespace ranges
             }
             template(typename J)(
                 requires sized_sentinel_for<J, I>)
-            constexpr iter_difference_t<I> distance_to(reverse_cursor<J> const & that) //
+            constexpr iter_difference_t<I> distance_to(reverse_cursor<J> const & that)
                 const
             {
                 return it_ - that.base();
@@ -127,8 +112,7 @@ namespace ranges
               : it_(u.base())
             {}
         };
-    } // namespace detail
-    /// \endcond
+    }
 
     struct make_reverse_iterator_fn
     {
@@ -146,10 +130,9 @@ namespace ranges
     {
         using ranges::make_reverse_iterator;
         using ranges::reverse_iterator;
-    } // namespace cpp20
-    /// @}
-} // namespace ranges
+    }
+}
 
 #include <range/v3/detail/epilogue.hpp>
 
-#endif // RANGES_V3_ITERATOR_REVERSE_ITERATOR_HPP
+#endif

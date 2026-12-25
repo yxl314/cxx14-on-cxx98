@@ -1,5 +1,3 @@
-// Copyright (C) 2006  Davis E. King (davis@dlib.net)
-// License: Boost Software License   See LICENSE.txt for the full license.
 #ifndef DLIB_MEMORY_MANAGER_STATELESs_1_
 #define DLIB_MEMORY_MANAGER_STATELESs_1_
 
@@ -13,9 +11,6 @@ namespace dlib
         >
     class memory_manager_stateless_kernel_1
     {
-        /*!      
-            this implementation just calls new and delete directly
-        !*/
         
         public:
 
@@ -80,9 +75,8 @@ namespace dlib
 
         private:
 
-            // restricted functions
-            memory_manager_stateless_kernel_1(memory_manager_stateless_kernel_1&);        // copy constructor
-            memory_manager_stateless_kernel_1& operator=(memory_manager_stateless_kernel_1&);    // assignment operator
+            memory_manager_stateless_kernel_1(memory_manager_stateless_kernel_1&);
+            memory_manager_stateless_kernel_1& operator=(memory_manager_stateless_kernel_1&);
     };
 
     template <
@@ -95,7 +89,7 @@ namespace dlib
 
 }
 
-#endif // DLIB_MEMORY_MANAGER_STATELESs_1_
+#endif
 
 
 

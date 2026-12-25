@@ -1,10 +1,3 @@
-//  (C) Copyright John Maddock 2001 - 2002. 
-//  Use, modification and distribution are subject to the 
-//  Boost Software License, Version 1.0. (See accompanying file 
-//  LICENSE_1_0.txt or copy at http://www.boost.org/LICENSE_1_0.txt)
-
-//  See http://www.boost.org for most recent version.
-
 #if __IBMCPP__ <= 501
 #  define BOOST_NO_STD_ALLOCATOR
 #endif
@@ -12,7 +5,6 @@
 #define BOOST_HAS_MACRO_USE_FACET
 #define BOOST_NO_STD_MESSAGES
 
-// Apple doesn't seem to reliably defined a *unix* macro
 #if !defined(CYGWIN) && (  defined(__unix__)  \
                         || defined(__unix)    \
                         || defined(unix)      \
@@ -22,8 +14,6 @@
 #  include <unistd.h>
 #endif
 
-//  C++0x headers not yet implemented
-//
 #  define BOOST_NO_CXX11_HDR_ARRAY
 #  define BOOST_NO_CXX11_HDR_CHRONO
 #  define BOOST_NO_CXX11_HDR_CODECVT

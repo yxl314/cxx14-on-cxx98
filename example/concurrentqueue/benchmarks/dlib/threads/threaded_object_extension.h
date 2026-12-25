@@ -1,5 +1,3 @@
-// Copyright (C) 2007  Davis E. King (davis@dlib.net)
-// License: Boost Software License   See LICENSE.txt for the full license.
 #ifndef DLIB_THREADED_OBJECT_EXTENSIOn_
 #define DLIB_THREADED_OBJECT_EXTENSIOn_ 
 
@@ -12,41 +10,8 @@
 namespace dlib
 {
 
-// ----------------------------------------------------------------------------------------
-
     class threaded_object
     {
-        /*!
-            INITIAL VALUE
-                - is_running_ == false
-                - is_alive_ == false 
-                - should_stop_ == false
-                - should_respawn_ == false
-
-#ifdef ENABLE_ASSERTS
-                - id_valid == false 
-                - id1 == get_main_thread_id()
-#endif
-
-            CONVENTION
-                - is_running() == is_running_
-                - is_alive() == is_alive_
-                - should_stop() == should_stop_
-                - should_respawn() == should_respawn_
-
-
-#ifdef ENABLE_ASSERTS
-                - if (when thread() is executing) then
-                    - id1 == the id of the running thread 
-                    - id_valid == true
-                - else
-                    - id1 == an undefined value
-                    - id_valid == false
-#endif
-
-                - m_ == the mutex used to protect all our variables
-                - s == the signaler for m_
-        !*/
 
     public:
 
@@ -105,12 +70,9 @@ namespace dlib
         bool should_respawn_;
         bool id_valid;
 
-        // restricted functions
-        threaded_object(threaded_object&);        // copy constructor
-        threaded_object& operator=(threaded_object&);    // assignment operator
+        threaded_object(threaded_object&);
+        threaded_object& operator=(threaded_object&);
     };
-
-// ----------------------------------------------------------------------------------------
 
 }
 
@@ -118,6 +80,6 @@ namespace dlib
 #include "threaded_object_extension.cpp"
 #endif
 
-#endif // DLIB_THREADED_OBJECT_EXTENSIOn_
+#endif
 
 

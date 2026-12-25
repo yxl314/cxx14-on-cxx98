@@ -1,11 +1,4 @@
-// ©2013 Cameron Desrochers
-
 #pragma once
-
-// Like C++11's std::thread, but with a reduced API, and works on Windows with MSVC2010+.
-// Wraps std::thread on other OSes. Perhaps the most significant departure between
-// std::thread and this mini-library is that join() is called implicitly in the destructor,
-// if the thread is joinable. The thread callback functions should not throw exceptions.
 
 #include <utility>
 #include <type_traits>
@@ -90,7 +83,7 @@ private:
 
 
 public:
-	static const int StackSize = 4 * 1024;	// bytes
+	static const int StackSize = 4 * 1024;
 
 	SimpleThread() : thread(nullptr) {  }
 
@@ -107,7 +100,6 @@ public:
 		return *this;
 	}
 	
-	// Disable copying and copy-assignment
 private:
 	SimpleThread(SimpleThread const&);
 	SimpleThread& operator=(SimpleThread const&);

@@ -9,10 +9,7 @@ ____________________________________________________________________
 #   if defined(__cplusplus)
       extern "C" {
 #   endif
-/*===========================================================*/
 
-/* Very Simple x86 Atomic Operations API & Implmentation
-_____________________________________________________________*/
 typedef __int32 atomicword;
 typedef atomicword volatile* const atomicword_pthis;
 
@@ -110,9 +107,6 @@ x86_XCHGWORD(
 #define XADDWORD x86_XADDWORD
 #define DWCASPTR x86_DWCASPTR
 
-/* Proxy-Collector API & Implmentation (Revisited)  ;^)
-   Inventor: Chris M. Thomasson
-_____________________________________________________________*/
 #include <stddef.h>
 #include <assert.h>
 #if ! defined(NDEBUG)
@@ -336,7 +330,6 @@ pc_sys_dtor(
 
 }
 
-/*===========================================================*/
 #   if defined(__cplusplus)
       }
 #   endif

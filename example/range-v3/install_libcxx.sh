@@ -4,7 +4,6 @@ TRUNK_VERSION="9.0.0"
 
 set -e
 
-# The pattern of clang --version is: clang version X.Y.Z (sometimes, see below).
 COMPILER_VERSION_OUTPUT="$($CXX --version)"
 arr=(${COMPILER_VERSION_OUTPUT// / })
 
@@ -13,16 +12,10 @@ VERSION="${arr[2]}"
 
 case $COMPILER in
     "clang")
-        # Some Ubuntu clang builds are advertised as "just clang", but the
-        # Version still follows the pattern: 3.6.2-svn240577-1~exp1
-        # echo "Compiler is clang :)"
         arr2=(${VERSION//-/ })
         VERSION="${arr2[0]}"
         ;;
     "Ubuntu")
-        # Ubuntu renames _some_ (not all) of its clang compilers, the pattern of
-        # clang --version is then:
-        # Ubuntu clang version 3.6.2-svn240577-1~exp1
         COMPILER="${arr[1]}"
         VERSION="${arr[3]}"
         arr2=(${VERSION//-/ })
@@ -47,7 +40,6 @@ fi
 if [ ${VERSION} == $TRUNK_VERSION ]; then
     echo "Fetching libc++ and libc++abi tip-of-trunk..."
 
-    # Checkout LLVM sources
     git clone --depth=1 https://github.com/llvm-mirror/llvm.git llvm-source
     git clone --depth=1 https://github.com/llvm-mirror/libcxx.git llvm-source/projects/libcxx
     git clone --depth=1 https://github.com/llvm-mirror/libcxxabi.git llvm-source/projects/libcxxabi
@@ -83,8 +75,6 @@ mkdir "${TARGET}"
 mkdir llvm-build
 cd llvm-build
 
-# - libc++ versions < 4.x do not have the install-cxxabi and install-cxx targets
-# - only ASAN is enabled for clang/libc++ versions < 4.x
 if [[ $VERSION == *"3."* ]]; then
     cmake -DCMAKE_C_COMPILER=${CC} -DCMAKE_CXX_COMPILER=${CXX} \
           -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCMAKE_INSTALL_PREFIX="${TARGET}" \

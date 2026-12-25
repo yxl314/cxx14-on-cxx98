@@ -1,16 +1,3 @@
-/// \file
-// Range v3 library
-//
-//  Copyright Eric Niebler 2013-present
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-//
-
 #ifndef RANGES_V3_UTILITY_SEMIREGULAR_BOX_HPP
 #define RANGES_V3_UTILITY_SEMIREGULAR_BOX_HPP
 
@@ -35,7 +22,6 @@
 
 namespace ranges
 {
-    /// \cond
     template<typename T>
     struct semiregular_box;
 
@@ -43,7 +29,6 @@ namespace ranges
     {
         struct semiregular_get
         {
-            // clang-format off
             template<typename T>
             friend auto CPP_auto_fun(get)(meta::id_t<semiregular_box<T>> &t)
             (
@@ -59,13 +44,9 @@ namespace ranges
             (
                 return detail::move(t).get()
             )
-            // clang-format on
         };
-    } // namespace detail
-    /// \endcond
+    }
 
-    /// \addtogroup group-utility
-    /// @{
     template<typename T>
     struct semiregular_box : private detail::semiregular_get
     {
@@ -147,7 +128,7 @@ namespace ranges
 #else
         template(typename U)(
             requires (!same_as<uncvref_t<U>, semiregular_box>) AND
-                constructible_from<T, U> AND (!convertible_to<U, T>)) //
+                constructible_from<T, U> AND (!convertible_to<U, T>))
         constexpr explicit semiregular_box(U && u)
             noexcept(ranges::cxx14_port::is_nothrow_constructible<T, U>::value)
           : semiregular_box(in_place, static_cast<U &&>(u))
@@ -162,7 +143,7 @@ namespace ranges
 #endif
         template(typename... Args)(
             requires constructible_from<T, Args...>)
-        constexpr semiregular_box(in_place_t, Args &&... args) //
+        constexpr semiregular_box(in_place_t, Args &&... args)
             noexcept(ranges::cxx14_port::is_nothrow_constructible<T, Args...>::value)
           : data_(static_cast<Args &&>(args)...)
           , engaged_(true)
@@ -223,7 +204,6 @@ namespace ranges
             return detail::move(get());
         }
         operator T const &&() const && = delete;
-        // clang-format off
         template(typename... Args)(
             requires invocable<T &, Args...>)
         constexpr decltype(auto) operator()(Args &&... args) &
@@ -247,7 +227,6 @@ namespace ranges
         }
         template<typename... Args>
         void operator()(Args &&...) const && = delete;
-        // clang-format on
     };
 
     template<typename T>
@@ -258,7 +237,7 @@ namespace ranges
         semiregular_box() = default;
         template(typename Arg)(
             requires constructible_from<ranges::reference_wrapper<T &>, Arg &>)
-        semiregular_box(in_place_t, Arg & arg) noexcept //
+        semiregular_box(in_place_t, Arg & arg) noexcept
           : ranges::reference_wrapper<T &>(arg)
         {}
         using ranges::reference_wrapper<T &>::get;
@@ -286,7 +265,7 @@ namespace ranges
         semiregular_box() = default;
         template(typename Arg)(
             requires constructible_from<ranges::reference_wrapper<T &&>, Arg>)
-        semiregular_box(in_place_t, Arg && arg) noexcept //
+        semiregular_box(in_place_t, Arg && arg) noexcept
           : ranges::reference_wrapper<T &&>(static_cast<Arg &&>(arg))
         {}
         using ranges::reference_wrapper<T &&>::get;
@@ -315,9 +294,7 @@ namespace ranges
         meta::if_c<IsConst || cxx14::is_empty<T>::value, T, reference_wrapper<T>>,
         reference_wrapper<
             meta::if_c<IsConst, semiregular_box<T> const, semiregular_box<T>>>>;
-    /// @}
 
-    /// \cond
     template<typename T>
     using semiregular_t RANGES_DEPRECATED("Please use semiregular_box_t instead.") =
         semiregular_box_t<T>;
@@ -326,9 +303,8 @@ namespace ranges
     using semiregular_ref_or_val_t RANGES_DEPRECATED(
         "Please use semiregular_box_ref_or_val_t instead.") =
         semiregular_box_ref_or_val_t<T, IsConst>;
-    /// \endcond
 
-} // namespace ranges
+}
 
 #include <range/v3/detail/epilogue.hpp>
 

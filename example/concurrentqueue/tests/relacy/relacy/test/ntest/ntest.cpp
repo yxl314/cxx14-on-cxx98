@@ -31,9 +31,6 @@ public:
     void push(T item)
     {
         size_t tail = m_tailIndex($);
-        // original version:
-        //if (tail < m_headIndex($) + m_mask($))
-        // corrected version:
         if (tail <= m_headIndex($) + m_mask($))
         {
             m_array($)[tail & m_mask($)]($) = item;
@@ -50,9 +47,6 @@ public:
                 size_t mask = m_mask($);
                 nvar<T>* newArray = new nvar<T> [arraySize * 2];
                 nvar<T>* arr = m_array($);
-                // original version:
-                //for (size_t i = 0; i != arraySize; ++i)
-                // corrected version:
                 for (size_t i = 0; i != count; ++i)
                     newArray[i]($) = arr[(i + head) & mask]($);
                 m_array($) = newArray;
@@ -71,10 +65,6 @@ public:
     bool pop(T& item)
     {
         size_t tail = m_tailIndex($);
-        // original version:
-        //if (m_headIndex($) >= tail)
-        //    return false;
-        // corrected version:
         if (tail == 0)
             return false;
         tail -= 1;

@@ -1,7 +1,3 @@
-/*
- * Copyright (c) 2015-2022 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #include <algorithm>
 #include <forward_list>
 #include <functional>
@@ -16,12 +12,10 @@
 TEST_CASE( "default sorter function pointer tests",
            "[default_sorter][function_pointer]" )
 {
-    // Collection to sort
     cxx14::vector<int> vec; vec.reserve(80);
     auto distribution = dist::shuffled{};
     distribution(cxx14::back_inserter(vec), 80, 0);
 
-    // Projection to sort in descending order
     auto projection = [](int n) { return -n; };
 
     SECTION( "sort with random-access iterable" )

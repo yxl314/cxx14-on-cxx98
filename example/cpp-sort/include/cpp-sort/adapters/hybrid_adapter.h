@@ -1,13 +1,6 @@
-/*
- * Copyright (c) 2015-2022 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #ifndef CPPSORT_ADAPTERS_HYBRID_ADAPTER_H_
 #define CPPSORT_ADAPTERS_HYBRID_ADAPTER_H_
 
-////////////////////////////////////////////////////////////
-// Headers
-////////////////////////////////////////////////////////////
 #include <cstddef>
 #include <iterator>
 #include <tuple>
@@ -24,14 +17,11 @@
 
 namespace cppsort
 {
-    // Useful forward declaration
     template<typename... Sorters>
     struct hybrid_adapter;
 
     namespace detail
     {
-        ////////////////////////////////////////////////////////////
-        // Overload resolution tool
 
         template<std::size_t Value>
         struct choice:
@@ -41,11 +31,7 @@ namespace cppsort
         template<>
         struct choice<0> {};
 
-        ////////////////////////////////////////////////////////////
-        // Associate a priority to iterator categories, there is
-        // probably a trick to automate that...
-
-        namespace // GitHub issue #158
+        namespace
         {
             template<typename>
             std::size_t iterator_category_value;
@@ -60,22 +46,12 @@ namespace cppsort
             constexpr std::size_t iterator_category_value<cxx14::forward_iterator_tag> = 0;
         }
 
-        // Avoid just a bit of redundancy
         template<typename Iterator, std::size_t N>
         using choice_for_it = choice<
             (iterator_category_value<
                 iterator_category_t<Iterator>
             > + 1) * N - 1
         >;
-
-        ////////////////////////////////////////////////////////////
-        // hybrid_adapter storage
-        //
-        // Unlike most adapters, hybrid_adapter actually wraps
-        // several sorters, and thus needs a dedicated storage with
-        // enhanced capabilities; it also does not provide any
-        // operator() because it wouldn't make sense since the
-        // storage itself doesn't know which sorter to call
 
         template<std::size_t Ind, typename Sorter>
         struct hybrid_adapter_storage_leaf:
@@ -86,10 +62,6 @@ namespace cppsort
             constexpr hybrid_adapter_storage_leaf(Sorter&& sorter):
                 utility::adapter_storage<Sorter>(static_cast<typename std::remove_reference<decltype((sorter))>::type&&>(sorter))
             {};
-
-            // Add a dispatch to the operator() so that a sorter is
-            // preferred for its iterator category first, then for its
-            // position into the sorters
 
             template<typename... Args>
             constexpr auto operator()(choice<Ind>, Args&&... args) const
@@ -159,9 +131,6 @@ namespace cppsort
                 >...
             >::hybrid_adapter_storage_impl;
 
-            ////////////////////////////////////////////////////////////
-            // Access a sorter by index
-
             template<std::size_t N>
             constexpr auto get() &
                 -> decltype(auto)
@@ -215,9 +184,6 @@ namespace cppsort
             }
         };
 
-        ////////////////////////////////////////////////////////////
-        // Auto-unwrapping adapter implementation
-
         template<typename... Sorters>
         struct hybrid_adapter_impl:
             detail::hybrid_adapter_storage<std::make_index_sequence<sizeof...(Sorters)>, Sorters...>,
@@ -237,9 +203,6 @@ namespace cppsort
 
             public:
 
-                ////////////////////////////////////////////////////////////
-                // Construction
-
                 hybrid_adapter_impl() = default;
 
                 template<std::size_t... Indices>
@@ -252,9 +215,6 @@ namespace cppsort
                 constexpr explicit hybrid_adapter_impl(std::tuple<Sorters&&...>&& sorters):
                     hybrid_adapter_impl(static_cast<typename std::remove_reference<decltype((sorters))>::type&&>(sorters), std::make_index_sequence<sizeof...(Sorters)>{})
                 {}
-
-                ////////////////////////////////////////////////////////////
-                // Call operator
 
                 template<typename Iterable, typename... Args>
                 constexpr auto operator()(Iterable&& iterable, Args&&... args) const
@@ -286,9 +246,6 @@ namespace cppsort
                     );
                 }
 
-                ////////////////////////////////////////////////////////////
-                // Stability of a call
-
                 template<typename Iterable, typename... Args>
                 static constexpr auto _detail_stability(Iterable&& iterable, Args&&... args)
                     -> decltype(base_class::_detail_stability(
@@ -305,9 +262,6 @@ namespace cppsort
                             static_cast<Args&&>(args)...
                     ));
         };
-
-        ////////////////////////////////////////////////////////////
-        // Mechanism used to unwrap nested hybrid_adapter
 
         template<template<typename...> class Flattenable, typename TypeList, typename Accumulator>
         struct flatten_fold;
@@ -342,9 +296,6 @@ namespace cppsort
             using type = Accumulator;
         };
     }
-
-    ////////////////////////////////////////////////////////////
-    // Adapter
 
     template<typename... Sorters>
     struct hybrid_adapter:
@@ -406,9 +357,6 @@ namespace cppsort
             {}
     };
 
-    ////////////////////////////////////////////////////////////
-    // is_stable specializations
-
     template<typename... Sorters, typename... Args>
     struct is_stable<hybrid_adapter<Sorters...>(Args...)>:
         decltype(hybrid_adapter<Sorters...>::_detail_stability(cxx14::declval<Args&>()...))
@@ -421,4 +369,4 @@ namespace cppsort
 
 #define CPPSORT_ADAPTERS_HYBRID_ADAPTER_DONE_
 
-#endif // CPPSORT_ADAPTERS_HYBRID_ADAPTER_H_
+#endif

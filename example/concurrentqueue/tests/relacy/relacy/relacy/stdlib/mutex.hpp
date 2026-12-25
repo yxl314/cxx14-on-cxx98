@@ -1,12 +1,3 @@
-/*  Relacy Race Detector
- *  Copyright (c) 2008-2013, Dmitry S. Vyukov
- *  All rights reserved.
- *  This software is provided AS-IS with no warranty, either express or implied.
- *  This software is distributed under a license and may not be copied,
- *  modified or distributed except as expressly authorized under the
- *  terms of the license contained in the file LICENSE in this distribution.
- */
-
 #ifndef RL_MUTEX_HPP
 #define RL_MUTEX_HPP
 #ifdef _MSC_VER
@@ -40,7 +31,7 @@ struct generic_mutex_data : nocopy<>
     virtual bool is_signaled(debug_info_param info) = 0;
     virtual void memory_acquire(debug_info_param info) = 0;
     virtual void* prepare_wait(debug_info_param info) = 0;
-    virtual ~generic_mutex_data() {} // just to calm down gcc
+    virtual ~generic_mutex_data() {}
 };
 
 
@@ -158,7 +149,6 @@ public:
             if (exclusive_owner_ == state_free)
             {
                 RL_VERIFY(exclusive_recursion_count_ == 0);
-                //!!! in some implementation here must be acq_rel
                 sync_.acquire(c.threadx_);
                 exclusive_recursion_count_ = 1;
                 exclusive_owner_ = my_id;
@@ -178,8 +168,6 @@ public:
                 }
             }
 
-            //??? c.sched();
-            //sign_.check(info);
         }
     }
 
@@ -215,7 +203,6 @@ public:
         if (exclusive_owner_ == state_free)
         {
             RL_VERIFY(exclusive_recursion_count_ == 0);
-            //!!! probability rand
             if (true == failing_try_lock_
                 && false == try_lock_failed_
                 && c.rand(2, sched_type_user))
@@ -235,8 +222,6 @@ public:
         }
         else
         {
-            //!!! in some implementation here must be acquire
-            //sync_.acquire(c.threadx_);
 
             RL_VERIFY(my_id != exclusive_owner_);
             RL_HIST(event_t) {this, event_t::type_failed_try_lock} RL_HIST_END();
@@ -328,8 +313,6 @@ public:
                 shared_waitset_.park_current(c, false, false, false, info);
             }
 
-            //??? c.sched();
-            //sign_.check(info);
         }
     }
 
@@ -368,7 +351,6 @@ public:
             || (exclusive_owner_ == state_shared
                 && false == exclusive_waitset_))
         {
-            //!!! probability rand
             if (true == failing_try_lock_
                 && false == try_lock_failed_
                 && c.rand(2, sched_type_user))

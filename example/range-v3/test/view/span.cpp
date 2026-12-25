@@ -1,19 +1,3 @@
-///////////////////////////////////////////////////////////////////////////////
-//
-// Copyright (c) 2015 Microsoft Corporation. All rights reserved.
-//
-// This code is licensed under the MIT License (MIT).
-//
-// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
-// THE SOFTWARE.
-//
-///////////////////////////////////////////////////////////////////////////////
-
 #include <range/v3/view/span.hpp>
 
 #include <array>
@@ -87,7 +71,6 @@ void test_case_size_optimization()
 
 void test_case_from_nullptr_constructor()
 {
-    // This implementation doesn't support the silly nullptr_t constructor.
     CPP_assert(!std::is_constructible<span<int>, std::nullptr_t>::value);
     CPP_assert(!std::is_constructible<span<const int>, std::nullptr_t>::value);
 
@@ -495,7 +478,6 @@ void test_case_class_template_argument_deduction()
 {
 #if RANGES_CXX_DEDUCTION_GUIDES >= RANGES_CXX_DEDUCTION_GUIDES_17
 #if defined(__clang__) && __clang_major__ < 6
-// Workaround https://bugs.llvm.org/show_bug.cgi?id=33314
 RANGES_DIAGNOSTIC_PUSH
 RANGES_DIAGNOSTIC_IGNORE_UNDEFINED_FUNC_TEMPLATE
 #endif
@@ -530,8 +512,8 @@ RANGES_DIAGNOSTIC_IGNORE_UNDEFINED_FUNC_TEMPLATE
     }
 #if defined(__clang__) && __clang_major__ < 6
 RANGES_DIAGNOSTIC_POP
-#endif // clang bug workaround
-#endif // use deduction guides
+#endif
+#endif
 }
 
 void test_case_first()
@@ -855,7 +837,7 @@ void test_case_comparison_operators()
     }
 
     {
-        int arr[] = {2, 1}; // bigger
+        int arr[] = {2, 1};
 
         span<int> s1;
         span<int> s2 = arr;
@@ -897,8 +879,8 @@ void test_case_comparison_operators()
     {
         int arr[] = {1, 2, 3};
 
-        span<int> s1 = {&arr[0], 2}; // shorter
-        span<int> s2 = arr;          // longer
+        span<int> s1 = {&arr[0], 2};
+        span<int> s2 = arr;
 
         CHECK(s1 != s2);
         CHECK(s2 != s1);
@@ -915,8 +897,8 @@ void test_case_comparison_operators()
     }
 
     {
-        int arr1[] = {1, 2}; // smaller
-        int arr2[] = {2, 1}; // bigger
+        int arr1[] = {1, 2};
+        int arr2[] = {2, 1};
 
         span<int> s1 = arr1;
         span<int> s2 = arr2;
@@ -992,23 +974,19 @@ void test_case_fixed_size_conversions()
 {
     int arr[] = {1, 2, 3, 4};
 
-    // converting to an span from an equal size array is ok
     span<int, 4> s4 = arr;
     CHECK(s4.size() == 4);
 
-    // converting to dynamic_range is always ok
     {
         span<int> s = s4;
         CHECK(s.size() == s4.size());
         static_cast<void>(s);
     }
 
-    // initialization or assignment to static span that REDUCES size is NOT ok
     CPP_assert(!ranges::detail::is_convertible<decltype((arr)), span<int, 2>>::value);
     CPP_assert(!ranges::detail::is_convertible<span<int, 4>, span<int, 2>>::value);
 
 
-    // you can convert statically
     {
         const span<int, 2> s2 = {arr, 2};
         static_cast<void>(s2);
@@ -1018,14 +996,11 @@ void test_case_fixed_size_conversions()
         static_cast<void>(s1);
     }
 
-    // ...or dynamically
     {
-        // NB: implicit conversion to span<int,1> from span<int>
         span<int, 1> s1 = s4.first(1);
         static_cast<void>(s1);
     }
 
-    // initialization or assignment to static span that requires size INCREASE is not ok.
     int arr2[2] = {1, 2};
     (void)arr2;
 

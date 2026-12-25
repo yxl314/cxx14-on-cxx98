@@ -1,13 +1,6 @@
-/*
- * Copyright (c) 2015-2021 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #ifndef CPPSORT_DETAIL_MERGE_SORT_H_
 #define CPPSORT_DETAIL_MERGE_SORT_H_
 
-////////////////////////////////////////////////////////////
-// Headers
-////////////////////////////////////////////////////////////
 #include <iterator>
 #include <utility>
 #include <cpp-sort/utility/as_function.h>
@@ -39,11 +32,9 @@ namespace detail
             return static_cast<typename std::remove_reference<decltype((buffer))>::type&&>(buffer);
         }
 
-        // Divide the range into two partitions
         auto size_left = size / 2;
         auto middle = cxx14::next(first, size_left);
 
-        // Recursively sort the partitions
         buffer = static_cast<typename std::remove_reference<decltype((merge_sort_impl(
             first, size_left, std::move(buffer),
             compare, projection, tag
@@ -59,7 +50,6 @@ namespace detail
             compare, projection, tag
         ));
 
-        // Shrink the left partition to merge
         auto&& middle_proj = proj(*middle);
         while (first != middle && not comp(middle_proj, proj(*first))) {
             ++first;
@@ -69,10 +59,8 @@ namespace detail
             return static_cast<typename std::remove_reference<decltype((buffer))>::type&&>(buffer);
         }
 
-        // Try to increase the memory buffer if it not big enough
         buffer.try_grow(size - (size / 2));
 
-        // Merge the sorted partitions in-place
         recmerge(first, size_left, middle, size - (size / 2),
                  buffer.data(), buffer.size(),
                  static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection), tag);
@@ -97,11 +85,9 @@ namespace detail
             return static_cast<typename std::remove_reference<decltype((buffer))>::type&&>(buffer);
         }
 
-        // Divide the range into two partitions
         auto size_left = size / 2;
         auto middle = cxx14::next(first, size_left);
 
-        // Recursively sort the partitions
         buffer = static_cast<typename std::remove_reference<decltype((merge_sort_impl(
             first, middle, size_left, std::move(buffer),
             compare, projection, tag
@@ -117,7 +103,6 @@ namespace detail
             compare, projection, tag
         ));
 
-        // Shrink the left partition to merge
         auto&& middle_proj = proj(*middle);
         while (first != middle && not comp(middle_proj, proj(*first))) {
             ++first;
@@ -127,10 +112,8 @@ namespace detail
             return static_cast<typename std::remove_reference<decltype((buffer))>::type&&>(buffer);
         }
 
-        // Try to increase the memory buffer if it not big enough
         buffer.try_grow(size_left);
 
-        // Merge the sorted partitions in-place
         inplace_merge(static_cast<typename std::remove_reference<decltype((first))>::type&&>(first), static_cast<typename std::remove_reference<decltype((middle))>::type&&>(middle), static_cast<typename std::remove_reference<decltype((last))>::type&&>(last),
                       static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection),
                       size_left, size - (size / 2),
@@ -188,4 +171,4 @@ namespace detail
     }
 }}
 
-#endif // CPPSORT_DETAIL_MERGE_SORT_H_
+#endif

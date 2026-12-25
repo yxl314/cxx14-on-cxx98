@@ -1,32 +1,13 @@
-//  (C) Copyright John Maddock 2006.
-//  Use, modification and distribution are subject to the
-//  Boost Software License, Version 1.0. (See accompanying file
-//  LICENSE_1_0.txt or copy at http://www.boost.org/LICENSE_1_0.txt)
-
-//  See http://www.boost.org for most recent version.
-
-//  GCC-XML C++ compiler setup:
-
 #  if !defined(__GCCXML_GNUC__) || ((__GCCXML_GNUC__ <= 3) && (__GCCXML_GNUC_MINOR__ <= 3))
 #     define BOOST_NO_IS_ABSTRACT
 #  endif
 
-//
-// Threading support: Turn this on unconditionally here (except for
-// those platforms where we can know for sure). It will get turned off again
-// later if no threading API is detected.
-//
 #if !defined(__MINGW32__) && !defined(_MSC_VER) && !defined(linux) && !defined(__linux) && !defined(__linux__)
 # define BOOST_HAS_THREADS
 #endif
 
-//
-// gcc has "long long"
-//
 #define BOOST_HAS_LONG_LONG
 
-// C++0x features:
-//
 #  define BOOST_NO_CXX11_CONSTEXPR
 #  define BOOST_NO_CXX11_NULLPTR
 #  define BOOST_NO_CXX11_TEMPLATE_ALIASES
@@ -61,7 +42,6 @@
 #  define BOOST_NO_CXX11_REF_QUALIFIERS
 #define BOOST_NO_CXX11_FINAL
 
-// C++ 14:
 #if !defined(__cpp_aggregate_nsdmi) || (__cpp_aggregate_nsdmi < 201304)
 #  define BOOST_NO_CXX14_AGGREGATE_NSDMI
 #endif
@@ -74,7 +54,7 @@
 #if !defined(__cpp_decltype_auto) || (__cpp_decltype_auto < 201304)
 #  define BOOST_NO_CXX14_DECLTYPE_AUTO
 #endif
-#if (__cplusplus < 201304) // There's no SD6 check for this....
+#if (__cplusplus < 201304)
 #  define BOOST_NO_CXX14_DIGIT_SEPARATORS
 #endif
 #if !defined(__cpp_generic_lambdas) || (__cpp_generic_lambdas < 201304)

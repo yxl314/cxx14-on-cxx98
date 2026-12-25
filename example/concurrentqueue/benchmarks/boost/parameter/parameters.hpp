@@ -1,8 +1,3 @@
-// Copyright David Abrahams, Daniel Wallin 2003. Use, modification and 
-// distribution is subject to the Boost Software License, Version 1.0. 
-// (See accompanying file LICENSE_1_0.txt or copy at 
-// http://www.boost.org/LICENSE_1_0.txt)
-
 #ifndef BOOST_PARAMETERS_031014_HPP
 #define BOOST_PARAMETERS_031014_HPP
 
@@ -56,7 +51,7 @@ namespace parameter_
       BOOST_MPL_ASSERT((boost::is_same<T,void>));
       typedef int type;
   }; 
-} // namespace parameter_
+}
 
 namespace boost {
 
@@ -66,24 +61,6 @@ namespace parameter {
 
 namespace aux { struct use_default {}; }
 
-// These templates can be used to describe the treatment of particular
-// named parameters for the purposes of overload elimination with
-// SFINAE, by placing specializations in the parameters<...> list.  In
-// order for a treated function to participate in overload resolution:
-//
-//   - all keyword tags wrapped in required<...> must have a matching
-//     actual argument
-//
-//   - The actual argument type matched by every keyword tag
-//     associated with a predicate must satisfy that predicate
-//
-// If a keyword k is specified without an optional<...> or
-// required<...>, wrapper, it is treated as though optional<k> were
-// specified.
-//
-// If a keyword k is specified with deduced<...>, that keyword
-// will be automatically deduced from the argument list.
-//
 template <class Tag, class Predicate = aux::use_default>
 struct required
 {
@@ -106,8 +83,6 @@ struct deduced
 
 namespace aux
 {
-  // Defines metafunctions, is_required and is_optional, that
-  // identify required<...>, optional<...> and deduced<...> specializations.
   BOOST_DETAIL_IS_XXX_DEF(required, required, 2)
   BOOST_DETAIL_IS_XXX_DEF(optional, optional, 2)
   BOOST_DETAIL_IS_XXX_DEF(deduced_aux, deduced, 1)
@@ -130,19 +105,6 @@ namespace aux
       >::type
   {};
 
-  //
-  // key_type, has_default, and predicate --
-  //
-  // These metafunctions accept a ParameterSpec and extract the
-  // keyword tag, whether or not a default is supplied for the
-  // parameter, and the predicate that the corresponding actual
-  // argument type is required match.
-  //
-  // a ParameterSpec is a specialization of either keyword<...>,
-  // required<...>, optional<...>
-  //
-
-  // helper for key_type<...>, below.
   template <class T>
   struct get_tag_type0
   {
@@ -175,7 +137,6 @@ namespace aux
     : mpl::not_<is_required<T> >
   {};
 
-  // helper for get_predicate<...>, below
   template <class T>
   struct get_predicate_or_default
   {
@@ -188,7 +149,6 @@ namespace aux
       typedef mpl::always<mpl::true_> type;
   };
 
-  // helper for predicate<...>, below
   template <class T>
   struct get_predicate
   {
@@ -211,10 +171,6 @@ namespace aux
   };
 
 
-  // Converts a ParameterSpec into a specialization of
-  // parameter_requirements.  We need to do this in order to get the
-  // tag_type into the type in a way that can be conveniently matched
-  // by a satisfies(...) member function in arg_list.
   template <class ParameterSpec>
   struct as_parameter_requirements
   {
@@ -233,14 +189,10 @@ namespace aux
       >
   {};
   
-  // Returns mpl::true_ iff the given ParameterRequirements are
-  // satisfied by ArgList.
   template <class ArgList, class ParameterRequirements>
   struct satisfies
   {
 #if BOOST_WORKAROUND(BOOST_MSVC, == 1310)
-      // VC7.1 can't handle the sizeof() implementation below,
-      // so we use this instead.
       typedef typename mpl::apply_wrap3<
           typename ArgList::binding
         , typename ParameterRequirements::keyword
@@ -274,8 +226,6 @@ namespace aux
 #endif
   };
 
-  // Returns mpl::true_ if the requirements of the given ParameterSpec
-  // are satisfied by ArgList.
   template <class ArgList, class ParameterSpec>
   struct satisfies_requirements_of
     : satisfies<
@@ -284,9 +234,6 @@ namespace aux
       >
   {};
 
-  // Tags a deduced argument Arg with the keyword tag of Spec using TagFn.
-  // Returns the tagged argument and the mpl::set<> UsedArgs with the
-  // tag of Spec inserted.
   template <class UsedArgs, class Spec, class Arg, class TagFn>
   struct tag_deduced
   {
@@ -305,10 +252,8 @@ namespace aux
   >
   struct deduce_tag;
 
-  // Tag type passed to MPL lambda.
   struct lambda_tag;
 
-  // Helper for deduce_tag<> below.
   template <
       class Argument
     , class ArgumentPack
@@ -328,8 +273,6 @@ namespace aux
         , ArgumentPack
       >::type condition;
 
-      // Deduced parameter matches several arguments.
-
       BOOST_MPL_ASSERT((
           mpl::not_<mpl::and_<
               condition
@@ -343,22 +286,6 @@ namespace aux
         , deduce_tag<Argument, ArgumentPack, typename DeducedArgs::tail, UsedArgs, TagFn>
       >::type type;
   };
-
-  // Tries to deduced a keyword tag for a given Argument.
-  // Returns an mpl::pair<> consisting of the tagged_argument<>, 
-  // and an mpl::set<> where the new tag has been inserted.
-  //
-  //  Argument: The argument type to be tagged.
-  //
-  //  ArgumentPack: The ArgumentPack built so far.
-  //
-  //  DeducedArgs: A specialization of deduced_item<> (see below).
-  //               A list containing only the deduced ParameterSpecs.
-  //
-  //  UsedArgs: An mpl::set<> containing the keyword tags used so far.
-  //
-  //  TagFn: A metafunction class used to tag positional or deduced
-  //         arguments with a keyword tag.
 
   template <
       class Argument
@@ -387,8 +314,6 @@ namespace aux
   >
   struct make_arg_list_aux;
 
-  // Inserts Tagged::key_type into the UserArgs set.
-  // Extra indirection to lazily evaluate Tagged::key_type.
   template <class UsedArgs, class Tagged>
   struct insert_tagged
   {
@@ -396,10 +321,6 @@ namespace aux
           UsedArgs, typename Tagged::key_type
       >::type type;
   };
-
-  // Borland needs the insane extra-indirection workaround below
-  // so that it doesn't magically drop the const qualifier from
-  // the argument type.
 
   template <
       class List
@@ -427,8 +348,6 @@ namespace aux
 
       typedef is_named_argument<argument> is_tagged;
 
-      // If this argument is either explicitly tagged or a deduced
-      // parameter, we turn off positional matching.
       typedef mpl::and_<
           mpl::not_<
               mpl::or_<is_deduced<parameter_spec>, is_tagged> 
@@ -436,38 +355,27 @@ namespace aux
         , Positional
       > positional;
 
-      // If this parameter is explicitly tagged we add it to the
-      // used-parmeters set. We only really need to add parameters
-      // that are deduced, but we would need a way to check if
-      // a given tag corresponds to a deduced parameter spec.
       typedef typename mpl::eval_if<
           is_tagged
         , insert_tagged<UsedArgs, argument>
         , mpl::identity<UsedArgs>
       >::type used_args;
 
-      // If this parameter is neither explicitly tagged, nor
-      // positionally matched; deduce the tag from the deduced
-      // parameter specs.
       typedef typename mpl::eval_if<
           mpl::or_<is_tagged, positional>
         , mpl::pair<void_, used_args>
         , deduce_tag<argument, ArgumentPack, DeducedArgs, used_args, TagFn>
       >::type deduced_data;
 
-      // If this parameter is explicitly tagged..
       typedef typename mpl::eval_if<
           is_tagged
-        , mpl::identity<argument>                        // .. just use it
-        , mpl::eval_if<                                  // .. else, if positional matching is turned on..
+        , mpl::identity<argument>
+        , mpl::eval_if<
                 positional
-              , mpl::apply_wrap2<TagFn, tag_, argument>  // .. tag it positionally
-              , mpl::first<deduced_data>                 // .. else, use the deduced tag
+              , mpl::apply_wrap2<TagFn, tag_, argument>
+              , mpl::first<deduced_data>
           >
       >::type tagged;
-
-      // We build the arg_list incrementally as we go, prepending new
-      // nodes.
 
       typedef typename mpl::if_<
           mpl::and_<
@@ -533,27 +441,6 @@ namespace aux
   };
 #endif
 
-  // Returns an ArgumentPack where the list of arguments has
-  // been tagged with keyword tags.
-  //
-  //   List: A specialization of item<> (see below). Contains
-  //         both the ordered ParameterSpecs, and the given arguments.
-  //
-  //   DeducedArgs: A specialization of deduced_item<> (see below).
-  //                A list containing only the deduced ParameterSpecs.
-  //
-  //   TagFn: A metafunction class used to tag positional or deduced
-  //          arguments with a keyword tag.
-  //
-  //   Position: An mpl::bool_<> specialization indicating if positional
-  //             matching is to be performed.
-  //
-  //   DeducedSet: An mpl::set<> containing the keyword tags used so far.
-  //
-  //   ArgumentPack: The ArgumentPack built so far. This is initially an
-  //                 empty_arg_list and is built incrementally.
-  //
-
   template <
       class List
     , class DeducedArgs
@@ -572,8 +459,6 @@ namespace aux
       >::type type;
   };
 
-  // VC6.5 was choking on the default parameters for make_arg_list_aux, so
-  // this just forwards to that adding in the defaults.
   template <
       class List
     , class DeducedArgs
@@ -587,7 +472,6 @@ namespace aux
       >::type type;
   };
 
-  // A parameter spec item typelist.
   template <class Spec, class Arg, class Tail = void_>
   struct item
   {
@@ -607,7 +491,6 @@ namespace aux
       typedef item<Spec, Arg, typename Tail::type> type;
   };
 
-  // Creates a item typelist.
   template <class Spec, class Arg, class Tail>
   struct make_items
   {
@@ -618,7 +501,6 @@ namespace aux
       >::type type;
   };
 
-  // A typelist that stored deduced parameter specs.
   template <class ParameterSpec, class Tail = void_>
   struct deduced_item
   {
@@ -626,7 +508,6 @@ namespace aux
       typedef Tail tail;
   };
 
-  // Evaluate Tail and construct deduced_item list.
   template <class Spec, class Tail>
   struct make_deduced_item
   {
@@ -647,15 +528,6 @@ namespace aux
       >::type type;
   };
 
-  // Generates:
-  //
-  //   make<
-  //       parameter_spec#0, argument_type#0
-  //     , make<
-  //           parameter_spec#1, argument_type#1
-  //         , ... mpl::identity<aux::empty_arg_list>
-  //    ...>
-  //   >
 #define BOOST_PARAMETER_make_arg_list(z, n, names)      \
       BOOST_PP_SEQ_ELEM(0,names)<                       \
           BOOST_PP_CAT(BOOST_PP_SEQ_ELEM(1,names), n),  \
@@ -696,7 +568,7 @@ namespace aux
       };
   };
 
-} // namespace aux
+}
 
 #define BOOST_PARAMETER_FORWARD_TYPEDEF(z, i, names) \
     typedef BOOST_PP_CAT(BOOST_PP_SEQ_ELEM(0,names),i) BOOST_PP_CAT(BOOST_PP_SEQ_ELEM(1,names),i);
@@ -719,25 +591,10 @@ struct parameters
         BOOST_PARAMETER_MAX_ARITY, aux::make_deduced_items, PS
     )::type deduced_list;
 
-    // if the elements of NamedList match the criteria of overload
-    // resolution, returns a type which can be constructed from
-    // parameters.  Otherwise, this is not a valid metafunction (no nested
-    // ::type).
-
-
 #if ! defined(BOOST_NO_SFINAE) && ! BOOST_WORKAROUND(__BORLANDC__, BOOST_TESTED_AT(0x592))
-    // If NamedList satisfies the PS0, PS1, ..., this is a
-    // metafunction returning parameters.  Otherwise it 
-    // has no nested ::type.
     template <class ArgumentPackAndError>
     struct match_base
       : mpl::if_<
-            // mpl::and_<
-            //    aux::satisfies_requirements_of<NamedList,PS0>
-            //  , mpl::and_<
-            //       aux::satisfies_requirements_of<NamedList,PS1>...
-            //           ..., mpl::true_
-            // ...> >
             
 # define BOOST_PARAMETER_satisfies(z, n, text)                                      \
             mpl::and_<                                                              \
@@ -760,13 +617,8 @@ struct parameters
     {};
 #endif
     
-    // Specializations are to be used as an optional argument to
-    // eliminate overloads via SFINAE
     template<
 #if BOOST_WORKAROUND(__BORLANDC__, BOOST_TESTED_AT(0x564))
-        // Borland simply can't handle default arguments in member
-        // class templates.  People wishing to write portable code can
-        // explicitly specify BOOST_PARAMETER_MAX_ARITY arguments
         BOOST_PP_ENUM_PARAMS(BOOST_PARAMETER_MAX_ARITY, class A)
 #else 
         BOOST_PP_ENUM_BINARY_PARAMS(
@@ -783,7 +635,7 @@ struct parameters
                 )::type
               , deduced_list
               , aux::tag_keyword_arg
-              , mpl::false_ // Don't emit errors when doing SFINAE
+              , mpl::false_
             >::type
         >::type
     {};
@@ -795,16 +647,8 @@ struct parameters
     };
 # endif
 
-    // Metafunction that returns an ArgumentPack.
-
-    // TODO, bind has to instantiate the error type in the result
-    // of make_arg_list.
-
     template <
 #if BOOST_WORKAROUND(__BORLANDC__, BOOST_TESTED_AT(0x564))
-        // Borland simply can't handle default arguments in member
-        // class templates.  People wishing to write portable code can
-        // explicitly specify BOOST_PARAMETER_MAX_ARITY arguments
         BOOST_PP_ENUM_PARAMS(BOOST_PARAMETER_MAX_ARITY, class A)
 #else 
         BOOST_PP_ENUM_BINARY_PARAMS(
@@ -827,17 +671,6 @@ struct parameters
 
     BOOST_PARAMETER_FORWARD_TYPEDEFS(BOOST_PARAMETER_MAX_ARITY, PS, parameter_spec)
 
-    //
-    // The function call operator is used to build an arg_list that
-    // labels the positional parameters and maintains whatever other
-    // tags may have been specified by the caller.
-    //
-    // !!!NOTE!!!
-    //
-    // The make_arg_list<> produces a reversed arg_list, so
-    // we need to pass the arguments to its constructor
-    // reversed.
-    //
     aux::empty_arg_list operator()() const
     {
        return aux::empty_arg_list();
@@ -869,7 +702,6 @@ struct parameters
 
         return result_type(
             a0
-            // , void_(), void_(), void_() ...
             BOOST_PP_ENUM_TRAILING_PARAMS(
                 BOOST_PP_SUB(BOOST_PARAMETER_MAX_ARITY, 1)
               , aux::void_reference() BOOST_PP_INTERCEPT)
@@ -908,14 +740,12 @@ struct parameters
 
         return result_type(
             a1,a0
-            // , void_(), void_() ...
             BOOST_PP_ENUM_TRAILING_PARAMS(
                 BOOST_PP_SUB(BOOST_PARAMETER_MAX_ARITY, 2)
               , aux::void_reference() BOOST_PP_INTERCEPT)
         );
     }
 
-    // Higher arities are handled by the preprocessor
 #define BOOST_PP_ITERATION_PARAMS_1 (3,( \
         3,BOOST_PARAMETER_MAX_ARITY,<boost/parameter/aux_/overloads.hpp> \
     ))
@@ -923,9 +753,9 @@ struct parameters
 
 };
 
-} // namespace parameter
+}
 
-} // namespace boost
+}
 
-#endif // BOOST_PARAMETERS_031014_HPP
+#endif
 

@@ -1,23 +1,8 @@
-// (C) Copyright Douglas Gregor 2010
-//
-//  Use, modification and distribution are subject to the
-//  Boost Software License, Version 1.0. (See accompanying file
-//  LICENSE_1_0.txt or copy at http://www.boost.org/LICENSE_1_0.txt)
-
-//  See http://www.boost.org for most recent version.
-
-//  compiler setup for IBM XL C/C++ for Linux (Little Endian) based on clang.
-
 #define BOOST_HAS_PRAGMA_ONCE
 
-// Detecting `-fms-extension` compiler flag assuming that _MSC_VER defined when that flag is used.
 #if defined (_MSC_VER) && (__clang_major__ > 3 || (__clang_major__ == 3 && __clang_minor__ >= 4))
 #   define BOOST_HAS_PRAGMA_DETECT_MISMATCH
 #endif
-
-// When compiling with clang before __has_extension was defined,
-// even if one writes 'defined(__has_extension) && __has_extension(xxx)',
-// clang reports a compiler error. So the only workaround found is:
 
 #ifndef __has_extension
 #define __has_extension __has_feature
@@ -41,7 +26,6 @@
 
 #define BOOST_HAS_NRVO
 
-// Branch prediction hints
 #if defined(__has_builtin)
 #if __has_builtin(__builtin_expect)
 #define BOOST_LIKELY(x) __builtin_expect(x, 1)
@@ -49,22 +33,14 @@
 #endif
 #endif
 
-// Clang supports "long long" in all compilation modes.
 #define BOOST_HAS_LONG_LONG
 
-//
-// Dynamic shared object (DSO) and dynamic-link library (DLL) support
-//
 #if !defined(_WIN32) && !defined(__WIN32__) && !defined(WIN32)
 #  define BOOST_SYMBOL_EXPORT __attribute__((__visibility__("default")))
 #  define BOOST_SYMBOL_IMPORT
 #  define BOOST_SYMBOL_VISIBLE __attribute__((__visibility__("default")))
 #endif
 
-//
-// The BOOST_FALLTHROUGH macro can be used to annotate implicit fall-through
-// between switch labels.
-//
 #if __cplusplus >= 201103L && defined(__has_warning)
 #  if __has_feature(cxx_attributes) && __has_warning("-Wimplicit-fallthrough")
 #    define BOOST_FALLTHROUGH [[clang::fallthrough]]
@@ -76,9 +52,6 @@
 #  define BOOST_NO_CXX11_AUTO_MULTIDECLARATIONS
 #endif
 
-//
-// Currently clang on Windows using VC++ RTL does not support C++11's char16_t or char32_t
-//
 #if defined(_MSC_VER) || !(defined(__GXX_EXPERIMENTAL_CXX0X__) || __cplusplus >= 201103L)
 #  define BOOST_NO_CXX11_CHAR16_T
 #  define BOOST_NO_CXX11_CHAR32_T
@@ -212,20 +185,6 @@
 #  define BOOST_NO_CXX14_GENERIC_LAMBDAS
 #endif
 
-// clang < 3.5 has a defect with dependent type, like following.
-//
-//  template <class T>
-//  constexpr typename enable_if<pred<T> >::type foo(T &)
-//  { } // error: no return statement in constexpr function
-//
-// This issue also affects C++11 mode, but C++11 constexpr requires return stmt.
-// Therefore we don't care such case.
-//
-// Note that we can't check Clang version directly as the numbering system changes depending who's
-// creating the Clang release (see https://github.com/boostorg/config/pull/39#issuecomment-59927873)
-// so instead verify that we have a feature that was introduced at the same time as working C++14
-// constexpr (generic lambda's in this case):
-//
 #if !__has_feature(__cxx_generic_lambdas__) || !__has_feature(__cxx_relaxed_constexpr__)
 #  define BOOST_NO_CXX14_CONSTEXPR
 #endif
@@ -239,12 +198,10 @@
 #endif
 
 #if __cplusplus < 201400
-// All versions with __cplusplus above this value seem to support this:
 #  define BOOST_NO_CXX14_DIGIT_SEPARATORS
 #endif
 
 
-// Unused attribute:
 #if defined(__GNUC__) && (__GNUC__ >= 4)
 #  define BOOST_ATTRIBUTE_UNUSED __attribute__((unused))
 #endif
@@ -253,6 +210,5 @@
 #  define BOOST_COMPILER "Clang version " __clang_version__
 #endif
 
-// Macro used to identify the Clang compiler.
 #define BOOST_CLANG 1
 

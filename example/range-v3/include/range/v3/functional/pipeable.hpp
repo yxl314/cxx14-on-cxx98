@@ -1,15 +1,3 @@
-/// \file
-// Range v3 library
-//
-//  Copyright Eric Niebler 2013-present
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-//
 #ifndef RANGES_V3_FUNCTIONAL_PIPEABLE_HPP
 #define RANGES_V3_FUNCTIONAL_PIPEABLE_HPP
 
@@ -25,8 +13,6 @@
 
 namespace ranges
 {
-    /// \addtogroup group-functional
-    /// @{
 
     struct pipeable_base;
 
@@ -59,8 +45,6 @@ namespace ranges
         }
     };
 
-    /// \ingroup group-functional
-    /// \sa `make_pipeable_fn`
     RANGES_INLINE_VARIABLE(make_pipeable_fn, make_pipeable)
 
     struct pipeable_access
@@ -77,25 +61,23 @@ namespace ranges
     private:
         friend pipeable_access;
 
-        // Evaluate the pipe with an argument
         template(typename Arg, typename Pipe)(
             requires (!is_pipeable_v<Arg>) AND is_pipeable_v<Pipe> AND
-            invocable<Pipe, Arg>) // clang-format off
-        friend constexpr auto operator|(Arg &&arg, Pipe pipe) // clang-format off
+            invocable<Pipe, Arg>)
+        friend constexpr auto operator|(Arg &&arg, Pipe pipe)
         {
             return static_cast<Pipe &&>(pipe)(static_cast<Arg &&>(arg));
         }
 
-        // Compose two pipes
         template(typename Pipe0, typename Pipe1)(
-            requires is_pipeable_v<Pipe0> AND is_pipeable_v<Pipe1>) // clang-format off
-        friend constexpr auto operator|(Pipe0 pipe0, Pipe1 pipe1) // clang-format on
+            requires is_pipeable_v<Pipe0> AND is_pipeable_v<Pipe1>)
+        friend constexpr auto operator|(Pipe0 pipe0, Pipe1 pipe1)
         {
             return make_pipeable(compose(detail::move(pipe1), detail::move(pipe0)));
         }
 
         template<typename Arg, typename Pipe>
-        friend auto operator|=(Arg & arg, Pipe pipe) //
+        friend auto operator|=(Arg & arg, Pipe pipe)
             -> CPP_broken_friend_ret(Arg &)(
                 requires (is_pipeable_v<Pipe>) &&
                     (!is_pipeable_v<Arg>) && invocable<Pipe, Arg &>)
@@ -104,24 +86,17 @@ namespace ranges
             return arg;
         }
 
-        // Default Pipe behavior just passes the argument to the pipe's function call
-        // operator
-        // clang-format off
         template<typename Arg, typename Pipe>
         static constexpr auto CPP_auto_fun(pipe)(Arg && arg, Pipe p)
         (
             return static_cast<Pipe &&>(p)(static_cast<Arg &&>(arg))
         )
-        // clang-format on
     };
 
     template<typename>
     using pipeable RANGES_DEPRECATED("Please use pipeable_base instead") = pipeable_base;
 
-    /// \endcond
-
-    /// @}
-} // namespace ranges
+}
 
 #include <range/v3/detail/epilogue.hpp>
 

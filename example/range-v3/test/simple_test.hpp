@@ -1,12 +1,3 @@
-// Range v3 library
-//
-//  Copyright Eric Niebler 2014-present
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-
 #ifndef RANGES_SIMPLE_TEST_HPP
 #define RANGES_SIMPLE_TEST_HPP
 
@@ -162,14 +153,11 @@ namespace test_impl
     {
         if(!b)
         {
-            // an error about this subexpression not valid in a constant expression
-            // means the check failed
-            // the message should be printed in the compiler output
             throw std::logic_error{message};
         }
         return true;
     }
-} // namespace test_impl
+}
 
 inline int test_result()
 {
@@ -178,7 +166,6 @@ inline int test_result()
 
 #define CHECK_LINE(file, line, ...)                                          \
     (void)(::test_impl::S{file, line, #__VA_ARGS__} ->* __VA_ARGS__)         \
-    /**/
 
 #define CHECK(...) CHECK_LINE(__FILE__, __LINE__, __VA_ARGS__)
 
@@ -198,10 +185,8 @@ inline int test_result()
 #define STATIC_CHECK_RETURN_IMPL(file, line, ...) \
     if (!STATIC_CHECK_LINE(file, line, __VA_ARGS__)) return false
 
-// use that as a standalone check
 #define STATIC_CHECK(...) STATIC_CHECK_IMPL(__FILE__, __LINE__, __VA_ARGS__)
 
-// use that in a constexpr test returning bool
 #define STATIC_CHECK_RETURN(...) STATIC_CHECK_RETURN_IMPL(__FILE__, __LINE__, __VA_ARGS__)
 
 template<class>

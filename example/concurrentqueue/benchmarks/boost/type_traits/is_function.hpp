@@ -1,13 +1,4 @@
 
-//  Copyright 2000 John Maddock (john@johnmaddock.co.uk)
-//  Copyright 2002 Aleksey Gurtovoy (agurtovoy@meta-comm.com)
-//
-//  Use, modification and distribution are subject to the Boost Software License,
-//  Version 1.0. (See accompanying file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt).
-//
-//  See http://www.boost.org/libs/type_traits for most recent version including documentation.
-
 #ifndef BOOST_TT_IS_FUNCTION_HPP_INCLUDED
 #define BOOST_TT_IS_FUNCTION_HPP_INCLUDED
 
@@ -20,12 +11,6 @@
 #   include <boost/type_traits/detail/is_function_ptr_tester.hpp>
 #   include <boost/type_traits/detail/yes_no_type.hpp>
 #endif
-
-// is a type a function?
-// Please note that this implementation is unnecessarily complex:
-// we could just use !is_convertible<T*, const volatile void*>::value,
-// except that some compilers erroneously allow conversions from
-// function pointers to void*.
 
 namespace boost {
 
@@ -85,9 +70,9 @@ struct is_function_impl<T&&> : public false_type
 
 #endif
 
-} // namespace detail
+}
 
-#endif // !defined( __CODEGEARC__ )
+#endif
 
 #if defined( __CODEGEARC__ )
 template <class T> struct is_function : integral_constant<bool, __is_function(T)> {};
@@ -97,6 +82,6 @@ template <class T> struct is_function : integral_constant<bool, ::boost::detail:
 template <class T> struct is_function<T&&> : public false_type {};
 #endif
 #endif
-} // namespace boost
+}
 
-#endif // BOOST_TT_IS_FUNCTION_HPP_INCLUDED
+#endif

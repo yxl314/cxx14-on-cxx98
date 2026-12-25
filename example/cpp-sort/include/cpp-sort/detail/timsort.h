@@ -1,38 +1,6 @@
-/*
- * C++ implementation of timsort
- *
- * ported from Python's and OpenJDK's:
- * - http://svn.python.org/projects/python/trunk/Objects/listobject.c
- * - http://cr.openjdk.java.net/~martin/webrevs/openjdk7/timsort/raw_files/new/src/share/classes/java/util/TimSort.java
- *
- * Copyright (c) 2011 Fuji, Goro (gfx) <gfuji@cpan.org>.
- * Copyright (c) 2015-2023 Morwenn.
- * Copyright (c) 2021 Igor Kushnir <igorkuo@gmail.com>.
- *
- * Permission is hereby granted, free of charge, to any person obtaining a copy
- * of this software and associated documentation files (the "Software"), to
- * deal in the Software without restriction, including without limitation the
- * rights to use, copy, modify, merge, publish, distribute, sublicense, and/or
- * sell copies of the Software, and to permit persons to whom the Software is
- * furnished to do so, subject to the following conditions:
- *
- * The above copyright notice and this permission notice shall be included in
- * all copies or substantial portions of the Software.
- *
- * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
- * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
- * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
- * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
- * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
- * FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS
- * IN THE SOFTWARE.
- */
 #ifndef CPPSORT_DETAIL_TIMSORT_H_
 #define CPPSORT_DETAIL_TIMSORT_H_
 
-////////////////////////////////////////////////////////////
-// Headers
-////////////////////////////////////////////////////////////
 #include <algorithm>
 #include <cstddef>
 #include <iterator>
@@ -89,11 +57,9 @@ namespace detail
 
         difference_type minGallop_ = min_gallop;
 
-        // Buffer used for merges
         cxx14::unique_ptr<rvalue_type, operator_deleter> buffer;
         std::ptrdiff_t buffer_size = 0;
 
-        // Silence GCC -Winline warning
         ~TimSortBase() noexcept {}
 
         cxx14::vector<run<iterator>> pending_;
@@ -105,7 +71,7 @@ namespace detail
 
             difference_type nRemaining = hi - lo;
             if (nRemaining < 2) {
-                return; // nothing to do
+                return;
             }
 
             if (nRemaining < min_merge) {
@@ -136,7 +102,7 @@ namespace detail
             CPPSORT_ASSERT(cur == hi);
             ts.mergeForceCollapse(compare, projection);
             CPPSORT_ASSERT(ts.pending_.size() == 1);
-        } // sort()
+        }
 
         static auto binarySort(iterator const lo, iterator const hi, iterator start,
                                Compare compare, Projection projection)
@@ -176,12 +142,12 @@ namespace detail
                 return 1;
             }
 
-            if (comp(proj(*runHi), proj(*lo))) { // descending
+            if (comp(proj(*runHi), proj(*lo))) {
                 do {
                     ++runHi;
                 } while (runHi < hi && comp(proj(*runHi), proj(*cxx14::prev(runHi))));
                 detail::reverse(lo, runHi);
-            } else { // ascending
+            } else {
                 do {
                     ++runHi;
                 } while (runHi < hi && not comp(proj(*runHi), proj(*cxx14::prev(runHi))));
@@ -321,7 +287,7 @@ namespace detail
                     lastOfs = ofs;
                     ofs = (ofs << 1) + 1;
 
-                    if (ofs <= 0) { // int overflow
+                    if (ofs <= 0) {
                         ofs = maxOfs;
                     }
                 }
@@ -394,7 +360,7 @@ namespace detail
                     lastOfs = ofs;
                     ofs = (ofs << 1) + 1;
 
-                    if (ofs <= 0) { // int overflow
+                    if (ofs <= 0) {
                         ofs = maxOfs;
                     }
                 }
@@ -415,11 +381,7 @@ namespace detail
         auto resize_buffer(std::ptrdiff_t new_size)
             -> void
         {
-            // Resize the merge buffer if the old one isn't big enough
             if (buffer_size < new_size) {
-                // Release memory first, then allocate again to prevent
-                // easily avoidable out-of-memory errors and make sized
-                // deallocation work properly
                 buffer.reset(nullptr);
                 buffer.get_deleter() = operator_deleter(new_size * sizeof(rvalue_type));
                 buffer.reset(static_cast<rvalue_type*>(
@@ -466,7 +428,6 @@ namespace detail
 
             difference_type minGallop = minGallop_;
 
-            // outer:
             while (true) {
                 difference_type count1 = 0;
                 difference_type count2 = 0;
@@ -556,7 +517,7 @@ namespace detail
                     minGallop = 0;
                 }
                 minGallop += 2;
-            } // end of "outer" loop
+            }
 
             minGallop_ = cxx14::min<difference_type>(minGallop, 1);
 
@@ -609,15 +570,10 @@ namespace detail
 
             difference_type minGallop = minGallop_;
 
-            // outer:
             while (true) {
                 difference_type count1 = 0;
                 difference_type count2 = 0;
 
-                // The next loop is a hot path of the algorithm, so we decrement
-                // eagerly the cursor so that it always points directly to the value
-                // to compare, but we have to implement some trickier logic to make
-                // sure that it points to the next value again by the end of said loop
                 --cursor1;
 
                 bool break_outer = false;
@@ -651,7 +607,7 @@ namespace detail
                 if (break_outer) {
                     break;
                 } else {
-                    ++cursor1; // See comment before the loop
+                    ++cursor1;
                 }
 
                 do {
@@ -706,7 +662,7 @@ namespace detail
                     minGallop = 0;
                 }
                 minGallop += 2;
-            } // end of "outer" loop
+            }
 
             minGallop_ = cxx14::min<difference_type>(minGallop, 1);
 
@@ -788,4 +744,4 @@ namespace detail
     }
 }}
 
-#endif // CPPSORT_DETAIL_TIMSORT_H_
+#endif

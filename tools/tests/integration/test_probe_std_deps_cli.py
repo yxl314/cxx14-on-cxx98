@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Integration CLI tests for ``tools/probe_std_deps.py`` (S1-S12).
 
 Static checks run against synthetic trees; compile/link checks use fake

@@ -1,5 +1,3 @@
-// Copyright (C) 2003  Davis E. King (davis@dlib.net)
-// License: Boost Software License   See LICENSE.txt for the full license.
 #ifndef DLIB_QUEUE_SORt_1_
 #define DLIB_QUEUE_SORt_1_
 
@@ -19,12 +17,6 @@ namespace dlib
         typedef typename queue_base::type T;
 
         public:
-
-            /*!
-                This implementation uses the QuickSort algorithm and
-                when the quicksort depth goes too high it uses the dlib::qsort_array()
-                function on the data.
-            !*/
 
             void sort (
             );
@@ -48,15 +40,9 @@ namespace dlib
                 long depth,
                 const compare_type& compare
             )
-            /*!
-                ensures
-                    each element in the queue is < the element behind it according
-                    to compare
-            !*/
             {
                 if (queue.size() <= 1)
                 {
-                    // already sorted
                 }
                 else if (queue.size() <= 29)
                 {
@@ -90,13 +76,11 @@ namespace dlib
                     queue_base left, right;
                     T partition_element;
                     T temp;
-                    // do this just to avoid a compiler warning
                     assign_zero_if_built_in_scalar_type(temp);
                     assign_zero_if_built_in_scalar_type(partition_element);
 
                     queue.dequeue(partition_element);
 
-                    // partition queue into left and right
                     while (queue.size() > 0)
                     {
                         queue.dequeue(temp);
@@ -113,14 +97,13 @@ namespace dlib
 
                     long ratio;
                     if (left.size() > right.size())
-                        ratio = left.size()/(right.size()+1);  // add 1 so we can't divide by zero
+                        ratio = left.size()/(right.size()+1);
                     else
                         ratio = right.size()/(left.size()+1);
 
                     sort_this_queue(left,ratio+depth,compare);
                     sort_this_queue(right,ratio+depth,compare);
 
-                    // combine the two queues
                     left.swap(queue);
                     queue.enqueue(partition_element);
                     queue.cat(right);
@@ -138,12 +121,6 @@ namespace dlib
         queue_sort_1<queue_base>& b 
     ) { a.swap(b); }   
 
-// ----------------------------------------------------------------------------------------
-// ----------------------------------------------------------------------------------------
-    // member function definitions
-// ----------------------------------------------------------------------------------------
-// ----------------------------------------------------------------------------------------
-
     template <
         typename queue_base
         >
@@ -157,9 +134,7 @@ namespace dlib
         }
     }
 
-// ----------------------------------------------------------------------------------------
-
 }
 
-#endif // DLIB_QUEUE_SORt_1_
+#endif
 

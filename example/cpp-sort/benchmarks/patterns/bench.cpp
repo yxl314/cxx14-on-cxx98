@@ -1,28 +1,3 @@
-/*
- * Copyright (c) 2015-2023 Morwenn
- * SPDX-License-Identifier: MIT
- */
-
-/*
-    pdqsort.h - Pattern-defeating quicksort.
-
-    Copyright (c) 2015 Orson Peters
-
-    This software is provided 'as-is', without any express or implied warranty. In no event will the
-    authors be held liable for any damages arising from the use of this software.
-
-    Permission is granted to anyone to use this software for any purpose, including commercial
-    applications, and to alter it and redistribute it freely, subject to the following restrictions:
-
-    1. The origin of this software must not be misrepresented; you must not claim that you wrote the
-       original software. If you use this software in a product, an acknowledgment in the product
-       documentation would be appreciated but is not required.
-
-    2. Altered source versions must be plainly marked as such, and must not be misrepresented as
-       being the original software.
-
-    3. This notice may not be removed or altered from any source distribution.
-*/
 #include <algorithm>
 #include <cassert>
 #include <chrono>
@@ -39,12 +14,9 @@
 #include "../benchmarking-tools/cpu_cycles.h"
 #include "../benchmarking-tools/distributions.h"
 
-// Type of data to sort during the benchmark
 using value_t = double;
-// Type of collection to sort
 using collection_t = std::vector<value_t>;
 
-// Handy function pointer aliases
 using distr_f = void (*)(std::back_insert_iterator<collection_t>, long long int);
 using sort_f = void (*)(collection_t&);
 
@@ -52,7 +24,6 @@ int main()
 {
     using namespace std::chrono_literals;
 
-    // Always use a steady clock
     using clock_type = std::conditional_t<
         std::chrono::high_resolution_clock::is_steady,
         std::chrono::high_resolution_clock,
@@ -83,14 +54,11 @@ int main()
 
     std::size_t sizes[] = { 1'000'000 };
 
-    // Poor seed, yet enough for our benchmarks
     std::uint_fast32_t seed = std::time(nullptr);
     std::cerr << "SEED: " << seed << '\n';
 
     for (auto& distribution: distributions) {
         for (auto& sort: sorts) {
-            // Seed the distribution manually to ensure that all algorithms
-            // sort the same collections when there is randomness
             distributions_prng.seed(seed);
 
             for (auto size: sizes) {

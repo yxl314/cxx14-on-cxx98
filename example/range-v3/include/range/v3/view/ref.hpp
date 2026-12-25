@@ -1,16 +1,3 @@
-/// \file
-// Range v3 library
-//
-//  Copyright Eric Niebler 2013-present
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-//
-
 #ifndef RANGES_V3_VIEW_REF_HPP
 #define RANGES_V3_VIEW_REF_HPP
 
@@ -36,15 +23,13 @@ namespace ranges
     template<typename Rng>
     RANGES_INLINE_VAR constexpr bool enable_borrowed_range<ref_view<Rng>> = true;
 
-    /// \addtogroup group-views
-    /// @{
     template<typename Rng>
     struct ref_view : view_interface<ref_view<Rng>, range_cardinality<Rng>::value>
     {
     private:
         CPP_assert(range<Rng>);
         static_assert(cxx14::is_object<Rng>::value, "");
-        Rng * rng_ = nullptr; // exposition only
+        Rng * rng_ = nullptr;
     public:
         constexpr ref_view() noexcept = default;
         constexpr ref_view(Rng & rng) noexcept
@@ -70,15 +55,15 @@ namespace ranges
             return ranges::empty(*rng_);
         }
         CPP_auto_member
-        constexpr auto CPP_fun(size)()(const //
-            noexcept(noexcept(ranges::size(*rng_))) //
+        constexpr auto CPP_fun(size)()(const
+            noexcept(noexcept(ranges::size(*rng_)))
             requires sized_range<Rng>)
         {
             return ranges::size(*rng_);
         }
         CPP_auto_member
-        constexpr auto CPP_fun(data)()(const //
-            noexcept(noexcept(ranges::data(*rng_))) //
+        constexpr auto CPP_fun(data)()(const
+            noexcept(noexcept(ranges::data(*rng_)))
             requires contiguous_range<Rng>)
         {
             return ranges::data(*rng_);
@@ -88,7 +73,7 @@ namespace ranges
 #if RANGES_CXX_DEDUCTION_GUIDES >= RANGES_CXX_DEDUCTION_GUIDES_17
     template(typename R)(
         requires range<R>)
-    ref_view(R &) //
+    ref_view(R &)
         -> ref_view<R>;
 #endif
 
@@ -106,18 +91,16 @@ namespace ranges
             void operator()(Rng const && rng) const = delete;
         };
 
-        /// \relates const_fn
-        /// \ingroup group-views
         RANGES_INLINE_VARIABLE(ref_fn, ref)
-    } // namespace views
+    }
 
     namespace cpp20
     {
         template(typename Rng)(
-            requires cxx14::is_object<Rng>::value) //
+            requires cxx14::is_object<Rng>::value)
             using ref_view = ranges::ref_view<Rng>;
     }
-} // namespace ranges
+}
 
 #include <range/v3/detail/satisfy_boost_range.hpp>
 RANGES_SATISFY_BOOST_RANGE(::ranges::ref_view)

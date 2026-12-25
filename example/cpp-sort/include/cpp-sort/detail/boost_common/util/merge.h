@@ -1,21 +1,3 @@
-/*
- * Copyright (c) 2019-2022 Morwenn
- * SPDX-License-Identifier: MIT
- */
-
-//----------------------------------------------------------------------------
-/// @file merge.hpp
-/// @brief low level merge functions
-///
-/// @author Copyright (c) 2016 Francisco Jose Tapia (fjtapia@gmail.com )
-///         Distributed under the Boost Software License, Version 1.0.
-///         ( See accompanying file LICENSE_1_0.txt or copy at
-///           http://www.boost.org/LICENSE_1_0.txt  )
-/// @version 0.1
-///
-/// @remarks
-//-----------------------------------------------------------------------------
-
 #ifndef CPPSORT_DETAIL_BOOST_COMMON_UTIL_MERGE_H_
 #define CPPSORT_DETAIL_BOOST_COMMON_UTIL_MERGE_H_
 
@@ -40,19 +22,6 @@ namespace boost_common
 {
 namespace util
 {
-    //-----------------------------------------------------------------------------
-    //  function : merge
-    /// @brief Merge two contiguous buffers pointed by buf1 and buf2, and put
-    ///        in the buffer pointed by buf_out
-    ///
-    /// @param buf1 : iterator to the first element in the first buffer
-    /// @param end_buf1 : final iterator of first buffer
-    /// @param buf2 : iterator to the first iterator to the second buffer
-    /// @param end_buf2 : final iterator of the second buffer
-    /// @param buf_out : buffer where move the elements merged
-    /// @param compare : comparison object
-    /// @param projection : projection object
-    //-----------------------------------------------------------------------------
     template<typename RandomAccessIterator1, typename RandomAccessIterator2, typename RandomAccessIterator3,
              typename Compare, typename Projection>
     auto merge(RandomAccessIterator1 buf1, RandomAccessIterator1 end_buf1,
@@ -85,22 +54,6 @@ namespace util
                                            compare, projection, projection);
     }
 
-    //---------------------------------------------------------------------------
-    //  function : merge_half
-    /// @brief : Merge two buffers. The first buffer is in a separate memory.
-    ///          The second buffer have a empty space before buf2 of the same size
-    ///          than the (end_buf1 - buf1)
-    ///
-    /// @param buf1 : iterator to the first element of the first buffer
-    /// @param end_buf1 : iterator to the last element of the first buffer
-    /// @param buf2 : iterator to the first element of the second buffer
-    /// @param end_buf2 : iterator to the last element of the second buffer
-    /// @param buf_out : iterator to the first element to the buffer where put
-    ///                  the result
-    /// @param compare : object for Compare two elements of the type pointed
-    ///                  by the RandomAccessIterator1 and RandomAccessIterator2
-    /// @param projection : projection object
-    //---------------------------------------------------------------------------
     template<typename RandomAccessIterator1, typename RandomAccessIterator2,
              typename Compare, typename Projection>
     auto merge_half(RandomAccessIterator1 buf1, RandomAccessIterator1 end_buf1,
@@ -137,4 +90,4 @@ namespace util
     }
 }}}}
 
-#endif // CPPSORT_DETAIL_BOOST_COMMON_UTIL_MERGE_H_
+#endif

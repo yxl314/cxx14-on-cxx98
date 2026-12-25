@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Integration CLI tests: tools/run_negative_tests.py（合成仓库 + 假编译器）。
 
 用可执行的 fake g++（Python 脚本）隔离真实编译：脚本按用例内容合成

@@ -1,13 +1,6 @@
-/*
- * Copyright (c) 2016-2021 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #ifndef CPPSORT_DETAIL_CONTAINER_AWARE_SELECTION_SORT_H_
 #define CPPSORT_DETAIL_CONTAINER_AWARE_SELECTION_SORT_H_
 
-////////////////////////////////////////////////////////////
-// Headers
-////////////////////////////////////////////////////////////
 #include <forward_list>
 #include <functional>
 #include <iterator>
@@ -90,9 +83,6 @@ namespace cppsort
         container_aware_adapter() = default;
         constexpr explicit container_aware_adapter(selection_sorter) noexcept {}
 
-        ////////////////////////////////////////////////////////////
-        // cxx14::list
-
         template<typename... Args>
         auto operator()(cxx14::list<Args...>& iterable) const
             -> void
@@ -132,9 +122,6 @@ namespace cppsort
         {
             detail::list_selection_sort(iterable, static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
         }
-
-        ////////////////////////////////////////////////////////////
-        // cxx14::forward_list
 
         template<typename... Args>
         auto operator()(cxx14::forward_list<Args...>& iterable) const
@@ -178,4 +165,4 @@ namespace cppsort
     };
 }
 
-#endif // CPPSORT_DETAIL_CONTAINER_AWARE_SELECTION_SORT_H_
+#endif

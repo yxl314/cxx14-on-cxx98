@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """共享的 synthetic libclang 对象。
 
 两处复用同一份源码，避免单测与 CLI 集成测试各抄一套 fake cursor：

@@ -1,5 +1,3 @@
-// Copyright (C) 2005  Davis E. King (davis@dlib.net)
-// License: Boost Software License   See LICENSE.txt for the full license.
 #ifndef DLIB_SORt_
 #define DLIB_SORt_
 
@@ -9,8 +7,6 @@
 namespace dlib
 {
 
-// ----------------------------------------------------------------------------------------
-
     template <
         typename T,
         typename compare
@@ -21,22 +17,6 @@ namespace dlib
         unsigned long right,
         const compare& comp 
     );
-    /*!
-        requires
-            - T implements operator[]                                 
-            - the items in array must be comparable by comp where comp is a function
-              object with the same syntax as std::less<>
-            - the items in array must be swappable by a global swap()   
-            - left and right are within the bounds of array
-              i.e. array[left] and array[right] are valid elements
-            - left <= right
-        ensures
-            - for all elements in #array between and including left and right the 
-              ith element is < the i+1 element
-            - sorts using a quick sort algorithm
-    !*/ 
-
-// ----------------------------------------------------------------------------------------
 
     template <
         typename T,
@@ -48,22 +28,6 @@ namespace dlib
         unsigned long right,
         const compare& comp 
     );
-    /*!
-        requires
-            - T implements operator[]                                 
-            - the items in array must be comparable by comp where comp is a function
-              object with the same syntax as std::less<>
-            - the items in array must be swappable by a global swap()   
-            - left and right are within the bounds of array
-              i.e. array[left] and array[right] are valid elements
-            - left <= right
-        ensures
-            - for all elements in #array between and including left and right the 
-              ith element is < the i+1 element
-            - sorts using a heapsort algorithm
-    !*/ 
-
-// ----------------------------------------------------------------------------------------
 
     template <
         typename T,
@@ -75,22 +39,6 @@ namespace dlib
         unsigned long right,
         const compare& comp 
     );
-    /*!
-        requires
-            - T implements operator[]                                 
-            - the items in array must be comparable by comp where comp is a function
-              object with the same syntax as std::less<>
-            - the items in array must be swappable by a global swap()   
-            - left and right are within the bounds of array
-              i.e. array[left] and array[right] are valid elements
-            - left <= right
-        ensures
-            - for all elements in #array between and including left and right the 
-              ith element is < the i+1 element
-            - sorts using an insertion sort algorithm
-    !*/
-
-// ----------------------------------------------------------------------------------------
 
     template <
         typename T
@@ -100,21 +48,6 @@ namespace dlib
         unsigned long left,
         unsigned long right
     ); 
-    /*!
-        requires
-            - T implements operator[]                                 
-            - the items in array must be comparable by std::less         
-            - the items in array must be swappable by a global swap()   
-            - left and right are within the bounds of array
-              i.e. array[left] and array[right] are valid elements
-            - left <= right
-        ensures
-            - for all elements in #array between and including left and right the 
-              ith element is < the i+1 element
-            - sorts using a quick sort algorithm
-    !*/ 
-
-// ----------------------------------------------------------------------------------------
 
     template <
         typename T
@@ -124,21 +57,6 @@ namespace dlib
         unsigned long left,
         unsigned long right
     );
-    /*!
-        requires
-            - T implements operator[]                                 
-            - the items in array must be comparable by std::less         
-            - the items in array must be swappable by a global swap()   
-            - left and right are within the bounds of array
-              i.e. array[left] and array[right] are valid elements
-            - left <= right
-        ensures
-            - for all elements in #array between and including left and right the 
-              ith element is < the i+1 element
-            - sorts using a heapsort algorithm
-    !*/ 
-
-// ----------------------------------------------------------------------------------------
 
     template <
         typename T
@@ -148,25 +66,6 @@ namespace dlib
         unsigned long left,
         unsigned long right
     ); 
-    /*!
-        requires
-            - T implements operator[]                                 
-            - the items in array must be comparable by std::less      
-            - the items in array must be swappable by a global swap()   
-            - left and right are within the bounds of array
-              i.e. array[left] and array[right] are valid elements
-            - left <= right
-        ensures
-            - for all elements in #array between and including left and right the 
-              ith element is < the i+1 element
-            - sorts using an insertion sort algorithm
-    !*/
-
-// ----------------------------------------------------------------------------------------
-// ----------------------------------------------------------------------------------------
-//                            IMPLEMENTATION DETAILS
-// ----------------------------------------------------------------------------------------
-// ----------------------------------------------------------------------------------------
 
     namespace sort_helpers
     {
@@ -188,21 +87,6 @@ namespace dlib
             const unsigned long right,
             const compare& comp
         )
-        /*!
-            requires
-                - &pivot == &array[right]
-                - T implements operator[]                             
-                - the items in array must be comparable by comp     
-                - left and right are within the bounts of the array
-                - left < right
-            ensures
-                - returns a number called partition_element such that:
-                    - left <= partition_element <= right                              
-                    - all elements in #array < #array[partition_element] have 
-                    indices >= left and < partition_element                         
-                    - all elements in #array > #array[partition_element] have 
-                    indices > partition_element and <= right
-        !*/
         {
             DLIB_ASSERT (&pivot == &array[right] && left < right,
                     "\tunsigned long qsort_partition()"
@@ -227,8 +111,6 @@ namespace dlib
             return i;
         }
 
-// ----------------------------------------------------------------------------------------
-
         template <
             typename T,
             typename compare
@@ -240,19 +122,6 @@ namespace dlib
             unsigned long depth_check,
             const compare& comp
         )
-        /*!
-            requires
-                - T implements operator[]                                 
-                - the items in array must be comparable by comp         
-                - the items in array must be swappable by a global swap()   
-                - left and right are within the bounds of array
-                  i.e. array[left] and array[right] are valid elements
-            ensures
-                - for all elements in #array between and including left and right the 
-                  ith element is < the i+1 element
-                - will only recurse about as deep as log(depth_check) calls
-                - sorts using a quick sort algorithm
-        !*/ 
         {
             if ( left < right)
             {
@@ -262,8 +131,6 @@ namespace dlib
                 }
                 else
                 {
-                    // The idea here is to only let quick sort go about log(N)
-                    // calls deep before it kicks into something else.
                     depth_check >>= 1;
                     depth_check += (depth_check>>4);
 
@@ -277,8 +144,6 @@ namespace dlib
             }
         }
 
-// ----------------------------------------------------------------------------------------
-
         template <
             typename T,
             typename compare
@@ -290,20 +155,6 @@ namespace dlib
             unsigned long i,
             const compare& comp
         )
-        /*!
-            requires
-                - T implements operator[]                                 
-                - the items in array must be comparable by comp        
-                - the items in array must be swappable by a global swap()   
-                - start, end, and i are within the bounds of array
-                  i.e. array[start], array[end], and array[i] are valid elements
-                - start <= i <= end
-                - array[i/2] is a max heap
-                - array[i/2+1] is a max heap
-                - start and end specify the range of the array we are working with.
-            ensures
-                - array[i] is now a max heap
-        !*/
         {
             DLIB_ASSERT (start <= i && i <= end,
                     "\tvoid heapify()"
@@ -338,9 +189,7 @@ namespace dlib
             }
         }
 
-// ----------------------------------------------------------------------------------------
     }
-// ----------------------------------------------------------------------------------------
 
 
     template <
@@ -356,8 +205,6 @@ namespace dlib
         qsort_array(array,left,right,comp(array[left]));
     }
 
-// ----------------------------------------------------------------------------------------
-
     template <
         typename T
         >
@@ -371,8 +218,6 @@ namespace dlib
         hsort_array(array,left,right,comp(array[left]));
     }
 
-// ----------------------------------------------------------------------------------------
-
     template <
         typename T
         >
@@ -385,8 +230,6 @@ namespace dlib
         using namespace sort_helpers;
         isort_array(array,left,right,comp(array[left]));
     }
-
-// ----------------------------------------------------------------------------------------
 
     template <
         typename T,
@@ -408,7 +251,6 @@ namespace dlib
         unsigned long pos;
         for (unsigned long i = left+1; i <= right; ++i)
         {
-            // everything from left to i-1 is sorted.
             pos = i;
             for (unsigned long j = i-1; comp(array[pos] , array[j]); --j)
             {
@@ -420,8 +262,6 @@ namespace dlib
             }
         }
     }
-
-// ----------------------------------------------------------------------------------------
 
     template <
         typename T,
@@ -442,8 +282,6 @@ namespace dlib
         sort_helpers::qsort_array_main(array,left,right,right-left,comp);
     }
 
-// ----------------------------------------------------------------------------------------
-    
     template <
         typename T,
         typename compare
@@ -466,7 +304,6 @@ namespace dlib
             return;
         }
 
-        // turn array into a max heap
         for (unsigned long i = left+((right-left)>>1);; --i)
         {
             sort_helpers::heapify(array,left,right,i,comp);
@@ -474,7 +311,6 @@ namespace dlib
                 break;
         }
 
-        // now sort the array
         for (unsigned long i = right; i > left;)
         {
             exchange(array[i],array[left]);
@@ -482,9 +318,7 @@ namespace dlib
         }
     }
 
-// ----------------------------------------------------------------------------------------
-
 }
 
-#endif // DLIB_SORt_
+#endif
 

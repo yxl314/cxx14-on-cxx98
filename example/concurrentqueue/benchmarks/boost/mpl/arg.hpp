@@ -1,23 +1,8 @@
 
 #if !defined(BOOST_PP_IS_ITERATING)
 
-///// header body
-
 #ifndef BOOST_MPL_ARG_HPP_INCLUDED
 #define BOOST_MPL_ARG_HPP_INCLUDED
-
-// Copyright Peter Dimov 2001-2002
-// Copyright Aleksey Gurtovoy 2001-2004
-//
-// Distributed under the Boost Software License, Version 1.0. 
-// (See accompanying file LICENSE_1_0.txt or copy at 
-// http://www.boost.org/LICENSE_1_0.txt)
-//
-// See http://www.boost.org/libs/mpl for documentation.
-
-// $Id$
-// $Date$
-// $Revision$
 
 #if !defined(BOOST_MPL_PREPROCESSING_MODE)
 #   include <boost/mpl/arg_fwd.hpp>
@@ -51,7 +36,6 @@
 
 BOOST_MPL_AUX_ADL_BARRIER_NAMESPACE_OPEN
 
-// local macro, #undef-ined at the end of the header
 #if !defined(BOOST_MPL_CFG_NO_DEFAULT_PARAMETERS_IN_NESTED_TEMPLATES)
 #   define AUX778076_ARG_N_DEFAULT_PARAMS(param,value) \
     BOOST_MPL_PP_DEFAULT_PARAMS( \
@@ -59,14 +43,12 @@ BOOST_MPL_AUX_ADL_BARRIER_NAMESPACE_OPEN
         , param \
         , value \
         ) \
-    /**/
 #else
 #   define AUX778076_ARG_N_DEFAULT_PARAMS(param,value) \
     BOOST_MPL_PP_PARAMS( \
           BOOST_MPL_LIMIT_METAFUNCTION_ARITY \
         , param \
         ) \
-    /**/
 #endif
 
 #define BOOST_PP_ITERATION_PARAMS_1 \
@@ -80,10 +62,8 @@ BOOST_MPL_AUX_NONTYPE_ARITY_SPEC(1,int,arg)
 
 BOOST_MPL_AUX_ADL_BARRIER_NAMESPACE_CLOSE
 
-#endif // BOOST_MPL_CFG_NO_PREPROCESSED_HEADERS
-#endif // BOOST_MPL_ARG_HPP_INCLUDED
-
-///// iteration
+#endif
+#endif
 
 #else
 #define i_ BOOST_PP_FRAME_ITERATION(1)
@@ -125,7 +105,7 @@ template<> struct arg<-1>
     };
 };
 
-#endif // i_ > 0
+#endif
 
 #undef i_
-#endif // BOOST_PP_IS_ITERATING
+#endif

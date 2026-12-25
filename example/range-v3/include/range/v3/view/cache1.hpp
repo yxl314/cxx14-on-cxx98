@@ -1,15 +1,3 @@
-/// \file
-// Range v3 library
-//
-//  Copyright Eric Niebler 2014-present
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-//
 #ifndef RANGES_V3_VIEW_CACHE1_HPP
 #define RANGES_V3_VIEW_CACHE1_HPP
 
@@ -31,8 +19,6 @@
 
 namespace ranges
 {
-    /// \addtogroup group-views
-    /// @{
     template<typename Rng>
     struct cache1_view : view_facade<cache1_view<Rng>, range_cardinality<Rng>::value>
     {
@@ -46,7 +32,7 @@ namespace ranges
         detail::non_propagating_cache<range_value_t<Rng>> cache_;
 
         CPP_member
-        auto update_(range_reference_t<Rng> && val) //
+        auto update_(range_reference_t<Rng> && val)
             -> CPP_ret(void)(
                 requires assignable_from<range_value_t<Rng> &, range_reference_t<Rng>>)
         {
@@ -56,7 +42,7 @@ namespace ranges
                 *cache_ = static_cast<range_reference_t<Rng> &&>(val);
         }
         CPP_member
-        auto update_(range_reference_t<Rng> && val) //
+        auto update_(range_reference_t<Rng> && val)
             -> CPP_ret(void)(
                 requires (!assignable_from<range_value_t<Rng> &, range_reference_t<Rng>>))
         {
@@ -118,14 +104,14 @@ namespace ranges
                 return current_ == that.last_;
             }
             CPP_member
-            auto distance_to(cursor const & that) const //
+            auto distance_to(cursor const & that) const
                 -> CPP_ret(difference_type)(
                     requires sized_sentinel_for<iterator_t<Rng>, iterator_t<Rng>>)
             {
                 return that.current_ - current_;
             }
             CPP_member
-            auto distance_to(sentinel const & that) const //
+            auto distance_to(sentinel const & that) const
                 -> CPP_ret(difference_type)(
                     requires sized_sentinel_for<sentinel_t<Rng>, iterator_t<Rng>>)
             {
@@ -167,7 +153,7 @@ namespace ranges
 
 #if RANGES_CXX_DEDUCTION_GUIDES >= RANGES_CXX_DEDUCTION_GUIDES_17
     template<typename Rng>
-    cache1_view(Rng &&) //
+    cache1_view(Rng &&)
         -> cache1_view<views::all_t<Rng>>;
 #endif
 
@@ -175,27 +161,19 @@ namespace ranges
     {
         struct cache1_fn
         {
-            /// \brief Caches the most recent element within the view so that
-            /// dereferencing the view's iterator multiple times doesn't incur any
-            /// recomputation. This can be useful in adaptor pipelines that include
-            /// combinations of \c view::filter and \c view::transform, for instance.
-            /// \note \c views::cache1 is always single-pass.
             template(typename Rng)(
                 requires viewable_range<Rng> AND input_range<Rng> AND
                     constructible_from<range_value_t<Rng>, range_reference_t<Rng>>)
-            constexpr cache1_view<all_t<Rng>> operator()(Rng && rng) const //
+            constexpr cache1_view<all_t<Rng>> operator()(Rng && rng) const
             {
                 return cache1_view<all_t<Rng>>{all(static_cast<Rng &&>(rng))};
             }
         };
 
-        /// \relates cache1_fn
-        /// \ingroup group-views
         RANGES_INLINE_VARIABLE(view_closure<cache1_fn>, cache1)
-    } // namespace views
+    }
 
-    /// @}
-} // namespace ranges
+}
 
 #include <range/v3/detail/epilogue.hpp>
 #include <range/v3/detail/satisfy_boost_range.hpp>

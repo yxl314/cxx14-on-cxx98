@@ -1,5 +1,3 @@
-// Copyright (C) 2003  Davis E. King (davis@dlib.net)
-// License: Boost Software License   See LICENSE.txt for the full license.
 #ifndef DLIB_TOKENIZER_KERNEl_C_
 #define DLIB_TOKENIZER_KERNEl_C_
 
@@ -46,12 +44,6 @@ namespace dlib
         tokenizer_kernel_c<tokenizer>& b 
     ) { a.swap(b); }  
 
-// ----------------------------------------------------------------------------------------
-// ----------------------------------------------------------------------------------------
-    // member function definitions
-// ----------------------------------------------------------------------------------------
-// ----------------------------------------------------------------------------------------
-
     template <
         typename tokenizer
         >
@@ -62,7 +54,6 @@ namespace dlib
     ) 
     {
         using namespace std;
-        // make sure requires clause is not broken
         DLIB_CASSERT( head.find_first_of(" \r\t\n0123456789") == string::npos &&
                 body.find_first_of(" \r\t\n") == string::npos ,
             "\tvoid tokenizer::set_identifier_token()"
@@ -72,11 +63,8 @@ namespace dlib
             << "\n\tthis: " << this
             );
 
-        // call the real function
         tokenizer::set_identifier_token(head,body);
     }
-
-// ----------------------------------------------------------------------------------------
 
     template <
         typename tokenizer
@@ -85,18 +73,14 @@ namespace dlib
     get_stream (
     ) const
     {
-        // make sure requires clause is not broken
         DLIB_CASSERT( this->stream_is_set() == true,
             "\tstd::istream& tokenizer::get_stream()"
             << "\n\tyou must set a stream for this object before you can get it"
             << "\n\tthis: " << this
             );
 
-        // call the real function
         return tokenizer::get_stream();
     }
-
-// ----------------------------------------------------------------------------------------
 
     template <
         typename tokenizer
@@ -105,18 +89,14 @@ namespace dlib
     peek_type (
     ) const
     {
-        // make sure requires clause is not broken
         DLIB_CASSERT( this->stream_is_set() == true,
             "\tint tokenizer::peek_type()"
             << "\n\tyou must set a stream for this object before you peek at what it contains"
             << "\n\tthis: " << this
             );
 
-        // call the real function
         return tokenizer::peek_type();
     }
-
-// ----------------------------------------------------------------------------------------
 
     template <
         typename tokenizer
@@ -125,18 +105,14 @@ namespace dlib
     peek_token (
     ) const
     {
-        // make sure requires clause is not broken
         DLIB_CASSERT( this->stream_is_set() == true,
             "\tint tokenizer::peek_token()"
             << "\n\tyou must set a stream for this object before you peek at what it contains"
             << "\n\tthis: " << this
             );
 
-        // call the real function
         return tokenizer::peek_token();
     }
-
-// ----------------------------------------------------------------------------------------
 
     template <
         typename tokenizer
@@ -147,21 +123,17 @@ namespace dlib
         std::string& token
     )
     {
-        // make sure requires clause is not broken
         DLIB_CASSERT( this->stream_is_set() == true,
             "\tvoid tokenizer::get_token()"
             << "\n\tyou must set a stream for this object before you can get tokens from it."
             << "\n\tthis: " << this
             );
 
-        // call the real function
         tokenizer::get_token(type,token);
     }
 
-// ----------------------------------------------------------------------------------------
-
 }
 
-#endif // DLIB_TOKENIZER_KERNEl_C_
+#endif
 
 

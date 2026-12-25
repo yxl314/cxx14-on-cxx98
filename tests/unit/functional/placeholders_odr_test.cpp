@@ -1,13 +1,3 @@
-// Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
-// 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
-// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
-
-// 1.1.9 T0：placeholders::_1.._29 外部链接与跨 TU 地址一致性（契约 #24；
-// 标准 [func.bind.place] / GCC 6.4 functional:687-696）。
-// 只使用公开头 <cxx14/functional/functional.hpp>；辅助 TU 由 `_test_*.cpp` 自动链接。
-
 #include <gtest/gtest.h>
 
 #include <cxx14/functional/functional.hpp>
@@ -55,7 +45,7 @@ local_address(int index)
     default: return 0;
   }
 }
-} // namespace
+}
 
 TEST(PlaceholdersOdr, AllTwentyNineAddressesMatchAcrossTus)
 {

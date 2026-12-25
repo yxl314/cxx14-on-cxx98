@@ -1,5 +1,3 @@
-// Copyright (C) 2004  Davis E. King (davis@dlib.net)
-// License: Boost Software License   See LICENSE.txt for the full license.
 #ifndef DLIB_MISC_API_KERNEl_2_
 #define DLIB_MISC_API_KERNEl_2_
 
@@ -16,18 +14,12 @@
 namespace dlib
 {
 
-// ----------------------------------------------------------------------------------------
-
     void sleep (
         unsigned long milliseconds
     );
 
-// ----------------------------------------------------------------------------------------
-
     std::string get_current_dir (
     );
-
-// ----------------------------------------------------------------------------------------
 
     class set_current_dir_error : public error
     {
@@ -41,16 +33,12 @@ namespace dlib
         const std::string& new_dir
     );
 
-// ----------------------------------------------------------------------------------------
-
     class timestamper 
     {
     public:
         uint64 get_timestamp (
         ) const;
     };
-
-// ----------------------------------------------------------------------------------------
 
     class dir_create_error : public error 
     {
@@ -69,13 +57,11 @@ namespace dlib
         const std::string& dir
     );
 
-// ----------------------------------------------------------------------------------------
-
 }
 
 #ifdef NO_MAKEFILE
 #include "misc_api_kernel_2.cpp"
 #endif
 
-#endif // DLIB_MISC_API_KERNEl_2_
+#endif
 

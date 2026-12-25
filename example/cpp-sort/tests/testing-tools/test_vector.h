@@ -1,13 +1,6 @@
-/*
- * Copyright (c) 2021 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #ifndef CPPSORT_TESTSUITE_TEST_VECTOR_H_
 #define CPPSORT_TESTSUITE_TEST_VECTOR_H_
 
-////////////////////////////////////////////////////////////
-// Headers
-////////////////////////////////////////////////////////////
 #include <cstddef>
 #include <iterator>
 #include <new>
@@ -15,12 +8,6 @@
 #include <utility>
 #include <cpp-sort/detail/memory.h>
 #include <cxx14/cxx14.hpp>
-
-////////////////////////////////////////////////////////////
-// Vector with a tiny size
-//
-// Customizable vector type for testing purposes
-//
 
 struct test_vector_error:
     std::runtime_error
@@ -36,17 +23,11 @@ class test_vector_iterator
 {
     public:
 
-        ////////////////////////////////////////////////////////////
-        // Public types
-
         using iterator_category = cxx14::random_access_iterator_tag;
         using value_type        = T;
         using difference_type   = DifferenceType;
         using pointer           = value_type*;
         using reference         = value_type&;
-
-        ////////////////////////////////////////////////////////////
-        // Constructors & operator=
 
         test_vector_iterator() = default;
         test_vector_iterator(const test_vector_iterator&) = default;
@@ -59,9 +40,6 @@ class test_vector_iterator
             owner_(owner)
         {}
 
-        ////////////////////////////////////////////////////////////
-        // Element access
-
         auto operator*() const
             -> reference
         {
@@ -73,9 +51,6 @@ class test_vector_iterator
         {
             return &(operator*());
         }
-
-        ////////////////////////////////////////////////////////////
-        // Increment/decrement operators
 
         auto operator++()
             -> test_vector_iterator&
@@ -139,9 +114,6 @@ class test_vector_iterator
             return *this;
         }
 
-        ////////////////////////////////////////////////////////////
-        // Elements access operators
-
         auto operator[](difference_type pos) const
             -> reference
         {
@@ -154,9 +126,6 @@ class test_vector_iterator
             return ptr_[pos];
         }
 
-        ////////////////////////////////////////////////////////////
-        // Comparison operators
-
         friend constexpr auto operator==(const test_vector_iterator& lhs, const test_vector_iterator& rhs)
             -> bool
         {
@@ -168,9 +137,6 @@ class test_vector_iterator
         {
             return lhs.ptr_ != rhs.ptr_;
         }
-
-        ////////////////////////////////////////////////////////////
-        // Relational operators
 
         friend auto operator<(const test_vector_iterator& lhs, const test_vector_iterator& rhs)
             -> bool
@@ -195,9 +161,6 @@ class test_vector_iterator
         {
             return lhs.ptr_ >= rhs.ptr_;
         }
-
-        ////////////////////////////////////////////////////////////
-        // Arithmetic operators
 
         friend auto operator+(test_vector_iterator it, difference_type size)
             -> test_vector_iterator
@@ -239,26 +202,17 @@ class test_vector
 
     public:
 
-        ////////////////////////////////////////////////////////////
-        // Member types
-
         using value_type = T;
         using difference_type = DifferenceType;
         using reference = value_type&;
         using const_reference = const value_type&;
         using iterator = test_vector_iterator<T, DifferenceType>;
 
-        ////////////////////////////////////////////////////////////
-        // Make the collection immovable
-
         test_vector() = default;
         test_vector(const test_vector&) = delete;
         test_vector(test_vector&&) = delete;
         test_vector& operator=(const test_vector&) = delete;
         test_vector& operator=(test_vector&&) = delete;
-
-        ////////////////////////////////////////////////////////////
-        // Construction
 
         explicit test_vector(difference_type n):
             capacity_(n),
@@ -268,19 +222,11 @@ class test_vector
             end_(memory_)
         {}
 
-        ////////////////////////////////////////////////////////////
-        // Destruction
-
         ~test_vector()
         {
-            // Destroy the constructed elements
             cppsort::detail::destroy(memory_, end_);
-            // Free the allocated memory
             ::operator delete(memory_);
         }
-
-        ////////////////////////////////////////////////////////////
-        // Element access
 
         auto operator[](difference_type pos)
             -> T&
@@ -309,9 +255,6 @@ class test_vector
             return *(end_ - 1);
         }
 
-        ////////////////////////////////////////////////////////////
-        // Iterators
-
         auto begin()
             -> iterator
         {
@@ -324,15 +267,10 @@ class test_vector
             return iterator(end_, this);
         }
 
-        ////////////////////////////////////////////////////////////
-        // Modifiers
-
         auto clear() noexcept
             -> void
         {
-            // Destroy the constructed elements
             cppsort::detail::destroy(memory_, end_);
-            // Ensure the new size is zero
             end_ = memory_;
         }
 
@@ -372,4 +310,4 @@ class test_vector
         T* end_ = nullptr;
 };
 
-#endif // CPPSORT_TESTSUITE_TEST_VECTOR_H_
+#endif

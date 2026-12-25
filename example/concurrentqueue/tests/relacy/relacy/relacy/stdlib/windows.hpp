@@ -1,12 +1,3 @@
-/*  Relacy Race Detector
- *  Copyright (c) 2008-2010, Dmitry S. Vyukov
- *  All rights reserved.
- *  This software is provided AS-IS with no warranty, either express or implied.
- *  This software is distributed under a license and may not be copied,
- *  modified or distributed except as expressly authorized under the
- *  terms of the license contained in the file LICENSE.TXT in this distribution.
- */
-
 #ifndef RL_WINDOWS_HPP
 #define RL_WINDOWS_HPP
 #ifdef _MSC_VER
@@ -47,8 +38,7 @@ inline void rl_Sleep(unsigned long milliseconds, debug_info_param info)
 
 inline unsigned long rl_WaitForSingleObjectEx(rl_HANDLE obj, unsigned long timeout, int alertable, debug_info_param info)
 {
-    (void)alertable; //!!! not yet supported – support it!
-    //!!! support WAIT_IO_COMPLETION
+    (void)alertable;
     RL_VERIFY(false == alertable && "Alertable wait is not supported in WaitForSingleObject() yet");
 
     bool try_wait = (timeout == 0);
@@ -71,8 +61,7 @@ inline unsigned long rl_WaitForSingleObject(rl_HANDLE obj, unsigned long timeout
 
 inline unsigned long rl_WaitForMultipleObjectsEx(unsigned long count, rl_HANDLE* objects, int wait_all, unsigned long timeout, int alertable, debug_info_param info)
 {
-    (void)alertable; //!!!
-    //!!! support WAIT_IO_COMPLETION
+    (void)alertable;
     RL_VERIFY(false == alertable && "Alertable wait is not supported in WaitForMultipleObjects() yet");
 
     bool try_wait = (timeout == 0);
@@ -110,7 +99,7 @@ inline unsigned long rl_SignalObjectAndWait(rl_HANDLE obj_to_signal,
 
 struct sem_tag_win;
 
-inline rl_HANDLE rl_CreateSemaphore(void* /*security*/, long initial_count, long max_count, void const* /*name*/, debug_info_param info)
+inline rl_HANDLE rl_CreateSemaphore(void* , long initial_count, long max_count, void const* , debug_info_param info)
 {
     void* mem = ctx().alloc(sizeof(semaphore<sem_tag_win>), false, info);
     semaphore<sem_tag_win>* sema = new (mem) semaphore<sem_tag_win>;
@@ -122,7 +111,7 @@ inline int rl_CloseHandle(rl_HANDLE h, debug_info_param info)
 {
     h->deinit(info);
     h->~win_object();
-    (ctx().free)(h, false, info); //!!! rename free because of the define
+    (ctx().free)(h, false, info);
     return 1;
 }
 
@@ -138,7 +127,7 @@ inline int rl_ReleaseSemaphore(rl_HANDLE sema, long count, long* prev_count, deb
 
 
 
-inline rl_HANDLE rl_CreateEvent(void* /*security*/, int manual_reset, int initial_state, void const* /*name*/, debug_info_param info)
+inline rl_HANDLE rl_CreateEvent(void* , int manual_reset, int initial_state, void const* , debug_info_param info)
 {
     void* mem = ctx().alloc(sizeof(generic_event), false, info);
     generic_event* ev = new (mem) generic_event;
@@ -237,7 +226,6 @@ inline void rl_ReleaseSRWLockShared(rl_SRWLOCK* lock, debug_info_param info)
     lock->unlock_shared(info);
 }
 
-//!!!
 inline void rl_DeleteSRWLock(rl_SRWLOCK* lock, debug_info_param info)
 {
     lock->deinit(info);
@@ -248,7 +236,7 @@ struct mutex_tag_win_mutex;
 typedef generic_mutex<mutex_tag_win_mutex> rl_win_mutex;
 
 
-inline rl_HANDLE rl_CreateMutex(void* /*security*/, int initial_owner, void const* /*name*/, debug_info_param info)
+inline rl_HANDLE rl_CreateMutex(void* , int initial_owner, void const* , debug_info_param info)
 {
     void* mem = ctx().alloc(sizeof(rl_win_mutex), false, info);
     rl_win_mutex* mtx = new (mem) rl_win_mutex ();
@@ -284,7 +272,6 @@ inline int rl_SleepConditionVariableCS(rl_CONDITION_VARIABLE* cv, rl_CRITICAL_SE
 
 inline int rl_SleepConditionVariableSRW(rl_CONDITION_VARIABLE* cv, rl_SRWLOCK* lock, unsigned long ms, unsigned long flags, debug_info_param info)
 {
-    //!!! CONDITION_VARIABLE_LOCKMODE_SHARED
     (void)flags;
     cv->wait(*lock, ms != rl_INFINITE, info);
     return 0;
@@ -558,7 +545,6 @@ inline void rl_FlushProcessWriteBuffers(debug_info_param info)
 #define ReleaseSRWLockShared(lock) \
  rl::rl_ReleaseSRWLockShared(lock, $)
 
-//!!! no such function in WIN API
 #define DeleteSRWLock(lock) \
  rl::rl_DeleteSRWLock(lock, $)
 
@@ -589,7 +575,6 @@ inline void rl_FlushProcessWriteBuffers(debug_info_param info)
 #define WakeConditionVariable(cv) \
  rl::rl_WakeConditionVariable(cv, $)
 
-//!!! no such function in WIN API
 #define DeleteConditionVariable(cv) \
  rl::rl_DeleteConditionVariable(cv, $)
 

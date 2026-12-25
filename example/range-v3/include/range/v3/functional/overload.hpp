@@ -1,15 +1,3 @@
-/// \file
-// Range v3 library
-//
-//  Copyright Eric Niebler 2013-present
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-//
 #ifndef RANGES_V3_FUNCTIONAL_OVERLOAD_HPP
 #define RANGES_V3_FUNCTIONAL_OVERLOAD_HPP
 
@@ -27,9 +15,6 @@
 
 namespace ranges
 {
-    /// \addtogroup group-functional
-    /// @{
-    /// \cond
     namespace detail
     {
         struct _id
@@ -53,8 +38,7 @@ namespace ranges
             template<typename... Args>
             using invoke = invoke_result_t<T, Args...>;
         };
-    } // namespace detail
-    /// \endcond
+    }
 
     template<typename... Ts>
     struct overloaded;
@@ -164,11 +148,8 @@ namespace ranges
         }
     };
 
-    /// \ingroup group-functional
-    /// \sa `overload_fn`
     RANGES_INLINE_VARIABLE(overload_fn, overload)
-    /// @}
-} // namespace ranges
+}
 
 #include <range/v3/detail/epilogue.hpp>
 

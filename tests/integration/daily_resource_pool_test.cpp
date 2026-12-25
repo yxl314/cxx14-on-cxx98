@@ -1,21 +1,3 @@
-// Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
-// 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
-// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
-
-// 集成测试（daily 7）：资源池 / RAII。
-//
-// 场景：unique_ptr 自定义删除器 + shared_ptr 别名构造 / 自定义分配器
-// （allocate_shared / get_deleter）+ memory（allocator / allocator_traits /
-// uninitialized_* / destroy）+ container（deque 对象池 + list 回收链表）。
-// 断言构造/析构/分配配平（计数分配器）、池化复用不重复构造、未初始化存储的
-// 异常回滚（只析构已构造元素）。
-//
-// 确定性：单线程；配平断言在作用域结束（析构完成）后读取。
-//
-// 黑盒：只 include 伞头 <cxx14/cxx14.hpp>；纯 C++98；无平台/编译器分支。
-
 #include <gtest/gtest.h>
 
 #include <cxx14/cxx14.hpp>
@@ -27,7 +9,6 @@
 namespace
 {
 
-// 进程级分配计数：计数分配器各实例共享，便于断言 allocate/deallocate 配平。
 struct allocation_counters
 {
   static int allocates;
@@ -97,7 +78,6 @@ bool operator!=(const counting_allocator<T> &, const counting_allocator<U> &)
   return false;
 }
 
-// 生命周期可观察的资源对象。
 struct tracked
 {
   static int live;
@@ -142,7 +122,6 @@ int tracked::live = 0;
 int tracked::made = 0;
 int tracked::destroyed = 0;
 
-// 带状态删除器：既计数回收次数，也可经 get_deleter 读取状态。
 struct tagged_deleter
 {
   static int calls;
@@ -161,7 +140,6 @@ struct tagged_deleter
 
 int tagged_deleter::calls = 0;
 
-// 可抛拷贝元素：验证 uninitialized_copy 的「已构造元素回滚析构」。
 struct rollback_value
 {
   static int constructed;
@@ -193,14 +171,13 @@ int rollback_value::constructed = 0;
 int rollback_value::destroyed = 0;
 int rollback_value::copies_before_throw = -1;
 
-// 对象池：deque 拥有实际对象，list 回收链表只存裸指针（池内对象不重建）。
 class object_pool
 {
 public:
   explicit object_pool(int capacity)
   {
     for (int i = 0; i < capacity; ++i)
-      storage_.emplace_back(i); // 就地构造：不产生临时 tracked
+      storage_.emplace_back(i);
    
     for (std::size_t i = 0; i < storage_.size(); ++i)
       free_.push_back(&storage_[i]);
@@ -227,24 +204,8 @@ private:
   cxx14::list<tracked *> free_;
 };
 
-} // namespace
+}
 
-// CONTRACT: cxx14:1 —— 伞头一次 include 组合全部模块
-// CONTRACT: memory:1 —— allocator<T> 的公开嵌套类型（经由自定义分配器等价面）
-// CONTRACT: memory:2 —— 分配器默认/拷贝/跨 value_type 构造
-// CONTRACT: memory:3 —— allocator::address 返回真实地址
-// CONTRACT: memory:4 —— allocate/deallocate 配对
-// CONTRACT: memory:6 —— construct/destroy 显式构造/析构
-// CONTRACT: memory:7 —— 分配器比较（同/跨 value_type）
-// CONTRACT: memory:11 —— allocator_traits::allocator_type/value_type
-// CONTRACT: memory:15 —— allocator_traits 的传播 traits
-// CONTRACT: memory:16 —— allocator_traits::is_always_equal
-// CONTRACT: memory:19 —— allocator_traits::allocate/deallocate
-// CONTRACT: memory:21 —— allocator_traits::construct/destroy
-// CONTRACT: memory:22 —— allocator_traits::max_size
-// CONTRACT: container-sequences:42 —— vector push_back 增长
-// CONTRACT: container-sequences:33 —— reserve 预留容量
-// CONTRACT: container-sequences:35 —— clear 析构全部元素
 TEST(DailyResourcePool, CountingAllocatorBalancesContainerGrowth)
 {
   allocation_counters::reset();
@@ -255,7 +216,7 @@ TEST(DailyResourcePool, CountingAllocatorBalancesContainerGrowth)
     values.reserve(16);
     EXPECT_GE(values.capacity(), 16u);
     for (int i = 0; i < 32; ++i)
-      values.emplace_back(i); // 就地构造：搬移只经拷贝构造，计数恒等式成立
+      values.emplace_back(i);
 
     EXPECT_EQ(32u, values.size());
     EXPECT_EQ(32, tracked::live);
@@ -271,7 +232,6 @@ TEST(DailyResourcePool, CountingAllocatorBalancesContainerGrowth)
   EXPECT_EQ(0, tracked::live);
   EXPECT_EQ(allocation_counters::allocates, allocation_counters::deallocates);
 
-  // allocator_traits 的公开面：类型别名 + 分配/构造/析构/最大长度配平。
   typedef counting_allocator<tracked> allocator_type;
   typedef cxx14::allocator_traits<allocator_type> traits_type;
   EXPECT_TRUE((cxx14::is_same<tracked, traits_type::value_type>::value));
@@ -303,8 +263,6 @@ TEST(DailyResourcePool, CountingAllocatorBalancesContainerGrowth)
   EXPECT_EQ(allocates_before + 1, allocation_counters::allocates);
   EXPECT_EQ(deallocates_before + 1, allocation_counters::deallocates);
 
-  // 标准 allocator<T> 的公开成员面：嵌套类型 / address / allocate / construct
-  // / destroy / deallocate / 比较。
   EXPECT_TRUE((cxx14::is_same<tracked,
                cxx14::allocator<tracked>::value_type>::value));
   cxx14::allocator<int> standard_allocator;
@@ -319,21 +277,6 @@ TEST(DailyResourcePool, CountingAllocatorBalancesContainerGrowth)
   standard_allocator.deallocate(plain, 2);
 }
 
-// CONTRACT: cxx14:1 —— 伞头组合智能指针与容器
-// CONTRACT: smart_ptr:U3 —— unique_ptr(pointer, D) 自定义删除器
-// CONTRACT: smart_ptr:U6 —— unique_ptr 析构调用删除器
-// CONTRACT: smart_ptr:U10 —— get()/get_deleter() 观察删除器状态
-// CONTRACT: smart_ptr:U12 —— swap 交换所有权
-// CONTRACT: smart_ptr:U15 —— default_delete 语义面（默认删除器）
-// CONTRACT: smart_ptr:S3 —— shared_ptr(Y, D[, A]) 自定义删除器/分配器构造
-// CONTRACT: smart_ptr:S7 —— 别名构造（共享控制块、指向子对象）
-// CONTRACT: smart_ptr:S8 —— reset 释放强引用（归零时删除）
-// CONTRACT: smart_ptr:S9 —— use_count 共享计数
-// CONTRACT: smart_ptr:S13 —— get_deleter<T>(shared_ptr) 读取删除器
-// CONTRACT: smart_ptr:S14 —— make_shared 单次分配
-// CONTRACT: smart_ptr:U16 —— make_unique<T>(args...) 默认删除器
-// CONTRACT: smart_ptr:S15 —— allocate_shared 用自定义分配器
-// CONTRACT: container-sequences:80 —— list push_back(tag) 转移 unique_ptr
 TEST(DailyResourcePool, UniqueDeleterAndSharedAliasAndAllocateShared)
 {
   tracked::reset();
@@ -344,7 +287,7 @@ TEST(DailyResourcePool, UniqueDeleterAndSharedAliasAndAllocateShared)
       new tracked(3), tagged_deleter(7));
     ASSERT_TRUE(owner.get() != 0);
     EXPECT_EQ(3, owner->value);
-    EXPECT_EQ(7, owner.get_deleter().id); // 成员 get_deleter 可观察
+    EXPECT_EQ(7, owner.get_deleter().id);
 
     cxx14::unique_ptr<tracked, tagged_deleter> swapped(
       new tracked(4), tagged_deleter(8));
@@ -361,11 +304,10 @@ TEST(DailyResourcePool, UniqueDeleterAndSharedAliasAndAllocateShared)
     EXPECT_EQ(0, tagged_deleter::calls);
 
     owners.clear();
-    EXPECT_EQ(2, tagged_deleter::calls); // 每个 unique_ptr 恰删除一次
+    EXPECT_EQ(2, tagged_deleter::calls);
     EXPECT_EQ(0, tracked::live);
   }
 
-  // shared_ptr 别名构造：共享 owner 的控制块，但指向其子对象。
   {
     cxx14::shared_ptr<tracked> owner = cxx14::make_shared<tracked>(5);
     ASSERT_TRUE(owner.get() != 0);
@@ -383,12 +325,11 @@ TEST(DailyResourcePool, UniqueDeleterAndSharedAliasAndAllocateShared)
     EXPECT_EQ(1L, owner.use_count());
     EXPECT_EQ(1, tracked::live);
 
-    owner->value = 6; // 别名目标写穿原对象
+    owner->value = 6;
     EXPECT_EQ(6, owner->value);
   }
   EXPECT_EQ(0, tracked::live);
 
-  // allocate_shared：控制块与对象走自定义分配器，回收后分配配平。
   allocation_counters::reset();
   {
     cxx14::shared_ptr<tracked> allocated =
@@ -402,7 +343,6 @@ TEST(DailyResourcePool, UniqueDeleterAndSharedAliasAndAllocateShared)
   }
   EXPECT_EQ(allocation_counters::allocates, allocation_counters::deallocates);
 
-  // make_unique + 默认删除器（unique_ptr<T> 的默认 owner）。
   {
     cxx14::unique_ptr<tracked> default_owner(cxx14::make_unique<tracked>(13));
     ASSERT_TRUE(default_owner.get() != 0);
@@ -411,7 +351,6 @@ TEST(DailyResourcePool, UniqueDeleterAndSharedAliasAndAllocateShared)
   }
   EXPECT_EQ(0, tracked::live);
 
-  // shared_ptr 自定义删除器 + get_deleter。
   {
     cxx14::shared_ptr<tracked> custom(new tracked(12), tagged_deleter(21));
     tagged_deleter *deleter = cxx14::get_deleter<tagged_deleter>(custom);
@@ -423,22 +362,11 @@ TEST(DailyResourcePool, UniqueDeleterAndSharedAliasAndAllocateShared)
   EXPECT_GT(tagged_deleter::calls, 2);
 }
 
-// CONTRACT: cxx14:1 —— 伞头组合 memory 与 container
-// CONTRACT: memory:32 —— uninitialized_copy 异常时析构已构造元素
-// CONTRACT: memory:33 —— uninitialized_copy_n 返回末迭代器
-// CONTRACT: memory:35 —— uninitialized_fill_n 返回末迭代器
-// CONTRACT: memory:37 —— destroy/destroy_n 范围析构
-// CONTRACT: memory:31 —— addressof 取真实地址
-// CONTRACT: container-sequences:54 —— deque 构造族（对象池存储）
-// CONTRACT: container-sequences:61 —— deque push_back 追加对象
-// CONTRACT: container-sequences:80 —— list push_back/pop_front 回收链表
-// CONTRACT: memory:16 —— is_always_equal（池分配器无状态）
 TEST(DailyResourcePool, UninitializedRollbackAndObjectPoolRecycle)
 {
   tracked::reset();
   allocation_counters::reset();
 
-  // uninitialized_fill_n + destroy：构造与析构严格配平。
   {
     void *raw = ::operator new(sizeof(tracked) * 3);
     tracked *storage = static_cast<tracked *>(raw);
@@ -451,7 +379,6 @@ TEST(DailyResourcePool, UninitializedRollbackAndObjectPoolRecycle)
     ::operator delete(raw);
   }
 
-  // uninitialized_copy_n：基本路径 + 返回末迭代器。
   {
     const tracked source[2] = { tracked(1), tracked(2) };
     const int live_before = tracked::live;
@@ -465,7 +392,6 @@ TEST(DailyResourcePool, UninitializedRollbackAndObjectPoolRecycle)
     ::operator delete(raw);
   }
 
-  // uninitialized_copy 异常回滚：已构造的 1 个目标元素被析构（1/1 配平）。
   {
     rollback_value::constructed = 0;
     rollback_value::destroyed = 0;
@@ -478,7 +404,7 @@ TEST(DailyResourcePool, UninitializedRollbackAndObjectPoolRecycle)
 
     void *raw = ::operator new(sizeof(rollback_value) * 3);
     rollback_value *storage = static_cast<rollback_value *>(raw);
-    rollback_value::copies_before_throw = 1; // 第 2 次拷贝抛异常
+    rollback_value::copies_before_throw = 1;
 
     bool thrown = false;
     try
@@ -494,16 +420,14 @@ TEST(DailyResourcePool, UninitializedRollbackAndObjectPoolRecycle)
     EXPECT_EQ(1, rollback_value::constructed - constructed_before);
     EXPECT_EQ(1, rollback_value::destroyed - destroyed_before);
     EXPECT_EQ(3, rollback_value::constructed - rollback_value::destroyed);
-    ::operator delete(raw); // 回滚后目标区无存活元素，直接释放原始存储
+    ::operator delete(raw);
   }
 
-  // addressof 绕过用户重载的 operator&：池内对象地址与容器元素地址一致。
   {
     int value = 5;
     EXPECT_EQ(&value, cxx14::addressof(value));
   }
 
-  // 对象池：deque 拥有对象 + list 回收；复用不重建、作用域结束分配配平。
   const int made_before_pool = tracked::made;
   const int destroyed_before_pool = tracked::destroyed;
   {
@@ -516,7 +440,7 @@ TEST(DailyResourcePool, UninitializedRollbackAndObjectPoolRecycle)
     tracked *second = pool.acquire();
     ASSERT_TRUE(first != 0);
     ASSERT_TRUE(second != 0);
-    EXPECT_TRUE(pool.acquire() == 0); // 池空返回空指针
+    EXPECT_TRUE(pool.acquire() == 0);
     EXPECT_EQ(0, first->value);
     EXPECT_EQ(1, second->value);
     EXPECT_EQ(0u, pool.available());
@@ -524,7 +448,7 @@ TEST(DailyResourcePool, UninitializedRollbackAndObjectPoolRecycle)
     pool.release(first);
     EXPECT_EQ(1u, pool.available());
     tracked *recycled = pool.acquire();
-    EXPECT_TRUE(recycled == first);      // 复用同一对象，不重新构造
+    EXPECT_TRUE(recycled == first);
     EXPECT_EQ(2, tracked::made - made_before_pool);
     EXPECT_EQ(2, tracked::live);
 
@@ -532,7 +456,7 @@ TEST(DailyResourcePool, UninitializedRollbackAndObjectPoolRecycle)
     pool.release(second);
     EXPECT_EQ(2u, pool.available());
   }
-  EXPECT_EQ(0, tracked::live);           // 池析构回收全部对象
+  EXPECT_EQ(0, tracked::live);
   EXPECT_EQ(2, tracked::destroyed - destroyed_before_pool);
   EXPECT_EQ(allocation_counters::allocates, allocation_counters::deallocates);
 }

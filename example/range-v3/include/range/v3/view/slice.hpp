@@ -1,16 +1,3 @@
-/// \file
-// Range v3 library
-//
-//  Copyright Eric Niebler 2013-present
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-//
-
 #ifndef RANGES_V3_VIEW_SLICE_HPP
 #define RANGES_V3_VIEW_SLICE_HPP
 
@@ -41,7 +28,6 @@
 
 namespace ranges
 {
-    /// \cond
     namespace detail
     {
         template<typename Rng, typename Int>
@@ -57,10 +43,8 @@ namespace ranges
         {
             if(0 > i)
             {
-                // If it's not common and we know the size, faster to count from the front
                 if(RANGES_CONSTEXPR_IF(sized_range<Rng> && !common_range<Rng>))
                     return next(ranges::begin(rng), distance(rng) + i);
-                // Otherwise, probably faster to count from the back.
                 return next(ranges::next(ranges::begin(rng), ranges::end(rng)), i);
             }
             return next(ranges::begin(rng), i);
@@ -170,11 +154,8 @@ namespace ranges
                 return rng_;
             }
         };
-    } // namespace detail
-    /// \endcond
+    }
 
-    /// \addtogroup group-views
-    /// @{
     template<typename Rng>
     struct slice_view : detail::slice_view_<Rng, (bool)random_access_range<Rng>>
     {
@@ -182,7 +163,7 @@ namespace ranges
     };
 
     template<typename Rng>
-    RANGES_INLINE_VAR constexpr bool enable_borrowed_range<slice_view<Rng>> = //
+    RANGES_INLINE_VAR constexpr bool enable_borrowed_range<slice_view<Rng>> =
         enable_borrowed_range<Rng>;
 
 #if RANGES_CXX_DEDUCTION_GUIDES >= RANGES_CXX_DEDUCTION_GUIDES_17
@@ -218,7 +199,6 @@ namespace ranges
             }
 
         public:
-            // slice(rng, 2, 4)
             template(typename Rng)(
                 requires viewable_range<Rng> AND input_range<Rng>)
             constexpr auto operator()(Rng && rng,
@@ -229,9 +209,6 @@ namespace ranges
                 return slice_base_fn::impl_(
                     static_cast<Rng &&>(rng), from, to - from, range_tag_of<Rng>{});
             }
-            // slice(rng, 4, end-2)
-            //  TODO Support Forward, non-Sized ranges by returning a range that
-            //       doesn't know it's size?
             template(typename Rng)(
                 requires viewable_range<Rng> AND input_range<Rng> AND sized_range<Rng>)
             auto operator()(Rng && rng,
@@ -247,7 +224,6 @@ namespace ranges
                                             distance(rng) + to.dist_ - from,
                                             range_tag_of<Rng>{});
             }
-            // slice(rng, end-4, end-2)
             template(typename Rng)(
                 requires viewable_range<Rng> AND
                     (forward_range<Rng> || (input_range<Rng> && sized_range<Rng>)))
@@ -264,7 +240,6 @@ namespace ranges
                                             range_tag_of<Rng>{},
                                             common_range_tag_of<Rng>{});
             }
-            // slice(rng, 4, end)
             template(typename Rng)(
                 requires viewable_range<Rng> AND input_range<Rng>)
             auto operator()(Rng && rng, range_difference_t<Rng> from, end_fn) const
@@ -272,7 +247,6 @@ namespace ranges
                 RANGES_EXPECT(0 <= from);
                 return ranges::views::drop_exactly(static_cast<Rng &&>(rng), from);
             }
-            // slice(rng, end-4, end)
             template(typename Rng)(
                 requires viewable_range<Rng> AND
                     (forward_range<Rng> || (input_range<Rng> && sized_range<Rng>)))
@@ -294,7 +268,6 @@ namespace ranges
         {
             using slice_base_fn::operator();
 
-            // Overloads for the pipe syntax: rng | views::slice(from,to)
             template(typename Int)(
                 requires detail::integer_like_<Int>)
             constexpr auto operator()(Int from, Int to) const
@@ -329,12 +302,9 @@ namespace ranges
             }
         };
 
-        /// \relates _slice_fn
-        /// \ingroup group-views
         RANGES_INLINE_VARIABLE(slice_fn, slice)
-    } // namespace views
-    /// @}
-} // namespace ranges
+    }
+}
 
 #include <range/v3/detail/epilogue.hpp>
 #include <range/v3/detail/satisfy_boost_range.hpp>

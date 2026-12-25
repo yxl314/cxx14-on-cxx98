@@ -1,13 +1,6 @@
-/*
- * Copyright (c) 2015-2023 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #ifndef CPPSORT_DETAIL_TYPE_TRAITS_H_
 #define CPPSORT_DETAIL_TYPE_TRAITS_H_
 
-////////////////////////////////////////////////////////////
-// Headers
-////////////////////////////////////////////////////////////
 #include <cstddef>
 #include <tuple>
 #include <type_traits>
@@ -17,19 +10,12 @@ namespace cppsort
 {
 namespace detail
 {
-// Port adaptation: bridge a C++11 rvalue reference (e.g. the result of
-// iter_move) into the cxx14 tag/rvalue model used by cxx14 containers.
 template<typename T>
 auto tag_of(T&& value)
     -> cxx14::tag<typename std::remove_reference<T>::type>
 {
     return cxx14::tag<typename std::remove_reference<T>::type>(value);
 }
-
-////////////////////////////////////////////////////////////
-// move
-    ////////////////////////////////////////////////////////////
-    // Alternative to std::conditional_t from C++11
 
     template<bool>
     struct conditional
@@ -48,9 +34,6 @@ auto tag_of(T&& value)
     template<bool B, typename T, typename U>
     using conditional_t = typename conditional<B>::template type<T, U>;
 
-    ////////////////////////////////////////////////////////////
-    // Alternative to std::enable_if_t from C++11
-
     template<bool>
     struct enable_if_impl {};
 
@@ -64,14 +47,8 @@ auto tag_of(T&& value)
     template<bool B, typename T=void>
     using enable_if_t = typename enable_if_impl<B>::template type<T>;
 
-    ////////////////////////////////////////////////////////////
-    // std::void_t from C++17
-
     template<typename...>
     using void_t = void;
-
-    ////////////////////////////////////////////////////////////
-    // std::nonesuch from Library Fundamentals TS v2
 
     struct nonesuch
     {
@@ -80,9 +57,6 @@ auto tag_of(T&& value)
         nonesuch(nonesuch const&) = delete;
         void operator=(nonesuch const&) = delete;
     };
-
-    ////////////////////////////////////////////////////////////
-    // Detection idiom from Library Fundamentals TS v2
 
     template<
         typename Default,
@@ -115,9 +89,6 @@ auto tag_of(T&& value)
     template<template<typename...> class Op, typename... Args>
     using detected_t = typename detector<nonesuch, void, Op, Args...>::type;
 
-    ////////////////////////////////////////////////////////////
-    // std::invoke_result from C++17
-
 #ifdef __cpp_lib_is_invocable
 
     template<typename Func, typename... Args>
@@ -140,9 +111,6 @@ auto tag_of(T&& value)
     using invoke_result_t = typename invoke_result<Func, Args...>::type;
 
 #endif
-
-    ////////////////////////////////////////////////////////////
-    // std::is_invocable from C++17
 
 #ifdef __cpp_lib_is_invocable
 
@@ -198,9 +166,6 @@ auto tag_of(T&& value)
 
 #endif
 
-    ////////////////////////////////////////////////////////////
-    // std::conjunction from C++17
-
     template<typename...>
     struct conjunction:
         cxx14::true_type
@@ -215,9 +180,6 @@ auto tag_of(T&& value)
     struct conjunction<Head, Tail...>:
         conditional_t<Head::value != false, conjunction<Tail...>, Head>
     {};
-
-    ////////////////////////////////////////////////////////////
-    // std::disjunction from C++17
 
     template<typename...>
     struct disjunction:
@@ -234,16 +196,10 @@ auto tag_of(T&& value)
         conditional_t<Head::value != false, Head, disjunction<Tail...>>
     {};
 
-    ////////////////////////////////////////////////////////////
-    // std::negation from C++17
-
     template<typename T>
     struct negation:
         cxx14::integral_constant<bool, not T::value>
     {};
-
-    ////////////////////////////////////////////////////////////
-    // std::remove_cvref from C++20
 
     template<typename T>
     struct remove_cvref
@@ -253,9 +209,6 @@ auto tag_of(T&& value)
 
     template<typename T>
     using remove_cvref_t = typename remove_cvref<T>::type;
-
-    ////////////////////////////////////////////////////////////
-    // std::is_bounded_array from C++20
 
     template<typename T>
     struct is_bounded_array:
@@ -269,14 +222,6 @@ auto tag_of(T&& value)
 
     template<typename T>
     constexpr bool is_bounded_array_v = is_bounded_array<T>::value;
-
-    ////////////////////////////////////////////////////////////
-    // Type traits to take __int128 into account even when the
-    // standard library isn't instrumented but the type is still
-    // available:
-    // * libstdc++ is instrumented in gnu++ mode only
-    // * libc++ is always instrumented
-    // * Microsoft STL is never instrumented
 
 #if defined(__SIZEOF_INT128__) && !defined(_LIBCPP_VERSION)
     template<typename T>
@@ -319,14 +264,6 @@ auto tag_of(T&& value)
     using cxx14::is_unsigned;
 #endif
 
-    ////////////////////////////////////////////////////////////
-    // is_specialization_of: check that a given type is a
-    // specialization of a given class template, with the caveat
-    // that the class template can only have type template
-    // parameters
-    //
-    // See https://wg21.link/P2098R0
-
     template<typename T, template<typename...> class Template>
     struct is_specialization_of:
         cxx14::false_type
@@ -340,16 +277,8 @@ auto tag_of(T&& value)
     template<typename T, template<typename...> class Template>
     constexpr bool is_specialization_of_v = is_specialization_of<T, Template>::value;
 
-    ////////////////////////////////////////////////////////////
-    // pack_element: retrieve the nth elements of a parameter
-    // pack
-
     template<std::size_t N, typename... Types>
     using pack_element = typename cxx14::tuple_element<N, cxx14::tuple<Types...>>::type;
-
-    ////////////////////////////////////////////////////////////
-    // is_in_pack: check whether a given std::size_t value
-    // appears in a std::size_t... parameter pack
 
     template<std::size_t... Values>
     constexpr auto is_in_pack_impl(std::size_t value) noexcept
@@ -369,11 +298,6 @@ auto tag_of(T&& value)
 
     template<std::size_t Value>
     constexpr bool is_in_pack<Value> = false;
-
-    ////////////////////////////////////////////////////////////
-    // index_of: return the index of the first occurence of a
-    // type in a list of type, or -1 if the type is not in the
-    // list
 
     template<typename Needle, typename... Haystack>
     struct index_of_impl;
@@ -400,4 +324,4 @@ auto tag_of(T&& value)
     constexpr int index_of = index_of_impl<Needle, Haystack...>::value;
 }}
 
-#endif // CPPSORT_DETAIL_TYPE_TRAITS_H_
+#endif

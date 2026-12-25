@@ -1,38 +1,3 @@
-/// \file
-// Range v3 library
-//
-//  Copyright Eric Niebler 2013-present
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-//
-//  Copyright (c) 1994
-//  Hewlett-Packard Company
-//
-//  Permission to use, copy, modify, distribute and sell this software
-//  and its documentation for any purpose is hereby granted without fee,
-//  provided that the above copyright notice appear in all copies and
-//  that both that copyright notice and this permission notice appear
-//  in supporting documentation.  Hewlett-Packard Company makes no
-//  representations about the suitability of this software for any
-//  purpose.  It is provided "as is" without express or implied warranty.
-//
-//  Copyright (c) 1996
-//  Silicon Graphics Computer Systems, Inc.
-//
-//  Permission to use, copy, modify, distribute and sell this software
-//  and its documentation for any purpose is hereby granted without fee,
-//  provided that the above copyright notice appear in all copies and
-//  that both that copyright notice and this permission notice appear
-//  in supporting documentation.  Silicon Graphics makes no
-//  representations about the suitability of this software for any
-//  purpose.  It is provided "as is" without express or implied warranty.
-//
-
 #ifndef RANGES_V3_ALGORITHM_SORT_HPP
 #define RANGES_V3_ALGORITHM_SORT_HPP
 
@@ -57,7 +22,6 @@
 
 namespace ranges
 {
-    /// \cond
     namespace detail
     {
         template<typename I, typename C, typename P>
@@ -69,7 +33,6 @@ namespace ranges
                  &&b = invoke(proj, (decltype(y) &&)y),
                  &&c = invoke(proj, (decltype(z) &&)z);
 
-            // Find the median:
             I pivot_pnt =
                 invoke(pred, a, b)
                     ? (invoke(pred, b, c) ? mid
@@ -77,7 +40,6 @@ namespace ranges
                     : (invoke(pred, a, c) ? first
                                           : (invoke(pred, b, c) ? penultimate : mid));
 
-            // Do the partition:
             while(true)
             {
                 auto && v = *pivot_pnt;
@@ -183,19 +145,10 @@ namespace ranges
                 last = cut;
             }
         }
-    } // namespace detail
-    /// \endcond
-
-    /// \addtogroup group-algorithms
-    /// @{
-
-    // Introsort: Quicksort to a certain depth, then Heapsort. Insertion
-    // sort below a certain threshold.
-    // TODO Forward iterators, like EoP?
+    }
 
     RANGES_FUNC_BEGIN(sort)
 
-        /// \brief function template \c sort
         template(typename I, typename S, typename C = less, typename P = identity)(
             requires sortable<I, C, P> AND random_access_iterator<I> AND
                 sentinel_for<S, I>)
@@ -211,11 +164,10 @@ namespace ranges
             return last;
         }
 
-        /// \overload
         template(typename Rng, typename C = less, typename P = identity)(
             requires sortable<iterator_t<Rng>, C, P> AND random_access_range<Rng>)
-        constexpr borrowed_iterator_t<Rng> //
-        RANGES_FUNC(sort)(Rng && rng, C pred = C{}, P proj = P{}) //
+        constexpr borrowed_iterator_t<Rng>
+        RANGES_FUNC(sort)(Rng && rng, C pred = C{}, P proj = P{})
         {
             return (*this)(begin(rng), end(rng), std::move(pred), std::move(proj));
         }
@@ -226,8 +178,7 @@ namespace ranges
     {
         using ranges::sort;
     }
-    /// @}
-} // namespace ranges
+}
 
 #include <range/v3/detail/epilogue.hpp>
 

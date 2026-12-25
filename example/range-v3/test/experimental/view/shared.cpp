@@ -1,14 +1,3 @@
-// Range v3 library
-//
-//  Copyright Filip Matzner 2017
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-
 #include <list>
 #include <memory>
 #include <tuple>
@@ -32,15 +21,12 @@ using namespace ranges;
 template<typename T>
 void check_shared_contents()
 {
-    // build two instances sharing the same range
     experimental::shared_view<T> view1 = experimental::views::shared(T{1, 1, 1, 2, 3, 4, 4});
     experimental::shared_view<T> view2 = view1;
 
-    // check the length of the views
     CHECK(view1.size() == 7u);
     CHECK(view2.size() == 7u);
 
-    // check the stored numbers
     auto check_values = [](experimental::shared_view<T> & rng) {
       ::check_equal(views::cycle(rng) | views::take(10), {1, 1, 1, 2, 3, 4, 4, 1, 1, 1});
       ::check_equal(views::all(rng) | views::take(5), {1, 1, 1, 2, 3});
@@ -50,7 +36,6 @@ void check_shared_contents()
     check_values(view1);
     check_values(view2);
 
-    // check that changes are shared
     *(++begin(view1)) = 7;
     CHECK(*(++begin(view2)) == 7);
     *begin(view2) = 3;
@@ -59,13 +44,10 @@ void check_shared_contents()
 
 int main()
 {
-    // check shared random access range
     check_shared_contents<std::vector<int>>();
-    // check shared bidirectional range
     check_shared_contents<std::list<int>>();
 
     {
-        // check the piped construction from an rvalue
         std::vector<int> base_vec = {1, 2, 2, 8, 2, 7};
         auto vec_view = std::move(base_vec) | experimental::views::shared;
         CHECK(vec_view.size() == 6u);
@@ -73,7 +55,6 @@ int main()
     }
 
     {
-        // test bidirectional range
         auto list_view = std::list<int>{1, 2, 3} | experimental::views::shared;
 
         CHECK(list_view.size() == 3u);
@@ -83,13 +64,11 @@ int main()
         CPP_assert(bidirectional_range<decltype(list_view)>);
         CPP_assert(!random_access_range<decltype(list_view)>);
 
-        // test bidirectional range iterator
         CHECK(*begin(list_view) == 1);
         CHECK(*prev(end(list_view)) == 3);
     }
 
     {
-        // test random access range
         auto vec_view = std::vector<int>{1, 2, 3} | experimental::views::shared;
 
         CHECK(vec_view.size() == 3u);
@@ -103,7 +82,6 @@ int main()
     }
 
     {
-        // check temporary value in views::transform
         auto f = [](unsigned a){ return std::vector<unsigned>(a, a); };
 
         auto vec_view =
@@ -117,7 +95,6 @@ int main()
     }
 
     {
-        // check temporary value in views::for_each
         std::vector<int> base_vec{1, 2, 3};
         auto vec_view =
             views::repeat(base_vec)
@@ -129,7 +106,6 @@ int main()
     }
 
     {
-        // check temporary value in views::for_each without the yield_from
         std::vector<int> base_vec{1, 2, 3};
         auto vec_view =
             views::repeat(base_vec)

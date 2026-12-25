@@ -1,13 +1,6 @@
-/*
- * Copyright (c) 2021-2023 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #ifndef CPPSORT_FIXED_MERGE_EXCHANGE_NETWORK_SORTER_H_
 #define CPPSORT_FIXED_MERGE_EXCHANGE_NETWORK_SORTER_H_
 
-////////////////////////////////////////////////////////////
-// Headers
-////////////////////////////////////////////////////////////
 #include <array>
 #include <cstddef>
 #include <functional>
@@ -27,8 +20,6 @@
 
 namespace cppsort
 {
-    ////////////////////////////////////////////////////////////
-    // Adapter
 
     template<std::size_t N>
     struct merge_exchange_network_sorter;
@@ -132,9 +123,6 @@ namespace cppsort
         sorter_facade<detail::merge_exchange_network_sorter_impl<N>>
     {};
 
-    ////////////////////////////////////////////////////////////
-    // Sorter traits
-
     template<std::size_t N>
     struct sorter_traits<merge_exchange_network_sorter<N>>
     {
@@ -150,4 +138,4 @@ namespace cppsort
     };
 }
 
-#endif // CPPSORT_FIXED_MERGE_EXCHANGE_NETWORK_SORTER_H_
+#endif

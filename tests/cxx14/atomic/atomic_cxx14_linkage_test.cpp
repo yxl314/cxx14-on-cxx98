@@ -1,11 +1,3 @@
-// Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
-// 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
-// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
-
-// 1.1.9 atomic 声明与链接审查：主 TU（2-TU 符号唯一/地址一致 + 声明与线程契约）。
-// 与 atomic_cxx14_linkage_test_tu2.cpp 一起链接（CMake 的 <stem>_*.cpp 规则自动配对）。
 #include "atomic_cxx14_linkage_shared.hpp"
 
 #include <cstddef>
@@ -17,15 +9,12 @@
 namespace atomic_linkage_test
 {
 
-/* 两 TU 共享对象：主 TU 定义，第二 TU 经 extern 访问。 */
 int shared_raw = 0;
 const int shared_const = 0x5A5A;
 int shared_target[4] = {10, 20, 30, 40};
 cxx14::atomic<int> shared_counter(0);
 cxx14::atomic<int*> shared_pointer(&shared_target[0]);
 
-/* 成员/自由函数的返回类型是公开头声明的一部分：用未求值调用锁定重载解析结果
- * （最低层整型成员经 CXX14_ATOMIC_BASE<int> 继承，返回类型与形参语义同标准）。 */
 static_assert(cxx14::is_same<decltype(cxx14::declval<cxx14::atomic<int>&>().load()), int>::value,
               "atomic<int>::load() returns int");
 static_assert(cxx14::is_same<decltype(cxx14::declval<const cxx14::atomic<int>&>().load()), int>::value,
@@ -89,7 +78,6 @@ const AddressTable&
 main_addresses()
 {
 	static const AddressTable __table = {
-	    /* 整型原子自由函数模板实例（非 volatile）。 */
 	    &cxx14::atomic_is_lock_free<int>,
 	    &cxx14::atomic_store<int>,
 	    &cxx14::atomic_load<int>,
@@ -101,7 +89,6 @@ main_addresses()
 	    &cxx14::atomic_fetch_and<int>,
 	    &cxx14::atomic_fetch_or<int>,
 	    &cxx14::atomic_fetch_xor<int>,
-	    /* 整型原子自由函数模板实例（volatile，C++14 专属）。 */
 	    &cxx14::atomic_store<int>,
 	    &cxx14::atomic_load<int>,
 	    &cxx14::atomic_exchange<int>,
@@ -112,12 +99,10 @@ main_addresses()
 	    &cxx14::atomic_fetch_and<int>,
 	    &cxx14::atomic_fetch_or<int>,
 	    &cxx14::atomic_fetch_xor<int>,
-	    /* 指针/bool 原子自由函数模板实例。 */
 	    &cxx14::atomic_load<int*>,
 	    &cxx14::atomic_store<int*>,
 	    &cxx14::atomic_load<bool>,
 	    &cxx14::atomic_store<bool>,
-	    /* 成员函数指针。 */
 	    &cxx14::atomic<int>::load,
 	    &cxx14::atomic<int>::store,
 	    &cxx14::atomic<int>::fetch_add,
@@ -128,13 +113,11 @@ main_addresses()
 	    &cxx14::atomic_flag::clear,
 	    &cxx14::spinlock::try_lock,
 	    &cxx14::spinlock::unlock,
-	    /* atomic_contract 内部契约。 */
 	    &cxx14::atomic_contract::atomic_ref_add,
 	    &cxx14::atomic_contract::atomic_ref_exchange_add,
 	    &cxx14::atomic_contract::atomic_ref_fence_acq_rel,
 	    &cxx14::atomic_contract::atomic_ref_load_relaxed,
 	    &cxx14::atomic_contract::atomic_ref_compare_exchange,
-	    /* futex 内部契约成员。 */
 	    &futex_default_type::_M_load,
 	    &futex_default_type::_M_load_when_not_equal,
 	    &futex_default_type::_M_load_when_equal,
@@ -144,7 +127,6 @@ main_addresses()
 	    &futex_default_type::_M_wait,
 	    &futex_base_type::_M_futex_notify_all,
 	    &futex_base_type::_M_futex_notify_one,
-	    /* 共享命名空间对象/常量地址。 */
 	    &shared_const,
 	    &shared_target[0],
 	    &shared_counter,
@@ -153,18 +135,13 @@ main_addresses()
 	return __table;
 }
 
-} // namespace atomic_linkage_test
+}
 
-// CONTRACT: atomic:A3, atomic:A4, atomic:A5, atomic:A6, atomic:A7, atomic:A8, atomic:A11,
-// CONTRACT: atomic:A13, atomic:A14, atomic:A18, atomic:A19, atomic:A20, atomic:A21, atomic:A22,
-// CONTRACT: atomic:A32, atomic:A27, atomic:A28, atomic:A29, atomic:A31
-// CONTRACT: atomic:A33
 TEST(AtomicLinkageCxx14Test, AddressTableMatchesAcrossTranslationUnits)
 {
 	const atomic_linkage_test::AddressTable& __m = atomic_linkage_test::main_addresses();
 	const atomic_linkage_test::AddressTable& __s = atomic_linkage_test::tu2_addresses();
 
-	/* 自由函数模板实例：整型（非 volatile）。 */
 	EXPECT_TRUE(__m.is_lock_free_int == __s.is_lock_free_int);
 	EXPECT_TRUE(__m.store_int == __s.store_int);
 	EXPECT_TRUE(__m.load_int == __s.load_int);
@@ -176,7 +153,6 @@ TEST(AtomicLinkageCxx14Test, AddressTableMatchesAcrossTranslationUnits)
 	EXPECT_TRUE(__m.fetch_and_int == __s.fetch_and_int);
 	EXPECT_TRUE(__m.fetch_or_int == __s.fetch_or_int);
 	EXPECT_TRUE(__m.fetch_xor_int == __s.fetch_xor_int);
-	/* 自由函数模板实例：整型（volatile 重载，与上表地址不同是正常重载区分）。 */
 	EXPECT_TRUE(__m.store_int_volatile == __s.store_int_volatile);
 	EXPECT_TRUE(__m.load_int_volatile == __s.load_int_volatile);
 	EXPECT_TRUE(__m.exchange_int_volatile == __s.exchange_int_volatile);
@@ -187,12 +163,10 @@ TEST(AtomicLinkageCxx14Test, AddressTableMatchesAcrossTranslationUnits)
 	EXPECT_TRUE(__m.fetch_and_int_volatile == __s.fetch_and_int_volatile);
 	EXPECT_TRUE(__m.fetch_or_int_volatile == __s.fetch_or_int_volatile);
 	EXPECT_TRUE(__m.fetch_xor_int_volatile == __s.fetch_xor_int_volatile);
-	/* 自由函数模板实例：指针/bool。 */
 	EXPECT_TRUE(__m.load_ptr_int == __s.load_ptr_int);
 	EXPECT_TRUE(__m.store_ptr_int == __s.store_ptr_int);
 	EXPECT_TRUE(__m.load_bool == __s.load_bool);
 	EXPECT_TRUE(__m.store_bool == __s.store_bool);
-	/* 成员函数指针。 */
 	EXPECT_TRUE(__m.int_load == __s.int_load);
 	EXPECT_TRUE(__m.int_store == __s.int_store);
 	EXPECT_TRUE(__m.int_fetch_add == __s.int_fetch_add);
@@ -203,13 +177,11 @@ TEST(AtomicLinkageCxx14Test, AddressTableMatchesAcrossTranslationUnits)
 	EXPECT_TRUE(__m.flag_clear == __s.flag_clear);
 	EXPECT_TRUE(__m.spinlock_try_lock == __s.spinlock_try_lock);
 	EXPECT_TRUE(__m.spinlock_unlock == __s.spinlock_unlock);
-	/* atomic_contract 内部契约。 */
 	EXPECT_TRUE(__m.contract_ref_add == __s.contract_ref_add);
 	EXPECT_TRUE(__m.contract_ref_exchange_add == __s.contract_ref_exchange_add);
 	EXPECT_TRUE(__m.contract_ref_fence_acq_rel == __s.contract_ref_fence_acq_rel);
 	EXPECT_TRUE(__m.contract_ref_load_relaxed == __s.contract_ref_load_relaxed);
 	EXPECT_TRUE(__m.contract_ref_compare_exchange == __s.contract_ref_compare_exchange);
-	/* futex 内部契约成员。 */
 	EXPECT_TRUE(__m.futex_load == __s.futex_load);
 	EXPECT_TRUE(__m.futex_load_when_not_equal == __s.futex_load_when_not_equal);
 	EXPECT_TRUE(__m.futex_load_when_equal == __s.futex_load_when_equal);
@@ -219,13 +191,11 @@ TEST(AtomicLinkageCxx14Test, AddressTableMatchesAcrossTranslationUnits)
 	EXPECT_TRUE(__m.futex_wait == __s.futex_wait);
 	EXPECT_TRUE(__m.futex_base_notify_all == __s.futex_base_notify_all);
 	EXPECT_TRUE(__m.futex_base_notify_one == __s.futex_base_notify_one);
-	/* 共享命名空间对象/常量地址。 */
 	EXPECT_TRUE(__m.shared_const == __s.shared_const);
 	EXPECT_TRUE(__m.shared_target == __s.shared_target);
 	EXPECT_TRUE(__m.shared_counter == __s.shared_counter);
 	EXPECT_TRUE(__m.shared_raw == __s.shared_raw);
 
-	/* 每个函数地址必须非空（防两 TU 同为空指针的假通过）。 */
 	EXPECT_TRUE(__m.is_lock_free_int != 0);
 	EXPECT_TRUE(__m.store_int != 0);
 	EXPECT_TRUE(__m.load_int != 0);
@@ -281,21 +251,13 @@ TEST(AtomicLinkageCxx14Test, AddressTableMatchesAcrossTranslationUnits)
 	EXPECT_TRUE(__m.shared_raw != 0);
 }
 
-// CONTRACT: atomic:A3, atomic:A4, atomic:A5, atomic:A6, atomic:A7, atomic:A8, atomic:A11,
-// CONTRACT: atomic:A13, atomic:A14, atomic:A16, atomic:A17, atomic:A18, atomic:A19, atomic:A20,
-// CONTRACT: atomic:A21, atomic:A22, atomic:A27, atomic:A28, atomic:A29, atomic:A31, atomic:A32
-// CONTRACT: atomic:A33
 TEST(AtomicLinkageCxx14Test, PipelineMatchesAcrossTranslationUnits)
 {
-	/* 同一 inline 流水线由两 TU 各自实例化：结果必须一致且等于手算期望值。
-	 * 流水线不含后端相关量（is_lock_free 返回值随内建/sync/lock 变化）。 */
 	EXPECT_EQ(atomic_linkage_test::run_pipeline(), 15617601);
 	EXPECT_EQ(atomic_linkage_test::tu2_pipeline(), 15617601);
 	EXPECT_EQ(atomic_linkage_test::run_pipeline(), atomic_linkage_test::tu2_pipeline());
 }
 
-// CONTRACT: atomic:A3, atomic:A19, atomic:A29
-// CONTRACT: atomic:A33
 TEST(AtomicLinkageCxx14Test, SharedObjectAddressesAreIdenticalAcrossTranslationUnits)
 {
 	const atomic_linkage_test::AddressTable& __s = atomic_linkage_test::tu2_addresses();
@@ -306,8 +268,6 @@ TEST(AtomicLinkageCxx14Test, SharedObjectAddressesAreIdenticalAcrossTranslationU
 	EXPECT_EQ(atomic_linkage_test::shared_const, 0x5A5A);
 }
 
-// CONTRACT: atomic:A3, atomic:A4, atomic:A14, atomic:A29
-// CONTRACT: atomic:A33
 TEST(AtomicLinkageCxx14Test, CrossTranslationUnitWritesAreObservable)
 {
 	atomic_linkage_test::shared_counter.store(0);
@@ -336,8 +296,6 @@ TEST(AtomicLinkageCxx14Test, CrossTranslationUnitWritesAreObservable)
 	EXPECT_EQ(atomic_linkage_test::shared_pointer.load(), &atomic_linkage_test::shared_target[1]);
 }
 
-// CONTRACT: atomic:A31
-// CONTRACT: atomic:A33
 TEST(AtomicLinkageCxx14Test, FutexOperationsAcrossTranslationUnits)
 {
 	atomic_linkage_test::futex_default_type __f(3);
@@ -350,12 +308,10 @@ TEST(AtomicLinkageCxx14Test, FutexOperationsAcrossTranslationUnits)
 	atomic_linkage_test::tu2_futex_store(__f, 9);
 	EXPECT_EQ(__f._M_load(), 9u);
 
-	/* 等待位（默认 0x80000000）由 _M_load 掩掉；notify 路径保持同一实体。 */
 	__f._M_store_notify_all(9u | 0x80000000u);
 	EXPECT_EQ(atomic_linkage_test::tu2_futex_load(__f), 9u);
 	EXPECT_EQ(__f._M_load(), 9u);
 
-	/* 已满足/不等的等待谓词立即返回，不进入阻塞等待。 */
 	__f._M_load_when_equal(9u);
 	EXPECT_EQ(__f._M_load_when_not_equal(8u), 9u);
 }

@@ -1,13 +1,3 @@
-// Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
-// 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
-// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
-
-// container 1.1.9 跨 TU 链接/ODR 与默认比较器/默认实参用例的第二翻译单元。
-// 本地 helper，仅与 container_cxx14_linkage_test.cpp 链接为同一测试可执行文件
-// （tests/CMakeLists.txt 按 <stem>_test_*.cpp 自动收拢）。
-
 #include "container_cxx14_linkage_shared.hpp"
 
 #include <cxx14/type_traits/type_traits.hpp>
@@ -15,8 +5,6 @@
 namespace container_linkage_test
 {
 
-// 与主 TU 相同的公开特化取地址表；若某个实体不是 inline 或未跨 TU 合并为
-// 单一实体，跨 TU 地址比较会失败（或在链接期出现重复强符号）。
 const AddressTable& tu2_addresses()
 {
   static const AddressTable __t = {
@@ -232,4 +220,4 @@ bool tu2_emplace_arities()
          && __s.size() == 1u && __s.count(7) == 1u;
 }
 
-} // namespace container_linkage_test
+}

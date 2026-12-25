@@ -1,22 +1,6 @@
-/*
- * Copyright (c) 2016-2022 Morwenn
- * SPDX-License-Identifier: MIT
- */
-
-//===----------------------------------------------------------------------===//
-//
-// Part of the LLVM Project, under the Apache License v2.0 with LLVM Exceptions.
-// See https://llvm.org/LICENSE.txt for license information.
-// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-//
-//===----------------------------------------------------------------------===//
-
 #ifndef CPPSORT_DETAIL_REVERSE_H_
 #define CPPSORT_DETAIL_REVERSE_H_
 
-////////////////////////////////////////////////////////////
-// Headers
-////////////////////////////////////////////////////////////
 #include <algorithm>
 #include <iterator>
 #include <utility>
@@ -86,4 +70,4 @@ namespace detail
     }
 }}
 
-#endif // CPPSORT_DETAIL_REVERSE_H_
+#endif

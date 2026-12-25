@@ -1,7 +1,3 @@
-/*
- * Copyright (c) 2016-2022 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #include <algorithm>
 #include <functional>
 #include <iterator>
@@ -22,7 +18,6 @@ TEST_CASE( "basic tests with indirect_adapter",
     auto distribution = dist::shuffled{};
     distribution(cxx14::back_inserter(vec), 221, -32);
 
-    // Working shuffled copy
     auto collection = vec;
 
     cppsort::indirect_adapter<

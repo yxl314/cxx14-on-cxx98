@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Unit/integration tests for tools/coverage_report.py.
 
 No real lcov/gcov/clang tooling is used: every collector is faked with
@@ -35,9 +34,6 @@ def _reset_statement_cache():
     cr._STMT_TEXT_CACHE.clear()
 
 
-# ---------------------------------------------------------------------------
-# helpers
-# ---------------------------------------------------------------------------
 def _proc(returncode=0, stdout="", stderr=""):
     return subprocess.CompletedProcess(["cmd"], returncode, stdout, stderr)
 
@@ -95,9 +91,6 @@ def full_coverage_files(repo, skip=()):
     return files
 
 
-# ---------------------------------------------------------------------------
-# utilities: die / detect_platform / find_tool / run / tool_version
-# ---------------------------------------------------------------------------
 def test_die_exits_with_code(capsys):
     with pytest.raises(SystemExit) as exc:
         cr.die("boom")
@@ -178,7 +171,6 @@ def test_find_tool_local_usr_prefix_with_perl(tmp_path, monkeypatch):
     os.makedirs(str(perl_dir))
     arch_dir = prefix / "usr" / "lib" / "x86_64-linux-gnu" / "perl5" / "5.36"
     os.makedirs(str(arch_dir))
-    # a matching glob path that is a regular file (isdir false branch)
     bogus = prefix / "usr" / "lib" / "bogus" / "perl5" / "file"
     write_file(str(bogus), "")
     monkeypatch.setenv("PERL5LIB", "/existing")
@@ -190,7 +182,6 @@ def test_find_tool_local_usr_prefix_with_perl(tmp_path, monkeypatch):
     assert str(perl_dir) in parts
     assert str(arch_dir) in parts
     assert "/existing" in parts
-    # unset PERL5LIB: no trailing separator
     monkeypatch.delenv("PERL5LIB", raising=False)
     _path, env2 = cr.find_tool([], [str(tool)])
     assert not env2["PERL5LIB"].endswith(os.pathsep)
@@ -221,9 +212,6 @@ def test_tool_version_stdout_stderr_and_empty(tmp_path):
     assert cr.tool_version(str(empty), {}) == ""
 
 
-# ---------------------------------------------------------------------------
-# capture_lcov
-# ---------------------------------------------------------------------------
 def _fake_geninfo(monkeypatch, version="geninfo: LCOV version 2.0"):
     monkeypatch.setattr(cr, "find_tool",
                         lambda names, extra=(): ("/fake/geninfo", {}))
@@ -335,35 +323,31 @@ def test_capture_lcov_does_not_break_on_success_with_empty_file(tmp_path,
 
     monkeypatch.setattr(cr, "run", fake_run)
     assert cr.capture_lcov("/repo", "/build", info_path) is False
-    # all 5 attempts consumed because the error mentions --branch-coverage
     assert len(calls) == 5
 
 
-# ---------------------------------------------------------------------------
-# parse_info
-# ---------------------------------------------------------------------------
 def test_parse_info_branches(tmp_path):
     info_path = str(tmp_path / "coverage.info")
     write_file(info_path, "\n".join([
         "TN:",
         "",
-        "DA:1,9",                       # before any SF -> ignored
+        "DA:1,9",
         "SF:/abs/a.hpp",
         "DA:1,5",
         "DA:2,0",
-        "DA:bad,1",                     # ValueError -> ignored
-        "DA:3",                         # too few fields -> ignored
+        "DA:bad,1",
+        "DA:3",
         "BRDA:1,0,0,3",
-        "BRDA:1,0,1,-",                 # '-' -> taken 0
+        "BRDA:1,0,1,-",
         "BRDA:2,1,0,4",
-        "BRDA:2,1,0,7",                 # max() merge
-        "BRDA:1,e0,0,1",                # throw edge (block) -> skip
-        "BRDA:1,0,e1,1",                # throw edge (branch) -> skip
-        "BRDA:3,0,0",                   # too few fields -> ignored
-        "BRDA:x,0,0,1",                 # ValueError -> ignored
-        "BRDA:2,1,1,",                  # empty taken -> 0
+        "BRDA:2,1,0,7",
+        "BRDA:1,e0,0,1",
+        "BRDA:1,0,e1,1",
+        "BRDA:3,0,0",
+        "BRDA:x,0,0,1",
+        "BRDA:2,1,1,",
         "garbage line",
-        "SF:/abs/a.hpp",                # duplicate SF -> same dict
+        "SF:/abs/a.hpp",
         "DA:4,2",
         "SF:/abs/b.hpp",
         "DA:1,1",
@@ -379,9 +363,6 @@ def test_parse_info_branches(tmp_path):
     assert files["/abs/b.hpp"]["lines"] == {1: 1}
 
 
-# ---------------------------------------------------------------------------
-# capture_gcov / _merge_gcov_json
-# ---------------------------------------------------------------------------
 def test_capture_gcov_no_tool(monkeypatch):
     monkeypatch.setattr(cr.shutil, "which", lambda name: None)
     assert cr.capture_gcov("/build") is None
@@ -467,20 +448,20 @@ def test_merge_gcov_json_bad_files(tmp_path):
 def test_merge_gcov_json_formats(tmp_path):
     path = str(tmp_path / "data.gcov.json.gz")
     data = {"files": [
-        {"file": "", "lines": []},                      # no filename -> skip
+        {"file": "", "lines": []},
         {"file": "/abs/old.hpp",
          "branches": [{"line_number": 1, "count": 3},
                       {"line_number": 1, "count": 5}],
-         "lines": [{"line_number": 0, "count": 9},      # <= 0 -> skip
+         "lines": [{"line_number": 0, "count": 9},
                    {"line_number": 1, "count": 2}]},
         {"file": "/abs/new.hpp",
          "lines": [{"line_number": 1, "count": 1,
                     "branches": [
                         {"count": 1},
-                        {"count": 0, "throw": True},    # exception edge
+                        {"count": 0, "throw": True},
                         {"count": 2},
                     ]},
-                   {"line_number": 2, "count": 1}]},     # no branches key
+                   {"line_number": 2, "count": 1}]},
     ]}
     _write_gz_json(path, data)
     files = {}
@@ -488,18 +469,13 @@ def test_merge_gcov_json_formats(tmp_path):
     assert files["/abs/old.hpp"]["branches"] == {
         (1, "g0", "0"): 3, (1, "g0", "1"): 5}
     assert files["/abs/old.hpp"]["lines"] == {1: 2}
-    # the throw edge is skipped *before* the index counter increments
     assert files["/abs/new.hpp"]["branches"] == {
         (1, "g0", "0"): 1, (1, "g0", "1"): 2}
     assert files["/abs/new.hpp"]["lines"] == {1: 1, 2: 1}
-    # merge again -> max() over existing counters
     cr._merge_gcov_json(path, files)
     assert files["/abs/old.hpp"]["branches"][(1, "g0", "1")] == 5
 
 
-# ---------------------------------------------------------------------------
-# check_module_zero_executable / line_anchor
-# ---------------------------------------------------------------------------
 def test_check_module_zero_executable(tmp_path):
     repo = str(tmp_path / "repo")
     assert cr.check_module_zero_executable(repo, "error") is False
@@ -524,9 +500,6 @@ def test_line_anchor_normalizes_whitespace():
     assert cr.line_anchor("a b") != cr.line_anchor("a c")
 
 
-# ---------------------------------------------------------------------------
-# load_coverage_exceptions / is_excepted
-# ---------------------------------------------------------------------------
 HEADER_LINES = ["line one", "line two", "line three"]
 
 
@@ -559,7 +532,7 @@ def test_load_coverage_exceptions_all_branches(tmp_path):
         _header_entry("cxx14/mod/missing.hpp", 1),
         _header_entry(valid_rel, 99),
         _header_entry(valid_rel, 0),
-        "%s:2 sha=ffffffffffff" % valid_rel,           # anchor mismatch
+        "%s:2 sha=ffffffffffff" % valid_rel,
         "this line is not a valid entry",
     ]))
     out, bad, directives = cr.load_coverage_exceptions(exc_path, repo)
@@ -615,9 +588,6 @@ def test_is_excepted():
     assert cr.is_excepted(exceptions, "g", 1) is False
 
 
-# ---------------------------------------------------------------------------
-# classify_file / disk_module_headers / aggregate
-# ---------------------------------------------------------------------------
 def test_classify_file_variants(tmp_path):
     include_root = str(tmp_path / "include")
     pkg = cr.PROF.package
@@ -641,7 +611,6 @@ def test_classify_file_variants(tmp_path):
     assert cr.classify_file(
         os.path.join(include_root, pkg, "algorithm", "readme.txt"),
         include_root) is None
-    # backslashes are normalized (leading "/" keeps it absolute on posix)
     win = "/" + valid[1:].replace("/", "\\")
     win_root = "/" + include_root[1:].replace("/", "\\")
     assert cr.classify_file(win, win_root) == (
@@ -707,9 +676,6 @@ def test_aggregate_filters_modules(tmp_path):
     assert only["algorithm"]
 
 
-# ---------------------------------------------------------------------------
-# summarize
-# ---------------------------------------------------------------------------
 def _summarize_fixture(tmp_path, exceptions=None):
     repo = build_repo(tmp_path, headers={
         "include/cxx14/algorithm/algo.hpp": ALGO_SRC,
@@ -762,7 +728,6 @@ def test_summarize_with_exceptions(tmp_path):
     assert rows["cxx14/algorithm/algo.hpp"]["line_covered"] == 2
     assert rows["cxx14/algorithm/empty.hpp"]["has_data"] is False
     assert rows["cxx14/algorithm/none.hpp"]["line_total"] == 0
-    # modules without disk headers have an empty summary
     assert summary["atomic"]["line_total"] == 0
     assert summary["atomic"]["files"] == []
 
@@ -786,32 +751,29 @@ def test_pct():
     assert cr.pct(1, 4) == 25.0
 
 
-# ---------------------------------------------------------------------------
-# gcov <= 14 signature-continuation normalization
-# ---------------------------------------------------------------------------
 _SIG_SRC = (
-    "inline int\n"                 # 1
-    "foo() noexcept\n"             # 2  uncovered signature continuation
-    "{\n"                          # 3
-    "  return 1;\n"                # 4
-    "}\n"                          # 5
-    "int\n"                        # 6
-    "bar() throw()\n"              # 7  uncovered signature continuation
-    "  : m_(0)\n"                  # 8
-    "{\n"                          # 9
-    "  return 2;\n"                # 10
-    "}\n"                          # 11
-    "int\n"                        # 12
-    "baz()\n"                      # 13 plain declarator: NOT normalized
-    "{\n"                          # 14
-    "  if (x)\n"                   # 15 control line: NOT normalized
-    "  {\n"                        # 16
-    "    return 3;\n"              # 17
-    "  }\n"                        # 18
-    "  return 4;\n"                # 19
-    "}\n"                          # 20
-    "void\n"                       # 21
-    "qux() noexcept; // decl\n"     # 22 declaration: no body follows
+    "inline int\n"
+    "foo() noexcept\n"
+    "{\n"
+    "  return 1;\n"
+    "}\n"
+    "int\n"
+    "bar() throw()\n"
+    "  : m_(0)\n"
+    "{\n"
+    "  return 2;\n"
+    "}\n"
+    "int\n"
+    "baz()\n"
+    "{\n"
+    "  if (x)\n"
+    "  {\n"
+    "    return 3;\n"
+    "  }\n"
+    "  return 4;\n"
+    "}\n"
+    "void\n"
+    "qux() noexcept; // decl\n"
 )
 
 
@@ -831,13 +793,10 @@ def test_signature_continuation_lines_edge_cases():
     assert cr.signature_continuation_lines(cov, None) == set()
     assert cr.signature_continuation_lines({"lines": {1: 0, 99: 0}},
                                            ["x"]) == set()
-    # covered lines and non-tail lines are never normalized
     assert cr.signature_continuation_lines(
         {"lines": {2: 1}}, ["foo() noexcept", "{"]) == set()
-    # blank/comment lines between signature and body are skipped
     assert cr.signature_continuation_lines(
         {"lines": {1: 0}}, ["foo() noexcept", "", "// comment", "{"]) == {1}
-    # signature at EOF with no body line is not normalized
     assert cr.signature_continuation_lines(
         {"lines": {1: 0}}, ["foo() noexcept"]) == set()
 
@@ -873,9 +832,6 @@ def test_signature_normalization_keeps_real_uncovered_lines(tmp_path):
         ("cxx14/algorithm/sig2.hpp", 4, "line")]
 
 
-# ---------------------------------------------------------------------------
-# read_source / snippet
-# ---------------------------------------------------------------------------
 def test_read_source(tmp_path):
     repo = str(tmp_path / "repo")
     write_file(os.path.join(repo, "include", "cxx14", "a.hpp"), "one\ntwo\n")
@@ -893,13 +849,10 @@ def test_snippet_variants():
     assert len(long) == 160 and long.endswith("...")
 
 
-# ---------------------------------------------------------------------------
-# decision-point analysis
-# ---------------------------------------------------------------------------
 def test_statement_text_scans_and_caches():
     lines = ["int a =", "  1 +", "  2;"]
     assert cr._statement_text(lines, 2) == "1 + 2;"
-    assert cr._statement_text(lines, 2) == "1 + 2;"      # cache hit
+    assert cr._statement_text(lines, 2) == "1 + 2;"
     assert cr._statement_text(["int a", "b"], 1) == "int a b"
     lines2 = ["int main() {", "  if (x) {", "    y();", "  }"]
     assert cr._statement_text(lines2, 2) == "if (x) {"
@@ -939,9 +892,6 @@ def test_is_decision_point_variants():
     assert _dp("plain statement;") is False
 
 
-# ---------------------------------------------------------------------------
-# iter_uncovered / uncovered_items / uncovered_structured
-# ---------------------------------------------------------------------------
 def _uncovered_fixture(tmp_path):
     repo = build_repo(tmp_path, headers={
         "include/cxx14/algorithm/algo.hpp": ALGO_SRC,
@@ -989,13 +939,11 @@ def test_uncovered_items_variants(tmp_path):
                         "if (x) {")
     assert items[1][1] == "branch 0/0"
     assert items[2][1].startswith("无覆盖率数据（")
-    # truncation
     truncated = cr.uncovered_items(per_module, summary, repo, "algorithm", 1,
                                    exceptions)
     assert truncated[0] == items[0]
     assert truncated[1][0] == "..."
     assert "被截断" in truncated[1][1]
-    # max_items=0 -> no truncation
     assert cr.uncovered_items(per_module, summary, repo, "algorithm", 0,
                               exceptions) == items
 
@@ -1018,9 +966,6 @@ def test_uncovered_structured_variants(tmp_path):
                       "kind": "nodata", "snippet": ""}
 
 
-# ---------------------------------------------------------------------------
-# main(): argument / environment errors
-# ---------------------------------------------------------------------------
 def run_main(monkeypatch, argv):
     monkeypatch.setattr(sys, "argv", ["coverage_report.py"] + list(argv))
     return cr.main()
@@ -1079,9 +1024,6 @@ def test_main_explicit_exceptions_parse_error_dies(tmp_path, monkeypatch,
     assert "无法解析" in capsys.readouterr().err
 
 
-# ---------------------------------------------------------------------------
-# main(): info-driven module reports / gates
-# ---------------------------------------------------------------------------
 def _module_repo(tmp_path, header=ALGO_SRC, extra_headers=None):
     headers = {"include/cxx14/error/error.hpp": header}
     headers.update(extra_headers or {})
@@ -1152,7 +1094,7 @@ def test_main_info_module_no_data_fails(tmp_path, monkeypatch, capsys):
     assert rc == 1
     out = capsys.readouterr().out
     assert "无覆盖率数据（模块测试尚未交付/未构建）" in out
-    assert "无覆盖率数据" in out            # text note per module
+    assert "无覆盖率数据" in out
     assert "覆盖率门禁 FAIL" in out
 
 
@@ -1189,9 +1131,6 @@ def test_main_info_module_branch_shortfall_fails(tmp_path, monkeypatch, capsys):
     assert "branch 0/1" in out
 
 
-# ---------------------------------------------------------------------------
-# main(): full-repo reports / gates
-# ---------------------------------------------------------------------------
 def _full_repo_fixture(tmp_path, skip=(), extra_docs=None, extra_tests=None):
     headers = {}
     for mod in cr.PUBLIC_MODULES:
@@ -1276,8 +1215,6 @@ def test_main_full_vacuum_and_exceptions(tmp_path, monkeypatch, capsys):
         },
         extra_tests={"tests/unit/algorithm/algorithm_test.cpp":
                      "TEST(Algo, X) {}\n"})
-    # a valid exception entry (line 2 has no gcov record) makes the text report
-    # print the "例外登记：N 条" line without affecting the denominator
     atomic_rel = "cxx14/atomic/atomic.hpp"
     write_file(os.path.join(repo, "include", "cxx14", "atomic",
                             "atomic.hpp"),
@@ -1308,9 +1245,6 @@ def test_main_full_no_exceptions_fails(tmp_path, monkeypatch, capsys):
     assert "覆盖率门禁 FAIL" in out
 
 
-# ---------------------------------------------------------------------------
-# main(): tool capture backends (all monkeypatched)
-# ---------------------------------------------------------------------------
 def _capture_repo(tmp_path):
     repo = _module_repo(tmp_path)
     build = tmp_path / "build"
@@ -1324,7 +1258,7 @@ def test_main_auto_lcov_success(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(cr, "parse_info", lambda path: {})
     rc = run_main(monkeypatch, ["--repo", repo, "--build-dir", build,
                                 "--module", "error"])
-    assert rc == 0          # report-only mode never fails
+    assert rc == 0
     assert "backend=lcov" in capsys.readouterr().out
 
 
@@ -1378,9 +1312,6 @@ def test_main_files_none_final_die(tmp_path, monkeypatch, capsys):
     assert "无法采集覆盖率数据" in capsys.readouterr().err
 
 
-# ---------------------------------------------------------------------------
-# module entry point + CLI integration
-# ---------------------------------------------------------------------------
 def test_module_entrypoint_runs_as_main(repo_root, monkeypatch, capsys):
     script = os.path.join(repo_root, "tools", "coverage_report.py")
     tools_dir = os.path.dirname(script)

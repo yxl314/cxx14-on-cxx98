@@ -144,7 +144,7 @@ struct dyn_thread_visibility_test : rl::test_suite<dyn_thread_visibility_test, 1
         return 0;
     }
 
-    void thread(unsigned /*index*/)
+    void thread(unsigned )
     {
         data($) = 1;
         HANDLE th = CreateThread(0, 0, &dyn_thread_visibility_test::thread, this, 0, 0);

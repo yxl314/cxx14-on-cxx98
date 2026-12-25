@@ -1,16 +1,3 @@
-/// \file
-// Range v3 library
-//
-//  Copyright Eric Niebler 2014-present
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-//
-
 #ifndef RANGES_V3_VIEW_EMPTY_HPP
 #define RANGES_V3_VIEW_EMPTY_HPP
 
@@ -24,8 +11,6 @@
 
 namespace ranges
 {
-    /// \addtogroup group-views
-    /// @{
     template<typename T>
     struct empty_view : view_interface<empty_view<T>, (cardinality)0>
     {
@@ -73,12 +58,11 @@ namespace ranges
             using ranges::views::empty;
         }
         template(typename T)(
-            requires cxx14::is_object<T>::value) //
+            requires cxx14::is_object<T>::value)
             using empty_view = ranges::empty_view<T>;
-    } // namespace cpp20
+    }
 
-    /// @}
-} // namespace ranges
+}
 
 #include <range/v3/detail/epilogue.hpp>
 #include <range/v3/detail/satisfy_boost_range.hpp>

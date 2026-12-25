@@ -59,7 +59,7 @@ struct test_pthread_mutex : rl::test_suite<test_pthread_mutex, 2>
         pthread_mutex_destroy(&mtx);
     }
 
-    void thread(unsigned /*index*/)
+    void thread(unsigned )
     {
         pthread_mutex_lock(&mtx);
         VAR(data) += 1;
@@ -71,7 +71,6 @@ struct test_pthread_mutex : rl::test_suite<test_pthread_mutex, 2>
             pthread_mutex_unlock(&mtx);
         }
 
-        //pthread_mutex_timedlock
     }
 };
 
@@ -200,7 +199,7 @@ struct test_pthread_rwlock : rl::test_suite<test_pthread_rwlock, 3>
         pthread_rwlock_destroy(&mtx);
     }
 
-    void thread(unsigned /*index*/)
+    void thread(unsigned )
     {
         pthread_rwlock_wrlock(&mtx);
         VAR(data) += 1;

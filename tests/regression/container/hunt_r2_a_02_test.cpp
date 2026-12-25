@@ -1,13 +1,3 @@
-// Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
-// 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
-// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
-
-// 回归用例：HUNT-R2-A-02 —— 序列容器（vector / vector<bool> / deque / list /
-// forward_list）拷贝赋值必须在 propagate_on_container_copy_assignment=true 时
-// 传播分配器实例（C++14 [container.requirements.general]/9）。修复前实现从不
-// 查询该 trait，目标容器保留旧分配器实例。
 #include <gtest/gtest.h>
 
 #include <cxx14/container/container.hpp>
@@ -19,8 +9,6 @@
 namespace
 {
 
-// 分配器全局账本：按 allocator 实例 id 分别记分配/释放。跨 allocator 释放
-// （旧实例释放新存储等）会让某个 id 的分账不平，直接断言失败。
 struct Ledger
 {
   enum
@@ -59,7 +47,6 @@ struct Ledger
   }
 };
 
-// 有状态分配器：id 判等；Propagate 控制 propagate_on_container_copy_assignment。
 template <typename T, bool Propagate>
 class LedgerAlloc
 {
@@ -137,14 +124,12 @@ inline std::size_t element_count(const Container& values)
   return count;
 }
 
-} // namespace
+}
 
-// REGRESSION: HUNT-R2-A-02
 TEST(ContainerRegression, HuntR2A02SequenceCopyAssignmentPropagatesAllocator)
 {
   Ledger::reset();
   {
-    // vector
     {
       typedef LedgerAlloc<int, true> Alloc;
       typedef cxx14::vector<int, Alloc> Vector;
@@ -156,14 +141,12 @@ TEST(ContainerRegression, HuntR2A02SequenceCopyAssignmentPropagatesAllocator)
       target.push_back(99);
 
       target = source;
-      // 修复前：target.get_allocator().id == 2（旧实例未传播）。
       EXPECT_EQ(1, target.get_allocator().id());
       EXPECT_EQ(static_cast<std::size_t>(2), target.size());
       EXPECT_EQ(11, target[0]);
       EXPECT_EQ(12, target[1]);
-      EXPECT_EQ(static_cast<std::size_t>(2), source.size()); // 源不变
+      EXPECT_EQ(static_cast<std::size_t>(2), source.size());
 
-      // 实例相等分支：传播实例（同值）后内容正确。
       Vector same_source((Alloc(3)));
       same_source.push_back(31);
       Vector same_target((Alloc(3)));
@@ -173,7 +156,6 @@ TEST(ContainerRegression, HuntR2A02SequenceCopyAssignmentPropagatesAllocator)
       EXPECT_EQ(static_cast<std::size_t>(1), same_target.size());
       EXPECT_EQ(31, same_target[0]);
 
-      // 目标为空（无存储）+ 实例不等：仍按源实例分配并传播。
       Vector empty_target((Alloc(16)));
       empty_target = source;
       EXPECT_EQ(1, empty_target.get_allocator().id());
@@ -182,7 +164,6 @@ TEST(ContainerRegression, HuntR2A02SequenceCopyAssignmentPropagatesAllocator)
       EXPECT_EQ(12, empty_target[1]);
     }
 
-    // vector<bool>
     {
       typedef LedgerAlloc<bool, true> Alloc;
       typedef cxx14::vector<bool, Alloc> BoolVector;
@@ -200,7 +181,6 @@ TEST(ContainerRegression, HuntR2A02SequenceCopyAssignmentPropagatesAllocator)
       EXPECT_FALSE(target[1]);
     }
 
-    // deque
     {
       typedef LedgerAlloc<int, true> Alloc;
       typedef cxx14::deque<int, Alloc> Deque;
@@ -218,7 +198,6 @@ TEST(ContainerRegression, HuntR2A02SequenceCopyAssignmentPropagatesAllocator)
       EXPECT_EQ(62, target[1]);
     }
 
-    // list
     {
       typedef LedgerAlloc<int, true> Alloc;
       typedef cxx14::list<int, Alloc> List;
@@ -236,7 +215,6 @@ TEST(ContainerRegression, HuntR2A02SequenceCopyAssignmentPropagatesAllocator)
       EXPECT_EQ(82, *(++target.begin()));
     }
 
-    // forward_list
     {
       typedef LedgerAlloc<int, true> Alloc;
       typedef cxx14::forward_list<int, Alloc> ForwardList;
@@ -254,7 +232,6 @@ TEST(ContainerRegression, HuntR2A02SequenceCopyAssignmentPropagatesAllocator)
       EXPECT_EQ(102, *(++target.begin()));
     }
 
-    // 无传播钩子（POC-CA=false）的对照：目标保留自身分配器实例。
     {
       typedef LedgerAlloc<int, false> Alloc;
       typedef cxx14::vector<int, Alloc> Vector;
@@ -279,7 +256,5 @@ TEST(ContainerRegression, HuntR2A02SequenceCopyAssignmentPropagatesAllocator)
       EXPECT_EQ(140, *list_target.begin());
     }
   }
-  // 旧存储由旧实例释放、新存储由传播后的实例释放：按 id 分账必须配平
-  // （跨 allocator 释放会破坏本断言）。
   EXPECT_TRUE(Ledger::balanced());
 }

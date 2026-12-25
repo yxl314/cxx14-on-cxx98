@@ -1,7 +1,3 @@
-/*
- * Copyright (c) 2021-2025 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #include <numeric>
 #include <testing-tools/cxx14_init.h>
 #include <type_traits>
@@ -12,10 +8,6 @@
 #include <cpp-sort/probes.h>
 #include <cxx14/cxx14.hpp>
 #include <testing-tools/rapidcheck_cxx14.h>
-
-//
-// Common tests for measures of presortedness
-//
 
 TEMPLATE_TEST_CASE( "test every probe with all_equal distribution", "[probe]",
                     decltype(cppsort::probe::block),
@@ -32,9 +24,6 @@ TEMPLATE_TEST_CASE( "test every probe with all_equal distribution", "[probe]",
                     decltype(cppsort::probe::spear),
                     decltype(cppsort::probe::sus) )
 {
-    // First property formalized by Mannila
-    // Ensure that all measures of presortedness return 0 when
-    // given a collection where all elements are equal
 
     cxx14::vector<int> collection(50, 5);
     std::decay_t<TestType> mop;
@@ -57,9 +46,6 @@ TEMPLATE_TEST_CASE( "test every probe with a sorted collection", "[probe]",
                     decltype(cppsort::probe::spear),
                     decltype(cppsort::probe::sus) )
 {
-    // First property formalized by Mannila
-    // Ensure that all measures of presortedness return 0 when
-    // given a collection where all elements are sorted
 
     cxx14::vector<int> collection(50);
     cxx14::iota(collection.begin(), collection.end(), 0);
@@ -83,9 +69,6 @@ TEMPLATE_TEST_CASE( "test every probe with a 0 or 1 element", "[probe]",
                     decltype(cppsort::probe::spear),
                     decltype(cppsort::probe::sus) )
 {
-    // First property formalized by Mannila
-    // Ensure that all measures of presortedness return 0 when
-    // given a collection with 0 or 1 element
 
     std::decay_t<TestType> mop;
 
@@ -116,8 +99,6 @@ TEMPLATE_TEST_CASE( "test M(aX) <= |X| + M(X) for most probes M", "[probe]",
                     decltype(cppsort::probe::runs),
                     decltype(cppsort::probe::sus) )
 {
-    // Fifth property formalized by Mannila
-    // The following probes don't satisfy it: ham, osc, spear
 
     rc::prop("M(⟨a⟩X) ≤ |X| + M(X)", [](const cxx14::vector<int>& sequence) {
         std::decay_t<TestType> mop;

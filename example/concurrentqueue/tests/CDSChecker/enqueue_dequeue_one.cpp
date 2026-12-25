@@ -1,7 +1,3 @@
-// ©2013 Cameron Desrochers.
-// Distributed under the simplified BSD license (see the LICENSE file that
-// should have come with this file).
-
 #include "model-checker/include/threads.h"
 #include "corealgo.h"
 

@@ -1,32 +1,12 @@
-/*
-    Copyright 2005-2014 Intel Corporation.  All Rights Reserved.
-
-    This file is part of Threading Building Blocks. Threading Building Blocks is free software;
-    you can redistribute it and/or modify it under the terms of the GNU General Public License
-    version 2  as  published  by  the  Free Software Foundation.  Threading Building Blocks is
-    distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the
-    implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
-    See  the GNU General Public License for more details.   You should have received a copy of
-    the  GNU General Public License along with Threading Building Blocks; if not, write to the
-    Free Software Foundation, Inc.,  51 Franklin St,  Fifth Floor,  Boston,  MA 02110-1301 USA
-
-    As a special exception,  you may use this file  as part of a free software library without
-    restriction.  Specifically,  if other files instantiate templates  or use macros or inline
-    functions from this file, or you compile this file and link it with other files to produce
-    an executable,  this file does not by itself cause the resulting executable to be covered
-    by the GNU General Public License. This exception does not however invalidate any other
-    reasons why the executable file might be covered by the GNU General Public License.
-*/
-
 #include "ittnotify_config.h"
 
 #if ITT_PLATFORM==ITT_PLATFORM_WIN
 #define PATH_MAX 512
-#else /* ITT_PLATFORM!=ITT_PLATFORM_WIN */
+#else
 #include <limits.h>
 #include <dlfcn.h>
 #include <errno.h>
-#endif /* ITT_PLATFORM==ITT_PLATFORM_WIN */
+#endif
 #include <stdio.h>
 #include <stdlib.h>
 #include <stdarg.h>
@@ -75,7 +55,6 @@ static const char* ittnotify_lib_name = "libittnotify.dylib";
     #define ITT_ANDROID_LOGD(...)
 #endif
 
-/* default location of userapi collector on Android */
 #define ANDROID_ITTNOTIFY_DEFAULT_PATH  "/data/data/com.intel.vtune/intel/libittnotify.so"
 #endif
 
@@ -86,7 +65,7 @@ static const char* ittnotify_lib_name = "libittnotify.dylib";
 #else
 #define LIB_VAR_NAME INTEL_LIBITTNOTIFY64
 #endif
-#endif /* LIB_VAR_NAME */
+#endif
 
 #define ITT_MUTEX_INIT_AND_LOCK(p) {                                 \
         if (!p.mutex_initialized)                                    \
@@ -107,23 +86,20 @@ const int _N_(err) = 0;
 
 typedef int (__itt_init_ittlib_t)(const char*, __itt_group_id);
 
-/* this define used to control initialization function name. */
 #ifndef __itt_init_ittlib_name
 ITT_EXTERN_C int _N_(init_ittlib)(const char*, __itt_group_id);
 static __itt_init_ittlib_t* __itt_init_ittlib_ptr = _N_(init_ittlib);
 #define __itt_init_ittlib_name __itt_init_ittlib_ptr
-#endif /* __itt_init_ittlib_name */
+#endif
 
 typedef void (__itt_fini_ittlib_t)(void);
 
-/* this define used to control finalization function name. */
 #ifndef __itt_fini_ittlib_name
 ITT_EXTERN_C void _N_(fini_ittlib)(void);
 static __itt_fini_ittlib_t* __itt_fini_ittlib_ptr = _N_(fini_ittlib);
 #define __itt_fini_ittlib_name __itt_fini_ittlib_ptr
-#endif /* __itt_fini_ittlib_name */
+#endif
 
-/* building pointers to imported funcs */
 #undef ITT_STUBV
 #undef ITT_STUB
 #define ITT_STUB(api,type,name,args,params,ptr,group,format)   \
@@ -185,18 +161,17 @@ static __itt_group_alias group_alias[] = {
     { "KMP_FOR_TPROFILE", (__itt_group_id)(__itt_group_control | __itt_group_thread | __itt_group_sync  | __itt_group_mark) },
     { "KMP_FOR_TCHECK",   (__itt_group_id)(__itt_group_control | __itt_group_thread | __itt_group_sync  | __itt_group_fsync | __itt_group_mark | __itt_group_suppress) },
     { NULL,               (__itt_group_none) },
-    { api_version,        (__itt_group_none) } /* !!! Just to avoid unused code elimination !!! */
+    { api_version,        (__itt_group_none) }
 };
 
 #pragma pack(pop)
 
 #if ITT_PLATFORM==ITT_PLATFORM_WIN
 #pragma warning(push)
-#pragma warning(disable: 4054) /* warning C4054: 'type cast' : from function pointer 'XXX' to data pointer 'void *' */
-#endif /* ITT_PLATFORM==ITT_PLATFORM_WIN */
+#pragma warning(disable: 4054)
+#endif
 
 static __itt_api_info api_list[] = {
-/* Define functions with static implementation */
 #undef ITT_STUB
 #undef ITT_STUBV
 #define ITT_STUB(api,type,name,args,params,nameindll,group,format) { ITT_TO_STR(ITT_JOIN(__itt_,nameindll)), (void**)(void*)&ITTNOTIFY_NAME(name), (void*)(size_t)&ITT_VERSIONIZE(ITT_JOIN(_N_(name),_init)), (void*)(size_t)&ITT_VERSIONIZE(ITT_JOIN(_N_(name),_init)), (__itt_group_id)(group)},
@@ -204,7 +179,6 @@ static __itt_api_info api_list[] = {
 #define __ITT_INTERNAL_INIT
 #include "ittnotify_static.h"
 #undef __ITT_INTERNAL_INIT
-/* Define functions without static implementation */
 #undef ITT_STUB
 #undef ITT_STUBV
 #define ITT_STUB(api,type,name,args,params,nameindll,group,format) {ITT_TO_STR(ITT_JOIN(__itt_,nameindll)), (void**)(void*)&ITTNOTIFY_NAME(name), (void*)(size_t)&ITT_VERSIONIZE(ITT_JOIN(_N_(name),_init)), NULL, (__itt_group_id)(group)},
@@ -215,84 +189,78 @@ static __itt_api_info api_list[] = {
 
 #if ITT_PLATFORM==ITT_PLATFORM_WIN
 #pragma warning(pop)
-#endif /* ITT_PLATFORM==ITT_PLATFORM_WIN */
+#endif
 
-/* private, init thread info item. used for internal purposes */
 static __itt_thread_info init_thread_info = {
-    (const char*)NULL,                        /* nameA */
+    (const char*)NULL,
 #if defined(UNICODE) || defined(_UNICODE)
-    (const wchar_t*)NULL,                     /* nameW */
+    (const wchar_t*)NULL,
 #else
-    (void*)NULL,                              /* nameW */
+    (void*)NULL,
 #endif
-    0,                                        /* tid */
-    __itt_thread_normal,                      /* state */
-    0,                                        /* extra1 */
-    (void*)NULL,                              /* extra2 */
-    (__itt_thread_info*)NULL                  /* next */
+    0,
+    __itt_thread_normal,
+    0,
+    (void*)NULL,
+    (__itt_thread_info*)NULL
 };
 
-/* private, NULL domain item. used for internal purposes */
 static __itt_domain null_domain = {
-    0,                                        /* flags:  disabled by default */
-    (const char*)NULL,                        /* nameA */
+    0,
+    (const char*)NULL,
 #if defined(UNICODE) || defined(_UNICODE)
-    (const wchar_t*)NULL,                     /* nameW */
+    (const wchar_t*)NULL,
 #else
-    (void*)NULL,                              /* nameW */
+    (void*)NULL,
 #endif
-    0,                                        /* extra1 */
-    (void*)NULL,                              /* extra2 */
-    (__itt_domain*)NULL                       /* next */
+    0,
+    (void*)NULL,
+    (__itt_domain*)NULL
 };
 
-/* private, NULL string handle item. used for internal purposes */
 static __itt_string_handle null_string_handle = {
-    (const char*)NULL,                        /* strA */
+    (const char*)NULL,
 #if defined(UNICODE) || defined(_UNICODE)
-    (const wchar_t*)NULL,                     /* strW */
+    (const wchar_t*)NULL,
 #else
-    (void*)NULL,                              /* strW */
+    (void*)NULL,
 #endif
-    0,                                        /* extra1 */
-    (void*)NULL,                              /* extra2 */
-    (__itt_string_handle*)NULL                /* next */
+    0,
+    (void*)NULL,
+    (__itt_string_handle*)NULL
 };
 
 static const char dll_path[PATH_MAX] = { 0 };
 
-/* static part descriptor which handles. all notification api attributes. */
 __itt_global _N_(_ittapi_global) = {
-    ITT_MAGIC,                                     /* identification info */
-    ITT_MAJOR, ITT_MINOR, API_VERSION_BUILD,       /* version info */
-    0,                                             /* api_initialized */
-    0,                                             /* mutex_initialized */
-    0,                                             /* atomic_counter */
-    MUTEX_INITIALIZER,                             /* mutex */
-    NULL,                                          /* dynamic library handle */
-    NULL,                                          /* error_handler */
-    (const char**)&dll_path,                       /* dll_path_ptr */
-    (__itt_api_info*)&api_list,                    /* api_list_ptr */
-    NULL,                                          /* next __itt_global */
-    (__itt_thread_info*)&init_thread_info,         /* thread_list */
-    (__itt_domain*)&null_domain,                   /* domain_list */
-    (__itt_string_handle*)&null_string_handle,     /* string_list */
-    __itt_collection_normal                        /* collection state */
+    ITT_MAGIC,
+    ITT_MAJOR, ITT_MINOR, API_VERSION_BUILD,
+    0,
+    0,
+    0,
+    MUTEX_INITIALIZER,
+    NULL,
+    NULL,
+    (const char**)&dll_path,
+    (__itt_api_info*)&api_list,
+    NULL,
+    (__itt_thread_info*)&init_thread_info,
+    (__itt_domain*)&null_domain,
+    (__itt_string_handle*)&null_string_handle,
+    __itt_collection_normal
 };
 
 typedef void (__itt_api_init_t)(__itt_global*, __itt_group_id);
 typedef void (__itt_api_fini_t)(__itt_global*);
 
-/* ========================================================================= */
-
 #ifdef ITT_NOTIFY_EXT_REPORT
 ITT_EXTERN_C void _N_(error_handler)(__itt_error_code, va_list args);
-#endif /* ITT_NOTIFY_EXT_REPORT */
+#endif
 
 #if ITT_PLATFORM==ITT_PLATFORM_WIN
 #pragma warning(push)
-#pragma warning(disable: 4055) /* warning C4055: 'type cast' : from data pointer 'void *' to function pointer 'XXX' */
-#endif /* ITT_PLATFORM==ITT_PLATFORM_WIN */
+#pragma warning(disable: 4055)
+#endif
 
 static void __itt_report_error(__itt_error_code code, ...)
 {
@@ -305,13 +273,13 @@ static void __itt_report_error(__itt_error_code code, ...)
     }
 #ifdef ITT_NOTIFY_EXT_REPORT
     _N_(error_handler)(code, args);
-#endif /* ITT_NOTIFY_EXT_REPORT */
+#endif
     va_end(args);
 }
 
 #if ITT_PLATFORM==ITT_PLATFORM_WIN
 #pragma warning(pop)
-#endif /* ITT_PLATFORM==ITT_PLATFORM_WIN */
+#endif
 
 #if ITT_PLATFORM==ITT_PLATFORM_WIN
 static __itt_domain* ITTAPI ITT_VERSIONIZE(ITT_JOIN(_N_(domain_createW),_init))(const wchar_t* name)
@@ -340,9 +308,9 @@ static __itt_domain* ITTAPI ITT_VERSIONIZE(ITT_JOIN(_N_(domain_createW),_init))(
 }
 
 static __itt_domain* ITTAPI ITT_VERSIONIZE(ITT_JOIN(_N_(domain_createA),_init))(const char* name)
-#else  /* ITT_PLATFORM!=ITT_PLATFORM_WIN */
+#else
 static __itt_domain* ITTAPI ITT_VERSIONIZE(ITT_JOIN(_N_(domain_create),_init))(const char* name)
-#endif /* ITT_PLATFORM==ITT_PLATFORM_WIN */
+#endif
 {
     __itt_domain *h_tail, *h;
 
@@ -399,9 +367,9 @@ static __itt_string_handle* ITTAPI ITT_VERSIONIZE(ITT_JOIN(_N_(string_handle_cre
 }
 
 static __itt_string_handle* ITTAPI ITT_VERSIONIZE(ITT_JOIN(_N_(string_handle_createA),_init))(const char* name)
-#else  /* ITT_PLATFORM!=ITT_PLATFORM_WIN */
+#else
 static __itt_string_handle* ITTAPI ITT_VERSIONIZE(ITT_JOIN(_N_(string_handle_create),_init))(const char* name)
-#endif /* ITT_PLATFORM==ITT_PLATFORM_WIN */
+#endif
 {
     __itt_string_handle *h_tail, *h;
 
@@ -430,8 +398,6 @@ static __itt_string_handle* ITTAPI ITT_VERSIONIZE(ITT_JOIN(_N_(string_handle_cre
     __itt_mutex_unlock(&_N_(_ittapi_global).mutex);
     return h;
 }
-
-/* -------------------------------------------------------------------------- */
 
 static void ITTAPI ITT_VERSIONIZE(ITT_JOIN(_N_(pause),_init))(void)
 {
@@ -499,9 +465,9 @@ static int ITTAPI ITT_VERSIONIZE(ITT_JOIN(_N_(thr_name_setW),_init))(const wchar
 }
 
 static void ITTAPI ITT_VERSIONIZE(ITT_JOIN(_N_(thread_set_nameA),_init))(const char* name)
-#else  /* ITT_PLATFORM==ITT_PLATFORM_WIN */
+#else
 static void ITTAPI ITT_VERSIONIZE(ITT_JOIN(_N_(thread_set_name),_init))(const char* name)
-#endif /* ITT_PLATFORM==ITT_PLATFORM_WIN */
+#endif
 {
     TIDT tid = __itt_thread_id();
     __itt_thread_info *h_tail, *h;
@@ -515,13 +481,13 @@ static void ITTAPI ITT_VERSIONIZE(ITT_JOIN(_N_(thread_set_name),_init))(const ch
             ITTNOTIFY_NAME(thread_set_nameA)(name);
             return;
         }
-#else  /* ITT_PLATFORM==ITT_PLATFORM_WIN */
+#else
         if (ITTNOTIFY_NAME(thread_set_name) && ITTNOTIFY_NAME(thread_set_name) != ITT_VERSIONIZE(ITT_JOIN(_N_(thread_set_name),_init)))
         {
             ITTNOTIFY_NAME(thread_set_name)(name);
             return;
         }
-#endif /* ITT_PLATFORM==ITT_PLATFORM_WIN */
+#endif
     }
 
     __itt_mutex_lock(&_N_(_ittapi_global).mutex);
@@ -545,13 +511,13 @@ static int ITTAPI ITT_VERSIONIZE(ITT_JOIN(_N_(thr_name_setA),_init))(const char*
     ITT_VERSIONIZE(ITT_JOIN(_N_(thread_set_nameA),_init))(name);
     return 0;
 }
-#else  /* ITT_PLATFORM==ITT_PLATFORM_WIN */
+#else
 static int ITTAPI ITT_VERSIONIZE(ITT_JOIN(_N_(thr_name_set),_init))(const char* name, int namelen)
 {
     ITT_VERSIONIZE(ITT_JOIN(_N_(thread_set_name),_init))(name);
     return 0;
 }
-#endif /* ITT_PLATFORM==ITT_PLATFORM_WIN */
+#endif
 
 static void ITTAPI ITT_VERSIONIZE(ITT_JOIN(_N_(thread_ignore),_init))(void)
 {
@@ -591,15 +557,9 @@ static void ITTAPI ITT_VERSIONIZE(ITT_JOIN(_N_(thr_ignore),_init))(void)
 static void ITTAPI ITT_VERSIONIZE(ITT_JOIN(_N_(enable_attach),_init))(void)
 {
 #ifdef __ANDROID__
-    /*
-     * if LIB_VAR_NAME env variable were set before then stay previous value
-     * else set default path
-    */
     setenv(ITT_TO_STR(LIB_VAR_NAME), ANDROID_ITTNOTIFY_DEFAULT_PATH, 0);
 #endif
 }
-
-/* -------------------------------------------------------------------------- */
 
 static const char* __itt_fsplit(const char* s, const char* sep, const char** out, int* len)
 {
@@ -657,11 +617,6 @@ static const char* __itt_fsplit(const char* s, const char* sep, const char** out
     return &s[i];
 }
 
-/* This function return value of env variable that placed into static buffer.
- * !!! The same static buffer is used for subsequent calls. !!!
- * This was done to aviod dynamic allocation for few calls.
- * Actually we need this function only four times.
- */
 static const char* __itt_get_env_var(const char* name)
 {
 #define MAX_ENV_VALUE_SIZE 4086
@@ -683,9 +638,6 @@ static const char* __itt_get_env_var(const char* name)
         }
         else
         {
-            /* If environment variable is empty, GetEnvirornmentVariables()
-             * returns zero (number of characters (not including terminating null),
-             * and GetLastError() returns ERROR_SUCCESS. */
             DWORD err = GetLastError();
             if (err == ERROR_SUCCESS)
                 return env_value;
@@ -693,7 +645,7 @@ static const char* __itt_get_env_var(const char* name)
             if (err != ERROR_ENVVAR_NOT_FOUND)
                 __itt_report_error(__itt_error_cant_read_env, name, (int)err);
         }
-#else  /* ITT_PLATFORM!=ITT_PLATFORM_WIN */
+#else
         char* env = getenv(name);
         if (env != NULL)
         {
@@ -708,7 +660,7 @@ static const char* __itt_get_env_var(const char* name)
             } else
                 __itt_report_error(__itt_error_env_too_long, name, (size_t)len, (size_t)(max_len - 1));
         }
-#endif /* ITT_PLATFORM==ITT_PLATFORM_WIN */
+#endif
     }
     return NULL;
 }
@@ -808,7 +760,7 @@ static const char* __itt_get_lib_name(void)
 
 #ifndef min
 #define min(a,b) (a) < (b) ? (a) : (b)
-#endif /* min */
+#endif
 
 static __itt_group_id __itt_get_groups(void)
 {
@@ -836,9 +788,6 @@ static __itt_group_id __itt_get_groups(void)
                 }
             }
         }
-        /* TODO: !!! Workaround for bug with warning for unknown group !!!
-         * Should be fixed in new initialization scheme.
-         * Now the following groups should be set always. */
         for (i = 0; group_list[i].id != __itt_group_none; i++)
             if (group_list[i].id != __itt_group_all &&
                 group_list[i].id > __itt_group_splitter_min &&
@@ -867,29 +816,18 @@ static int __itt_lib_version(lib_t lib)
     return 0;
 }
 
-/* It's not used right now! Comment it out to avoid warnings.
-static void __itt_reinit_all_pointers(void)
-{
-    register int i;
-    // Fill all pointers with initial stubs
-    for (i = 0; _N_(_ittapi_global).api_list_ptr[i].name != NULL; i++)
-        *_N_(_ittapi_global).api_list_ptr[i].func_ptr = _N_(_ittapi_global).api_list_ptr[i].init_func;
-}
-*/
-
 static void __itt_nullify_all_pointers(void)
 {
     int i;
-    /* Nulify all pointers except domain_create and string_handle_create */
     for (i = 0; _N_(_ittapi_global).api_list_ptr[i].name != NULL; i++)
         *_N_(_ittapi_global).api_list_ptr[i].func_ptr = _N_(_ittapi_global).api_list_ptr[i].null_func;
 }
 
 #if ITT_PLATFORM==ITT_PLATFORM_WIN
 #pragma warning(push)
-#pragma warning(disable: 4054) /* warning C4054: 'type cast' : from function pointer 'XXX' to data pointer 'void *' */
-#pragma warning(disable: 4055) /* warning C4055: 'type cast' : from data pointer 'void *' to function pointer 'XXX' */
-#endif /* ITT_PLATFORM==ITT_PLATFORM_WIN */
+#pragma warning(disable: 4054)
+#pragma warning(disable: 4055)
+#endif
 
 ITT_EXTERN_C void _N_(fini_ittlib)(void)
 {
@@ -910,11 +848,6 @@ ITT_EXTERN_C void _N_(fini_ittlib)(void)
 
                 __itt_nullify_all_pointers();
 
- /* TODO: !!! not safe !!! don't support unload so far.
-  *             if (_N_(_ittapi_global).lib != NULL)
-  *                 __itt_unload_lib(_N_(_ittapi_global).lib);
-  *             _N_(_ittapi_global).lib = NULL;
-  */
                 _N_(_ittapi_global).api_initialized = 0;
                 current_thread = 0;
             }
@@ -929,14 +862,14 @@ ITT_EXTERN_C int _N_(init_ittlib)(const char* lib_name, __itt_group_id init_grou
     __itt_group_id groups;
 #ifdef ITT_COMPLETE_GROUP
     __itt_group_id zero_group = __itt_group_none;
-#endif /* ITT_COMPLETE_GROUP */
+#endif
     static volatile TIDT current_thread = 0;
 
     if (!_N_(_ittapi_global).api_initialized)
     {
 #ifndef ITT_SIMPLE_INIT
         ITT_MUTEX_INIT_AND_LOCK(_N_(_ittapi_global));
-#endif /* ITT_SIMPLE_INIT */
+#endif
 
         if (!_N_(_ittapi_global).api_initialized)
         {
@@ -960,7 +893,6 @@ ITT_EXTERN_C int _N_(init_ittlib)(const char* lib_name, __itt_group_id init_grou
                         case 0:
                             groups = __itt_group_legacy;
                         case 1:
-                            /* Fill all pointers from dynamic library */
                             for (i = 0; _N_(_ittapi_global).api_list_ptr[i].name != NULL; i++)
                             {
                                 if (_N_(_ittapi_global).api_list_ptr[i].group & groups & init_groups)
@@ -968,12 +900,11 @@ ITT_EXTERN_C int _N_(init_ittlib)(const char* lib_name, __itt_group_id init_grou
                                     *_N_(_ittapi_global).api_list_ptr[i].func_ptr = (void*)__itt_get_proc(_N_(_ittapi_global).lib, _N_(_ittapi_global).api_list_ptr[i].name);
                                     if (*_N_(_ittapi_global).api_list_ptr[i].func_ptr == NULL)
                                     {
-                                        /* Restore pointers for function with static implementation */
                                         *_N_(_ittapi_global).api_list_ptr[i].func_ptr = _N_(_ittapi_global).api_list_ptr[i].null_func;
                                         __itt_report_error(__itt_error_no_symbol, lib_name, _N_(_ittapi_global).api_list_ptr[i].name);
 #ifdef ITT_COMPLETE_GROUP
                                         zero_group = (__itt_group_id)(zero_group | _N_(_ittapi_global).api_list_ptr[i].group);
-#endif /* ITT_COMPLETE_GROUP */
+#endif
                                     }
                                 }
                                 else
@@ -982,14 +913,13 @@ ITT_EXTERN_C int _N_(init_ittlib)(const char* lib_name, __itt_group_id init_grou
 
                             if (groups == __itt_group_legacy)
                             {
-                                /* Compatibility with legacy tools */
                                 ITTNOTIFY_NAME(thread_ignore)  = ITTNOTIFY_NAME(thr_ignore);
 #if ITT_PLATFORM==ITT_PLATFORM_WIN
                                 ITTNOTIFY_NAME(sync_createA)   = ITTNOTIFY_NAME(sync_set_nameA);
                                 ITTNOTIFY_NAME(sync_createW)   = ITTNOTIFY_NAME(sync_set_nameW);
-#else  /* ITT_PLATFORM!=ITT_PLATFORM_WIN */
+#else
                                 ITTNOTIFY_NAME(sync_create)    = ITTNOTIFY_NAME(sync_set_name);
-#endif /* ITT_PLATFORM==ITT_PLATFORM_WIN */
+#endif
                                 ITTNOTIFY_NAME(sync_prepare)   = ITTNOTIFY_NAME(notify_sync_prepare);
                                 ITTNOTIFY_NAME(sync_cancel)    = ITTNOTIFY_NAME(notify_sync_cancel);
                                 ITTNOTIFY_NAME(sync_acquired)  = ITTNOTIFY_NAME(notify_sync_acquired);
@@ -1000,7 +930,7 @@ ITT_EXTERN_C int _N_(init_ittlib)(const char* lib_name, __itt_group_id init_grou
                             for (i = 0; _N_(_ittapi_global).api_list_ptr[i].name != NULL; i++)
                                 if (_N_(_ittapi_global).api_list_ptr[i].group & zero_group)
                                     *_N_(_ittapi_global).api_list_ptr[i].func_ptr = _N_(_ittapi_global).api_list_ptr[i].null_func;
-#endif /* ITT_COMPLETE_GROUP */
+#endif
                             break;
                         case 2:
                             __itt_api_init_ptr = (__itt_api_init_t*)(size_t)__itt_get_proc(_N_(_ittapi_global).lib, "__itt_api_init");
@@ -1016,9 +946,9 @@ ITT_EXTERN_C int _N_(init_ittlib)(const char* lib_name, __itt_group_id init_grou
                         __itt_report_error(__itt_error_no_module, lib_name,
 #if ITT_PLATFORM==ITT_PLATFORM_WIN
                             __itt_system_error()
-#else  /* ITT_PLATFORM==ITT_PLATFORM_WIN */
+#else
                             dlerror()
-#endif /* ITT_PLATFORM==ITT_PLATFORM_WIN */
+#endif
                         );
                     }
                 }
@@ -1028,17 +958,15 @@ ITT_EXTERN_C int _N_(init_ittlib)(const char* lib_name, __itt_group_id init_grou
                 }
                 _N_(_ittapi_global).api_initialized = 1;
                 current_thread = 0;
-                /* !!! Just to avoid unused code elimination !!! */
                 if (__itt_fini_ittlib_ptr == _N_(fini_ittlib)) current_thread = 0;
             }
         }
 
 #ifndef ITT_SIMPLE_INIT
         __itt_mutex_unlock(&_N_(_ittapi_global).mutex);
-#endif /* ITT_SIMPLE_INIT */
+#endif
     }
 
-    /* Evaluating if any function ptr is non empty and it's in init_groups */
     for (i = 0; _N_(_ittapi_global).api_list_ptr[i].name != NULL; i++)
         if (*_N_(_ittapi_global).api_list_ptr[i].func_ptr != _N_(_ittapi_global).api_list_ptr[i].null_func &&
             _N_(_ittapi_global).api_list_ptr[i].group & init_groups)
@@ -1055,5 +983,5 @@ ITT_EXTERN_C __itt_error_handler_t* _N_(set_error_handler)(__itt_error_handler_t
 
 #if ITT_PLATFORM==ITT_PLATFORM_WIN
 #pragma warning(pop)
-#endif /* ITT_PLATFORM==ITT_PLATFORM_WIN */
+#endif
 

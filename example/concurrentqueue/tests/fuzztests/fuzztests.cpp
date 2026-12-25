@@ -1,9 +1,3 @@
-// ©2013-2014 Cameron Desrochers.
-// Distributed under the simplified BSD license (see the LICENSE file that
-// should have come with this file).
-
-// Fuzz (random) tests for moodycamel::ConcurrentQueue
-
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -36,7 +30,7 @@
 
 void failHook()
 {
-	(void)1;		// Attach debuggers here
+	(void)1;
 }
 
 #define _STR(x) #x
@@ -59,7 +53,6 @@ enum test_type {
 	multithread_produce_and_consume,
 	completely_random,
 	
-	// Core algo tests
 	core_add_only_list,
 	core_thread_local,
 	
@@ -398,7 +391,6 @@ bool run_test(uint64_t seed, int iterations, test_type& out_type, const char*& o
 					largestOpCount = opCounts[i];
 				}
 			}
-			// Note: If you're wondering where all the memory goes, it's mostly here!
 			std::vector<unsigned int> itemStates(largestOpCount * threadCount * 2);
 			for (std::size_t j = 0; j != itemStates.size(); ++j) {
 				itemStates[j] = 0;
@@ -411,7 +403,7 @@ bool run_test(uint64_t seed, int iterations, test_type& out_type, const char*& o
 					ProducerToken pt(q);
 					int item;
 					int opCount = opCounts[i];
-					std::vector<int> lastItems(threadCount * 2);		// * 2 because there's two producer queues per thread (one implicit, one explicit)
+					std::vector<int> lastItems(threadCount * 2);
 					for (int j = 0; j != threadCount * 2; ++j) {
 						lastItems[j] = -1;
 					}
@@ -511,7 +503,7 @@ bool run_test(uint64_t seed, int iterations, test_type& out_type, const char*& o
 				threads[i].join();
 			}
 #if MCDBGQ_TRACKMEM
-			auto stats = q.getMemStats();		// Make available under debugger
+			auto stats = q.getMemStats();
 			((void)stats);
 #endif		
 			
@@ -635,7 +627,7 @@ static const char* timestamp()
 	static char buf[32];
 	time_t time = std::time(NULL);
 	strcpy(buf, std::asctime(std::localtime(&time)));
-	buf[strlen(buf) - 1] = '\0';	// Remove trailing newline
+	buf[strlen(buf) - 1] = '\0';
 	return buf;
 }
 
@@ -655,8 +647,6 @@ void on_signal(int signal)
 	std::unique_lock<std::mutex> lock(g_signal_handler_mutex);
 	auto seed = g_seed.load(std::memory_order_acquire);
 	
-	// Technically undefined behaviour to use stdlib functions,
-	// but oh well
 	const char* error = signal == SIGABRT ?
 		"Abort detected (assertion failed?)" :
 		"Segmentation fault detected!";
@@ -695,17 +685,14 @@ int main(int argc, char** argv)
 	bool singleSeed = false;
 	uint64_t seed = 0;
 	
-	// Disable buffering (so that when run in, e.g., Sublime Text, the output appears as it is written)
 	std::setvbuf(stdout, nullptr, _IONBF, 0);
 	
-	// Isolate the executable name
 	std::string progName = argv[0];
 	auto slash = progName.find_last_of("/\\");
 	if (slash != std::string::npos) {
 		progName = progName.substr(slash + 1);
 	}
 	
-	// Parse command line options
 	if (argc > 1) {
 		bool printHelp = false;
 		bool error = false;
@@ -722,11 +709,10 @@ int main(int argc, char** argv)
 				
 				++i;
 				seed = 0;
-				// hex
 				for (int j = 0; argv[i][j] != '\0'; ++j) {
 					char ch = static_cast<char>(std::tolower(argv[i][j]));
 					if (j == 1 && seed == 0 && ch == 'x') {
-						continue;	// Skip 0x, if any
+						continue;
 					}
 					else if (ch >= 'a' && ch <= 'f') {
 						seed = (seed << 4) | (10 + ch - 'a');
@@ -802,13 +788,12 @@ int main(int argc, char** argv)
 	}
 	else {
 #ifdef _WIN32
-		AddVectoredExceptionHandler(1 /* first? */, &se_handler);
+		AddVectoredExceptionHandler(1 , &se_handler);
 #endif
 		
 		uint32_t iteration = 0;
 		while (true) {
 			seed = (static_cast<uint64_t>(std::time(NULL)) << 32) | iteration++;
-			// MurmurHash3 64-bit finalizer
 			seed ^= seed >> 33;
 			seed *= 0xff51afd7ed558ccd;
 			seed ^= seed >> 33;
@@ -826,7 +811,7 @@ int main(int argc, char** argv)
 				std::ofstream fout(LOG_FILE, std::ios::app);
 				fout << "*** Exception thrown: " << e.what() << "\n      Seed: " << std::hex << seed << "\n      Test: " << test_names[test] << std::endl;
 				std::printf("*** Exception thrown: %s\n      Seed: %08x%08x\n      Test: %s\n\n", e.what(), (uint32_t)(seed >> 32), (uint32_t)(seed), test_names[test]);
-				std::exit(2);		// There shouldn't be any exceptions!
+				std::exit(2);
 			}
 			catch (...) {
 				std::ofstream fout(LOG_FILE, std::ios::app);

@@ -1,13 +1,3 @@
-// Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
-// 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
-// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
-
-// container 序列容器半区：`array` 单元测试。
-//
-// 契约来源：docs/test-contract/container-sequences.md §1.1（行 1–14，A 类）。
-// 只使用公开聚合头；纯 C++98 + gtest。
 #include <gtest/gtest.h>
 
 #include <cxx14/container/container.hpp>
@@ -16,11 +6,6 @@
 #include <stdexcept>
 #include <utility>
 
-// CONTRACT: container-sequences:1
-// CONTRACT: container-sequences:2
-// CONTRACT: container-sequences:4
-// CONTRACT: container-sequences:5
-// 聚合初始化、元素连续存储、operator[]/front/back/data（const 与非 const）。
 TEST(SeqArray, AggregateInitializationAndElementAccess)
 {
   cxx14::array<int, 3> values = {{1, 2, 3}};
@@ -43,7 +28,6 @@ TEST(SeqArray, AggregateInitializationAndElementAccess)
   EXPECT_EQ(10, const_values.front());
   EXPECT_EQ(30, const_values.back());
 
-  // 连续存储：data() 指向首元素，且 &a[i] == data() + i。
   int* raw = values.data();
   const int* const_raw = const_values.data();
   EXPECT_EQ(raw, &values[0]);
@@ -55,8 +39,6 @@ TEST(SeqArray, AggregateInitializationAndElementAccess)
   EXPECT_EQ(30, const_raw[2]);
 }
 
-// CONTRACT: container-sequences:8
-// size()/max_size()/empty()：size 恒为 N；N==0 的零长数组必须被支持。
 TEST(SeqArray, SizeMaxSizeAndEmptyIncludingZeroExtent)
 {
   const cxx14::array<long, 4> four = {{1, 2, 3, 4}};
@@ -72,8 +54,6 @@ TEST(SeqArray, SizeMaxSizeAndEmptyIncludingZeroExtent)
   EXPECT_EQ(static_cast<int*>(0), empty.data());
 }
 
-// CONTRACT: container-sequences:3
-// at()：越界抛 out_of_range（const / 非 const 两版），合法下标返回正常引用。
 TEST(SeqArray, AtChecksBoundsAndThrowsOutOfRange)
 {
   cxx14::array<int, 3> values = {{7, 8, 9}};
@@ -90,9 +70,6 @@ TEST(SeqArray, AtChecksBoundsAndThrowsOutOfRange)
   EXPECT_THROW(const_values.at(3), std::out_of_range);
 }
 
-// CONTRACT: container-sequences:6
-// CONTRACT: container-sequences:7
-// begin/cbegin/end/cend 与 rbegin/crbegin/rend/crend（指针迭代器语义）。
 TEST(SeqArray, IteratorsAndReverseIterators)
 {
   cxx14::array<int, 4> values = {{1, 2, 3, 4}};
@@ -133,9 +110,6 @@ TEST(SeqArray, IteratorsAndReverseIterators)
   EXPECT_EQ(4321, reverse_sum);
 }
 
-// CONTRACT: container-sequences:9
-// CONTRACT: container-sequences:10
-// fill() 覆盖全部元素；成员 swap() 交换全部元素。
 TEST(SeqArray, FillAndMemberSwap)
 {
   cxx14::array<int, 3> lhs = {{1, 2, 3}};
@@ -159,9 +133,6 @@ TEST(SeqArray, FillAndMemberSwap)
     EXPECT_EQ(0, rhs[i]);
 }
 
-// CONTRACT: container-sequences:11
-// CONTRACT: container-sequences:12
-// tuple 协议：get<I>（左值/const 左值）与 tuple_size/tuple_element 偏特化。
 TEST(SeqArray, TupleProtocol)
 {
   cxx14::array<int, 3> values = {{11, 22, 33}};
@@ -188,8 +159,6 @@ TEST(SeqArray, TupleProtocol)
   EXPECT_EQ(6, last);
 }
 
-// CONTRACT: container-sequences:13
-// 六个自由比较运算符：逐元素字典序。
 TEST(SeqArray, ComparisonOperators)
 {
   const cxx14::array<int, 3> abc = {{1, 2, 3}};
@@ -218,8 +187,6 @@ TEST(SeqArray, ComparisonOperators)
   EXPECT_TRUE(abc > abb);
 }
 
-// CONTRACT: container-sequences:14
-// 自由函数 swap(a, b) 等价于成员 swap。
 TEST(SeqArray, NonMemberSwap)
 {
   cxx14::array<int, 3> lhs = {{1, 2, 3}};

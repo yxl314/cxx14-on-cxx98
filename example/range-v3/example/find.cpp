@@ -1,26 +1,3 @@
-// Range v3 library
-//
-//  Copyright Jeff Garland 2017
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-//
-
-///[find]
-// vector:   *i: 6
-// didn't find 10
-// *i: 6
-// *i: 2
-// *i after ++ (2 expected): 2
-// array:    *i: 6
-// list:     *i: 6
-// fwd_list: *i: 4
-// deque:    *i: 6
-
 #include <array>
 #include <deque>
 #include <forward_list>
@@ -39,11 +16,11 @@ main()
 
     std::vector<int> v{6, 2, 6, 4, 6, 1};
     {
-        auto i = ranges::find(v, 6); // 1 2 3 4 5 6
+        auto i = ranges::find(v, 6);
         cout << "*i: " << *i << '\n';
     }
     {
-        auto i = ranges::find(v, 10); // 1 2 3 4 5 6
+        auto i = ranges::find(v, 10);
         if(i == ranges::end(v))
         {
             cout << "didn't find 10\n";
@@ -115,4 +92,3 @@ main()
     }
     cout << '\n';
 }
-///[find]

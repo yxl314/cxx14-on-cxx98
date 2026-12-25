@@ -1,34 +1,6 @@
-/*
- * Copyright (c) 2015-2022 Morwenn
- * SPDX-License-Identifier: MIT
- */
-
-/*
-    pdqsort.h - Pattern-defeating quicksort.
-
-    Copyright (c) 2021 Orson Peters
-
-    This software is provided 'as-is', without any express or implied warranty. In no event will the
-    authors be held liable for any damages arising from the use of this software.
-
-    Permission is granted to anyone to use this software for any purpose, including commercial
-    applications, and to alter it and redistribute it freely, subject to the following restrictions:
-
-    1. The origin of this software must not be misrepresented; you must not claim that you wrote the
-       original software. If you use this software in a product, an acknowledgment in the product
-       documentation would be appreciated but is not required.
-
-    2. Altered source versions must be plainly marked as such, and must not be misrepresented as
-       being the original software.
-
-    3. This notice may not be removed or altered from any source distribution.
-*/
 #ifndef CPPSORT_DETAIL_PDQSORT_H_
 #define CPPSORT_DETAIL_PDQSORT_H_
 
-////////////////////////////////////////////////////////////
-// Headers
-////////////////////////////////////////////////////////////
 #include <algorithm>
 #include <cstddef>
 #include <iterator>
@@ -44,7 +16,7 @@
 #include <cxx14/cxx14.hpp>
 
 #ifdef __MINGW32__
-#   include <cstdint> // std::uintptr_t
+#   include <cstdint>
 #endif
 
 namespace cppsort
@@ -53,25 +25,17 @@ namespace detail
 {
     namespace pdqsort_detail {
         enum {
-            // Partitions below this size are sorted using insertion sort.
             insertion_sort_threshold = 24,
 
-            // Partitions above this size use Tukey's ninther to select the pivot.
             ninther_threshold = 128,
 
-            // When we detect an already sorted partition, attempt an insertion sort that allows this
-            // amount of element moves before giving up.
             partial_insertion_sort_limit = 8,
 
-            // Must be multiple of 8 due to loop unrolling, and < 256 to fit in unsigned char.
             block_size = 64,
 
-            // Cacheline size, assumes power of two.
             cacheline_size = 64
         };
 
-        // Sorts [begin, end) using insertion sort with the given comparison function. Assumes
-        // *(begin - 1) is an element smaller than or equal to any element in [begin, end).
         template<typename RandomAccessIterator, typename Compare, typename Projection>
         auto unguarded_insertion_sort(RandomAccessIterator begin, RandomAccessIterator end,
                                       Compare compare, Projection projection)
@@ -87,7 +51,6 @@ namespace detail
                 auto sift = cur;
                 auto sift_1 = cxx14::prev(cur);
 
-                // Compare first so we can avoid 2 moves for an element already positioned correctly.
                 if (comp(proj(*sift), proj(*sift_1))) {
                     auto tmp = iter_move(sift);
                     auto&& tmp_proj = proj(tmp);
@@ -102,9 +65,6 @@ namespace detail
             }
         }
 
-        // Attempts to use insertion sort on [begin, end). Will return false if more than
-        // partial_insertion_sort_limit elements were moved, and abort sorting. Otherwise it will
-        // successfully sort and return true.
         template<typename RandomAccessIterator, typename Compare, typename Projection>
         auto partial_insertion_sort(RandomAccessIterator begin, RandomAccessIterator end,
                                     Compare compare, Projection projection)
@@ -121,7 +81,6 @@ namespace detail
                 auto sift = cur;
                 auto sift_1 = cxx14::prev(cur);
 
-                // Compare first so we can avoid 2 moves for an element already positioned correctly.
                 if (comp(proj(*sift), proj(*sift_1))) {
                     auto tmp = iter_move(sift);
                     auto&& tmp_proj = proj(tmp);
@@ -165,8 +124,6 @@ namespace detail
             using utility::iter_swap;
 
             if (use_swaps) {
-                // This case is needed for the descending distribution, where we need
-                // to have proper swapping for pdqsort to remain O(n).
                 for (std::size_t i = 0 ; i < num ; ++i) {
                     iter_swap(first + offsets_l[i], last - offsets_r[i]);
                 }
@@ -185,11 +142,6 @@ namespace detail
             }
         }
 
-        // Partitions [begin, end) around pivot *begin using comparison function compare. Elements equal
-        // to the pivot are put in the right-hand partition. Returns the position of the pivot after
-        // partitioning and whether the passed sequence already was correctly partitioned. Assumes the
-        // pivot is a median of at least 3 elements and that [begin, end) is at least
-        // insertion_sort_threshold long. Uses branchless partitioning.
         template<typename RandomAccessIterator, typename Compare, typename Projection>
         auto partition_right_branchless(RandomAccessIterator begin, RandomAccessIterator end,
                                         Compare compare, Projection projection)
@@ -200,32 +152,22 @@ namespace detail
             auto&& comp = utility::as_function(compare);
             auto&& proj = utility::as_function(projection);
 
-            // Move pivot into local for speed.
             auto pivot = iter_move(begin);
             auto&& pivot_proj = proj(pivot);
 
             RandomAccessIterator first = begin;
             RandomAccessIterator last = end;
 
-            // Find the first element greater than or equal than the pivot (the median of 3 guarantees
-            // this exists).
             while (comp(proj(*++first), pivot_proj));
 
-            // Find the first element strictly smaller than the pivot. We have to guard this search if
-            // there was no element before *first.
             if (first - 1 == begin) while (first < last && !comp(proj(*--last), pivot_proj));
             else                    while (                !comp(proj(*--last), pivot_proj));
 
-            // If the first pair of elements that should be swapped to partition are the same element,
-            // the passed in sequence already was correctly partitioned.
             bool already_partitioned = first >= last;
             if (!already_partitioned) {
                 iter_swap(first, last);
                 ++first;
 
-                // The following branchless partitioning is derived from "BlockQuicksort: How Branch
-                // Mispredictions don't affect Quicksort" by Stefan Edelkamp and Armin Weiss, but
-                // heavily micro-optimized.
 #ifdef __MINGW32__
                 unsigned char offsets_l_storage[block_size + cacheline_size];
                 unsigned char offsets_r_storage[block_size + cacheline_size];
@@ -244,13 +186,10 @@ namespace detail
                 num_l = num_r = start_l = start_r = 0;
 
                 while (first < last) {
-                    // Fill up offset blocks with elements that are on the wrong side.
-                    // First we determine how much elements are considered for each offset block.
                     std::size_t num_unknown = last - first;
                     std::size_t left_split = num_l == 0 ? (num_r == 0 ? num_unknown / 2 : num_unknown) : 0;
                     std::size_t right_split = num_r == 0 ? (num_unknown - left_split) : 0;
 
-                    // Fill the offset blocks.
                     if (left_split >= block_size) {
                         for (std::size_t i = 0 ; i < block_size ;) {
                             offsets_l[num_l] = i++; num_l += not comp(proj(*first), pivot_proj); ++first;
@@ -288,7 +227,6 @@ namespace detail
                         }
                     }
 
-                    // Swap elements and update block sizes and first/last boundaries.
                     std::size_t num = (cxx14::min)(num_l, num_r);
                     swap_offsets(offsets_l_base, offsets_r_base,
                                  offsets_l + start_l, offsets_r + start_r,
@@ -309,7 +247,6 @@ namespace detail
                     }
                 }
 
-                // We have now fully identified [first, last)'s proper position. Swap the last elements.
                 if (num_l) {
                     offsets_l += start_l;
                     while (num_l--) {
@@ -327,7 +264,6 @@ namespace detail
                 }
             }
 
-            // Put the pivot in the right place.
             auto pivot_pos = first - 1;
             *begin = iter_move(pivot_pos);
             *pivot_pos = static_cast<typename std::remove_reference<decltype((pivot))>::type&&>(pivot);
@@ -335,11 +271,6 @@ namespace detail
             return cxx14::make_pair(pivot_pos, already_partitioned);
         }
 
-        // Partitions [begin, end) around pivot *begin using comparison function compare. Elements equal
-        // to the pivot are put in the right-hand partition. Returns the position of the pivot after
-        // partitioning and whether the passed sequence already was correctly partitioned. Assumes the
-        // pivot is a median of at least 3 elements and that [begin, end) is at least
-        // insertion_sort_threshold long.
         template<typename RandomAccessIterator, typename Compare, typename Projection>
         auto partition_right(RandomAccessIterator begin, RandomAccessIterator end,
                              Compare compare, Projection projection)
@@ -350,36 +281,25 @@ namespace detail
             auto&& comp = utility::as_function(compare);
             auto&& proj = utility::as_function(projection);
 
-            // Move pivot into local for speed.
             auto pivot = iter_move(begin);
             auto&& pivot_proj = proj(pivot);
 
             RandomAccessIterator first = begin;
             RandomAccessIterator last = end;
 
-            // Find the first element greater than or equal than the pivot (the median of 3 guarantees
-            // this exists).
             while (comp(proj(*++first), pivot_proj));
 
-            // Find the first element strictly smaller than the pivot. We have to guard this search if
-            // there was no element before *first.
             if (first - 1 == begin) while (first < last && !comp(proj(*--last), pivot_proj));
             else                    while (                !comp(proj(*--last), pivot_proj));
 
-            // If the first pair of elements that should be swapped to partition are the same element,
-            // the passed in sequence already was correctly partitioned.
             bool already_partitioned = first >= last;
 
-            // Keep swapping pairs of elements that are on the wrong side of the pivot. Previously
-            // swapped pairs guard the searches, which is why the first iteration is special-cased
-            // above.
             while (first < last) {
                 iter_swap(first, last);
                 while (comp(proj(*++first), pivot_proj));
                 while (!comp(proj(*--last), pivot_proj));
             }
 
-            // Put the pivot in the right place.
             RandomAccessIterator pivot_pos = first - 1;
             *begin = iter_move(pivot_pos);
             *pivot_pos = static_cast<typename std::remove_reference<decltype((pivot))>::type&&>(pivot);
@@ -387,8 +307,6 @@ namespace detail
             return cxx14::make_pair(pivot_pos, already_partitioned);
         }
 
-        // Similar function to the one above, except elements equal to the pivot are put to the left of
-        // the pivot and it doesn't check or return if the passed sequence already was partitioned.
         template<typename RandomAccessIterator, typename Compare, typename Projection>
         auto partition_left(RandomAccessIterator begin, RandomAccessIterator end,
                             Compare compare, Projection projection)
@@ -437,16 +355,14 @@ namespace detail
             constexpr bool is_branchless =
                 utility::is_probably_branchless_comparison_v<Compare, projected_type> &&
                 utility::is_probably_branchless_projection_v<Projection, value_type>;
-            (void)is_branchless; // Silence a -Wunused-but-set-variable false positive
+            (void)is_branchless;
 
             auto&& comp = utility::as_function(compare);
             auto&& proj = utility::as_function(projection);
 
-            // Use a while loop for tail recursion elimination.
             while (true) {
                 difference_type size = end - begin;
 
-                // Insertion sort is faster for small arrays.
                 if (size < insertion_sort_threshold) {
                     if (leftmost) {
                         insertion_sort(begin, end, static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
@@ -456,7 +372,6 @@ namespace detail
                     return;
                 }
 
-                // Choose pivot as median of 3 or pseudomedian of 9.
                 difference_type s2 = size / 2;
                 if (size > ninther_threshold) {
                     iter_sort3(begin, begin + s2, end - 1, compare, projection);
@@ -468,31 +383,22 @@ namespace detail
                     iter_sort3(begin + s2, begin, end - 1, compare, projection);
                 }
 
-                // If *(begin - 1) is the end of the right partition of a previous partition operation
-                // there is no element in [begin, end) that is smaller than *(begin - 1). Then if our
-                // pivot compares equal to *(begin - 1) we change strategy, putting equal elements in
-                // the left partition, greater elements in the right partition. We do not have to
-                // recurse on the left partition, since it's sorted (all equal).
                 if (!leftmost && !comp(proj(*(begin - 1)), proj(*begin))) {
                     begin = partition_left(begin, end, compare, projection) + 1;
                     continue;
                 }
 
-                // Partition and get results.
                 cxx14::pair<RandomAccessIterator, bool> part_result = is_branchless ?
                     partition_right_branchless(begin, end, compare, projection) :
                     partition_right(begin, end, compare, projection);
                 RandomAccessIterator pivot_pos = part_result.first;
                 bool already_partitioned = part_result.second;
 
-                // Check for a highly unbalanced partition.
                 difference_type l_size = pivot_pos - begin;
                 difference_type r_size = end - (pivot_pos + 1);
                 bool highly_unbalanced = l_size < size / 8 || r_size < size / 8;
 
-                // If we got a highly unbalanced partition we shuffle elements to break many patterns.
                 if (highly_unbalanced) {
-                    // If we had too many bad partitions, switch to heapsort to guarantee O(n log n).
                     if (--bad_allowed == 0) {
                         heapsort(static_cast<typename std::remove_reference<decltype((begin))>::type&&>(begin), static_cast<typename std::remove_reference<decltype((end))>::type&&>(end),
                                  static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
@@ -523,8 +429,6 @@ namespace detail
                         }
                     }
                 } else {
-                    // If we were decently balanced and we tried to sort an already partitioned
-                    // sequence try to use insertion sort.
                     if (already_partitioned &&
                         partial_insertion_sort(begin, pivot_pos, compare, projection) &&
                         partial_insertion_sort(pivot_pos + 1, end, compare, projection)) {
@@ -532,8 +436,6 @@ namespace detail
                     }
                 }
 
-                // Sort the left partition first using recursion and do tail recursion elimination for
-                // the right-hand partition.
                 pdqsort_loop(begin, pivot_pos, compare, projection, bad_allowed, leftmost);
                 begin = pivot_pos + 1;
                 leftmost = false;
@@ -555,4 +457,4 @@ namespace detail
     }
 }}
 
-#endif // CPPSORT_DETAIL_PDQSORT_H_
+#endif

@@ -1,26 +1,3 @@
-// Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
-// 授权，并依 GCC Runtime Exception v3.1 授予额外许可；
-// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
-
-// chrono/const 单元测试：1.1.1 属性族「const-volatile-mutable」的 const 面。
-//
-// 覆盖目标（只 include 公开模块聚合头，黑盒）：
-//   * const duration / const time_point 对象、const 引用、const 指针上的
-//     observer 与全部 const 成员（count() / time_since_epoch()）调用；
-//   * const 对象参与算术、比较、duration_cast / time_point_cast、时钟转换、
-//     common_type 与隐式转换（C++14 的 const 实参可用性）；
-//   * 成员函数「cv + 返回类型 + 非 ref 限定」的精确签名（成员函数指针，
-//     类型不符即编译失败：同时锁住 count()/time_since_epoch() 的单 const 重载、
-//     返回 by-value、mutator 的返回左值引用）；
-//   * 自由函数与时钟函数的 const 引用形参（函数指针精确类型）；
-//   * const 对象在 traits 层的可构造/可赋值边界（const 左值不可被赋值）。
-//
-// 本模块在 C++14 公开面没有 volatile 成员、
-// const/non-const 重载对、ref 限定成员或 mutable 成员（对照见
-// docs/验证/1.1.1/chrono.md），因此本文件固化的是 const 面本身，防回归。
-
 #include <gtest/gtest.h>
 
 #include <cxx14/chrono/chrono.hpp>
@@ -45,7 +22,6 @@ using cxx14::chrono::system_clock;
 using cxx14::chrono::time_point;
 using cxx14::chrono::time_point_cast;
 
-// 只提供 duration 的最小 Clock（与 time_point_test.cpp 同口径）。
 struct test_clock
 {
   typedef milliseconds duration;
@@ -54,9 +30,8 @@ struct test_clock
 typedef time_point<test_clock> test_time_point;
 typedef time_point<test_clock, seconds> test_time_point_sec;
 
-} // namespace
+}
 
-// 1.1.1 const 面：const duration 对象上的 observer（count() 为 const 成员）。
 TEST(ChronoConst, DurationObserversOnConstObject)
 {
   const duration<int> integer_duration(42);
@@ -76,7 +51,6 @@ TEST(ChronoConst, DurationObserversOnConstObject)
   EXPECT_EQ(42, const_ptr->count());
 }
 
-// 1.1.1 const 面：const duration 对象参与一元/二元算术与比较（const 形参）。
 TEST(ChronoConst, DurationArithmeticOnConstObject)
 {
   const seconds lhs(10);
@@ -98,20 +72,18 @@ TEST(ChronoConst, DurationArithmeticOnConstObject)
   EXPECT_TRUE(rhs < lhs);
   EXPECT_TRUE(rhs <= lhs);
 
-  // 跨周期比较：两侧都是 const 对象。
   const milliseconds ten_thousand(10000);
   EXPECT_TRUE(ten_thousand == lhs);
   EXPECT_TRUE(lhs == ten_thousand);
   EXPECT_TRUE(lhs <= ten_thousand);
 }
 
-// 1.1.1 const 面：const duration 实参进入 duration_cast / 隐式安全转换 / 拷贝。
 TEST(ChronoConst, DurationConversionsFromConstObject)
 {
   const seconds source(2);
   const milliseconds wide_source(2500);
 
-  const milliseconds from_source = source; // 安全方向隐式转换
+  const milliseconds from_source = source;
   EXPECT_EQ(2000, from_source.count());
 
   const milliseconds cast = duration_cast<milliseconds>(source);
@@ -123,7 +95,7 @@ TEST(ChronoConst, DurationConversionsFromConstObject)
   EXPECT_EQ(2, copy.count());
 
   seconds assigned(0);
-  assigned = source; // 从 const 左值拷贝赋值（const 形参）
+  assigned = source;
   EXPECT_EQ(2, assigned.count());
 
   const duration<cxx14::int64_t> widened = source;
@@ -132,7 +104,6 @@ TEST(ChronoConst, DurationConversionsFromConstObject)
   EXPECT_EQ(2.0, floating.count());
 }
 
-// 1.1.1 const 面：const time_point 对象上的 observer（time_since_epoch() const）。
 TEST(ChronoConst, TimePointObserversOnConstObject)
 {
   const test_time_point epoch;
@@ -153,7 +124,6 @@ TEST(ChronoConst, TimePointObserversOnConstObject)
   EXPECT_TRUE(value < maximum);
 }
 
-// 1.1.1 const 面：const time_point 参与加减、比较、cast 与安全转换构造。
 TEST(ChronoConst, TimePointArithmeticOnConstObject)
 {
   const test_time_point lhs(milliseconds(5000));
@@ -182,11 +152,10 @@ TEST(ChronoConst, TimePointArithmeticOnConstObject)
   EXPECT_EQ(5, cast.time_since_epoch().count());
 
   const test_time_point_sec second_source(seconds(2));
-  const test_time_point widened = second_source; // 安全方向隐式转换
+  const test_time_point widened = second_source;
   EXPECT_EQ(2000, widened.time_since_epoch().count());
 }
 
-// 1.1.1 const 面：const time_point 进入时钟转换（to_time_t 取 const 引用）。
 TEST(ChronoConst, ClockConversionAcceptsConstTimePoint)
 {
   const system_clock::time_point fixed = system_clock::from_time_t(1234567890);
@@ -196,7 +165,6 @@ TEST(ChronoConst, ClockConversionAcceptsConstTimePoint)
   const system_clock::time_point &const_ref = fixed;
   EXPECT_EQ(via_ref, system_clock::to_time_t(const_ref));
 
-  // 时钟 now() 的结果可绑定到 const 对象/const 引用（不比较绝对时刻）。
   const high_resolution_clock::time_point sample = high_resolution_clock::now();
   const high_resolution_clock::time_point &sample_ref = sample;
   EXPECT_TRUE(sample_ref.time_since_epoch().count() >= 0);
@@ -206,11 +174,6 @@ TEST(ChronoConst, ClockConversionAcceptsConstTimePoint)
   EXPECT_EQ(0, steady_elapsed.count());
 }
 
-// 1.1.1 const 面：成员函数的 cv 限定 / 返回类型 / 无 ref 限定 精确签名。
-// 成员函数指针类型不匹配即编译失败，因此本测试同时锁住：
-//   * count()/time_since_epoch() 是「唯一 const 重载」且按值返回 rep/duration；
-//   * 一元 +/- 为 const；复合赋值/自增为 mutator，返回左值引用；
-//   * 成员函数不是 `&`/`&&` ref 限定（C++14 的 std::chrono 也不带限定）。
 TEST(ChronoConst, MemberFunctionCvAndReturnTypes)
 {
   typedef duration<int> plain_duration;
@@ -258,8 +221,6 @@ TEST(ChronoConst, MemberFunctionCvAndReturnTypes)
   EXPECT_TRUE(point_minus_assign_pointer != 0);
 }
 
-// 1.1.1 const 面：自由运算符 / cast / 时钟函数的 const 引用形参精确签名。
-// 函数指针类型含形参 cv，类型不匹配即编译失败。
 TEST(ChronoConst, FreeAndClockFunctionConstParameters)
 {
   seconds (*add_pointer)(const seconds &, const seconds &) =
@@ -299,7 +260,6 @@ TEST(ChronoConst, FreeAndClockFunctionConstParameters)
   EXPECT_EQ(7, cast_pointer(milliseconds(7500)).count());
 }
 
-// 1.1.1 const 面：const 对象在 traits 层的构造/赋值边界。
 TEST(ChronoConst, ConstObjectTraitMatrix)
 {
   EXPECT_TRUE((cxx14::is_constructible<seconds, const seconds &>::value));
@@ -319,7 +279,6 @@ TEST(ChronoConst, ConstObjectTraitMatrix)
   EXPECT_TRUE((cxx14::is_copy_constructible<const test_time_point>::value));
 }
 
-// 1.1.1 const 面：const 对象作为 common_type 的转换源（公共类型接受 const）。
 TEST(ChronoConst, CommonTypeAcceptsConstObject)
 {
   const seconds source(3);

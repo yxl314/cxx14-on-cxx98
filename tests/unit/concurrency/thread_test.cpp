@@ -1,16 +1,3 @@
-// Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
-// 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
-// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
-
-// thread 模块单元测试：生命周期、可调用构造、join/detach/joinable、thread::id、
-// this_thread、hash<thread::id> 与 swap。
-//
-// 契约行：docs/test-contract/concurrency.md #1 / #2 / #3 / #26。
-// 只包含模块聚合头 <cxx14/concurrency/concurrency.hpp>（chrono 类型经它转出）。
-// 线程同步一律 mutex + condition_variable 握手；终止类契约用 gtest 子进程 death test。
-
 #include <gtest/gtest.h>
 
 #include <cxx14/concurrency/concurrency.hpp>
@@ -28,7 +15,6 @@ void set_latch(cxx14_test::Latch *__latch) { __latch->set(); }
 
 void throwing_task() { throw 42; }
 
-// 0~7 元可调用体：把 (实参之和) 写回 *out，用于验证实参按值拷贝进线程状态。
 struct Adder
 {
   int *out;
@@ -50,10 +36,8 @@ struct Adder
   { *out = __a1 + __a2 + __a3 + __a4 + __a5 + __a6 + __a7; }
 };
 
-} // namespace
+}
 
-// CONTRACT: concurrency:1
-// 默认构造：不 joinable，get_id() 等于默认 id。
 TEST(Thread, DefaultConstructedIsNotJoinable)
 {
   cxx14::thread t;
@@ -61,8 +45,6 @@ TEST(Thread, DefaultConstructedIsNotJoinable)
   EXPECT_TRUE(t.get_id() == cxx14::thread::id());
 }
 
-// CONTRACT: concurrency:1
-// 可调用构造：joinable、id 非默认、join 之后不 joinable 且函数已执行。
 TEST(Thread, ConstructJoinRunsCallable)
 {
   int out = 0;
@@ -74,8 +56,6 @@ TEST(Thread, ConstructJoinRunsCallable)
   EXPECT_EQ(5, out);
 }
 
-// CONTRACT: concurrency:1
-// 0~7 元实参构造：逐元数实例化，验证实参被按值拷贝进线程状态并按值调用。
 TEST(Thread, CallableWithZeroToSevenArguments)
 {
   int out = -1;
@@ -114,16 +94,13 @@ TEST(Thread, CallableWithZeroToSevenArguments)
   EXPECT_EQ(28, out);
 }
 
-// CONTRACT: concurrency:1
-// CONTRACT: concurrency:26
-// tag 移动构造 / tag 移动赋值 / 成员 swap / 自由 swap：源变不 joinable，目标接管 id。
 TEST(Thread, TagMoveAndSwapTransferOwnership)
 {
   cxx14_test::Latch latch;
   cxx14::thread a(set_latch, &latch);
   const cxx14::thread::id id_a = a.get_id();
 
-  cxx14::thread b(cxx14::move(a));       // 移动构造（tag 载体）
+  cxx14::thread b(cxx14::move(a));
   EXPECT_FALSE(a.joinable());
   EXPECT_TRUE(b.joinable());
   EXPECT_TRUE(b.get_id() == id_a);
@@ -134,14 +111,13 @@ TEST(Thread, TagMoveAndSwapTransferOwnership)
   cxx14::thread c;
   cxx14::thread d(set_latch, &latch2);
   const cxx14::thread::id id_d = d.get_id();
-  c = cxx14::move(d);                    // 移动赋值（tag 载体）
+  c = cxx14::move(d);
   EXPECT_FALSE(d.joinable());
   EXPECT_TRUE(c.joinable());
   EXPECT_TRUE(c.get_id() == id_d);
   c.join();
   latch2.wait();
 
-  // swap：成员/自由函数都只交换 id，不破坏 joinable 状态。
   cxx14_test::Latch latch3;
   cxx14_test::Latch latch4;
   cxx14::thread e(set_latch, &latch3);
@@ -160,8 +136,6 @@ TEST(Thread, TagMoveAndSwapTransferOwnership)
   latch4.wait();
 }
 
-// CONTRACT: concurrency:1
-// detach：立即不 joinable；后台函数仍会执行（用闩锁等待其真正跑完，避免竞态）。
 TEST(Thread, DetachMakesNotJoinableButRuns)
 {
   cxx14_test::Latch latch;
@@ -172,8 +146,6 @@ TEST(Thread, DetachMakesNotJoinableButRuns)
   latch.wait();
 }
 
-// CONTRACT: concurrency:1
-// 非 joinable 状态调用 join/detach → system_error；join/detach 后再次调用同样抛。
 TEST(Thread, JoinDetachOnNonJoinableThrowsSystemError)
 {
   cxx14::thread empty;
@@ -190,8 +162,6 @@ TEST(Thread, JoinDetachOnNonJoinableThrowsSystemError)
   EXPECT_THROW(detached.detach(), cxx14::system_error);
 }
 
-// CONTRACT: concurrency:1
-// native_handle：joinable 线程可取原生句柄，且该调用不改变 joinable / id。
 TEST(Thread, NativeHandleDoesNotChangeState)
 {
   cxx14_test::Latch latch;
@@ -204,11 +174,8 @@ TEST(Thread, NativeHandleDoesNotChangeState)
   latch.wait();
 }
 
-// CONTRACT: concurrency:1
-// hardware_concurrency：返回提示值；无法检测时标准允许返回 0。
 TEST(Thread, HardwareConcurrencyIsStableNonNegativeHint)
 {
-  // 标准：返回值是提示，无法检测时为 0；同一进程内两次调用必须一致。
   const unsigned int n = cxx14::thread::hardware_concurrency();
   EXPECT_EQ(n, cxx14::thread::hardware_concurrency());
   if (n != 0u)
@@ -217,8 +184,6 @@ TEST(Thread, HardwareConcurrencyIsStableNonNegativeHint)
     }
 }
 
-// CONTRACT: concurrency:2
-// thread::id 六比较：默认 id 全等；不同线程 id 互异且在严格全序中可比。
 TEST(Thread, IdOrderingAcrossThreads)
 {
   const cxx14::thread::id a;
@@ -243,13 +208,10 @@ TEST(Thread, IdOrderingAcrossThreads)
   EXPECT_TRUE(tid <= tid);
   EXPECT_FALSE(tid > tid);
   EXPECT_TRUE(tid >= tid);
-  // 不同 id 必然在总序中一侧小于另一侧（严格弱序的连通性）。
   EXPECT_TRUE(a < tid || tid < a);
   EXPECT_FALSE(a < tid && tid < a);
 }
 
-// CONTRACT: concurrency:2
-// hash<thread::id>：同一 id 稳定同值；默认 id 与线程 id 各自稳定。
 TEST(Thread, IdHashIsStable)
 {
   cxx14::hash<cxx14::thread::id> hasher;
@@ -266,8 +228,6 @@ TEST(Thread, IdHashIsStable)
   latch.wait();
 }
 
-// CONTRACT: concurrency:3
-// this_thread::get_id / yield：本线程 id 自反且非默认（本进程确实有独立线程身份）。
 TEST(Thread, ThisThreadIdAndYield)
 {
   const cxx14::thread::id here = cxx14::this_thread::get_id();
@@ -277,8 +237,6 @@ TEST(Thread, ThisThreadIdAndYield)
   EXPECT_TRUE(here == cxx14::this_thread::get_id());
 }
 
-// CONTRACT: concurrency:3
-// this_thread::sleep_for / sleep_until：零/负相对量与已过去的绝对时刻立即返回（不伪造阻塞）。
 TEST(Thread, SleepForNonPositiveAndPastSleepUntilReturnImmediately)
 {
   const cxx14::thread::id here = cxx14::this_thread::get_id();
@@ -289,8 +247,6 @@ TEST(Thread, SleepForNonPositiveAndPastSleepUntilReturnImmediately)
   EXPECT_TRUE(here == cxx14::this_thread::get_id());
 }
 
-// CONTRACT: concurrency:3
-// this_thread::sleep_for / sleep_until 的正向路径：真实睡眠原语可调用并返回。
 TEST(Thread, SleepForAndSleepUntilFutureReturn)
 {
   const cxx14::thread::id here = cxx14::this_thread::get_id();
@@ -300,15 +256,11 @@ TEST(Thread, SleepForAndSleepUntilFutureReturn)
   EXPECT_TRUE(here == cxx14::this_thread::get_id());
 }
 
-// CONTRACT: concurrency:1
-// 终止契约：joinable 线程析构 → std::terminate（death test 子进程，无文本断言）。
 TEST(ThreadDeathTest, DestructorTerminatesWhenJoinable)
 {
   EXPECT_DEATH({ cxx14::thread t(noop); }, "");
 }
 
-// CONTRACT: concurrency:1
-// 终止契约：对 joinable 目标做 tag 移动赋值 → std::terminate。
 TEST(ThreadDeathTest, MoveAssignmentToJoinableTerminates)
 {
   EXPECT_DEATH(
@@ -320,8 +272,6 @@ TEST(ThreadDeathTest, MoveAssignmentToJoinableTerminates)
     "");
 }
 
-// CONTRACT: concurrency:1
-// 终止契约：线程入口抛出的异常无人捕获 → std::terminate。
 TEST(ThreadDeathTest, UncaughtExceptionInThreadTerminates)
 {
   EXPECT_DEATH({ cxx14::thread t(throwing_task); t.join(); }, "");

@@ -1,32 +1,3 @@
-// Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
-// 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
-// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
-
-// memory 模块 · 1.1.9 构造 / 析构成员与 allocator_traits::construct 转发回归
-// （C++14 标准模式正向测试）。
-//
-// 契约行：`docs/test-contract/memory.md` §1 #6（allocator/new_allocator C++14
-// 成员面，P0-1 修复）、#10（new_allocator 同族）、#21（allocator_traits::construct
-// C++14 完美转发，P0-2 修复）、#9（allocator<void> 成员收敛于负向，见
-// neg_cxx14_allocator_void_no_construct_member.cpp）。
-//
-// 1.1.9 口径（GCC 6.4 唯一基准）：
-//   * GCC 6.4 C++11+ 分支（ext/new_allocator.h:116-124、bits/allocator.h:88-95）：
-//     allocator<T>/new_allocator<T> 的 construct 为变参完美转发模板、destroy 为
-//     模板（destroy(pDerived) 走派生类析构）；C++98 分支为单参 construct(pointer,
-//     const _Tp&) + destroy(pointer)（C++98 载体由 unit 侧锁定）；
-//   * GCC 6.4 allocator_traits::_S_construct（bits/alloc_traits.h:120-160）：按
-//     `_Args&&` 形态探测分配器成员 construct，可调用则转发（LWG2070），否则就地
-//     placement new；左值/const 左值/右值/自定义转发分配器/tag 载体均按值类别
-//     转发；0~N 元（含 >8 元）均可用；
-//   * 右值不再绑到 const&：move-only 右值可构造、移动计数与宿主 std 一致（宿主
-//     std 仅作 C++14 标准强制可观察语义补充对照）。
-//
-// 仅使用公开聚合头 <cxx14/memory/memory.hpp>、<cxx14/move/move.hpp> 与标准头；
-// 不引用实现细节名（铁面测试规范 R14）。
-
 #include <gtest/gtest.h>
 
 #include <cxx14/memory/memory.hpp>
@@ -94,7 +65,6 @@ struct cp_probe
 int cp_probe::copies = 0;
 int cp_probe::moves = 0;
 
-// 值类别探针：左值 / const 左值 / 右值分别命中不同构造函数并记录 kind。
 struct cat_probe
 {
   int kind;
@@ -103,7 +73,6 @@ struct cat_probe
   explicit cat_probe(int &&) : kind(3) { }
 };
 
-// 同时支持普通右值（move ctor）与 cxx14::tag 载体（tag ctor）的 move-only 类型。
 struct mv_probe
 {
   int v;
@@ -127,8 +96,6 @@ struct mv_probe
   }
 };
 
-// 自定义转发分配器：成员 construct 为变参完美转发模板、destroy 为模板（GCC 6.4
-// 同族形态）。用于锁定 LWG2070 成员优先 + 值类别/元数透传。
 struct fwd_alloc
 {
   typedef int value_type;
@@ -162,13 +129,8 @@ struct fwd_alloc
 int fwd_alloc::construct_calls = 0;
 int fwd_alloc::destroy_calls = 0;
 
-} // namespace
+}
 
-// 契约 #6 / #10：C++14 档 allocator<T>/new_allocator<T> 成员 construct 为变参完美
-// 转发模板（0/2/2 元直调均可），destroy 为模板；C++98 档单参载体不在本 TU 范围。
-// CONTRACT: memory:6
-// CONTRACT: memory:10
-// CONTRACT: memory:47
 TEST(MemoryCxx14AllocatorConstruct, AllocatorAndNewAllocatorMemberVariadicConstruct)
 {
   cxx14::allocator<probe3> a;
@@ -198,17 +160,11 @@ TEST(MemoryCxx14AllocatorConstruct, AllocatorAndNewAllocatorMemberVariadicConstr
   na.destroy(q);
   na.deallocate(q, 2);
 
-  // 契约 #47：allocator<void> 按标准最小面只给类型与 rebind；construct/destroy 扩展
-  // 不提供（负向 neg_cxx14_allocator_void_no_construct_member.cpp 锁定）。
   EXPECT_TRUE((::std::is_same<cxx14::allocator<void>::value_type, void>::value));
   EXPECT_TRUE((::std::is_same<cxx14::allocator<void>::rebind<int>::other,
                               cxx14::allocator<int> >::value));
 }
 
-// 契约 #6：C++14 档 destroy(_Up*) 为模板（GCC 6.4 同构）；经 allocator_traits 与
-// 成员直调两种路径都按实参静态类型析构（destroy(pDerived) 走派生类析构）。
-// 1.1.9 P0-1 回归：修复前非模板 destroy(pointer) 只调 ~base_dtor，派生析构计数为 0。
-// CONTRACT: memory:6
 TEST(MemoryCxx14AllocatorConstruct, TemplateDestroyCallsDerivedDestructor)
 {
   base_dtor::base_dtors = 0;
@@ -224,13 +180,8 @@ TEST(MemoryCxx14AllocatorConstruct, TemplateDestroyCallsDerivedDestructor)
   a.deallocate(storage, 2);
 }
 
-// 契约 #21：C++14 档 allocator_traits::construct 右值完美转发 —— 右值命中移动
-// 构造（拷贝 0 / 移动 1），左值命中拷贝构造，宿主 std 对照一致。
-// 1.1.9 P0-2 回归：修复前右值被绑到 const&，move-only 硬错、Cp 右值退化为拷贝。
-// CONTRACT: memory:21
 TEST(MemoryCxx14AllocatorConstruct, RvalueForwardingMatchesStdAllocator)
 {
-  // 右值：cxx14 侧
   cp_probe::copies = 0;
   cp_probe::moves = 0;
   cxx14::allocator<cp_probe> a;
@@ -240,7 +191,6 @@ TEST(MemoryCxx14AllocatorConstruct, RvalueForwardingMatchesStdAllocator)
   const int cx_moves = cp_probe::moves;
   const int cx_value = p[0].v;
 
-  // 右值：宿主 std 对照
   cp_probe::copies = 0;
   cp_probe::moves = 0;
   ::std::allocator<cp_probe> sa;
@@ -256,7 +206,6 @@ TEST(MemoryCxx14AllocatorConstruct, RvalueForwardingMatchesStdAllocator)
   EXPECT_EQ(std_value, cx_value);
   EXPECT_EQ(205, cx_value);
 
-  // 左值：cxx14 侧与 std 对照均为拷贝 1 / 移动 0
   cp_probe::copies = 0;
   cp_probe::moves = 0;
   cp_probe lv(9);
@@ -286,9 +235,6 @@ TEST(MemoryCxx14AllocatorConstruct, RvalueForwardingMatchesStdAllocator)
   sa.deallocate(sp, 2);
 }
 
-// 契约 #21：值类别保持 —— 左值命中 T(int&)、const 左值命中 T(const int&)、右值
-// 命中 T(int&&)。1.1.9 P0-2 回归：修复前右值落到 T(const int&)（kind=2）。
-// CONTRACT: memory:21
 TEST(MemoryCxx14AllocatorConstruct, PreservesLvalueConstAndRvalueCategories)
 {
   cxx14::allocator<cat_probe> a;
@@ -307,7 +253,6 @@ TEST(MemoryCxx14AllocatorConstruct, PreservesLvalueConstAndRvalueCategories)
   EXPECT_EQ(3, p[2].kind);
   EXPECT_EQ(3, p[3].kind);
 
-  // 成员直调同样按值类别转发
   a.construct(p, 5);
   EXPECT_EQ(3, p[0].kind);
   a.destroy(p);
@@ -317,10 +262,6 @@ TEST(MemoryCxx14AllocatorConstruct, PreservesLvalueConstAndRvalueCategories)
   a.deallocate(p, 4);
 }
 
-// 契约 #21：LWG2070 成员优先 + 值类别透传 —— 自定义转发分配器的成员 construct 被
-// 调用（计数），右值按移动构造、左值按拷贝构造、move-only 右值可用；成员 destroy
-// 被调用。1.1.9 P0-2 回归：修复前成员 construct 收到 `const T&` 形态实参。
-// CONTRACT: memory:21
 TEST(MemoryCxx14AllocatorConstruct, ForwardsToCustomAllocatorMemberHook)
 {
   fwd_alloc a;
@@ -353,9 +294,6 @@ TEST(MemoryCxx14AllocatorConstruct, ForwardsToCustomAllocatorMemberHook)
   a.deallocate(raw, 4);
 }
 
-// 契约 #21：0 元与 >8 元变参构造 —— C++14 档成员/转发按任意元数工作（C++98 档
-// 0~8 元定长载体边界不适用于本 TU）。
-// CONTRACT: memory:21
 TEST(MemoryCxx14AllocatorConstruct, VariadicConstructSupportsZeroAndMoreThanEightArguments)
 {
   cxx14::allocator<probe3> a;
@@ -375,9 +313,6 @@ TEST(MemoryCxx14AllocatorConstruct, VariadicConstructSupportsZeroAndMoreThanEigh
   b.deallocate(q, 1);
 }
 
-// 契约 #21：cxx14::tag 载体经 allocator_traits 与成员直调都按移动构造消费（源对象
-// 被清空）；目标类型无普通右值构造时仍可用（tag 是库的移动载体）。
-// CONTRACT: memory:21
 TEST(MemoryCxx14AllocatorConstruct, TagCarrierMovesThroughAllocatorTraits)
 {
   cxx14::allocator<mv_probe> a;

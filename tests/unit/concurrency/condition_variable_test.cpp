@@ -1,17 +1,3 @@
-// Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
-// 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
-// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
-
-// condition_variable / condition_variable_any / cv_status / notify_all_at_thread_exit
-// 单元测试。
-//
-// 契约行：docs/test-contract/concurrency.md #11 / #12 / #13 / #14。
-// 所有等待/通知都用 mutex + condition_variable 握手保证确定：
-// 等待方先持有互斥量并发出“已就绪”信号，通知方随后必须先取得同一互斥量才能改状态，
-// 因此通知不可能发生在等待方进入 wait 之前（无丢失唤醒、无 sleep 计时）。
-
 #include <gtest/gtest.h>
 
 #include <cxx14/concurrency/concurrency.hpp>
@@ -26,7 +12,6 @@ namespace
 using cxx14_test::Latch;
 using cxx14_test::PredicateRef;
 
-// 单 waiter：持锁 -> 发信号 -> 在 cv 上等待条件成立 -> 计数。
 struct SingleWaiter
 {
   cxx14::mutex *m;
@@ -45,7 +30,6 @@ struct SingleWaiter
   }
 };
 
-// 多 waiter：每个 waiter 用独立闩锁报告“已就绪”，唤醒后统一计数。
 struct ManyWaiter
 {
   cxx14::mutex *m;
@@ -64,7 +48,6 @@ struct ManyWaiter
   }
 };
 
-// 自定义 BasicLockable（只要求 lock/unlock），用于 condition_variable_any。
 class CustomLockable
 {
 public:
@@ -108,12 +91,11 @@ struct CustomWaiter
     while (!*flag)
       cv->wait(lock);
     EXPECT_TRUE(lock.owns());
-    lock.unlock();   // wait 返回时已重新持锁；线程结束前必须释放，否则 mutex 析构时仍被持有
+    lock.unlock();
     done->set();
   }
 };
 
-// notify_all_at_thread_exit：先持锁、注册退出通知，线程返回时解锁并广播。
 struct AtExitBody
 {
   cxx14::mutex *m;
@@ -128,7 +110,6 @@ struct AtExitBody
   }
 };
 
-// 同一线程注册两个退出通知：覆盖退出链的遍历（节点按 LIFO 回调）。
 struct AtExitTwoBody
 {
   cxx14::mutex *m1;
@@ -144,7 +125,6 @@ struct AtExitTwoBody
       cxx14::unique_lock<cxx14::mutex> lk1(*m1);
       cxx14::notify_all_at_thread_exit(*cv1, cxx14::move(lk1));
     }
-    // 第二个注册使用另一个互斥量/条件变量（同一线程的退出链有两个节点）。
     cxx14::unique_lock<cxx14::mutex> lk2(*m2);
     cxx14::notify_all_at_thread_exit(*cv2, cxx14::move(lk2));
   }
@@ -168,7 +148,6 @@ struct Notifier
   }
 };
 
-// cv 谓词等待者（谓词只读 *flag，std::condition_variable 的谓词在持锁下求值）。
 struct PredicateWaiter
 {
   cxx14::mutex *m;
@@ -186,7 +165,6 @@ struct PredicateWaiter
   }
 };
 
-// condition_variable_any 谓词等待者 / 通知者。
 struct AnyPredicateWaiter
 {
   cxx14::mutex *m;
@@ -222,11 +200,8 @@ struct AnyNotifier
   }
 };
 
-} // namespace
+}
 
-// CONTRACT: concurrency:11
-// wait + notify_one：等待期间互斥量被释放（通知方因此能取得锁并改状态），
-// 唤醒后 wait 返回时重新持有锁。
 TEST(ConditionVariable, WaitAndNotifyOne)
 {
   cxx14::mutex m;
@@ -248,8 +223,6 @@ TEST(ConditionVariable, WaitAndNotifyOne)
   EXPECT_TRUE(flag);
 }
 
-// CONTRACT: concurrency:11
-// wait(lock, pred)：谓词版本直接等到谓词为真返回，不暴露虚假唤醒。
 TEST(ConditionVariable, WaitPredicateAndNotify)
 {
   cxx14::mutex m;
@@ -272,8 +245,6 @@ TEST(ConditionVariable, WaitPredicateAndNotify)
   EXPECT_TRUE(flag);
 }
 
-// CONTRACT: concurrency:11
-// wait_for：无通知时应返回 cv_status::timeout（不伪造 no_timeout）。
 TEST(ConditionVariable, WaitForTimesOutWithoutNotify)
 {
   cxx14::mutex m;
@@ -288,8 +259,6 @@ TEST(ConditionVariable, WaitForTimesOutWithoutNotify)
             cv.wait_for(lk, cxx14::chrono::milliseconds(-1)));
 }
 
-// CONTRACT: concurrency:11
-// wait_until 按传入 Clock 判定：已过去的绝对时刻返回 timeout（steady/system 两种时钟）。
 TEST(ConditionVariable, WaitUntilWithArbitraryClockTimesOut)
 {
   cxx14::mutex m;
@@ -302,8 +271,6 @@ TEST(ConditionVariable, WaitUntilWithArbitraryClockTimesOut)
   EXPECT_TRUE(lk.owns_lock());
 }
 
-// CONTRACT: concurrency:11
-// 被通知时 wait_for 返回 no_timeout（长超时只作上界，不参与断言结果）。
 TEST(ConditionVariable, WaitForReturnsNoTimeoutWhenNotified)
 {
   cxx14::mutex m;
@@ -323,11 +290,8 @@ TEST(ConditionVariable, WaitForReturnsNoTimeoutWhenNotified)
   EXPECT_TRUE(flag);
 }
 
-// CONTRACT: concurrency:11
-// 被通知时 wait_until（任意时钟）返回 no_timeout。
 TEST(ConditionVariable, WaitUntilReturnsNoTimeoutWhenNotified)
 {
-  // system_clock 时间点。
   {
     cxx14::mutex m;
     cxx14::condition_variable cv;
@@ -346,7 +310,6 @@ TEST(ConditionVariable, WaitUntilReturnsNoTimeoutWhenNotified)
     t.join();
     EXPECT_TRUE(flag);
   }
-  // steady_clock 时间点。
   {
     cxx14::mutex m;
     cxx14::condition_variable cv;
@@ -367,8 +330,6 @@ TEST(ConditionVariable, WaitUntilReturnsNoTimeoutWhenNotified)
   }
 }
 
-// CONTRACT: concurrency:11
-// wait_for(lock, pred)：谓词为真返回 true；谓词超时仍假返回 false。
 TEST(ConditionVariable, WaitForPredicateTrueAndFalse)
 {
   cxx14::mutex m;
@@ -385,8 +346,6 @@ TEST(ConditionVariable, WaitForPredicateTrueAndFalse)
   EXPECT_TRUE(lk.owns_lock());
 }
 
-// CONTRACT: concurrency:11
-// wait_until(lock, pred)：被通知后谓词为真返回 true。
 TEST(ConditionVariable, WaitUntilPredicateWhenNotified)
 {
   cxx14::mutex m;
@@ -405,8 +364,6 @@ TEST(ConditionVariable, WaitUntilPredicateWhenNotified)
   EXPECT_TRUE(flag);
 }
 
-// CONTRACT: concurrency:11
-// notify_all 唤醒全部等待者；等待者阻塞期间不持有互斥量，唤醒后重新持有。
 TEST(ConditionVariable, NotifyAllWakesAllWaiters)
 {
   cxx14::mutex m;
@@ -439,16 +396,12 @@ TEST(ConditionVariable, NotifyAllWakesAllWaiters)
   EXPECT_EQ(4, woken);
 }
 
-// CONTRACT: concurrency:11
-// native_handle：返回平台条件变量句柄（非空指针）。
 TEST(ConditionVariable, NativeHandleIsNonNull)
 {
   cxx14::condition_variable cv;
   EXPECT_TRUE(cv.native_handle() != 0);
 }
 
-// CONTRACT: concurrency:12
-// condition_variable_any + unique_lock<mutex>：谓词等待/通知语义与 cv 一致。
 TEST(ConditionVariableAny, PredicateWaitAndNotify)
 {
   cxx14::mutex m;
@@ -471,7 +424,6 @@ TEST(ConditionVariableAny, PredicateWaitAndNotify)
   t.join();
   EXPECT_TRUE(flag);
 
-  // 再用独立通知线程验证一次（覆盖 notify_one 的加锁路径）。
   cxx14::condition_variable_any cv2;
   bool flag2 = false;
   Latch ready2;
@@ -488,9 +440,6 @@ TEST(ConditionVariableAny, PredicateWaitAndNotify)
   (void) notifier;
 }
 
-// CONTRACT: concurrency:12
-// condition_variable_any 支持任意 BasicLockable：自定义锁的 lock/unlock 被调用，
-// 等待期间释放锁、返回前重新加锁。
 TEST(ConditionVariableAny, WorksWithCustomBasicLockable)
 {
   cxx14::mutex m;
@@ -512,8 +461,6 @@ TEST(ConditionVariableAny, WorksWithCustomBasicLockable)
   EXPECT_TRUE(flag);
 }
 
-// CONTRACT: concurrency:12
-// condition_variable_any 定时等待：超时返回 timeout；谓词版超时返回 false。
 TEST(ConditionVariableAny, TimedWaitTimeoutAndPredicate)
 {
   cxx14::mutex m;
@@ -533,8 +480,6 @@ TEST(ConditionVariableAny, TimedWaitTimeoutAndPredicate)
                              PredicateRef(flag)));
 }
 
-// CONTRACT: concurrency:12
-// condition_variable_any 定时等待被通知：返回 no_timeout / 谓词版 true。
 TEST(ConditionVariableAny, TimedWaitNotified)
 {
   cxx14::mutex m;
@@ -554,9 +499,6 @@ TEST(ConditionVariableAny, TimedWaitNotified)
   EXPECT_TRUE(flag);
 }
 
-// CONTRACT: concurrency:13
-// cv_status：no_timeout/timeout 两个不同的可比较值；struct+enum 模拟保留可隐式转 int
-// 的文档化差异。
 TEST(CvStatus, EnumeratorsDistinctAndIntConvertible)
 {
   const cxx14::cv_status no_timeout = cxx14::cv_status::no_timeout;
@@ -569,9 +511,6 @@ TEST(CvStatus, EnumeratorsDistinctAndIntConvertible)
   EXPECT_NE(no_timeout_int, as_int);
 }
 
-// CONTRACT: concurrency:14
-// notify_all_at_thread_exit：通知发生在线程退出阶段（等待方在注册线程返回后才被
-// 解锁并唤醒）；等待方被唤醒后重新持有互斥量。
 TEST(NotifyAllAtThreadExit, WakesWaiterWhenThreadExits)
 {
   cxx14::mutex m;
@@ -583,15 +522,12 @@ TEST(NotifyAllAtThreadExit, WakesWaiterWhenThreadExits)
   {
     cxx14::unique_lock<cxx14::mutex> lk(m);
     registered.set();
-    // 等待方先持锁并进入 wait（释放 m），退出线程才能取得 m 注册退出通知。
     cv.wait(lk);
     EXPECT_TRUE(lk.owns_lock());
   }
   t.join();
 }
 
-// CONTRACT: concurrency:14
-// 同一线程可注册多个退出通知：退出时按链逐个解锁并广播。
 TEST(NotifyAllAtThreadExit, MultipleRegistrationsPerThread)
 {
   cxx14::mutex m1;
@@ -605,12 +541,10 @@ TEST(NotifyAllAtThreadExit, MultipleRegistrationsPerThread)
   {
     cxx14::unique_lock<cxx14::mutex> lk(m1);
     registered.set();
-    // 退出线程注册链为 LIFO：先解锁/通知 cv2，再解锁/通知 cv1。
     cv1.wait(lk);
     EXPECT_TRUE(lk.owns_lock());
   }
   t.join();
-  // 第二个互斥量同样在退出时被解锁：现在可立即取得。
   EXPECT_TRUE(m2.try_lock());
   m2.unlock();
 }

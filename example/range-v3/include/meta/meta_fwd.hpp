@@ -1,17 +1,3 @@
-/// \file meta_fwd.hpp Forward declarations
-//
-// Meta library
-//
-//  Copyright Eric Niebler 2014-present
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/meta
-//
-
 #ifndef META_FWD_HPP
 #define META_FWD_HPP
 
@@ -28,7 +14,7 @@
 #define META_CXX_STD_14 201402L
 #define META_CXX_STD_17 201703L
 
-#if defined(_MSVC_LANG) && _MSVC_LANG > __cplusplus // Older clangs define _MSVC_LANG < __cplusplus
+#if defined(_MSVC_LANG) && _MSVC_LANG > __cplusplus
 #define META_CXX_VER _MSVC_LANG
 #else
 #define META_CXX_VER __cplusplus
@@ -36,30 +22,30 @@
 
 #if defined(__apple_build_version__) || defined(__clang__)
 #if defined(__apple_build_version__) || (defined(__clang__) && __clang_major__ < 6)
-#define META_WORKAROUND_LLVM_28385 // https://llvm.org/bugs/show_bug.cgi?id=28385
+#define META_WORKAROUND_LLVM_28385
 #endif
 
 #elif defined(_MSC_VER)
 #define META_HAS_MAKE_INTEGER_SEQ 1
 #if _MSC_VER < 1920
-#define META_WORKAROUND_MSVC_702792 // Bogus C4018 comparing constant expressions with dependent type
-#define META_WORKAROUND_MSVC_703656 // ICE with pack expansion inside decltype in alias template
+#define META_WORKAROUND_MSVC_702792
+#define META_WORKAROUND_MSVC_703656
 #endif
 
 #if _MSC_VER < 1921
-#define META_WORKAROUND_MSVC_756112 // fold expression + alias templates in template argument
+#define META_WORKAROUND_MSVC_756112
 #endif
 
 #elif defined(__GNUC__)
-#define META_WORKAROUND_GCC_86356 // https://gcc.gnu.org/bugzilla/show_bug.cgi?id=86356
+#define META_WORKAROUND_GCC_86356
 #if __GNUC__ < 8
-#define META_WORKAROUND_GCC_UNKNOWN1 // Older GCCs don't like fold + debug + -march=native
+#define META_WORKAROUND_GCC_UNKNOWN1
 #endif
 #if __GNUC__ == 5 && __GNUC_MINOR__ == 1
-#define META_WORKAROUND_GCC_66405 // https://gcc.gnu.org/bugzilla/show_bug.cgi?id=66405
+#define META_WORKAROUND_GCC_66405
 #endif
 #if __GNUC__ < 5
-#define META_WORKAROUND_CWG_1558 // https://wg21.link/cwg1558
+#define META_WORKAROUND_CWG_1558
 #endif
 #endif
 
@@ -148,7 +134,6 @@
 #endif
 #if __cpp_concepts <= 201507L && !defined(META_DOXYGEN_INVOKED)
 #define META_CONCEPT concept bool
-// TS concepts subsumption barrier for atomic expressions
 #define META_CONCEPT_BARRIER(...) ::meta::detail::barrier<__VA_ARGS__>
 #define META_TYPE_CONSTRAINT(...) typename
 #else
@@ -194,8 +179,6 @@
 #define META_IS_CONSTRUCTIBLE(...) ranges::cxx14_port::is_constructible<__VA_ARGS__>::value
 #endif
 
-/// \cond
-// Non-portable forward declarations of standard containers
 #ifdef _LIBCPP_VERSION
 #define META_BEGIN_NAMESPACE_STD _LIBCPP_BEGIN_NAMESPACE_STD
 #define META_END_NAMESPACE_STD _LIBCPP_END_NAMESPACE_STD
@@ -226,7 +209,6 @@
 #else
 #define META_TEMPLATE_VIS
 #endif
-/// \endcond
 
 namespace meta
 {
@@ -256,10 +238,6 @@ namespace meta
     struct defer_i;
 
 #if META_CXX_VARIABLE_TEMPLATES || defined(META_DOXYGEN_INVOKED)
-    /// is_v
-    /// Test whether a type \p T is an instantiation of class
-    /// template \p C.
-    /// \ingroup trait
     template <typename, template <typename...> class>
     META_INLINE_VAR constexpr bool is_v = false;
     template <typename... Ts, template <typename...> class C>
@@ -272,7 +250,7 @@ namespace meta
         template <bool B>
         META_INLINE_VAR constexpr bool barrier = B;
 
-        template <class T, T> struct require_constant; // not defined
+        template <class T, T> struct require_constant;
     }
 
     template <typename...>
@@ -309,7 +287,6 @@ namespace meta
     template <typename T>
     META_CONCEPT list_like = is_v<T, list>;
 
-    // clang-format off
     template <typename T>
     META_CONCEPT integral = requires
     {
@@ -326,34 +303,29 @@ namespace meta
 
     && requires
     {
-        // { T::value } -> same_as<const typename T::value_type&>;
         T::value;
         requires same_as<decltype(T::value), const typename T::value_type>;
         typename detail::require_constant<decltype(T::value), T::value>;
 
-        // { T::type::value } -> same_as<const typename T::value_type&>;
         T::type::value;
         requires same_as<decltype(T::type::value), const typename T::value_type>;
         typename detail::require_constant<decltype(T::type::value), T::type::value>;
         requires T::value == T::type::value;
 
-        // { T{}() } -> same_as<typename T::value_type>;
         T{}();
         requires same_as<decltype(T{}()), typename T::value_type>;
         typename detail::require_constant<decltype(T{}()), T{}()>;
         requires T{}() == T::value;
 
-        // { T{} } -> typename T::value_type;
     };
-    // clang-format on
-#endif // META_CONCEPT
+#endif
 
     namespace extension
     {
         template <META_TYPE_CONSTRAINT(invocable) F, typename L>
         struct apply;
     }
-} // namespace meta
+}
 
 #ifdef __clang__
 #pragma GCC diagnostic pop

@@ -1,13 +1,6 @@
-/*
- * Copyright (c) 2016-2023 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #ifndef CPPSORT_ADAPTERS_STABLE_ADAPTER_H_
 #define CPPSORT_ADAPTERS_STABLE_ADAPTER_H_
 
-////////////////////////////////////////////////////////////
-// Headers
-////////////////////////////////////////////////////////////
 #include <functional>
 #include <iterator>
 #include <tuple>
@@ -31,8 +24,6 @@ namespace cppsort
 {
     namespace detail
     {
-        ////////////////////////////////////////////////////////////
-        // Stable comparison function
 
         template<typename Compare, typename Projection>
         class stable_compare
@@ -76,9 +67,6 @@ namespace cppsort
             return { compare, projection };
         }
 
-        ////////////////////////////////////////////////////////////
-        // make_stable_and_sort
-
         template<
             typename ForwardIterator,
             typename Compare,
@@ -92,18 +80,11 @@ namespace cppsort
             using difference_type = difference_type_t<ForwardIterator>;
             using value_t = association<ForwardIterator, difference_type>;
 
-            ////////////////////////////////////////////////////////////
-            // Bind index to iterator
-
-            // Associate iterators to their position
             immovable_vector<value_t> iterators(size);
             for (difference_type count = 0; count != size; ++count) {
                 iterators.emplace_back(first, count);
                 ++first;
             }
-
-            ////////////////////////////////////////////////////////////
-            // Sort but takes the index into account to ensure stability
 
             return static_cast<Sorter&&>(sorter)(
                 make_associate_iterator(iterators.begin()),
@@ -114,9 +95,6 @@ namespace cppsort
                 )
             );
         }
-
-        ////////////////////////////////////////////////////////////
-        // make_stable_impl
 
         template<typename Sorter>
         struct make_stable_impl:
@@ -163,17 +141,10 @@ namespace cppsort
                                             this->get());
             }
 
-            ////////////////////////////////////////////////////////////
-            // Sorter traits
-
             using is_always_stable = cxx14::true_type;
         };
     }
 
-    ////////////////////////////////////////////////////////////
-    // make_stable
-
-    // Expose the underlying mechanism
     template<typename Sorter>
     struct make_stable:
         sorter_facade<detail::make_stable_impl<Sorter>>
@@ -184,9 +155,6 @@ namespace cppsort
             sorter_facade<detail::make_stable_impl<Sorter>>(static_cast<typename std::remove_reference<decltype((sorter))>::type&&>(sorter))
         {}
     };
-
-    ////////////////////////////////////////////////////////////
-    // stable_adapter
 
     template<typename Sorter>
     struct stable_adapter:
@@ -228,9 +196,6 @@ namespace cppsort
             return make_stable<Sorter>(this->get())(static_cast<Args&&>(args)...);
         }
 
-        ////////////////////////////////////////////////////////////
-        // Sorter traits
-
         using is_always_stable = cxx14::true_type;
         using type = detail::conditional_t<
             cppsort::is_always_stable_v<Sorter>,
@@ -243,13 +208,8 @@ namespace cppsort
     struct sorter_traits<stable_adapter<Sorter>>:
         detail::raw_check_iterator_category<stable_adapter<Sorter>>
     {
-        // Ensure that all user-defined specializations of stable_adapter
-        // are considered always by default by sorter_traits
         using is_always_stable = cxx14::true_type;
     };
-
-    ////////////////////////////////////////////////////////////
-    // stable_t
 
     namespace detail
     {
@@ -268,24 +228,18 @@ namespace cppsort
         template<typename Sorter, bool IsStableAdapter>
         struct stable_t_impl_true
         {
-            // The sorter is a stable_adapter specialization, use its ::type
-            // member if it exists, otherwise use the specialization directly
             using type = typename stable_t_impl_type_or<Sorter>::type;
         };
 
         template<typename Sorter>
         struct stable_t_impl_true<Sorter, false>
         {
-            // The sorter is always stable but not a specialization of
-            // stable_adapter, alias it directly
             using type = Sorter;
         };
 
         template<typename Sorter, bool IsStable>
         struct stable_t_impl
         {
-            // The sorter is always stable, check whether it is already a
-            // stable_adapter specialization
             using type = typename stable_t_impl_true<
                 Sorter,
                 is_specialization_of_v<Sorter, stable_adapter>
@@ -295,8 +249,6 @@ namespace cppsort
         template<typename Sorter>
         struct stable_t_impl<Sorter, false>
         {
-            // The sorter is not always stable, wrap it in stable_adapter or
-            // in something close enough
             using type = typename stable_t_impl_type_or<
                 stable_adapter<Sorter>
             >::type;
@@ -309,11 +261,6 @@ namespace cppsort
         cppsort::is_always_stable_v<Sorter>
     >::type;
 
-    ////////////////////////////////////////////////////////////
-    // stable_adapter<stable_adapter<T>>
-
-    // Accidental nesting can happen, in which case we try to
-    // unwrap as many levels as possible
     template<typename Sorter>
     struct stable_adapter<stable_adapter<Sorter>>:
         stable_adapter<Sorter>
@@ -342,4 +289,4 @@ namespace cppsort
 
 #define CPPSORT_ADAPTERS_STABLE_ADAPTER_DONE_
 
-#endif // CPPSORT_ADAPTERS_STABLE_ADAPTER_H_
+#endif

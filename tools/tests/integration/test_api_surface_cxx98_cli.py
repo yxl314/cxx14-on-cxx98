@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """tools/api_surface.py 的 C++98 扩展端到端 CLI 测试。
 
 1. `--classify-cxx98`：合成仓库 → 子进程跑完整标注流程，校验产物、
@@ -193,7 +192,7 @@ def test_classify_cxx98_cli_reports_forwarded_and_delta(
 def test_reference_cxx98_matches_committed(tmp_path, run_cli, tools_dir,
                                            repo_root):
     pytest.importorskip("clang.cindex")
-    import api_inventory  # noqa: PLC0415 - external 环境才需要
+    import api_inventory
 
     if shutil.which(os.environ.get("CXX", "clang++").split()[0]) is None:
         pytest.skip("缺少 clang 可执行文件")

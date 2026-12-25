@@ -1,12 +1,3 @@
-/*  Relacy Race Detector
- *  Copyright (c) 2008-2013, Dmitry S. Vyukov
- *  All rights reserved.
- *  This software is provided AS-IS with no warranty, either express or implied.
- *  This software is distributed under a license and may not be copied,
- *  modified or distributed except as expressly authorized under the
- *  terms of the license contained in the file LICENSE in this distribution.
- */
-
 #ifndef RL_SCHEDULER_HPP
 #define RL_SCHEDULER_HPP
 #ifdef _MSC_VER
@@ -43,7 +34,7 @@ struct scheduler_thread_info
     unsigned                block_count_;
     thread_state_e          state_;
 
-    void reset(test_params& /*params*/)
+    void reset(test_params& )
     {
         block_count_ = 0;
         state_ = thread_state_running;
@@ -62,7 +53,6 @@ public:
     struct shared_context_t
     {
         typedef typename derived_t::task_t      task_t;
-        //CRITICAL_SECTION                        guard_;
         queue<task_t>                           queue_;
     };
 
@@ -164,8 +154,6 @@ public:
 
         thread_info_t& t = threads_[th];
 
-        //!!! store flag as to whether thread is spurious blocked in thread object
-        // (to eliminate iteration over all threads)
         for (thread_id_t i = 0; i != spurious_thread_count_; ++i)
         {
             if (spurious_threads_[i] == &t)
@@ -177,7 +165,6 @@ public:
             }
         }
 
-        //!!! store flag as to whether thread is spurious blocked in thread object
         for (thread_id_t i = 0; i != timed_thread_count_; ++i)
         {
             if (timed_threads_[i] == &t)
@@ -252,9 +239,6 @@ protected:
     thread_id_t                     running_threads_count;
     thread_id_t                     finished_thread_count_;
 
-    //!!! doesn't timed/spurious waits must belong to full scheduler?
-    // hyphotesis: random scheduler can ignore timed/spurious waits
-    // (however must detect deadlock with spurious threads)
     thread_info_t*                  timed_threads_ [thread_count];
     thread_id_t                     timed_thread_count_;
 

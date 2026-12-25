@@ -1,9 +1,3 @@
-# Copyright Gonzalo Brito Gadeschi 2015
-# Distributed under the Boost Software License, Version 1.0.
-# (See accompanying file LICENSE.md or copy at http://boost.org/LICENSE_1_0.txt)
-#
-# CMake options
-
 include(CMakeDependentOption)
 
 set(RANGES_CXX_STD default CACHE STRING "C++ standard version.")
@@ -30,7 +24,6 @@ option(RANGE_V3_HEADER_CHECKS
   OFF)
 set(RANGES_INLINE_THRESHOLD -1 CACHE STRING "Force a specific inlining threshold.")
 
-# Enable verbose configure when passing -Wdev to CMake
 if (DEFINED CMAKE_SUPPRESS_DEVELOPER_WARNINGS AND
     NOT CMAKE_SUPPRESS_DEVELOPER_WARNINGS)
   set(RANGES_VERBOSE_BUILD ON)

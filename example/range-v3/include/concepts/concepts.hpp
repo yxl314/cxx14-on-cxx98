@@ -1,27 +1,7 @@
-/// \file
-//  CPP, the Concepts PreProcessor library
-//
-//  Copyright Eric Niebler 2018-present
-//  Copyright (c) 2018-present, Facebook, Inc.
-//  Copyright (c) 2020-present, Google LLC.
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// This source code is licensed under the MIT license found in the
-// LICENSE file in the root directory of this source tree.
-//
-// Project home: https://github.com/ericniebler/range-v3
-//
-
 #ifndef CPP_CONCEPTS_HPP
 #define CPP_CONCEPTS_HPP
 
 #include <range/v3/detail/cxx14_compat.hpp>
-
-// clang-format off
 
 #include <initializer_list>
 #include <utility>
@@ -29,9 +9,6 @@
 #include <concepts/swap.hpp>
 #include <concepts/type_traits.hpp>
 
-// Disable buggy clang compatibility warning about "requires" and "concept" being
-// C++20 keywords.
-// https://bugs.llvm.org/show_bug.cgi?id=43708
 #if defined(__clang__) && __cplusplus <= 201703L
 #define CPP_PP_IGNORE_CXX2A_COMPAT_BEGIN                                                \
     CPP_DIAGNOSTIC_PUSH                                                                 \
@@ -46,15 +23,14 @@
 #endif
 
 #if defined(_MSC_VER) && !defined(__clang__)
-#define CPP_WORKAROUND_MSVC_779763 // FATAL_UNREACHABLE calling constexpr function via template parameter
-#define CPP_WORKAROUND_MSVC_784772 // Failure to invoke *explicit* bool conversion in a constant expression
+#define CPP_WORKAROUND_MSVC_779763
+#define CPP_WORKAROUND_MSVC_784772
 #endif
 
 #if !defined(CPP_CXX_CONCEPTS)
 #ifdef CPP_DOXYGEN_INVOKED
 #define CPP_CXX_CONCEPTS 201800L
 #elif defined(__cpp_concepts) && __cpp_concepts > 0
-// gcc-6 concepts are too buggy to use
 #if !defined(__GNUC__) || defined(__clang__) || __GNUC__ >= 7
 #define CPP_CXX_CONCEPTS __cpp_concepts
 #else
@@ -91,7 +67,6 @@
 #define CPP_PP_IS_PAREN(x) CPP_PP_CHECK(CPP_PP_IS_PAREN_PROBE x)
 #define CPP_PP_IS_PAREN_PROBE(...) CPP_PP_PROBE(~)
 
-// CPP_CXX_VA_OPT
 #ifndef CPP_CXX_VA_OPT
 #if __cplusplus > 201703L
 #define CPP_CXX_VA_OPT_(...) CPP_PP_CHECK(__VA_OPT__(,) 1)
@@ -99,10 +74,8 @@
 #else
 #define CPP_CXX_VA_OPT 0
 #endif
-#endif // CPP_CXX_VA_OPT
+#endif
 
-// The final CPP_PP_EXPAND here is to avoid
-// https://stackoverflow.com/questions/5134523/msvc-doesnt-expand-va-args-correctly
 #define CPP_PP_COUNT(...)                                                       \
     CPP_PP_EXPAND(CPP_PP_COUNT_(__VA_ARGS__,                                    \
         50, 49, 48, 47, 46, 45, 44, 43, 42, 41,                                 \
@@ -198,13 +171,6 @@
 
 #endif
 
-////////////////////////////////////////////////////////////////////////////////
-// CPP_template
-// Usage:
-//   CPP_template(typename A, typename B)
-//     (requires Concept1<A> CPP_and Concept2<B>)
-//   void foo(A a, B b)
-//   {}
 #if CPP_CXX_CONCEPTS
 #if defined(CPP_DOXYGEN_INVOKED)
 #define CPP_template(...) template<__VA_ARGS__> CPP_TEMPLATE_EXPAND_
@@ -221,31 +187,23 @@
 #define CPP_auto_member
 #endif
 
-/// INTERNAL ONLY
 #define CPP_CTOR_IMPL_1_(...) (__VA_ARGS__) CPP_PP_EXPAND
 
-/// INTERNAL ONLY
 #define CPP_TEMPLATE_AUX_(...)                                                  \
     > CPP_PP_CAT(                                                               \
         CPP_TEMPLATE_AUX_,                                                      \
         CPP_TEMPLATE_AUX_WHICH_(__VA_ARGS__,))(__VA_ARGS__)
 
-/// INTERNAL ONLY
 #define CPP_TEMPLATE_AUX_WHICH_(FIRST, ...)                                     \
     CPP_PP_EVAL(                                                                \
         CPP_PP_CHECK,                                                           \
         CPP_PP_CAT(CPP_TEMPLATE_PROBE_CONCEPT_, FIRST))
 
-/// INTERNAL ONLY
 #define CPP_TEMPLATE_PROBE_CONCEPT_concept                                      \
     CPP_PP_PROBE(~)
 
-// A template with a requires clause
-/// INTERNAL ONLY
 #define CPP_TEMPLATE_AUX_0(...) __VA_ARGS__
 
-// A concept definition
-/// INTERNAL ONLY
 #define CPP_TEMPLATE_AUX_1(DECL, ...)                                           \
     CPP_concept CPP_CONCEPT_NAME_(DECL) = __VA_ARGS__
 
@@ -257,7 +215,7 @@
     CPP_PP_CAT(NAME, concept_)<__VA_ARGS__>
 #endif
 
-#else // ^^^^ with concepts / without concepts vvvv
+#else
 
 #define CPP_template CPP_template_sfinae
 #define CPP_template_def CPP_template_def_sfinae
@@ -268,7 +226,6 @@
     (1u == sizeof(CPP_PP_CAT(NAME, concept_)(                                   \
         (::concepts::detail::tag<__VA_ARGS__>*)nullptr)))
 
-/// INTERNAL ONLY
 #define CPP_TEMPLATE_AUX_ CPP_TEMPLATE_SFINAE_AUX_
 
 #endif
@@ -277,24 +234,19 @@
     CPP_PP_IGNORE_CXX2A_COMPAT_BEGIN                                            \
     template<__VA_ARGS__ CPP_TEMPLATE_SFINAE_AUX_
 
-/// INTERNAL ONLY
 #define CPP_TEMPLATE_SFINAE_PROBE_CONCEPT_concept                               \
     CPP_PP_PROBE(~)
 
-/// INTERNAL ONLY
 #define CPP_TEMPLATE_SFINAE_AUX_WHICH_(FIRST, ...)                              \
     CPP_PP_EVAL(                                                                \
         CPP_PP_CHECK,                                                           \
         CPP_PP_CAT(CPP_TEMPLATE_SFINAE_PROBE_CONCEPT_, FIRST))
 
-/// INTERNAL ONLY
 #define CPP_TEMPLATE_SFINAE_AUX_(...)                                           \
     CPP_PP_CAT(                                                                 \
         CPP_TEMPLATE_SFINAE_AUX_,                                               \
         CPP_TEMPLATE_SFINAE_AUX_WHICH_(__VA_ARGS__,))(__VA_ARGS__)
 
-// A template with a requires clause
-/// INTERNAL ONLY
 #define CPP_TEMPLATE_SFINAE_AUX_0(...) ,                                        \
     bool CPP_true = true,                                                       \
     cxx14::enable_if_t<                                                           \
@@ -303,8 +255,6 @@
         int> = 0>                                                               \
     CPP_PP_IGNORE_CXX2A_COMPAT_END
 
-// A concept definition
-/// INTERNAL ONLY
 #define CPP_TEMPLATE_SFINAE_AUX_1(DECL, ...) ,                                  \
         bool CPP_true = true,                                                   \
         cxx14::enable_if_t<__VA_ARGS__ && CPP_BOOL(CPP_true), int> = 0>           \
@@ -314,32 +264,25 @@
     auto CPP_CONCEPT_NAME_(DECL)(...) -> char(&)[2]                             \
     CPP_PP_IGNORE_CXX2A_COMPAT_END
 
-/// INTERNAL ONLY
 #define CPP_CONCEPT_NAME_(DECL)                                                 \
     CPP_PP_EVAL(                                                                \
         CPP_PP_CAT,                                                             \
         CPP_PP_EVAL(CPP_PP_FIRST, CPP_EAT_CONCEPT_(DECL)), concept_)
 
-/// INTERNAL ONLY
 #define CPP_CONCEPT_PARAMS_(DECL)                                               \
     CPP_PP_EVAL(CPP_PP_SECOND, CPP_EAT_CONCEPT_(DECL))
 
-/// INTERNAL ONLY
 #define CPP_EAT_CONCEPT_(DECL)                                                  \
     CPP_PP_CAT(CPP_EAT_CONCEPT_, DECL)
 
-/// INTERNAL ONLY
 #define CPP_EAT_CONCEPT_concept
 
-/// INTERNAL ONLY
 #define CPP_and_sfinae                                                          \
     && CPP_BOOL(CPP_true), int> = 0, cxx14::enable_if_t<
 
-/// INTERNAL ONLY
 #define CPP_template_def_sfinae(...)                                            \
     template<__VA_ARGS__ CPP_TEMPLATE_DEF_SFINAE_AUX_
 
-/// INTERNAL ONLY
 #define CPP_TEMPLATE_DEF_SFINAE_AUX_(...) ,                                     \
     bool CPP_true,                                                              \
     cxx14::enable_if_t<                                                           \
@@ -347,38 +290,30 @@
         CPP_BOOL(CPP_true),                                                     \
         int>>
 
-/// INTERNAL ONLY
 #define CPP_and_sfinae_def                                                      \
     && CPP_BOOL(CPP_true), int>, cxx14::enable_if_t<
 
-/// INTERNAL ONLY
 #define CPP_TEMPLATE_SFINAE_AUX_3_requires
 
-/// INTERNAL ONLY
 #define CPP_member_sfinae                                                       \
     CPP_broken_friend_member
 
-/// INTERNAL ONLY
 #define CPP_ctor_sfinae(TYPE)                                                   \
     CPP_PP_IGNORE_CXX2A_COMPAT_BEGIN                                            \
     TYPE CPP_CTOR_SFINAE_IMPL_1_
 
-/// INTERNAL ONLY
 #define CPP_CTOR_SFINAE_IMPL_1_(...)                                            \
     (__VA_ARGS__                                                                \
         CPP_PP_COMMA_IIF(                                                       \
             CPP_PP_NOT(CPP_PP_IS_NOT_EMPTY(__VA_ARGS__)))                       \
     CPP_CTOR_SFINAE_REQUIRES
 
-/// INTERNAL ONLY
 #define CPP_CTOR_SFINAE_PROBE_NOEXCEPT_noexcept                                 \
     CPP_PP_PROBE(~)
 
-/// INTERNAL ONLY
 #define CPP_CTOR_SFINAE_MAKE_PROBE(FIRST,...)                                   \
     CPP_PP_CAT(CPP_CTOR_SFINAE_PROBE_NOEXCEPT_, FIRST)
 
-/// INTERNAL ONLY
 #define CPP_CTOR_SFINAE_REQUIRES(...)                                           \
     CPP_PP_CAT(                                                                 \
         CPP_CTOR_SFINAE_REQUIRES_,                                              \
@@ -386,8 +321,6 @@
             CPP_PP_CHECK,                                                       \
             CPP_CTOR_SFINAE_MAKE_PROBE(__VA_ARGS__,)))(__VA_ARGS__)
 
-// No noexcept-clause:
-/// INTERNAL ONLY
 #define CPP_CTOR_SFINAE_REQUIRES_0(...)                                         \
     cxx14::enable_if_t<                                                           \
         CPP_PP_CAT(CPP_TEMPLATE_SFINAE_AUX_3_, __VA_ARGS__) && CPP_TRUE_FN,     \
@@ -395,8 +328,6 @@
     > = {})                                                                     \
     CPP_PP_IGNORE_CXX2A_COMPAT_END
 
-// Yes noexcept-clause:
-/// INTERNAL ONLY
 #define CPP_CTOR_SFINAE_REQUIRES_1(...)                                         \
     cxx14::enable_if_t<                                                           \
         CPP_PP_EVAL(CPP_PP_CAT,                                                 \
@@ -406,51 +337,43 @@
     > = {})                                                                     \
     CPP_PP_EXPAND(CPP_PP_CAT(CPP_CTOR_SFINAE_SHOW_NOEXCEPT_, __VA_ARGS__)))
 
-/// INTERNAL ONLY
 #define CPP_CTOR_SFINAE_EAT_NOEXCEPT_noexcept(...)
 
-/// INTERNAL ONLY
 #define CPP_CTOR_SFINAE_SHOW_NOEXCEPT_noexcept(...)                             \
     noexcept(__VA_ARGS__)                                                       \
     CPP_PP_IGNORE_CXX2A_COMPAT_END                                              \
     CPP_PP_EAT CPP_PP_LPAREN
 
 #ifdef CPP_DOXYGEN_INVOKED
-/// INTERNAL ONLY
 #define CPP_broken_friend_ret(...)                                              \
     __VA_ARGS__ CPP_PP_EXPAND
 
-#else // ^^^ CPP_DOXYGEN_INVOKED / not CPP_DOXYGEN_INVOKED vvv
+#else
 #define CPP_broken_friend_ret(...)                                              \
     ::concepts::return_t<                                                       \
         __VA_ARGS__,                                                            \
         cxx14::enable_if_t<CPP_BROKEN_FRIEND_RETURN_TYPE_AUX_
 
-/// INTERNAL ONLY
 #define CPP_BROKEN_FRIEND_RETURN_TYPE_AUX_(...)                                 \
     CPP_BROKEN_FRIEND_RETURN_TYPE_AUX_3_(CPP_PP_CAT(                            \
         CPP_TEMPLATE_AUX_2_, __VA_ARGS__))
 
-/// INTERNAL ONLY
 #define CPP_TEMPLATE_AUX_2_requires
 
-/// INTERNAL ONLY
 #define CPP_BROKEN_FRIEND_RETURN_TYPE_AUX_3_(...)                               \
     (__VA_ARGS__ && CPP_TRUE_FN)>>
 
 #ifdef CPP_WORKAROUND_MSVC_779763
-/// INTERNAL ONLY
 #define CPP_broken_friend_member                                                \
     template<::concepts::detail::CPP_true_t const &CPP_true_fn =                \
         ::concepts::detail::CPP_true_fn_>
 
-#else // ^^^ workaround / no workaround vvv
-/// INTERNAL ONLY
+#else
 #define CPP_broken_friend_member                                                \
     template<bool (&CPP_true_fn)(::concepts::detail::xNil) =                    \
         ::concepts::detail::CPP_true_fn>
 
-#endif // CPP_WORKAROUND_MSVC_779763
+#endif
 #endif
 
 #if CPP_CXX_CONCEPTS
@@ -468,11 +391,9 @@
     CPP_PP_CAT(NAME, requires_)<__VA_ARGS__>
 #endif
 
-/// INTERNAL ONLY
 #define CPP_REQUIRES_requires(...)                                              \
     requires(__VA_ARGS__) CPP_REQUIRES_AUX_
 
-/// INTERNAL ONLY
 #define CPP_REQUIRES_AUX_(...)                                                  \
     { __VA_ARGS__; }
 
@@ -485,14 +406,11 @@
     (1u == sizeof(CPP_PP_CAT(NAME, requires_)(                                  \
         (::concepts::detail::tag<__VA_ARGS__>*)nullptr)))
 
-/// INTERNAL ONLY
 #define CPP_REQUIRES_requires(...)                                              \
     (__VA_ARGS__) -> decltype CPP_REQUIRES_RETURN_
 
-/// INTERNAL ONLY
 #define CPP_REQUIRES_RETURN_(...) (__VA_ARGS__, void()) {}
 
-/// INTERNAL ONLY
 #define CPP_REQUIRES_AUX_(NAME, ...)                                            \
     __VA_ARGS__                                                                 \
     template<typename... As>                                                    \
@@ -512,57 +430,46 @@
     CPP_broken_friend_ret
 #endif
 
-////////////////////////////////////////////////////////////////////////////////
-// CPP_fun
 #if CPP_CXX_CONCEPTS
 
-/// INTERNAL ONLY
 #define CPP_FUN_IMPL_1_(...)                                                    \
     (__VA_ARGS__)                                                               \
     CPP_PP_EXPAND
 
 #define CPP_fun(X) X CPP_FUN_IMPL_1_
 #else
-/// INTERNAL ONLY
 #define CPP_FUN_IMPL_1_(...)                                                    \
     (__VA_ARGS__                                                                \
         CPP_PP_COMMA_IIF(                                                       \
             CPP_PP_NOT(CPP_PP_IS_NOT_EMPTY(__VA_ARGS__)))                       \
     CPP_FUN_IMPL_REQUIRES
 
-/// INTERNAL ONLY
 #define CPP_FUN_IMPL_REQUIRES(...)                                              \
     CPP_PP_EVAL2_(                                                              \
         CPP_FUN_IMPL_SELECT_CONST_,                                             \
         (__VA_ARGS__,)                                                          \
     )(__VA_ARGS__)
 
-/// INTERNAL ONLY
 #define CPP_FUN_IMPL_SELECT_CONST_(MAYBE_CONST, ...)                            \
     CPP_PP_CAT(CPP_FUN_IMPL_SELECT_CONST_,                                      \
         CPP_PP_EVAL(CPP_PP_CHECK, CPP_PP_CAT(                                   \
             CPP_PP_PROBE_CONST_PROBE_, MAYBE_CONST)))
 
-/// INTERNAL ONLY
 #define CPP_PP_PROBE_CONST_PROBE_const CPP_PP_PROBE(~)
 
-/// INTERNAL ONLY
 #define CPP_FUN_IMPL_SELECT_CONST_1(...)                                        \
     CPP_PP_EVAL(                                                                \
         CPP_FUN_IMPL_SELECT_CONST_NOEXCEPT_,                                    \
         CPP_PP_CAT(CPP_FUN_IMPL_EAT_CONST_, __VA_ARGS__),)(                     \
         CPP_PP_CAT(CPP_FUN_IMPL_EAT_CONST_, __VA_ARGS__))
 
-/// INTERNAL ONLY
 #define CPP_FUN_IMPL_SELECT_CONST_NOEXCEPT_(MAYBE_NOEXCEPT, ...)                \
     CPP_PP_CAT(CPP_FUN_IMPL_SELECT_CONST_NOEXCEPT_,                             \
         CPP_PP_EVAL2(CPP_PP_CHECK, CPP_PP_CAT(                                  \
             CPP_PP_PROBE_NOEXCEPT_PROBE_, MAYBE_NOEXCEPT)))
 
-/// INTERNAL ONLY
 #define CPP_PP_PROBE_NOEXCEPT_PROBE_noexcept CPP_PP_PROBE(~)
 
-/// INTERNAL ONLY
 #define CPP_FUN_IMPL_SELECT_CONST_NOEXCEPT_0(...)                               \
     cxx14::enable_if_t<                                                           \
         CPP_PP_EVAL(                                                            \
@@ -573,7 +480,6 @@
     > = {}) const                                                               \
     CPP_PP_IGNORE_CXX2A_COMPAT_END
 
-/// INTERNAL ONLY
 #define CPP_FUN_IMPL_SELECT_CONST_NOEXCEPT_1(...)                               \
     cxx14::enable_if_t<                                                           \
         CPP_PP_EVAL(                                                            \
@@ -584,28 +490,23 @@
     > = {}) const                                                               \
     CPP_PP_EXPAND(CPP_PP_CAT(CPP_FUN_IMPL_SHOW_NOEXCEPT_, __VA_ARGS__)))
 
-/// INTERNAL ONLY
 #define CPP_FUN_IMPL_EAT_NOEXCEPT_noexcept(...)
 
-/// INTERNAL ONLY
 #define CPP_FUN_IMPL_SHOW_NOEXCEPT_noexcept(...)                                \
     noexcept(__VA_ARGS__) CPP_PP_IGNORE_CXX2A_COMPAT_END                        \
     CPP_PP_EAT CPP_PP_LPAREN
 
-/// INTERNAL ONLY
 #define CPP_FUN_IMPL_SELECT_CONST_0(...)                                        \
     CPP_PP_EVAL_(                                                               \
         CPP_FUN_IMPL_SELECT_NONCONST_NOEXCEPT_,                                 \
         (__VA_ARGS__,)                                                          \
     )(__VA_ARGS__)
 
-/// INTERNAL ONLY
 #define CPP_FUN_IMPL_SELECT_NONCONST_NOEXCEPT_(MAYBE_NOEXCEPT, ...)             \
     CPP_PP_CAT(CPP_FUN_IMPL_SELECT_NONCONST_NOEXCEPT_,                          \
           CPP_PP_EVAL2(CPP_PP_CHECK, CPP_PP_CAT(                                \
             CPP_PP_PROBE_NOEXCEPT_PROBE_, MAYBE_NOEXCEPT)))
 
-/// INTERNAL ONLY
 #define CPP_FUN_IMPL_SELECT_NONCONST_NOEXCEPT_0(...)                            \
     cxx14::enable_if_t<                                                           \
         CPP_PP_CAT(CPP_FUN_IMPL_EAT_REQUIRES_, __VA_ARGS__) && CPP_TRUE_FN,     \
@@ -613,7 +514,6 @@
     > = {})                                                                     \
     CPP_PP_IGNORE_CXX2A_COMPAT_END
 
-/// INTERNAL ONLY
 #define CPP_FUN_IMPL_SELECT_NONCONST_NOEXCEPT_1(...)                            \
     cxx14::enable_if_t<                                                           \
         CPP_PP_EVAL(                                                            \
@@ -625,84 +525,52 @@
     > = {})                                                                     \
     CPP_PP_EXPAND(CPP_PP_CAT(CPP_FUN_IMPL_SHOW_NOEXCEPT_, __VA_ARGS__)))
 
-/// INTERNAL ONLY
 #define CPP_FUN_IMPL_EAT_CONST_const
 
-/// INTERNAL ONLY
 #define CPP_FUN_IMPL_EAT_REQUIRES_requires
 
-////////////////////////////////////////////////////////////////////////////////
-// CPP_fun
-// Usage:
-//   template <typename A, typename B>
-//   void CPP_fun(foo)(A a, B b)([const]opt [noexcept(true)]opt
-//       requires Concept1<A> && Concept2<B>)
-//   {}
-//
-// Note: This macro cannot be used when the last function argument is a
-//       parameter pack.
 #define CPP_fun(X) CPP_PP_IGNORE_CXX2A_COMPAT_BEGIN X CPP_FUN_IMPL_1_
 #endif
 
-////////////////////////////////////////////////////////////////////////////////
-// CPP_auto_fun
-// Usage:
-//   template <typename A, typename B>
-//   auto CPP_auto_fun(foo)(A a, B b)([const]opt [noexcept(cond)]opt)opt
-//   (
-//       return a + b
-//   )
 #define CPP_auto_fun(X) X CPP_AUTO_FUN_IMPL_
 
-/// INTERNAL ONLY
 #define CPP_AUTO_FUN_IMPL_(...) (__VA_ARGS__) CPP_AUTO_FUN_RETURNS_
 
-/// INTERNAL ONLY
 #define CPP_AUTO_FUN_RETURNS_(...)                                              \
     CPP_PP_EVAL2_(                                                              \
         CPP_AUTO_FUN_SELECT_RETURNS_,                                           \
         (__VA_ARGS__,)                                                          \
     )(__VA_ARGS__)
 
-/// INTERNAL ONLY
 #define CPP_AUTO_FUN_SELECT_RETURNS_(MAYBE_CONST, ...)                          \
     CPP_PP_CAT(CPP_AUTO_FUN_RETURNS_CONST_,                                     \
         CPP_PP_EVAL(CPP_PP_CHECK, CPP_PP_CAT(                                   \
             CPP_PP_PROBE_CONST_MUTABLE_PROBE_, MAYBE_CONST)))
 
-/// INTERNAL ONLY
 #define CPP_PP_PROBE_CONST_MUTABLE_PROBE_const CPP_PP_PROBE_N(~, 1)
 
-/// INTERNAL ONLY
 #define CPP_PP_PROBE_CONST_MUTABLE_PROBE_mutable CPP_PP_PROBE_N(~, 2)
 
-/// INTERNAL ONLY
 #define CPP_PP_EAT_MUTABLE_mutable
 
-/// INTERNAL ONLY
 #define CPP_AUTO_FUN_RETURNS_CONST_2(...)                                       \
     CPP_PP_CAT(CPP_PP_EAT_MUTABLE_, __VA_ARGS__) CPP_AUTO_FUN_RETURNS_CONST_0
 
-/// INTERNAL ONLY
 #define CPP_AUTO_FUN_RETURNS_CONST_1(...)                                       \
     __VA_ARGS__ CPP_AUTO_FUN_RETURNS_CONST_0
 
-/// INTERNAL ONLY
 #define CPP_AUTO_FUN_RETURNS_CONST_0(...)                                       \
     CPP_PP_EVAL(CPP_AUTO_FUN_DECLTYPE_NOEXCEPT_,                                \
         CPP_PP_CAT(CPP_AUTO_FUN_RETURNS_, __VA_ARGS__))
 
-/// INTERNAL ONLY
 #define CPP_AUTO_FUN_RETURNS_return
 
 #ifdef __cpp_guaranteed_copy_elision
-/// INTERNAL ONLY
 #define CPP_AUTO_FUN_DECLTYPE_NOEXCEPT_(...)                                    \
     noexcept(noexcept(__VA_ARGS__)) -> decltype(__VA_ARGS__)                    \
     { return (__VA_ARGS__); }
 
 #else
-/// INTERNAL ONLY
 #define CPP_AUTO_FUN_DECLTYPE_NOEXCEPT_(...)                                    \
     noexcept(noexcept(decltype(__VA_ARGS__)(__VA_ARGS__))) ->                   \
     decltype(__VA_ARGS__)                                                       \
@@ -731,7 +599,7 @@ namespace concepts
     {
         template<bool...>
         struct bools;
-    } // namespace detail
+    }
 
     template<bool...Bs>
     CPP_INLINE_VAR constexpr bool and_v =
@@ -752,7 +620,6 @@ namespace concepts
     template<typename T, typename EnableIf>
     using return_t = meta::invoke<return_t_<EnableIf>, T>;
 
-    /// \cond
     namespace detail
     {
         struct ignore
@@ -811,8 +678,7 @@ namespace concepts
         {
             return true;
         }
-    } // namespace detail
-    /// \endcond
+    }
 
 #if defined(__clang__) || defined(_MSC_VER)
     template<bool B>
@@ -825,104 +691,63 @@ namespace concepts
 
     inline namespace defs
     {
-        ////////////////////////////////////////////////////////////////////////
-        // Utility concepts
-        ////////////////////////////////////////////////////////////////////////
 
-        /// \concept is_true
-        /// \brief The \c is_true concept
         template<bool B>
         CPP_concept is_true = B;
 
-        /// \concept type
-        /// \brief The \c type concept
         template<typename... Args>
         CPP_concept type = true;
 
-        /// \concept satisfies
-        /// \brief The \c satisfies concept
         template<class T, template<typename...> class Trait, typename... Args>
         CPP_concept satisfies =
             static_cast<bool>(Trait<T, Args...>::type::value);
 
-        ////////////////////////////////////////////////////////////////////////
-        // Core language concepts
-        ////////////////////////////////////////////////////////////////////////
-
-        /// \concept same_as
-        /// \brief The \c same_as concept
         template<typename A, typename B>
         CPP_concept same_as =
             META_IS_SAME(A, B) && META_IS_SAME(B, A);
 
-        /// \cond
-        /// \concept not_same_as_
-        /// \brief The \c not_same_as_ concept
         template<typename A, typename B>
         CPP_concept not_same_as_ =
             (!same_as<remove_cvref_t<A>, remove_cvref_t<B>>);
-        /// \endcond
 
-        // Workaround bug in the Standard Library:
-        // From cannot be an incomplete class type despite that
-        // is_convertible<X, Y> should be equivalent to is_convertible<X&&, Y>
-        // in such a case.
-        /// \concept implicitly_convertible_to
-        /// \brief The \c implicitly_convertible_to concept
         template<typename From, typename To>
         CPP_concept implicitly_convertible_to =
             ranges::cxx14_port::is_convertible<ranges::cxx14_port::add_rvalue_reference_t<From>, To>::value;
 
-        /// \concept explicitly_convertible_to_
-        /// \brief The \c explicitly_convertible_to_ concept
         template<typename From, typename To>
         CPP_requires(explicitly_convertible_to_,
-            requires(From(*from)()) //
+            requires(From(*from)())
             (
                 static_cast<To>(from())
             ));
-        /// \concept explicitly_convertible_to
-        /// \brief The \c explicitly_convertible_to concept
         template<typename From, typename To>
         CPP_concept explicitly_convertible_to =
             CPP_requires_ref(concepts::explicitly_convertible_to_, From, To);
 
-        /// \concept convertible_to
-        /// \brief The \c convertible_to concept
         template<typename From, typename To>
         CPP_concept convertible_to =
             implicitly_convertible_to<From, To> &&
             explicitly_convertible_to<From, To>;
 
-        /// \concept derived_from_
-        /// \brief The \c derived_from_ concept
         CPP_template(typename T, typename U)(
         concept (derived_from_)(T, U),
             convertible_to<T const volatile *, U const volatile *>
         );
-        /// \concept derived_from
-        /// \brief The \c derived_from concept
         template<typename T, typename U>
         CPP_concept derived_from =
             META_IS_BASE_OF(U, T) &&
             CPP_concept_ref(concepts::derived_from_, T, U);
 
-        /// \concept common_reference_with_
-        /// \brief The \c common_reference_with_ concept
         CPP_template(typename T, typename U)(
         concept (common_reference_with_)(T, U),
             same_as<common_reference_t<T, U>, common_reference_t<U, T>> CPP_and
             convertible_to<T, common_reference_t<T, U>> CPP_and
             convertible_to<U, common_reference_t<T, U>>
         );
-        /// \concept common_reference_with
-        /// \brief The \c common_reference_with concept
         template<typename T, typename U>
         CPP_concept common_reference_with =
             CPP_concept_ref(concepts::common_reference_with_, T, U);
 
-        /// \concept common_with_
-        /// \brief The \c common_with_ concept
         CPP_template(typename T, typename U)(
         concept (common_with_)(T, U),
             same_as<common_type_t<T, U>, common_type_t<U, T>> CPP_and
@@ -937,102 +762,76 @@ namespace concepts
                     ranges::cxx14_port::add_lvalue_reference_t<T const>,
                     ranges::cxx14_port::add_lvalue_reference_t<U const>>>
         );
-        /// \concept common_with
-        /// \brief The \c common_with concept
         template<typename T, typename U>
         CPP_concept common_with =
             CPP_concept_ref(concepts::common_with_, T, U);
 
-        /// \concept integral
-        /// \brief The \c integral concept
         template<typename T>
         CPP_concept integral =
             cxx14::is_integral<T>::value;
 
-        /// \concept signed_integral
-        /// \brief The \c signed_integral concept
         template<typename T>
         CPP_concept signed_integral =
             integral<T> &&
             cxx14::is_signed<T>::value;
 
-        /// \concept unsigned_integral
-        /// \brief The \c unsigned_integral concept
         template<typename T>
         CPP_concept unsigned_integral =
             integral<T> &&
             !signed_integral<T>;
 
-        /// \concept assignable_from_
-        /// \brief The \c assignable_from_ concept
         template<typename T, typename U>
         CPP_requires(assignable_from_,
-            requires(T t, U && u) //
+            requires(T t, U && u)
             (
                 t = (U &&) u,
                 requires_<same_as<T, decltype(t = (U &&) u)>>
             ));
-        /// \concept assignable_from
-        /// \brief The \c assignable_from concept
         template<typename T, typename U>
         CPP_concept assignable_from =
             ranges::cxx14_port::is_lvalue_reference<T>::value &&
             common_reference_with<detail::as_cref_t<T>, detail::as_cref_t<U>> &&
             CPP_requires_ref(defs::assignable_from_, T, U);
 
-        /// \concept swappable_
-        /// \brief The \c swappable_ concept
         template<typename T>
         CPP_requires(swappable_,
-            requires(T & t, T & u) //
+            requires(T & t, T & u)
             (
                 concepts::swap(t, u)
             ));
-        /// \concept swappable
-        /// \brief The \c swappable concept
         template<typename T>
         CPP_concept swappable =
             CPP_requires_ref(defs::swappable_, T);
 
-        /// \concept swappable_with_
-        /// \brief The \c swappable_with_ concept
         template<typename T, typename U>
         CPP_requires(swappable_with_,
-            requires(T && t, U && u) //
+            requires(T && t, U && u)
             (
                 concepts::swap((T &&) t, (T &&) t),
                 concepts::swap((U &&) u, (U &&) u),
                 concepts::swap((U &&) u, (T &&) t),
                 concepts::swap((T &&) t, (U &&) u)
             ));
-        /// \concept swappable_with
-        /// \brief The \c swappable_with concept
         template<typename T, typename U>
         CPP_concept swappable_with =
             common_reference_with<detail::as_cref_t<T>, detail::as_cref_t<U>> &&
             CPP_requires_ref(defs::swappable_with_, T, U);
 
-    }  // inline namespace defs
+    }
 
     namespace detail
     {
-        /// \concept boolean_testable_impl_
-        /// \brief The \c boolean_testable_impl_ concept
         template<typename T>
         CPP_concept boolean_testable_impl_ = convertible_to<T, bool>;
 
-        /// \concept boolean_testable_frag_
-        /// \brief The \c boolean_testable_frag_ concept
         template<typename T>
         CPP_requires(boolean_testable_frag_,
-            requires(T && t) //
+            requires(T && t)
             (
                 !(T&&) t,
                 concepts::requires_<boolean_testable_impl_<decltype(!(T&&) t)>>
             ));
 
-        /// \concept boolean_testable_
-        /// \brief The \c boolean_testable_ concept
         template<typename T>
         CPP_concept boolean_testable_ =
             CPP_requires_ref(boolean_testable_frag_, T) &&
@@ -1041,28 +840,22 @@ namespace concepts
         CPP_DIAGNOSTIC_PUSH
         CPP_DIAGNOSTIC_IGNORE_FLOAT_EQUAL
 
-        /// \concept weakly_equality_comparable_with_frag_
-        /// \brief The \c weakly_equality_comparable_with_frag_ concept
         template<typename T, typename U>
         CPP_requires(weakly_equality_comparable_with_frag_,
-            requires(detail::as_cref_t<T> t, detail::as_cref_t<U> u) //
+            requires(detail::as_cref_t<T> t, detail::as_cref_t<U> u)
             (
                 concepts::requires_<boolean_testable_<decltype(t == u)>>,
                 concepts::requires_<boolean_testable_<decltype(t != u)>>,
                 concepts::requires_<boolean_testable_<decltype(u == t)>>,
                 concepts::requires_<boolean_testable_<decltype(u != t)>>
             ));
-        /// \concept weakly_equality_comparable_with_
-        /// \brief The \c weakly_equality_comparable_with_ concept
         template<typename T, typename U>
         CPP_concept weakly_equality_comparable_with_ =
             CPP_requires_ref(weakly_equality_comparable_with_frag_, T, U);
 
-        /// \concept partially_ordered_with_frag_
-        /// \brief The \c partially_ordered_with_frag_ concept
         template<typename T, typename U>
         CPP_requires(partially_ordered_with_frag_,
-            requires(detail::as_cref_t<T>& t, detail::as_cref_t<U>& u) //
+            requires(detail::as_cref_t<T>& t, detail::as_cref_t<U>& u)
             (
                 concepts::requires_<boolean_testable_<decltype(t < u)>>,
                 concepts::requires_<boolean_testable_<decltype(t > u)>>,
@@ -1073,36 +866,25 @@ namespace concepts
                 concepts::requires_<boolean_testable_<decltype(u <= t)>>,
                 concepts::requires_<boolean_testable_<decltype(u >= t)>>
             ));
-        /// \concept partially_ordered_with_
-        /// \brief The \c partially_ordered_with_ concept
         template<typename T, typename U>
         CPP_concept partially_ordered_with_ =
             CPP_requires_ref(partially_ordered_with_frag_, T, U);
 
         CPP_DIAGNOSTIC_POP
-    } // namespace detail
+    }
 
     inline namespace defs
     {
-        ////////////////////////////////////////////////////////////////////////
-        // Comparison concepts
-        ////////////////////////////////////////////////////////////////////////
 
-        /// \concept equality_comparable
-        /// \brief The \c equality_comparable concept
         template<typename T>
         CPP_concept equality_comparable =
             detail::weakly_equality_comparable_with_<T, T>;
 
-        /// \concept equality_comparable_with_
-        /// \brief The \c equality_comparable_with_ concept
         CPP_template(typename T, typename U)(
         concept (equality_comparable_with_)(T, U),
             equality_comparable<
                 common_reference_t<detail::as_cref_t<T>, detail::as_cref_t<U>>>
         );
-        /// \concept equality_comparable_with
-        /// \brief The \c equality_comparable_with concept
         template<typename T, typename U>
         CPP_concept equality_comparable_with =
             equality_comparable<T> &&
@@ -1111,15 +893,11 @@ namespace concepts
             common_reference_with<detail::as_cref_t<T>, detail::as_cref_t<U>> &&
             CPP_concept_ref(concepts::equality_comparable_with_, T, U);
 
-        /// \concept totally_ordered
-        /// \brief The \c totally_ordered concept
         template<typename T>
         CPP_concept totally_ordered =
             equality_comparable<T> &&
             detail::partially_ordered_with_<T, T>;
 
-        /// \concept totally_ordered_with_
-        /// \brief The \c totally_ordered_with_ concept
         CPP_template(typename T, typename U)(
         concept (totally_ordered_with_)(T, U),
             totally_ordered<
@@ -1128,8 +906,6 @@ namespace concepts
                     detail::as_cref_t<U>>> CPP_and
             detail::partially_ordered_with_<T, U>);
 
-        /// \concept totally_ordered_with
-        /// \brief The \c totally_ordered_with concept
         template<typename T, typename U>
         CPP_concept totally_ordered_with =
             totally_ordered<T> &&
@@ -1137,38 +913,24 @@ namespace concepts
             equality_comparable_with<T, U> &&
             CPP_concept_ref(concepts::totally_ordered_with_, T, U);
 
-        ////////////////////////////////////////////////////////////////////////
-        // Object concepts
-        ////////////////////////////////////////////////////////////////////////
-
-        /// \concept destructible
-        /// \brief The \c destructible concept
         template<typename T>
         CPP_concept destructible =
             ranges::cxx14_port::is_nothrow_destructible<T>::value;
 
-        /// \concept constructible_from
-        /// \brief The \c constructible_from concept
         template<typename T, typename... Args>
         CPP_concept constructible_from =
             destructible<T> &&
             META_IS_CONSTRUCTIBLE(T, Args...);
 
-        /// \concept default_constructible
-        /// \brief The \c default_constructible concept
         template<typename T>
         CPP_concept default_constructible =
             constructible_from<T>;
 
-        /// \concept move_constructible
-        /// \brief The \c move_constructible concept
         template<typename T>
         CPP_concept move_constructible =
             constructible_from<T, T> &&
             convertible_to<T, T>;
 
-        /// \concept copy_constructible_
-        /// \brief The \c copy_constructible_ concept
         CPP_template(typename T)(
         concept (copy_constructible_)(T),
             constructible_from<T, T &> &&
@@ -1177,21 +939,15 @@ namespace concepts
             convertible_to<T &, T> &&
             convertible_to<T const &, T> &&
             convertible_to<T const, T>);
-        /// \concept copy_constructible
-        /// \brief The \c copy_constructible concept
         template<typename T>
         CPP_concept copy_constructible =
             move_constructible<T> &&
             CPP_concept_ref(concepts::copy_constructible_, T);
 
-        /// \concept move_assignable_
-        /// \brief The \c move_assignable_ concept
         CPP_template(typename T)(
         concept (move_assignable_)(T),
             assignable_from<T &, T>
         );
-        /// \concept movable
-        /// \brief The \c movable concept
         template<typename T>
         CPP_concept movable =
             cxx14::is_object<T>::value &&
@@ -1199,37 +955,27 @@ namespace concepts
             CPP_concept_ref(concepts::move_assignable_, T) &&
             swappable<T>;
 
-        /// \concept copy_assignable_
-        /// \brief The \c copy_assignable_ concept
         CPP_template(typename T)(
         concept (copy_assignable_)(T),
             assignable_from<T &, T const &>
         );
-        /// \concept copyable
-        /// \brief The \c copyable concept
         template<typename T>
         CPP_concept copyable =
             copy_constructible<T> &&
             movable<T> &&
             CPP_concept_ref(concepts::copy_assignable_, T);
 
-        /// \concept semiregular
-        /// \brief The \c semiregular concept
         template<typename T>
         CPP_concept semiregular =
             copyable<T> &&
             default_constructible<T>;
-            // Axiom: copies are independent. See Fundamentals of Generic
-            // Programming http://www.stepanovpapers.com/DeSt98.pdf
 
-        /// \concept regular
-        /// \brief The \c regular concept
         template<typename T>
         CPP_concept regular =
             semiregular<T> &&
             equality_comparable<T>;
 
-    } // inline namespace defs
-} // namespace concepts
+    }
+}
 
-#endif // RANGES_V3_UTILITY_CONCEPTS_HPP
+#endif

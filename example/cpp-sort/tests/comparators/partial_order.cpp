@@ -1,7 +1,3 @@
-/*
- * Copyright (c) 2026 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #include <algorithm>
 #include <cmath>
 #include <functional>
@@ -35,7 +31,6 @@ TEST_CASE( "Partial ordering of floating-point numbers", "[comparison]" )
 {
     constexpr double inf = std::numeric_limits<double>::infinity();
 
-    // We can't do anything with NaNs in the partial order
     double array[] = { +1.0, +inf, -1.0, -2.3, +0.0, -inf, +5.6, -0.0, +inf, -inf };
 
     SECTION( "partial_less" )
@@ -77,7 +72,6 @@ TEST_CASE( "Partial order customization point", "[comparison]" )
     helpers::weakly_comparable wa, wb;
     helpers::partially_comparable pa, pb;
 
-    // Ensure that overload resolution is correct
     STATIC_CHECK( cppsort::partial_less(ta, tb) == helpers::compare_result::total_less );
     STATIC_CHECK( cppsort::partial_greater(ta, tb) == helpers::compare_result::total_greater );
     STATIC_CHECK( cppsort::partial_less(wa, wb) == helpers::compare_result::weak_less );

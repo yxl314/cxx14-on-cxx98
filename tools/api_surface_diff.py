@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# -*- coding: utf-8 -*-
 """API 公开面差量引擎（reference GCC 6.4 vs target cxx14）。
 
 背景
@@ -101,9 +100,6 @@ class _DataError(Exception):
     """输入 CSV 缺失/列不全：按数据错误退出码 2 处理。"""
 
 
-# ---------------------------------------------------------------------------
-# 文本规范化
-# ---------------------------------------------------------------------------
 def _balanced_end(text, start, opener="<", closer=">"):
     """返回从 start 开始的成对括号闭合下标；不闭合返回 -1。"""
     depth = 0
@@ -225,9 +221,6 @@ def _comparison_fields(ref_row, tgt_row):
     return fields
 
 
-# ---------------------------------------------------------------------------
-# 行/记录基础
-# ---------------------------------------------------------------------------
 def _group_key(row):
     return (_norm_text(row.get("module", "")),
             _norm_text(row.get("qualname", "")),
@@ -294,9 +287,6 @@ def _record(diff_type, ref_row, tgt_row, fields=()):
     return record
 
 
-# ---------------------------------------------------------------------------
-# 匹配与分类
-# ---------------------------------------------------------------------------
 def _group(rows, keyfunc):
     groups = {}
     for row in rows:
@@ -378,9 +368,6 @@ def build_diff(ref_rows, tgt_rows):
     return records
 
 
-# ---------------------------------------------------------------------------
-# 汇总
-# ---------------------------------------------------------------------------
 def _has_value(row):
     return any(value not in (None, "") for value in row.values())
 
@@ -435,9 +422,6 @@ def build_summary(ref_rows, tgt_rows, records, reference_label, target_label):
     }
 
 
-# ---------------------------------------------------------------------------
-# 渲染
-# ---------------------------------------------------------------------------
 def _markdown_header(summary):
     return [
         "# API 公开面差量摘要（reference vs target）", "",
@@ -568,9 +552,6 @@ def _artifacts(summary, records, include_json):
     return artifacts
 
 
-# ---------------------------------------------------------------------------
-# 输入输出
-# ---------------------------------------------------------------------------
 def _resolve(repo, path):
     if os.path.isabs(path):
         return path
@@ -633,9 +614,6 @@ def _print_result(summary):
               counts[name] for name in DIFF_TYPES))
 
 
-# ---------------------------------------------------------------------------
-# selftest
-# ---------------------------------------------------------------------------
 def _row(**overrides):
     row = dict(_ROW_DEFAULTS)
     row.update(overrides)
@@ -709,9 +687,6 @@ def _selftest():
     return 0 if not failed else 1
 
 
-# ---------------------------------------------------------------------------
-# CLI
-# ---------------------------------------------------------------------------
 def _parse_args(argv):
     parser = argparse.ArgumentParser(
         description="API 公开面差量引擎（reference vs target）")

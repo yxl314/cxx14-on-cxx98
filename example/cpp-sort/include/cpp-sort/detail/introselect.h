@@ -1,13 +1,6 @@
-/*
- * Copyright (c) 2018-2022 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #ifndef CPPSORT_DETAIL_INTROSELECT_H_
 #define CPPSORT_DETAIL_INTROSELECT_H_
 
-////////////////////////////////////////////////////////////
-// Headers
-////////////////////////////////////////////////////////////
 #include <iterator>
 #include <utility>
 #include <cpp-sort/utility/as_function.h>
@@ -62,7 +55,6 @@ namespace detail
                        Compare compare, Projection projection)
         -> ForwardIterator
     {
-        // Median of 5, adapted from https://stackoverflow.com/a/481398/1364752
 
         using utility::iter_swap;
 
@@ -159,16 +151,11 @@ namespace detail
             return iter_median_rest(first, size, static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
         }
 
-        // Iterator over the collection
         auto it = first;
-        // Points to the next value to replace by a median-of-5
         auto medians_it = first;
 
-        // We handle first the biggest part that can be rounded to a power
-        // of 5, then we handle the rest
         auto rounded_size = (size / 5) * 5;
 
-        // Handle elements 5 by 5
         for (difference_type_t<ForwardIterator> i = 0 ; i < rounded_size / 5 ; ++i) {
             auto it1 = it;
             auto it2 = ++it;
@@ -182,24 +169,18 @@ namespace detail
             ++it;
         }
 
-        // Handle remaining elements
         if (rounded_size != size) {
             auto last_median = iter_median_rest(it, size - rounded_size, compare, projection);
             iter_swap(last_median, medians_it);
             ++medians_it;
         }
 
-        // Reset variables for the next iteration
         last = medians_it;
         size = rounded_size == size ? size / 5 : size / 5 + 1;
 
-        // Mutual recursion with introselect
         return introselect(first, last, size / 2, size,
                            static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
     }
-
-    ////////////////////////////////////////////////////////////
-    // Get iterator to last element
 
     template<typename Iterator>
     auto last_it(Iterator first, Iterator, difference_type_t<Iterator> size,
@@ -224,9 +205,6 @@ namespace detail
         using category = iterator_category_t<Iterator>;
         return last_it(first, last, size, category{});
     }
-
-    ////////////////////////////////////////////////////////////
-    // Pick a pivot for quicksort and quickselect
 
     template<typename ForwardIterator, typename Compare, typename Projection>
     auto pick_pivot(ForwardIterator first, ForwardIterator last,
@@ -256,9 +234,6 @@ namespace detail
         }
     }
 
-    ////////////////////////////////////////////////////////////
-    // Introselect
-
     template<typename ForwardIterator, typename Compare, typename Projection>
     auto introselect(ForwardIterator first, ForwardIterator last,
                      difference_type_t<ForwardIterator> nth_pos,
@@ -273,12 +248,10 @@ namespace detail
         int bad_allowed = detail::log2(size);
 
         while (size > 32) {
-            // Choose pivot as either median of 9 or median of medians
             auto temp = pick_pivot(first, last, size, bad_allowed, compare, projection);
             auto median_it = temp.first;
             auto last_1 = temp.second;
 
-            // Put the pivot at position cxx14::prev(last) and partition
             iter_swap(median_it, last_1);
             auto&& pivot1 = proj(*last_1);
             auto middle1 = detail::partition(
@@ -286,7 +259,6 @@ namespace detail
                 [&](auto&& elem) { return comp(proj(elem), pivot1); }
             );
 
-            // Put the pivot in its final position and partition
             iter_swap(middle1, last_1);
             auto&& pivot2 = proj(*middle1);
             auto middle2 = detail::partition(
@@ -294,14 +266,10 @@ namespace detail
                 [&](auto&& elem) { return not comp(pivot2, proj(elem)); }
             );
 
-            // Recursive call: heuristic trick here: in real world cases,
-            // the middle partition is more likely to be smaller than the
-            // right one, so computing its size should generally be cheaper
             auto size_left = cxx14::distance(first, middle1);
             auto size_middle = cxx14::distance(middle1, middle2);
             auto size_right = size - size_left - size_middle;
 
-            // We're done if the nth element is in the middle partition
             if (nth_pos < size_left) {
                 last = middle1;
                 size = size_left;
@@ -310,15 +278,13 @@ namespace detail
                 nth_pos -= size_left + size_middle;
                 size = size_right;
             } else {
-                // Return an iterator to the nth element
                 return cxx14::next(middle1, nth_pos - size_left);
             }
             --bad_allowed;
         }
-        // Fallback when the collection is small enough
         small_sort(first, last, static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
         return cxx14::next(first, nth_pos);
     }
 }}
 
-#endif // CPPSORT_DETAIL_INTROSELECT_H_
+#endif

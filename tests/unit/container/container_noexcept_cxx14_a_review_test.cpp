@@ -1,37 +1,3 @@
-// Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
-// 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
-// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
-
-// container · 1.1.5 异常规范（noexcept/throw）复审：C++98 单元测试。
-//
-// 覆盖目标（docs/验证/1.1.5/container.md 的 P0 修复与负向守卫）：
-//   * 正向（编译期）：C++98 成员指针异常规范检查 —— 逐 API 断言关键公开接口
-//     带 `throw()`（缺 throw() 时把无限定成员函数指针初始化到 `throw()` 指针
-//     类型在 C++98 严格档即编译失败）。覆盖 array/vector/vector<bool>/deque/
-//     list/forward_list/map/multimap/set/multiset/unordered_* 的观察器、访问器、
-//     清空/容量查询、pop/swap/reverse/splice、array operator[]、deque
-//     shrink_to_fit 等（A-CONTAINER-1.1.5-001/003/004）。
-//   * 正向（运行期）：P0 语义正确性 ——
-//       - deque::shrink_to_fit()（throw()）在元素拷贝构造抛出时**吞掉异常、
-//         保持原容器不变**（强保证；C++14 契约语义），
-//         不触发 std::terminate（A-CONTAINER-1.1.5-001）；
-//       - list / forward_list 的 tag 移动构造按节点窃取（O(1)、零元素拷贝/
-//         搬移、源变空且可复用、分配器实例随节点走、分账配平）；
-//       - unordered_map 的 tag 移动构造 O(1) 窃取桶与节点（零 allocate/
-//         deallocate、bucket_count 不变、hash/equal 状态保留、源变空且可复用、
-//         单桶空表与多桶表两条路径）；
-//       - 无条件 throw() 的观察器/swap/reverse/splice/clear 对「拷贝构造会抛」
-//         的元素不触发元素拷贝/搬移（预算为 0 仍正常工作），验证 throw() 体内
-//         没有可抛的用户 T 操作。
-//   * 负向（运行期）：守卫「无条件 throw() 不得过宽」—— map 比较器抛出、
-//     unordered 哈希器抛出、array/map 的 swap 在用户 swap 抛出时、list
-//     push_back 拷贝抛出，都必须**照常向上传播异常**（被测试捕获），不得因
-//     被误标 throw() 而 terminate。
-//
-// 口径：只使用公开聚合头；纯 C++98 + gtest。
-
 #include <gtest/gtest.h>
 
 #include <cxx14/container/container.hpp>
@@ -54,13 +20,6 @@ using assoc_support::StatefulEq;
 using assoc_support::StatefulHash;
 using assoc_support::TagAlloc;
 
-// ---------------------------------------------------------------------------
-// 分区 1：C++98 成员指针异常规范正向检查（编译期）
-// ---------------------------------------------------------------------------
-// 若目标成员函数的异常规范弱于（或缺少）`throw()`，C++98 严格档下把其地址
-// 初始化到 `ret (T::*...)() throw()` 类型即编译错误；编译通过 = 断言成立。
-// 每个检查包在独立作用域内（同名重载/const 版本不冲突），`(void)ptr` 消除
-// 未使用变量告警；Pfx 参数保留仅用于调用点可读性分组。
 #define CXX14_NOEX_MEM(Pfx, Cls, ret, name, params)                          \
   {                                                                          \
     ret (Cls::*cxx14_noex_ptr_) params throw() = &Cls::name;                 \
@@ -121,8 +80,6 @@ check_array_member_pointer_specs()
 void
 check_vector_member_pointer_specs()
 {
-  // 1.1.5 P0：vector / vector<bool> 的 cbegin/cend/crbegin/crend 原先缺少
-  // throw()（C++14 无条件 noexcept 对位）。A-CONTAINER-1.1.5-004。
   CXX14_NOEX_MEM(v, IntVector, IntVector::const_iterator, cbegin, () const);
   CXX14_NOEX_MEM(v, IntVector, IntVector::const_iterator, cend, () const);
   CXX14_NOEX_MEM(v, IntVector, IntVector::const_reverse_iterator, crbegin,
@@ -138,9 +95,6 @@ check_vector_member_pointer_specs()
   CXX14_NOEX_MEM(v, IntVector, IntVector::reference, back, ());
   CXX14_NOEX_MEM(v, IntVector, IntVector::const_reference, back, () const);
   CXX14_NOEX_MEM(v, IntVector, IntVector::pointer, data, ());
-  // 注：vector::get_allocator 经 `using _Base::get_allocator;` 继承自保护基类
-  // _Vector_base，C++98 下无法在类外取到 `IntVector::*` 成员指针做 throw()
-  // 类型匹配；其 throw() 由 C++14 探针矩阵（noexcept 对照 std）覆盖。
   CXX14_NOEX_MEM(v, IntVector, void, pop_back, ());
   CXX14_NOEX_MEM(v, IntVector, void, clear, ());
   CXX14_NOEX_MEM(v, IntVector, void, swap, (IntVector&));
@@ -273,7 +227,6 @@ check_forward_list_member_pointer_specs()
   (void)fl_splice;
 }
 
-// map/multimap：begin/end/rbegin/rend 有 const 与非 const 重载，取非 const 版本。
 #define CXX14_NOEX_ASSOC_SPECS(Pfx, Cls)                                      \
   CXX14_NOEX_MEM(Pfx, Cls, Cls::allocator_type, get_allocator, () const);     \
   CXX14_NOEX_MEM(Pfx, Cls, Cls::iterator, begin, ());                         \
@@ -293,7 +246,6 @@ check_forward_list_member_pointer_specs()
   CXX14_NOEX_MEM(Pfx, Cls, bool, empty, () const);                            \
   CXX14_NOEX_MEM(Pfx, Cls, void, clear, ())
 
-// set/multiset：本实现只提供 const 成员版本（iterator 即 const_iterator）。
 #define CXX14_NOEX_ASSOC_CONST_SPECS(Pfx, Cls)                                \
   CXX14_NOEX_MEM(Pfx, Cls, Cls::allocator_type, get_allocator, () const);     \
   CXX14_NOEX_MEM(Pfx, Cls, Cls::const_iterator, begin, () const);             \
@@ -351,7 +303,6 @@ check_unordered_member_pointer_specs()
 
 TEST(ContainerNoexceptCxx98A, MemberPointerSpecsAreNoexcept)
 {
-  // 编译期断言的运行期锚点：能走到这里即说明全部成员指针初始化编译通过。
   check_array_member_pointer_specs();
   check_vector_member_pointer_specs();
   check_deque_member_pointer_specs();
@@ -360,9 +311,6 @@ TEST(ContainerNoexceptCxx98A, MemberPointerSpecsAreNoexcept)
   check_assoc_member_pointer_specs();
   check_unordered_member_pointer_specs();
 
-  // 运行期断言（与测试主题直接相关）：上面逐 API 以成员指针锚定的无条件
-  // throw() 观察器/访问器/容量查询/pop/clear/reverse/splice/swap 等，必须真实
-  // 可调用并返回预期值，而不是仅有编译期锚点。
   IntArray ar = {{1, 2, 3}};
   EXPECT_EQ(static_cast<IntArray::size_type>(3), ar.size());
   EXPECT_EQ(static_cast<IntArray::size_type>(3), ar.max_size());
@@ -597,13 +545,6 @@ TEST(ContainerNoexceptCxx98A, MemberPointerSpecsAreNoexcept)
   EXPECT_TRUE(ums.empty());
 }
 
-// ---------------------------------------------------------------------------
-// 分区 2：P0 运行期正向语义
-// ---------------------------------------------------------------------------
-
-// A-CONTAINER-1.1.5-001：deque::shrink_to_fit() 为无条件 throw()，但语义与
-// 契约一致 —— 拷贝到恰好 size 的临时 deque 失败时吞掉异常、原容器不变
-// （非绑定请求返回失败），不得让异常逃出 throw() 触发 std::terminate。
 TEST(ContainerNoexceptCxx98A, DequeShrinkToFitSwallowsThrowingCopy)
 {
   ThrowingCopy::reset(-1);
@@ -611,9 +552,6 @@ TEST(ContainerNoexceptCxx98A, DequeShrinkToFitSwallowsThrowingCopy)
     cxx14::deque<ThrowingCopy> d;
     for (int i = 0; i < 300; ++i)
       d.push_back(ThrowingCopy(i));
-    // 构造「前/后空闲容量之和 >= 一个节点缓冲」以触发 _M_shrink_to_fit 的
-    // 拷贝交换路径：block 大小 128（sizeof(ThrowingCopy)==4）；pop_front(184)
-    // 使前空闲 120，pop_back(20) 使后空闲 40，合计 160 >= 128。
     for (int i = 0; i < 184; ++i)
       d.pop_front();
     for (int i = 0; i < 20; ++i)
@@ -624,12 +562,10 @@ TEST(ContainerNoexceptCxx98A, DequeShrinkToFitSwallowsThrowingCopy)
     const std::size_t size_before = d.size();
     const int alive_before = ThrowingCopy::alive();
 
-    // 预算 0：shrink_to_fit 内部拷贝构造的第一个元素即抛异常。
     ThrowingCopy::budget() = 0;
-    d.shrink_to_fit(); // 若异常逃出 throw() -> std::terminate -> 测试中止
+    d.shrink_to_fit();
     ThrowingCopy::budget() = -1;
 
-    // 强保证：原容器不变（大小、首尾、存活元素数），临时对象已清理。
     EXPECT_EQ(size_before, d.size());
     EXPECT_EQ(184, d.front().value);
     EXPECT_EQ(279, d.back().value);
@@ -643,8 +579,6 @@ TEST(ContainerNoexceptCxx98A, DequeShrinkToFitSwallowsThrowingCopy)
 
 TEST(ContainerNoexceptCxx98A, DequeShrinkToFitActuallyShrinks)
 {
-  // 用带账本的分配器观察 shrink_to_fit 成功路径确实释放了多余节点缓冲
-  // （deque 无公开 capacity()，只能从分配字节数验证）。
   alloc_edge::Ledger::reset();
   {
     cxx14::deque<int, alloc_edge::PoccaAlloc<int> > d(
@@ -667,7 +601,6 @@ TEST(ContainerNoexceptCxx98A, DequeShrinkToFitActuallyShrinks)
     EXPECT_LT(net_after, net_before);
     for (int i = 0; i < 96; ++i)
       EXPECT_EQ(184 + i, d[static_cast<std::size_t>(i)]);
-    // 收缩后容器仍可正常增长。
     d.push_front(1000);
     d.push_back(2000);
     EXPECT_EQ(static_cast<std::size_t>(98), d.size());
@@ -677,8 +610,6 @@ TEST(ContainerNoexceptCxx98A, DequeShrinkToFitActuallyShrinks)
   EXPECT_TRUE(alloc_edge::Ledger::balanced());
 }
 
-// 无条件 throw() 的观察器/访问器/swap/reverse/splice/clear 不得调用会抛的
-// 元素操作：元素拷贝构造预算为 0 时这些接口仍应正常完成（不 terminate、不抛）。
 TEST(ContainerNoexceptCxx98A, UnconditionalOpsDoNotTouchThrowingElements)
 {
   ThrowingCopy::reset(-1);
@@ -696,14 +627,14 @@ TEST(ContainerNoexceptCxx98A, UnconditionalOpsDoNotTouchThrowingElements)
     for (int i = 0; i < 4; ++i)
       l2.push_back(ThrowingCopy(50 + i));
 
-    ThrowingCopy::budget() = 0; // 之后任何元素拷贝构造都会抛
+    ThrowingCopy::budget() = 0;
 
     EXPECT_EQ(static_cast<std::size_t>(10), d.size());
     EXPECT_FALSE(d.empty());
     EXPECT_EQ(0, d.front().value);
     EXPECT_EQ(9, d.back().value);
     EXPECT_EQ(5, d[static_cast<std::size_t>(5)].value);
-    d.swap(d2); // list/deque swap 只换内部指针/节点，不搬元素
+    d.swap(d2);
     EXPECT_EQ(5, d.size());
     EXPECT_EQ(100, d.front().value);
     EXPECT_EQ(10, d2.size());
@@ -716,10 +647,10 @@ TEST(ContainerNoexceptCxx98A, UnconditionalOpsDoNotTouchThrowingElements)
     EXPECT_FALSE(l.empty());
     EXPECT_EQ(0, l.front().value);
     EXPECT_EQ(5, l.back().value);
-    l.reverse(); // 只重接节点，不搬元素
+    l.reverse();
     EXPECT_EQ(5, l.front().value);
     EXPECT_EQ(0, l.back().value);
-    l.splice(l.begin(), l2); // 节点转移
+    l.splice(l.begin(), l2);
     EXPECT_EQ(static_cast<std::size_t>(10), l.size());
     EXPECT_TRUE(l2.empty());
     l.swap(l2);
@@ -732,7 +663,6 @@ TEST(ContainerNoexceptCxx98A, UnconditionalOpsDoNotTouchThrowingElements)
   ThrowingCopy::reset(-1);
 }
 
-// 辅助：计数拷贝/搬移的元素（无 tag 移动入口，仅拷贝）。
 struct CountCopy
 {
   static int copies;
@@ -759,9 +689,6 @@ typedef TagAlloc<CountCopy> CountAlloc;
 typedef cxx14::list<CountCopy, CountAlloc> CountList;
 typedef cxx14::forward_list<CountCopy, CountAlloc> CountForwardList;
 
-// A-CONTAINER-1.1.5-003：list / forward_list 的 tag 移动构造（C++14 移动构造
-// 的无条件 noexcept 载体形态）按节点窃取：零元素拷贝、源变空且可复用、
-// 分配器实例随节点走、分账配平。
 TEST(ContainerNoexceptCxx98A, ListTagMoveStealsNodes)
 {
   AllocLedger::reset();
@@ -775,16 +702,15 @@ TEST(ContainerNoexceptCxx98A, ListTagMoveStealsNodes)
     const long alloc_before = AllocLedger::allocations(5);
     const long dealloc_before = AllocLedger::deallocations(5);
 
-    CountList moved(cxx14::move(l)); // list(const tag<list>&) throw()
+    CountList moved(cxx14::move(l));
 
-    EXPECT_EQ(0, CountCopy::copies); // 节点窃取，无元素拷贝
+    EXPECT_EQ(0, CountCopy::copies);
     EXPECT_EQ(alloc_before, AllocLedger::allocations(5));
     EXPECT_EQ(dealloc_before, AllocLedger::deallocations(5));
     EXPECT_EQ(5, moved.get_allocator().id());
     EXPECT_EQ(static_cast<std::size_t>(5), moved.size());
     EXPECT_EQ(0, moved.front().value);
     EXPECT_EQ(4, moved.back().value);
-    // 源变空但仍是有效容器：可复用。
     EXPECT_TRUE(l.empty());
     EXPECT_EQ(static_cast<std::size_t>(0), l.size());
     l.push_back(CountCopy(42));
@@ -808,7 +734,7 @@ TEST(ContainerNoexceptCxx98A, ForwardListTagMoveStealsNodes)
     const long alloc_before = AllocLedger::allocations(6);
     const long dealloc_before = AllocLedger::deallocations(6);
 
-    CountForwardList moved(cxx14::move(l)); // forward_list(const tag&) throw()
+    CountForwardList moved(cxx14::move(l));
 
     EXPECT_EQ(0, CountCopy::copies);
     EXPECT_EQ(alloc_before, AllocLedger::allocations(6));
@@ -828,9 +754,6 @@ TEST(ContainerNoexceptCxx98A, ForwardListTagMoveStealsNodes)
   EXPECT_TRUE(AllocLedger::balanced());
 }
 
-// A-CONTAINER-1.1.5-002：unordered_map 的 tag 移动构造（C++14 移动构造的
-// 无条件 noexcept 载体形态）O(1) 接管桶与节点：零 allocate/deallocate、
-// bucket_count 不变、hash/equal 状态保留、源变空且可复用（多桶与单桶两路径）。
 typedef TagAlloc<cxx14::pair<const int, int> > MoveMapAlloc;
 typedef cxx14::unordered_map<int, int, StatefulHash, StatefulEq, MoveMapAlloc>
     MoveUmap;
@@ -851,9 +774,8 @@ TEST(ContainerNoexceptCxx98A, UnorderedMapTagMoveStealsBucketsAndNodes)
     const long alloc_before = AllocLedger::allocations(3);
     const long dealloc_before = AllocLedger::deallocations(3);
 
-    MoveUmap moved(cxx14::move(m)); // unordered_map(const tag&) throw()
+    MoveUmap moved(cxx14::move(m));
 
-    // 零分配/零释放（O(1) 窃取）：若退化为逐节点拷贝/搬移会新增分配。
     EXPECT_EQ(alloc_before, AllocLedger::allocations(3));
     EXPECT_EQ(dealloc_before, AllocLedger::deallocations(3));
     EXPECT_EQ(bc, moved.bucket_count());
@@ -864,7 +786,6 @@ TEST(ContainerNoexceptCxx98A, UnorderedMapTagMoveStealsBucketsAndNodes)
     EXPECT_TRUE(moved.find(17) != moved.end());
     EXPECT_EQ(170, moved.find(17)->second);
 
-    // 源变空（保留单桶空表）且可复用。
     EXPECT_TRUE(m.empty());
     EXPECT_EQ(static_cast<std::size_t>(0), m.size());
     EXPECT_EQ(static_cast<std::size_t>(1), m.bucket_count());
@@ -881,13 +802,12 @@ TEST(ContainerNoexceptCxx98A, UnorderedMapTagMoveEmptySingleBucketSource)
 {
   AllocLedger::reset();
   {
-    MoveUmap m; // 默认构造：单桶空表
+    MoveUmap m;
     EXPECT_EQ(static_cast<std::size_t>(1), m.bucket_count());
     EXPECT_TRUE(m.empty());
     MoveUmap moved(cxx14::move(m));
     EXPECT_TRUE(moved.empty());
     EXPECT_EQ(static_cast<std::size_t>(1), moved.bucket_count());
-    // 两侧都可用：目标可插入（会从单桶升桶），源可插入。
     moved.insert(cxx14::make_pair(1, 10));
     EXPECT_EQ(static_cast<std::size_t>(1), moved.size());
     m.insert(cxx14::make_pair(2, 20));
@@ -897,14 +817,6 @@ TEST(ContainerNoexceptCxx98A, UnorderedMapTagMoveEmptySingleBucketSource)
   }
   EXPECT_TRUE(AllocLedger::balanced());
 }
-
-// ---------------------------------------------------------------------------
-// 分区 3：负向运行期测试 —— 守卫「无条件 throw() 不得过宽」
-// ---------------------------------------------------------------------------
-// 下列操作在 C++14 标准中均**不是**无条件 noexcept（插入/比较/哈希/swap
-// 依赖用户 functor 或 T 操作）；若被误标 throw()，用户操作抛出会直接
-// std::terminate。本组断言异常必须正常传播到调用点（被 try/catch 捕获），
-// 且容器保持可用。
 
 struct ArmedLess
 {
@@ -990,15 +902,13 @@ TEST(ContainerNoexceptCxx98A, ThrowingComparatorInMapInsertPropagates)
       threw = true;
     }
   ArmedLess::armed() = false;
-  EXPECT_TRUE(threw); // 若 map::insert 误标 throw() -> terminate，测试中止
+  EXPECT_TRUE(threw);
   EXPECT_EQ(static_cast<std::size_t>(2), m.size());
   EXPECT_TRUE(m.find(1) != m.end());
 }
 
 TEST(ContainerNoexceptCxx98A, ThrowingComparatorInMapSwapPropagates)
 {
-  // map::swap 在 C++14 为条件 noexcept（依赖 Compare 的 swap 是否不抛）；
-  // cxx14 未标 throw()（B 类边界），故用户 Compare 拷贝抛出必须传播。
   ArmedLess::armed() = false;
   cxx14::map<int, int, ArmedLess> a;
   cxx14::map<int, int, ArmedLess> b;
@@ -1017,7 +927,6 @@ TEST(ContainerNoexceptCxx98A, ThrowingComparatorInMapSwapPropagates)
     }
   ArmedLess::armed() = false;
   EXPECT_TRUE(threw);
-  // 两个 map 仍可析构/使用（交换要么未执行、要么结构仍自洽）。
   EXPECT_EQ(static_cast<std::size_t>(1), a.size() + b.size() - 1);
 }
 
@@ -1039,15 +948,13 @@ TEST(ContainerNoexceptCxx98A, ThrowingHashInUnorderedInsertPropagates)
       threw = true;
     }
   ArmedHash::armed() = false;
-  EXPECT_TRUE(threw); // 哈希操作被误标 throw() -> terminate
+  EXPECT_TRUE(threw);
   EXPECT_EQ(static_cast<std::size_t>(1), m.size());
   EXPECT_TRUE(m.find(1) != m.end());
 }
 
 TEST(ContainerNoexceptCxx98A, ThrowingElementInArraySwapPropagates)
 {
-  // array::swap 在 C++14 为条件 noexcept（noexcept(swap(declval<T&>(), declval<T&>()))）；
-  // cxx14 未标 throw()，元素拷贝/赋值抛出必须传播而非 terminate。
   ArmedAssign::armed() = false;
   cxx14::array<ArmedAssign, 2> a = {{ArmedAssign(1), ArmedAssign(2)}};
   cxx14::array<ArmedAssign, 2> b = {{ArmedAssign(3), ArmedAssign(4)}};
@@ -1078,7 +985,7 @@ TEST(ContainerNoexceptCxx98A, ThrowingElementInListPushBackPropagates)
     bool threw = false;
     try
       {
-        l.push_back(ThrowingCopy(2)); // 元素拷贝构造抛出
+        l.push_back(ThrowingCopy(2));
       }
     catch (const std::runtime_error&)
       {
@@ -1093,4 +1000,4 @@ TEST(ContainerNoexceptCxx98A, ThrowingElementInListPushBackPropagates)
   ThrowingCopy::reset(-1);
 }
 
-} // namespace
+}

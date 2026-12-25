@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Unit tests for tools/install_export_guard.py.
 
 目标：行/分支覆盖 100%。真实 cmake/编译器全部用 monkeypatch 假实现；安装树
@@ -23,12 +22,9 @@ for _p in (_REPO, _TOOLS):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
-import install_export_guard as ieg  # noqa: E402
+import install_export_guard as ieg
 
 
-# ---------------------------------------------------------------------------
-# 合成仓库 / 安装前缀
-# ---------------------------------------------------------------------------
 def _mk_repo(tmp_path, name="repo", version=("8", "1", "0"),
              drop_macro=None):
     root = str(tmp_path / name)
@@ -73,9 +69,6 @@ def prefix_factory(tmp_path):
     return _make
 
 
-# ---------------------------------------------------------------------------
-# 构建缓存解析 / MSVC 旗标
-# ---------------------------------------------------------------------------
 def test_read_wrapper(tmp_path):
     path = _write(tmp_path / "f.txt", "hello\n")
     assert ieg._read(str(path)) == "hello\n"
@@ -84,7 +77,6 @@ def test_read_wrapper(tmp_path):
 
 def test_parse_build_cache_missing_unreadable_and_flags(tmp_path):
     assert ieg._parse_build_cache(str(tmp_path / "none.txt")) is None
-    # 目录 -> open 抛 OSError -> None
     assert ieg._parse_build_cache(str(tmp_path)) is None
 
     cache = _write(tmp_path / "CMakeCache.txt",
@@ -116,9 +108,6 @@ def test_with_msvc_required_flags(cxx, cxx_flags, want):
     assert ieg._with_msvc_required_flags(cxx, cxx_flags) == want
 
 
-# ---------------------------------------------------------------------------
-# Guard 构造 / 版本读取 / 构建缓存继承
-# ---------------------------------------------------------------------------
 def test_read_version_ok(make_guard):
     assert make_guard().version == "8.1.0"
 
@@ -137,7 +126,7 @@ def test_cleanup_removes_tmp_dir(make_guard):
     assert os.path.isdir(tmp)
     guard.cleanup()
     assert not os.path.isdir(tmp)
-    guard.cleanup()          # 幂等
+    guard.cleanup()
 
 
 def test_inherited_flags_from_build_cache(tmp_path):
@@ -166,7 +155,6 @@ def test_inherited_flags_coverage_and_msvc(tmp_path):
             guard.inherited_flags
     finally:
         guard.cleanup()
-    # 已含 --coverage 不重复追加
     _write(os.path.join(build, "CMakeCache.txt"),
            "CXX14_ENABLE_COVERAGE:BOOL=ON\n"
            "CMAKE_CXX_FLAGS:STRING=--coverage -m32\n")
@@ -179,13 +167,11 @@ def test_inherited_flags_coverage_and_msvc(tmp_path):
 
 def test_inherited_flags_empty_paths(tmp_path, monkeypatch):
     repo = _mk_repo(tmp_path)
-    # build_dir 缺省
     guard = ieg.Guard(repo, do_build=False)
     try:
         assert guard.inherited_flags == []
     finally:
         guard.cleanup()
-    # build_dir 无 CMakeCache
     build = str(tmp_path / "b_nocache")
     os.makedirs(build)
     guard = ieg.Guard(repo, build, do_build=False)
@@ -193,7 +179,6 @@ def test_inherited_flags_empty_paths(tmp_path, monkeypatch):
         assert guard.inherited_flags == []
     finally:
         guard.cleanup()
-    # 缓存解析失败（防御分支）
     _write(os.path.join(build, "CMakeCache.txt"), "")
     monkeypatch.setattr(ieg, "_parse_build_cache", lambda cache: None)
     guard = ieg.Guard(repo, build, do_build=False)
@@ -214,9 +199,6 @@ def test_inherited_flags_empty_cache_flags(tmp_path):
         guard.cleanup()
 
 
-# ---------------------------------------------------------------------------
-# cmake/子进程 helper 包装
-# ---------------------------------------------------------------------------
 def test_cmake_wrappers(make_guard, monkeypatch):
     guard = make_guard()
     monkeypatch.setattr(ieg, "find_cmake", lambda: "/fake/cmake")
@@ -240,9 +222,6 @@ def test_cmake_wrappers(make_guard, monkeypatch):
                                  ["-DX"]) == (["cfg"], "/cwd")
 
 
-# ---------------------------------------------------------------------------
-# prepare_build
-# ---------------------------------------------------------------------------
 def test_prepare_build_existing_build_dir(make_guard, tmp_path):
     guard = make_guard()
     build = str(tmp_path / "existing")
@@ -314,9 +293,6 @@ def test_prepare_build_success_jobs_by_cmake_version(make_guard, monkeypatch,
         assert build_cmd[-2:] == ["-j", "4"]
 
 
-# ---------------------------------------------------------------------------
-# do_install
-# ---------------------------------------------------------------------------
 def test_do_install_missing_script(make_guard, tmp_path):
     guard = make_guard()
     guard.build_dir = str(tmp_path / "nobuild")
@@ -359,9 +335,6 @@ def test_find_one_match_and_miss(make_guard, prefix_factory):
     assert guard.find_one(prefix, "**/no-such-file") == ""
 
 
-# ---------------------------------------------------------------------------
-# 安装树 include/ 仅允许头文件
-# ---------------------------------------------------------------------------
 def test_include_headers_only_pass(make_guard, tmp_path):
     prefix = str(tmp_path / "p")
     _write(os.path.join(prefix, "include", "a.hpp"), "// h\n")
@@ -407,9 +380,6 @@ def test_include_headers_only_many_stray_files_truncates(make_guard, tmp_path):
     assert any("仅列前 20 个" in v for v in guard.violations)
 
 
-# ---------------------------------------------------------------------------
-# 安装树：CMake 包 / 许可 / 派生头 / 库
-# ---------------------------------------------------------------------------
 def test_verify_install_tree_good(make_guard, prefix_factory):
     guard = make_guard()
     guard.verify_install_tree(prefix_factory())
@@ -479,14 +449,12 @@ def _write_install_skeleton(prefix, unique_ptr_text):
 
 
 def test_verify_install_tree_license_variants(make_guard, tmp_path):
-    # 无许可目录
     prefix = str(tmp_path / "no_lic")
     _write_install_skeleton(prefix, ieg.DERIVED_TEXT)
     guard = make_guard()
     guard._verify_licenses(prefix)
     assert any("缺许可文件" in v for v in guard.violations)
 
-    # 有许可目录但 RUNTIME 文本不对
     guard = make_guard()
     lic = os.path.join(prefix, "share", "cxx14")
     _write(os.path.join(lic, "COPYING3"), "GPL\n")
@@ -508,7 +476,6 @@ def test_verify_install_tree_derived_header_variants(make_guard, tmp_path):
     guard.verify_install_tree(prefix)
     assert any("丢失许可声明" in v for v in guard.violations)
 
-    # 缺派生头文件 -> bool(text) False 分支 + 缺文件违规
     guard = make_guard()
     os.remove(os.path.join(prefix, "include", "cxx14", "smart_ptr",
                            "unique_ptr.hpp"))
@@ -517,8 +484,8 @@ def test_verify_install_tree_derived_header_variants(make_guard, tmp_path):
 
 
 @pytest.mark.parametrize("lib_rel", [
-    "lib/cxx14_smart_ptr.lib",              # 第二个 find_one
-    "lib/whatever_cxx14_smart_ptr_x.lib",   # 第三个 find_one（通配）
+    "lib/cxx14_smart_ptr.lib",
+    "lib/whatever_cxx14_smart_ptr_x.lib",
 ])
 def test_verify_install_tree_library_fallbacks(make_guard, prefix_factory,
                                                lib_rel):
@@ -538,9 +505,6 @@ def test_verify_install_tree_missing_library(make_guard, prefix_factory):
     assert any("缺 cxx14 静态库" in v for v in guard.violations)
 
 
-# ---------------------------------------------------------------------------
-# 下游消费者 / 版本兼容负向用例
-# ---------------------------------------------------------------------------
 def _patch_downstream_configure(guard, monkeypatch):
     monkeypatch.setattr(guard, "cmake", lambda: "cmake")
     monkeypatch.setattr(
@@ -598,7 +562,6 @@ def test_run_consumer_full_pass(make_guard, monkeypatch):
     calls = _fake_consumer_run(guard, monkeypatch)
     guard.run_consumer("/prefix")
     assert guard.violations == []
-    # configure + build + run
     assert len(calls) == 3
     assert calls[0][0] == "cmake"
     assert calls[1][1] == "--build"
@@ -699,9 +662,6 @@ def test_run_version_mismatch_wrong_reason(make_guard, monkeypatch):
     assert any("不是版本检查" in v for v in guard.violations)
 
 
-# ---------------------------------------------------------------------------
-# run()/finish()
-# ---------------------------------------------------------------------------
 def test_run_environment_error(make_guard, monkeypatch):
     guard = make_guard(do_build=True)
     monkeypatch.setattr(guard, "prepare_build", lambda: (False, "boom"))
@@ -755,9 +715,6 @@ def test_finish_combinations(make_guard, monkeypatch):
     assert guard.finish(env_error=True) == 2
 
 
-# ---------------------------------------------------------------------------
-# make_prefix / selftest
-# ---------------------------------------------------------------------------
 def test_make_prefix_variants(tmp_path):
     base = str(tmp_path / "prefixes")
     os.makedirs(base)
@@ -815,9 +772,7 @@ def test_run_selftest_detects_false_green_and_false_red(monkeypatch, capsys,
 
     def _fake_prefix(base, name, **kwargs):
         if name == "good":
-            # 「合规树」被换成缺派生声明的树 -> 误报必须被 selftest 捕获
             return real(base, name, strip_derived=True)
-        # 反例树被换成完整树 -> 「未被判 FAIL」必须被捕获
         return real(base, name)
 
     monkeypatch.setattr(ieg, "make_prefix", _fake_prefix)
@@ -828,9 +783,6 @@ def test_run_selftest_detects_false_green_and_false_red(monkeypatch, capsys,
     assert "误判 FAIL" in out
 
 
-# ---------------------------------------------------------------------------
-# main()/CLI 装配
-# ---------------------------------------------------------------------------
 def test_main_selftest_path(monkeypatch):
     calls = []
     monkeypatch.setattr(sys, "argv", ["install_export_guard.py", "--selftest"])

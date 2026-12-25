@@ -29,7 +29,6 @@ struct my_drop_fn : my_drop_base_fn
 };
 RANGES_INLINE_VARIABLE(my_drop_fn, my_drop)
 
-/// #https://github.com/ericniebler/range-v3/issues/1169
 void constexpr_test_1169()
 {
 #if RANGES_CXX_CONSTEXPR >= RANGES_CXX_CONSTEXPR_LAMBDAS

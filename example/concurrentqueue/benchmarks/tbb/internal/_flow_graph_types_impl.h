@@ -1,23 +1,3 @@
-/*
-    Copyright 2005-2014 Intel Corporation.  All Rights Reserved.
-
-    This file is part of Threading Building Blocks. Threading Building Blocks is free software;
-    you can redistribute it and/or modify it under the terms of the GNU General Public License
-    version 2  as  published  by  the  Free Software Foundation.  Threading Building Blocks is
-    distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the
-    implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
-    See  the GNU General Public License for more details.   You should have received a copy of
-    the  GNU General Public License along with Threading Building Blocks; if not, write to the
-    Free Software Foundation, Inc.,  51 Franklin St,  Fifth Floor,  Boston,  MA 02110-1301 USA
-
-    As a special exception,  you may use this file  as part of a free software library without
-    restriction.  Specifically,  if other files instantiate templates  or use macros or inline
-    functions from this file, or you compile this file and link it with other files to produce
-    an executable,  this file does not by itself cause the resulting executable to be covered
-    by the GNU General Public License. This exception does not however invalidate any other
-    reasons why the executable file might be covered by the GNU General Public License.
-*/
-
 #ifndef __TBB__flow_graph_types_impl_H
 #define __TBB__flow_graph_types_impl_H
 
@@ -25,10 +5,7 @@
 #error Do not #include this internal file directly; use public TBB headers instead.
 #endif
 
-// included in namespace tbb::flow::interface7
-
 namespace internal {
-// wrap each element of a tuple in a template, and make a tuple of the result.
 
     template<int N, template<class> class PT, typename TypeTuple>
     struct wrap_tuple_elements;
@@ -158,8 +135,6 @@ namespace internal {
     };
 #endif
 
-//! type mimicking std::pair but with trailing fill to ensure each element of an array
-//* will have the correct alignment
     template<typename T1, typename T2, size_t REM>
     struct type_plus_align {
         char first[sizeof(T1)];
@@ -178,9 +153,6 @@ namespace internal {
         static const size_t value = sizeof(test_alignment) - sizeof(U);
     };
 
-    // T1, T2 are actual types stored.  The space defined for T1 in the type returned
-    // is a char array of the correct size.  Type T2 should be trivially-constructible,
-    // T1 must be explicitly managed.
     template<typename T1, typename T2>
     struct aligned_pair {
         static const size_t t1_align = alignment_of<T1>::value;
@@ -191,25 +163,15 @@ namespace internal {
         static const size_t remainder = extra_bytes ? max_align - extra_bytes : 0;
     public:
         typedef type_plus_align<T1,T2,remainder> type;
-    };  // aligned_pair
+    };
 
-// support for variant type
-// type we use when we're not storing a value
 struct default_constructed { };
 
-// type which contains another type, tests for what type is contained, and references to it.
-// internal::Wrapper<T>
-//     void CopyTo( void *newSpace) : builds a Wrapper<T> copy of itself in newSpace
-
-// struct to allow us to copy and test the type of objects
 struct WrapperBase {
     virtual ~WrapperBase() {}
-    virtual void CopyTo(void* /*newSpace*/) const {  }
+    virtual void CopyTo(void* ) const {  }
 };
 
-// Wrapper<T> contains a T, with the ability to test what T is.  The Wrapper<T> can be
-// constructed from a T, can be copy-constructed from another Wrapper<T>, and can be
-// examined via value(), but not modified.
 template<typename T>
 struct Wrapper: public WrapperBase {
     typedef T value_type;
@@ -222,7 +184,6 @@ public:
 private:
     Wrapper();
 
-    // on exception will ensure the Wrapper will contain only a trivially-constructed object
     struct _unwind_space {
         pointer_type space;
         _unwind_space(pointer_type p) : space(p) {}
@@ -234,32 +195,24 @@ public:
     explicit Wrapper( const T& other ) : value_space(other) { }
     explicit Wrapper(const Wrapper& other) : value_space(other.value_space) { }
 
-    /*override*/void CopyTo(void* newSpace) const {
+    void CopyTo(void* newSpace) const {
         _unwind_space guard((pointer_type)newSpace);
         (void) new(newSpace) Wrapper(value_space);
         guard.space = NULL;
     }
-    /*override*/~Wrapper() { }
+    ~Wrapper() { }
 };
 
-// specialization for array objects
 template<typename T, size_t N>
 struct Wrapper<T[N]> : public WrapperBase {
     typedef T value_type;
     typedef T* pointer_type;
-    // space must be untyped.
     typedef T ArrayType[N];
 private:
-    // The space is not of type T[N] because when copy-constructing, it would be
-    // default-initialized and then copied to in some fashion, resulting in two
-    // constructions and one destruction per element.  If the type is char[ ], we
-    // placement new into each element, resulting in one construction per element.
     static const size_t space_size = sizeof(ArrayType) / sizeof(char);
     char value_space[space_size];
 
 
-    // on exception will ensure the already-built objects will be destructed
-    // (the value_space is a char array, so it is already trivially-destructible.)
     struct _unwind_class {
         pointer_type space;
         int    already_built;
@@ -280,7 +233,6 @@ public:
 private:
     Wrapper();
 public:
-    // have to explicitly construct because other decays to a const value_type*
     explicit Wrapper(const ArrayType& other) {
         _unwind_class guard((pointer_type)value_space);
         pointer_type vp = reinterpret_cast<pointer_type>(&value_space);
@@ -291,7 +243,6 @@ public:
         guard.space = NULL;
     }
     explicit Wrapper(const Wrapper& other) : WrapperBase() {
-        // we have to do the heavy lifting to copy contents
         _unwind_class guard((pointer_type)value_space);
         pointer_type dp = reinterpret_cast<pointer_type>(value_space);
         pointer_type sp = reinterpret_cast<pointer_type>(const_cast<char *>(other.value_space));
@@ -302,20 +253,15 @@ public:
         guard.space = NULL;
     }
 
-    /*override*/void CopyTo(void* newSpace) const {
-        (void) new(newSpace) Wrapper(*this);  // exceptions handled in copy constructor
+    void CopyTo(void* newSpace) const {
+        (void) new(newSpace) Wrapper(*this);
     }
 
-    /*override*/~Wrapper() {
-        // have to destroy explicitly in reverse order
+    ~Wrapper() {
         pointer_type vp = reinterpret_cast<pointer_type>(&value_space);
         for(size_t i = N; i > 0 ; --i ) vp[i-1].~value_type();
     }
 };
-
-// given a tuple, return the type of the element that has the maximum alignment requirement.
-// Given a tuple and that type, return the number of elements of the object with the max
-// alignment requirement that is at least as big as the largest object in the tuple.
 
 template<bool, class T1, class T2> struct pick_one;
 template<class T1, class T2> struct pick_one<true , T1, T2> { typedef T1 type; };
@@ -338,8 +284,6 @@ template< class Tuple, template<class> class Selector > struct pick_tuple_max<0,
     typedef typename tbb::flow::tuple_element<0, Tuple>::type type;
 };
 
-// is the specified type included in a tuple?
-
 template<class U, class V> struct is_same_type      { static const bool value = false; };
 template<class W>          struct is_same_type<W,W> { static const bool value = true; };
 
@@ -355,9 +299,6 @@ struct is_element_of<Q,0,Tuple> {
     static const bool value = is_same_type<Q,T_i>::value;
 };
 
-// allow the construction of types that are listed tuple.  If a disallowed type
-// construction is written, a method involving this type is created.  The
-// type has no definition, so a syntax error is generated.
 template<typename T> struct ERROR_Type_Not_allowed_In_Tagged_Msg_Not_Member_Of_Tuple;
 
 template<typename T, bool BUILD_IT> struct do_if;
@@ -369,17 +310,10 @@ struct do_if<T, true> {
 };
 template<typename T>
 struct do_if<T, false> {
-    static void construct(void * /*mySpace*/, const T& x) {
-        // This method is instantiated when the type T does not match any of the
-        // element types in the Tuple in variant<Tuple>.
+    static void construct(void * , const T& x) {
         ERROR_Type_Not_allowed_In_Tagged_Msg_Not_Member_Of_Tuple<T>::bad_type(x);
     }
 };
-
-// Tuple tells us the allowed types that variant can hold.  It determines the alignment of the space in
-// Wrapper, and how big Wrapper is.
-//
-// the object can only be tested for type, and a read-only reference can be fetched by cast_to<T>().
 
 using tbb::internal::punned_cast;
 struct tagged_null_type {};
@@ -429,8 +363,6 @@ private:
             h->CopyTo(&my_space);
         }
 
-        // assignment must destroy and re-create the Wrapper type, as there is no way
-        // to create a Wrapper-to-Wrapper assign even if we find they agree in type.
         void operator=( const variant& rhs ) {
             if(&rhs != this) {
                 WrapperBase *h = punned_cast<WrapperBase *>(&my_space);
@@ -457,7 +389,7 @@ private:
             WrapperBase *h = punned_cast<WrapperBase *>(&my_space);
             h->~WrapperBase();
         }
-    }; //class variant
+    };
 
     TagType my_tag;
     variant my_msg;
@@ -483,15 +415,14 @@ public:
     bool is_a() const {return my_msg.template variant_is_a<V>();}
 
     bool is_default_constructed() const {return my_msg.variant_is_default_constructed();}
-}; //class tagged_msg
+};
 
-// template to simplify cast and test for tagged_msg in template contexts
 template<typename T, typename V>
 const T& cast_to(V const &v) { return v.template cast_to<T>(); }
 
 template<typename T, typename V>
 bool is_a(V const &v) { return v.template is_a<T>(); }
 
-}  // namespace internal
+}
 
-#endif  /* __TBB__flow_graph_types_impl_H */
+#endif

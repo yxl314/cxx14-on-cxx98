@@ -1,7 +1,3 @@
-/*
- * Copyright (c) 2021-2022 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #include <cstddef>
 #include <functional>
 #include <iterator>
@@ -43,8 +39,6 @@ namespace
                 auto sift = cur;
                 auto sift_1 = sift - 1;
 
-                // Compare first so we can avoid 2 moves for
-                // an element already positioned correctly.
                 if (comp(proj(*sift), proj(*sift_1))) {
                     auto tmp = iter_move(sift);
                     auto&& tmp_proj = proj(tmp);
@@ -81,8 +75,6 @@ TEST_CASE( "test basic constexpr support", "[sorter_facade][constexpr]" )
 {
     SECTION( "simple test" )
     {
-        // Check that sorter_facade can be useful in a constexpr constext
-        // if the sorter implementation is constexpr-friendly itself
         constexpr bool is_sorted = test_sorter<constexpr_insertion_sorter>();
         STATIC_CHECK( is_sorted );
     }

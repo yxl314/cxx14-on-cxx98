@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """gate.selftest：--selftest 公共断言收集器。"""
 
 from gate.layout import EXIT_FAIL, EXIT_OK

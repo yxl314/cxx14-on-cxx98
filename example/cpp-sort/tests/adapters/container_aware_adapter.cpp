@@ -1,7 +1,3 @@
-/*
- * Copyright (c) 2016-2022 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #include <functional>
 #include <list>
 #include <type_traits>
@@ -42,7 +38,6 @@ TEST_CASE( "basic tests with container_aware_adapter",
     >;
     sorter_t sorter;
 
-    // Cool list to "sort"
     foobar::cool_list<int> collection;
 
     SECTION( "with comparison" )

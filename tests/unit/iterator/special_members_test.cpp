@@ -1,30 +1,3 @@
-// Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
-// 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
-// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
-
-// iterator 单元测试：迭代器/适配器特殊成员、delete/default 边界与访问控制
-// （1.1.3 特殊成员-delete-default-访问控制轮次）。
-//
-// 覆盖维度（对齐 docs/验证/1.1.3/iterator.md）：
-//   * 适配器特殊成员：默认构造（可默认构造者）/拷贝构造/拷贝赋值/析构，及跨
-//     const 类型转换构造（reverse_iterator/move_iterator）；
-//   * 特殊成员边界：C++14 迭代器适配器全部可拷贝、无 move-only / deleted 拷贝
-//     （1.1.3 审计结论：与 C++14 参考语义的 delete/default 面一致，无 P0）；
-//   * 访问控制：protected 数据成员（reverse_iterator::current、
-//     move_iterator::_M_current、插入迭代器 container/iter）可由派生类访问；
-//     公开实现成员（istream_iterator::_M_equal、istreambuf_iterator::equal、
-//     ostreambuf_iterator::failed/_M_put）可外部调用；
-//   * iterator_traits / 迭代器标签的特殊成员：可拷贝/赋值、空类型、标签层级
-//     派生→基类转换；
-//   * 临时对象/拷贝语义：流迭代器拷贝构造/赋值保留读/写状态。
-//
-// 契约行：iterator #12（reverse 类型/构造）、#21（move_iterator 类型/构造）、
-// #24/#25（stream_iterator）、#26/#27（streambuf_iterator）、#37（适配器五件套）。
-// 仅使用公开聚合头 <cxx14/iterator/iterator.hpp>、<cxx14/type_traits/type_traits.hpp>
-// 与宿主 C++98 标准库；无平台/编译器/标准分支。
-
 #include <gtest/gtest.h>
 
 #include <cxx14/cstddef.hpp>
@@ -41,7 +14,6 @@ namespace
 
 typedef ::std::vector<int> host_int_vector;
 
-// 访问控制探针：派生类访问各适配器的 protected 数据成员（C++14 同访问级）。
 class derived_reverse_access : public cxx14::reverse_iterator<int *>
 {
 public:
@@ -111,19 +83,15 @@ public:
   iterator_type position() const { return this->iter; }
 };
 
-// 迭代器标签派生→基类转换探针（重载决议精确匹配）。
 int tag_kind(const cxx14::input_iterator_tag &) { return 1; }
 int tag_kind(const cxx14::output_iterator_tag &) { return 2; }
 
-} // namespace
+}
 
-// CONTRACT: iterator:12
-// CONTRACT: iterator:21
 TEST(SpecialMembers, AdapterCopyDefaultAssignment)
 {
   int values[4] = {1, 2, 3, 4};
 
-  // reverse_iterator：默认构造（底层值初始化）/拷贝构造/拷贝赋值。
   cxx14::reverse_iterator<int *> default_reverse;
   EXPECT_TRUE(default_reverse.base() == 0);
   cxx14::reverse_iterator<int *> reverse_first(values + 4);
@@ -134,7 +102,6 @@ TEST(SpecialMembers, AdapterCopyDefaultAssignment)
   EXPECT_TRUE(default_reverse.base() == values + 4);
   EXPECT_EQ(4, *default_reverse);
 
-  // move_iterator：默认构造/拷贝构造/拷贝赋值。
   cxx14::move_iterator<int *> default_move;
   EXPECT_TRUE(default_move.base() == 0);
   cxx14::move_iterator<int *> move_first(values);
@@ -144,7 +111,6 @@ TEST(SpecialMembers, AdapterCopyDefaultAssignment)
   default_move = move_copy;
   EXPECT_TRUE(default_move.base() == values);
 
-  // 插入迭代器：拷贝构造/拷贝赋值保留容器（写穿原容器）。
   host_int_vector container;
   cxx14::back_insert_iterator< host_int_vector > back_first(container);
   cxx14::back_insert_iterator< host_int_vector > back_copy(back_first);
@@ -172,13 +138,8 @@ TEST(SpecialMembers, AdapterCopyDefaultAssignment)
   EXPECT_EQ(10, container[0]);
 }
 
-// CONTRACT: iterator:24
-// CONTRACT: iterator:25
-// CONTRACT: iterator:26
-// CONTRACT: iterator:27
 TEST(SpecialMembers, StreamIteratorCopySemantics)
 {
-  // istream_iterator：拷贝构造/赋值共享读取位置状态语义（拷贝后各自可读）。
   ::std::istringstream input("42 43");
   cxx14::istream_iterator<int> input_first(input);
   cxx14::istream_iterator<int> input_copy(input_first);
@@ -188,21 +149,17 @@ TEST(SpecialMembers, StreamIteratorCopySemantics)
   input_assigned = input_copy;
   EXPECT_EQ(42, *input_assigned);
 
-  // ostream_iterator：拷贝构造后写穿同一 ostream。
   ::std::ostringstream output;
   cxx14::ostream_iterator<int> output_first(output);
   cxx14::ostream_iterator<int> output_copy(output_first);
   *output_copy = 5;
   EXPECT_EQ("5", output.str());
 
-  // 1.1.9：ostream_iterator 同型拷贝赋值（C++98 隐式逐成员赋值；C++14 档由
-  // 头文件显式默认化，二者语义一致）——分隔符与流指针随源对象复制。
   cxx14::ostream_iterator<int> output_delimited(output, ",");
   output_first = output_delimited;
   *output_first = 6;
   EXPECT_EQ("56,", output.str());
 
-  // istreambuf_iterator：拷贝构造/赋值可用，相等语义保持。
   ::std::istringstream buffer_input("Z");
   cxx14::istreambuf_iterator<char> buffer_first(buffer_input);
   cxx14::istreambuf_iterator<char> buffer_copy(buffer_first);
@@ -211,18 +168,14 @@ TEST(SpecialMembers, StreamIteratorCopySemantics)
   buffer_assigned = buffer_copy;
   EXPECT_TRUE(buffer_assigned.equal(buffer_copy));
 
-  // ostreambuf_iterator：拷贝构造可用，失败状态独立保持。
   ::std::ostringstream buffer_output;
   cxx14::ostreambuf_iterator<char> buffer_out_first(buffer_output);
   cxx14::ostreambuf_iterator<char> buffer_out_copy(buffer_out_first);
   EXPECT_FALSE(buffer_out_copy.failed());
 }
 
-// CONTRACT: iterator:12
-// CONTRACT: iterator:21
 TEST(SpecialMembers, ProtectedDataAccessibleToDerived)
 {
-  // protected 数据成员访问级与 C++14 参考语义一致：派生类可读写。
   int values[3] = {10, 20, 30};
   derived_reverse_access reverse_probe(values + 3);
   EXPECT_TRUE(reverse_probe.current_address() == values + 3);
@@ -245,13 +198,8 @@ TEST(SpecialMembers, ProtectedDataAccessibleToDerived)
   EXPECT_TRUE(insert_probe.position() == container.begin());
 }
 
-// CONTRACT: iterator:24
-// CONTRACT: iterator:26
-// CONTRACT: iterator:27
 TEST(SpecialMembers, PublicImplementationSurface)
 {
-  // 公开实现成员：istream_iterator::_M_equal / istreambuf_iterator::equal /
-  // ostreambuf_iterator::failed / _M_put 均为 public（与 C++14 参考实现一致）。
   ::std::istringstream input("1");
   cxx14::istream_iterator<int> first(input);
   cxx14::istream_iterator<int> end;
@@ -269,10 +217,8 @@ TEST(SpecialMembers, PublicImplementationSurface)
   EXPECT_EQ("ab", output.str());
 }
 
-// CONTRACT: iterator:37
 TEST(SpecialMembers, TraitsAndTagsSpecialMembers)
 {
-  // iterator_traits：可默认构造/拷贝构造/拷贝赋值（空类型）。
   typedef cxx14::iterator_traits<int *> int_pointer_traits;
   int_pointer_traits default_traits;
   int_pointer_traits copied_traits(default_traits);
@@ -280,7 +226,6 @@ TEST(SpecialMembers, TraitsAndTagsSpecialMembers)
   EXPECT_TRUE((cxx14::is_same<int_pointer_traits::value_type, int>::value));
   EXPECT_TRUE((cxx14::is_same<int_pointer_traits::reference, int &>::value));
 
-  // 迭代器标签：空类型、可拷贝/赋值、派生→基类可转换。
   EXPECT_TRUE((cxx14::is_empty<cxx14::input_iterator_tag>::value));
   EXPECT_TRUE((cxx14::is_empty<cxx14::output_iterator_tag>::value));
   EXPECT_TRUE((cxx14::is_empty<cxx14::forward_iterator_tag>::value));
@@ -301,12 +246,8 @@ TEST(SpecialMembers, TraitsAndTagsSpecialMembers)
   EXPECT_EQ(2, tag_kind(cxx14::output_iterator_tag()));
 }
 
-// CONTRACT: iterator:12
-// CONTRACT: iterator:21
-// CONTRACT: iterator:37
 TEST(SpecialMembers, CopyableNoDeletedMembers)
 {
-  // 1.1.3 审计：C++14 迭代器适配器全部可拷贝，无 deleted 拷贝 / move-only。
   EXPECT_TRUE(
     (cxx14::is_copy_constructible<cxx14::reverse_iterator<int *> >::value));
   EXPECT_TRUE(
@@ -352,11 +293,8 @@ TEST(SpecialMembers, CopyableNoDeletedMembers)
     (cxx14::is_copy_assignable<cxx14::ostreambuf_iterator<char> >::value));
 }
 
-// CONTRACT: iterator:12
-// CONTRACT: iterator:21
 TEST(SpecialMembers, CrossConstConversionConstructors)
 {
-  // 跨 const 转换构造（隐式，非 explicit）：reverse_iterator / move_iterator。
   int values[2] = {1, 2};
   cxx14::reverse_iterator<int *> reverse_first(values + 2);
   cxx14::reverse_iterator<const int *> const_reverse(reverse_first);
@@ -368,7 +306,6 @@ TEST(SpecialMembers, CrossConstConversionConstructors)
   EXPECT_TRUE(const_move.base() == values);
   EXPECT_EQ(1, *const_move);
 
-  // 插入迭代器拷贝构造也接受 const 源（拷贝构造形参为 const&）。
   host_int_vector container;
   const cxx14::back_insert_iterator< host_int_vector > const_back(container);
   cxx14::back_insert_iterator< host_int_vector > back_from_const(const_back);

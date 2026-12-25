@@ -1,13 +1,6 @@
-/*
- * Copyright (c) 2015-2022 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #ifndef CPPSORT_UTILITY_FUNCTIONAL_H_
 #define CPPSORT_UTILITY_FUNCTIONAL_H_
 
-////////////////////////////////////////////////////////////
-// Headers
-////////////////////////////////////////////////////////////
 #include <cmath>
 #include <type_traits>
 #include <utility>
@@ -26,11 +19,7 @@ namespace cppsort
 {
 namespace utility
 {
-    ////////////////////////////////////////////////////////////
-    // Base type to allow piping projections
 
-    // Literally just to check that other classes
-    // actually inherit from it
     struct projection_base {};
 
     namespace detail
@@ -111,9 +100,6 @@ namespace utility
     }
 #endif
 
-    ////////////////////////////////////////////////////////////
-    // Identity (mostly useful for projections)
-
     struct identity:
         projection_base
     {
@@ -152,9 +138,6 @@ namespace utility
         return {};
     }
 
-    ////////////////////////////////////////////////////////////
-    // indirect
-
     struct indirect:
         projection_base
     {
@@ -172,9 +155,6 @@ namespace utility
             return *static_cast<T&&>(indirect_value);
         }
     };
-
-    ////////////////////////////////////////////////////////////
-    // Transform overload in unary or binary function
 
     namespace detail
     {
@@ -334,9 +314,6 @@ namespace utility
         return static_cast<Function&&>(func);
     }
 
-    ////////////////////////////////////////////////////////////
-    // Math functions (mostly useful for buffer providers)
-
     struct half:
         projection_base
     {
@@ -378,9 +355,6 @@ namespace utility
         using is_transparent = void;
     };
 
-    ////////////////////////////////////////////////////////////
-    // Function constant (micro-optimization)
-
 #ifdef __cpp_nontype_template_parameter_auto
     template<auto Function>
     struct function_constant
@@ -419,4 +393,4 @@ namespace utility
 #endif
 }}
 
-#endif // CPPSORT_UTILITY_FUNCTIONAL_H_
+#endif

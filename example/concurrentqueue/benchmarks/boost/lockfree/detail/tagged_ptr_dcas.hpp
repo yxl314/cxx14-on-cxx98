@@ -1,15 +1,7 @@
-//  tagged pointer, for aba prevention
-//
-//  Copyright (C) 2008 Tim Blechmann
-//
-//  Distributed under the Boost Software License, Version 1.0. (See
-//  accompanying file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-
 #ifndef BOOST_LOCKFREE_TAGGED_PTR_DCAS_HPP_INCLUDED
 #define BOOST_LOCKFREE_TAGGED_PTR_DCAS_HPP_INCLUDED
 
-#include <cstddef>              /* for std::size_t */
+#include <cstddef>
 #include <limits>
 
 
@@ -23,8 +15,7 @@ class BOOST_LOCKFREE_DCAS_ALIGNMENT tagged_ptr
 public:
     typedef std::size_t tag_t;
 
-    /** uninitialized constructor */
-    tagged_ptr(void) BOOST_NOEXCEPT//: ptr(0), tag(0)
+    tagged_ptr(void) BOOST_NOEXCEPT
     {}
 
 #ifdef BOOST_NO_CXX11_DEFAULTED_FUNCTIONS
@@ -39,8 +30,6 @@ public:
         ptr(p), tag(t)
     {}
 
-    /** unsafe set operation */
-    /* @{ */
 #ifdef BOOST_NO_CXX11_DEFAULTED_FUNCTIONS
     tagged_ptr & operator= (tagged_ptr const & p)
     {
@@ -56,10 +45,7 @@ public:
         ptr = p;
         tag = t;
     }
-    /* @} */
 
-    /** comparing semantics */
-    /* @{ */
     bool operator== (volatile tagged_ptr const & p) const
     {
         return (ptr == p.ptr) && (tag == p.tag);
@@ -69,10 +55,7 @@ public:
     {
         return !operator==(p);
     }
-    /* @} */
 
-    /** pointer access */
-    /* @{ */
     T * get_ptr(void) const
     {
         return ptr;
@@ -82,10 +65,7 @@ public:
     {
         ptr = p;
     }
-    /* @} */
 
-    /** tag access */
-    /* @{ */
     tag_t get_tag() const
     {
         return tag;
@@ -101,10 +81,7 @@ public:
     {
         tag = t;
     }
-    /* @} */
 
-    /** smart pointer support  */
-    /* @{ */
     T & operator*() const
     {
         return *ptr;
@@ -119,15 +96,14 @@ public:
     {
         return ptr != 0;
     }
-    /* @} */
 
 protected:
     T * ptr;
     tag_t tag;
 };
 
-} /* namespace detail */
-} /* namespace lockfree */
-} /* namespace boost */
+}
+}
+}
 
-#endif /* BOOST_LOCKFREE_TAGGED_PTR_DCAS_HPP_INCLUDED */
+#endif

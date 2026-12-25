@@ -1,13 +1,6 @@
-/*
- * Copyright (c) 2017-2022 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #ifndef CPPSORT_SORTERS_SKA_SORTER_H_
 #define CPPSORT_SORTERS_SKA_SORTER_H_
 
-////////////////////////////////////////////////////////////
-// Headers
-////////////////////////////////////////////////////////////
 #include <iterator>
 #include <type_traits>
 #include <utility>
@@ -22,8 +15,6 @@
 
 namespace cppsort
 {
-    ////////////////////////////////////////////////////////////
-    // Sorter
 
     namespace detail
     {
@@ -53,9 +44,6 @@ namespace cppsort
                 ska_sort(static_cast<typename std::remove_reference<decltype((first))>::type&&>(first), static_cast<typename std::remove_reference<decltype((last))>::type&&>(last), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
             }
 
-            ////////////////////////////////////////////////////////////
-            // Sorter traits
-
             using iterator_category = cxx14::random_access_iterator_tag;
             using is_always_stable = cxx14::false_type;
         };
@@ -65,9 +53,6 @@ namespace cppsort
         sorter_facade<detail::ska_sorter_impl>
     {};
 
-    ////////////////////////////////////////////////////////////
-    // Sort function
-
     namespace
     {
         constexpr auto&& ska_sort
@@ -75,4 +60,4 @@ namespace cppsort
     }
 }
 
-#endif // CPPSORT_SORTERS_SKA_SORTER_H_
+#endif

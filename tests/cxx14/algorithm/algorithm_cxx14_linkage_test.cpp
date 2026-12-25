@@ -1,18 +1,3 @@
-// Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
-// 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
-// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
-
-// algorithm 1.1.9 声明与链接（跨 TU / ODR）用例。
-// 第二翻译单元 algorithm_cxx14_linkage_test_tu2.cpp 与本文件链接为同一测试
-// 可执行文件（tests/CMakeLists.txt 按 <stem>_test_*.cpp 自动收拢）：
-//   1. 公开函数模板与 inline 两值极值函数在两个 TU 中取同一特化/函数的地址，
-//      地址必须一致（单一实体；不得各自产生内部链接副本，也不得强符号重复）；
-//   2. 共享流水线分别在两个 TU 中实例化并执行全部公开算法，结果与校验和一致；
-//   3. 公开返回类型/函数指针类型与契约一致（静态断言）。
-// 只使用公开聚合头与标准库/GoogleTest，不引用 detail 或内部宏。
-
 #include "algorithm_cxx14_linkage_shared.hpp"
 
 #include <cxx14/algorithm/algorithm.hpp>
@@ -32,9 +17,6 @@ using algorithm_linkage_test::Sequence;
 using algorithm_linkage_test::Square;
 using algorithm_linkage_test::Counter;
 
-// ---- 静态断言：公开函数的精确类型（契约 #55/#79/#84/#88/#46） ----
-// CONTRACT: algorithm:55
-// CONTRACT: algorithm:56
 static_assert(std::is_same<decltype(&cxx14::sort<int*>),
                            void (*)(int*, int*)>::value,
               "sort 的公开类型");
@@ -47,20 +29,15 @@ static_assert(std::is_same<decltype(&cxx14::stable_sort<int*>),
 static_assert(std::is_same<decltype(&cxx14::partial_sort<int*>),
                            void (*)(int*, int*, int*)>::value,
               "partial_sort 的公开类型");
-// CONTRACT: algorithm:57
-// CONTRACT: algorithm:59
 static_assert(std::is_same<decltype(&cxx14::nth_element<int*>),
                            void (*)(int*, int*, int*)>::value,
               "nth_element 的公开类型");
-// CONTRACT: algorithm:79
-// CONTRACT: algorithm:80
 static_assert(std::is_same<decltype(&cxx14::min<int>),
                            const int& (*)(const int&, const int&)>::value,
               "min 两值重载的公开函数指针类型");
 static_assert(std::is_same<decltype(&cxx14::max<int>),
                            const int& (*)(const int&, const int&)>::value,
               "max 两值重载的公开函数指针类型");
-// CONTRACT: algorithm:84
 static_assert(std::is_same<decltype(&cxx14::minmax<int>),
                            cxx14::pair<const int&, const int&> (*)(
                                const int&, const int&)>::value,
@@ -69,9 +46,6 @@ static_assert(std::is_same<decltype(&cxx14::minmax<int, Less>),
                            cxx14::pair<const int&, const int&> (*)(
                                const int&, const int&, Less)>::value,
               "minmax(comp) 的公开函数指针类型");
-// CONTRACT: algorithm:81
-// CONTRACT: algorithm:82
-// CONTRACT: algorithm:83
 static_assert(std::is_same<decltype(&cxx14::min_element<int*>),
                            int* (*)(int*, int*)>::value,
               "min_element 的公开类型");
@@ -81,11 +55,6 @@ static_assert(std::is_same<decltype(&cxx14::max_element<int*>),
 static_assert(std::is_same<decltype(&cxx14::minmax_element<int*>),
                            cxx14::pair<int*, int*> (*)(int*, int*)>::value,
               "minmax_element 的公开类型");
-// CONTRACT: algorithm:88
-// CONTRACT: algorithm:89
-// CONTRACT: algorithm:90
-// CONTRACT: algorithm:91
-// CONTRACT: algorithm:92
 static_assert(std::is_same<decltype(&cxx14::accumulate<int*, int>),
                            int (*)(int*, int*, int)>::value,
               "accumulate 的公开类型");
@@ -101,13 +70,9 @@ static_assert(std::is_same<decltype(&cxx14::adjacent_difference<int*, int*>),
 static_assert(std::is_same<decltype(&cxx14::iota<int*, int>),
                            void (*)(int*, int*, int)>::value,
               "iota 的公开类型");
-// CONTRACT: algorithm:46
 static_assert(std::is_same<decltype(&cxx14::shuffle<int*, Engine>),
                            void (*)(int*, int*, Engine&)>::value,
               "shuffle 的公开类型（引擎左值引用）");
-// CONTRACT: algorithm:42
-// CONTRACT: algorithm:43
-// CONTRACT: algorithm:44
 static_assert(std::is_same<decltype(&cxx14::reverse<int*>),
                            void (*)(int*, int*)>::value,
               "reverse 的公开类型");
@@ -117,9 +82,6 @@ static_assert(std::is_same<decltype(&cxx14::reverse_copy<int*, int*>),
 static_assert(std::is_same<decltype(&cxx14::rotate<int*>),
                            int* (*)(int*, int*, int*)>::value,
               "rotate 的公开类型");
-// CONTRACT: algorithm:66
-// CONTRACT: algorithm:67
-// CONTRACT: algorithm:68
 static_assert(std::is_same<decltype(&cxx14::merge<int*, int*, int*>),
                            int* (*)(int*, int*, int*, int*, int*)>::value,
               "merge 的公开类型");
@@ -129,12 +91,6 @@ static_assert(std::is_same<decltype(&cxx14::inplace_merge<int*>),
 static_assert(std::is_same<decltype(&cxx14::set_union<int*, int*, int*>),
                            int* (*)(int*, int*, int*, int*, int*)>::value,
               "set_union 的公开类型");
-// CONTRACT: algorithm:73
-// CONTRACT: algorithm:74
-// CONTRACT: algorithm:75
-// CONTRACT: algorithm:76
-// CONTRACT: algorithm:77
-// CONTRACT: algorithm:78
 static_assert(std::is_same<decltype(&cxx14::make_heap<int*>),
                            void (*)(int*, int*)>::value,
               "make_heap 的公开类型");
@@ -153,26 +109,18 @@ static_assert(std::is_same<decltype(&cxx14::is_heap<int*>),
 static_assert(std::is_same<decltype(&cxx14::is_heap_until<int*>),
                            int* (*)(int*, int*)>::value,
               "is_heap_until 的公开类型");
-// CONTRACT: algorithm:60
-// CONTRACT: algorithm:61
 static_assert(std::is_same<decltype(&cxx14::is_sorted<int*>),
                            bool (*)(int*, int*)>::value,
               "is_sorted 的公开类型");
 static_assert(std::is_same<decltype(&cxx14::is_sorted_until<int*>),
                            int* (*)(int*, int*)>::value,
               "is_sorted_until 的公开类型");
-// CONTRACT: algorithm:86
-// CONTRACT: algorithm:87
 static_assert(std::is_same<decltype(&cxx14::next_permutation<int*>),
                            bool (*)(int*, int*)>::value,
               "next_permutation 的公开类型");
 static_assert(std::is_same<decltype(&cxx14::prev_permutation<int*>),
                            bool (*)(int*, int*)>::value,
               "prev_permutation 的公开类型");
-// CONTRACT: algorithm:62
-// CONTRACT: algorithm:63
-// CONTRACT: algorithm:64
-// CONTRACT: algorithm:65
 static_assert(std::is_same<decltype(&cxx14::lower_bound<int*, int>),
                            int* (*)(int*, int*, const int&)>::value,
               "lower_bound 的公开类型");
@@ -186,10 +134,6 @@ static_assert(std::is_same<decltype(&cxx14::equal_range<int*, int>),
 static_assert(std::is_same<decltype(&cxx14::binary_search<int*, int>),
                            bool (*)(int*, int*, const int&)>::value,
               "binary_search 的公开类型");
-// CONTRACT: algorithm:19
-// CONTRACT: algorithm:48
-// CONTRACT: algorithm:50
-// CONTRACT: algorithm:51
 static_assert(std::is_same<decltype(&cxx14::search<int*, int*>),
                            int* (*)(int*, int*, int*, int*)>::value,
               "search 的公开类型");
@@ -202,11 +146,6 @@ static_assert(std::is_same<decltype(&cxx14::partition<int*, IsEven>),
 static_assert(std::is_same<decltype(&cxx14::stable_partition<int*, IsEven>),
                            int* (*)(int*, int*, IsEven)>::value,
               "stable_partition 的公开类型");
-// CONTRACT: algorithm:4
-// CONTRACT: algorithm:21
-// CONTRACT: algorithm:28
-// CONTRACT: algorithm:30
-// CONTRACT: algorithm:32
 static_assert(std::is_same<decltype(&cxx14::for_each<int*, Counter>),
                            Counter (*)(int*, int*, Counter)>::value,
               "for_each 的公开类型");
@@ -220,7 +159,6 @@ static_assert(std::is_same<decltype(&cxx14::fill<int*, int>),
                            void (*)(int*, int*, const int&)>::value,
               "fill 的公开类型");
 
-// 主 TU 侧地址表：与第二 TU 的 tu2_addresses() 字段逐项比较。
 AddressTable main_addresses()
 {
   AddressTable __t = {
@@ -278,7 +216,6 @@ AddressTable main_addresses()
   return __t;
 }
 
-// 函数指针逐项比较的辅助：失败时给出字段名。
 template <typename _Fn>
 void expect_same(_Fn __a, _Fn __b, const char* __field)
 {
@@ -345,56 +282,15 @@ void expect_same_table(const AddressTable& __a, const AddressTable& __b)
   expect_same(__a.iota_ptr, __b.iota_ptr, "iota");
 }
 
-// 1.1.9 #55–#92：公开函数模板与 inline 两值极值函数跨 TU 取地址一致。
-// CONTRACT: algorithm:55
-// CONTRACT: algorithm:56
-// CONTRACT: algorithm:57
-// CONTRACT: algorithm:59
-// CONTRACT: algorithm:60
-// CONTRACT: algorithm:61
-// CONTRACT: algorithm:62
-// CONTRACT: algorithm:63
-// CONTRACT: algorithm:64
-// CONTRACT: algorithm:65
-// CONTRACT: algorithm:66
-// CONTRACT: algorithm:67
-// CONTRACT: algorithm:68
-// CONTRACT: algorithm:73
-// CONTRACT: algorithm:74
-// CONTRACT: algorithm:75
-// CONTRACT: algorithm:76
-// CONTRACT: algorithm:77
-// CONTRACT: algorithm:78
-// CONTRACT: algorithm:79
-// CONTRACT: algorithm:80
-// CONTRACT: algorithm:81
-// CONTRACT: algorithm:82
-// CONTRACT: algorithm:83
-// CONTRACT: algorithm:84
-// CONTRACT: algorithm:86
-// CONTRACT: algorithm:87
-// CONTRACT: algorithm:88
-// CONTRACT: algorithm:89
-// CONTRACT: algorithm:90
-// CONTRACT: algorithm:91
-// CONTRACT: algorithm:92
 TEST(AlgorithmLinkageCxx14, PublicFunctionAddressesMatchAcrossTranslationUnits)
 {
   const AddressTable __mine = main_addresses();
   const AddressTable& __other = algorithm_linkage_test::tu2_addresses();
   expect_same_table(__mine, __other);
-  // 第二 TU 内重复取表必须稳定（静态表自身一致）。
   expect_same_table(algorithm_linkage_test::tu2_addresses(),
                     algorithm_linkage_test::tu2_addresses());
 }
 
-// 1.1.9 #55/#79/#84/#88/#46：共享流水线在两 TU 各自实例化并执行公开算法，
-// 输出与校验和一致；同时验证 inline 流水线函数跨 TU 合并为同一实体。
-// CONTRACT: algorithm:55
-// CONTRACT: algorithm:79
-// CONTRACT: algorithm:84
-// CONTRACT: algorithm:88
-// CONTRACT: algorithm:46
 TEST(AlgorithmLinkageCxx14, PipelineResultsMatchAcrossTranslationUnits)
 {
   int __main_out[8] = {0};
@@ -404,19 +300,12 @@ TEST(AlgorithmLinkageCxx14, PipelineResultsMatchAcrossTranslationUnits)
   EXPECT_EQ(__main_sum, __tu2_sum);
   for (int __i = 0; __i < 8; ++__i)
     EXPECT_EQ(__main_out[__i], __tu2_out[__i]) << "流水线输出槽 " << __i;
-  // 动力重复执行：确定性输入下两次结果一致（无跨 TU 静态可变状态污染）。
   int __again[8] = {0};
   EXPECT_EQ(algorithm_linkage_test::run_pipeline(__again), __main_sum);
   for (int __i = 0; __i < 8; ++__i)
     EXPECT_EQ(__again[__i], __main_out[__i]);
 }
 
-// 1.1.9 #55/#79/#84/#88：主 TU 直接调用公开算法（不经过共享流水线），确认
-// 与第二 TU 的流水线在同一公开实体上得到相同可观察结果。
-// CONTRACT: algorithm:55
-// CONTRACT: algorithm:79
-// CONTRACT: algorithm:84
-// CONTRACT: algorithm:88
 TEST(AlgorithmLinkageCxx14, DirectCallsAgreeWithSecondTranslationUnit)
 {
   int __a[6] = {5, 1, 4, 2, 6, 3};
@@ -446,4 +335,4 @@ TEST(AlgorithmLinkageCxx14, DirectCallsAgreeWithSecondTranslationUnit)
   EXPECT_EQ(__main_sum, __tu2_sum);
 }
 
-} // namespace
+}

@@ -1,16 +1,3 @@
-// Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
-// 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
-// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
-
-// shared_timed_mutex / shared_lock 单元测试：读写互斥、读读并发、定时加锁、
-// shared_lock 全部构造/成员/移动/交换/误用语义。
-//
-// 契约行：docs/test-contract/concurrency.md #24 / #25。
-// 竞争场景由后台线程确定性持锁（OtherThreadHolds / 自定义读锁持有体）构造；
-// 读读并发用“不阻塞的 try_lock_shared”判定，测试不会因实现错误而挂死。
-
 #include <gtest/gtest.h>
 
 #include <cxx14/concurrency/concurrency.hpp>
@@ -27,7 +14,6 @@ using cxx14_test::OtherThreadHolds;
 typedef cxx14::shared_timed_mutex shared_mutex_type;
 typedef cxx14::shared_lock<shared_mutex_type> shared_lock_type;
 
-// 后台线程持共享（读）锁，直到析构时放行。
 class OtherThreadHoldsShared
 {
 public:
@@ -61,10 +47,8 @@ private:
   cxx14::thread _M_thread;
 };
 
-} // namespace
+}
 
-// CONTRACT: concurrency:24
-// 独占所有权：lock/unlock、try_lock；独占期间其他线程 try_lock 确定性失败。
 TEST(SharedTimedMutex, ExclusiveLockAndTryLock)
 {
   shared_mutex_type m;
@@ -80,8 +64,6 @@ TEST(SharedTimedMutex, ExclusiveLockAndTryLock)
   m.unlock();
 }
 
-// CONTRACT: concurrency:24
-// 共享所有权：lock_shared/unlock_shared、try_lock_shared。
 TEST(SharedTimedMutex, SharedLockAndTryLockShared)
 {
   shared_mutex_type m;
@@ -91,19 +73,15 @@ TEST(SharedTimedMutex, SharedLockAndTryLockShared)
   m.unlock_shared();
 }
 
-// CONTRACT: concurrency:24
-// 读读并发：一个线程持共享锁时，另一线程仍可取得共享锁（try_lock_shared 成功）。
 TEST(SharedTimedMutex, ConcurrentReadersAreAllowed)
 {
   shared_mutex_type m;
   OtherThreadHoldsShared reader(m);
-  EXPECT_TRUE(m.try_lock_shared());   // 读读不互斥
+  EXPECT_TRUE(m.try_lock_shared());
   m.unlock_shared();
-  EXPECT_FALSE(m.try_lock());         // 读锁排除写锁
+  EXPECT_FALSE(m.try_lock());
 }
 
-// CONTRACT: concurrency:24
-// 写锁排除读者：写锁被其他线程持有时 try_lock_shared / try_lock 都失败。
 TEST(SharedTimedMutex, WriterExcludesReaders)
 {
   shared_mutex_type m;
@@ -116,8 +94,6 @@ TEST(SharedTimedMutex, WriterExcludesReaders)
   m.unlock_shared();
 }
 
-// CONTRACT: concurrency:24
-// 读锁排除写者：共享锁被其他线程持有时 try_lock 失败。
 TEST(SharedTimedMutex, ReaderExcludesWriter)
 {
   shared_mutex_type m;
@@ -131,9 +107,6 @@ TEST(SharedTimedMutex, ReaderExcludesWriter)
   m.unlock();
 }
 
-// CONTRACT: concurrency:24
-// 定时独占加锁：无竞争成功；写锁被占时正/零/负相对量都失败；
-// try_lock_until 支持任意 Clock（steady/system）。
 TEST(SharedTimedMutex, TimedExclusiveLockMatrix)
 {
   shared_mutex_type m;
@@ -158,8 +131,6 @@ TEST(SharedTimedMutex, TimedExclusiveLockMatrix)
   }
 }
 
-// CONTRACT: concurrency:24
-// 定时共享加锁：无竞争成功；写锁被占时失败；读锁被占时同读仍成功。
 TEST(SharedTimedMutex, TimedSharedLockMatrix)
 {
   shared_mutex_type m;
@@ -183,9 +154,6 @@ TEST(SharedTimedMutex, TimedSharedLockMatrix)
   }
 }
 
-// CONTRACT: concurrency:25
-// shared_lock 默认/mutex/defer 构造：默认不关联不持有；mutex 构造取得共享锁；
-// defer 只关联不加锁。
 TEST(SharedLock, DefaultMutexAndDeferConstructors)
 {
   shared_lock_type empty;
@@ -202,19 +170,16 @@ TEST(SharedLock, DefaultMutexAndDeferConstructors)
   shared_lock_type defer(m, cxx14::defer_lock);
   EXPECT_FALSE(defer.owns_lock());
   EXPECT_TRUE(defer.mutex() == &m);
-  defer.lock();                 // deferred 锁上 lock() 取得共享所有权
+  defer.lock();
   EXPECT_TRUE(defer.owns_lock());
   defer.unlock();
   EXPECT_FALSE(defer.owns_lock());
 
-  // 持有共享锁时，其他线程 try_lock（写）失败；try_lock_shared 成功。
   EXPECT_TRUE(m.try_lock_shared());
   m.unlock_shared();
   EXPECT_FALSE(m.try_lock());
 }
 
-// CONTRACT: concurrency:25
-// shared_lock(try_to_lock)：无竞争成功；独占锁被其他线程持有时失败。
 TEST(SharedLock, TryToLockConstructor)
 {
   shared_mutex_type m;
@@ -229,8 +194,6 @@ TEST(SharedLock, TryToLockConstructor)
   }
 }
 
-// CONTRACT: concurrency:25
-// shared_lock(adopt_lock)：假定已持有共享锁，不重复加锁，析构释放。
 TEST(SharedLock, AdoptLockConstructor)
 {
   shared_mutex_type m;
@@ -244,8 +207,6 @@ TEST(SharedLock, AdoptLockConstructor)
   m.unlock_shared();
 }
 
-// CONTRACT: concurrency:25
-// 定时构造（duration / time_point）：无竞争成功；写锁被占时失败。
 TEST(SharedLock, TimedConstructors)
 {
   shared_mutex_type m;
@@ -268,9 +229,6 @@ TEST(SharedLock, TimedConstructors)
   }
 }
 
-// CONTRACT: concurrency:25
-// try_lock / try_lock_for / try_lock_until 成员：deferred 锁无竞争成功，
-// 写锁被占时失败。
 TEST(SharedLock, TryLockMembers)
 {
   shared_mutex_type m;
@@ -292,10 +250,6 @@ TEST(SharedLock, TryLockMembers)
   }
 }
 
-// CONTRACT: concurrency:25
-// CONTRACT: concurrency:26
-// tag 移动构造/移动赋值：所有权与 mutex 指针转移；移动赋值释放原共享锁；
-// 成员 swap / 自由 swap。
 TEST(SharedLock, TagMoveAndSwapForms)
 {
   shared_mutex_type m1;
@@ -310,15 +264,14 @@ TEST(SharedLock, TagMoveAndSwapForms)
 
   shared_lock_type c(m1);
   shared_lock_type d(m2);
-  d = cxx14::move(c);      // 移动赋值：先释放 d 原持有的 m2，再接管 m1
+  d = cxx14::move(c);
   EXPECT_FALSE(c.owns_lock());
   EXPECT_TRUE(d.owns_lock());
   EXPECT_TRUE(d.mutex() == &m1);
   d.unlock();
-  EXPECT_TRUE(m2.try_lock());   // m2 已由移动赋值释放
+  EXPECT_TRUE(m2.try_lock());
   m2.unlock();
 
-  // 移动到未持有任何锁的目标（分支：目标 owns=false，不需 unlock）。
   shared_lock_type target;
   shared_lock_type source(m2);
   target = cxx14::move(source);
@@ -338,8 +291,6 @@ TEST(SharedLock, TagMoveAndSwapForms)
   f.unlock();
 }
 
-// CONTRACT: concurrency:25
-// release()：放弃所有权但不解锁共享锁。
 TEST(SharedLock, ReleaseDoesNotUnlock)
 {
   shared_mutex_type m;
@@ -348,15 +299,12 @@ TEST(SharedLock, ReleaseDoesNotUnlock)
   EXPECT_TRUE(released == &m);
   EXPECT_FALSE(lk.owns_lock());
   EXPECT_TRUE(lk.mutex() == 0);
-  EXPECT_FALSE(m.try_lock());   // 共享锁仍被持有：写者被排除
+  EXPECT_FALSE(m.try_lock());
   m.unlock_shared();
   EXPECT_TRUE(m.try_lock());
   m.unlock();
 }
 
-// CONTRACT: concurrency:25
-// 误用：无关联 mutex 与已持有状态下 lock/try_lock 抛 system_error；
-// 未持有时 unlock 抛 resource_deadlock_would_occur；错误码与 errc 等价。
 TEST(SharedLock, MisuseThrowsSystemError)
 {
   shared_lock_type empty;
@@ -396,14 +344,11 @@ TEST(SharedLock, MisuseThrowsSystemError)
     }
 }
 
-// CONTRACT: concurrency:25
-// 读读并发：其他线程持共享锁时，shared_lock 仍可取得共享所有权（跨线程，避免同线程
-// 递归读锁的实现定义行为）。
 TEST(SharedLock, ConcurrentSharedOwnersAreAllowed)
 {
   shared_mutex_type m;
   OtherThreadHoldsShared reader(m);
   shared_lock_type lk(m, cxx14::try_to_lock);
   EXPECT_TRUE(lk.owns_lock());
-  EXPECT_FALSE(m.try_lock());   // 读锁（两位读者）排除写者
+  EXPECT_FALSE(m.try_lock());
 }

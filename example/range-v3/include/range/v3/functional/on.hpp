@@ -1,15 +1,3 @@
-/// \file
-// Range v3 library
-//
-//  Copyright Eric Niebler 2013-present
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-//
 #ifndef RANGES_V3_FUNCTIONAL_ON_HPP
 #define RANGES_V3_FUNCTIONAL_ON_HPP
 
@@ -22,8 +10,6 @@
 
 namespace ranges
 {
-    /// \addtogroup group-functional
-    /// @{
     template<typename Fn1, typename Fn2>
     struct transformed
     {
@@ -39,7 +25,6 @@ namespace ranges
           : first_(static_cast<Fn1 &&>(fn1))
           , second_(static_cast<Fn2 &&>(fn2))
         {}
-        // clang-format off
         template<typename... Args>
         auto CPP_auto_fun(operator())(Args &&... args)
         (
@@ -51,7 +36,6 @@ namespace ranges
             return invoke((Fn1 const &)first_,
                           invoke((Fn2 const &)second_, static_cast<Args &&>(args))...)
         )
-        // clang-format on
     };
 
     struct on_fn
@@ -63,11 +47,8 @@ namespace ranges
         }
     };
 
-    /// \ingroup group-functional
-    /// \sa `on_fn`
     RANGES_INLINE_VARIABLE(on_fn, on)
-    /// @}
-} // namespace ranges
+}
 
 #include <range/v3/detail/epilogue.hpp>
 

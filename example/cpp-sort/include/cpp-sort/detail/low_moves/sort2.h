@@ -1,13 +1,6 @@
-/*
- * Copyright (c) 2015-2021 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #ifndef CPPSORT_DETAIL_LOW_MOVES_SORT2_H_
 #define CPPSORT_DETAIL_LOW_MOVES_SORT2_H_
 
-////////////////////////////////////////////////////////////
-// Headers
-////////////////////////////////////////////////////////////
 #include <functional>
 #include <type_traits>
 #include <utility>
@@ -42,4 +35,4 @@ namespace detail
     };
 }}
 
-#endif // CPPSORT_DETAIL_LOW_MOVES_SORT2_H_
+#endif

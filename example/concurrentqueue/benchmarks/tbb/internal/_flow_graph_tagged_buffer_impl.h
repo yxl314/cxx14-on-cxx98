@@ -1,36 +1,9 @@
-/*
-    Copyright 2005-2014 Intel Corporation.  All Rights Reserved.
-
-    This file is part of Threading Building Blocks. Threading Building Blocks is free software;
-    you can redistribute it and/or modify it under the terms of the GNU General Public License
-    version 2  as  published  by  the  Free Software Foundation.  Threading Building Blocks is
-    distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the
-    implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
-    See  the GNU General Public License for more details.   You should have received a copy of
-    the  GNU General Public License along with Threading Building Blocks; if not, write to the
-    Free Software Foundation, Inc.,  51 Franklin St,  Fifth Floor,  Boston,  MA 02110-1301 USA
-
-    As a special exception,  you may use this file  as part of a free software library without
-    restriction.  Specifically,  if other files instantiate templates  or use macros or inline
-    functions from this file, or you compile this file and link it with other files to produce
-    an executable,  this file does not by itself cause the resulting executable to be covered
-    by the GNU General Public License. This exception does not however invalidate any other
-    reasons why the executable file might be covered by the GNU General Public License.
-*/
-
-// tagged buffer that can expand, and can support as many deletions as additions
-// list-based, with elements of list held in array (for destruction management),
-// multiplicative hashing (like ets).  No synchronization built-in.
-//
-
 #ifndef __TBB__flow_graph_tagged_buffer_impl_H
 #define __TBB__flow_graph_tagged_buffer_impl_H
 
 #ifndef __TBB_flow_graph_H
 #error Do not #include this internal file directly; use public TBB headers instead.
 #endif
-
-// included in namespace tbb::flow::interface7::internal
 
 template<typename T, typename U, size_t NoTagMark>
 struct otherData {
@@ -41,8 +14,6 @@ struct otherData {
 
 template<typename TagType, typename ValueType, size_t NoTagMark>
 struct buffer_element_type {
-    // the second parameter below is void * because we can't forward-declare the type
-    // itself, so we just reinterpret_cast below.
     typedef typename aligned_pair<ValueType, otherData<TagType, void *, NoTagMark> >::type type;
 };
 
@@ -55,20 +26,20 @@ template
     >
 class tagged_buffer {
 public:
-    static const size_t INITIAL_SIZE = 8;  // initial size of the hash pointer table
+    static const size_t INITIAL_SIZE = 8;
     static const TagType NO_TAG = TagType(NoTagMark);
     typedef ValueType value_type;
     typedef typename buffer_element_type<TagType, ValueType, NO_TAG>::type element_type;
     typedef value_type *pointer_type;
-    typedef element_type *list_array_type;  // array we manage manually
+    typedef element_type *list_array_type;
     typedef list_array_type *pointer_array_type;
     typedef typename Allocator::template rebind<list_array_type>::other pointer_array_allocator_type;
     typedef typename Allocator::template rebind<element_type>::other elements_array_allocator;
 private:
     size_t my_size;
     size_t nelements;
-    pointer_array_type pointer_array;    // pointer_array[my_size]
-    list_array_type elements_array;      // elements_array[my_size / 2]
+    pointer_array_type pointer_array;
+    list_array_type elements_array;
     element_type* free_list;
 
     size_t mask() { return my_size - 1; }
@@ -78,7 +49,7 @@ private:
     }
 
     void set_up_free_list( element_type **p_free_list, list_array_type la, size_t sz) {
-        for(size_t i=0; i < sz - 1; ++i ) {  // construct free list
+        for(size_t i=0; i < sz - 1; ++i ) {
             la[i].second.next = &(la[i+1]);
             la[i].second.t = NO_TAG;
         }
@@ -86,7 +57,6 @@ private:
         *p_free_list = &(la[0]);
     }
 
-    // cleanup for exceptions
     struct DoCleanup {
         pointer_array_type *my_pa;
         list_array_type *my_elements;
@@ -102,10 +72,9 @@ private:
         }
     };
 
-    // exception-safety requires we do all the potentially-throwing operations first
     void grow_array() {
         size_t new_size = my_size*2;
-        size_t new_nelements = nelements;  // internal_free_buffer zeroes this
+        size_t new_nelements = nelements;
         list_array_type new_elements_array = NULL;
         pointer_array_type new_pointer_array = NULL;
         list_array_type new_free_list = NULL;
@@ -119,7 +88,6 @@ private:
             for(size_t i=0; i < my_size; ++i) {
                 for( element_type* op = pointer_array[i]; op; op = (element_type *)(op->second.next)) {
                     value_type *ov = reinterpret_cast<value_type *>(&(op->first));
-                    // could have std::move semantics
                     internal_tagged_insert(new_pointer_array, new_size, new_free_list, op->second.t, *ov);
                 }
             }
@@ -135,8 +103,6 @@ private:
         nelements = new_nelements;
     }
 
-    // v should have perfect forwarding if std::move implemented.
-    // we use this method to move elements in grow_array, so can't use class fields
     void internal_tagged_insert( element_type **p_pointer_array, size_t p_sz, list_array_type &p_free_list,
             const TagType t, const value_type &v) {
         size_t l_mask = p_sz-1;
@@ -156,7 +122,6 @@ private:
         set_up_free_list(&free_list, elements_array, my_size / 2);
     }
 
-    // made static so an enclosed class can use to properly dispose of the internals
     static void internal_free_buffer( pointer_array_type &pa, list_array_type &el, size_t &sz, size_t &ne ) {
         if(pa) {
             for(size_t i = 0; i < sz; ++i ) {
@@ -170,8 +135,6 @@ private:
             pointer_array_allocator_type().deallocate(pa, sz); 
             pa = NULL;
         }
-        // Separate test (if allocation of pa throws, el may be allocated.
-        // but no elements will be constructed.)
         if(el) {
             elements_array_allocator().deallocate(el, sz / 2);
             el = NULL;
@@ -198,7 +161,7 @@ public:
         pointer_type p;
         if(tagged_find_ref(t, p)) {
             p->~value_type();
-            (void) new(p) value_type(v);  // copy-construct into the space
+            (void) new(p) value_type(v);
             return false;
         }
         ++nelements;
@@ -207,7 +170,6 @@ public:
         return true;
     }
 
-    // returns reference to array element.v
     bool tagged_find_ref(const TagType t, pointer_type &v) {
         size_t i = hash(t) & mask();
         for(element_type* p = pointer_array[i]; p; p = (element_type *)(p->second.next)) {
@@ -248,4 +210,4 @@ public:
         __TBB_ASSERT(false, "tag not found for delete");
     }
 };
-#endif // __TBB__flow_graph_tagged_buffer_impl_H
+#endif

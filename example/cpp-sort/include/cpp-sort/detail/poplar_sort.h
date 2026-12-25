@@ -1,13 +1,6 @@
-/*
- * Copyright (c) 2016-2023 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #ifndef CPPSORT_DETAIL_POPLAR_SORT_H_
 #define CPPSORT_DETAIL_POPLAR_SORT_H_
 
-////////////////////////////////////////////////////////////
-// Headers
-////////////////////////////////////////////////////////////
 #include <iterator>
 #include <type_traits>
 #include <utility>
@@ -95,8 +88,6 @@ namespace detail
         auto&& comp = utility::as_function(compare);
         auto&& proj = utility::as_function(projection);
 
-        // Find the poplar with the bigger root
-        // We can assume that there is always at least one poplar
         auto last = cxx14::prev(poplars.end());
         auto bigger = last;
         for (auto it = poplars.begin() ; it != last ; ++it) {
@@ -120,9 +111,6 @@ namespace detail
     {
         auto size = as_unsigned(last - first);
         if (size < 16) {
-            // A sorted collection is a valid poplar heap;
-            // when the heap is small, using insertion sort
-            // should be faster
             insertion_sort(static_cast<typename std::remove_reference<decltype((first))>::type&&>(first), static_cast<typename std::remove_reference<decltype((last))>::type&&>(last),
                            static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
             return;
@@ -141,29 +129,14 @@ namespace detail
     {
         using poplar_size_t = typename cxx14::make_unsigned<difference_type_t<RandomAccessIterator>>::type;
 
-        // Size of the unsorted subsequence
         poplar_size_t size = last - first;
         if (size < 2) return;
 
         cxx14::vector<poplar<RandomAccessIterator>> poplars;
-        // Harvey & Zatloukal, The Post-Order Heap:
-        // [...] the number of trees, k, is at most floor(lg(n + 1)) + 1
         poplars.reserve(log2(size + 1) + 1);
 
-        //
-        // Size of the biggest poplar in the array, which always is a number
-        // of the form 2^n - 1
-        //
-        // It's worth noting that the +1 never causes problems: we're only
-        // using unsigned integers, so when size is the biggest representable
-        // value for its type, size + 1 == 0 thanks to the behaviour of
-        // unsigned overflow; hyperfloor(0) == 0, and subtracting 1 to that
-        // gives back the biggest representable value, which happens to be
-        // a number of the form 2^n - 1
-        //
         poplar_size_t poplar_size = hyperfloor(size + 1u) - 1u;
 
-        // Make the poplar heap
         auto it = first;
         do {
             if (poplar_size_t(last - it) >= poplar_size) {
@@ -177,11 +150,8 @@ namespace detail
             }
         } while (poplar_size > 0);
 
-        // Sort the poplar heap
         do {
-            // Find the greatest element, put it in place
             relocate(poplars, compare, projection);
-            // If the last poplar had one element, destroy it
             if (poplars.back().size == 1) {
                 poplars.pop_back();
                 if (poplars.size() == 0) return;
@@ -209,4 +179,4 @@ namespace detail
     }
 }}
 
-#endif // CPPSORT_DETAIL_POPLAR_SORT_H_
+#endif

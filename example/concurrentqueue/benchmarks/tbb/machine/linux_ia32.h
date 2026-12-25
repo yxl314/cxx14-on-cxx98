@@ -1,23 +1,3 @@
-/*
-    Copyright 2005-2014 Intel Corporation.  All Rights Reserved.
-
-    This file is part of Threading Building Blocks. Threading Building Blocks is free software;
-    you can redistribute it and/or modify it under the terms of the GNU General Public License
-    version 2  as  published  by  the  Free Software Foundation.  Threading Building Blocks is
-    distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the
-    implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
-    See  the GNU General Public License for more details.   You should have received a copy of
-    the  GNU General Public License along with Threading Building Blocks; if not, write to the
-    Free Software Foundation, Inc.,  51 Franklin St,  Fifth Floor,  Boston,  MA 02110-1301 USA
-
-    As a special exception,  you may use this file  as part of a free software library without
-    restriction.  Specifically,  if other files instantiate templates  or use macros or inline
-    functions from this file, or you compile this file and link it with other files to produce
-    an executable,  this file does not by itself cause the resulting executable to be covered
-    by the GNU General Public License. This exception does not however invalidate any other
-    reasons why the executable file might be covered by the GNU General Public License.
-*/
-
 #if !defined(__TBB_machine_H) || defined(__TBB_machine_linux_ia32_H)
 #error Do not #include this internal file directly; use public TBB headers instead.
 #endif
@@ -80,7 +60,6 @@ __TBB_MACHINE_DEFINE_ATOMICS(4,int32_t,"l","=r")
 
 #if __INTEL_COMPILER
 #pragma warning( push )
-// reference to EBX in a function requiring stack alignment
 #pragma warning( disable: 998 )
 #endif
 
@@ -91,11 +70,9 @@ __TBB_MACHINE_DEFINE_ATOMICS(4,int32_t,"l","=r")
 #endif
 
 static inline __TBB_IA32_CAS8_NOINLINE int64_t __TBB_machine_cmpswp8 (volatile void *ptr, int64_t value, int64_t comparand )  {
-//TODO: remove the extra part of condition once __TBB_GCC_BUILTIN_ATOMICS_PRESENT is lowered to gcc version 4.1.2
 #if (__TBB_GCC_BUILTIN_ATOMICS_PRESENT || (__TBB_GCC_VERSION >= 40102)) && !__TBB_GCC_64BIT_ATOMIC_BUILTINS_BROKEN
     return __sync_val_compare_and_swap( reinterpret_cast<volatile int64_t*>(ptr), comparand, value );
-#else /* !__TBB_GCC_BUILTIN_ATOMICS_PRESENT */
-    //TODO: look like ICC 13.0 has some issues with this code, investigate it more deeply
+#else
     int64_t result;
     union {
         int64_t i64;
@@ -103,8 +80,6 @@ static inline __TBB_IA32_CAS8_NOINLINE int64_t __TBB_machine_cmpswp8 (volatile v
     };
     i64 = value;
 #if __PIC__ 
-    /* compiling position-independent code */
-    // EBX register preserved for compliance with position-independent code rules on IA32
     int32_t tmp;
     __asm__ __volatile__ (
             "movl  %%ebx,%2\n\t"
@@ -130,7 +105,7 @@ static inline __TBB_IA32_CAS8_NOINLINE int64_t __TBB_machine_cmpswp8 (volatile v
              ,"ebx"
 #endif
     );
-#else /* !__PIC__ */
+#else
     __asm__ __volatile__ (
             "lock\n\t cmpxchg8b %1\n\t"
              : "=A"(result), "=m"(*(__TBB_VOLATILE int64_t *)ptr)
@@ -139,16 +114,16 @@ static inline __TBB_IA32_CAS8_NOINLINE int64_t __TBB_machine_cmpswp8 (volatile v
              , "b"(i32[0]), "c"(i32[1])
              : "memory"
     );
-#endif /* __PIC__ */
+#endif
     return result;
-#endif /* !__TBB_GCC_BUILTIN_ATOMICS_PRESENT */
+#endif
 }
 
 #undef __TBB_IA32_CAS8_NOINLINE
 
 #if __INTEL_COMPILER
 #pragma warning( pop )
-#endif // warning 998 is back
+#endif
 
 static inline void __TBB_machine_or( volatile void *ptr, uint32_t addend ) {
     __asm__ __volatile__("lock\norl %1,%0" : "=m"(*(__TBB_VOLATILE uint32_t *)ptr) : "r"(addend), "m"(*(__TBB_VOLATILE uint32_t *)ptr) : "memory");
@@ -157,10 +132,6 @@ static inline void __TBB_machine_or( volatile void *ptr, uint32_t addend ) {
 static inline void __TBB_machine_and( volatile void *ptr, uint32_t addend ) {
     __asm__ __volatile__("lock\nandl %1,%0" : "=m"(*(__TBB_VOLATILE uint32_t *)ptr) : "r"(addend), "m"(*(__TBB_VOLATILE uint32_t *)ptr) : "memory");
 }
-
-//TODO: Check if it possible and profitable for IA-32 architecture on (Linux* and Windows*)
-//to use of 64-bit load/store via floating point registers together with full fence
-//for sequentially consistent load/store, instead of CAS.
 
 #if __clang__
 #define __TBB_fildq  "fildll"
@@ -180,7 +151,6 @@ static inline int64_t __TBB_machine_aligned_load8 (const volatile void *ptr) {
 
 static inline void __TBB_machine_aligned_store8 (volatile void *ptr, int64_t value ) {
     __TBB_ASSERT(tbb::internal::is_aligned(ptr,8),"__TBB_machine_aligned_store8 should be used with 8 byte aligned locations only \n");
-    // Aligned store
     __asm__ __volatile__ ( __TBB_fildq  " %1\n\t"
                            __TBB_fistpq " %0" :  "=m"(*(__TBB_VOLATILE int64_t*)ptr) : "m"(value) : "memory" );
 }
@@ -192,14 +162,11 @@ static inline int64_t __TBB_machine_load8 (const volatile void *ptr) {
         return __TBB_machine_aligned_load8(ptr);
 #if __TBB_FORCE_64BIT_ALIGNMENT_BROKEN
     } else {
-        // Unaligned load
         return __TBB_machine_cmpswp8(const_cast<void*>(ptr),0,0);
     }
 #endif
 }
 
-//! Handles misaligned 8-byte store
-/** Defined in tbb_misc.cpp */
 extern "C" void __TBB_machine_store8_slow( volatile void *ptr, int64_t value );
 extern "C" void __TBB_machine_store8_slow_perf_warning( volatile void *ptr );
 
@@ -210,16 +177,14 @@ static inline void __TBB_machine_store8(volatile void *ptr, int64_t value) {
         __TBB_machine_aligned_store8(ptr,value);
 #if __TBB_FORCE_64BIT_ALIGNMENT_BROKEN
     } else {
-        // Unaligned store
 #if TBB_USE_PERFORMANCE_WARNINGS
         __TBB_machine_store8_slow_perf_warning(ptr);
-#endif /* TBB_USE_PERFORMANCE_WARNINGS */
+#endif
         __TBB_machine_store8_slow(ptr,value);
     }
 #endif
 }
  
-// Machine specific atomic operations
 #define __TBB_AtomicOR(P,V) __TBB_machine_or(P,V)
 #define __TBB_AtomicAND(P,V) __TBB_machine_and(P,V)
 

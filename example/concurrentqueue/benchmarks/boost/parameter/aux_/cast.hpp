@@ -1,7 +1,3 @@
-// Copyright Daniel Wallin 2006. Use, modification and distribution is
-// subject to the Boost Software License, Version 1.0. (See accompanying
-// file LICENSE_1_0.txt or copy at http://www.boost.org/LICENSE_1_0.txt)
-
 #ifndef BOOST_PARAMETER_CAST_060902_HPP
 # define BOOST_PARAMETER_CAST_060902_HPP
 
@@ -21,22 +17,6 @@ struct use_default_tag {};
 #  define BOOST_PARAMETER_FUNCTION_CAST(value, predicate) value
 
 # else
-
-// Handles possible implicit casts. Used by preprocessor.hpp to
-// normalize user input.
-//
-// cast<void*>::execute() is identity
-// cast<void*(X)>::execute() is identity
-// cast<void(X)>::execute() casts to X
-//
-// preprocessor.hpp uses this like this:
-//
-//   #define X(value, predicate)
-//      cast<void predicate>::execute(value)
-//
-//   X(something, *)
-//   X(something, *(predicate))
-//   X(something, (int))
 
 template <class T, class Args>
 struct cast;
@@ -87,9 +67,6 @@ struct cast<void*(T), Args>
 
 #endif
 
-// This is a hack used in cast<> to turn the user supplied type,
-// which may or may not be a placeholder expression into one, so
-// that it will be properly evaluated by mpl::apply.
 template <class T, class Dummy = mpl::_1>
 struct as_placeholder_expr
 {
@@ -135,7 +112,7 @@ struct cast<void(T), Args>
 
 # endif
 
-}}} // namespace boost::parameter::aux
+}}}
 
-#endif // BOOST_PARAMETER_CAST_060902_HPP
+#endif
 

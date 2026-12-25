@@ -1,36 +1,3 @@
-// Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
-// 授权，并依 GNU Runtime Library Exception v3.1 授予额外许可；
-// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
-
-// container · C++14 标准模式 final 用户类型对拍测试（1.1.7 virtual/override/final 审查）。
-//
-// 目标：
-//   * A-CONTAINER-1.1.7-001（P0）：用户提供的 final 且为空的 Hasher/KeyEqual/Allocator
-//     必须能用于 unordered_set/unordered_map/unordered_multiset/unordered_multimap。
-//     按 GCC 6.4 基线 bits/hashtable_policy.h:966 的
-//     `!__is_final(_Tp) && __is_empty(_Tp)` 语义，final 类型不得作为 EBO 基类；
-//     本库统一经 CXX14_DETAIL_IS_FINAL 判定，本文件用 final 空类型锁定该行为；
-//   * final 有状态 Hasher（非空）同样可用，hash_function()/key_eq() 状态保持且与
-//     ::std::unordered_* 对拍；
-//   * 有序关联容器使用 final 比较器（含降序比较器）时迭代顺序、find/lower_bound/
-//     upper_bound/equal_range/count 与 ::std::map/set/multiset 对拍；
-//   * 适配器（stack/queue/priority_queue）使用 final 派生容器与 final 比较器时与
-//     ::std:: 同名适配器对拍；
-//   * 非 final 空 Hasher/KeyEqual（EBO 启用路径）回归仍可用，且与 ::std 对拍。
-//
-// B 类边界（不在本文件断言，由 tests/negative/container/ 的 `NEG-STD: c++14` 用例锁定）：
-//   * 有序关联容器（tree）与顺序容器（vector/deque/list/forward_list）的 final 分配器
-//     不被支持——GCC 6.4 基线与宿主 libstdc++ 15 同样无法从 final 分配器派生；
-//   * C++98/C++11 无 final/override 关键字（B 类，C++14 模式才存在该语义面）。
-//
-// 口径说明：本文件仅用 std 作标准强制可观察语义的对照（容器内容、迭代顺序、查找结果、
-// 适配器出队序列），不写宿主 std 实现定义差异断言；不依赖具体桶数量/哈希值。
-//
-// 编译标准：-std=c++14（tests/CMakeLists.txt 源文件级）；只经公开聚合头。
-// 不含条件编译/平台探测/实现宏。
-
 #include <cxx14/container/container.hpp>
 
 #include <gtest/gtest.h>
@@ -51,9 +18,6 @@
 namespace
 {
 
-// ===========================================================================
-// 1. 测试用 final 用户类型（空类型确保 EBO 守卫被真正触达）
-// ===========================================================================
 template <class _Tp>
 struct FinalAlloc final
 {
@@ -102,7 +66,6 @@ operator!=(const FinalAlloc<_Tp>&, const FinalAlloc<_Up>&)
   return false;
 }
 
-// final 且为空：若 EBO 仍按 is_empty 启用，将直接尝试从 final 类型派生而报错。
 struct FinalHash final
 {
   ::std::size_t
@@ -121,7 +84,6 @@ struct FinalEq final
   }
 };
 
-// final 但有状态（非空）：EBO 本来就不启用，用于验证状态保持与对拍。
 struct FinalHashState final
 {
   ::std::size_t seed;
@@ -154,7 +116,6 @@ struct FinalLessDesc final
   }
 };
 
-// final 派生容器：仅继承公开接口，用于适配器容器参数。
 struct FinalVec final : cxx14::vector<int>
 {
 };
@@ -163,7 +124,6 @@ struct FinalDeque final : cxx14::deque<int>
 {
 };
 
-// 非 final 空类型：EBO 启用路径回归。
 struct EmptyHash
 {
   ::std::size_t
@@ -182,7 +142,6 @@ struct EmptyEq
   }
 };
 
-// 证明测试前提：final 与空性同时成立，否则 P0 触发条件不成立。
 static_assert(::std::is_final<FinalHash>::value && ::std::is_empty<FinalHash>::value,
               "FinalHash must be final and empty to trigger the EBO guard");
 static_assert(::std::is_final<FinalEq>::value && ::std::is_empty<FinalEq>::value,
@@ -198,9 +157,6 @@ static_assert(::std::is_final<FinalVec>::value && ::std::is_final<FinalDeque>::v
 static_assert(!::std::is_final<EmptyHash>::value && ::std::is_empty<EmptyHash>::value,
               "EmptyHash must stay non-final and empty");
 
-// ===========================================================================
-// 2. 对拍辅助（无断言、无提前返回；只在 TEST 内断言）
-// ===========================================================================
 template <class _Set>
 ::std::vector<int>
 keys_of_set(const _Set& __s)
@@ -223,9 +179,6 @@ pairs_of_map(const _Map& __m)
   return __r;
 }
 
-// ===========================================================================
-// 3. 无序容器：final 空 Hasher/KeyEqual/Allocator（P0 核心回归）
-// ===========================================================================
 TEST(ContainerCxx14Final, UnorderedFinalEmptyTypesBaseline)
 {
   typedef cxx14::unordered_set<int, FinalHash, FinalEq, FinalAlloc<int> > CxxSet;
@@ -248,13 +201,11 @@ TEST(ContainerCxx14Final, UnorderedFinalEmptyTypesBaseline)
   EXPECT_EQ(__cs.count(5), 0u);
   EXPECT_EQ(__cs.size(), 63u);
 
-  // 重复插入不改变大小。
   __cs.insert(42);
   __cs.insert(42);
   EXPECT_EQ(__cs.size(), 63u);
   EXPECT_EQ(__cs.find(42) != __cs.end(), true);
 
-  // 拷贝构造 / 拷贝赋值 / tag 载体移动后内容保持。
   CxxSet __copy(__cs);
   EXPECT_EQ(keys_of_set(__copy), keys_of_set(__cs));
   CxxSet __assigned;
@@ -264,16 +215,12 @@ TEST(ContainerCxx14Final, UnorderedFinalEmptyTypesBaseline)
   EXPECT_EQ(keys_of_set(__moved), keys_of_set(__cs));
   EXPECT_TRUE(__moved == __cs);
 
-  // 迭代器删除与 clear。
   __moved.erase(__moved.find(63));
   EXPECT_EQ(__moved.count(63), 0u);
   __moved.clear();
   EXPECT_TRUE(__moved.empty());
 }
 
-// ===========================================================================
-// 4. 无序容器：final 有状态 Hasher（EBO 不启用路径）与 std 对拍
-// ===========================================================================
 TEST(ContainerCxx14Final, UnorderedStatefulFinalHashVsStd)
 {
   typedef cxx14::unordered_set<int, FinalHashState, FinalEq, FinalAlloc<int> > CxxSet;
@@ -294,12 +241,10 @@ TEST(ContainerCxx14Final, UnorderedStatefulFinalHashVsStd)
   EXPECT_EQ(__cs.find(21) != __cs.end(), true);
   EXPECT_EQ(__cs.find(22) != __cs.end(), false);
 
-  // 拷贝构造保持哈希器状态与内容。
   CxxSet __copy(__cs);
   EXPECT_EQ(__copy.hash_function().seed, 11u);
   EXPECT_EQ(keys_of_set(__copy), keys_of_set(__ss));
 
-  // 从不同种子状态赋值后，内容/哈希器与源一致。
   CxxSet __other(0, FinalHashState(99), FinalEq(), FinalAlloc<int>());
   __other.insert(5);
   __other.insert(21);
@@ -308,9 +253,6 @@ TEST(ContainerCxx14Final, UnorderedStatefulFinalHashVsStd)
   EXPECT_EQ(__other.find(21) != __other.end(), true);
 }
 
-// ===========================================================================
-// 5. 无序关联：map/multimap/multiset + final 空类型与 std 对拍
-// ===========================================================================
 TEST(ContainerCxx14Final, UnorderedFinalMapAndMultiVsStd)
 {
   typedef cxx14::pair<const int, int> CxxValue;
@@ -355,9 +297,6 @@ TEST(ContainerCxx14Final, UnorderedFinalMapAndMultiVsStd)
   EXPECT_EQ(__cms.count(0), __sms.count(0));
 }
 
-// ===========================================================================
-// 6. 有序关联：final 比较器（升序/降序）与 std 对拍
-// ===========================================================================
 TEST(ContainerCxx14Final, OrderedFinalComparatorVsStd)
 {
   cxx14::map<int, int, FinalLess> __cm;
@@ -374,11 +313,9 @@ TEST(ContainerCxx14Final, OrderedFinalComparatorVsStd)
   EXPECT_EQ(pairs_of_map(__cm), pairs_of_map(__sm));
   EXPECT_EQ(keys_of_set(__cd), keys_of_set(__sd));
 
-  // 降序比较器：首元素为最大、尾元素为最小。
   EXPECT_EQ(*__cd.begin(), 20);
   EXPECT_EQ(*__cd.rbegin(), 1);
 
-  // 查找/范围/观察器。
   cxx14::set<int, FinalLess> __cs;
   __cs.insert(10);
   __cs.insert(20);
@@ -402,15 +339,8 @@ TEST(ContainerCxx14Final, OrderedFinalComparatorVsStd)
   EXPECT_EQ(__cms.count(1), __sms.count(1));
 }
 
-// ===========================================================================
-// 7. 适配器：final 派生容器 + final 比较器与 std 对拍
-// ===========================================================================
 TEST(ContainerCxx14Final, AdaptorsFinalContainerAndComparatorVsStd)
 {
-  // std 适配器对照使用标准容器：std::priority_queue 的堆算法经
-  // std::iterator_traits 取迭代器类别，cxx14 迭代器不保证可被宿主 std 的
-  // iterator_traits 识别（libc++/libstdc++ 实现差异）；final 派生容器只用于
-  // cxx14 适配器侧，仍覆盖 final 容器与 final 比较器组合。
   cxx14::stack<int, FinalVec> __cst;
   ::std::stack<int, ::std::vector<int> > __sst;
   cxx14::queue<int, FinalDeque> __cq;
@@ -488,9 +418,6 @@ TEST(ContainerCxx14Final, AdaptorsFinalContainerAndComparatorVsStd)
   EXPECT_EQ(__cmo.front(), 1);
 }
 
-// ===========================================================================
-// 8. 回归：非 final 空类型仍走 EBO 启用路径
-// ===========================================================================
 TEST(ContainerCxx14Final, NonFinalEmptyTypesStillWork)
 {
   cxx14::unordered_set<int, EmptyHash, EmptyEq> __cs;
@@ -509,4 +436,4 @@ TEST(ContainerCxx14Final, NonFinalEmptyTypesStillWork)
   EXPECT_EQ(__cs.size(), 23u);
 }
 
-} // namespace
+}

@@ -1,12 +1,3 @@
-/*  Relacy Race Detector
- *  Copyright (c) 2008-2013, Dmitry S. Vyukov
- *  All rights reserved.
- *  This software is provided AS-IS with no warranty, either express or implied.
- *  This software is distributed under a license and may not be copied,
- *  modified or distributed except as expressly authorized under the
- *  terms of the license contained in the file LICENSE in this distribution.
- */
-
 #ifndef RL_CONTEXT_HPP
 #define RL_CONTEXT_HPP
 #ifdef _MSC_VER
@@ -70,33 +61,6 @@ struct yield_event
         s << "yield(" << count_ << ")";
     }
 };
-
-
-/*
-template<typename test_t, typename scheduler_t>
-struct context_persistent
-{
-    static thread_id_t const        thread_count = test_t::params::thread_count;
-    fiber_t                         fibers_ [thread_count];
-    memory_mgr                      memory_;
-
-    context_persistent()
-    {
-        for (thread_id_t i = 0; i != thread_count; ++i)
-        {
-            create_fiber(fibers_[i], &context_impl<test_t, scheduler_t>::fiber_proc, (void*)(intptr_t)i);
-        }
-    }
-
-    ~context_persistent()
-    {
-        for (thread_id_t i = 0; i != thread_count; ++i)
-        {
-            delete_fiber(fibers_[i]);
-        }
-    }
-};
-*/
 
 
 template<typename test_t, typename scheduler_t>
@@ -227,7 +191,6 @@ public:
 
         for (thread_id_t i = 0; i != thread_count; ++i)
         {
-            //threads_[i].fiber_ = persistent.fibers_[i];
             create_fiber(threads_[i].fiber_, &context_impl::fiber_proc, (void*)(intptr_t)i);
         }
 
@@ -244,11 +207,6 @@ public:
         }
 
         delete_main_fiber(main_fiber_);
-
-        // there can be atomic loads and stores etc
-        // it's not good place to calling user code
-        //destroy_current_test_suite();
-        //::free(current_test_suite);
 
         delete atomic_alloc_;
         delete var_alloc_;
@@ -379,7 +337,6 @@ public:
             fail_test("deadlock detected", test_result_deadlock, info);
         }
         schedule(1);
-        // otherwise it's restored in switch_back()
         RL_VERIFY(threadx_->saved_disable_preemption_ == -1);
         if (do_switch == false || threadx_->unpark_reason_ != unpark_reason_normal)
             disable_preemption_ = dp;
@@ -404,7 +361,6 @@ public:
 
     virtual void switch_back(debug_info_param info)
     {
-//std::cout << "switching back from " << threadx_->index_ << " to " << threadx_->temp_switch_from_ << std::endl;
         (void)info;
         RL_VERIFY(threadx_->saved_disable_preemption_ != -1);
         RL_VERIFY(threadx_->temp_switch_from_ != -1);
@@ -474,7 +430,6 @@ public:
                 special_function_executing = false;
             }
 
-//std::cout << "thread " << param->index_ << " started" << std::endl;
             param->on_start();
 
             if (param->index_ < static_thread_count)
@@ -487,7 +442,6 @@ public:
                     param->dynamic_thread_func_(param->dynamic_thread_param_);
             }
 
-//std::cout << "thread " << param->index_ << " finished" << std::endl;
             RL_HIST_CTX(user_event) {"[THREAD FINISHED]"} RL_HIST_END();
             RL_VERIFY(disable_preemption_ == 0);
             RL_VERIFY(threadx_->temp_switch_from_ == -1);
@@ -496,7 +450,6 @@ public:
             param->on_finish();
 
             thread_finish_result res = sched_.thread_finished();
-//std::cout << "thread " << param->index_ << " finished res=" << res << std::endl;
             if (thread_finish_result_normal == res)
             {
                 sched();
@@ -631,10 +584,6 @@ public:
                 return test_result_;
             }
 
-            // If you hit assert here, then probably your test is non-deterministic
-            // Check whether you are using functions like ::rand()
-            // or static variables or values of object addresses (for hashing) in your test
-            // Replace ::rand() with rl::rand(), eliminate static variables in the test
             RL_VERIFY(second == false);
             (void)second;
 
@@ -745,7 +694,6 @@ private:
         }
 #endif
 
-        //!!! output other leaked resources
         if (test_result_ == test_result_resource_leak
             && atomic_alloc_->iteration_end() == false)
         {
@@ -850,91 +798,19 @@ private:
     context_impl& operator = (context_impl const&);
 };
 
-/*
-template<typename test_t, typename sched_t>
-struct thread_params_t
-{
-    typedef context_impl<test_t, sched_t> context_t;
-
-    //HANDLE                  handle;
-    context_t*              ctx;
-    ostringstream      oss;
-    istringstream*     iss;
-
-    //RL_NOCOPY(thread_params_t);
-};
-
-
-template<typename test_t, typename sched_t>
-unsigned __stdcall thread_func(void * ctx)
-{
-    typedef thread_params_t<test_t, sched_t> params_t;
-    params_t& p = *static_cast<params_t*>(ctx);
-    p.ctx->simulate(p.oss, *p.iss, false);
-    return 0;
-}
-*/
-
 template<typename test_t, typename sched_t>
 test_result_e run_test(test_params& params, std::ostream& oss, bool second)
 {
     typedef context_impl<test_t, sched_t> context_t;
     typedef typename sched_t::shared_context_t shared_context_t;
-    //typedef thread_params_t<test_t, sched_t> params_t;
-
-    //bool destroy_persistent = false;
-    //context_persistent<test_t, sched_t>* persistent = 0;
-    //if (persistent_ptr == 0)
-    //{
-    //    persistent = new context_persistent<test_t, sched_t>;
-    //    persistent_ptr = persistent;
-    //}
-    //else
-    //{
-    //    persistent = static_cast<context_persistent<test_t, sched_t>*>(persistent_ptr);
-    //    destroy_persistent = true;
-    //}
 
     shared_context_t sctx;
     test_result_e res;
 
-    //if (second == false)
     {
         istringstream iss (params.initial_state);
         res = context_t(params, sctx).simulate(oss, iss, second);
     }
-    //else
-    //{
-    //    size_t const thread_count = 2;
-    //    vector<params_t*>::type threads (thread_count);
-    //    for (size_t i = 0; i != thread_count; i += 1)
-    //    {
-    //        threads[i] = new params_t;
-    //        threads[i]->iss = new istringstream(params.initial_state);
-    //        threads[i]->ctx = new context_t(params, sctx);
-    //        threads[i]->handle = (HANDLE)(_beginthreadex)(0, 0, &thread_func<test_t, sched_t>, threads[i], 0, 0);
-    //    }
-
-    //    for (size_t i = 0; i != thread_count; i += 1)
-    //    {
-    //        (WaitForSingleObject)(threads[i]->handle, (INFINITE));
-    //    }
-
-    //    for (size_t i = 0; i != thread_count; i += 1)
-    //    {
-    //        delete threads[i]->ctx;
-    //        delete threads[i]->iss;
-    //        delete threads[i];
-    //    }
-
-    //    return test_result_success;
-    //}
-
-    //if (destroy_persistent)
-    //{
-    //    delete persistent;
-    //    persistent_ptr = 0;
-    //}
 
     return res;
 }
@@ -951,10 +827,7 @@ bool simulate(test_params& params)
 
     unsigned start_time = get_tick_count();
 
-    //void* persistent = 0;
-
     ostringstream oss;
-    //istringstream iss (params.initial_state);
     test_result_e res = test_result_success;
     if (random_scheduler_type == params.search_type)
         res = run_test<test_t, random_scheduler<test_t::params::thread_count> >(params, oss, false);
@@ -980,7 +853,6 @@ bool simulate(test_params& params)
     {
         ostringstream oss2;
         params.initial_state = oss.str();
-        //istringstream iss2 (oss.str());
         params.collect_history = true;
         params.final_state = oss.str();
         iteration_t const stop_iter = params.stop_iteration;
@@ -994,10 +866,6 @@ bool simulate(test_params& params)
         else
             RL_VERIFY(false);
 
-        // If you hit assert here, then probably your test is non-deterministic
-        // Check whether you are using functions like ::rand()
-        // or static variables or values of object addresses (for hashing) in your test
-        // Replace ::rand() with rl::rand(), eliminate static variables in the test
         RL_VERIFY(res == res2);
 
         RL_VERIFY(params.stop_iteration == stop_iter);
@@ -1140,7 +1008,6 @@ struct new_proxy
     new_proxy(debug_info_param info)
         : info(info)
     {
-        //printf(__FUNCSIG__ "\n");
     }
 
     template<typename T>
@@ -1158,12 +1025,9 @@ struct new_proxy
 
 struct delete_proxy
 {
-    //debug_info info_;
     delete_proxy(debug_info_param info)
-        //: info_(info)
     {
         ctx().set_debug_info(info);
-        //printf(__FUNCSIG__ "\n");
     }
 };
 
@@ -1189,7 +1053,7 @@ inline void* realloc(void* p, size_t sz, debug_info_param info)
     else
     {
         void* pp = ctx().alloc(sz, false, info);
-        memcpy(pp, p, sz); //!!! how much memory to move?
+        memcpy(pp, p, sz);
         ctx().free(p, false, info);
         return pp;
     }
@@ -1212,7 +1076,7 @@ inline void systemwide_fence(debug_info_param info)
     c.rl_global_fence();
 }
 
-} // namespace rl
+}
 
 
 #ifndef RL_GC

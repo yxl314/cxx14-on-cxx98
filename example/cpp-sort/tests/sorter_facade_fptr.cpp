@@ -1,7 +1,3 @@
-/*
- * Copyright (c) 2021-2022 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #include <functional>
 #include <type_traits>
 #include <vector>
@@ -40,11 +36,8 @@ namespace
 TEST_CASE( "check conversions from sorter_facade to fptr",
            "[sorter_facade][function_pointer]" )
 {
-    // Collection to "sort"
     cxx14::vector<int> vec;
     sorter sort_it;
-
-    // The tests in this section are just compilation tests
 
     SECTION( "conversion to function pointer" )
     {

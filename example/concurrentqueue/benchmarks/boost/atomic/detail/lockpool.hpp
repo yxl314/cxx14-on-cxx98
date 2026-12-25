@@ -1,17 +1,3 @@
-/*
- * Distributed under the Boost Software License, Version 1.0.
- * (See accompanying file LICENSE_1_0.txt or copy at
- * http://www.boost.org/LICENSE_1_0.txt)
- *
- * Copyright (c) 2011 Helge Bahmann
- * Copyright (c) 2013-2014 Andrey Semashev
- */
-/*!
- * \file   atomic/detail/lockpool.hpp
- *
- * This header contains declaration of the lockpool used to emulate atomic ops.
- */
-
 #ifndef BOOST_ATOMIC_DETAIL_LOCKPOOL_HPP_INCLUDED_
 #define BOOST_ATOMIC_DETAIL_LOCKPOOL_HPP_INCLUDED_
 
@@ -44,8 +30,8 @@ struct lockpool
     static BOOST_ATOMIC_DECL void signal_fence() BOOST_NOEXCEPT;
 };
 
-} // namespace detail
-} // namespace atomics
-} // namespace boost
+}
+}
+}
 
-#endif // BOOST_ATOMIC_DETAIL_LOCKPOOL_HPP_INCLUDED_
+#endif

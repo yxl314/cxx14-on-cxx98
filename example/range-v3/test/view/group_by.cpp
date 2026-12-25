@@ -1,14 +1,3 @@
-// Range v3 library
-//
-//  Copyright Eric Niebler 2014-present
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-
 #include <list>
 #include <vector>
 #include <range/v3/core.hpp>
@@ -116,7 +105,6 @@ int main()
         check_equal(*++it, {3});
         check_equal(*++it, {4});
         check_equal(*++it, {5});
-        // 7, not 8, because caching in begin()
         CHECK(count_invoc == 7);
     }
 

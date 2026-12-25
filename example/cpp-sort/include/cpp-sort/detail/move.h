@@ -1,13 +1,6 @@
-/*
- * Copyright (c) 2019-2025 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #ifndef CPPSORT_DETAIL_MOVE_H_
 #define CPPSORT_DETAIL_MOVE_H_
 
-////////////////////////////////////////////////////////////
-// Headers
-////////////////////////////////////////////////////////////
 #include <algorithm>
 #include <iterator>
 #include <type_traits>
@@ -21,8 +14,6 @@ namespace cppsort
 {
 namespace detail
 {
-    ////////////////////////////////////////////////////////////
-    // move
 
     template<typename InputIterator, typename OutputIterator>
     auto move(InputIterator first, InputIterator last, OutputIterator result)
@@ -48,9 +39,6 @@ namespace detail
         return result;
     }
 
-    ////////////////////////////////////////////////////////////
-    // move_backward
-
     template<typename InputIterator, typename OutputIterator>
     auto move_backward(InputIterator first, InputIterator last, OutputIterator result)
         -> detail::enable_if_t<
@@ -74,9 +62,6 @@ namespace detail
         }
         return result;
     }
-
-    ////////////////////////////////////////////////////////////
-    // uninitialized_move
 
     template<typename InputIterator, typename T>
     auto uninitialized_move_impl(cxx14::true_type, InputIterator first, InputIterator last,
@@ -112,4 +97,4 @@ namespace detail
     }
 }}
 
-#endif // CPPSORT_DETAIL_MOVE_H_
+#endif

@@ -1,15 +1,3 @@
-/// \file
-// Range v3 library
-//
-//  Copyright Eric Niebler 2021-present
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-
 #ifndef RANGES_V3_ALGORITHM_FOLD_LEFT_HPP
 #define RANGES_V3_ALGORITHM_FOLD_LEFT_HPP
 
@@ -27,9 +15,6 @@
 
 namespace ranges
 {
-    // clang-format off
-    /// \concept indirectly_binary_left_foldable_impl
-    /// \brief The \c indirectly_binary_left_foldable_impl concept
     template<class F, class T, class I, class U>
     CPP_concept indirectly_binary_left_foldable_impl =
         movable<T> &&
@@ -38,8 +23,6 @@ namespace ranges
         invocable<F&, U, iter_reference_t<I>> &&
         assignable_from<U&, invoke_result_t<F&, U, iter_reference_t<I>>>;
 
-    /// \concept indirectly_binary_left_foldable
-    /// \brief The \c indirectly_binary_left_foldable concept
     template<class F, class T, class I>
     CPP_concept indirectly_binary_left_foldable =
         copy_constructible<F> &&
@@ -48,15 +31,12 @@ namespace ranges
         convertible_to<invoke_result_t<F&, T, iter_reference_t<I>>,
           ranges::cxx14_port::decay_t<invoke_result_t<F&, T, iter_reference_t<I>>>> &&
         indirectly_binary_left_foldable_impl<F, T, I, ranges::cxx14_port::decay_t<invoke_result_t<F&, T, iter_reference_t<I>>>>;
-    // clang-format on
 
-    /// \addtogroup group-algorithms
-    /// @{
     RANGES_FUNC_BEGIN(fold_left)
 
         template(typename I, typename S, typename T, typename Op)(
             requires sentinel_for<S, I> AND input_iterator<I> AND
-                indirectly_binary_left_foldable<Op, T, I>) //
+                indirectly_binary_left_foldable<Op, T, I>)
             constexpr auto
             RANGES_FUNC(fold_left)(I first, S last, T init, Op op)
         {
@@ -77,7 +57,7 @@ namespace ranges
 
         template(typename Rng, typename T, typename Op)(
             requires input_range<Rng> AND
-                indirectly_binary_left_foldable<Op, T, iterator_t<Rng>>) //
+                indirectly_binary_left_foldable<Op, T, iterator_t<Rng>>)
             constexpr auto
             RANGES_FUNC(fold_left)(Rng && rng, T init, Op op)
         {
@@ -91,7 +71,7 @@ namespace ranges
         template(typename I, typename S, typename Op)(
             requires sentinel_for<S, I> AND input_iterator<I> AND
                 indirectly_binary_left_foldable<Op, iter_value_t<I>, I>
-                    AND constructible_from<iter_value_t<I>, iter_reference_t<I>>) //
+                    AND constructible_from<iter_value_t<I>, iter_reference_t<I>>)
             constexpr auto
             RANGES_FUNC(fold_left_first)(I first, S last, Op op)
         {
@@ -111,7 +91,7 @@ namespace ranges
         template(typename R, typename Op)(
             requires input_range<R> AND
                 indirectly_binary_left_foldable<Op, range_value_t<R>, iterator_t<R>>
-                    AND constructible_from<range_value_t<R>, range_reference_t<R>>) //
+                    AND constructible_from<range_value_t<R>, range_reference_t<R>>)
             constexpr auto
             RANGES_FUNC(fold_left_first)(R && rng, Op op)
         {
@@ -119,8 +99,7 @@ namespace ranges
         }
 
     RANGES_FUNC_END(fold_left_first)
-    /// @}
-} // namespace ranges
+}
 
 #include <range/v3/detail/epilogue.hpp>
 

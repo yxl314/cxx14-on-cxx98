@@ -1,22 +1,8 @@
 
 #if !defined(BOOST_PP_IS_ITERATING)
 
-///// header body
-
 #ifndef BOOST_MPL_AUX_LAMBDA_NO_CTPS_HPP_INCLUDED
 #define BOOST_MPL_AUX_LAMBDA_NO_CTPS_HPP_INCLUDED
-
-// Copyright Aleksey Gurtovoy 2000-2004
-//
-// Distributed under the Boost Software License, Version 1.0. 
-// (See accompanying file LICENSE_1_0.txt or copy at 
-// http://www.boost.org/LICENSE_1_0.txt)
-//
-// See http://www.boost.org/libs/mpl for documentation.
-
-// $Id$
-// $Date$
-// $Revision$
 
 #if !defined(BOOST_MPL_PREPROCESSING_MODE)
 #   include <boost/mpl/lambda_fwd.hpp>
@@ -59,7 +45,6 @@ namespace boost { namespace mpl {
 
 #   define AUX778076_LAMBDA_PARAMS(i_, param) \
     BOOST_MPL_PP_PARAMS(i_, param) \
-    /**/
 
 namespace aux {
 
@@ -92,7 +77,7 @@ template< typename Arity > struct lambda_impl
     (3,(1, BOOST_MPL_LIMIT_METAFUNCTION_ARITY, <boost/mpl/aux_/lambda_no_ctps.hpp>))
 #include BOOST_PP_ITERATE()
 
-} // namespace aux
+}
 
 template<
       typename T
@@ -101,7 +86,6 @@ template<
     >
 struct lambda
 {
-    /// Metafunction forwarding confuses MSVC 6.x
     typedef typename aux::template_arity<T>::type arity_;
     typedef typename aux::lambda_impl<arity_>
         ::template result_< T,Tag,Protect > l_;
@@ -126,10 +110,8 @@ struct is_lambda_expression
 
 }}
 
-#endif // BOOST_MPL_CFG_NO_PREPROCESSED_HEADERS
-#endif // BOOST_MPL_AUX_LAMBDA_NO_CTPS_HPP_INCLUDED
-
-///// iteration, depth == 1
+#endif
+#endif
 
 #else
 
@@ -141,21 +123,17 @@ struct is_lambda_expression
         , Tag \
         , false_ \
         > BOOST_PP_CAT(l,BOOST_PP_INC(i_)); \
-    /**/
 
 #   define AUX778076_IS_LE_TYPEDEF(unused, i_, unused2) \
     typedef typename BOOST_PP_CAT(l,BOOST_PP_INC(i_))::is_le \
         BOOST_PP_CAT(is_le,BOOST_PP_INC(i_)); \
-    /**/
 
 #   define AUX778076_IS_LAMBDA_EXPR(unused, i_, unused2) \
     BOOST_PP_COMMA_IF(i_) \
     BOOST_MPL_AUX_MSVC_VALUE_WKND(BOOST_PP_CAT(is_le,BOOST_PP_INC(i_)))::value \
-    /**/
 
 #   define AUX778076_LAMBDA_RESULT(unused, i_, unused2) \
     , typename BOOST_PP_CAT(l,BOOST_PP_INC(i_))::type \
-    /**/
 
 template<> struct lambda_impl< int_<i_> >
 {
@@ -190,4 +168,4 @@ template<> struct lambda_impl< int_<i_> >
 
 #undef i_
 
-#endif // BOOST_PP_IS_ITERATING
+#endif

@@ -1,5 +1,3 @@
-// Copyright (C) 2004  Davis E. King (davis@dlib.net)
-// License: Boost Software License   See LICENSE.txt for the full license.
 #ifndef DLIB_SLIDING_BUFFER_KERNEl_1_
 #define DLIB_SLIDING_BUFFER_KERNEl_1_
 
@@ -16,28 +14,6 @@ namespace dlib
         >
     class sliding_buffer_kernel_1 : public enumerable<T>
     {
-        /*!
-            INITIAL VALUE
-                - buffer_size == 0
-                - buffer == 0
-                - buffer_start == 0
-                - current == 0
-                - at_start_ == true
-
-            CONVENTION
-                - buffer_size == size()
-                
-                - element() == (*this)[current]
-                - current_element_valid() == (current < buffer_size) && at_start_ == false
-                - at_start() == at_start_
-
-                - if (buffer_size != 0) then                    
-                    - buffer[(buffer_start+i)&(mask)] == operator[](i)   
-                    - mask == buffer_size-1
-                - else
-                    - buffer == 0
-                    - buffer_size == 0
-        !*/
 
     public:
 
@@ -164,7 +140,6 @@ namespace dlib
 
     private:
 
-        // data members
         unsigned long buffer_start;
         unsigned long buffer_size;
         T* buffer;
@@ -174,9 +149,8 @@ namespace dlib
         mutable unsigned long current;
         mutable bool at_start_;
 
-        // restricted functions
-        sliding_buffer_kernel_1(sliding_buffer_kernel_1<T>&);        // copy constructor
-        sliding_buffer_kernel_1<T>& operator=(sliding_buffer_kernel_1<T>&);    // assignment operator
+        sliding_buffer_kernel_1(sliding_buffer_kernel_1<T>&);
+        sliding_buffer_kernel_1<T>& operator=(sliding_buffer_kernel_1<T>&);
 
     };      
 
@@ -223,5 +197,5 @@ namespace dlib
     }
 }
 
-#endif // DLIB_SLIDING_BUFFER_KERNEl_1_
+#endif
 

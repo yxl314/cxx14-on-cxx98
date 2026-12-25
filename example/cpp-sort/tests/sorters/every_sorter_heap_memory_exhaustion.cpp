@@ -1,7 +1,3 @@
-/*
- * Copyright (c) 2019-2022 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #include <algorithm>
 #include <forward_list>
 #include <iterator>
@@ -12,13 +8,6 @@
 #include <testing-tools/distributions.h>
 #include <testing-tools/memory_exhaustion.h>
 #include <cxx14/cxx14.hpp>
-
-//
-// Specific tests to check that a selection of sorters still run fine
-// even when there isn't any extra heap memory available
-//
-// These tests shouldn't be part of the main test suite executable
-//
 
 TEMPLATE_TEST_CASE( "heap exhaustion for random-access sorters", "[sorters][heap_exhaustion]",
                     cppsort::d_ary_heap_sorter<7>,

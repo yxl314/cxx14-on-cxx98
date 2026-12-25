@@ -1,5 +1,3 @@
-// Copyright (C) 2007  Davis E. King (davis@dlib.net)
-// License: Boost Software License   See LICENSE.txt for the full license.
 #ifndef DLIB_MULTITHREADED_OBJECT_EXTENSIOn_
 #define DLIB_MULTITHREADED_OBJECT_EXTENSIOn_ 
 
@@ -16,36 +14,8 @@
 namespace dlib
 {
 
-// ----------------------------------------------------------------------------------------
-
     class multithreaded_object
     {
-        /*!
-            INITIAL VALUE
-                - is_running_ == false
-                - should_stop_ == false
-                - thread_ids.size() == 0
-                - dead_threads.size() == 0
-                - threads_started == 0
-
-            CONVENTION
-                - number_of_threads_registered() == thread_ids.size() + dead_threads.size()
-                - number_of_threads_alive() == threads_started 
-
-                - is_running() == is_running_
-                - should_stop() == should_stop_
-
-                - thread_ids == a map of current thread ids to the member function
-                  pointers that that thread runs.  
-                - threads_started == the number of threads that have been spawned to run 
-                  thread_helper but haven't ended yet.
-                  
-                - dead_threads == a queue that contains all the member function pointers
-                  for threads that are currently registered but not running
-
-                - m_ == the mutex used to protect all our variables
-                - s == the signaler for m_
-        !*/
 
     public:
 
@@ -136,12 +106,9 @@ namespace dlib
         bool should_stop_;
         unsigned long threads_started;
 
-        // restricted functions
-        multithreaded_object(multithreaded_object&);        // copy constructor
-        multithreaded_object& operator=(multithreaded_object&);    // assignment operator
+        multithreaded_object(multithreaded_object&);
+        multithreaded_object& operator=(multithreaded_object&);
     };
-
-// ----------------------------------------------------------------------------------------
 
 }
 
@@ -149,5 +116,5 @@ namespace dlib
 #include "multithreaded_object_extension.cpp"
 #endif
 
-#endif // DLIB_MULTITHREADED_OBJECT_EXTENSIOn_
+#endif
 

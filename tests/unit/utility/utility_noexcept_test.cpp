@@ -1,21 +1,3 @@
-// Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
-// 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
-// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
-
-// utility 1.1.5 异常规范单元测试（C++98 口径）：piecewise_construct_t 默认构造
-// 与 pair 的 tuple 接口（get / 右值分派）补 throw() 后的
-// 「不抛」契约。
-//
-// 来源：C++14 参考实现 <utility>:155-255（pair get 族入口均无条件 noexcept）
-// 与 bits/stl_pair.h:76（piecewise_construct_t() = default）；契约行
-// docs/test-contract/utility.md #17/#18/#19/#22/#41 的「异常保证：不抛」。
-// 口径：C++98 无 noexcept 运算符，本 TU 用「带 throw() 的函数指针目标类型 +
-// 运行期可观察行为 + nothrow trait」核对；C++14 档精确 noexcept 对拍见
-// tests/cxx14/utility/utility_cxx14_noexcept_test.cpp。
-// 只使用公开接口：<cxx14/utility/utility.hpp>。不依赖实现差异。
-
 #include <gtest/gtest.h>
 
 #include <cxx14/utility/utility.hpp>
@@ -27,8 +9,6 @@ namespace
 typedef cxx14::pair<int, long> P;
 typedef cxx14::pair<int&, long&> RP;
 
-// 元素类型会抛异常（copy ctor / assign 均无 throw()）；get 只返回引用/tag 载体，
-// 不触碰元素构造，故仍必须不抛（P0 回归点：用户 T 可抛不影响 get 的 throw()）。
 struct ThrowingElement
 {
   int value;
@@ -43,12 +23,10 @@ struct ThrowingElement
   }
 };
 
-} // namespace
+}
 
-// CONTRACT: utility:17
 TEST(UtilityNoexcept, GetIndexThrowSpec)
 {
-  // #17 get<I>(pair&)：C++14 参考实现 <utility>:202/207 无条件 noexcept。
   int& (*p0)(P&) throw() = &cxx14::get<0>;
   long& (*p1)(P&) throw() = &cxx14::get<1>;
   int& (*q0)(RP&) throw() = &cxx14::get<0>;
@@ -63,7 +41,6 @@ TEST(UtilityNoexcept, GetIndexThrowSpec)
   EXPECT_EQ(5, p.first);
   EXPECT_EQ(6L, p.second);
 
-  // 引用元素：get<0>(pair<int&,long&>&) 返回 int&（可写穿 referent）。
   int x = 1;
   long y = 2L;
   RP rp(x, y);
@@ -73,14 +50,10 @@ TEST(UtilityNoexcept, GetIndexThrowSpec)
   EXPECT_EQ(9, x);
 }
 
-// CONTRACT: utility:18
 TEST(UtilityNoexcept, GetConstThrowSpec)
 {
-  // #18 get<I>(const pair&)：C++14 参考实现 <utility>:212/226/241 无条件 noexcept。
   const int& (*p0)(const P&) throw() = &cxx14::get<0>;
   const long& (*p1)(const P&) throw() = &cxx14::get<1>;
-  // 引用元素对：`get<0>(const pair<int&,long&>&)` 经引用折叠仍返回 int&（与
-  // C++14 std::get<0>(const pair<int&,long&>&) 同，const 不传染 referent）。
   int& (*q0)(const RP&) throw() = &cxx14::get<0>;
 
   const P p(1, 2L);
@@ -95,10 +68,8 @@ TEST(UtilityNoexcept, GetConstThrowSpec)
   EXPECT_EQ(&x, &q0(rp));
 }
 
-// CONTRACT: utility:19
 TEST(UtilityNoexcept, GetTagThrowSpec)
 {
-  // #19 get<I>(const tag<pair>&)：C++14 参考实现 <utility>:207/231/246 无条件 noexcept。
   cxx14::tag<int> (*p0)(const cxx14::tag<P>&) throw() = &cxx14::get<0>;
   cxx14::tag<long> (*p1)(const cxx14::tag<P>&) throw() = &cxx14::get<1>;
   int& (*q0)(const cxx14::tag<RP>&) throw() = &cxx14::get<0>;
@@ -111,7 +82,6 @@ TEST(UtilityNoexcept, GetTagThrowSpec)
   t0.get() = 7;
   EXPECT_EQ(7, p.first);
 
-  // 引用元素：tag 形态返回原引用（引用折叠），可写穿 referent。
   int x = 1;
   long y = 2L;
   RP rp(x, y);
@@ -121,11 +91,8 @@ TEST(UtilityNoexcept, GetTagThrowSpec)
   EXPECT_EQ(8, x);
 }
 
-// CONTRACT: utility:41
 TEST(UtilityNoexcept, GetByTypeThrowSpec)
 {
-  // #41 get<T>(pair&)/get<T>(const pair&)/get<T>(tag<pair>)：与按类型 std::get
-  // 同形，C++14 参考实现 <utility>:221-246 无条件 noexcept。
   int& (*a0)(P&) throw() = &cxx14::get<int>;
   long& (*a1)(P&) throw() = &cxx14::get<long>;
   const int& (*b0)(const P&) throw() = &cxx14::get<int>;
@@ -157,11 +124,8 @@ TEST(UtilityNoexcept, GetByTypeThrowSpec)
   EXPECT_EQ(11, x);
 }
 
-// CONTRACT: utility:41
 TEST(UtilityNoexcept, GetOnThrowingElementDoesNotTouchElement)
 {
-  // get 只返回元素引用 / tag 载体，不构造也不赋值元素：即使用户元素类型可抛
-  // （ThrowingElement 的拷贝/赋值无 throw()），get 的各形态也不得触发它。
   typedef cxx14::pair<ThrowingElement, int> TP;
   TP p(ThrowingElement(1), 2);
   ThrowingElement& e0 = cxx14::get<0>(p);
@@ -176,31 +140,18 @@ TEST(UtilityNoexcept, GetOnThrowingElementDoesNotTouchElement)
   EXPECT_EQ(&p.first, &tag0.get());
 }
 
-// CONTRACT: utility:22
 TEST(UtilityNoexcept, PiecewiseConstructTypeNoexceptCtor)
 {
-  // #22：C++14 参考实现 bits/stl_pair.h:76 `explicit piecewise_construct_t() = default;`
-  // → 默认构造不抛。C++98 载体用 `throw()` 显式申报；令
-  // is_nothrow_default_constructible 对该类型为真（修复前为假）。
   cxx14::piecewise_construct_t pc;
   (void)pc;
-  // 类类型 trait 精确对拍在 C++14 档：
-  // tests/cxx14/utility/utility_cxx14_std_parity_test.cpp。
   EXPECT_FALSE((cxx14::is_nothrow_constructible<cxx14::piecewise_construct_t, int>::value));
 
-  // 常量对象可用（与 std::piecewise_construct 同形态）。
   const cxx14::piecewise_construct_t& ref = cxx14::piecewise_construct;
   EXPECT_EQ(&cxx14::piecewise_construct, &ref);
 }
 
-// CONTRACT: utility:13
 TEST(UtilityNoexcept, PairSwapConditionalBoundaryStaysFalse)
 {
-  // pair::swap 的 C++14 异常规范是条件 noexcept（C++14 参考实现 stl_pair.h:415-417
-  // `noexcept(__is_nothrow_swappable<_T1>::value && ...)`）；C++98 无法表达条件
-  // noexcept，故 pair::swap 与 free swap(pair) 不申报 throw()（否则可抛元素
-  // terminate）—— 边界登记为 B（不修改 pair.hpp 的异常规范）。
-  // 行为侧：可抛元素 pair 交换仍按元素 swap 的异常语义工作（不 terminate）。
   P a(1, 2L);
   P b(3, 4L);
   cxx14::swap(a, b);

@@ -1,22 +1,8 @@
 
 #if !defined(BOOST_PP_IS_ITERATING)
 
-///// header body
-
 #ifndef BOOST_MPL_AUX_FULL_LAMBDA_HPP_INCLUDED
 #define BOOST_MPL_AUX_FULL_LAMBDA_HPP_INCLUDED
-
-// Copyright Aleksey Gurtovoy 2001-2004
-//
-// Distributed under the Boost Software License, Version 1.0. 
-// (See accompanying file LICENSE_1_0.txt or copy at 
-// http://www.boost.org/LICENSE_1_0.txt)
-//
-// See http://www.boost.org/libs/mpl for documentation.
-
-// $Id$
-// $Date$
-// $Revision$
 
 #if !defined(BOOST_MPL_PREPROCESSING_MODE)
 #   include <boost/mpl/lambda_fwd.hpp>
@@ -59,26 +45,21 @@
 
 namespace boost { namespace mpl {
 
-// local macros, #undef-ined at the end of the header
 #   define AUX778076_LAMBDA_PARAMS(i_, param) \
     BOOST_MPL_PP_PARAMS(i_, param) \
-    /**/
 
 #   define AUX778076_BIND_PARAMS(param) \
     BOOST_MPL_PP_PARAMS( \
           BOOST_MPL_LIMIT_METAFUNCTION_ARITY \
         , param \
         ) \
-    /**/
 
 #   define AUX778076_BIND_N_PARAMS(i_, param) \
     BOOST_PP_COMMA_IF(i_) \
     BOOST_MPL_PP_PARAMS(i_, param) \
-    /**/
 
 #   define AUX778076_ARITY_PARAM(param) \
     BOOST_MPL_AUX_LAMBDA_ARITY_PARAM(param) \
-    /**/
 
 
 #define n_ BOOST_MPL_LIMIT_METAFUNCTION_ARITY
@@ -98,7 +79,7 @@ struct lambda_or< BOOST_MPL_PP_ENUM(n_,false) >
 {
 };
 
-} // namespace aux
+}
 #undef n_
 
 template<
@@ -126,7 +107,7 @@ template< int N, typename Tag >
 struct lambda< arg<N>,Tag AUX778076_ARITY_PARAM(int_<-1>) >
 {
     typedef true_ is_le;
-    typedef mpl::arg<N> result_; // qualified for the sake of MIPSpro 7.41
+    typedef mpl::arg<N> result_;
     typedef mpl::protect<result_> type; 
 };
 
@@ -135,7 +116,6 @@ struct lambda< arg<N>,Tag AUX778076_ARITY_PARAM(int_<-1>) >
     (3,(0, BOOST_MPL_LIMIT_METAFUNCTION_ARITY, <boost/mpl/aux_/full_lambda.hpp>))
 #include BOOST_PP_ITERATE()
 
-/// special case for 'protect'
 template< typename T, typename Tag >
 struct lambda< mpl::protect<T>,Tag AUX778076_ARITY_PARAM(int_<1>) >
 {
@@ -144,7 +124,6 @@ struct lambda< mpl::protect<T>,Tag AUX778076_ARITY_PARAM(int_<1>) >
     typedef result_ type;
 };
 
-/// specializations for the main 'bind' form
 template<
       typename F, AUX778076_BIND_PARAMS(typename T)
     , typename Tag
@@ -189,7 +168,6 @@ struct lambda<
 
 #elif !defined(BOOST_MPL_CFG_DMC_AMBIGUOUS_CTPS)
 
-/// workaround for MWCW 8.3+/EDG < 303, leads to ambiguity on Digital Mars
 template<
       typename F, typename Tag1, typename Tag2
     >
@@ -222,14 +200,10 @@ BOOST_MPL_AUX_NA_SPEC2(2, 3, lambda)
 
 }}
 
-#endif // BOOST_MPL_CFG_NO_PREPROCESSED_HEADERS
-#endif // BOOST_MPL_AUX_FULL_LAMBDA_HPP_INCLUDED
+#endif
+#endif
 
-///// iteration, depth == 1
-
-// For gcc 4.4 compatability, we must include the
-// BOOST_PP_ITERATION_DEPTH test inside an #else clause.
-#else // BOOST_PP_IS_ITERATING
+#else
 #if BOOST_PP_ITERATION_DEPTH() == 1
 #define i_ BOOST_PP_FRAME_ITERATION(1)
 
@@ -240,12 +214,10 @@ namespace aux {
 #   define AUX778076_RESULT(unused, i_, T) \
     BOOST_PP_COMMA_IF(i_) \
     typename BOOST_PP_CAT(T, BOOST_PP_INC(i_))::result_ \
-    /**/
 
 #   define AUX778076_TYPE(unused, i_, T) \
     BOOST_PP_COMMA_IF(i_) \
     typename BOOST_PP_CAT(T, BOOST_PP_INC(i_))::type \
-    /**/
 
 template<
       typename IsLE, typename Tag
@@ -279,23 +251,20 @@ struct BOOST_PP_CAT(le_result,i_)< true_,Tag,F,AUX778076_LAMBDA_PARAMS(i_, L) >
 #   undef AUX778076_TYPE
 #   undef AUX778076_RESULT
 
-} // namespace aux
+}
 
 
 #   define AUX778076_LAMBDA_TYPEDEF(unused, i_, T) \
     typedef lambda< BOOST_PP_CAT(T, BOOST_PP_INC(i_)), Tag > \
         BOOST_PP_CAT(l,BOOST_PP_INC(i_)); \
-/**/
 
 #   define AUX778076_IS_LE_TYPEDEF(unused, i_, unused2) \
     typedef typename BOOST_PP_CAT(l,BOOST_PP_INC(i_))::is_le \
         BOOST_PP_CAT(is_le,BOOST_PP_INC(i_)); \
-/**/
 
 #   define AUX778076_IS_LAMBDA_EXPR(unused, i_, unused2) \
     BOOST_PP_COMMA_IF(i_) \
     BOOST_PP_CAT(is_le,BOOST_PP_INC(i_))::value \
-/**/
 
 template<
       template< AUX778076_LAMBDA_PARAMS(i_, typename P) > class F
@@ -328,7 +297,7 @@ struct lambda<
 #   undef AUX778076_IS_LE_TYPEDEF
 #   undef AUX778076_LAMBDA_TYPEDEF
 
-#endif // i_ > 0
+#endif
 
 template<
       typename F AUX778076_BIND_N_PARAMS(i_, typename T)
@@ -350,5 +319,5 @@ struct lambda<
 };
 
 #undef i_
-#endif // BOOST_PP_ITERATION_DEPTH()
-#endif // BOOST_PP_IS_ITERATING
+#endif
+#endif

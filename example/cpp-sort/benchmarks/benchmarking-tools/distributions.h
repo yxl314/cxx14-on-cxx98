@@ -1,7 +1,3 @@
-/*
- * Copyright (c) 2015-2024 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #include <algorithm>
 #include <cstddef>
 #include <ctime>
@@ -14,23 +10,10 @@
 #include <cpp-sort/utility/as_function.h>
 #include <cpp-sort/utility/functional.h>
 
-// Pseudo-random number generator, used by some distributions
 thread_local std::mt19937_64 distributions_prng(std::time(nullptr));
-
-////////////////////////////////////////////////////////////
-// Distributions for benchmarks
-//
-// Distributions are function objects used to fill the
-// collections to be sorted before benchmarking the sorting
-// algorithms. These distributions allow to check how a
-// sorting algorithm behaves with common patterns found in
-// real-life data sets, or with patterns known to adversely
-// affect some classes of sorting algorithms.
 
 namespace dist
 {
-    ////////////////////////////////////////////////////////////
-    // Distributions CRTP base class
 
     template<typename Derived>
     struct base_distribution
@@ -59,9 +42,6 @@ namespace dist
             };
         }
     };
-
-    ////////////////////////////////////////////////////////////
-    // Distributions: testing patterns
 
     struct shuffled:
         base_distribution<shuffled>
@@ -303,7 +283,6 @@ namespace dist
         auto operator()(OutputIterator out, long long int size, Projection projection={}) const
             -> void
         {
-            // Especially interesting for a special case of melsort
 
             auto&& proj = cppsort::utility::as_function(projection);
             for (long long int i = size; i > 0; --i) {
@@ -348,7 +327,6 @@ namespace dist
         auto operator()(OutputIterator out, long long int size, Projection projection={}) const
             -> void
         {
-            // WARNING: not for small collections, mostly because I'm lazy...
 
             const auto size_run = size / cppsort::detail::log2(size);
             auto desc = descending{};
@@ -364,7 +342,6 @@ namespace dist
                 if (size_output_left < size_run - 50) break;
             };
 
-            // Just in case
             if (size_output_left) {
                 shuffled{}(out, size_output_left, projection);
             }
@@ -373,15 +350,9 @@ namespace dist
         static constexpr const char* name = "vergesort_killer";
     };
 
-    ////////////////////////////////////////////////////////////
-    // Distributions: testing measures of presortedness
-
     struct inv:
         base_distribution<inv>
     {
-        // Percentage of chances that an "out-of-place" value
-        // is produced for each position, the goal is to test
-        // Inv-adaptive algorithms
         double factor;
 
         constexpr explicit inv(double factor) noexcept:
@@ -394,9 +365,7 @@ namespace dist
         {
             auto&& proj = cppsort::utility::as_function(projection);
 
-            // Generate a percentage of error
             std::uniform_real_distribution<double> percent_dis(0.0, 1.0);
-            // Generate a random value
             std::uniform_int_distribution<long long int> value_dis(0, size - 1);
 
             if (factor <= 0.5) {
@@ -442,16 +411,10 @@ namespace dist
                 return;
             }
 
-            // Runs(X) actually computes the number of step-downs in a collection:
-            // the number of elements smaller than the previous one
             auto step_downs = static_cast<long long int>(factor * (size - 1));
-            // Average number of elements between two step-downs
             auto delta = step_downs == 0 ? 0.0 :
                 static_cast<double>(size - 1) / static_cast<double>(step_downs);
 
-            // Generate increasing values, except when encountering a "step-down"
-            // boundary, in which case we decrease by one: this way of generating
-            // runs gives evenly sized runs no matter the factor
             long long int value = 0;
             long long int next_step = 1;
             for (long long int idx = 0; idx < size;) {
@@ -467,9 +430,6 @@ namespace dist
 
         static constexpr const char* name = "runs";
     };
-
-    ////////////////////////////////////////////////////////////
-    // Miscellaneous related tools
 
     struct as_long_string:
         cppsort::utility::projection_base

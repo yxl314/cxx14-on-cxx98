@@ -1,15 +1,3 @@
-// Range v3 library
-//
-//  Copyright Eric Niebler 2014-present
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-//
-
 #include <range/v3/core.hpp>
 #include <range/v3/utility/copy.hpp>
 #include <range/v3/view/c_str.hpp>
@@ -154,7 +142,6 @@ int main()
         auto it = is.begin(), e = is.end(), be = e;
         --be;
         using D = range_difference_t<decltype(is)>;
-        // CHECK op++ and op-
         for(D i = 0; ; ++i)
         {
             CHECK((e - it) == (11 - i));
@@ -164,7 +151,6 @@ int main()
             if(i == 11) break;
             ++it;
         }
-        // CHECK op-- and op-
         for(D i = 11; ; --i)
         {
             CHECK((e - it) == (11 - i));
@@ -174,7 +160,6 @@ int main()
             if(i == 0) break;
             --it;
         }
-        // CHECK op+= and op-
         for(D i = 0; ; ++i)
         {
             it = next(is.begin(), i);
@@ -184,14 +169,13 @@ int main()
             CHECK((it - be) == -(10 - i));
             if(i == 11) break;
         }
-        // CHECK op-
         CHECK((e - 0) == e);
         CHECK((be - 0) == be);
         CHECK((e - 1) == be);
         CHECK((be - 1) == is.begin() + 9);
     }
 
-    {  // iota distance tests
+    {
         test_iota_distance<int8_t>();
         test_iota_distance<int16_t>();
         test_iota_distance<int32_t>();
@@ -204,7 +188,6 @@ int main()
     }
 
     {
-        // https://github.com/ericniebler/range-v3/issues/506
         auto cstr = views::c_str((const char*)"hello world");
         auto cstr2 = views::iota(cstr.begin(), cstr.end()) | views::indirect;
         ::check_equal(cstr2, std::string("hello world"));
@@ -214,7 +197,7 @@ int main()
         CHECK((i - cstr2.begin()) == 4);
     }
 
-    {  // test views::indices/closed_indices
+    {
         ::check_equal(views::indices | views::take(10), std::initializer_list<std::size_t>{0,1,2,3,4,5,6,7,8,9});
 
         ::check_equal(views::indices(0, 10), {0,1,2,3,4,5,6,7,8,9});

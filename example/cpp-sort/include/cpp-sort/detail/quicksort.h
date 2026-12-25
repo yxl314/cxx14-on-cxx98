@@ -1,13 +1,6 @@
-/*
- * Copyright (c) 2015-2020 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #ifndef CPPSORT_DETAIL_QUICKSORT_H_
 #define CPPSORT_DETAIL_QUICKSORT_H_
 
-////////////////////////////////////////////////////////////
-// Headers
-////////////////////////////////////////////////////////////
 #include <iterator>
 #include <utility>
 #include <cpp-sort/utility/as_function.h>
@@ -24,9 +17,6 @@ namespace cppsort
 {
 namespace detail
 {
-    // Function that dispatches the sort to another algorithm
-    // when the collection is too small for quicksort to be
-    // worth it
     template<typename ForwardIterator, typename Compare, typename Projection>
     auto quicksort_fallback(ForwardIterator first, ForwardIterator,
                             difference_type_t<ForwardIterator> size,
@@ -66,8 +56,6 @@ namespace detail
         using difference_type = difference_type_t<ForwardIterator>;
         using utility::iter_swap;
 
-        // If the collection is small enough, fall back to
-        // another sorting algorithm
         using category = iterator_category_t<ForwardIterator>;
         bool sorted = quicksort_fallback(first, last, size, compare, projection, category{});
         if (sorted) return;
@@ -75,12 +63,10 @@ namespace detail
         auto&& comp = utility::as_function(compare);
         auto&& proj = utility::as_function(projection);
 
-        // Choose pivot as either median of 9 or median of medians
         auto temp = pick_pivot(first, last, size, bad_allowed, compare, projection);
         auto median_it = temp.first;
         auto last_1 = temp.second;
 
-        // Put the pivot at position cxx14::prev(last) and partition
         iter_swap(median_it, last_1);
         auto&& pivot1 = proj(*last_1);
         auto middle1 = detail::partition(
@@ -88,7 +74,6 @@ namespace detail
             [&](auto&& elem) { return comp(proj(elem), pivot1); }
         );
 
-        // Put the pivot in its final position and partition
         iter_swap(middle1, last_1);
         auto&& pivot2 = proj(*middle1);
         auto middle2 = detail::partition(
@@ -96,15 +81,10 @@ namespace detail
             [&](auto&& elem) { return not comp(pivot2, proj(elem)); }
         );
 
-        // Recursive call: heuristic trick here: in real world cases,
-        // the middle partition is more likely to be smaller than the
-        // right one, so computing its size should generally be cheaper
         auto size_left = cxx14::distance(first, middle1);
         auto size_middle = cxx14::distance(middle1, middle2);
         difference_type size_right = size - size_left - size_middle;
 
-        // Recurse in the smallest partition first to limit the call
-        // stack overhead
         if (size_left > size_right) {
             std::swap(first, middle2);
             std::swap(middle1, last);
@@ -123,9 +103,9 @@ namespace detail
                    Compare compare, Projection projection)
         -> void
     {
-        int bad_allowed = 2 * detail::log2(size);  // Usual introsort recursion limit
+        int bad_allowed = 2 * detail::log2(size);
         quicksort(first, last, size, bad_allowed, static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
     }
 }}
 
-#endif // CPPSORT_DETAIL_QUICKSORT_H_
+#endif

@@ -1,23 +1,3 @@
-/*
-    Copyright 2005-2014 Intel Corporation.  All Rights Reserved.
-
-    This file is part of Threading Building Blocks. Threading Building Blocks is free software;
-    you can redistribute it and/or modify it under the terms of the GNU General Public License
-    version 2  as  published  by  the  Free Software Foundation.  Threading Building Blocks is
-    distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the
-    implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
-    See  the GNU General Public License for more details.   You should have received a copy of
-    the  GNU General Public License along with Threading Building Blocks; if not, write to the
-    Free Software Foundation, Inc.,  51 Franklin St,  Fifth Floor,  Boston,  MA 02110-1301 USA
-
-    As a special exception,  you may use this file  as part of a free software library without
-    restriction.  Specifically,  if other files instantiate templates  or use macros or inline
-    functions from this file, or you compile this file and link it with other files to produce
-    an executable,  this file does not by itself cause the resulting executable to be covered
-    by the GNU General Public License. This exception does not however invalidate any other
-    reasons why the executable file might be covered by the GNU General Public License.
-*/
-
 #if !defined(__TBB_machine_H) || defined(__TBB_machine_icc_generic_H)
 #error Do not #include this internal file directly; use public TBB headers instead.
 #endif
@@ -28,15 +8,11 @@
 
 #define __TBB_machine_icc_generic_H
 
-//ICC mimics the "native" target compiler
 #if _MSC_VER
     #include "msvc_ia32_common.h"
 #else
     #include "gcc_ia32_common.h"
 #endif
-
-//TODO: Make __TBB_WORDSIZE macro optional for ICC intrinsics port.
-//As compiler intrinsics are used for all the operations it is possible to do.
 
 #if __TBB_x86_32
     #define __TBB_WORDSIZE 4
@@ -45,9 +21,7 @@
 #endif
 #define __TBB_ENDIANNESS __TBB_ENDIAN_LITTLE
 
-//__TBB_compiler_fence() defined just in case, as it seems not to be used on its own anywhere else
 #if _MSC_VER
-    //TODO: any way to use same intrinsics on windows and linux?
     #pragma intrinsic(_ReadWriteBarrier)
     #define __TBB_compiler_fence()    _ReadWriteBarrier()
 #else
@@ -56,7 +30,6 @@
 
 #ifndef __TBB_full_memory_fence
 #if _MSC_VER 
-    //TODO: any way to use same intrinsics on windows and linux?
     #pragma intrinsic(_mm_mfence)
     #define __TBB_full_memory_fence() _mm_mfence()
 #else
@@ -67,10 +40,6 @@
 #define __TBB_control_consistency_helper() __TBB_compiler_fence()
 
 namespace tbb { namespace internal {
-//TODO: is there any way to reuse definition of memory_order enum from ICC instead of copy paste.
-//however it seems unlikely that ICC will silently change exact enum values, as they are defined
-//in the ISO exactly like this.
-//TODO: add test that exact values of the enum are same as in the ISO C++11
 typedef enum memory_order {
     memory_order_relaxed, memory_order_consume, memory_order_acquire,
     memory_order_release, memory_order_acq_rel, memory_order_seq_cst
@@ -81,15 +50,11 @@ namespace icc_intrinsics_port {
     T convert_argument(T value){
         return value;
     }
-    //The overload below is needed to have explicit conversion of pointer to void* in argument list.
-    //compiler bug?
-    //TODO: add according broken macro and recheck with ICC 13.0 if the overload is still needed
     template <typename T>
     void* convert_argument(T* value){
         return (void*)value;
     }
 }
-//TODO: code below is a bit repetitive, consider simplifying it
 template <typename T, size_t S>
 struct machine_load_store {
     static T load_with_acquire ( const volatile T& location ) {
@@ -121,7 +86,7 @@ struct machine_load_store_seq_cst {
     }
 };
 
-}} // namespace tbb::internal
+}}
 
 namespace tbb{ namespace internal { namespace icc_intrinsics_port{
     typedef enum memory_order_map {
@@ -130,7 +95,7 @@ namespace tbb{ namespace internal { namespace icc_intrinsics_port{
         release = memory_order_release,
         full_fence=  memory_order_seq_cst
     } memory_order_map;
-}}}// namespace tbb::internal
+}}}
 
 #define __TBB_MACHINE_DEFINE_ATOMICS(S,T,M)                                                     \
 inline T __TBB_machine_cmpswp##S##M( volatile void *ptr, T value, T comparand ) {               \
@@ -245,7 +210,7 @@ struct machine_load_store_seq_cst<T,8> {
 };
 
 #endif
-}} // namespace tbb::internal
+}}
 template <typename T>
 inline void __TBB_machine_OR( T *operand, T addend ) {
     __atomic_fetch_or_explicit(operand, addend, tbb::internal::memory_order_seq_cst);

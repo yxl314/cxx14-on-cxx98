@@ -1,16 +1,3 @@
-/// \file
-// Range v3 library
-//
-//  Copyright Casey Carter 2016
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-//
-
 #ifndef RANGES_V3_VIEW_SAMPLE_HPP
 #define RANGES_V3_VIEW_SAMPLE_HPP
 
@@ -34,7 +21,6 @@
 
 namespace ranges
 {
-    /// \cond
     namespace detail
     {
         template<typename Rng,
@@ -59,7 +45,6 @@ namespace ranges
             }
         };
 
-        // Impl for sized_sentinel_for (no need to store anything)
         template<typename Rng>
         class size_tracker<Rng, true>
         {
@@ -74,20 +59,14 @@ namespace ranges
                 return ranges::end(rng) - it;
             }
         };
-    } // namespace detail
-    /// \endcond
+    }
 
-    /// \addtogroup group-views
-    /// @{
-
-    // Take a random sampling from another view
     template<typename Rng, typename URNG>
     class sample_view : public view_facade<sample_view<Rng, URNG>, finite>
     {
         friend range_access;
         using D = range_difference_t<Rng>;
         Rng rng_;
-        // Mutable is OK here because sample_view is an Input view.
         mutable range_difference_t<Rng> size_;
         URNG * engine_;
 
@@ -141,7 +120,7 @@ namespace ranges
                 advance();
             }
             template(bool Other)(
-                requires IsConst AND CPP_NOT(Other)) //
+                requires IsConst AND CPP_NOT(Other))
             cursor(cursor<Other> that)
               : parent_(that.parent_)
               , current_(std::move(that.current_))
@@ -177,7 +156,7 @@ namespace ranges
             (sized_range<meta::const_if_c<Const, Rng>> ||
              sized_sentinel_for<sentinel_t<meta::const_if_c<Const, Rng>>,
                                 iterator_t<meta::const_if_c<Const, Rng>>> ||
-             forward_range<meta::const_if_c<Const, Rng>>)) //
+             forward_range<meta::const_if_c<Const, Rng>>))
         cursor<Const> begin_cursor() const
         {
             return cursor<true>{this};
@@ -208,7 +187,6 @@ namespace ranges
 
     namespace views
     {
-        /// Returns a random sample of a range of length `size(range)`.
         struct sample_base_fn
         {
             template(typename Rng, typename URNG = detail::default_random_engine)(
@@ -217,7 +195,7 @@ namespace ranges
                     convertible_to<invoke_result_t<URNG &>, range_difference_t<Rng>> AND
                     (sized_range<Rng> ||
                      sized_sentinel_for<sentinel_t<Rng>, iterator_t<Rng>> ||
-                     forward_range<Rng>)) //
+                     forward_range<Rng>))
             sample_view<all_t<Rng>, URNG> operator()(
                 Rng && rng,
                 range_difference_t<Rng> sample_size,
@@ -227,9 +205,8 @@ namespace ranges
                     all(static_cast<Rng &&>(rng)), sample_size, generator};
             }
 
-            /// \cond
             template<typename Rng, typename URNG>
-            invoke_result_t<sample_base_fn, Rng, range_difference_t<Rng>, URNG &> //
+            invoke_result_t<sample_base_fn, Rng, range_difference_t<Rng>, URNG &>
             operator()(
                 Rng && rng,
                 range_difference_t<Rng> sample_size,
@@ -237,7 +214,6 @@ namespace ranges
             {
                 return (*this)(static_cast<Rng &&>(rng), sample_size, r.get());
             }
-            /// \endcond
         };
 
         struct sample_fn : sample_base_fn
@@ -248,19 +224,16 @@ namespace ranges
                 requires integral<Size> AND uniform_random_bit_generator<URNG>)
             constexpr auto operator()(
                 Size n,
-                URNG & urng = detail::get_random_engine()) const //
+                URNG & urng = detail::get_random_engine()) const
             {
                 return make_view_closure(bind_back(
                     sample_base_fn{}, n, detail::reference_wrapper_<URNG>(urng)));
             }
         };
 
-        /// \relates sample_fn
-        /// \ingroup group-views
         RANGES_INLINE_VARIABLE(sample_fn, sample)
-    } // namespace views
-    /// @}
-} // namespace ranges
+    }
+}
 
 #include <range/v3/detail/epilogue.hpp>
 #include <range/v3/detail/satisfy_boost_range.hpp>

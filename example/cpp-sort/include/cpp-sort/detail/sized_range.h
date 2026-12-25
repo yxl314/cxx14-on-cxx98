@@ -1,13 +1,6 @@
-/*
- * Copyright (c) 2023 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #ifndef CPPSORT_DETAIL_SIZED_RANGE_H_
 #define CPPSORT_DETAIL_SIZED_RANGE_H_
 
-////////////////////////////////////////////////////////////
-// Headers
-////////////////////////////////////////////////////////////
 #include <iterator>
 #include <type_traits>
 #include "config.h"
@@ -18,8 +11,6 @@ namespace cppsort
 {
 namespace detail
 {
-    // Very simple class to bundle together a pair of begin/end
-    // iterators and a corresponding size - shallow constness
 
     template<typename ForwardIterator>
     class sized_range
@@ -74,4 +65,4 @@ namespace detail
     }
 }}
 
-#endif // CPPSORT_DETAIL_SIZED_RANGE_H_
+#endif

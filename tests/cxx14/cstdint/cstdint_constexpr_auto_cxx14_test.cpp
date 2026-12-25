@@ -1,37 +1,3 @@
-// Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
-// 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
-// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
-
-// cstdint · C++14 标准模式 constexpr / auto / 返回类型测试（1.1.6 属性审计）。
-//
-// 1.1.6 主题：constexpr / auto / 返回类型。cstdint 的公开面只有 28 个定宽类型
-// 别名与 55 个 limits/常量构造宏（无类/函数/成员/模板/运算符），不存在可标注
-// constexpr / 尾置返回 / auto 推导的公开声明；本 TU 在 C++14 标准模式下逐项
-// 锁定该公开面在属性族下的可观察行为：
-//   * 28 个别名均为字面类型（std::is_literal_type 与 std 对拍），可在常量表达
-//     式中构造、比较并作为 constexpr 变量/函数参数/返回类型与模板实参；
-//   * 45 个 limits 宏（MIN/MAX/UINT*_MAX/INTPTR_*/PTRDIFF_*/SIZE_MAX）是整数
-//     常量表达式：值等于对应 cxx14 别名的 numeric_limits 极限；类型为整型、
-//     与对应别名同符号且宽度不超过提升型（C11 7.20.2.1 只规定值与整数常量
-//     表达式，未规定类型必须等于提升型；GCC6 取提升型，MSVC 8/16 宏用
-//     i8/i16 窄字面量扩展，cxx14 原样转发宿主宏），可用于 static_assert、
-//     constexpr 变量/函数体与模板非类型实参；
-//   * 10 个 *_C 常量构造宏的类型与值（int_leastN_t/uint_leastN_t、intmax_t/
-//     uintmax_t 及其提升型；C11 7.20.4）；
-//   * auto / decltype(auto) / 尾置返回 / 自动返回类型推导 / 引用与顶层 const
-//     在 28 别名与宏表达式上按 C++14 规则推导；
-//   * constexpr 函数（C++14 多语句体、循环、分支）以 cxx14 别名与 limits 宏
-//     实现饱和/幂次/位掩码逻辑，可在编译期求值且运行期结果一致。
-// 分类行来源：docs/API分析/api-surface/target/cstdint.md（本模块为 N/A 面：
-// 28 别名 + 55 宏，无 constexpr/auto/返回类型声明对象）；1.1.5 noexcept 面见
-// tests/cxx14/cstdint/cstdint_cxx14_exception_spec_test.cpp；C++98 侧由
-// tests/unit/cxx14/cstdint_* 锁定。
-//
-// 编译标准：-std=c++14（tests/CMakeLists.txt 源文件级 COMPILE_FLAGS）；只经
-// 公开聚合头；无平台/编译器/标准分支。
-
 #include <cxx14/cstdint.hpp>
 
 #include <gtest/gtest.h>
@@ -45,11 +11,6 @@
 namespace
 {
 
-// limits 宏展开值必须是整数常量表达式且取标准规定值；其类型由宿主 <stdint.h>
-// 决定：GCC6/libstdc++ 取提升型，MSVC 的 8/16 位宏用 i8/i16 窄字面量扩展。
-// cxx14 原样转发宿主宏，故跨主机锁“整型 + 宽度不超过提升型”（无符号小整型
-// 经提升后类型为有符号 int，故不锁符号）；*_C 宏按 C11 7.20.4 仍锁提升型
-// （其类型在 GCC/Clang/MSVC 一致）。
 template <typename T>
 using promoted_type = decltype(+::std::declval<T>());
 
@@ -61,7 +22,6 @@ struct limits_macro_type_ok
       && sizeof(MacroType) <= sizeof(promoted_type<T>);
 };
 
-// 别名在常量表达式中的基本可用性：默认值与 1 可 constexpr 构造并比较。
 template <typename T>
 constexpr bool alias_constexpr_usable()
 {
@@ -70,12 +30,8 @@ constexpr bool alias_constexpr_usable()
   return zero == T(0) && one == T(1);
 }
 
-} // namespace
+}
 
-// ---------------------------------------------------------------------------
-// 28 个类型别名：字面类型 + constexpr 构造/比较（与 std 同型由 1.1.5 的
-// cstdint_cxx14_exception_spec_test.cpp 逐项锁定）
-// ---------------------------------------------------------------------------
 static_assert(
     ::std::is_literal_type<::cxx14::int8_t>::value
         && ::std::is_literal_type<::std::int8_t>::value,
@@ -247,10 +203,6 @@ static_assert(alias_constexpr_usable<::cxx14::uintmax_t>(),
               "cxx14::uintmax_t 应可用于 C++14 常量表达式");
 
 
-// ---------------------------------------------------------------------------
-// 45 个 limits 宏：值与整数常量表达式（C11 7.20.2.1）；类型按宿主实现定义校验
-// ---------------------------------------------------------------------------
-// ---- 精确宽度有符号类型（intN_t） ----
 static_assert(INT8_MIN == ::std::numeric_limits<::cxx14::int8_t>::min(),
               "INT8_MIN 应等于 ::cxx14::int8_t 的最小值");
 static_assert(
@@ -292,7 +244,6 @@ static_assert(
     limits_macro_type_ok<::cxx14::int64_t, decltype(INT64_MAX)>::value,
     "INT64_MAX 应为整型且宽度不超过提升型（宿主宏类型实现定义）");
 
-// ---- 精确宽度无符号类型（uintN_t） ----
 static_assert(UINT8_MAX == ::std::numeric_limits<::cxx14::uint8_t>::max(),
               "UINT8_MAX 应等于 ::cxx14::uint8_t 的最大值");
 static_assert(
@@ -314,7 +265,6 @@ static_assert(
     limits_macro_type_ok<::cxx14::uint64_t, decltype(UINT64_MAX)>::value,
     "UINT64_MAX 应为整型且宽度不超过提升型（宿主宏类型实现定义）");
 
-// ---- 最小宽度有符号类型（int_leastN_t） ----
 static_assert(INT_LEAST8_MIN == ::std::numeric_limits<::cxx14::int_least8_t>::min(),
               "INT_LEAST8_MIN 应等于 ::cxx14::int_least8_t 的最小值");
 static_assert(
@@ -356,7 +306,6 @@ static_assert(
     limits_macro_type_ok<::cxx14::int_least64_t, decltype(INT_LEAST64_MAX)>::value,
     "INT_LEAST64_MAX 应为整型且宽度不超过提升型（宿主宏类型实现定义）");
 
-// ---- 最小宽度无符号类型（uint_leastN_t） ----
 static_assert(UINT_LEAST8_MAX == ::std::numeric_limits<::cxx14::uint_least8_t>::max(),
               "UINT_LEAST8_MAX 应等于 ::cxx14::uint_least8_t 的最大值");
 static_assert(
@@ -378,7 +327,6 @@ static_assert(
     limits_macro_type_ok<::cxx14::uint_least64_t, decltype(UINT_LEAST64_MAX)>::value,
     "UINT_LEAST64_MAX 应为整型且宽度不超过提升型（宿主宏类型实现定义）");
 
-// ---- 最快宽度有符号类型（int_fastN_t） ----
 static_assert(INT_FAST8_MIN == ::std::numeric_limits<::cxx14::int_fast8_t>::min(),
               "INT_FAST8_MIN 应等于 ::cxx14::int_fast8_t 的最小值");
 static_assert(
@@ -420,7 +368,6 @@ static_assert(
     limits_macro_type_ok<::cxx14::int_fast64_t, decltype(INT_FAST64_MAX)>::value,
     "INT_FAST64_MAX 应为整型且宽度不超过提升型（宿主宏类型实现定义）");
 
-// ---- 最快宽度无符号类型（uint_fastN_t） ----
 static_assert(UINT_FAST8_MAX == ::std::numeric_limits<::cxx14::uint_fast8_t>::max(),
               "UINT_FAST8_MAX 应等于 ::cxx14::uint_fast8_t 的最大值");
 static_assert(
@@ -442,7 +389,6 @@ static_assert(
     limits_macro_type_ok<::cxx14::uint_fast64_t, decltype(UINT_FAST64_MAX)>::value,
     "UINT_FAST64_MAX 应为整型且宽度不超过提升型（宿主宏类型实现定义）");
 
-// ---- 指针/尺寸极限（intptr_t/uintptr_t/ptrdiff_t/size_t） ----
 static_assert(INTPTR_MIN == ::std::numeric_limits<::cxx14::intptr_t>::min(),
               "INTPTR_MIN 应等于 ::cxx14::intptr_t 的最小值");
 static_assert(
@@ -474,7 +420,6 @@ static_assert(
     limits_macro_type_ok<::std::size_t, decltype(SIZE_MAX)>::value,
     "SIZE_MAX 应为整型且宽度不超过提升型（宿主宏类型实现定义）");
 
-// ---- 最大宽度类型（intmax_t/uintmax_t） ----
 static_assert(INTMAX_MIN == ::std::numeric_limits<::cxx14::intmax_t>::min(),
               "INTMAX_MIN 应等于 ::cxx14::intmax_t 的最小值");
 static_assert(
@@ -491,9 +436,6 @@ static_assert(
     limits_macro_type_ok<::cxx14::uintmax_t, decltype(UINTMAX_MAX)>::value,
     "UINTMAX_MAX 应为整型且宽度不超过提升型（宿主宏类型实现定义）");
 
-// ---------------------------------------------------------------------------
-// 10 个 *_C 常量构造宏：值、类型（C11 7.20.4）与边界/负值常量
-// ---------------------------------------------------------------------------
 static_assert(INT8_C(1) == static_cast<::cxx14::int_least8_t>(1),
               "INT8_C(1) 应等于 ::cxx14::int_least8_t 类型的 1");
 static_assert(
@@ -562,9 +504,6 @@ static_assert(INT64_C(-1) == static_cast<::cxx14::int_least64_t>(-1),
 static_assert(INTMAX_C(-1) == static_cast<::cxx14::intmax_t>(-1),
               "INTMAX_C(-1) 应为 intmax_t 的 -1");
 
-// ---------------------------------------------------------------------------
-// 宏常量作为模板非类型实参（C++14 转换常量表达式）
-// ---------------------------------------------------------------------------
 template <::cxx14::int8_t V>
 struct Int8Constant
 {
@@ -654,9 +593,6 @@ static_assert(UIntMaxConstant<UINTMAX_MAX>::value == UINTMAX_MAX,
 static_assert(UIntMaxConstant<UINTMAX_C(1)>::value == UINTMAX_C(1),
               "UINTMAX_C(1) 应可作 uintmax_t 模板非类型实参");
 
-// ---------------------------------------------------------------------------
-// constexpr 函数（多语句体 / 分支 / 循环）、auto / decltype(auto) / 尾置返回
-// ---------------------------------------------------------------------------
 constexpr ::cxx14::int16_t saturate_i16(::cxx14::int32_t value)
 {
   return value > INT16_MAX
@@ -678,13 +614,11 @@ constexpr ::cxx14::int32_t add_i32(::cxx14::int32_t lhs, ::cxx14::int32_t rhs)
   return lhs + rhs;
 }
 
-// C++14 自动返回类型推导（非尾置返回）。
 auto add_i32_auto(::cxx14::int32_t lhs, ::cxx14::int32_t rhs)
 {
   return lhs + rhs;
 }
 
-// C++14 尾置返回类型 + constexpr 循环体：大于等于 value 的最小 2 的幂。
 constexpr auto next_pow2_u16(::cxx14::uint16_t value) -> ::cxx14::uint16_t
 {
   ::cxx14::uint32_t result = static_cast<::cxx14::uint32_t>(1);
@@ -695,21 +629,18 @@ constexpr auto next_pow2_u16(::cxx14::uint16_t value) -> ::cxx14::uint16_t
   return static_cast<::cxx14::uint16_t>(result);
 }
 
-// 尾置返回类型 + limits 宏掩码：取 uint32_t 的低 8 位。
 constexpr auto low_byte_u32(::cxx14::uint32_t value) -> ::cxx14::uint8_t
 {
   return static_cast<::cxx14::uint8_t>(
       value & static_cast<::cxx14::uint32_t>(UINT8_MAX));
 }
 
-// 尾置返回类型 + 多语句体：无符号绝对差。
 constexpr auto difference_u64(::cxx14::uint64_t lhs, ::cxx14::uint64_t rhs)
     -> ::cxx14::uint64_t
 {
   return lhs >= rhs ? lhs - rhs : rhs - lhs;
 }
 
-// decltype(auto) 返回：参数本身（值返回时推导为 uint8_t）。
 constexpr decltype(auto) make_u8(::cxx14::uint8_t value)
 {
   return value;
@@ -717,7 +648,6 @@ constexpr decltype(auto) make_u8(::cxx14::uint8_t value)
 
 constexpr ::cxx14::int32_t kSeedI32 = INT32_C(7);
 
-// decltype(auto) 返回：括号表达式推导为左值引用。
 template <typename T>
 constexpr decltype(auto) as_lvalue(T &value)
 {
@@ -730,14 +660,12 @@ constexpr decltype(auto) as_cref(const T &value)
   return (value);
 }
 
-// decltype(auto) 返回：非括号 id 表达式推导为按值返回类型。
 template <typename T>
 constexpr decltype(auto) decay_copy(T value)
 {
   return value;
 }
 
-// 编译期求值（C++14 常量表达式 / 多语句 constexpr 函数）
 static_assert(saturate_i16(100000) == INT16_MAX,
               "saturate_i16 编译期应饱和到 INT16_MAX");
 static_assert(saturate_i16(-100000) == INT16_MIN,
@@ -790,7 +718,6 @@ static_assert(as_lvalue(kSeedI32) == kSeedI32,
 static_assert(as_cref(kSeedI32) == kSeedI32,
               "as_cref 编译期应返回 kSeedI32 的 const 左值引用");
 
-// 返回类型（decltype 对拍）
 static_assert(::std::is_same<decltype(saturate_i16(0)),
                              ::cxx14::int16_t>::value,
               "saturate_i16 返回类型应为 int16_t");
@@ -828,7 +755,6 @@ static_assert(::std::is_same<decltype(decay_copy(kSeedI32)),
                              ::cxx14::int32_t>::value,
               "decay_copy 的 decltype(auto) 返回类型应为 int32_t");
 
-// 命名空间作用域 auto / decltype(auto) 变量与类型推导
 constexpr auto kAutoMax64 = INT64_MAX;
 static_assert(::std::is_same<decltype(kAutoMax64),
                              const decltype(INT64_MAX)>::value,
@@ -857,9 +783,6 @@ static_assert(::std::is_same<decltype(kAutoRef),
 static_assert(&kAutoRef == &kSeedI32,
               "kAutoRef 应引用 kSeedI32");
 
-// ---------------------------------------------------------------------------
-// TEST：0 个公开声明带 constexpr/auto/返回类型（N/A 面）→ 以别名/宏/调用面锁定
-// ---------------------------------------------------------------------------
 TEST(CstdintConstexprAuto, AliasesAreLiteralTypesAndConstexprUsable)
 {
   EXPECT_TRUE((::std::is_literal_type<::cxx14::int8_t>::value));
@@ -1098,7 +1021,6 @@ TEST(CstdintConstexprAuto, ConstantsFromCMacrosAndTemplateArguments)
   EXPECT_EQ(kCInt64Neg, static_cast<::cxx14::int_least64_t>(-1));
   EXPECT_EQ(kCIntMaxNeg, static_cast<::cxx14::intmax_t>(-1));
 
-  // 模板静态成员以「值使用」方式比对，避免 C++14 下 ODR-use 需要类外定义。
   EXPECT_TRUE(static_cast<int>(Int8Constant<INT8_MIN>::value) ==
               static_cast<int>(INT8_MIN));
   EXPECT_TRUE(static_cast<int>(Int8Constant<INT8_MAX>::value) ==

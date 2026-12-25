@@ -1,16 +1,3 @@
-/// \file
-// Range v3 library
-//
-//  Copyright Eric Niebler 2014-present
-//  Copyright Google LLC 2020-present
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-//
 #ifndef RANGES_V3_ITERATOR_STREAM_ITERATORS_HPP
 #define RANGES_V3_ITERATOR_STREAM_ITERATORS_HPP
 
@@ -31,8 +18,6 @@
 
 namespace ranges
 {
-    /// \addtogroup group-iterator
-    /// @{
     template<typename T = void, typename Char = char,
              typename Traits = std::char_traits<Char>>
     struct ostream_iterator
@@ -134,14 +119,13 @@ namespace ranges
     {
         template(typename Delim, typename Char, typename Traits)(
             requires semiregular<detail::decay_t<Delim>>)
-        ostream_joiner<detail::decay_t<Delim>, Char, Traits> //
+        ostream_joiner<detail::decay_t<Delim>, Char, Traits>
         operator()(std::basic_ostream<Char, Traits> & s, Delim && d) const
         {
             return {s, std::forward<Delim>(d)};
         }
     };
 
-    /// \sa `make_ostream_joiner_fn`
     RANGES_INLINE_VARIABLE(make_ostream_joiner_fn, make_ostream_joiner)
 
     template<typename Char, typename Traits = std::char_traits<Char>>
@@ -199,12 +183,8 @@ namespace ranges
         using ostream_iterator = ranges::ostream_iterator<T, Char, Traits>;
 
         using ranges::ostreambuf_iterator;
-    } // namespace cpp20
+    }
 
-    /// \brief Writes to an ostream object using the unformatted
-    /// `std::basic_ostream::write` operation. This means that `32` will be encoded as
-    /// `100000` as opposed to the string "32".
-    ///
     template<typename CharT = char, typename Traits = std::char_traits<CharT>>
     class unformatted_ostream_iterator final
     {
@@ -222,7 +202,6 @@ namespace ranges
         {}
 
         template<typename T>
-        // requires stream_insertible<T, ostream_type>
         unformatted_ostream_iterator & operator=(T const & t)
         {
             RANGES_EXPECT(out_);
@@ -246,10 +225,8 @@ namespace ranges
     private:
         ostream_type * out_ = nullptr;
     };
-    /// @}
-} // namespace ranges
+}
 
-/// \cond
 RANGES_DIAGNOSTIC_PUSH
 RANGES_DIAGNOSTIC_IGNORE_MISMATCHED_TAGS
 
@@ -264,11 +241,10 @@ namespace std
     struct iterator_traits<::ranges::ostreambuf_iterator<Char, Traits>>
       : ::ranges::detail::std_output_iterator_traits<>
     {};
-} // namespace std
+}
 
 RANGES_DIAGNOSTIC_POP
-/// \endcond
 
 #include <range/v3/detail/epilogue.hpp>
 
-#endif // RANGES_V3_ITERATOR_STREAM_ITERATORS_HPP
+#endif

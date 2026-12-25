@@ -16,7 +16,7 @@ struct cas_spurious_fail_test : rl::test_suite<cas_spurious_fail_test<T>, 1, rl:
         y.store(0, std::memory_order_relaxed);
     }
 
-    void thread(unsigned /*index*/)
+    void thread(unsigned )
     {
         int cmp = 0;
         if (x.compare_exchange_weak(cmp, 1, std::memory_order_seq_cst, std::memory_order_seq_cst))

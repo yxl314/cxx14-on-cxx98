@@ -1,16 +1,3 @@
-/// \file
-// Range v3 library
-//
-//  Copyright Eric Niebler 2014-present
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-//
-
 #ifndef RANGES_V3_VIEW_GENERATE_HPP
 #define RANGES_V3_VIEW_GENERATE_HPP
 
@@ -37,8 +24,6 @@
 
 namespace ranges
 {
-    /// \addtogroup group-views
-    /// @{
     template<typename G>
     struct generate_view : view_facade<generate_view<G>, infinite>
     {
@@ -108,12 +93,9 @@ namespace ranges
             }
         };
 
-        /// \relates generate_fn
-        /// \ingroup group-views
         RANGES_INLINE_VARIABLE(generate_fn, generate)
-    } // namespace views
-    /// \@}
-} // namespace ranges
+    }
+}
 
 #include <range/v3/detail/epilogue.hpp>
 #include <range/v3/detail/satisfy_boost_range.hpp>

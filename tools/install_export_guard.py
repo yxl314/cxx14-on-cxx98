@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# -*- coding: utf-8 -*-
 """install/export 包门禁 install_export_guard（v8.1 吸收项：参考项目 CXX14 的
 「CMake install/export 包 + find_package(cxx14)」）。
 
@@ -39,14 +38,14 @@ import tempfile
 _HERE = os.path.dirname(os.path.abspath(__file__))
 if _HERE not in sys.path:
     sys.path.insert(0, _HERE)
-from gate import profile                 # noqa: E402
-from gate.cli import guard_main          # noqa: E402
-from gate.layout import resolve_repo     # noqa: E402
-from gate.proc import (cmake_configure as _cmake_configure,  # noqa: E402
+from gate import profile
+from gate.cli import guard_main
+from gate.layout import resolve_repo
+from gate.proc import (cmake_configure as _cmake_configure,
                        cmake_version as _cmake_version, find_cmake)
 from gate.proc import run as _run
-from gate.results import Checker         # noqa: E402
-from gate.source import read_text, write_text  # noqa: E402
+from gate.results import Checker
+from gate.source import read_text, write_text
 
 PROF = profile.load()
 
@@ -116,10 +115,6 @@ DERIVED_PROBE_FILES = [
     "include/cxx14/detail/container/tree.hpp",
 ]
 
-# 安装树 include/ 下允许的文件扩展名（小写比较；.h 兼容旧式头）。
-# 源码树 include/ 里有 19 个 CMakeLists.txt 与 2 个 README.md，属源码分发
-# 元数据（见 docs/source-distribution.md），install(DIRECTORY ...) 必须排除；
-# 一旦漏排除，这个断言会 FAIL 并给出路径（P1-3 防回归）。
 ALLOWED_INSTALL_HEADER_EXTS = (".hpp", ".h")
 
 
@@ -166,10 +161,6 @@ class Guard(Checker):
         layout = resolve_repo(repo, PROF.package, tool="install_export_guard")
         self.repo_root, self.src = layout.root, layout.src
         self.build_dir = os.path.abspath(build_dir) if build_dir else None
-        # task-55（32 位矩阵）：下游消费者必须继承构建架构，否则 32 位安装包
-        # 的 version 文件按 CMAKE_SIZEOF_VOID_P 正确拒绝 64 位消费者（合理语义，
-        # 不应放行）；这里把构建缓存里的 C/CXX 旗标（含 -m32）继承给下游，
-        # 只让"架构匹配"成立，不改变任何版本/架构不兼容判定。
         self.cxx = cxx
         self.inherited_flags = self._read_build_cache_flags()
         self.do_build = do_build
@@ -190,7 +181,6 @@ class Guard(Checker):
             vals[key] = m.group(1)
         return "%s.%s.%s" % (vals["MAJOR"], vals["MINOR"], vals["PATCH"])
 
-    # -- 构建缓存继承（32/64 位矩阵） -------------------------------------
     def _read_build_cache_flags(self):
         """从 --build-dir 的 CMakeCache.txt 读 C/CXX 编译旗标（含 -m32）。
 
@@ -208,13 +198,8 @@ class Guard(Checker):
         flags, coverage = parsed
         cxx_flags = flags.get("CMAKE_CXX_FLAGS", "")
         c_flags = flags.get("CMAKE_C_FLAGS", "")
-        # 覆盖率构建的 --coverage 由顶层 CMake 直接拼进（非 cache）CXX 旗标，
-        # 下游消费者不会自动继承；安装的静态库带 gcov 插桩，若下游不用
-        # --coverage 链接会缺 __gcov_* 符号（all-gates 实证）。按 cache 开关补上。
         if coverage and "--coverage" not in cxx_flags:
             cxx_flags = (cxx_flags + " --coverage").strip()
-        # Windows/MSVC 适配（task-48）：外层矩阵用 -DCMAKE_CXX_FLAGS=/O1//O2
-        # 显式覆盖 CMake 默认 /EHsc；语义见 _with_msvc_required_flags。
         cxx_flags = _with_msvc_required_flags(self.cxx, cxx_flags)
         args = []
         if cxx_flags:
@@ -223,7 +208,6 @@ class Guard(Checker):
             args.append("-DCMAKE_C_FLAGS=" + c_flags)
         return args
 
-    # -- cmake helpers ---------------------------------------------------
     def cmake(self):
         return find_cmake()
 
@@ -233,9 +217,7 @@ class Guard(Checker):
     def run_cmd(self, cmd, cwd=None, timeout=900):
         return _run(cmd, timeout=timeout, cwd=cwd)
 
-    # -- 1) 构建目录（无则临时 configure + 构建库目标） ------------------
     def cmake_configure(self, cmake, src_dir, build_dir, extra_args):
-        # 新老 cmake 的 -S/-B 兼容统一在 gate.proc.cmake_configure。
         return _cmake_configure(cmake, src_dir, build_dir, extra_args)
 
     def prepare_build(self):
@@ -266,7 +248,6 @@ class Guard(Checker):
         self.build_dir = tmp
         return True, ""
 
-    # -- 2) install ------------------------------------------------------
     def do_install(self, prefix):
         install_script = os.path.join(self.build_dir, "cmake_install.cmake")
         if not os.path.isfile(install_script):
@@ -278,7 +259,6 @@ class Guard(Checker):
             return False, "install 失败（rc=%d）：%s" % (rc, out[-800:])
         return True, ""
 
-    # -- 3) 安装树校验 ---------------------------------------------------
     def find_one(self, prefix, pattern):
         matches = glob.glob(os.path.join(prefix, pattern), recursive=True)
         return matches[0] if matches else ""
@@ -287,7 +267,6 @@ class Guard(Checker):
         """安装树端到端校验：头文件树/静态库/CMake 包/许可/派生头声明。"""
         inc = os.path.join(prefix, "include", "cxx14", "cxx14.hpp")
         self.check(os.path.isfile(inc), "安装树缺 include/cxx14/cxx14.hpp")
-        # 安装树 include/ 下只允许头文件（源码分发元数据不得进安装树）。
         self.verify_include_headers_only(prefix)
         lib = (self.find_one(prefix, "**/libcxx14_smart_ptr.a") or
                self.find_one(prefix, "**/cxx14_smart_ptr.lib") or
@@ -354,7 +333,6 @@ class Guard(Checker):
                                "安装后的派生头文件丢失许可声明（%s）：%s"
                                % (mark, rel))
 
-    # -- 3b) 安装树 include/ 只允许头文件（P1-3 防回归） -----------------
     def verify_include_headers_only(self, prefix):
         """安装树 include/ 下只允许 .hpp（兼容 .h）；任何其它文件 → FAIL。
 
@@ -391,7 +369,6 @@ class Guard(Checker):
                        "\"README.md\" EXCLUDE) 漏排除；契约见 "
                        "docs/source-distribution.md" % (len(bad), shown))
 
-    # -- 4) 下游消费者：find_package + 编译 + 运行 ----------------------
     def _configure_downstream(self, cmake, con_dir, prefix, extra_args):
         """下游工程公共步骤：建 build 目录 + configure（安装包 prefix、继承
         构建架构旗标）；返回 (build, rc, out)。"""
@@ -420,9 +397,6 @@ class Guard(Checker):
         if not self.check(rc == 0, "下游链接/编译失败（rc=%d）：%s"
                           % (rc, out[-700:])):
             return
-        # Windows/MSVC 适配（task-55）：产物名带 .exe；多配置生成器（VS/Ninja
-        # Multi-Config）把产物放在 <build>/<Config>/ 下（win11 实测 ctest 假红：
-        # 找不到无后缀的 cxx14_consumer）。按优先级探测候选路径。
         _base = os.path.join(build, "cxx14_consumer")
         _cands = [_base + ".exe", _base]
         for _cfg in ("Debug", "Release", "RelWithDebInfo", "MinSizeRel"):
@@ -458,7 +432,6 @@ class Guard(Checker):
         self.check(("version" in out.lower() or "999" in out),
                    "版本不匹配失败原因不是版本检查：%s" % out[-300:])
 
-    # -- 主体 ------------------------------------------------------------
     def run(self):
         ok, err = self.prepare_build()
         if not ok:
@@ -491,10 +464,6 @@ class Guard(Checker):
 _GATE_MODE = True
 
 
-# ---------------------------------------------------------------------------
-# selftest：合成安装前缀，验证「安装树校验」能真实判 FAIL / PASS
-# （不做真实构建；下游消费者由 --build-dir 的真实 CTest 用例覆盖）
-# ---------------------------------------------------------------------------
 GOOD_TARGETS = ("# cxx14Targets.cmake\n"
                 "add_library(cxx14::cxx14 STATIC IMPORTED)\n"
                 "add_library(cxx14::algorithm INTERFACE IMPORTED)\n")
@@ -520,7 +489,6 @@ def make_prefix(base, name, *, drop_module_target=False, drop_license=False,
     for rel in DERIVED_PROBE_FILES[1:]:
         _write(os.path.join(prefix, rel), DERIVED_TEXT)
     if stray_non_header:
-        # 模拟 install 规则漏排除：源码分发元数据混入安装树 include/。
         _write(os.path.join(prefix, "include", "cxx14", "README.md"),
                "# 源码分发元数据，不应进安装树\n")
         _write(os.path.join(prefix, "include", "cxx14", "detail", "platform",
@@ -547,7 +515,6 @@ def make_prefix(base, name, *, drop_module_target=False, drop_license=False,
 
 def run_selftest():
     base = tempfile.mkdtemp(prefix="cxx14_install_export_selftest_")
-    # 合成最小仓库骨架（Guard 需要 include/cxx14/version.hpp）
     repo = os.path.join(base, "repo")
     _write(os.path.join(repo, "src", "include", "cxx14", "version.hpp"),
            "#define CXX14_VERSION_MAJOR 8\n"

@@ -1,13 +1,6 @@
-/*
- * Copyright (c) 2024 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #ifndef CPPSORT_DETAIL_FAKE_CATEGORY_ITERATOR_H_
 #define CPPSORT_DETAIL_FAKE_CATEGORY_ITERATOR_H_
 
-////////////////////////////////////////////////////////////
-// Headers
-////////////////////////////////////////////////////////////
 #include <iterator>
 #include <type_traits>
 #include <utility>
@@ -21,10 +14,6 @@ namespace cppsort
 {
 namespace detail
 {
-    ////////////////////////////////////////////////////////////
-    // Iterator with fàake iterator category: it wrap a given
-    // iterator and pretends to have a different iterator
-    // category as specified by users
 
     template<typename Iterator, typename IteratorTag>
     class fake_category_iterator
@@ -38,9 +27,6 @@ namespace detail
 
         public:
 
-            ////////////////////////////////////////////////////////////
-            // Public types
-
             using iterator_category = IteratorTag;
             using iterator_type     = Iterator;
             using value_type        = value_type_t<Iterator>;
@@ -48,17 +34,11 @@ namespace detail
             using pointer           = pointer_t<Iterator>;
             using reference         = reference_t<Iterator>;
 
-            ////////////////////////////////////////////////////////////
-            // Constructors
-
             fake_category_iterator() = default;
 
             explicit fake_category_iterator(Iterator it):
                 _it(static_cast<typename std::remove_reference<decltype((it))>::type&&>(it))
             {}
-
-            ////////////////////////////////////////////////////////////
-            // Members access
 
             CPPSORT_ATTRIBUTE_NODISCARD
             auto base() const
@@ -66,9 +46,6 @@ namespace detail
             {
                 return _it;
             }
-
-            ////////////////////////////////////////////////////////////
-            // Element access
 
             CPPSORT_ATTRIBUTE_NODISCARD
             auto operator*() const
@@ -83,9 +60,6 @@ namespace detail
             {
                 return &(operator*());
             }
-
-            ////////////////////////////////////////////////////////////
-            // Increment/decrement operators
 
             auto operator++()
                 -> fake_category_iterator&
@@ -131,18 +105,12 @@ namespace detail
                 return *this;
             }
 
-            ////////////////////////////////////////////////////////////
-            // Elements access operators
-
             CPPSORT_ATTRIBUTE_NODISCARD
             auto operator[](difference_type pos) const
                 -> decltype(base()[pos])
             {
                 return _it[pos];
             }
-
-            ////////////////////////////////////////////////////////////
-            // Comparison operators
 
             CPPSORT_ATTRIBUTE_NODISCARD
             friend auto operator==(const fake_category_iterator& lhs, const fake_category_iterator& rhs)
@@ -157,9 +125,6 @@ namespace detail
             {
                 return lhs.base() != rhs.base();
             }
-
-            ////////////////////////////////////////////////////////////
-            // Relational operators
 
             CPPSORT_ATTRIBUTE_NODISCARD
             friend auto operator<(const fake_category_iterator& lhs, const fake_category_iterator& rhs)
@@ -188,9 +153,6 @@ namespace detail
             {
                 return lhs.base() >= rhs.base();
             }
-
-            ////////////////////////////////////////////////////////////
-            // Arithmetic operators
 
             CPPSORT_ATTRIBUTE_NODISCARD
             friend auto operator+(fake_category_iterator it, difference_type size)
@@ -223,9 +185,6 @@ namespace detail
                 return lhs.base() - rhs.base();
             }
 
-            ////////////////////////////////////////////////////////////
-            // iter_move/iter_swap
-
             friend auto iter_swap(fake_category_iterator lhs, fake_category_iterator rhs)
                 -> void
             {
@@ -247,4 +206,4 @@ namespace detail
     };
 }}
 
-#endif // CPPSORT_DETAIL_FAKE_CATEGORY_ITERATOR_H_
+#endif

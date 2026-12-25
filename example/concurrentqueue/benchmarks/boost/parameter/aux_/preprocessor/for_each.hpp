@@ -1,7 +1,3 @@
-// Copyright Daniel Wallin 2005. Use, modification and distribution is
-// subject to the Boost Software License, Version 1.0. (See accompanying
-// file LICENSE_1_0.txt or copy at http://www.boost.org/LICENSE_1_0.txt)
-
 #ifndef BOOST_PARAMETER_FOR_EACH_051217_HPP
 # define BOOST_PARAMETER_FOR_EACH_051217_HPP
 
@@ -99,5 +95,5 @@
 # define BOOST_PARAMETER_FOR_EACH(arity, list, data, macro) \
     BOOST_PARAMETER_FOR_EACH_R(BOOST_PP_DEDUCE_R(), arity, list, data, macro)
 
-#endif // BOOST_PARAMETER_FOR_EACH_051217_HPP
+#endif
 

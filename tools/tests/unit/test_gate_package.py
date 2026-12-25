@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """gate 包元数据冒烟测试（导入即覆盖 __init__.py）。"""
 
 import gate

@@ -1,14 +1,3 @@
-// Range v3 library
-//
-//  Copyright Eric Niebler 2014-present
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-
 #include <cctype>
 #include <string>
 #include <vector>
@@ -26,7 +15,6 @@
 
 using std::toupper;
 
-// from http://stackoverflow.com/a/2886589/195873
 struct ci_char_traits : std::char_traits<char>
 {
     static bool eq(char c1, char c2) { return toupper(c1) == toupper(c2); }
@@ -95,10 +83,8 @@ int main()
     {
         int const rgi[] = {1, 1, 1, 2, 3, 4, 4, 42, 7};
         auto rng0 = views::delimit(rgi, 42) | views::reverse;
-        // rng0 is mutable-only...
         CPP_assert(forward_range<decltype(rng0)>);
         CPP_assert(!forward_range<decltype(rng0) const>);
-        // ...and composable
         auto rng = rng0 | views::unique(equal_to{});
         CPP_assert(view_<decltype(rng)>);
         CPP_assert(bidirectional_range<decltype(rng)>);
@@ -137,10 +123,8 @@ int main()
     {
         int const rgi[] = {-1, 1, -1, 2, 3, 4, -4, 42, 7};
         auto rng0 = views::delimit(rgi, 42) | views::reverse;
-        // rng0 is mutable-only...
         CPP_assert(forward_range<decltype(rng0)>);
         CPP_assert(!forward_range<decltype(rng0) const>);
-        // ...and composable
         auto rng = rng0 | views::unique([](const int& n1, const int& n2){ return n1==n2 || n1==-n2; })
                         | views::transform([](const int& n){ return n > 0 ? n: -n;});
         CPP_assert(view_<decltype(rng)>);

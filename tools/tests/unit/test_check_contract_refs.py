@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Unit/integration tests for tools/check_contract_refs.py.
 
 Synthetic contract docs / test TUs live under ``tmp_path`` only.  CLI tests use
@@ -20,9 +19,6 @@ from support import write_text as write_file
 import check_contract_refs as ccr
 
 
-# ---------------------------------------------------------------------------
-# synthetic repo helpers
-# ---------------------------------------------------------------------------
 CLEAN_CONTRACT = """\
 # demo 模块测试契约
 
@@ -102,13 +98,9 @@ def build_repo(tmp_path, contract=CLEAN_CONTRACT, unit_test=CLEAN_TEST,
     return str(root)
 
 
-# ---------------------------------------------------------------------------
-# small helper functions
-# ---------------------------------------------------------------------------
 def test_natural_key_orders_numerically():
     rows = ["A10", "A2", "A1", "10", "2"]
     assert sorted(rows, key=ccr._natural_key) == ["2", "10", "A1", "A2", "A10"]
-    # fallback branch: identifier not matching <letters><digits>
     assert ccr._natural_key("weird!") == (1, "weird!", 0, "weird!")
 
 
@@ -196,9 +188,7 @@ def test_table_meta_variants():
 def test_row_class_precedence():
     meta = (1, False, "")
     assert ccr._row_class(["A1", "**B**"], meta) == "B"
-    # class column out of range -> heading class
     assert ccr._row_class(["A1"], (5, False, "A")) == "A"
-    # no class column / no heading -> row id prefix
     assert ccr._row_class(["B-"], (None, False, "")) == "B"
     assert ccr._row_class(["x", "y"], (None, False, "")) == ""
     assert ccr._row_class(["B3"], (None, False, "")) == "B"
@@ -217,7 +207,6 @@ def test_row_entry_variants():
         "B1", {"class": "B", "required": False, "boundary": True})
     assert ccr._row_entry(["A1", "x", "A"], normal_meta) == (
         "A1", {"class": "A", "required": True, "boundary": False})
-    # valid row id but no class column/heading/prefix -> cannot determine class
     assert ccr._row_entry(["1", "x", ""], normal_meta) is None
 
 
@@ -260,9 +249,6 @@ def test_is_table_start_variants():
     assert ccr._is_table_start("", ["| A2 | x | A |"], None) is False
 
 
-# ---------------------------------------------------------------------------
-# parse_contract(): rich synthetic contract document
-# ---------------------------------------------------------------------------
 RICH_CONTRACT = """\
 # rich 契约
 
@@ -352,32 +338,22 @@ def test_parse_contract_rich(tmp_path):
     rows = info["rows"]
     assert set(rows) == {"A1", "A2", "A10", "B1", "B2", "C1", "D1",
                          "B3", "C2", "B4", "A3", "D2", "A6"}
-    # heading class fallback for the class-column-less A 类 table
     assert rows["A1"]["class"] == "A"
     assert rows["A1"]["required"] is True
-    # boundary table: not required but documented
     assert rows["B1"]["boundary"] is True
     assert rows["B1"]["required"] is False
-    # duplicate identifier merged with the stricter口径
     assert rows["A10"]["required"] is True
     assert rows["A10"]["boundary"] is False
-    # C/D rows parse but are not required
     assert rows["C1"]["required"] is False
     assert rows["D1"]["required"] is False
-    # rows without class column/heading class fall back to the row-id prefix
     assert rows["B3"]["class"] == "B" and rows["B3"]["required"] is True
     assert rows["C2"]["class"] == "C" and rows["C2"]["required"] is False
-    # heading class fallback for a class-column-less table
     assert rows["B4"]["class"] == "B"
     assert rows["B4"]["required"] is True
-    # A/B/C/D column
     assert rows["A3"]["class"] == "A"
     assert rows["D2"]["class"] == "D"
-    # 编号 header is accepted
     assert rows["A6"]["class"] == "A"
-    # table without # header under a fresh heading is skipped
     assert "A5" not in rows
-    # single-column table starts with "#" but fails the >=2-column check
     assert "A9" not in rows
 
 
@@ -396,9 +372,6 @@ def test_parse_contract_section_without_tables(tmp_path):
     assert info == {"rows": {}, "error": ""}
 
 
-# ---------------------------------------------------------------------------
-# contract collection / selection
-# ---------------------------------------------------------------------------
 def test_collect_contracts_missing_dir(tmp_path):
     assert ccr.collect_contracts(str(tmp_path / "nowhere")) is None
 
@@ -412,7 +385,6 @@ def test_collect_contracts_filters_and_sorts(tmp_path):
     write_file(os.path.join(docs, "_TEMPLATE.md"), "template\n")
     write_file(os.path.join(docs, "notes.txt"), "txt\n")
     contracts = ccr.collect_contracts(root)
-    # plain sorted() order: "demo-extra.md" < "demo.md"
     assert [c["stem"] for c in contracts] == ["demo-extra", "demo"]
     by_stem = dict((c["stem"], c) for c in contracts)
     assert by_stem["demo"]["path"] == os.path.join(docs, "demo.md")
@@ -427,21 +399,15 @@ def test_select_contracts_variants():
     assert [c["stem"] for c in picked] == ["demo", "demo-extra",
                                            "container-assoc"]
     assert err == ""
-    # exact stem wins over prefix match
     picked, err = ccr.select_contracts(contracts, "demo")
     assert [c["stem"] for c in picked] == ["demo"] and err == ""
-    # prefix pack match
     picked, err = ccr.select_contracts(contracts, "container")
     assert [c["stem"] for c in picked] == ["container-assoc"] and err == ""
-    # unknown module
     picked, err = ccr.select_contracts(contracts, "nosuch")
     assert picked == []
     assert "未知模块" in err and "demo, demo-extra, container-assoc" in err
 
 
-# ---------------------------------------------------------------------------
-# marker scanning
-# ---------------------------------------------------------------------------
 def test_scan_marker_file_markers_malformed_and_test_detection(tmp_path):
     root = str(tmp_path / "repo")
     path = os.path.join(root, "tests", "unit", "demo", "demo_test.cpp")
@@ -492,9 +458,6 @@ def test_scan_markers_no_test_dirs(tmp_path):
     assert markers == [] and malformed == [] and marker_files == {}
 
 
-# ---------------------------------------------------------------------------
-# verdict helpers
-# ---------------------------------------------------------------------------
 def test_m_cover():
     markers = [{"stem": "demo", "row": "A1"}]
     assert ccr.m_cover("demo", "A1", markers) is True
@@ -546,9 +509,6 @@ def test_coverage_rows():
     assert coverage[0]["boundary_rows"] == ["B1"]
 
 
-# ---------------------------------------------------------------------------
-# evaluate()
-# ---------------------------------------------------------------------------
 def test_evaluate_clean_passes(tmp_path):
     root = build_repo(tmp_path)
     payload = ccr.evaluate(root)
@@ -652,9 +612,6 @@ def test_evaluate_malformed_marker_fails(tmp_path):
     assert len(payload["malformed"]) == 1
 
 
-# ---------------------------------------------------------------------------
-# report()
-# ---------------------------------------------------------------------------
 def _pass_payload(root):
     payload = ccr.evaluate(root)
     assert payload["ok"] is True
@@ -703,18 +660,12 @@ def test_report_env_error(capsys):
     assert "ERROR: 找不到契约目录" in capsys.readouterr().out
 
 
-# ---------------------------------------------------------------------------
-# selftest()
-# ---------------------------------------------------------------------------
 def test_selftest_passes(capsys):
     assert ccr.selftest() == ccr.EXIT_OK
     out = capsys.readouterr().out
     assert "SELFTEST PASS" in out
 
 
-# ---------------------------------------------------------------------------
-# main() (in-process, so coverage tracks the CLI branches)
-# ---------------------------------------------------------------------------
 def _main(monkeypatch, argv):
     monkeypatch.setattr(sys, "argv", ["check_contract_refs.py"] + argv)
     return ccr.main()
@@ -784,9 +735,6 @@ def test_module_entrypoint_runs_as_main(repo_root, monkeypatch, capsys):
     assert "SELFTEST PASS" in capsys.readouterr().out
 
 
-# ---------------------------------------------------------------------------
-# CLI integration (subprocess)
-# ---------------------------------------------------------------------------
 def _run_cli(repo_root, *args):
     return subprocess.run(
         [sys.executable, os.path.join(repo_root, "tools",

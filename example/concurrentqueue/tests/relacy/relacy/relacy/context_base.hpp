@@ -1,12 +1,3 @@
-/*  Relacy Race Detector
- *  Copyright (c) 2008-2013, Dmitry S. Vyukov
- *  All rights reserved.
- *  This software is provided AS-IS with no warranty, either express or implied.
- *  This software is distributed under a license and may not be copied,
- *  modified or distributed except as expressly authorized under the
- *  terms of the license contained in the file LICENSE in this distribution.
- */
-
 #ifndef RL_CONTEXT_BASE_HPP
 #define RL_CONTEXT_BASE_HPP
 #ifdef _MSC_VER
@@ -58,7 +49,7 @@ struct var_data
     virtual void init(thread_info_base& th) = 0;
     virtual bool store(thread_info_base& th) = 0;
     virtual bool load(thread_info_base& th) = 0;
-    virtual ~var_data() {} // just to calm down gcc
+    virtual ~var_data() {}
 };
 
 struct generic_mutex_data;
@@ -98,7 +89,6 @@ class context
 public:
     static context& instance()
     {
-        //!!! disabled for check in operator new RL_VERIFY(context_holder<>::instance_);
         return *context_holder<>::instance_;
     }
 
@@ -303,14 +293,12 @@ private:
             rl::debug_info const& rl_info_c = INFO; \
             rl::context& rl_hist_c = C; \
             TYPE ev = \
-/**/
 
 #define RL_HIST_END() \
                         ; \
             rl_hist_c.exec_log(rl_info_c, ev); \
         } \
     } while ((void)0, 0) \
-/**/
 
 #define RL_HIST_CTX(TYPE) RL_HIST_IMPL((*this), info, TYPE)
 

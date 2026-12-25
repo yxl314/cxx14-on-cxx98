@@ -1,7 +1,3 @@
-/*
- * Copyright (c) 2024 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #include <algorithm>
 #include <forward_list>
 #include <iterator>
@@ -14,13 +10,6 @@
 #include <testing-tools/distributions.h>
 #include <testing-tools/memory_exhaustion.h>
 #include <cxx14/cxx14.hpp>
-
-//
-// Specific tests to check that a selection of adapters still run fine
-// even when there isn't any extra heap memory available
-//
-// These tests shouldn't be part of the main test suite executable
-//
 
 using Sorter = cppsort::quick_merge_sorter;
 using HybridSorter = cppsort::hybrid_adapter<Sorter, cppsort::mel_sorter>;

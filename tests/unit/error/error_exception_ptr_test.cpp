@@ -1,16 +1,3 @@
-// Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
-// 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
-// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
-
-// cxx14 error 模块 exception_ptr 族单元测试。
-//
-// 契约行：docs/test-contract/error.md 的 #4–#13（#4/#5/#8/#9/#11/#12 为 A 类
-// 语义；#6/#7/#10 为 B 类 C++98 载体边界；#13 为 B 类C++98 编译器环境边界，只测
-// 现代 参考实现/std 实现 行为）。只包含公开聚合头 <cxx14/error/error.hpp> 与
-// <cxx14/move/move.hpp>（tag 移动载体）；不依赖实现差异。
-
 #include <gtest/gtest.h>
 
 #include <cxx14/error/error.hpp>
@@ -33,11 +20,8 @@ struct derived_failure : base_failure
   virtual int identity() const { return 2; }
 };
 
-} // namespace
+}
 
-// CONTRACT: error:4 —— 类整体：持有任意异常的不透明指针；默认构造为空值
-// CONTRACT: error:5 —— 默认构造为空，析构安全
-// CONTRACT: error:7 —— 空值的安全 bool 为假、operator! 为真
 TEST(ErrorExceptionPtr, DefaultIsNullAndSafeBool)
 {
   cxx14::exception_ptr empty;
@@ -48,7 +32,6 @@ TEST(ErrorExceptionPtr, DefaultIsNullAndSafeBool)
   EXPECT_FALSE(empty != cxx14::exception_ptr());
 }
 
-// CONTRACT: error:5 —— 拷贝构造/拷贝赋值：同一异常对象的多个持有者
 TEST(ErrorExceptionPtr, CopySemantics)
 {
   cxx14::exception_ptr original = cxx14::make_exception_ptr(41);
@@ -72,7 +55,6 @@ TEST(ErrorExceptionPtr, CopySemantics)
   EXPECT_EQ(41, value);
 }
 
-// CONTRACT: error:5 —— 多个副本同时存活（引用计数语义）
 TEST(ErrorExceptionPtr, MultipleOwnersSurvive)
 {
   cxx14::exception_ptr owners[3];
@@ -102,7 +84,6 @@ TEST(ErrorExceptionPtr, MultipleOwnersSurvive)
   EXPECT_EQ(51, value);
 }
 
-// CONTRACT: error:6 —— tag 移动构造/赋值（C++98 载体）：源被搬空、目标保留值
 TEST(ErrorExceptionPtr, TagMoveEmptiesSource)
 {
   cxx14::exception_ptr source = cxx14::make_exception_ptr(61);
@@ -139,7 +120,6 @@ TEST(ErrorExceptionPtr, TagMoveEmptiesSource)
   EXPECT_EQ(62, value);
 }
 
-// CONTRACT: error:7 —— 从 0 构造得到空值（__safe_bool 构造）
 TEST(ErrorExceptionPtr, ConstructFromZeroIsNull)
 {
   cxx14::exception_ptr from_zero(0);
@@ -150,15 +130,13 @@ TEST(ErrorExceptionPtr, ConstructFromZeroIsNull)
   EXPECT_TRUE(!from_zero);
 }
 
-// CONTRACT: error:7 —— __safe_bool 是公开 typedef，非空值可经成员指针调用哑函数
 TEST(ErrorExceptionPtr, SafeBoolDummyCallableThroughPointer)
 {
   cxx14::exception_ptr value = cxx14::make_exception_ptr(71);
   cxx14::exception_ptr::__safe_bool member = value;
   EXPECT_TRUE(member != 0);
-  (value.*member)(); // 安全 bool 的哑成员函数：走到即证明转换目标有效
+  (value.*member)();
 
-  // C++98 无 explicit operator bool：隐式转 bool 是本 B 类边界的既定行为。
   bool implicit_true = value;
   EXPECT_TRUE(implicit_true);
 
@@ -171,7 +149,6 @@ TEST(ErrorExceptionPtr, SafeBoolDummyCallableThroughPointer)
   EXPECT_FALSE(!value);
 }
 
-// CONTRACT: error:8 —— 成员 swap（自由 swap 的 ADL 断言见 C++14 对拍 TU）
 TEST(ErrorExceptionPtr, SwapKeepsIdentity)
 {
   cxx14::exception_ptr a = cxx14::make_exception_ptr(81);
@@ -184,13 +161,10 @@ TEST(ErrorExceptionPtr, SwapKeepsIdentity)
   EXPECT_TRUE(b == a_origin);
   EXPECT_TRUE(a != b);
 
-  // 再以成员 swap 还原；ADL 自由 swap 的精确身份子断言已迁至
-  // tests/cxx14/error/error_exception_spec_cxx14_test.cpp。
   a.swap(b);
   EXPECT_TRUE(a == a_origin);
   EXPECT_TRUE(b == b_origin);
 
-  // 空 ↔ 非空
   cxx14::exception_ptr empty;
   a.swap(empty);
   EXPECT_FALSE(a);
@@ -201,12 +175,11 @@ TEST(ErrorExceptionPtr, SwapKeepsIdentity)
   EXPECT_FALSE(empty);
 }
 
-// CONTRACT: error:9 —— == / != 比较是否指向同一异常对象
 TEST(ErrorExceptionPtr, EqualityComparesExceptionIdentity)
 {
   cxx14::exception_ptr first = cxx14::make_exception_ptr(91);
   cxx14::exception_ptr second = cxx14::make_exception_ptr(91);
-  EXPECT_FALSE(first == second); // 两次 make：两个不同的异常对象
+  EXPECT_FALSE(first == second);
   EXPECT_TRUE(first != second);
 
   cxx14::exception_ptr copy(first);
@@ -214,8 +187,6 @@ TEST(ErrorExceptionPtr, EqualityComparesExceptionIdentity)
   EXPECT_FALSE(first != copy);
 }
 
-// CONTRACT: error:10 —— CXX14_EXCEPTION_TYPE_CXA：非空→动态类型，空→null
-// CONTRACT: error:13 —— make_exception_ptr 以副本构造 exception_ptr（不抛）
 TEST(ErrorExceptionPtr, MakeExceptionPtrAndType)
 {
   cxx14::exception_ptr empty;
@@ -244,8 +215,6 @@ TEST(ErrorExceptionPtr, MakeExceptionPtrAndType)
   EXPECT_STREQ(typeid(derived_failure).name(), failure_type->name());
 }
 
-// CONTRACT: error:11 —— 无异常上下文→空；catch 内捕获当前异常
-// CONTRACT: error:11 —— BUG-error-006 回归：重抛产生的 catch 结束后必须为空
 TEST(ErrorExceptionPtr, CurrentExceptionInsideCatch)
 {
   EXPECT_FALSE(cxx14::current_exception());
@@ -279,12 +248,9 @@ TEST(ErrorExceptionPtr, CurrentExceptionInsideCatch)
     }
   EXPECT_EQ(31, value);
 
-  // catch 上下文之外（含刚才重抛产生并已结束的 catch）必须为空。
   EXPECT_FALSE(cxx14::current_exception());
 }
 
-// CONTRACT: error:1 —— 重抛的异常可被宿主 std::exception 的派生基类捕获
-// CONTRACT: error:12 —— rethrow_exception 重抛所指异常并保留动态类型
 TEST(ErrorExceptionPtr, RethrowPreservesDynamicType)
 {
   cxx14::exception_ptr pointer = cxx14::make_exception_ptr(derived_failure());
@@ -305,14 +271,12 @@ TEST(ErrorExceptionPtr, RethrowPreservesDynamicType)
     }
 }
 
-// CONTRACT: error:7 —— exception_ptr 与空指针值的比较（std 惯用写法）
 TEST(ErrorExceptionPtr, NullPointerValueComparisons)
 {
   cxx14::exception_ptr empty;
   int object = 0;
   void *non_null = &object;
 
-  // 两侧为空值才相等：空 ptr 与 NULL/0 相等、与非空指针不等。
   EXPECT_TRUE(empty == 0);
   EXPECT_FALSE(empty != 0);
   EXPECT_TRUE(0 == empty);
@@ -322,7 +286,6 @@ TEST(ErrorExceptionPtr, NullPointerValueComparisons)
   EXPECT_FALSE(non_null == empty);
   EXPECT_TRUE(non_null != empty);
 
-  // 非空 ptr：与任何空指针值都不相等（含非空指针值）。
   cxx14::exception_ptr non_empty =
       cxx14::make_exception_ptr(cxx14::system_error(cxx14::error_code(1, cxx14::generic_category())));
   EXPECT_FALSE(non_empty == 0);
@@ -334,7 +297,6 @@ TEST(ErrorExceptionPtr, NullPointerValueComparisons)
   EXPECT_FALSE(non_null == non_empty);
   EXPECT_TRUE(non_null != non_empty);
 
-  // 与既有布尔/空 ptr 比较保持一致。
   EXPECT_TRUE(!empty);
   EXPECT_FALSE(!non_empty);
   EXPECT_TRUE(empty == cxx14::exception_ptr());

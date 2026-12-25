@@ -1,5 +1,3 @@
-// Copyright (C) 2003  Davis E. King (davis@dlib.net)
-// License: Boost Software License   See LICENSE.txt for the full license.
 #ifndef DLIB_BINARY_SEARCH_TREE_KERNEl_C_
 #define DLIB_BINARY_SEARCH_TREE_KERNEl_C_
 
@@ -89,12 +87,6 @@ namespace dlib
         binary_search_tree_kernel_c<bst_base>& b 
     ) { a.swap(b); }
 
-// ----------------------------------------------------------------------------------------
-// ----------------------------------------------------------------------------------------
-    // member function definitions
-// ----------------------------------------------------------------------------------------
-// ----------------------------------------------------------------------------------------
-
     template <
         typename bst_base
         >
@@ -116,8 +108,6 @@ namespace dlib
         bst_base::add(d,r);
     }
 
-// ----------------------------------------------------------------------------------------
-
     template <
         typename bst_base
         >
@@ -135,8 +125,6 @@ namespace dlib
 
         bst_base::destroy(d);
     }
-
-// ----------------------------------------------------------------------------------------
 
     template <
         typename bst_base
@@ -163,8 +151,6 @@ namespace dlib
         bst_base::remove(d,d_copy,r);
     }
 
-// ----------------------------------------------------------------------------------------
-
     template <
         typename bst_base
         >
@@ -186,8 +172,6 @@ namespace dlib
         bst_base::remove_any(d,r);
     }
  
-// ----------------------------------------------------------------------------------------
-
     template <
         typename bst_base
         >
@@ -205,8 +189,6 @@ namespace dlib
 
         bst_base::remove_last_in_order(d,r);
     }
-
-// ----------------------------------------------------------------------------------------
 
     template <
         typename bst_base
@@ -227,9 +209,7 @@ namespace dlib
     }
 
 
-// ----------------------------------------------------------------------------------------
-
 }
 
-#endif // DLIB_BINARY_SEARCH_TREE_KERNEl_C_
+#endif
 

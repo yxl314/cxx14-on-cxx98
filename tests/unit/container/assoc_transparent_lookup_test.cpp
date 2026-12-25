@@ -1,16 +1,3 @@
-// Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
-// 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
-// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
-
-// container 关联容器半区：透明比较器（is_transparent）异构查找单元测试。
-//
-// 契约来源：docs/test-contract/container-associative.md §1.1 #7 的 B 类边界：
-// 「透明比较器（is_transparent）成员模板按 C++14 语义启用」——带有嵌套
-// `is_transparent` typedef 的比较器使 find/count/lower_bound/upper_bound/
-// equal_range 的成员模板以异构键类型参与重载（无需先转换成 key_type）。
-// 只使用公开聚合头；纯 C++98 + gtest。
 #include <gtest/gtest.h>
 
 #include <cxx14/container/container.hpp>
@@ -30,10 +17,8 @@ typedef cxx14::set<int, assoc_support::TransparentLess> TransparentSet;
 typedef cxx14::multiset<int, assoc_support::TransparentLess>
     TransparentMultiSet;
 
-} // namespace
+}
 
-// CONTRACT: container-associative:7
-// map：透明比较器启用异构键查找的 const/非 const 全部重载。
 TEST(AssocTransparent, MapHeterogeneousLookup)
 {
   TransparentMap m;
@@ -41,7 +26,6 @@ TEST(AssocTransparent, MapHeterogeneousLookup)
   m.insert(cxx14::make_pair(20, 200));
   m.insert(cxx14::make_pair(30, 300));
 
-  // 异构键 long 直接参与比较（不做窄化转换）。
   const long key = 20;
   EXPECT_EQ(20, m.find(key)->first);
   EXPECT_TRUE(m.find(25L) == m.end());
@@ -69,15 +53,12 @@ TEST(AssocTransparent, MapHeterogeneousLookup)
   EXPECT_EQ(20, crange.first->first);
   EXPECT_EQ(30, crange.second->first);
 
-  // 与 key_type 实参的结果一致（透明重载不改变语义）。
   EXPECT_TRUE(m.find(key) == m.find(20));
   EXPECT_EQ(m.count(20), m.count(key));
   EXPECT_TRUE(m.equal_range(key).first == m.equal_range(20).first);
   EXPECT_TRUE(m.equal_range(key).second == m.equal_range(20).second);
 }
 
-// CONTRACT: container-associative:7
-// multimap：透明比较器启用异构键查找（等价键区间按多重性）。
 TEST(AssocTransparent, MultiMapHeterogeneousLookup)
 {
   TransparentMultiMap m;
@@ -120,8 +101,6 @@ TEST(AssocTransparent, MultiMapHeterogeneousLookup)
   EXPECT_TRUE(crange.first != crange.second);
 }
 
-// CONTRACT: container-associative:7
-// set：透明比较器启用异构键查找的 const/非 const 全部重载。
 TEST(AssocTransparent, SetHeterogeneousLookup)
 {
   TransparentSet s;
@@ -160,8 +139,6 @@ TEST(AssocTransparent, SetHeterogeneousLookup)
   EXPECT_EQ(s.count(20), s.count(key));
 }
 
-// CONTRACT: container-associative:7
-// multiset：透明比较器启用异构键查找（等价键区间按多重性）。
 TEST(AssocTransparent, MultiSetHeterogeneousLookup)
 {
   TransparentMultiSet s;
@@ -203,12 +180,6 @@ TEST(AssocTransparent, MultiSetHeterogeneousLookup)
   EXPECT_TRUE(crange.first != crange.second);
 }
 
-// CONTRACT: container-associative:7
-// 1.0.5 补缺口（B 边界可复现性）：异构键 TaggedKey 与 int 可比较但**不可隐式
-// 转换**，故只有「透明比较器成员模板直接以异构类型参与比较」一条路径可行；
-// 原有用例的 long 可隐式转 int，即使没有透明重载也能通过 key_type 转换编译，
-// 无法区分两条路径。本用例覆盖 find/count/lower_bound/upper_bound/equal_range
-// 与 const 形态（map/set 及 multi 同族）。
 TEST(AssocTransparent, HeterogeneousLookupWithoutConversion)
 {
   typedef assoc_support::TaggedKey TaggedKey;
@@ -269,7 +240,6 @@ TEST(AssocTransparent, HeterogeneousLookupWithoutConversion)
   EXPECT_EQ(20, *csrange.first);
   EXPECT_EQ(30, *csrange.second);
 
-  // multi 容器同族：等价键组按多重性参与异构查找。
   TransparentMultiMap mm;
   mm.insert(cxx14::make_pair(20, 200));
   mm.insert(cxx14::make_pair(20, 201));

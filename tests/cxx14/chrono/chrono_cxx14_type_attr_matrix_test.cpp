@@ -1,24 +1,3 @@
-// Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
-// 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
-// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
-
-// chrono · 1.1.10 标准属性（类型/成员/模板属性）审查对拍（C++14 标准模式）：
-//   1) 公开类型属性矩阵：duration/time_point/时钟/duration_values/
-//      treat_as_floating_point/ratio 族 的 17 项属性与 ::std::chrono/::std::ratio
-//      对拍（标准强制可观察语义）；
-//   2) 已知 B 边界单独锁定（不与 std 对拍、直接断言本库值）：
-//      - duration 默认构造非平凡且非 nothrow（B #11 / 1.1.10 B #61 寄存器）：
-//        C++98 兼容层用用户提供 `duration() : __r()` 零初始化 rep；
-//      - cv 限定 rep 的 duration 在标准模式仍可默认构造（本库扩展；宿主 std
-//        对 `const`/`const volatile` rep 不可默认构造）：B #61；
-//      - 时钟/ratio 四则的聚合性差异（基类/空基类布局）只能经探针观测，
-//        本文件锁定其余仍与 std 一致的属性（empty/trivial/standard-layout/
-//        sizeof==1）并在契约 B #61 记录探针证据。
-//   3) 默认模板实参、成员类型 typedef、类型身份与 SFINAE/转换边界对拍。
-// 只 include 公开聚合头；不引用 detail 命名空间/内部宏；不写条件编译。
-
 #include <cxx14/chrono/chrono.hpp>
 #include <cxx14/type_traits/type_traits.hpp>
 
@@ -47,7 +26,6 @@ struct std_test_clock
 
 typedef sch::time_point<std_test_clock> std_test_time_point;
 
-// 对拍矩阵的类型别名（C 侧 = cxx14，S 侧 = 宿主 std）。
 typedef cxx14::ratio<1, 2> cr12;
 typedef ::std::ratio<1, 2> sr12;
 typedef cxx14::ratio<1, 3> cr13;
@@ -119,9 +97,6 @@ typedef ::std::ratio_greater_equal<sr12, sr12> SRGE;
 typedef cxx14::ratio_not_equal<cr12, cr13> RNE;
 typedef ::std::ratio_not_equal<sr12, sr13> SRNE;
 
-// 属性对拍（不含 duration 平凡性/默认构造 nothrow：见下方 B 边界 TEST）。
-// 这两个属性对 duration 族与 std 存在已知 B #11/#61 差异，故不放进本矩阵；
-// 其余 16 项在所有矩阵类型上与宿主 std 一致。
 template <typename C, typename S>
 struct attr_parity_common
 {
@@ -173,8 +148,6 @@ struct attr_parity : attr_parity_common<C, S>
   }
 };
 
-// ── 1) 公开类型属性矩阵（与宿主 std 对拍）────────────────────────────
-// CONTRACT: chrono:62 —— 类型属性对拍矩阵：公开类/模板类型属性与宿主 std 及 GCC 6.4 一致（除 #61 三类边界）
 TEST(ChronoTypeAttrCxx14, PublicTypeAttributeMatrix)
 {
   attr_parity<DInt, SDInt>::check();
@@ -208,19 +181,8 @@ TEST(ChronoTypeAttrCxx14, PublicTypeAttributeMatrix)
   attr_parity<RNE, SRNE>::check();
   attr_parity<CDInt, SCDInt>::check();
   attr_parity<CSeconds, SCSeconds>::check();
-  // cv 限定 rep：MSVC STL 的 std::chrono::duration<const/volatile T> 在头内
-  // 直接 static_assert 拒绝实例化（GCC/Apple 允许），故不再实例化宿主 std
-  // 的 cv-rep 对拍；本库 B #61 默认构造边界由下方 CvRepConstructibilityBoundary
-  // 对 cxx14 侧直接断言，并在报告 §8 记录 MSVC 宿主不可实例化。
 }
 
-// ── 2) B 边界：duration 默认构造非平凡且非 nothrow（B #11 / #61）──────
-// GCC 6.4 基准：[time.duration] 的 `constexpr duration() = default;` 在
-// C++14 对本库表现为用户提供 `CXX14_DETAIL_CONSTEXPR duration() : __r() { }`
-// （C++98 兼容零初始化 rep，B #11）；因此 is_trivial /
-// is_trivially_default_constructible / is_nothrow_default_constructible 为
-// false，而 copy/dtor 平凡性仍为 true。此处直接断言本库值并锁定与 std 的差异。
-// CONTRACT: chrono:61 —— B #11 边界：duration 默认构造用户提供 -> 非平凡；GCC 6.4/宿主 std C++14 为平凡（B-3）
 TEST(ChronoTypeAttrCxx14, DurationDefaultCtorTrivialityBoundary)
 {
   EXPECT_FALSE((cxx14::is_trivial<DInt>::value));
@@ -246,50 +208,30 @@ TEST(ChronoTypeAttrCxx14, DurationDefaultCtorTrivialityBoundary)
   EXPECT_FALSE(
       (cxx14::is_nothrow_default_constructible<ch::nanoseconds>::value));
 
-  // 仍可默认构造；copy/dtor 平凡且 nothrow（与 std 一致）。
   EXPECT_TRUE((cxx14::is_default_constructible<DInt>::value));
   EXPECT_TRUE((cxx14::is_trivially_copyable<ch::seconds>::value));
   EXPECT_TRUE((cxx14::is_nothrow_copy_constructible<ch::seconds>::value));
   EXPECT_TRUE((cxx14::is_nothrow_destructible<ch::seconds>::value));
 
-  // 与宿主 std 的已知差异：std 的 duration 默认构造为 defaulted（trivial）。
   EXPECT_TRUE((::std::is_trivial<sch::seconds>::value));
   EXPECT_TRUE((::std::is_trivially_default_constructible<sch::seconds>::value));
   EXPECT_TRUE((::std::is_nothrow_default_constructible<sch::seconds>::value));
   EXPECT_TRUE((::std::is_trivial<::std::chrono::duration<long long> >::value));
 }
 
-// ── 3) B 边界：cv 限定 rep 的 duration 可默认构造（B #61）─────────────
-// 本库 duration 的用户提供构造函数不依赖 `Rep` 的 cv 限定，故
-// `duration<const int>` / `duration<const volatile int>` / `duration<const double>`
-// 在 C++14 模式仍可默认构造（is_default_constructible true）；宿主 std（本机
-// g++ 15 / clang++ 22）对 `const` 与 `const volatile` rep 不可默认构造（false）。
-// 该扩展随 B #11 的兼容构造器而来，登记为 B #61 边界；负向
-// neg_chrono_duration_cv_rep_std_boundary 锁定此边界。
-// CONTRACT: chrono:61 —— 边界：cv 限定 rep（duration<const int> 等）仍可默认构造（区别于宿主 std 收紧），负向 #30 锁定
 TEST(ChronoTypeAttrCxx14, CvRepConstructibilityBoundary)
 {
   EXPECT_TRUE((cxx14::is_default_constructible<DCInt>::value));
   EXPECT_TRUE((cxx14::is_default_constructible<DCVInt>::value));
   EXPECT_TRUE((cxx14::is_default_constructible<DCDbl>::value));
-  // volatile 单限定 rep：本库可默认构造（MSVC 宿主 std 不可实例化，见 §8）。
   EXPECT_TRUE((cxx14::is_default_constructible<DVInt>::value));
-  // cv 限定 rep 的 duration 仍非平凡（沿用 B #11 的构造器形态）。
   EXPECT_FALSE((cxx14::is_trivial<DCInt>::value));
   EXPECT_FALSE((cxx14::is_trivial<DCVInt>::value));
   EXPECT_FALSE((cxx14::is_trivial<DCDbl>::value));
-  // const 对象（const duration<int>）非平凡：用户提供默认构造的结果。
   EXPECT_FALSE((cxx14::is_trivial<CDInt>::value));
   EXPECT_FALSE((cxx14::is_trivial<CSeconds>::value));
 }
 
-// ── 4) 时钟/ratio 布局与聚合性边界（B #61 的可观察投影）──────────────
-// GCC 6.4 的 system_clock/steady_clock 无基类（聚合）；本库为 C++98 共享
-// `__clock_steady_flag` 空基类，ratio 四则/比较为 C++98 类模板（GCC 6.4
-// C++14 为 alias template → 直接作类型时 `is_same` 为 false 已由 #4–#7 锁定）。
-// 由此产生的差异严格限于「是否聚合」；其余可观察属性须与 std 一致并在此锁定：
-// empty/trivial/standard-layout、sizeof==1、无多态/虚析构。
-// CONTRACT: chrono:61 —— 布局/聚合边界：时钟与 ratio* 继承/非聚合形态 vs GCC 6.4 聚合（标准 C++14 无 is_aggregate 可观察面，探针登记）
 TEST(ChronoTypeAttrCxx14, ClockAndRatioLayoutBoundary)
 {
   EXPECT_TRUE((cxx14::is_empty<ch::system_clock>::value));
@@ -308,7 +250,6 @@ TEST(ChronoTypeAttrCxx14, ClockAndRatioLayoutBoundary)
   EXPECT_EQ(1, (int)sizeof(ch::high_resolution_clock));
   EXPECT_EQ((size_t)1, sizeof(ch::system_clock));
 
-  // ratio 族：空、平凡、标准布局、1 字节；比较类继承 integral_constant。
   EXPECT_TRUE((cxx14::is_empty<R1K>::value));
   EXPECT_TRUE((cxx14::is_trivial<R1K>::value));
   EXPECT_TRUE((cxx14::is_standard_layout<R1K>::value));
@@ -327,12 +268,8 @@ TEST(ChronoTypeAttrCxx14, ClockAndRatioLayoutBoundary)
                                  cxx14::ratio_less<cr13, cr12> >::value));
 }
 
-// ── 5) 默认模板实参、成员类型与类型身份 ──────────────────────────────
-// CONTRACT: chrono:62 —— 默认模板实参/成员 typedef/成员常量/默认构造约束的公开类型面保持一致
 TEST(ChronoTypeAttrCxx14, DefaultTemplateArgumentsAndMemberTypes)
 {
-  // 默认模板实参（GCC 6.4：duration 的 Period=ratio<1>；time_point 的
-  // Duration=Clock::duration；ratio 的 Den=1）。
   EXPECT_TRUE((cxx14::is_same<ch::duration<long long>,
                               ch::duration<long long, cxx14::ratio<1> > >::value));
   EXPECT_TRUE((cxx14::is_same<ch::time_point<ch::system_clock>,
@@ -346,7 +283,6 @@ TEST(ChronoTypeAttrCxx14, DefaultTemplateArgumentsAndMemberTypes)
   EXPECT_TRUE((cxx14::is_same<cxx14::ratio<1>,
                               cxx14::ratio<1, 1> >::value));
 
-  // ratio 归一化与 ::type。
   EXPECT_TRUE((cxx14::ratio<2, 4>::num == 1));
   EXPECT_TRUE((cxx14::ratio<2, 4>::den == 2));
   EXPECT_TRUE((cxx14::is_same<cxx14::ratio<2, 4>::type,
@@ -354,7 +290,6 @@ TEST(ChronoTypeAttrCxx14, DefaultTemplateArgumentsAndMemberTypes)
   EXPECT_TRUE((::std::ratio<2, 4>::num == 1));
   EXPECT_TRUE((::std::ratio<2, 4>::den == 2));
 
-  // ratio 四则与比较：::type/::num/::den 与 std 同值且同类型。
   EXPECT_TRUE((cxx14::ratio_add<cr12, cr13>::num == 5));
   EXPECT_TRUE((cxx14::ratio_add<cr12, cr13>::den == 6));
   EXPECT_TRUE((cxx14::is_same<cxx14::ratio_add<cr12, cr13>::type,
@@ -376,7 +311,6 @@ TEST(ChronoTypeAttrCxx14, DefaultTemplateArgumentsAndMemberTypes)
   EXPECT_TRUE((cxx14::is_same<cxx14::ratio_less<cr13, cr12>::type,
                               cxx14::true_type>::value));
 
-  // duration 成员类型。
   EXPECT_TRUE((cxx14::is_same<ch::duration<long long>::rep, long long>::value));
   EXPECT_TRUE((cxx14::is_same<ch::duration<long long>::period,
                               cxx14::ratio<1> >::value));
@@ -384,7 +318,6 @@ TEST(ChronoTypeAttrCxx14, DefaultTemplateArgumentsAndMemberTypes)
   EXPECT_TRUE((cxx14::is_same<ch::seconds::period,
                               cxx14::ratio<1> >::value));
 
-  // time_point 成员类型（含自定义时钟的默认 duration）。
   EXPECT_TRUE((cxx14::is_same<ch::time_point<ch::system_clock>::clock,
                               ch::system_clock>::value));
   EXPECT_TRUE((cxx14::is_same<ch::time_point<ch::steady_clock,
@@ -399,7 +332,6 @@ TEST(ChronoTypeAttrCxx14, DefaultTemplateArgumentsAndMemberTypes)
                               ch::milliseconds>::value));
   EXPECT_TRUE((cxx14::is_same<test_time_point::rep, cxx14::int64_t>::value));
 
-  // 时钟成员类型。
   EXPECT_TRUE((cxx14::is_same<ch::system_clock::duration,
                               ch::nanoseconds>::value));
   EXPECT_TRUE((cxx14::is_same<ch::system_clock::rep, cxx14::int64_t>::value));
@@ -416,7 +348,6 @@ TEST(ChronoTypeAttrCxx14, DefaultTemplateArgumentsAndMemberTypes)
   EXPECT_TRUE((cxx14::is_same<ch::high_resolution_clock::time_point,
                               ch::time_point<ch::high_resolution_clock> >::value));
 
-  // is_steady 常量类型与值（标准：static constexpr bool）。
   EXPECT_FALSE((ch::system_clock::is_steady));
   EXPECT_TRUE((ch::steady_clock::is_steady));
   EXPECT_FALSE((ch::high_resolution_clock::is_steady));
@@ -427,7 +358,6 @@ TEST(ChronoTypeAttrCxx14, DefaultTemplateArgumentsAndMemberTypes)
                cxx14::remove_cv<decltype(ch::steady_clock::is_steady)>::type,
                bool>::value));
 
-  // 自然对齐与存储（GCC 6.4 基准：单成员；1.1.8 #21 已锁对齐，这里锁尺寸）。
   EXPECT_EQ(sizeof(cxx14::int64_t), sizeof(ch::seconds));
   EXPECT_EQ(alignof(cxx14::int64_t), alignof(ch::seconds));
   EXPECT_EQ(sizeof(ch::system_clock::duration),
@@ -437,13 +367,8 @@ TEST(ChronoTypeAttrCxx14, DefaultTemplateArgumentsAndMemberTypes)
   EXPECT_EQ(sizeof(RA), (size_t)1);
 }
 
-// ── 6) SFINAE / 转换 / common_type 边界 ──────────────────────────────
-// CONTRACT: chrono:62 —— SFINAE/转换/构造/赋值边界（非等价 rep、不同 period、跨时钟 time_point）与 std 一致
 TEST(ChronoTypeAttrCxx14, SfinaeAndConversionBoundaries)
 {
-  // 隐式转换：整秒→毫秒可隐式，毫秒→整秒不可；time_point 不从 duration
-  // 隐式，但可显式/直接构造；跨时钟 time_point 不可构造（C++14 无跨时钟
-  // 转换构造；C++20 才引入）。
   EXPECT_FALSE((cxx14::is_convertible<ch::milliseconds, ch::seconds>::value));
   EXPECT_FALSE((::std::is_convertible<sch::milliseconds, sch::seconds>::value));
   EXPECT_TRUE((cxx14::is_convertible<ch::seconds, ch::milliseconds>::value));
@@ -469,15 +394,12 @@ TEST(ChronoTypeAttrCxx14, SfinaeAndConversionBoundaries)
   EXPECT_FALSE((::std::is_constructible<sch::seconds,
                                         sch::time_point<sch::system_clock> >::value));
 
-  // common_type（duration 对、time_point 同钟对）。
   EXPECT_TRUE((cxx14::is_same<
                cxx14::common_type<ch::seconds, ch::milliseconds>::type,
                ch::milliseconds>::value));
   EXPECT_TRUE((::std::is_same<
                ::std::common_type<sch::seconds, sch::milliseconds>::type,
                sch::milliseconds>::value));
-  // 同钟 time_point 对的 common_type 为自身；time_point 与 duration 的组合
-  // 是契约 #8 的硬错误边界（GCC 6.4/GCC 13 同形），故此处不实例化。
   EXPECT_TRUE((cxx14::is_same<
                cxx14::common_type<ch::time_point<ch::system_clock>,
                                   ch::time_point<ch::system_clock> >::type,
@@ -491,8 +413,6 @@ TEST(ChronoTypeAttrCxx14, SfinaeAndConversionBoundaries)
                                   ch::time_point<test_clock> >::type,
                test_time_point>::value));
 
-  // treat_as_floating_point 与 duration_values（1.1.6 #16/#17：#C++14
-  // min()==lowest()，浮点 -max；零/极值均由公共接口提供，无额外静态成员）。
   EXPECT_FALSE((ch::treat_as_floating_point<int>::value));
   EXPECT_TRUE((ch::treat_as_floating_point<double>::value));
   EXPECT_TRUE((::std::is_base_of<cxx14::false_type,
@@ -509,4 +429,4 @@ TEST(ChronoTypeAttrCxx14, SfinaeAndConversionBoundaries)
                -ch::duration_values<double>::max()));
 }
 
-} // namespace
+}

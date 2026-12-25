@@ -1,15 +1,3 @@
-// Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
-// 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
-// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
-
-// container 关联容器半区：`multimap` / `multiset` 单元测试。
-//
-// 契约来源：docs/test-contract/container-associative.md §1.1 的 A/B 行
-// （#1–#8、#10、#11；多重容器语义：等价键可重复、insert 返回 iterator、
-// count/equal_range 返回多个、比较按多重集）。
-// 只使用公开聚合头；纯 C++98 + gtest。
 #include <gtest/gtest.h>
 
 #include <cxx14/container/container.hpp>
@@ -58,11 +46,8 @@ void collect_values(const Container& c, int* values, std::size_t capacity,
   *count = n;
 }
 
-} // namespace
+}
 
-// CONTRACT: container-associative:1
-// 类型别名：multimap 的 value_type = pair<const Key, T> 且有 value_compare；
-// multiset 的 key_type == value_type 且 value_compare == key_compare。
 TEST(AssocMulti, TypeAliases)
 {
   EXPECT_TRUE((cxx14::is_same<IntMultiMap::key_type, int>::value));
@@ -92,8 +77,6 @@ TEST(AssocMulti, TypeAliases)
                               std::ptrdiff_t>::value));
 }
 
-// CONTRACT: container-associative:2
-// 构造族：默认/比较器/比较器+分配器/单参分配器/范围族/拷贝/拷贝+alloc/tag 移动。
 TEST(AssocMulti, Constructors)
 {
   IntMultiMap defaulted_map;
@@ -216,8 +199,6 @@ TEST(AssocMulti, Constructors)
   EXPECT_EQ(static_cast<std::size_t>(0), unequal_set_source.size());
 }
 
-// CONTRACT: container-associative:3
-// 赋值：copy assign 不传播 allocator；tag 移动赋值相等/不等分派；自赋值安全。
 TEST(AssocMulti, Assignment)
 {
   assoc_support::AllocLedger::reset();
@@ -268,8 +249,6 @@ TEST(AssocMulti, Assignment)
   EXPECT_EQ(static_cast<std::size_t>(2), self_tag.size());
 }
 
-// CONTRACT: container-associative:4
-// 迭代器：等价键在 key 升序中相邻；反向对称；cbegin/cend/crbegin/crend。
 TEST(AssocMulti, Iterators)
 {
   IntMultiMap m;
@@ -311,11 +290,9 @@ TEST(AssocMulti, Iterators)
   EXPECT_EQ(2, values[1]);
   EXPECT_EQ(2, values[2]);
   EXPECT_EQ(2, *s.rbegin());
-  EXPECT_EQ(2, *s.crbegin()); // 反向迭代器指向末元素
+  EXPECT_EQ(2, *s.crbegin());
 }
 
-// CONTRACT: container-associative:5
-// 容量：empty / size / max_size 随插入/清空变化（重复键计入 size）。
 TEST(AssocMulti, Capacity)
 {
   IntMultiMap m;
@@ -339,29 +316,26 @@ TEST(AssocMulti, Capacity)
   EXPECT_EQ(static_cast<std::size_t>(0), s.size());
 }
 
-// CONTRACT: container-associative:6
-// multimap 修改器：insert（value/tag/hint/range/互操作 pair）返回 iterator、
-// 等价键重复插入、emplace 0~8、emplace_hint、erase(pos/range/key)、swap。
 TEST(AssocMulti, MultiMapModifiers)
 {
   IntMultiMap m;
   IntMultiMap::iterator it = m.insert(cxx14::make_pair(1, 10));
   EXPECT_EQ(1, it->first);
   EXPECT_EQ(10, it->second);
-  it = m.insert(cxx14::make_pair(1, 11)); // 等价键可重复
+  it = m.insert(cxx14::make_pair(1, 11));
   EXPECT_EQ(11, it->second);
   EXPECT_EQ(static_cast<std::size_t>(2), m.size());
 
   IntMultiMap::value_type tagged(cxx14::make_pair(2, 20));
   EXPECT_EQ(2, m.insert(cxx14::move(tagged))->first);
 
-  m.insert(m.begin(), cxx14::make_pair(3, 30)); // hint + iterator
-  m.insert(m.cbegin(), cxx14::make_pair(3, 31)); // hint + const_iterator
+  m.insert(m.begin(), cxx14::make_pair(3, 30));
+  m.insert(m.cbegin(), cxx14::make_pair(3, 31));
   IntMultiMap::value_type tagged_hint(cxx14::make_pair(4, 40));
   m.insert(m.cbegin(), cxx14::move(tagged_hint));
 
-  m.insert(std::make_pair(5, 50)); // std::pair 互操作
-  m.insert(cxx14::make_pair(6, 60)); // cxx14::pair 互操作
+  m.insert(std::make_pair(5, 50));
+  m.insert(cxx14::make_pair(6, 60));
 
   const cxx14::pair<int, int> range[] = {cxx14::make_pair(7, 70),
                                          cxx14::make_pair(7, 71)};
@@ -369,7 +343,6 @@ TEST(AssocMulti, MultiMapModifiers)
   EXPECT_EQ(static_cast<std::size_t>(2), m.count(3));
   EXPECT_EQ(static_cast<std::size_t>(2), m.count(7));
 
-  // emplace 0~8 元。
   cxx14::multimap<int, assoc_support::Multi> em;
   em.emplace();
   em.emplace(cxx14::make_pair(1, assoc_support::Multi(1)));
@@ -396,7 +369,6 @@ TEST(AssocMulti, MultiMapModifiers)
   hint_em.emplace_hint(hint_em.end(), 8, 1, 2, 3, 4, 5, 6, 7);
   EXPECT_EQ(static_cast<std::size_t>(9), hint_em.size());
 
-  // erase(pos) / erase(const_iterator) / erase(range) / erase(key)。
   IntMultiMap erasing;
   erasing.insert(cxx14::make_pair(1, 1));
   erasing.insert(cxx14::make_pair(2, 2));
@@ -410,7 +382,6 @@ TEST(AssocMulti, MultiMapModifiers)
   IntMultiMap::iterator last = erasing.erase(erasing.begin(), erasing.end());
   EXPECT_TRUE(last == erasing.end());
 
-  // swap 成员与非成员。
   IntMultiMap left;
   left.insert(cxx14::make_pair(1, 1));
   IntMultiMap right;
@@ -424,9 +395,6 @@ TEST(AssocMulti, MultiMapModifiers)
   EXPECT_EQ(static_cast<std::size_t>(2), left.size());
 }
 
-// CONTRACT: container-associative:6
-// multiset 修改器：insert 返回 iterator、等价键重复、emplace 0~8、emplace_hint、
-// erase(pos/range/key)、swap。
 TEST(AssocMulti, MultiSetModifiers)
 {
   IntMultiSet s;
@@ -496,9 +464,6 @@ TEST(AssocMulti, MultiSetModifiers)
   EXPECT_EQ(static_cast<std::size_t>(2), left.size());
 }
 
-// CONTRACT: container-associative:7
-// 查找：count/find/lower_bound/upper_bound/equal_range 的 const/非 const 形态；
-// 等价键区间 [lower_bound, upper_bound) 连续且长度为多重性。
 TEST(AssocMulti, Lookup)
 {
   IntMultiMap m;
@@ -561,11 +526,9 @@ TEST(AssocMulti, Lookup)
   EXPECT_EQ(2, *cs.lower_bound(2));
   EXPECT_EQ(3, *cs.upper_bound(2));
   EXPECT_TRUE(cs.equal_range(9).first == cs.equal_range(9).second);
-  EXPECT_TRUE(s.upper_bound(8) == s.end()); // upper_bound(8) 越过末元素
+  EXPECT_TRUE(s.upper_bound(8) == s.end());
 }
 
-// CONTRACT: container-associative:8
-// 观察器：key_comp / value_comp 返回比较器副本；value_comp 只比较 key。
 TEST(AssocMulti, Observers)
 {
   StatefulMultiMap m((assoc_support::StatefulLess(5)));
@@ -584,8 +547,6 @@ TEST(AssocMulti, Observers)
   EXPECT_TRUE(s.key_comp()(1, 2));
 }
 
-// CONTRACT: container-associative:10
-// 分配器感知：get_allocator 返回构造用分配器；插入/拷贝/赋值/swap/clear 配平。
 TEST(AssocMulti, AllocatorBalance)
 {
   assoc_support::AllocLedger::reset();
@@ -637,8 +598,6 @@ TEST(AssocMulti, AllocatorBalance)
   EXPECT_TRUE(assoc_support::AllocLedger::balanced());
 }
 
-// CONTRACT: container-associative:11
-// 非成员比较：多重容器按多重集语义（同大小但多重性不同则不相等）。
 TEST(AssocMulti, Comparisons)
 {
   IntMultiMap empty;
@@ -653,7 +612,7 @@ TEST(AssocMulti, Comparisons)
   two.insert(cxx14::make_pair(2, 20));
 
   IntMultiMap empty_other;
-  EXPECT_TRUE(empty == empty_other); // 等价关系（不同对象）
+  EXPECT_TRUE(empty == empty_other);
   EXPECT_TRUE(one == same_content);
   EXPECT_FALSE(one == empty);
   EXPECT_FALSE(one == one_other);
@@ -682,7 +641,7 @@ TEST(AssocMulti, Comparisons)
   EXPECT_TRUE(a == same_a);
   EXPECT_FALSE(a == different_multiplicity);
   EXPECT_TRUE(a != different_multiplicity);
-  EXPECT_TRUE(a < different_multiplicity); // {1,1,2} < {1,2,2}
+  EXPECT_TRUE(a < different_multiplicity);
   EXPECT_FALSE(different_multiplicity < a);
   IntMultiSet empty_set;
   EXPECT_TRUE(empty_set < a);

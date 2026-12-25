@@ -2,18 +2,6 @@
 #ifndef BOOST_MPL_AUX_BEGIN_END_IMPL_HPP_INCLUDED
 #define BOOST_MPL_AUX_BEGIN_END_IMPL_HPP_INCLUDED
 
-// Copyright Aleksey Gurtovoy 2000-2004
-//
-// Distributed under the Boost Software License, Version 1.0.
-// (See accompanying file LICENSE_1_0.txt or copy at 
-// http://www.boost.org/LICENSE_1_0.txt)
-//
-// See http://www.boost.org/libs/mpl for documentation.
-
-// $Id$
-// $Date$
-// $Revision$
-
 #include <boost/mpl/begin_end_fwd.hpp>
 #include <boost/mpl/sequence_tag_fwd.hpp>
 #include <boost/mpl/void.hpp>
@@ -41,10 +29,6 @@ struct end_type
 
 }
 
-// default implementation; conrete sequences might override it by 
-// specializing either the 'begin_impl/end_impl' or the primary 
-// 'begin/end' templates
-
 template< typename Tag >
 struct begin_impl
 {
@@ -65,8 +49,6 @@ struct end_impl
     };
 };
 
-// specialize 'begin_trait/end_trait' for two pre-defined tags
-
 #   define AUX778076_IMPL_SPEC(name, tag, result) \
 template<> \
 struct name##_impl<tag> \
@@ -76,15 +58,10 @@ struct name##_impl<tag> \
         typedef result type; \
     }; \
 }; \
-/**/
 
-// a sequence with nested 'begin/end' typedefs; just query them
 AUX778076_IMPL_SPEC(begin, nested_begin_end_tag, typename Sequence::begin)
 AUX778076_IMPL_SPEC(end, nested_begin_end_tag, typename Sequence::end)
 
-// if a type 'T' does not contain 'begin/end' or 'tag' members 
-// and doesn't specialize either 'begin/end' or 'begin_impl/end_impl' 
-// templates, then we end up here
 AUX778076_IMPL_SPEC(begin, non_sequence_tag, void_)
 AUX778076_IMPL_SPEC(end, non_sequence_tag, void_)
 AUX778076_IMPL_SPEC(begin, na, void_)
@@ -98,4 +75,4 @@ BOOST_MPL_ALGORITM_TRAITS_LAMBDA_SPEC_IMPL(1,end_impl)
 
 }}
 
-#endif // BOOST_MPL_AUX_BEGIN_END_IMPL_HPP_INCLUDED
+#endif

@@ -1,7 +1,3 @@
-/*
- * Copyright (c) 2018-2022 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #include <iterator>
 #include <list>
 #include <vector>
@@ -56,9 +52,6 @@ namespace
 TEST_CASE( "hybrid_adapter with many sorters",
            "[hybrid_adapter]" )
 {
-    // Check that hybrid_adapter scales even when there are
-    // a great many sorters involved, especially check that
-    // the indices scale well
 
     cppsort::hybrid_adapter<
         bidirectional_sorter,

@@ -1,14 +1,3 @@
-// Range v3 library
-//
-//  Copyright Eric Niebler 2014-present
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-
 #include <map>
 #include <vector>
 
@@ -67,7 +56,7 @@ namespace
 #if !defined(__GNUC__) || defined(__clang__) || __GNUC__ > 4
         CPP_assert(can_convert_to<B &&, A &&>());
         CPP_assert(can_convert_to<B &, A &&>());
-#endif // old GCC dynamic_cast bug
+#endif
         CPP_assert(!can_convert_to<B &&, A &>());
         CPP_assert(can_convert_to<A &&, B &&>());
         CPP_assert(!can_convert_to<A &&, B &>());
@@ -82,7 +71,7 @@ namespace
         CPP_assert(!can_convert_to<incomplete &&, incomplete &>());
         CPP_assert(!can_convert_to<incomplete &, incomplete &&>());
     }
-} // unnamed namespace
+}
 
 int main()
 {
@@ -109,7 +98,6 @@ int main()
     {
 #if RANGES_CXX_DEDUCTION_GUIDES >= RANGES_CXX_DEDUCTION_GUIDES_17
 #if defined(__clang__) && __clang_major__ < 6
-        // Workaround https://bugs.llvm.org/show_bug.cgi?id=33314
         RANGES_DIAGNOSTIC_PUSH
         RANGES_DIAGNOSTIC_IGNORE_UNDEFINED_FUNC_TEMPLATE
 #endif
@@ -175,7 +163,6 @@ int main()
         CHECK((i - j) == 0);
     }
     
-    // Regression test for #446
     {
         auto vec = std::vector<short>{begin(ten_ints), end(ten_ints)};
         ::check_equal(any_view<int>{vec}, ten_ints);
@@ -199,7 +186,6 @@ int main()
         ::check_equal(v, ten_ints);
     }
     
-    // Regression test for #880
     {
         using namespace ranges;
         std::map<int, int> mm{ {0, 1}, {2, 3} };
@@ -208,7 +194,6 @@ int main()
         (void)as_any;
     }
     
-    // Regression test for #1101
     {
         using namespace ranges;
         std::vector<int> v = { 1, 2, 3, 4, 5 };
@@ -217,8 +202,8 @@ int main()
             any_view<int, category::random_access | category::sized>;
     
         SizedAnyView av1 = v;
-        SizedAnyView av2 = av1 | views::transform( [](auto){ return 0; } ); // fail
-        SizedAnyView av3 = av1 | views::tail; // fail
+        SizedAnyView av2 = av1 | views::transform( [](auto){ return 0; } );
+        SizedAnyView av3 = av1 | views::tail;
     }
     
     test_polymorphic_downcast();

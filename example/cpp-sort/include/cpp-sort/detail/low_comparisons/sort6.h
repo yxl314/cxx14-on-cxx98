@@ -1,13 +1,6 @@
-/*
- * Copyright (c) 2015-2021 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #ifndef CPPSORT_DETAIL_LOW_COMPARISONS_SORT6_H_
 #define CPPSORT_DETAIL_LOW_COMPARISONS_SORT6_H_
 
-////////////////////////////////////////////////////////////
-// Headers
-////////////////////////////////////////////////////////////
 #include "../rotate_right.h"
 #include <cxx14/cxx14.hpp>
 
@@ -35,13 +28,9 @@ namespace detail
             auto&& comp = utility::as_function(compare);
             auto&& proj = utility::as_function(projection);
 
-            // Order elements pair-wise
-
             iter_swap_if(first, first + 1u, compare, projection);
             iter_swap_if(first + 2u, first + 3u, compare, projection);
             iter_swap_if(first + 4u, first + 5u, compare, projection);
-
-            // Order pairs of elements by max value
 
             if (comp(proj(first[3u]), proj(first[1u]))) {
                 iter_swap(first, first + 2u);
@@ -68,10 +57,7 @@ namespace detail
                 }
             }
 
-            // Merge-insert minimal elements
-
             if (comp(proj(first[4u]), proj(first[1u]))) {
-                // Insert last element in [0, 1, 3]
                 if (comp(proj(first[4u]), proj(first[0u]))) {
                     rotate_right<5u>(first);
                 } else {
@@ -81,7 +67,6 @@ namespace detail
                 if (comp(proj(first[4u]), proj(first[3u]))) {
                     rotate_right<3u>(first + 2u);
                 } else {
-                    // Insert 2 in [0, 1, 3]
                     if (comp(proj(first[2u]), proj(first[0u]))) {
                         rotate_right<3u>(first);
                     } else {
@@ -92,7 +77,6 @@ namespace detail
                 }
             }
 
-            // Insert 3 in [0, 1, 2]
             if (comp(proj(first[3u]), proj(first[1u]))) {
                 if (comp(proj(first[3u]), proj(first[0u]))) {
                     rotate_right<4u>(first);
@@ -107,4 +91,4 @@ namespace detail
     };
 }}
 
-#endif // CPPSORT_DETAIL_LOW_COMPARISONS_SORT6_H_
+#endif

@@ -1,22 +1,3 @@
-// Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
-// 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
-// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
-
-// tests/regression/smart_ptr/hunt_r1_c4_01_test.cpp
-//
-// 回归：HUNT-R1-C4-01 —— `__shared_ptr<T, Lp>` 的**双指针对**有序比较
-// （< <= > >=）曾因 compare_ops.hpp 的 lt_common 以 shared_ptr 自身类型做
-// common_type（而非元素指针类型 element_type*）而不可实例化：比较器把 get()
-// 的裸指针隐式转为 __shared_ptr（explicit 构造）→ 重载失败。
-// 本用例在三档锁策略、同型/异型（含 const 元素）下断言 6 种比较可实例化，
-// 且满足严格弱序的全部代数性质。
-//
-// 纯 C++98、只用公开聚合头、无平台/编译器/语言标准分支。
-// 「与 std::less / 裸指针全序一致」的 std 对拍见
-// tests/cxx14/smart_ptr/smart_ptr_compare_order_test.cpp。
-
 #include <gtest/gtest.h>
 
 #include <cxx14/smart_ptr/smart_ptr.hpp>
@@ -42,19 +23,16 @@ void check_internal_shared_ordered()
   cxx14::__shared_ptr<int, _Lp> third(new int(30));
   cxx14::__shared_ptr<int, _Lp> first_copy(first);
 
-  // 4 个有序运算符全部可实例化，且 <=/>/>= 与 < 的对称定义一致。
   EXPECT_EQ(!(second < first), first <= second);
   EXPECT_EQ(!(first < second), second <= first);
   EXPECT_EQ(second < first, first > second);
   EXPECT_EQ(!(first < second), first >= second);
 
-  // 同一对象的别名拷贝：有序比较等价。
   EXPECT_TRUE(first <= first_copy);
   EXPECT_TRUE(first >= first_copy);
   EXPECT_FALSE(first < first_copy);
   EXPECT_FALSE(first > first_copy);
 
-  // 严格弱序：非自反 + 反对称 + 三歧性 + 传递。
   EXPECT_FALSE(first < first);
   EXPECT_FALSE(first > first);
   EXPECT_FALSE(first < second && second < first);
@@ -68,8 +46,6 @@ void check_internal_shared_ordered()
       EXPECT_TRUE(third < first);
     }
 
-  // 异型：同一对象在 Derived/Base 两个静态类型下的比较（common_type<D*, B*>
-  // 取复合指针类型，派生→基地址调整），仍必须是严格弱序。
   cxx14::__shared_ptr<derived, _Lp> as_derived(new derived);
   cxx14::__shared_ptr<base, _Lp> as_base(as_derived, as_derived.get());
   cxx14::__shared_ptr<base, _Lp> unrelated_base(new base);
@@ -79,11 +55,9 @@ void check_internal_shared_ordered()
   EXPECT_FALSE(as_base < as_derived);
   EXPECT_TRUE(as_derived == as_base);
 
-  // 无关对象之间三歧性成立（严格全序）。
   EXPECT_TRUE((as_derived < unrelated_base) != (unrelated_base < as_derived));
   EXPECT_FALSE(as_derived == unrelated_base);
 
-  // 异型 const 元素：common_type<int*, const int*> == const int*。
   cxx14::__shared_ptr<int, _Lp> as_mutable(new int(5));
   cxx14::__shared_ptr<const int, _Lp> as_const(as_mutable, as_mutable.get());
   EXPECT_TRUE(as_const <= as_mutable);
@@ -92,9 +66,8 @@ void check_internal_shared_ordered()
   EXPECT_FALSE(as_const > as_mutable);
 }
 
-} // namespace
+}
 
-// REGRESSION: HUNT-R1-C4-01
 TEST(SmartPtrRegression, HuntR1C401InternalSharedOrderedComparison)
 {
   check_internal_shared_ordered<cxx14::_S_single>();

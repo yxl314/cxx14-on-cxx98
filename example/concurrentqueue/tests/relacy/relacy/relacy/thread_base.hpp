@@ -1,12 +1,3 @@
-/*  Relacy Race Detector
- *  Copyright (c) 2008-2013, Dmitry S. Vyukov
- *  All rights reserved.
- *  This software is provided AS-IS with no warranty, either express or implied.
- *  This software is distributed under a license and may not be copied,
- *  modified or distributed except as expressly authorized under the
- *  terms of the license contained in the file LICENSE in this distribution.
- */
-
 #ifndef RL_THREAD_BASE_HPP
 #define RL_THREAD_BASE_HPP
 #ifdef _MSC_VER
@@ -15,9 +6,6 @@
 
 #include "base.hpp"
 #include "context_base.hpp"
-//#include "test_suite.hpp"
-//#include "memory_order.hpp"
-//#include "foreach.hpp"
 
 
 namespace rl
@@ -59,7 +47,7 @@ public:
     virtual unpark_reason atomic_wait(atomic_data* RL_RESTRICT data, bool is_timed, bool allow_spurious_wakeup, debug_info_param info) = 0;
     virtual thread_id_t atomic_wake(atomic_data* RL_RESTRICT data, thread_id_t count, debug_info_param info) = 0;
 
-    virtual ~thread_info_base() {} // just to calm down gcc
+    virtual ~thread_info_base() {}
 
     fiber_t fiber_;
     thread_id_t const index_;
@@ -73,7 +61,6 @@ public:
     int errno_;
     void* (*dynamic_thread_func_)(void*);
     void* dynamic_thread_param_;
-    //unsigned disable_history_;
 
     thread_info_base(thread_id_t index, timestamp_t* acq_rel_order)
         : index_(index)

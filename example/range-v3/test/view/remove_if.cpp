@@ -1,14 +1,3 @@
-// Range v3 library
-//
-//  Copyright Eric Niebler 2014-present
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-
 #include <array>
 #include <vector>
 #include <iterator>
@@ -99,7 +88,6 @@ int main()
     }
 
     {
-        // Test remove_if with a mutable lambda
         bool flag = true;
         auto mutable_rng = views::remove_if(rgi, [flag](int) mutable { return flag = !flag;});
         ::check_equal(mutable_rng, {1,3,5,7,9});
@@ -123,42 +111,35 @@ int main()
     }
 
     {
-        // Defend against regression of #793
         int const some_ints[] = {1, 2, 3};
         auto a = some_ints | ranges::views::remove_if([](int val) { return val > 0; });
         CHECK(a.empty());
     }
 
     {
-        // with projection
         const std::vector<my_data> some_my_datas{{1}, {2}, {3}, {4}};
 
         {
-            // views::remove_if without pipe
             auto rng = ranges::views::remove_if(some_my_datas, is_even(), &my_data::i);
             ::check_equal(rng, std::vector<my_data>{{1}, {3}});
         }
 
         {
-            // views::remove_if with pipe
             auto rng = some_my_datas | ranges::views::remove_if(is_even(), &my_data::i);
             ::check_equal(rng, std::vector<my_data>{{1}, {3}});
         }
 
         {
-            // views::filter without pipe
             auto rng = ranges::views::filter(some_my_datas, is_even(), &my_data::i);
             ::check_equal(rng, std::vector<my_data>{{2}, {4}});
         }
 
         {
-            // views::filter with pipe
             auto rng = some_my_datas | ranges::views::filter(is_even(), &my_data::i);
             ::check_equal(rng, std::vector<my_data>{{2}, {4}});
         }
     }
 
-    // test constexpr binding
     {
         using namespace ranges;
         constexpr std::array<int, 4> is = {{1,2,3,4}};
@@ -173,7 +154,6 @@ int main()
         CHECK(rng.empty());
     }
 
-    // test issue #1424 <https://github.com/ericniebler/range-v3/issues/1424>
     {
         std::vector<int> v{1, 2, 3, 4};
         auto rng = views::filter(v, is_odd());

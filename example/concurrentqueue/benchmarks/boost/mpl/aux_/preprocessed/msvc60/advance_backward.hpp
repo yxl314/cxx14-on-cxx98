@@ -1,14 +1,4 @@
 
-// Copyright Aleksey Gurtovoy 2000-2004
-//
-// Distributed under the Boost Software License, Version 1.0. 
-// (See accompanying file LICENSE_1_0.txt or copy at 
-// http://www.boost.org/LICENSE_1_0.txt)
-//
-
-// Preprocessed version of "boost/mpl/aux_/advance_backward.hpp" header
-// -- DO NOT modify by hand!
-
 namespace boost { namespace mpl { namespace aux {
 
 template< long N > struct advance_backward;
@@ -21,7 +11,6 @@ struct advance_backward<0>
         typedef iter0 type;
     };
 
-    /// ETI workaround
     template<> struct apply<int>
     {
         typedef int type;
@@ -39,7 +28,6 @@ struct advance_backward<1>
         typedef iter1 type;
     };
 
-    /// ETI workaround
     template<> struct apply<int>
     {
         typedef int type;
@@ -58,7 +46,6 @@ struct advance_backward<2>
         typedef iter2 type;
     };
 
-    /// ETI workaround
     template<> struct apply<int>
     {
         typedef int type;
@@ -78,7 +65,6 @@ struct advance_backward<3>
         typedef iter3 type;
     };
 
-    /// ETI workaround
     template<> struct apply<int>
     {
         typedef int type;
@@ -99,7 +85,6 @@ struct advance_backward<4>
         typedef iter4 type;
     };
 
-    /// ETI workaround
     template<> struct apply<int>
     {
         typedef int type;

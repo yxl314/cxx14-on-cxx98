@@ -1,16 +1,3 @@
-/// \file
-// Range v3 library
-//
-//  Copyright Eric Niebler 2013-present
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-//
-
 #ifndef RANGES_V3_VIEW_CONST_HPP
 #define RANGES_V3_VIEW_CONST_HPP
 
@@ -33,8 +20,6 @@
 
 namespace ranges
 {
-    /// \addtogroup group-views
-    /// @{
     template<typename Rng>
     struct const_view : view_adaptor<const_view<Rng>, Rng>
     {
@@ -51,7 +36,7 @@ namespace ranges
                 common_reference_t<value_ const &&, range_rvalue_reference_t<CRng>>;
             adaptor() = default;
             template(bool Other)(
-                requires Const && CPP_NOT(Other)) //
+                requires Const && CPP_NOT(Other))
                 constexpr adaptor(adaptor<Other>)
             {}
             reference_ read(iterator_t<CRng> const & it) const
@@ -69,7 +54,7 @@ namespace ranges
             return {};
         }
         CPP_member
-        auto begin_adaptor() const //
+        auto begin_adaptor() const
             -> CPP_ret(adaptor<true>)(
                 requires range<Rng const>)
         {
@@ -80,7 +65,7 @@ namespace ranges
             return {};
         }
         CPP_member
-        auto end_adaptor() const //
+        auto end_adaptor() const
             -> CPP_ret(adaptor<true>)(
                 requires range<Rng const>)
         {
@@ -107,12 +92,12 @@ namespace ranges
     };
 
     template<typename Rng>
-    RANGES_INLINE_VAR constexpr bool enable_borrowed_range<const_view<Rng>> = //
+    RANGES_INLINE_VAR constexpr bool enable_borrowed_range<const_view<Rng>> =
         enable_borrowed_range<Rng>;
 
 #if RANGES_CXX_DEDUCTION_GUIDES >= RANGES_CXX_DEDUCTION_GUIDES_17
     template<typename Rng>
-    const_view(Rng &&) //
+    const_view(Rng &&)
         -> const_view<views::all_t<Rng>>;
 #endif
 
@@ -128,12 +113,9 @@ namespace ranges
             }
         };
 
-        /// \relates const_fn
-        /// \ingroup group-views
         RANGES_INLINE_VARIABLE(view_closure<const_fn>, const_)
-    } // namespace views
-    /// @}
-} // namespace ranges
+    }
+}
 
 #include <range/v3/detail/epilogue.hpp>
 #include <range/v3/detail/satisfy_boost_range.hpp>

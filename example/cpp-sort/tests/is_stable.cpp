@@ -1,7 +1,3 @@
-/*
- * Copyright (c) 2016-2022 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #include <functional>
 #include <vector>
 #include <catch2/catch_test_macros.hpp>
@@ -15,8 +11,6 @@
 TEST_CASE( "test is_stable with raw sorters",
            "[is_stable]" )
 {
-    // Exhaustive test for every scenario where is_sorter is
-    // supposed to trivially fall back to is_always_stable
 
     using cppsort::is_stable;
     using cppsort::utility::identity;
@@ -103,8 +97,6 @@ TEST_CASE( "test is_stable with raw sorters",
 
     SECTION( "low_comparisons_sorter" )
     {
-        // Many fixed-size sorters define is_always_stable through
-        // sorter_traits, which makes this test interesting
         using sorter = cppsort::low_comparisons_sorter<8>;
         STATIC_CHECK( not is_stable<sorter(int(&)[8])>::value );
     }

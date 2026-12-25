@@ -1,13 +1,6 @@
-/*
- * Copyright (c) 2016-2025 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #ifndef CPPSORT_PROBES_H_
 #define CPPSORT_PROBES_H_
 
-////////////////////////////////////////////////////////////
-// Headers
-////////////////////////////////////////////////////////////
 #include <cpp-sort/probes/block.h>
 #include <cpp-sort/probes/dis.h>
 #include <cpp-sort/probes/enc.h>
@@ -23,4 +16,4 @@
 #include <cpp-sort/probes/spear.h>
 #include <cpp-sort/probes/sus.h>
 
-#endif // CPPSORT_PROBES_H_
+#endif

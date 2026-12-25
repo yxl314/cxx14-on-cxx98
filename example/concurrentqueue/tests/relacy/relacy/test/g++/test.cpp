@@ -1,8 +1,3 @@
-//#ifdef _FORTIFY_SOURCE
-//#undef _FORTIFY_SOURCE
-//#endif
-//#define _FORTIFY_SOURCE 0
-
 #include "../../relacy/pthread.h"
 
 class queue_t
@@ -117,8 +112,5 @@ int main()
 {
     rl::test_params p;
     p.iteration_count = 100000;
-    //p.search_type = rl::sched_full;
-    //p.context_bound = 5;
-    //p.execution_depth_limit = 200;
     rl::execute<queue_test, 4>(p);
 }

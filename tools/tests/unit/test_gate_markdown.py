@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """gate.markdown：markdown 表格单元格切分、分组与列定位。"""
 
 from gate.markdown import (find_column, is_divider_row, iter_tables,

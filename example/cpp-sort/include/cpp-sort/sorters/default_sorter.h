@@ -1,13 +1,6 @@
-/*
- * Copyright (c) 2015-2021 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #ifndef CPPSORT_SORTERS_DEFAULT_SORTER_H_
 #define CPPSORT_SORTERS_DEFAULT_SORTER_H_
 
-////////////////////////////////////////////////////////////
-// Headers
-////////////////////////////////////////////////////////////
 #include <utility>
 #include <cpp-sort/adapters/hybrid_adapter.h>
 #include <cpp-sort/adapters/self_sort_adapter.h>
@@ -20,11 +13,7 @@
 
 namespace cppsort
 {
-    ////////////////////////////////////////////////////////////
-    // Stable sorter
 
-    // Declare the specialization first to avoid deprecation
-    // warning at definition time
     struct default_sorter;
 
     template<>
@@ -37,9 +26,6 @@ namespace cppsort
             stable_adapter()
         {}
     };
-
-    ////////////////////////////////////////////////////////////
-    // Unstable sorter
 
     struct CPPSORT_DEPRECATED("default_sorter is deprecated and will be removed in version 2.0.0")
     default_sorter:
@@ -56,4 +42,4 @@ namespace cppsort
     {};
 }
 
-#endif // CPPSORT_SORTERS_DEFAULT_SORTER_H_
+#endif

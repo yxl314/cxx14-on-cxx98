@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """tools/test_purity.py 单元测试：R1–R15 规则、扫描范围、报告与 CLI 入口。
 
 覆盖口径：直接导入 ``tools/test_purity.py``，逐规则构造合成源码文本/合成
@@ -24,9 +23,6 @@ CMAKE_FILE = tp.CMAKE_FILE
 PROFILE_FILE = tp.PROFILE_FILE
 
 
-# ---------------------------------------------------------------------------
-# 合成仓库 / 执行辅助
-# ---------------------------------------------------------------------------
 def _clean(tmp_path, name="clean"):
     root = os.path.join(str(tmp_path), name)
     _write(os.path.join(root, "include", tp.PKG, "cxx14.hpp"), "// umbrella\n")
@@ -76,9 +72,6 @@ def _violations(src, rule, name="x_test.cpp", rel=None):
     return res.violations[rule]
 
 
-# ---------------------------------------------------------------------------
-# 基础对象
-# ---------------------------------------------------------------------------
 def test_scan_result_and_registry():
     assert tp.RULE_IDS == tuple("R%d" % i for i in range(1, 17))
     assert [rid for rid, _t in tp.RULES] == list(tp.RULE_IDS)
@@ -108,14 +101,10 @@ def test_header_classifiers():
     assert tp._is_public_header("cxx14/version.hpp")
     assert tp._is_public_header("cxx14/move/move.hpp")
     assert not tp._is_public_header("cxx14/move/detail/impl.hpp")
-    # 大小写/反斜杠归一化
     assert tp._is_platform_header("Windows.H")
     assert tp._is_platform_header("cxx14\\detail\\platform\\abi\\eh.hpp")
 
 
-# ---------------------------------------------------------------------------
-# R1 / R3 / R4 include 规则
-# ---------------------------------------------------------------------------
 def test_check_includes_clean():
     src = (
         "#include <cxx14/cxx14.hpp>\n"
@@ -184,9 +173,6 @@ def test_check_includes_line_continuation_and_quoted_system():
     assert _violations(src, "R1") == []
 
 
-# ---------------------------------------------------------------------------
-# R2 条件分支 / pragma / 探测标识符
-# ---------------------------------------------------------------------------
 _GUARD_OK = (
     "#ifndef CXX14_TESTS_DEMO_X_HPP\n"
     "#define CXX14_TESTS_DEMO_X_HPP\n"
@@ -198,11 +184,9 @@ _GUARD_OK = (
 def test_check_platform_branch_clean_and_guard_forms():
     assert _violations("#include <string>\n", "R2") == []
     assert _violations(_GUARD_OK, "R2", rel="tests/support/x.hpp") == []
-    # 空行/注释不影响 guard 识别
     guard2 = ("\n// head\n#ifndef X_HPP\n\n#define X_HPP\n"
               "int x;\n\n#endif // X_HPP\n")
     assert _violations(guard2, "R2", rel="tests/support/x.hpp") == []
-    # 已注释掉的分支不算
     assert _violations("// #if 0\n/* #ifdef _MSC_VER */\n", "R2") == []
 
 
@@ -227,7 +211,6 @@ def test_check_platform_branch_directives():
     for src in ("#if 1\n#endif\n", "#ifdef _MSC_VER\n#endif\n",
                 "#ifndef X\n#endif\n", "#elif 1\n", "#else\n"):
         assert _violations(src, "R2") != [], src
-    # 独立 #endif 也属非法条件指令（无配对 include guard）
     assert _violations("#endif\n", "R2") != []
 
 
@@ -247,9 +230,6 @@ def test_check_platform_branch_pragma_and_identifiers():
         assert any(tok in b for b in bad), tok
 
 
-# ---------------------------------------------------------------------------
-# R9 测试侧宏 / 弱化（+ R5/R6 gtest）
-# ---------------------------------------------------------------------------
 def test_check_weakening_banned_macros():
     for tok in ("CXX14_TEST_STD_LEVEL", "CXX14_TEST_TT_A3_EXACT",
                 "CXX14_TT_TRAIT_EXACT", "CXX14_TT_CXX11", "CXX14_TT_EXACT_OR",
@@ -346,9 +326,6 @@ def test_check_gtest_clean_and_violations():
     assert len(res.violations["R5"]) >= 9
 
 
-# ---------------------------------------------------------------------------
-# R10 / R11 / R12 std oracle
-# ---------------------------------------------------------------------------
 def test_std_oracle_r10_allow_and_ban():
     allowed = ("TEST(D, A) {\n"
                "  std::string s(\"x\");\n"
@@ -364,7 +341,6 @@ def test_std_oracle_r10_allow_and_ban():
               "  EXPECT_EQ(std::move(x), 1);\n"
               "}\n")
     bad = _violations(banned, "R10")
-    # 同一行同一 oracle 标识符只报一次；续行由平衡括号切出
     assert len(bad) == 3
     assert any("std::is_same" in b for b in bad)
     assert any("std::move" in b for b in bad)
@@ -395,14 +371,10 @@ def test_std_oracle_r12_using_std_and_namespace():
                        rel="tests/cxx14/type_traits/x_test.cpp") == []
     assert _violations(clean14, "R10",
                        rel="tests/cxx14/type_traits/x_test.cpp") == []
-    # C++14 目录仍禁 using namespace std
     assert _violations("using namespace std;\n", "R12",
                        rel="tests/cxx14/type_traits/x_test.cpp") != []
 
 
-# ---------------------------------------------------------------------------
-# R14 / R8 / R7
-# ---------------------------------------------------------------------------
 def test_internal_refs_and_deleted_assets():
     src = ("int a = CXX14_DETAIL_NOEXCEPT;\n"
            "int b = CXX14_DETAIL_PLATFORM_ID;\n"
@@ -441,9 +413,6 @@ def test_negative_spec_r7():
     assert any("绑定编译器/诊断文案" in b for b in bad)
 
 
-# ---------------------------------------------------------------------------
-# R13 README / R15 CMake+profile
-# ---------------------------------------------------------------------------
 def test_docs_rule_r13(tmp_path):
     root = str(tmp_path / "repo")
     os.makedirs(root)
@@ -525,9 +494,6 @@ def test_cmake_profile_forbidden_cmake_and_profile_terms(tmp_path):
     assert not any("add_test" in b for b in res.violations["R15"])
 
 
-# ---------------------------------------------------------------------------
-# 扫描范围 / 报告 / 自检
-# ---------------------------------------------------------------------------
 def test_scan_clean_and_module_filter(tmp_path):
     root = _clean(tmp_path)
     res = tp.scan(root, None)
@@ -562,7 +528,6 @@ def test_scan_std14_scope_and_deleted_support(tmp_path):
     res = tp.scan(root, None)
     assert any("type_traits_cxx14_branch" in b for b in res.violations["R2"])
     assert any("detail_include" in b for b in res.violations["R1"])
-    # 已删支持头重新出现 → R8
     root2 = _clean(tmp_path, "deleted")
     _write(os.path.join(root2, "tests/support/cxx14_trait_exact.hpp"), "")
     res2 = tp.scan(root2, None)
@@ -592,9 +557,6 @@ def test_selftest_passes():
     assert tp.selftest() == 0
 
 
-# ---------------------------------------------------------------------------
-# CLI / __main__
-# ---------------------------------------------------------------------------
 def test_main_clean_verbose_and_gate(tmp_path, monkeypatch, capsys):
     root = _clean(tmp_path)
     rc = _run_main(monkeypatch, ["--repo", root, "--gate", "--verbose"])
@@ -615,7 +577,7 @@ def test_main_violation_manual_and_json(tmp_path, monkeypatch, capsys):
     assert rc == 1
     assert payload["tool"] == "test_purity"
     assert payload["ok"] is False and payload["exit"] == 1
-    assert payload["violations"] == payload["violations"]  # int
+    assert payload["violations"] == payload["violations"]
     assert payload["violations"] > 0
     assert payload["scope"]["std14_files"] == 3
     assert len(payload["rules"]) == 16

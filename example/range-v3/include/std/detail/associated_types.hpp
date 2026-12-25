@@ -1,16 +1,3 @@
-// Range v3 library
-//
-//  Copyright Eric Niebler 2013-2014, 2016-present
-//  Copyright Casey Carter 2016
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-//
-
 #ifndef RANGES_V3_STD_DETAIL_ASSOCIATED_TYPES_HPP
 #define RANGES_V3_STD_DETAIL_ASSOCIATED_TYPES_HPP
 
@@ -25,11 +12,7 @@
 
 namespace ranges
 {
-    /// \addtogroup group-iterator
-    /// @{
 
-    ////////////////////////////////////////////////////////////////////////////////////////
-    /// \cond
     namespace detail
     {
         struct nil_
@@ -39,13 +22,10 @@ namespace ranges
         using always_ = T;
 
 #if defined(_MSC_VER) && !defined(__clang__) && !defined(__EDG__)
-        // MSVC laughs at your silly micro-optimizations and implements
-        // conditional_t, enable_if_t, is_object_v, and is_integral_v in the
-        // compiler.
         using cxx14::conditional_t;
         using cxx14::enable_if;
         using cxx14::enable_if_t;
-#else  // ^^^ MSVC / not MSVC vvv
+#else
         template<bool>
         struct _cond
         {
@@ -74,11 +54,8 @@ namespace ranges
         using enable_if_t = typename enable_if<B>::template invoke<T>;
 
 #ifndef __clang__
-        // NB: insufficient for MSVC, which (non-conformingly) allows function
-        // pointers to implicitly convert to void*.
         void is_objptr_(void const volatile *);
 
-        // cxx14::is_object, optimized for compile time.
         template<typename T>
         constexpr bool is_object_(long)
         {
@@ -90,7 +67,7 @@ namespace ranges
         {
             return (void)p, (void)q, true;
         }
-#endif // !__clang__
+#endif
 
         template<typename T>
         constexpr bool is_integral_(...)
@@ -110,7 +87,7 @@ namespace ranges
             return false;
         }
 #endif
-#endif // detect MSVC
+#endif
 
         template<typename T>
         struct with_difference_type_
@@ -135,7 +112,7 @@ namespace ranges
             cxx14::enable_if_t<cxx14::is_integral<difference_result_t<T>>::value>>
 #else
             always_<void, int[is_integral_<difference_result_t<T>>(0)]>>
-#endif // detect MSVC
+#endif
         {
             using difference_type = cxx14::make_signed_t<difference_result_t<T>>;
         };
@@ -150,9 +127,9 @@ namespace ranges
           : conditional_t<__is_object(T), with_difference_type_<std::ptrdiff_t>, nil_>
 #elif defined(_MSC_VER) && !defined(__EDG__)
           : conditional_t<std::is_object_v<T>, with_difference_type_<std::ptrdiff_t>, nil_>
-#else // ^^^ MSVC / not MSVC vvv
+#else
           : conditional_t<is_object_<T>(0), with_difference_type_<std::ptrdiff_t>, nil_>
-#endif // detect MSVC
+#endif
         {};
 
         template<typename T>
@@ -160,8 +137,7 @@ namespace ranges
         {
             using difference_type = typename T::difference_type;
         };
-    } // namespace detail
-    /// \endcond
+    }
 
     template<typename T>
     struct incrementable_traits : detail::incrementable_traits_1_<T>
@@ -171,16 +147,15 @@ namespace ranges
     struct incrementable_traits<T const> : incrementable_traits<T>
     {};
 
-    /// \cond
     namespace detail
     {
 #ifdef __clang__
         template<typename T, bool = __is_object(T)>
 #elif defined(_MSC_VER) && !defined(__EDG__)
         template<typename T, bool = std::is_object_v<T>>
-#else // ^^^ MSVC / not MSVC vvv
+#else
         template<typename T, bool = is_object_<T>(0)>
-#endif // detect MSVC
+#endif
         struct with_value_type_
         {};
         template<typename T>
@@ -226,13 +201,8 @@ namespace ranges
         struct readable_traits_1_<T, always_<void, typename T::value_type>>
           : with_value_type_<typename T::value_type>
         {};
-    } // namespace detail
-    /// \endcond
+    }
 
-    ////////////////////////////////////////////////////////////////////////////////////////
-    // Not to spec:
-    // * For class types with both member value_type and element_type, value_type is
-    //   preferred (see ericniebler/stl2#299).
     template<typename T>
     struct indirectly_readable_traits : detail::readable_traits_1_<T>
     {};
@@ -241,7 +211,6 @@ namespace ranges
     struct indirectly_readable_traits<T const> : indirectly_readable_traits<T>
     {};
 
-    /// \cond
     namespace detail
     {
         template<typename D = std::ptrdiff_t>
@@ -254,8 +223,6 @@ namespace ranges
             using pointer = void;
         };
 
-        // For testing whether a particular instantiation of std::iterator_traits
-        // is user-specified or not.
 #if defined(_MSVC_STL_UPDATE) && defined(__cpp_lib_concepts) && _MSVC_STL_UPDATE >= 201908L
         template<typename I>
         inline constexpr bool is_std_iterator_traits_specialized_v =
@@ -267,14 +234,11 @@ namespace ranges
         template<typename I>
         char is_std_iterator_traits_specialized_impl_(void *);
 #elif defined(_LIBCPP_VERSION)
-        // In older versions of libc++, the base template inherits from std::__iterator_traits<typename, bool>.
         template<template<typename, bool> class IteratorTraitsBase, typename I, bool B>
         char (&libcpp_iterator_traits_base_impl(IteratorTraitsBase<I, B> *))[2];
         template<template<typename, bool> class IteratorTraitsBase, typename I>
         char libcpp_iterator_traits_base_impl(void *);
 
-        // In newer versions, the base template has only one template parameter and provides the
-        // __primary_template typedef which aliases the iterator_traits specialization.
         template<template<typename> class, typename I>
         char (&libcpp_iterator_traits_base_impl(typename std::iterator_traits<I>::__primary_template *))[2];
         template<template<typename> class, typename I>
@@ -301,15 +265,11 @@ namespace ranges
             1 == sizeof(is_std_iterator_traits_specialized_impl_<I>(
                      static_cast<std::iterator_traits<I> *>(nullptr)));
 #endif
-        // The standard iterator_traits<T *> specialization(s) do not count
-        // as user-specialized. This will no longer be necessary in C++20.
-        // This helps with `T volatile*` and `void *`.
         template<typename T>
         RANGES_INLINE_VAR constexpr bool is_std_iterator_traits_specialized_v<T *> =
             false;
-    } // namespace detail
-    /// \endcond
-} // namespace ranges
+    }
+}
 
 #include <range/v3/detail/epilogue.hpp>
 

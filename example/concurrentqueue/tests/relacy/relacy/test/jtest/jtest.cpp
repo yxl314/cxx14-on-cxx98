@@ -85,7 +85,7 @@ struct stack_test : rl::test_suite<stack_test, 4>
         RL_ASSERT(base_t::params::thread_count == consumed_count_);
     }
 
-    void thread(unsigned /*index*/)
+    void thread(unsigned )
     {
         s_.push(rand() + 1);
         produced_count_ += 1;
@@ -222,7 +222,6 @@ int main()
 {
     rl::simulate_f tests[] = 
     {
-        //!!! broken &rl::simulate<test_unitialized_var<0> >,
         &rl::simulate<test_unitialized_var<1> >,
         &rl::simulate<test_seq_cst_volatiles>,
         &rl::simulate<test_seq_cst_volatiles2>,

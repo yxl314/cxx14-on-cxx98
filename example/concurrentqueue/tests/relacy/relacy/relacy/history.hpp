@@ -1,12 +1,3 @@
-/*  Relacy Race Detector
- *  Copyright (c) 2008-2013, Dmitry S. Vyukov
- *  All rights reserved.
- *  This software is provided AS-IS with no warranty, either express or implied.
- *  This software is distributed under a license and may not be copied,
- *  modified or distributed except as expressly authorized under the
- *  terms of the license contained in the file LICENSE in this distribution.
- */
-
 #ifndef RL_HISTORY_HPP
 #define RL_HISTORY_HPP
 #ifdef _MSC_VER
@@ -75,11 +66,6 @@ inline string strip_path(char const* filename)
 
 inline std::ostream& operator << (std::ostream& ss, debug_info_param info)
 {
-    /*
-    char const* func = info;
-    char const* file = info + strlen(info) + 1;
-    char const* line = file + strlen(file) + 1;
-    */
 
 #ifdef RL_MSVC_OUTPUT
     ss << info.file_ << "(" << info.line_ << ") : ";

@@ -1,24 +1,3 @@
-/// \file
-// Range v3 library
-//
-//  Copyright Eric Niebler 2014-present
-//  Copyright Casey Carter 2016
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-//
-//===-------------------------- algorithm ---------------------------------===//
-//
-//                     The LLVM Compiler Infrastructure
-//
-// This file is dual licensed under the MIT and the University of Illinois Open
-// Source Licenses. See LICENSE.TXT for details.
-//
-//===----------------------------------------------------------------------===//
 #ifndef RANGES_V3_ALGORITHM_PARTITION_POINT_HPP
 #define RANGES_V3_ALGORITHM_PARTITION_POINT_HPP
 
@@ -42,12 +21,9 @@
 
 namespace ranges
 {
-    /// \addtogroup group-algorithms
-    /// @{
 
     RANGES_FUNC_BEGIN(partition_point)
 
-        /// \brief function template \c partition_point
         template(typename I, typename S, typename C, typename P = identity)(
             requires forward_iterator<I> AND sentinel_for<S, I> AND
             indirect_unary_predicate<C, projected<I, P>>)
@@ -60,8 +36,6 @@ namespace ranges
                     std::move(first), len, std::move(pred), std::move(proj));
             }
 
-            // Probe exponentially for either last-of-range or an iterator
-            // that is past the partition point (i.e., does not satisfy pred).
             auto len = iter_difference_t<I>{1};
             while(true)
             {
@@ -78,12 +52,11 @@ namespace ranges
             }
         }
 
-        /// \overload
         template(typename Rng, typename C, typename P = identity)(
             requires forward_range<Rng> AND
             indirect_unary_predicate<C, projected<iterator_t<Rng>, P>>)
-        constexpr borrowed_iterator_t<Rng> //
-        RANGES_FUNC(partition_point)(Rng && rng, C pred, P proj = P{}) //
+        constexpr borrowed_iterator_t<Rng>
+        RANGES_FUNC(partition_point)(Rng && rng, C pred, P proj = P{})
         {
             if(RANGES_CONSTEXPR_IF(sized_range<Rng>))
             {
@@ -100,8 +73,7 @@ namespace ranges
     {
         using ranges::partition_point;
     }
-    /// @}
-} // namespace ranges
+}
 
 #include <range/v3/detail/epilogue.hpp>
 

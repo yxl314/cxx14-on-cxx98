@@ -1,13 +1,6 @@
-/*
- * Copyright (c) 2021-2022 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #ifndef CPPSORT_PROBES_SUS_H_
 #define CPPSORT_PROBES_SUS_H_
 
-////////////////////////////////////////////////////////////
-// Headers
-////////////////////////////////////////////////////////////
 #include <functional>
 #include <utility>
 #include <cpp-sort/comparators/not_fn.h>
@@ -39,11 +32,9 @@ namespace probe
                             Compare compare={}, Projection projection={}) const
                 -> decltype(auto)
             {
-                // We don't need the size information, so we can avoid
-                // computing it altogether
                 auto res = cppsort::detail::longest_non_descending_subsequence<false>(
                     first, last,
-                    0, // Dummy value, not useful here
+                    0,
                     cppsort::not_fn(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection)
                 );
                 return res.first > 0 ? res.first - 1 : 0;
@@ -66,4 +57,4 @@ namespace probe
     }
 }}
 
-#endif // CPPSORT_PROBES_SUS_H_
+#endif

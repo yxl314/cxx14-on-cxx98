@@ -1,25 +1,3 @@
-// Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
-// 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
-// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
-
-// algorithm · C++14 类型/成员属性（1.1.10 属性族审计：类型成员/特殊成员/访问控制）
-//
-// 口径：1.1.7 已将 cxx14::_Temporary_buffer 登记为「内部实现细节、非公开 API」，
-// 但 stable_sort / stable_partition / inplace_merge 的缓冲语义由它承载。
-// 本 TU 锁定其可观察类型/成员属性（形态对齐 GCC 6.4 bits/stl_tempbuf.h:122-187）：
-//   * 类型成员 value_type/pointer/iterator/size_type 与三 protected 数据成员；
-//   * 标准布局、非 trivial、非 trivially copyable、不可默认构造、不可拷贝/
-//     移动、非 final、非空、非字面类型；用户提供构析，不可能是聚合；
-//   * size()/requested_size() 为 const 成员，begin()/end() 保持非 const；
-//   * 运行期：requested_size 为区间长度，0<=size<=requested_size，
-//     end-begin==size，缓冲区元素以首元素拷贝构造填充（GCC 6.4 语义），
-//     输入区间不被修改；空区间不分配。
-// 只经公开聚合头与标准库，不写平台/编译器/标准条件分支。
-// 覆盖契约行：algorithm:51/56/67（内部缓冲类为这些算法服务；1.1.7/1.1.10 仅
-// 锁类型成员与访问属性，不新增公开 API 承诺）。
-
 #include <cxx14/algorithm/algorithm.hpp>
 
 #include <gtest/gtest.h>
@@ -32,7 +10,6 @@ namespace {
 
 typedef cxx14::_Temporary_buffer<int*, int> IntBuffer;
 
-// 派生探针：读取 protected 数据成员的类型与运行期值（不改变库的访问控制）。
 class BufferProbe : public IntBuffer {
  public:
   BufferProbe(int* first, int* last) : IntBuffer(first, last) {}
@@ -58,7 +35,6 @@ auto has_const_end_probe(int) -> decltype(std::declval<const T&>().end(),
 template <typename T>
 std::false_type has_const_end_probe(...);
 
-// ---- 类型成员（stdio/compiler 无关的标准 trait，静态期锁定） ----
 static_assert(std::is_same<IntBuffer::value_type, int>::value,
               "value_type 应为 _Tp");
 static_assert(std::is_same<IntBuffer::pointer, int*>::value,
@@ -75,7 +51,6 @@ static_assert(std::is_same<BufferProbe::len_type, std::ptrdiff_t>::value,
 static_assert(std::is_same<BufferProbe::buffer_type, int*>::value,
               "_M_buffer 应为 pointer");
 
-// ---- 类型属性：标准布局但非平凡；用户构析/私有拷贝阻止多类特殊成员 ----
 static_assert(std::is_standard_layout<IntBuffer>::value,
               "三成员同类访问级、无虚函数/基类 → 标准布局");
 static_assert(!std::is_trivial<IntBuffer>::value, "用户提供构造/析构 → 非平凡");
@@ -173,7 +148,6 @@ TEST(AlgorithmCxx14TypeMembers, TemporaryBufferProtectedMembersAndRuntimeShape)
   } else {
     EXPECT_EQ(buf.end(), buf.begin());
   }
-  // 缓冲区以首元素构造并搬移回原位，输入区间内容不被修改（GCC 6.4 语义）。
   for (int i = 0; i < 6; ++i) {
     EXPECT_EQ(data[i], 9);
   }
@@ -230,4 +204,4 @@ TEST(AlgorithmCxx14TypeMembers, TemporaryBufferEmptyAndSingleElement)
   EXPECT_EQ(data[0], 5);
 }
 
-}  // namespace
+}

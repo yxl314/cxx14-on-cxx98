@@ -1,13 +1,6 @@
-/*
- * Copyright (c) 2015-2017 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #ifndef CPPSORT_DETAIL_SELECTION_SORT_H_
 #define CPPSORT_DETAIL_SELECTION_SORT_H_
 
-////////////////////////////////////////////////////////////
-// Headers
-////////////////////////////////////////////////////////////
 #include <cpp-sort/utility/iter_move.h>
 #include "min_element.h"
 
@@ -27,4 +20,4 @@ namespace detail
     }
 }}
 
-#endif // CPPSORT_DETAIL_SELECTION_SORT_H_
+#endif

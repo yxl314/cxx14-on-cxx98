@@ -1,7 +1,3 @@
-/*
- * Copyright (c) 2016-2025 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #include <forward_list>
 #include <testing-tools/cxx14_init.h>
 #include <vector>
@@ -18,8 +14,6 @@ TEST_CASE( "presortedness measure: osc", "[probe][osc]" )
 
     SECTION( "simple test" )
     {
-        // Example from the paper Adaptive Heapsort
-        // by Levcopoulos and Petersson
 
         auto li = cppsort_test::make<cxx14::forward_list<int>>({ 6, 3, 9, 8, 4, 7, 1, 11 });
         CHECK( osc(li) == 17 );
@@ -31,13 +25,7 @@ TEST_CASE( "presortedness measure: osc", "[probe][osc]" )
 
     SECTION( "upper bound" )
     {
-        // Example from the paper Adaptive Heapsort
-        // by Levcopoulos and Petersson, the upper bound
-        // should be:
-        // - When size is even: (size * (size - 2)) / 2
-        // - When size is odd: (size * (size - 2) - 1) / 2
 
-        // Even number of elements
         {
             const auto li = cppsort_test::make<cxx14::forward_list<int>>({ 8, 5, 10, 3, 12, 1, 13, 2, 11, 4, 9, 6 });
             auto max_n = osc.max_for_size(cppsort::utility::size(li));
@@ -46,7 +34,6 @@ TEST_CASE( "presortedness measure: osc", "[probe][osc]" )
             CHECK( osc(li.begin(), li.end()) == max_n );
         }
 
-        // Odd number of elements
         {
             const auto li = cppsort_test::make<cxx14::forward_list<int>>({ 8, 5, 10, 3, 12, 1, 13, 2, 11, 4, 9, 6, 7 });
             auto max_n = osc.max_for_size(cppsort::utility::size(li));

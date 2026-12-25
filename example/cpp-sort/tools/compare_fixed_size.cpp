@@ -1,7 +1,3 @@
-/*
- * Copyright (c) 2015 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #include <algorithm>
 #include <array>
 #include <cassert>
@@ -15,9 +11,6 @@
 #include <cpp-sort/sorters.h>
 
 using namespace cppsort;
-
-////////////////////////////////////////////////////////////
-// Readable sorter names
 
 template<typename Sorter>
 struct sorter_name;
@@ -58,34 +51,25 @@ struct sorter_name<small_array_adapter<Sorter, Indices>>
     static constexpr const char* value = sorter_name<Sorter<0u>>::value;
 };
 
-////////////////////////////////////////////////////////////
-// Count the number of comparisons
-
 template<std::size_t N, typename Sorter, std::size_t... Ind>
 auto count_comparisons(std::index_sequence<Ind...>)
     -> void
 {
     cppsort::counting_adapter<Sorter, unsigned long long> sorter;
 
-    // Fill an array of size N
     std::array<int, N> collection;
     std::iota(std::begin(collection), std::end(collection), 0);
 
-    // Total number of comparisons
     unsigned long long count = 0;
 
-    // For each possible permutation of collection
     do
     {
         std::array<int, N> to_sort = { std::get<Ind>(collection)... };
-        // Sort collection, get the number of comparisons made
         count += sorter(to_sort);
 
-        // Double counts as sorter tests
         assert(std::is_sorted(std::begin(to_sort), std::end(to_sort)));
     } while (std::next_permutation(std::begin(collection), std::end(collection)));
 
-    // Display the result
     std::cout << std::left
               << std::setw(25)  << sorter_name<Sorter>::value
               << std::setw(6)   << count
@@ -100,27 +84,15 @@ auto compare_comparisons()
 
     using indices = std::make_index_sequence<N>;
 
-    // Variadic dispatch only works with expressions
     int dummy[] = {
         (count_comparisons<N, Sorters>(indices{}), 0)...
     };
     (void) dummy;
 }
 
-////////////////////////////////////////////////////////////
-// Count the number of moves
-
 template<typename T>
 struct move_counter
 {
-    //
-    // This structure is used to count the number of moves
-    // performed by a sorting algorithm and additionally
-    // checks that no read from moved-from values happen
-    // during the sort
-    //
-
-    // Constructors
 
     move_counter() = delete;
     move_counter(const move_counter&) = delete;
@@ -144,8 +116,6 @@ struct move_counter
         other.moves = 0;
     }
 
-    // Assignment operators
-
     move_counter& operator=(const move_counter&) = delete;
 
     auto operator=(move_counter&& other)
@@ -166,11 +136,8 @@ struct move_counter
         return *this;
     }
 
-    // Number of moves since its creation
     std::size_t moves;
-    // Whether the value can be read
     bool can_read;
-    // Actual value
     T value;
 };
 
@@ -187,30 +154,24 @@ auto count_moves(std::index_sequence<Ind...>)
 {
     Sorter sorter;
 
-    // Fill an array of size N
     std::array<int, N> collection;
     std::iota(std::begin(collection), std::end(collection), 0);
 
-    // Total number of moves
     std::size_t count = 0;
 
-    // For each possible permutation of collection
     do
     {
         std::array<move_counter<int>, N> to_sort = { std::get<Ind>(collection)... };
 
-        // Sort collection, get the number of loves performed
         sorter(to_sort);
         for (auto& val: to_sort)
         {
             count += val.moves;
         }
 
-        // Double counts as sorter tests
         assert(std::is_sorted(std::begin(to_sort), std::end(to_sort)));
     } while (std::next_permutation(std::begin(collection), std::end(collection)));
 
-    // Display the result
     std::cout << std::left
               << std::setw(25)  << sorter_name<Sorter>::value
               << std::setw(6)   << count
@@ -225,15 +186,11 @@ auto compare_moves()
 
     using indices = std::make_index_sequence<N>;
 
-    // Variadic dispatch only works with expressions
     int dummy[] = {
         (count_moves<N, Sorters>(indices{}), 0)...
     };
     (void) dummy;
 }
-
-////////////////////////////////////////////////////////////
-// Measure the number of cycles
 
 #ifdef _WIN32
     #include <intrin.h>
@@ -262,29 +219,23 @@ auto count_cycles(std::index_sequence<Ind...>)
 {
     Sorter sorter;
 
-    // Fill an array of size N
     std::array<int, N> collection;
     std::iota(std::begin(collection), std::end(collection), 0);
 
-    // Total number of cycles
     std::size_t count = 0;
 
-    // For each possible permutation of collection
     do
     {
         std::array<int, N> to_sort = { std::get<Ind>(collection)... };
-        // Sort collection, get the number of cycles
         auto start = rdtsc();
         sorter(to_sort);
         auto end = rdtsc();
 
         count += (end - start);
 
-        // Double counts as sorter tests
         assert(std::is_sorted(std::begin(to_sort), std::end(to_sort)));
     } while (std::next_permutation(std::begin(collection), std::end(collection)));
 
-    // Display the result
     std::cout << std::left
               << std::setw(25)  << sorter_name<Sorter>::value
               << std::setw(6)   << count
@@ -299,19 +250,14 @@ auto compare_time()
 
     using indices = std::make_index_sequence<N>;
 
-    // Variadic dispatch only works with expressions
     int dummy[] = {
         (count_cycles<N, Sorters>(indices{}), 0)...
     };
     (void) dummy;
 }
 
-////////////////////////////////////////////////////////////
-// Main
-
 int main()
 {
-    // Size of the arrays to sort
     static constexpr std::size_t size = 10;
 
     using network_sorter = small_array_adapter<

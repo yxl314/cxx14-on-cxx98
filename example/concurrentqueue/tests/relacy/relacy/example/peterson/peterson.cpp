@@ -149,7 +149,6 @@ struct peterson_mutex_test3 : rl::test_suite<peterson_mutex_test3, 2>
 
 
 
-// FAILS WITH DATA RACE
 struct peterson_mutex_test4 : rl::test_suite<peterson_mutex_test4, 2>
 {
     std::atomic<int> flag0;
@@ -313,11 +312,6 @@ private:
 
 struct signaling_test : rl::test_suite<signaling_test, 6>
 {
-    //rl::HANDLE              var_wait_for_items;
-    //rl::CRITICAL_SECTION    mtx_items_avail;
-    //std::atomic<unsigned>   n_waiting_consumers;
-    //rl::var<unsigned>       consumer_wait_generation;
-    //rl::var<unsigned>       n_consumers_to_wakeup;
 
     eventcount ec_;
 
@@ -330,11 +324,6 @@ struct signaling_test : rl::test_suite<signaling_test, 6>
 
     void before()
     {
-        //var_wait_for_items = rl::CreateEvent(0, 1, 0, 0, $);
-        //rl::InitializeCriticalSection(&mtx_items_avail, $);
-        //n_waiting_consumers($) = 0;
-        //consumer_wait_generation($) = 0;
-        //n_consumers_to_wakeup($) = 0;
         for (int i = 0; i != max_queue_length; ++i)
             queue[i] = 0;
         queue_head = 0;
@@ -345,8 +334,6 @@ struct signaling_test : rl::test_suite<signaling_test, 6>
 
     void after()
     {
-        //rl::CloseHandle(var_wait_for_items, $);
-        //rl::DeleteCriticalSection(&mtx_items_avail, $);
     }
 
     struct enqueue_desc
@@ -383,21 +370,6 @@ struct signaling_test : rl::test_suite<signaling_test, 6>
     void signal()
     {
         ec_.signal();
-        /*
-        std::atomic_thread_fence($)(std::memory_order_seq_cst);
-        if (n_waiting_consumers($).load(std::memory_order_relaxed))
-        {
-            rl::EnterCriticalSection(&mtx_items_avail, $);
-            if (n_waiting_consumers($).load(std::memory_order_relaxed) > 0)
-            {
-                consumer_wait_generation($) += 1;
-                //RL_ASSERT(n_consumers_to_wakeup($) == 0);
-                n_consumers_to_wakeup($) = n_waiting_consumers($).load(std::memory_order_relaxed);
-                rl::SetEvent(var_wait_for_items, $);
-            }
-            rl::LeaveCriticalSection(&mtx_items_avail, $);
-        }
-        */
     }
 
     void wait(int my_pos)
@@ -407,27 +379,6 @@ struct signaling_test : rl::test_suite<signaling_test, 6>
             return;
         block.wait();
 
-        /*
-        rl::EnterCriticalSection(&mtx_items_avail, $);
-        n_waiting_consumers($).store(n_waiting_consumers($).load(std::memory_order_relaxed) + 1, std::memory_order_relaxed);
-        std::atomic_thread_fence($)(std::memory_order_seq_cst);
-        while (0 == queue[my_pos])
-        {
-            unsigned my_generation = consumer_wait_generation($);
-            for (;;)
-            {
-                rl::LeaveCriticalSection(&mtx_items_avail, $);
-                rl::WaitForSingleObject(var_wait_for_items, rl::RL_INFINITE, $);
-                rl::EnterCriticalSection(&mtx_items_avail, $);
-                if (n_consumers_to_wakeup($) > 0 && consumer_wait_generation($) != my_generation)
-                    break;
-            }
-            if (--n_consumers_to_wakeup($) == 0)
-                rl::ResetEvent(var_wait_for_items, $);
-        }
-        n_waiting_consumers($).store(n_waiting_consumers($).load(std::memory_order_relaxed) - 1, std::memory_order_relaxed);
-        rl::LeaveCriticalSection(&mtx_items_avail, $);
-        */
     }
 
     void thread(unsigned index)
@@ -449,13 +400,7 @@ struct signaling_test : rl::test_suite<signaling_test, 6>
 int main()
 {
     rl::test_params p;
-    //p.search_type = rl::fair_context_bound_scheduler_type;
     p.search_type = rl::sched_bound;
-    //p.context_bound = 1;
-    //p.execution_depth_limit = 100;
-    //p.iteration_count = 5000;
-    //p.initial_state = "280572";
-    //rl::simulate<signaling_test>(p);
 
     rl::simulate<peterson_mutex_test>();
     rl::simulate<peterson_mutex_test2>(p);

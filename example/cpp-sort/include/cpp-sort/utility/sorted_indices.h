@@ -1,13 +1,6 @@
-/*
- * Copyright (c) 2022 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #ifndef CPPSORT_UTILITY_SORTED_INDICES_H_
 #define CPPSORT_UTILITY_SORTED_INDICES_H_
 
-////////////////////////////////////////////////////////////
-// Headers
-////////////////////////////////////////////////////////////
 #include <functional>
 #include <iterator>
 #include <numeric>
@@ -64,22 +57,16 @@ namespace utility
                 using difference_type = cppsort::detail::difference_type_t<RandomAccessIterator>;
                 auto&& proj = utility::as_function(projection);
 
-                // Create a vector of indices
                 cxx14::vector<difference_type> indices(last - first, 0);
                 cxx14::iota(indices.begin(), indices.end(), 0);
 
-                // Reorder the vector thanks to the passed sorter
                 this->get()(indices, static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare),
                             [&first, &proj](difference_type index) -> auto& {
                                 return proj(first[index]);
                             });
 
-                // Return the indices that would sort the array
                 return indices;
             }
-
-            ////////////////////////////////////////////////////////////
-            // Sorter traits
 
             using iterator_category = cxx14::random_access_iterator_tag;
         };
@@ -99,8 +86,6 @@ namespace utility
 
 namespace cppsort
 {
-    ////////////////////////////////////////////////////////////
-    // is_stable specialization
 
     template<typename Sorter, typename... Args>
     struct is_stable<cppsort::utility::sorted_indices<Sorter>(Args...)>:
@@ -108,4 +93,4 @@ namespace cppsort
     {};
 }
 
-#endif // CPPSORT_UTILITY_SORTED_INDICES_H_
+#endif

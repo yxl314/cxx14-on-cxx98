@@ -1,5 +1,3 @@
-// Copyright (C) 2003  Davis E. King (davis@dlib.net)
-// License: Boost Software License   See LICENSE.txt for the full license.
 #ifndef DLIB_ARRAY_KERNEl_2_
 #define DLIB_ARRAY_KERNEl_2_
 
@@ -20,38 +18,8 @@ namespace dlib
     class array : public enumerable<T>
     {
 
-        /*!
-            INITIAL VALUE
-                - array_size == 0    
-                - max_array_size == 0
-                - array_elements == 0
-                - pos == 0
-                - last_pos == 0
-                - _at_start == true
-
-            CONVENTION
-                - array_size == size() 
-                - max_array_size == max_size() 
-                - if (max_array_size > 0)
-                    - array_elements == pointer to max_array_size elements of type T
-                - else
-                    - array_elements == 0
-
-                - if (array_size > 0) 
-                    - last_pos == array_elements + array_size - 1
-                - else
-                    - last_pos == 0
-
-
-                - at_start() == _at_start 
-                - current_element_valid() == pos != 0
-                - if (current_element_valid()) then
-                    - *pos == element()
-        !*/
-
     public:
 
-        // These typedefs are here for backwards compatibility with old versions of dlib.
         typedef array kernel_1a;
         typedef array kernel_1a_c;
         typedef array kernel_2a;
@@ -150,7 +118,6 @@ namespace dlib
             array& item
         );
 
-        // functions from the enumerable interface
         inline size_t size (
         ) const;
 
@@ -211,7 +178,6 @@ namespace dlib
 
         typename mem_manager::template rebind<T>::other pool;
 
-        // data members
         size_t array_size;
         size_t max_array_size;
         T* array_elements;
@@ -230,8 +196,6 @@ namespace dlib
         array<T,mem_manager>& a, 
         array<T,mem_manager>& b 
     ) { a.swap(b); }
-
-// ----------------------------------------------------------------------------------------
 
     template <
         typename T,
@@ -282,12 +246,6 @@ namespace dlib
         }
     }
 
-// ----------------------------------------------------------------------------------------
-// ----------------------------------------------------------------------------------------
-// member function definitions
-// ----------------------------------------------------------------------------------------
-// ----------------------------------------------------------------------------------------
-
     template <
         typename T,
         typename mem_manager
@@ -301,8 +259,6 @@ namespace dlib
             pool.deallocate_array(array_elements);
         }
     }
-
-// ----------------------------------------------------------------------------------------
 
     template <
         typename T,
@@ -324,8 +280,6 @@ namespace dlib
 
     }
 
-// ----------------------------------------------------------------------------------------
-
     template <
         typename T,
         typename mem_manager
@@ -335,7 +289,6 @@ namespace dlib
         size_t pos
     ) const
     {
-        // make sure requires clause is not broken
         DLIB_ASSERT( pos < this->size() , 
             "\tconst T& array::operator[]"
             << "\n\tpos must < size()" 
@@ -347,8 +300,6 @@ namespace dlib
         return array_elements[pos];
     }
 
-// ----------------------------------------------------------------------------------------
-
     template <
         typename T,
         typename mem_manager
@@ -358,7 +309,6 @@ namespace dlib
         size_t pos
     ) 
     {
-        // make sure requires clause is not broken
         DLIB_ASSERT( pos < this->size() , 
             "\tT& array::operator[]"
             << "\n\tpos must be < size()" 
@@ -370,8 +320,6 @@ namespace dlib
         return array_elements[pos];
     }
 
-// ----------------------------------------------------------------------------------------
-
     template <
         typename T,
         typename mem_manager
@@ -381,7 +329,6 @@ namespace dlib
         size_t size
     )
     {
-        // make sure requires clause is not broken
         DLIB_CASSERT(( size <= this->max_size() ),
             "\tvoid array::set_size"
             << "\n\tsize must be <= max_size()"
@@ -398,8 +345,6 @@ namespace dlib
             last_pos = 0;
     }
 
-// ----------------------------------------------------------------------------------------
-
     template <
         typename T,
         typename mem_manager
@@ -410,8 +355,6 @@ namespace dlib
     {
         return array_size;
     }
-
-// ----------------------------------------------------------------------------------------
 
     template <
         typename T,
@@ -427,21 +370,18 @@ namespace dlib
         last_pos = 0;
         if (max != 0)
         {
-            // if new max size is different
             if (max != max_array_size)
             {
                 if (array_elements)
                 {
                     pool.deallocate_array(array_elements);
                 }
-                // try to get more memroy
                 try { array_elements = pool.allocate_array(max); }
                 catch (...) { array_elements = 0;  max_array_size = 0; throw; }
                 max_array_size = max;
             }
 
         }
-        // if the array is being made to be zero
         else
         {
             if (array_elements)
@@ -450,8 +390,6 @@ namespace dlib
             array_elements = 0;
         }
     }
-
-// ----------------------------------------------------------------------------------------
 
     template <
         typename T,
@@ -463,8 +401,6 @@ namespace dlib
     {
         return max_array_size;
     }
-
-// ----------------------------------------------------------------------------------------
 
     template <
         typename T,
@@ -493,12 +429,6 @@ namespace dlib
         pool.swap(item.pool);
     }
 
-// ----------------------------------------------------------------------------------------
-// ----------------------------------------------------------------------------------------
-//           enumerable function definitions
-// ----------------------------------------------------------------------------------------
-// ----------------------------------------------------------------------------------------
-
     template <
         typename T,
         typename mem_manager
@@ -509,8 +439,6 @@ namespace dlib
     {
         return _at_start;
     }
-
-// ----------------------------------------------------------------------------------------
 
     template <
         typename T,
@@ -524,8 +452,6 @@ namespace dlib
         pos = 0;
     }
 
-// ----------------------------------------------------------------------------------------
-
     template <
         typename T,
         typename mem_manager
@@ -537,8 +463,6 @@ namespace dlib
         return pos != 0;
     }
 
-// ----------------------------------------------------------------------------------------
-
     template <
         typename T,
         typename mem_manager
@@ -547,7 +471,6 @@ namespace dlib
     element (
     ) const
     {
-        // make sure requires clause is not broken
         DLIB_ASSERT(this->current_element_valid(),
             "\tconst T& array::element()"
             << "\n\tThe current element must be valid if you are to access it."
@@ -557,8 +480,6 @@ namespace dlib
         return *pos;
     }
 
-// ----------------------------------------------------------------------------------------
-
     template <
         typename T,
         typename mem_manager
@@ -567,7 +488,6 @@ namespace dlib
     element (
     )
     {
-        // make sure requires clause is not broken
         DLIB_ASSERT(this->current_element_valid(),
             "\tT& array::element()"
             << "\n\tThe current element must be valid if you are to access it."
@@ -576,8 +496,6 @@ namespace dlib
 
         return *pos;
     }
-
-// ----------------------------------------------------------------------------------------
 
     template <
         typename T,
@@ -615,12 +533,6 @@ namespace dlib
         }
     }
 
-// ----------------------------------------------------------------------------------------
-// ----------------------------------------------------------------------------------------
-//                              Yet more functions
-// ----------------------------------------------------------------------------------------
-// ----------------------------------------------------------------------------------------
-
     template <
         typename T,
         typename mem_manager
@@ -631,13 +543,10 @@ namespace dlib
     {
         if (this->size() > 1)
         {
-            // call the quick sort function for arrays that is in algs.h
             dlib::qsort_array(*this,0,this->size()-1);
         }
         this->reset();
     }
-
-// ----------------------------------------------------------------------------------------
 
     template <
         typename T,
@@ -665,8 +574,6 @@ namespace dlib
         }
     }
 
-// ----------------------------------------------------------------------------------------
-
     template <
         typename T,
         typename mem_manager
@@ -675,7 +582,6 @@ namespace dlib
     back (
     ) 
     {
-        // make sure requires clause is not broken
         DLIB_ASSERT( this->size() > 0 , 
                       "\tT& array::back()"
                       << "\n\tsize() must be bigger than 0" 
@@ -686,8 +592,6 @@ namespace dlib
         return (*this)[this->size()-1];
     }
 
-// ----------------------------------------------------------------------------------------
-
     template <
         typename T,
         typename mem_manager
@@ -696,7 +600,6 @@ namespace dlib
     back (
     ) const
     {
-        // make sure requires clause is not broken
         DLIB_ASSERT( this->size() > 0 , 
                       "\tconst T& array::back()"
                       << "\n\tsize() must be bigger than 0" 
@@ -707,8 +610,6 @@ namespace dlib
         return (*this)[this->size()-1];
     }
 
-// ----------------------------------------------------------------------------------------
-
     template <
         typename T,
         typename mem_manager
@@ -718,7 +619,6 @@ namespace dlib
         T& item
     ) 
     {
-        // make sure requires clause is not broken
         DLIB_ASSERT( this->size() > 0 , 
                       "\tvoid array::pop_back()"
                       << "\n\tsize() must be bigger than 0" 
@@ -730,8 +630,6 @@ namespace dlib
         this->set_size(this->size()-1);
     }
 
-// ----------------------------------------------------------------------------------------
-
     template <
         typename T,
         typename mem_manager
@@ -740,7 +638,6 @@ namespace dlib
     pop_back (
     ) 
     {
-        // make sure requires clause is not broken
         DLIB_ASSERT( this->size() > 0 , 
                       "\tvoid array::pop_back()"
                       << "\n\tsize() must be bigger than 0" 
@@ -750,8 +647,6 @@ namespace dlib
 
         this->set_size(this->size()-1);
     }
-
-// ----------------------------------------------------------------------------------------
 
     template <
         typename T,
@@ -764,7 +659,6 @@ namespace dlib
     {
         if (this->max_size() == this->size())
         {
-            // double the size of the array
             array temp;
             temp.set_max_size(this->size()*2 + 1);
             temp.set_size(this->size()+1);
@@ -782,8 +676,6 @@ namespace dlib
         }
     }
 
-// ----------------------------------------------------------------------------------------
-
     template <
         typename T,
         typename mem_manager
@@ -793,17 +685,13 @@ namespace dlib
         T&& item
     ) { push_back(item); }
 
-// ----------------------------------------------------------------------------------------
-
     template <typename T, typename MM>
     struct is_array <array<T,MM> >  
     {
         const static bool value = true;
     };
 
-// ----------------------------------------------------------------------------------------
-
 }
 
-#endif // DLIB_ARRAY_KERNEl_2_
+#endif
 

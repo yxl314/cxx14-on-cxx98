@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# -*- coding: utf-8 -*-
 """API 公开面抽取：reference（GCC 6.4）与 target（cxx14）两份表单。
 
 用法
@@ -34,7 +33,7 @@ _HERE = os.path.dirname(os.path.abspath(__file__))
 if _HERE not in sys.path:
     sys.path.insert(0, _HERE)
 
-from api_surface_lib import common, cxx98, decl, macros, render  # noqa: E402
+from api_surface_lib import common, cxx98, decl, macros, render
 
 
 def _args(argv):

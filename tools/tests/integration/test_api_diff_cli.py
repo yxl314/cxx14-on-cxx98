@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """端到端 CLI 测试：`tools/api_diff.py` 使用合成清单 JSON。
 
 不启动 clang / api_inventory；通过 `--config` 指向临时配置，`--repo` 指向临时仓库。

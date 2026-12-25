@@ -1,16 +1,3 @@
-/// \file
-// Range v3 library
-//
-//  Copyright Eric Niebler 2013-present
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-//
-
 #ifndef RANGES_V3_VIEW_TAKE_WHILE_HPP
 #define RANGES_V3_VIEW_TAKE_WHILE_HPP
 
@@ -36,8 +23,6 @@
 
 namespace ranges
 {
-    /// \addtogroup group-views
-    /// @{
     template<typename Rng, typename Pred>
     struct iter_take_while_view
       : view_adaptor<iter_take_while_view<Rng, Pred>, Rng,
@@ -61,7 +46,7 @@ namespace ranges
               : pred_(std::move(pred))
             {}
             template(bool Other)(
-                requires IsConst AND CPP_NOT(Other)) //
+                requires IsConst AND CPP_NOT(Other))
                 sentinel_adaptor(sentinel_adaptor<Other> that)
               : pred_(std::move(that.pred_))
             {}
@@ -114,7 +99,7 @@ namespace ranges
             template(typename Rng, typename Pred)(
                 requires viewable_range<Rng> AND input_range<Rng> AND
                     predicate<Pred &, iterator_t<Rng>> AND copy_constructible<Pred>)
-            constexpr iter_take_while_view<all_t<Rng>, Pred> //
+            constexpr iter_take_while_view<all_t<Rng>, Pred>
             operator()(Rng && rng, Pred pred) const
             {
                 return {all(static_cast<Rng &&>(rng)), std::move(pred)};
@@ -138,7 +123,7 @@ namespace ranges
             template(typename Rng, typename Pred)(
                 requires viewable_range<Rng> AND input_range<Rng> AND
                     indirect_unary_predicate<Pred &, iterator_t<Rng>>)
-            constexpr take_while_view<all_t<Rng>, Pred> //
+            constexpr take_while_view<all_t<Rng>, Pred>
             operator()(Rng && rng, Pred pred) const
             {
                 return {all(static_cast<Rng &&>(rng)), std::move(pred)};
@@ -146,7 +131,7 @@ namespace ranges
             template(typename Rng, typename Pred, typename Proj)(
                 requires viewable_range<Rng> AND input_range<Rng> AND
                     indirect_unary_predicate<composed<Pred, Proj> &, iterator_t<Rng>>)
-            constexpr take_while_view<all_t<Rng>, composed<Pred, Proj>> //
+            constexpr take_while_view<all_t<Rng>, composed<Pred, Proj>>
             operator()(Rng && rng, Pred pred, Proj proj) const
             {
                 return {all(static_cast<Rng &&>(rng)),
@@ -157,13 +142,13 @@ namespace ranges
         struct take_while_bind_fn
         {
             template<typename Pred>
-            constexpr auto operator()(Pred pred) const // TODO: underconstrained
+            constexpr auto operator()(Pred pred) const
             {
                 return make_view_closure(
                     bind_back(take_while_base_fn{}, std::move(pred)));
             }
             template(typename Pred, typename Proj)(
-                requires (!range<Pred>)) // TODO: underconstrained
+                requires (!range<Pred>))
             constexpr auto operator()(Pred && pred, Proj proj) const
                                                           
             {
@@ -179,14 +164,10 @@ namespace ranges
             using take_while_bind_fn::operator();
         };
 
-        /// \relates iter_take_while_fn
-        /// \ingroup group-views
         RANGES_INLINE_VARIABLE(iter_take_while_fn, iter_take_while)
 
-        /// \relates take_while_fn
-        /// \ingroup group-views
         RANGES_INLINE_VARIABLE(take_while_fn, take_while)
-    } // namespace views
+    }
 
     namespace cpp20
     {
@@ -198,9 +179,8 @@ namespace ranges
             requires viewable_range<Rng> AND input_range<Rng> AND
                 predicate<Pred &, iterator_t<Rng>> AND copy_constructible<Pred>)
             using take_while_view = ranges::take_while_view<Rng, Pred>;
-    } // namespace cpp20
-    /// @}
-} // namespace ranges
+    }
+}
 
 #include <range/v3/detail/epilogue.hpp>
 #include <range/v3/detail/satisfy_boost_range.hpp>

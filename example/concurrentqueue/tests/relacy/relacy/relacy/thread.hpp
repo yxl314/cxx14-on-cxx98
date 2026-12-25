@@ -1,12 +1,3 @@
-/*  Relacy Race Detector
- *  Copyright (c) 2008-2013, Dmitry S. Vyukov
- *  All rights reserved.
- *  This software is provided AS-IS with no warranty, either express or implied.
- *  This software is distributed under a license and may not be copied,
- *  modified or distributed except as expressly authorized under the
- *  terms of the license contained in the file LICENSE in this distribution.
- */
-
 #ifndef RL_THREAD_HPP
 #define RL_THREAD_HPP
 #ifdef _MSC_VER
@@ -123,7 +114,7 @@ struct thread_info : thread_info_base
         atomic_thread_fence_release();
     }
 
-    virtual ~thread_info() {} // just to calm down gcc
+    virtual ~thread_info() {}
 
 private:
     thread_info(thread_info const&);
@@ -214,7 +205,7 @@ private:
             {
                 history_t const& rec = var.history_[index % atomic_history_size];
                 if (false == rec.busy_)
-                    return (unsigned)-1; // access to unitialized var
+                    return (unsigned)-1;
 
                 history_t const& prev = var.history_[(index - 1) % atomic_history_size];
                 if (prev.busy_ && prev.first_seen_order_[index_] <= last_yield_)
@@ -229,12 +220,6 @@ private:
                 if (acq_rel_order >= rec.acq_rel_timestamp_)
                     break;
 
-                //  This check ensures read-read coherence, 1.10/16:
-                //  If a value computation A of an atomic object M happens before a value
-                //  computation B of M, and A takes its value from a side effect X on M,
-                //  then the value computed by B shall either be the value stored by X or
-                //  the value stored by a side effect Y on M, where Y follows X in the
-                //  modification order of M. 
                 bool stop = false;
                 for (thread_id_t i = 0; i != thread_count; ++i)
                 {

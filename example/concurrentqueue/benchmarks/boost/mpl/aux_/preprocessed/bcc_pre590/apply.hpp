@@ -1,14 +1,4 @@
 
-// Copyright Aleksey Gurtovoy 2000-2004
-//
-// Distributed under the Boost Software License, Version 1.0. 
-// (See accompanying file LICENSE_1_0.txt or copy at 
-// http://www.boost.org/LICENSE_1_0.txt)
-//
-
-// *Preprocessed* version of the main "apply.hpp" header
-// -- DO NOT modify by hand!
-
 namespace boost { namespace mpl {
 
 template<
@@ -153,8 +143,6 @@ struct apply5
         , (F, T1, T2, T3, T4, T5)
         )
 };
-
-/// primary template (not a specialization!)
 
 template<
       typename F, typename T1, typename T2, typename T3, typename T4

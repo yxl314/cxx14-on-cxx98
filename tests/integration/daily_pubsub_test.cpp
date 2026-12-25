@@ -1,20 +1,3 @@
-// Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
-// 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
-// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
-
-// 集成测试（daily 2）：发布订阅 / 事件总线。
-//
-// 场景：map（按订阅序号有序分发）+ unordered_map（事件命中统计）+ function /
-// bind（订阅者回调）+ shared_ptr / weak_ptr（总线只弱引用订阅者，订阅者析构后
-// 自动清理）+ mutex（总线并发安全）。断言订阅/退订、事件分发顺序、weak_ptr
-// 失效自动清理、发布者与消费者生命周期，以及并发发布。
-//
-// 确定性：并发部分只用 join 收敛（发布线程 join 后才读订阅者状态），无 sleep。
-//
-// 黑盒：只 include 伞头 <cxx14/cxx14.hpp>；纯 C++98；无平台/编译器分支。
-
 #include <gtest/gtest.h>
 
 #include <cxx14/cxx14.hpp>
@@ -24,8 +7,6 @@
 namespace
 {
 
-// 订阅者：receive 由发布线程调用（可能并发），内部用 mutex 保护记录；
-// handler_ 由 bind 绑定成员函数得到，总线通过 function<void(int)> 调用它。
 class subscriber
 {
 public:
@@ -83,7 +64,6 @@ private:
   cxx14::function<void(int)> handler_;
 };
 
-// 事件总线：只弱引用订阅者；分发给仍存活者，顺带清理过期弱引用。
 class event_bus
 {
 public:
@@ -115,7 +95,6 @@ public:
         cxx14::shared_ptr<subscriber> target = it->second.lock();
         if (!target)
           {
-            // 订阅者已析构：弱引用失效，自动清理该订阅项。
             it = subscribers_.erase(it);
             continue;
           }
@@ -160,17 +139,8 @@ struct publish_worker
   int count;
 };
 
-} // namespace
+}
 
-// CONTRACT: cxx14:1 —— 伞头一次 include 组合全部模块
-// CONTRACT: container-associative:6 —— map insert/erase（订阅表）
-// CONTRACT: container-associative:4 —— map 迭代器有序遍历（订阅序号升序）
-// CONTRACT: container-associative:17 —— unordered_map operator[]/find 统计
-// CONTRACT: functional:28 —— bind 绑定成员函数为回调
-// CONTRACT: functional:33 —— function<void(int)> 类型擦除保存回调
-// CONTRACT: functional:44 —— function::operator() 调用订阅者事件处理
-// CONTRACT: smart_ptr:S16 —— weak_ptr 从 shared_ptr 构造
-// CONTRACT: smart_ptr:S17 —— weak_ptr::lock 取得强引用
 TEST(DailyPubSub, SubscribePublishDispatchOrderAndBindCallback)
 {
   event_bus bus;
@@ -187,7 +157,6 @@ TEST(DailyPubSub, SubscribePublishDispatchOrderAndBindCallback)
   bus.publish(7);
   bus.publish(8);
 
-  // 每个订阅者按事件发布顺序收到事件。
   for (int i = 0; i < 2; ++i)
     {
       EXPECT_EQ(7 + i, first->event_at(static_cast<std::size_t>(i)));
@@ -198,8 +167,6 @@ TEST(DailyPubSub, SubscribePublishDispatchOrderAndBindCallback)
   EXPECT_EQ(2u, second->seen_count());
   EXPECT_EQ(2u, third->seen_count());
 
-  // 分发顺序 = 订阅顺序（map 以递增订阅 id 为键）：第 k 次分发里三个订阅者
-  // 收到的全局序号恰为 3k, 3k+1, 3k+2。
   EXPECT_EQ(0, first->ordinal_at(0));
   EXPECT_EQ(1, second->ordinal_at(0));
   EXPECT_EQ(2, third->ordinal_at(0));
@@ -207,7 +174,6 @@ TEST(DailyPubSub, SubscribePublishDispatchOrderAndBindCallback)
   EXPECT_EQ(4, second->ordinal_at(1));
   EXPECT_EQ(5, third->ordinal_at(1));
 
-  // 事件类型命中统计（unordered_map 键值查找）。
   EXPECT_EQ(1, bus.hits(7));
   EXPECT_EQ(1, bus.hits(8));
   EXPECT_EQ(0, bus.hits(99));
@@ -216,13 +182,6 @@ TEST(DailyPubSub, SubscribePublishDispatchOrderAndBindCallback)
   EXPECT_GT(third_id, second_id);
 }
 
-// CONTRACT: cxx14:1 —— 伞头组合容器与智能指针
-// CONTRACT: container-associative:6 —— map erase(key) 返回删除个数
-// CONTRACT: container-associative:18 —— unordered_map count/find 查找
-// CONTRACT: smart_ptr:S17 —— weak_ptr::lock 判活
-// CONTRACT: smart_ptr:S18 —— weak_ptr::expired/use_count
-// CONTRACT: smart_ptr:S9 —— shared_ptr::use_count 观察共享数
-// CONTRACT: smart_ptr:S8 —— shared_ptr::reset 释放强引用
 TEST(DailyPubSub, UnsubscribeAndExpiredWeakReferencesAreCleaned)
 {
   cxx14::atomic<int> sequence(0);
@@ -237,24 +196,21 @@ TEST(DailyPubSub, UnsubscribeAndExpiredWeakReferencesAreCleaned)
     bus.subscribe(kept);
     EXPECT_EQ(2u, bus.size());
 
-    // 显式退订：之后不再收到事件，大小递减。
     EXPECT_TRUE(bus.unsubscribe(second_id));
-    EXPECT_FALSE(bus.unsubscribe(second_id)); // 幂等：未知 id 返回 false
+    EXPECT_FALSE(bus.unsubscribe(second_id));
     bus.publish(1);
     EXPECT_EQ(0u, dropped->seen_count());
     EXPECT_EQ(1u, kept->seen_count());
     EXPECT_EQ(1u, bus.size());
 
-    // 再次订阅后销毁最后一个强引用：弱引用失效，发布时自动清理。
     bus.subscribe(dropped);
     EXPECT_EQ(2u, bus.size());
     dropped.reset();
     EXPECT_EQ(0L, dropped.use_count());
     bus.publish(2);
-    EXPECT_EQ(1u, bus.size()); // 失效弱引用已被清理
+    EXPECT_EQ(1u, bus.size());
     EXPECT_EQ(2u, kept->seen_count());
 
-    // 消费者（订阅者）生命周期长于发布者（总线）：总线析构不触碰订阅者。
   }
 
   EXPECT_EQ(1, kept->event_at(0));
@@ -262,14 +218,6 @@ TEST(DailyPubSub, UnsubscribeAndExpiredWeakReferencesAreCleaned)
   EXPECT_EQ(2u, kept->seen_count());
 }
 
-// CONTRACT: cxx14:1 —— 伞头组合并发与容器
-// CONTRACT: concurrency:1 —— thread 构造/join 收敛发布者
-// CONTRACT: concurrency:5 —— mutex 保护总线订阅表
-// CONTRACT: concurrency:6 —— lock_guard 临界区
-// CONTRACT: container-sequences:42 —— vector push_back 收集事件
-// CONTRACT: algorithm:55 —— sort 校验事件多重集
-// CONTRACT: smart_ptr:S18 —— 订阅者析构后 weak_ptr 过期
-// CONTRACT: smart_ptr:S9 —— shared_ptr 共享计数不变式
 TEST(DailyPubSub, ConcurrentPublishersAndConsumerLifetime)
 {
   event_bus bus;
@@ -297,7 +245,6 @@ TEST(DailyPubSub, ConcurrentPublishersAndConsumerLifetime)
   first_thread.join();
   second_thread.join();
 
-  // join 后读取订阅者状态：每个订阅者恰好收到 2 * per_publisher 个事件。
   for (std::size_t i = 0; i < subscribers.size(); ++i)
     {
       EXPECT_EQ(static_cast<std::size_t>(2 * per_publisher),
@@ -307,13 +254,11 @@ TEST(DailyPubSub, ConcurrentPublishersAndConsumerLifetime)
       for (int k = 0; k < 2 * per_publisher; ++k)
         EXPECT_EQ(k, seen[static_cast<std::size_t>(k)]);
     }
-  // 每个事件值恰被发布一次（两个发布者发布不相交的事件区间）。
   EXPECT_EQ(1, bus.hits(0));
   EXPECT_EQ(1, bus.hits(per_publisher));
   EXPECT_EQ(1, bus.hits(2 * per_publisher - 1));
   EXPECT_EQ(0, bus.hits(2 * per_publisher));
 
-  // 消费者先于发布者销毁：总线在下一次发布时清空失效订阅。
   subscribers.clear();
   bus.publish(100);
   EXPECT_EQ(0u, bus.size());

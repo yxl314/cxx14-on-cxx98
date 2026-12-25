@@ -1,7 +1,3 @@
-/*
- * Copyright (c) 2016-2017 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #include <algorithm>
 #include <functional>
 #include <iterator>
@@ -15,7 +11,6 @@ namespace example
     struct list:
         std::list<T, Allocator>
     {
-        // Yes, we cheat and simply inherit from std::list
         template<typename... Args>
         list(Args&&... args):
             std::list<T, Allocator>(std::forward<Args>(args)...)
@@ -27,7 +22,6 @@ namespace example
               Compare compare={})
         -> void
     {
-        // Dedicated selection sort algorithm for example::list
 
         auto&& comp = cppsort::utility::as_function(compare);
 
@@ -54,14 +48,12 @@ namespace example
 
 int main()
 {
-    // Initialize list with random integers
     std::vector<int> vec(40, 0);
     std::iota(std::begin(vec), std::end(vec), 0);
     std::mt19937_64 engine(std::time(nullptr));
     std::shuffle(std::begin(vec), std::end(vec), engine);
     example::list<int> li(std::begin(vec), std::end(vec));
 
-    // Sort with container_aware_adapter
     cppsort::container_aware_adapter<
         cppsort::selection_sorter
     > sorter;

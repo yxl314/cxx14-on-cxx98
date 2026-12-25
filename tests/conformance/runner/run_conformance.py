@@ -1,8 +1,4 @@
 #!/usr/bin/env python3
-# cxx14-on-cxx98 1.1.12 conformance runner
-# 同一 case 源文件分别用 C++14 std oracle 与 C++98 + cxx14 目标编译/运行，
-# 比较 ACCEPT/REJECT、运行输出；对 reject case 记录诊断类别。
-# 目标只支持 cxx14 的 case 用 `target=cxx14` 标记（std 无对应 API），输出与 `output=` 比较。
 import argparse
 import os
 import re
@@ -47,7 +43,6 @@ def is_msvc(compiler):
 def compile_one(case, compiler, mode, std, out, repo):
     inc = ["-I", str(repo / "tests/conformance"), "-I", str(repo / "include")]
     if is_msvc(compiler):
-        # MSVC 无 C++98 模式：两侧都用 /std:c++14；cxx14 侧仍以 CONFORMANCE_STD=0 选择头/命名空间。
         cmd = [compiler, "/nologo", "/utf-8", "/std:c++14", "/O2", "/W4", "/WX", "/EHsc",
                "/DCONFORMANCE_STD=" + ("1" if mode == "std" else "0"),
                *inc, str(case), "/Fe:" + str(out)]
@@ -125,8 +120,6 @@ def main():
                         detail = f"expected reject, std_rc={std_rc} cxx14_rc={cx_rc}"
                     else:
                         sc, cc = classify(std_err), classify(cx_err)
-                        # 只记录诊断类别，不把“都拒绝但措辞类别不同”判失败：类别用于分析，
-                        # MSVC/GCC/Clang 的访问/删除措辞差异不改变标准可观察结论。
                         detail = f"reject categories std={sc} cxx14={cc}"
                 elif expect == "accept":
                     if std_rc != 0 or cx_rc != 0:

@@ -1,15 +1,3 @@
-/// \file
-// Range v3 library
-//
-//  Copyright Eric Niebler 2014-present
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-//
 #ifndef RANGES_V3_ITERATOR_COUNTED_ITERATOR_HPP
 #define RANGES_V3_ITERATOR_COUNTED_ITERATOR_HPP
 
@@ -30,10 +18,7 @@
 
 namespace ranges
 {
-    /// \addtogroup group-iterator
-    /// @{
 
-    /// \cond
     namespace _counted_iterator_
     {
         struct access
@@ -67,11 +52,9 @@ namespace ranges
         {
             using iterator_concept = ranges::contiguous_iterator_tag;
         };
-    } // namespace _counted_iterator_
-    /// \endcond
+    }
 
     template<typename I>
-        // requires input_or_output_iterator<I>
     struct counted_iterator
       : _counted_iterator_::contiguous_iterator_concept_base<(bool)contiguous_iterator<I>>
     {
@@ -143,7 +126,7 @@ namespace ranges
         }
         template(typename I2 = I)(
             requires indirectly_readable<I2 const>)
-        constexpr iter_reference_t<I2> operator*() const //
+        constexpr iter_reference_t<I2> operator*() const
             noexcept(noexcept(iter_reference_t<I>(*current_)))
         {
             RANGES_EXPECT(cnt_ > 0);
@@ -160,21 +143,21 @@ namespace ranges
 
 #ifdef RANGES_WORKAROUND_MSVC_677925
         template(typename I2 = I)(
-            requires (!forward_iterator<I2>)) //
+            requires (!forward_iterator<I2>))
         constexpr auto operator++(int) -> decltype(cxx14::declval<I2 &>()++)
-#else  // ^^^ workaround ^^^ / vvv no workaround vvv
+#else
         CPP_member
-        constexpr auto operator++(int) //
+        constexpr auto operator++(int)
             -> CPP_ret(decltype(cxx14::declval<I &>()++))(
                 requires (!forward_iterator<I>))
-#endif // RANGES_WORKAROUND_MSVC_677925
+#endif
         {
             RANGES_EXPECT(cnt_ > 0);
             return post_increment_(ranges::cxx14_port::is_void<decltype(current_++)>());
         }
 
         CPP_member
-        constexpr auto operator++(int) //
+        constexpr auto operator++(int)
             -> CPP_ret(counted_iterator)(
                 requires forward_iterator<I>)
         {
@@ -184,7 +167,7 @@ namespace ranges
         }
 
         CPP_member
-        constexpr auto operator--() //
+        constexpr auto operator--()
             -> CPP_ret(counted_iterator &)(
                 requires bidirectional_iterator<I>)
         {
@@ -194,7 +177,7 @@ namespace ranges
         }
 
         CPP_member
-        constexpr auto operator--(int) //
+        constexpr auto operator--(int)
             -> CPP_ret(counted_iterator)(
                 requires bidirectional_iterator<I>)
         {
@@ -204,7 +187,7 @@ namespace ranges
         }
 
         CPP_member
-        constexpr auto operator+=(difference_type n) //
+        constexpr auto operator+=(difference_type n)
             -> CPP_ret(counted_iterator &)(
                 requires random_access_iterator<I>)
         {
@@ -215,7 +198,7 @@ namespace ranges
         }
 
         CPP_member
-        constexpr auto operator+(difference_type n) const //
+        constexpr auto operator+(difference_type n) const
             -> CPP_ret(counted_iterator)(
                 requires random_access_iterator<I>)
         {
@@ -225,7 +208,7 @@ namespace ranges
         }
 
         CPP_member
-        constexpr auto operator-=(difference_type n) //
+        constexpr auto operator-=(difference_type n)
             -> CPP_ret(counted_iterator &)(
                 requires random_access_iterator<I>)
         {
@@ -236,7 +219,7 @@ namespace ranges
         }
 
         CPP_member
-        constexpr auto operator-(difference_type n) const //
+        constexpr auto operator-(difference_type n) const
             -> CPP_ret(counted_iterator)(
                 requires random_access_iterator<I>)
         {
@@ -246,7 +229,7 @@ namespace ranges
         }
 
         CPP_member
-        constexpr auto operator[](difference_type n) const //
+        constexpr auto operator[](difference_type n) const
             -> CPP_ret(iter_reference_t<I>)(
                 requires random_access_iterator<I>)
         {
@@ -256,7 +239,7 @@ namespace ranges
 
 #if !RANGES_BROKEN_CPO_LOOKUP
         CPP_broken_friend_member
-        friend constexpr auto iter_move(counted_iterator const & i) //
+        friend constexpr auto iter_move(counted_iterator const & i)
             noexcept(detail::has_nothrow_iter_move_v<I>)
             -> CPP_broken_friend_ret(iter_rvalue_reference_t<I>)(
                 requires input_iterator<I>)
@@ -265,7 +248,7 @@ namespace ranges
         }
         template<typename I2, typename S2>
         friend constexpr auto iter_swap(counted_iterator const & x,
-                                        counted_iterator<I2> const & y) //
+                                        counted_iterator<I2> const & y)
             noexcept(is_nothrow_indirectly_swappable<I, I2>::value)
             -> CPP_broken_friend_ret(void)(
                 requires indirectly_swappable<I2, I>)
@@ -275,7 +258,6 @@ namespace ranges
 #endif
     };
 
-    /// \cond
 #if RANGES_BROKEN_CPO_LOOKUP
     namespace _counted_iterator_
     {
@@ -298,9 +280,8 @@ namespace ranges
             return ranges::iter_swap(_counted_iterator_::access::current(x),
                                      _counted_iterator_::access::current(y));
         }
-    } // namespace _counted_iterator_
+    }
 #endif
-    /// endcond
 
     template(typename I1, typename I2)(
         requires common_with<I1, I2>)
@@ -433,10 +414,8 @@ namespace ranges
     {
         using ranges::counted_iterator;
     }
-    /// @}
-} // namespace ranges
+}
 
-/// \cond
 namespace ranges
 {
     namespace _counted_iterator_
@@ -457,8 +436,8 @@ namespace ranges
         {
             using pointer = void;
         };
-    } // namespace _counted_iterator_
-} // namespace ranges
+    }
+}
 
 namespace std
 {
@@ -466,8 +445,7 @@ namespace std
     struct iterator_traits<::ranges::counted_iterator<I>>
       : ::ranges::_counted_iterator_::iterator_traits_<I>
     {};
-} // namespace std
-/// \endcond
+}
 
 #include <range/v3/detail/epilogue.hpp>
 

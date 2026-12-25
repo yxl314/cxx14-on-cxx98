@@ -1,46 +1,3 @@
-// 版权与许可 —— 本文件改造自 GCC 6.4 libstdc++ <对应 GCC 6.4 libstdc++ 头>（third_party 只读参考），
-// 属 GNU ISO C++ Library 的衍生作品，版权与许可随原文件：
-//
-// Copyright (C) 2001-2016 Free Software Foundation, Inc.
-//
-// This file is part of the GNU ISO C++ Library.  This library is free
-// software; you can redistribute it and/or modify it under the terms of the
-// GNU General Public License as published by the Free Software Foundation;
-// either version 3, or (at your option) any later version.
-//
-// This library is distributed in the hope that it will be useful,
-// but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
-// GNU General Public License for more details.
-//
-// Under Section 7 of GPL version 3, you are granted additional permissions
-// described in the GCC Runtime Library Exception, version 3.1, as published
-// by the Free Software Foundation.
-//
-// You should have received a copy of the GNU General Public License and
-// a copy of the GCC Runtime Library Exception along with this program;
-// see the files COPYING3 and COPYING.RUNTIME respectively.  If not, see
-// <http://www.gnu.org/licenses/>.
-//
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-//
-// cxx14/container/list.hpp —— C++98 版 std::list（改造自 GCC 6.4
-// bits/stl_list.h + bits/list.tcc 的 C++14 选中分支；节点布局不缓存 size，
-// size() 为 O(n)）。
-//
-// 载体约定：move 构造/赋值 -> cxx14::tag<list> 重载；emplace -> 0~8 元定长
-// 重载（variadic::construct）；分配器 construct/destroy 走 allocator_traits；
-// initializer_list 与容器级 constexpr 求值不提供；noexcept 等纯语法差异不模拟。
-// splice/sort/merge/reverse 的控制流与迭代器稳定性语义同 GCC 源码。
-//
-// B 类边界（C++98 载体，必须按此使用才可移植）：
-//   1) emplace 族变参上限 0~8 元（variadic::construct 定长展开），第 9 个
-//      实参必须编译失败（负向用例固化）；超出请显式构造 value_type 再插入；
-//   2) C++11 右值重载一律改为 cxx14::tag<T> 载体：调用点写 cxx14::move(x)
-//      才会命中移动/载体重载，否则按 const T& 拷贝（运行时语义一致，无隐式
-//      右值推导）；
-//   3) 不提供 initializer_list 构造/插入、容器级 constexpr 求值（C 类）；
-//      透明比较器查找需比较器自带 `is_transparent`（SFINAE，见有序关联容器）。
 #ifndef CXX14_CONTAINER_LIST_HPP
 #define CXX14_CONTAINER_LIST_HPP 1
 
@@ -60,8 +17,6 @@
 #include <cxx14/detail/container/algorithm.hpp>
 #include <cxx14/detail/container/functional.hpp>
 
-// ---- 本库补充：GCC 兼容设施（__true_type/__false_type、alloc_traits 包装、
-//      __is_integer）。C++98 支撑层没有这些同名设施。 ----
 namespace cxx14
 {
 typedef cxx14::true_type  __true_type;
@@ -69,11 +24,6 @@ typedef cxx14::false_type __false_type;
 
 namespace __detail
 {
-// POC-MA 探测（对齐 detail/container/allocator.hpp 的 __pocma_select 语义；
-// C++98 用 sizeof 重载探测分配器嵌套类型，未声明回退 false_type）。
-// 本分支的共享 allocator_traits 尚未启用 POC-MA 探测（r1fix-assoc 的
-// HUNT-R1-C2-03 在共享 traits 中启用）；list 的 tag 移动赋值分派与分配器实例
-// 传播需要该判据，故在本地 traits 中保留同构探针（合并后两者判定一致）。
 template <typename _Alloc>
 struct __list_has_pocma
 {
@@ -127,27 +77,16 @@ struct __list_alloc_traits
 		return _Base::select_on_container_copy_construction(__a);
 	}
 
-	// C++14 _Alloc_traits::_S_on_swap 的等价钩子：POC-SW=true 时交换分配器
-	// 实例（[container.requirements.general]）。
 	static void _S_on_swap(_Alloc &__one, _Alloc &__two)
 	{
 		::cxx14::detail::container::__alloc_on_swap(__one, __two);
 	}
 
-	// GCC 6.4 alloc_traits 的 C++11 判据访问面。本库分配器契约：
-	// POC-CA/POC-SW 按分配器嵌套类型探测（未声明回退 false，见
-	// detail/container/allocator.hpp）；POC-MA 在本分支按本地同构探测
-	// （见上方 __list_pocma_select，与 r1fix-assoc 在共享 traits 中启用的
-	// 探测一致），tag 移动赋值据此选择「传播实例 + O(1) 窃取」还是
-	// 「按运行期 allocator 相等性分派」；is_always_equal 用 is_empty 近似。
 	static bool _S_propagate_on_copy_assign()
 	{
 		return _Base::propagate_on_container_copy_assignment::value;
 	}
 
-	// C++14 _Alloc_traits::_S_on_copy 的等价钩子（GCC 6.4: std::__alloc_on_copy
-	// / __do_alloc_on_copy）：POC-CA=true 时把源分配器实例复制到目标
-	// （[container.requirements.general]/9）；false 时保持目标实例。
 	static void _S_on_copy(_Alloc &__one, const _Alloc &__two)
 	{
 		::cxx14::detail::container::__alloc_on_copy(__one, __two);
@@ -158,9 +97,6 @@ struct __list_alloc_traits
 		return _Pocma::value;
 	}
 
-	// C++14 _Alloc_traits::_S_on_move 的等价钩子（GCC 6.4: std::__alloc_on_move
-	// / __do_alloc_on_move）：POC-MA=true 时把源分配器实例复制到目标
-	// （[container.requirements.general]/11）；false 时保持目标实例。
 	static void _S_on_move(_Alloc &__one, _Alloc &__two)
 	{
 		_S_on_move_impl(__one, __two, _Pocma());
@@ -199,63 +135,8 @@ CXX14_DETAIL_LIST_INTEGRAL(unsigned int)
 CXX14_DETAIL_LIST_INTEGRAL(long)
 CXX14_DETAIL_LIST_INTEGRAL(unsigned long)
 #undef CXX14_DETAIL_LIST_INTEGRAL
-} // namespace __detail
-} // namespace cxx14
-
-// List implementation -*- C++ -*-
-
-// Copyright (C) 2001-2016 Free Software Foundation, Inc.
-//
-// This file is part of the GNU ISO C++ Library.  This library is free
-// software; you can redistribute it and/or modify it under the
-// terms of the GNU General Public License as published by the
-// Free Software Foundation; either version 3, or (at your option)
-// any later version.
-
-// This library is distributed in the hope that it will be useful,
-// but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
-// GNU General Public License for more details.
-
-// Under Section 7 of GPL version 3, you are granted additional
-// permissions described in the GCC Runtime Library Exception, version
-// 3.1, as published by the Free Software Foundation.
-
-// You should have received a copy of the GNU General Public License and
-// a copy of the GCC Runtime Library Exception along with this program;
-// see the files COPYING3 and COPYING.RUNTIME respectively.  If not, see
-// <http://www.gnu.org/licenses/>.
-
-/*
- *
- * Copyright (c) 1994
- * Hewlett-Packard Company
- *
- * Permission to use, copy, modify, distribute and sell this software
- * and its documentation for any purpose is hereby granted without fee,
- * provided that the above copyright notice appear in all copies and
- * that both that copyright notice and this permission notice appear
- * in supporting documentation.  Hewlett-Packard Company makes no
- * representations about the suitability of this software for any
- * purpose.  It is provided "as is" without express or implied warranty.
- *
- *
- * Copyright (c) 1996,1997
- * Silicon Graphics Computer Systems, Inc.
- *
- * Permission to use, copy, modify, distribute and sell this software
- * and its documentation for any purpose is hereby granted without fee,
- * provided that the above copyright notice appear in all copies and
- * that both that copyright notice and this permission notice appear
- * in supporting documentation.  Silicon Graphics makes no
- * representations about the suitability of this software for any
- * purpose.  It is provided "as is" without express or implied warranty.
- */
-
-/** @file bits/stl_list.h
- *  This is an internal header file, included by other library headers.
- *  Do not attempt to use it directly. @headername{list}
- */
+}
+}
 
 namespace cxx14
 {
@@ -264,10 +145,6 @@ namespace cxx14
   namespace container
   {
 
-  // tag<T> 移动载体的就地构造分派（C++14 T&& 入口的 C++98 载体）：
-  //   * T 提供 tag<T> 移动构造 -> 直接以 tag 构造（真正转移）；
-  //   * 否则（如 int 等标量/无 tag 构造类型）-> 以 tag 持有的对象拷贝构造，
-  //     等价 C++14 的 T(std::move(x)) 对可拷贝类型退化为拷贝。
   template <typename _Alloc, typename _Tp>
   inline void
   __list_construct_tag_impl(_Alloc &__a, _Tp *__p,
@@ -294,8 +171,8 @@ namespace cxx14
 			cxx14::move_detail::has_tag_ctor<_Tp>::value != 0>());
   }
 
-  } // namespace container
-  } // namespace detail
+  }
+  }
 
   namespace __detail
 
@@ -323,14 +200,11 @@ namespace cxx14
       _M_unhook() ;
     };
 
-  } // namespace detail
+  }
 
   template<typename _Tp>
     struct _List_node : public __detail::_List_node_base
     {
-      // C++14 分支：GCC 的 __aligned_membuf<_Tp> -> cxx14::aligned_storage
-      // （与 forward_list.hpp 的 __aligned_buffer 替换一致：仅提供定长对齐存储，
-      //  元素生命周期由 allocator_traits::construct/destroy 管理）。
       typedef typename cxx14::aligned_storage<
 	sizeof(_Tp), cxx14::alignment_of<_Tp>::value>::type _Storage;
       _Storage _M_storage;
@@ -361,7 +235,6 @@ namespace cxx14
       _M_const_cast() const 
       { return *this; }
 
-      // Must downcast from _List_node_base to _List_node to get to value.
       reference
       operator*() const 
       { return *static_cast<_Node*>(_M_node)->_M_valptr(); }
@@ -541,7 +414,6 @@ namespace cxx14
 
       _List_impl _M_impl;
 
-      // dummy implementations used when the size is not stored
       size_t _M_get_size() const { return 0; }
       void _M_set_size(size_t) { }
       void _M_inc_size(size_t) { }
@@ -596,56 +468,9 @@ namespace cxx14
       }
     };
 
-  /**
-   *  @brief A standard container with linear time access to elements,
-   *  and fixed time insertion/deletion at any point in the sequence.
-   *
-   *  @ingroup sequences
-   *
-   *  @tparam _Tp  Type of element.
-   *  @tparam _Alloc  Allocator type, defaults to allocator<_Tp>.
-   *
-   *  Meets the requirements of a <a href="tables.html#65">container</a>, a
-   *  <a href="tables.html#66">reversible container</a>, and a
-   *  <a href="tables.html#67">sequence</a>, including the
-   *  <a href="tables.html#68">optional sequence requirements</a> with the
-   *  %exception of @c at and @c operator[].
-   *
-   *  This is a @e doubly @e linked %list.  Traversal up and down the
-   *  %list requires linear time, but adding and removing elements (or
-   *  @e nodes) is done in constant time, regardless of where the
-   *  change takes place.  Unlike cxx14::vector and cxx14::deque,
-   *  random-access iterators are not provided, so subscripting ( @c
-   *  [] ) access is not allowed.  For algorithms which only need
-   *  sequential access, this lack makes no difference.
-   *
-   *  Also unlike the other standard containers, cxx14::list provides
-   *  specialized algorithms %unique to linked lists, such as
-   *  splicing, sorting, and in-place reversal.
-   *
-   *  A couple points on memory allocation for list<Tp>:
-   *
-   *  First, we never actually allocate a Tp, we allocate
-   *  List_node<Tp>'s and trust [20.1.5]/4 to DTRT.  This is to ensure
-   *  that after elements from %list<X,Alloc1> are spliced into
-   *  %list<X,Alloc2>, destroying the memory of the second %list is a
-   *  valid operation, i.e., Alloc1 giveth and Alloc2 taketh away.
-   *
-   *  Second, a %list conceptually represented as
-   *  @code
-   *    A <---> B <---> C <---> D
-   *  @endcode
-   *  is actually circular; a link exists between A and D.  The %list
-   *  class holds (as its only data member) a private list::iterator
-   *  pointing to @e D, not to @e A!  To get to the head of the %list,
-   *  we start at the tail and move forward by one.  When this member
-   *  iterator's next/previous pointers refer to itself, the %list is
-   *  %empty. 
-  */
   template<typename _Tp, typename _Alloc = cxx14::detail::container::allocator<_Tp> >
     class list : protected _List_base<_Tp, _Alloc>
     {
-      // concept requirements
       typedef typename _Alloc::value_type                _Alloc_value_type;
 
       typedef _List_base<_Tp, _Alloc>                    _Base;
@@ -669,8 +494,6 @@ namespace cxx14
       typedef _Alloc                                     allocator_type;
 
     protected:
-      // Note that pointers-to-_Node's can be ctor-converted to
-      // iterator types.
       typedef _List_node<_Tp>				 _Node;
 
       using _Base::_M_impl;
@@ -678,17 +501,6 @@ namespace cxx14
       using _Base::_M_get_node;
       using _Base::_M_get_Node_allocator;
 
-      /**
-       *  @param  __args  An instance of user data.
-       *
-       *  Allocates space for a new node and constructs a copy of
-       *  @a __args in it.
-       *
-       *  C++14 分支的变参 _M_create_node(_Args&&...) 由下方「C++98 扩展：
-       *  tag / 0~8 元实参构造」落地（0~8 元定长重载，走 allocator_traits::
-       *  construct；异常时回收节点）；此处保留 1 元 const value_type& 直接
-       *  重载，与 C++14 变参实例化的 1 元案例等价。
-       */
       _Node*
       _M_create_node(const value_type& __x)
       {
@@ -706,9 +518,6 @@ namespace cxx14
 	return __p;
       }
 
-      // ===== C++98 扩展（私有）：按 tag / 0~8 个实参构造节点 =====
-      // C++14 分支 _M_create_node(_Args&&...) 与 _M_insert(_Args&&...) 的落地：
-      // 变参 → 0~8 元定长重载；tag<T> 重载承载 C++14 的 T&& 移动入口。
       _Node*
       _M_create_node()
       {
@@ -912,7 +721,6 @@ CXX14_LIST_NODE_ARGS_8(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)
 #undef CXX14_LIST_NODE_ARGS_7
 #undef CXX14_LIST_NODE_ARGS_8
 
-      // 把 __src 的节点整体迁入本表（调用前本表必须为空）。
       void
       _M_steal_nodes(list& __src)
       {
@@ -938,19 +746,6 @@ CXX14_LIST_NODE_ARGS_8(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)
       list(const allocator_type& __a) CXX14_DETAIL_NOEXCEPT
       : _Base(_Node_alloc_type(__a)) { }
 
-      /**
-       *  @brief  Creates a %list with default constructed elements.
-       *  @param  __n  The number of elements to initially create.
-       *  @param  __a  An allocator object.
-       *
-       *  This constructor fills the %list with @a __n default
-       *  constructed elements.
-       *
-       *  C++14 口径：list(n) 与 list(n, value) 拆成两个构造函数
-       *  ——前者默认构造元素（走 _M_default_initialize，只要求 DefaultConstructible），
-       *  后者拷贝 value；C++98 回退的 `list(size_type, const value_type& = value_type())`
-       *  单构造函数已删除。
-       */
       explicit
       list(size_type __n, const allocator_type& __a = allocator_type())
       : _Base(_Node_alloc_type(__a))
@@ -970,9 +765,6 @@ CXX14_LIST_NODE_ARGS_8(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)
       : _Base(_Node_alloc_type(__a))
       { _M_initialize_dispatch(__x.begin(), __x.end(), __false_type()); }
 
-      /** @brief C++14 list(list&&, const allocator_type&) 的 tag 载体形态：
-       *  分配器相等时 O(1) 窃取节点；不等时逐元素移动（move_if_noexcept），
-       *  与 GCC C++14 分支一致（源表保留被移走的元素，处于有效未指定状态）。 */
       list(const cxx14::tag<list>& __x, const allocator_type& __a)
       : _Base(_Node_alloc_type(__a))
       {
@@ -991,9 +783,6 @@ CXX14_LIST_NODE_ARGS_8(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)
 	     const allocator_type& __a = allocator_type())
 	: _Base(_Node_alloc_type(__a))
         { 
-	  // C++14 分支用 std::_RequireInputIter SFINAE 排除整数实参；C++98 无
-	  // SFINAE 约束，按 GCC C++98 分支的整数/迭代器标签分派实现同一可观察
-	  // 语义（等价/保留）。
 	  typedef typename cxx14::__detail::__is_integer<_InputIterator>::__type _Integral;
 	  _M_initialize_dispatch(__first, __last, _Integral());
 	}
@@ -1017,7 +806,6 @@ CXX14_LIST_NODE_ARGS_8(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)
       get_allocator() const CXX14_DETAIL_NOEXCEPT
       { return allocator_type(_Base::_M_get_Node_allocator()); }
 
-      // ===== C++98 扩展（公开）：C++14 移动入口（tag 载体） =====
       list(const cxx14::tag<list>& __x) CXX14_DETAIL_NOEXCEPT
       : _Base(_Node_alloc_type(__x.get()._M_get_Node_allocator()))
       { _M_steal_nodes(__x.get()); }
@@ -1061,7 +849,6 @@ CXX14_LIST_NODE_ARGS_8(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)
 	return iterator(__p);
       }
 
-      // ===== C++98 扩展（公开）：定长 emplace（0~8 元） =====
 #define CXX14_LIST_EMPLACE_0()                                                             \
       iterator emplace(const_iterator __position)                                                \
       {                                                                                    \
@@ -1327,7 +1114,6 @@ CXX14_LIST_EMPLACE_8(CXX14_EMPLACE_NC, _A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)
 #undef CXX14_LIST_EMPLACE_7
 #undef CXX14_LIST_EMPLACE_8
 
-      // ===== C++98 扩展（公开）：C++14 splice(list&&)/merge(list&&) 的 tag 载体 =====
       void splice(const_iterator __position, const cxx14::tag<list>& __x) CXX14_DETAIL_NOEXCEPT
       { splice(__position, __x.get()); }
 
@@ -1405,10 +1191,6 @@ CXX14_LIST_EMPLACE_8(CXX14_EMPLACE_NC, _A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)
       max_size() const CXX14_DETAIL_NOEXCEPT
       { return _Node_alloc_traits::max_size(_M_get_Node_allocator()); }
 
-      // ---- C++14 口径：resize 拆成两个重载 ----
-      // C++14 的 resize(n) 默认构造新增元素（只要求 DefaultInsertable）；
-      // resize(n, x) 拷贝 x。C++98 回退的单函数 `resize(size_type, value_type = value_type())`
-      // 已删除。
       void
       resize(size_type __new_size);
 
@@ -1501,8 +1283,6 @@ CXX14_LIST_EMPLACE_8(CXX14_EMPLACE_NC, _A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)
       void
       splice(const_iterator __position, list& __x) CXX14_DETAIL_NOEXCEPT
       {
-	// C++14 允许自 splice：整表自 splice 是 no-op（GCC C++98 分支要求
-	// this != &__x，此处补上边界守卫以对齐 C++14）。
 	if (this == &__x)
 	  return;
 	if (!__x.empty())
@@ -1535,19 +1315,6 @@ CXX14_LIST_EMPLACE_8(CXX14_EMPLACE_NC, _A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)
 	__x._M_dec_size(1);
       }
 
-      /**
-       *  @brief  Insert range from another %list.
-       *  @param  __position  Const_iterator referencing the element to
-       *                      insert before.
-       *  @param  __x  Source list.
-       *  @param  __first  Const_iterator referencing the start of range in x.
-       *  @param  __last  Const_iterator referencing the end of range in x.
-       *
-       *  Removes elements in the range [__first,__last) and inserts them
-       *  before @a __position in constant time.
-       *
-       *  Undefined if @a __position is in [__first,__last).
-       */
       void
       splice(const_iterator __position, list& __x, const_iterator __first,
 	     const_iterator __last) CXX14_DETAIL_NOEXCEPT
@@ -1581,15 +1348,6 @@ CXX14_LIST_EMPLACE_8(CXX14_EMPLACE_NC, _A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)
         void
         unique(_BinaryPredicate);
 
-      /**
-       *  @brief  Merge sorted lists.
-       *  @param  __x  Sorted list to merge.
-       *
-       *  Assumes that both @a __x and this list are sorted according to
-       *  operator<().  Merges elements of @a __x into this list in
-       *  sorted order, leaving @a __x empty when complete.  Elements in
-       *  this list precede elements in @a __x that are equal.
-       */
       void
       merge(list& __x);
 
@@ -1705,7 +1463,6 @@ CXX14_LIST_EMPLACE_8(CXX14_EMPLACE_NC, _A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)
       void
       _M_check_equal_allocators(list& __x) 
       {
-		// C++98 简化契约：默认分配器无状态；自定义分配器不等时节点交换为 UB。
 	if (!(_M_get_Node_allocator() == __x._M_get_Node_allocator()))
 	  CXX14_BUILTIN_ABORT();
       }
@@ -1716,17 +1473,9 @@ CXX14_LIST_EMPLACE_8(CXX14_EMPLACE_NC, _A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)
       void
       _M_move_assign(list& __x, cxx14::true_type)
       {
-	/* 先清空目标再接管源节点：_M_clear() 只销毁节点、不重置 sentinel，
-	 * 必须紧接着 _M_init()；否则源为空时 _M_steal_nodes 是 no-op，目标
-	 * sentinel 悬空，随后 size()/析构会解引用已释放内存（回归用例：
-	 * tests/unit/container/seq_list_move_assign_test.cpp）。 */
 	this->_M_clear();
 	this->_M_init();
 	_M_steal_nodes(__x);
-	/* 分配器实例传播（C++14 [container.requirements.general]/11；GCC 6.4
-	 * 此处为 std::__alloc_on_move）：POC-MA=true 时目标分配器取源实例，
-	 * 否则被接管的节点会由错误的分配器实例释放（有状态分配器下 UB）。
-	 * 必须排在 _M_clear() 之后——旧节点仍须用目标旧分配器释放。 */
 	_Node_alloc_traits::_S_on_move(this->_M_get_Node_allocator(),
 				       __x._M_get_Node_allocator());
       }
@@ -1805,55 +1554,7 @@ CXX14_LIST_EMPLACE_8(CXX14_EMPLACE_NC, _A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)
     
     { __x.swap(__y); }
 
-} // namespace cxx14
-
-// Copyright (C) 2001-2016 Free Software Foundation, Inc.
-//
-// This file is part of the GNU ISO C++ Library.  This library is free
-// software; you can redistribute it and/or modify it under the
-// terms of the GNU General Public License as published by the
-// Free Software Foundation; either version 3, or (at your option)
-// any later version.
-
-// This library is distributed in the hope that it will be useful,
-// but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
-// GNU General Public License for more details.
-
-// Under Section 7 of GPL version 3, you are granted additional
-// permissions described in the GCC Runtime Library Exception, version
-// 3.1, as published by the Free Software Foundation.
-
-// You should have received a copy of the GNU General Public License and
-// a copy of the GCC Runtime Library Exception along with this program;
-// see the files COPYING3 and COPYING.RUNTIME respectively.  If not, see
-// <http://www.gnu.org/licenses/>.
-
-/*
- *
- * Copyright (c) 1994
- * Hewlett-Packard Company
- *
- * Permission to use, copy, modify, distribute and sell this software
- * and its documentation for any purpose is hereby granted without fee,
- * provided that the above copyright notice appear in all copies and
- * that both that copyright notice and this permission notice appear
- * in supporting documentation.  Hewlett-Packard Company makes no
- * representations about the suitability of this software for any
- * purpose.  It is provided "as is" without express or implied warranty.
- *
- *
- * Copyright (c) 1996,1997
- * Silicon Graphics Computer Systems, Inc.
- *
- * Permission to use, copy, modify, distribute and sell this software
- * and its documentation for any purpose is hereby granted without fee,
- * provided that the above copyright notice appear in all copies and
- * that both that copyright notice and this permission notice appear
- * in supporting documentation.  Silicon Graphics makes no
- * representations about the suitability of this software for any
- * purpose.  It is provided "as is" without express or implied warranty.
- */
+}
 
 namespace cxx14
 {
@@ -1922,9 +1623,6 @@ namespace cxx14
       return __ret;
     }
 
-  // Return a const_iterator indicating the position to start inserting or
-  // erasing elements (depending whether the list is growing or shrinking),
-  // and set __new_size to the number of new elements that must be appended.
   template<typename _Tp, typename _Alloc>
     typename list<_Tp, _Alloc>::const_iterator
     list<_Tp, _Alloc>::
@@ -1988,8 +1686,6 @@ namespace cxx14
     {
       if (this != cxx14::addressof(__x))
 	{
-	  // [container.requirements.general]/9：POC-CA=true 时传播分配器实例；
-	  // 实例不等时旧节点只能由旧实例释放，先清空再传播。
 	  if (_Node_alloc_traits::_S_propagate_on_copy_assign())
 	    {
 	      _Node_alloc_type& __this_alloc = this->_M_get_Node_allocator();
@@ -2177,11 +1873,6 @@ namespace cxx14
         list * __fill = __tmp;
         list * __counter;
 
-	// 排序中途元素被 splice 到 __carry/__tmp 之后，若 operator< 抛异常，
-	// 栈展开会销毁这些临时表（连带销毁其中元素）→ 元素丢失。
-	// 对齐上游 libstdc++（bits/list.tcc）的 catch-后-回接修复：
-	// 失败时把临时表内全部节点 splice 回 *this（splice 只改指针、不分配、
-	// 不比较、不抛），再原样重抛，保证基本异常保证（不丢元素、不泄漏）。
 	try
 	  {
 	    do
@@ -2207,7 +1898,6 @@ namespace cxx14
 	  }
 	catch(...)
 	  {
-	    // 64 个槽全部扫一遍（异常点不同，非空槽集合不同；空表 splice 为 no-op）。
 	    for (__counter = __tmp;
 		 __counter != __tmp + sizeof(__tmp) / sizeof(__tmp[0]);
 		 ++__counter)
@@ -2306,7 +1996,7 @@ namespace cxx14
 	  }
       }
 
-} // namespace cxx14
+}
 
 namespace cxx14
 {
@@ -2350,13 +2040,6 @@ inline void
 _List_node_base::_M_transfer(_List_node_base* const __first,
 							 _List_node_base* const __last)
 {
-	// `this == __last` 对应 splice(pos, *this, first, last) 的合法边界
-	// pos == last（std 前置条件只要求 pos 不在 [first,last)）：把 [first,last)
-	// 搬到 last 之前是 no-op。GCC 6.4 基线无此守卫，会把被搬区间从主链接成
-	// 自环、主链跳过区间 → 静默丢节点 + 泄漏；GCC 15 的实现已有
-	// `if (this != __last)` 守卫，这里与之对齐。区间形式之外的 splice 重载
-	// 不会命中该形态（跨容器 pos 与 last 必不同链；单元素形式已由调用方
-	// 对 pos==i/pos==++i 提前返回）。
 	if (__first != __last && this != __last)
 	{
 		_List_node_base* const __first_prev = __first->_M_prev;
@@ -2380,7 +2063,7 @@ _List_node_base::_M_reverse()
 		_List_node_base* __save = __tmp->_M_next;
 		__tmp->_M_next = __tmp->_M_prev;
 		__tmp->_M_prev = __save;
-		__tmp = __tmp->_M_prev; // old next
+		__tmp = __tmp->_M_prev;
 	}
 	while (__tmp != this);
 }
@@ -2403,7 +2086,7 @@ _List_node_base::_M_unhook()
 	__next_node->_M_prev = __prev_node;
 }
 
-} // namespace __detail
-} // namespace cxx14
+}
+}
 
-#endif // CXX14_CONTAINER_LIST_HPP
+#endif

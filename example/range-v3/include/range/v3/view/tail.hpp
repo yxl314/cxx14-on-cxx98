@@ -1,16 +1,3 @@
-/// \file
-// Range v3 library
-//
-//  Copyright Eric Niebler 2014-present
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-//
-
 #ifndef RANGES_V3_VIEW_TAIL_HPP
 #define RANGES_V3_VIEW_TAIL_HPP
 
@@ -40,10 +27,8 @@ namespace ranges
         {
             return n == 0 ? T(0) : T(n - 1);
         }
-    } // namespace detail
+    }
 
-    /// \addtogroup group-views
-    /// @{
     template<typename Rng>
     struct tail_view
       : view_interface<tail_view<Rng>,
@@ -81,7 +66,6 @@ namespace ranges
         {
             return ranges::end(rng_);
         }
-        // Strange cast to bool in the requires clause is to work around gcc bug.
         CPP_auto_member
         constexpr auto CPP_fun(size)()(
             requires(bool(sized_range<Rng>)))
@@ -92,7 +76,7 @@ namespace ranges
                        : detail::prev_or_zero_(ranges::size(rng_));
         }
         CPP_auto_member
-        constexpr auto CPP_fun(size)()(const //
+        constexpr auto CPP_fun(size)()(const
             requires(bool(sized_range<Rng const>)))
         {
             using size_type = range_size_t<Rng>;
@@ -107,7 +91,7 @@ namespace ranges
     };
 
     template<typename Rng>
-    RANGES_INLINE_VAR constexpr bool enable_borrowed_range<tail_view<Rng>> = //
+    RANGES_INLINE_VAR constexpr bool enable_borrowed_range<tail_view<Rng>> =
         enable_borrowed_range<Rng>;
 
 #if RANGES_CXX_DEDUCTION_GUIDES >= RANGES_CXX_DEDUCTION_GUIDES_17
@@ -125,19 +109,16 @@ namespace ranges
                 requires viewable_range<Rng> AND input_range<Rng>)
             meta::if_c<range_cardinality<Rng>::value == 0,
                        all_t<Rng>,
-                       tail_view<all_t<Rng>>> //
+                       tail_view<all_t<Rng>>>
             operator()(Rng && rng) const
             {
                 return all(static_cast<Rng &&>(rng));
             }
         };
 
-        /// \relates tail_fn
-        /// \ingroup group-views
         RANGES_INLINE_VARIABLE(view_closure<tail_fn>, tail)
-    } // namespace views
-    /// @}
-} // namespace ranges
+    }
+}
 
 #include <range/v3/detail/epilogue.hpp>
 #include <range/v3/detail/satisfy_boost_range.hpp>

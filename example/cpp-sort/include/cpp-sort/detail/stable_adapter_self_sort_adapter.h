@@ -1,13 +1,6 @@
-/*
- * Copyright (c) 2016-2021 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #ifndef CPPSORT_DETAIL_STABLE_ADAPTER_SELF_SORT_ADAPTER_H_
 #define CPPSORT_DETAIL_STABLE_ADAPTER_SELF_SORT_ADAPTER_H_
 
-////////////////////////////////////////////////////////////
-// Headers
-////////////////////////////////////////////////////////////
 #include <forward_list>
 #include <list>
 #include <type_traits>
@@ -31,8 +24,6 @@ namespace cppsort
             cxx14::is_empty<Sorter>::value
         >
     {
-        ////////////////////////////////////////////////////////////
-        // Construction
 
         stable_adapter() = default;
 
@@ -41,9 +32,6 @@ namespace cppsort
                 stable_t<Sorter>(static_cast<typename std::remove_reference<decltype((sorter.get()))>::type&&>(sorter.get()))
             )
         {}
-
-        ////////////////////////////////////////////////////////////
-        // Generic cases
 
         template<typename Iterable, typename... Args>
         auto operator()(Iterable&& iterable, Args&&... args) const
@@ -71,10 +59,6 @@ namespace cppsort
         {
             return this->get()(first, last, static_cast<Args&&>(args)...);
         }
-
-        ////////////////////////////////////////////////////////////
-        // Special cases for standard library lists whose sort
-        // method implements a stable sort
 
         template<typename T>
         auto operator()(cxx14::forward_list<T>& iterable) const
@@ -112,11 +96,8 @@ namespace cppsort
             iterable.sort(utility::as_function(compare));
         }
 
-        ////////////////////////////////////////////////////////////
-        // Sorter traits
-
         using is_always_stable = cxx14::true_type;
     };
 }
 
-#endif // CPPSORT_DETAIL_STABLE_ADAPTER_SELF_SORT_ADAPTER_H_
+#endif

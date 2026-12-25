@@ -1,15 +1,3 @@
-// Range v3 library
-//
-//  Copyright Eric Niebler 2014-present
-//  Copyright Tomislav Ivek 2015-2016
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-
 #include <vector>
 #include <sstream>
 #include <range/v3/core.hpp>
@@ -47,7 +35,6 @@ int main()
         return x * x;
     });
 
-    // difference between two finite ranges/sets
     {
         auto res = views::set_difference(i1_finite, i2_finite);
 
@@ -66,7 +53,6 @@ int main()
 
         ::check_equal(res, {1, 2, 3, 3, 3, 4, 4});
 
-        // check if the final result agrees with the greedy algorithm
         std::vector<int> diff;
         set_difference(i1_finite, i2_finite, back_inserter(diff));
         ::check_equal(res, diff);
@@ -74,7 +60,6 @@ int main()
         CHECK(&*begin(res) == &*(begin(i1_finite)));
     }
 
-    // difference between two infinite ranges
     {
         auto res = views::set_difference(i1_infinite, i2_infinite);
 
@@ -93,13 +78,11 @@ int main()
 
         ::check_equal(res | views::take(5), {3, 6, 12, 15, 18});
 
-        // check if the final result agrees with the greedy algorithm
         std::vector<int> diff;
         set_difference(i1_infinite | views::take(1000), i2_infinite | views::take(1000), back_inserter(diff));
         ::check_equal(res | views::take(5), diff | views::take(5));
     }
 
-    // difference between a finite and an infinite range
     {
         auto res = views::set_difference(i1_finite, i2_infinite);
 
@@ -119,7 +102,6 @@ int main()
         ::check_equal(res, {2, 2, 3, 3, 3, 4, 4, 4});
     }
 
-    // difference between an infinite and a finite range
     {
         auto res = views::set_difference(i1_infinite, i2_finite);
 
@@ -139,7 +121,6 @@ int main()
         ::check_equal(res | views::take(5), {0, 3, 12, 15, 18});
     }
 
-    // differences involving unknown cardinalities
     {
         auto rng0 = views::iota(10) | views::drop_while([](int i)
         {
@@ -161,7 +142,6 @@ int main()
 
     }
 
-    // test const ranges
     {
         auto res1 = views::set_difference(views::const_(i1_finite), views::const_(i2_finite));
         using R1 = decltype(res1);
@@ -176,7 +156,6 @@ int main()
         CPP_assert(same_as<range_rvalue_reference_t<R2>, const int&&>);
     }
 
-    // test different orderings
     {
         auto res = views::set_difference(views::reverse(i1_finite), views::reverse(i2_finite), [](int a, int b)
         {
@@ -185,7 +164,6 @@ int main()
         ::check_equal(res, {4, 4, 3, 3, 3, 2, 1});
     }
 
-    // test projections and sets with different element types
     struct S
     {
         int val;
@@ -221,7 +199,6 @@ int main()
         ::check_equal(res2, {-2, -1, 0, 2, 4, 5, 7, 9});
     }
 
-    // move
     {
         auto v0 = to<std::vector<MoveOnlyString>>({"a","b","b","c","x","x"});
         auto v1 = to<std::vector<MoveOnlyString>>({"b","x","y","z"});
@@ -250,12 +227,6 @@ int main()
         CPP_assert(same_as<range_reference_t<R>, MoveOnlyString &>);
         CPP_assert(same_as<range_rvalue_reference_t<R>, MoveOnlyString &&>);
     }
-
-    // WARNING: set_difference between two infinite ranges can create infinite loops!
-    // {
-    //     auto empty_range = views::set_difference(views::ints, views::ints);
-    //     begin(empty_range); // infinite loop!
-    // }
 
     {
         auto rng = views::set_difference(

@@ -1,36 +1,10 @@
 #!/usr/bin/env python3
-# ===========================================================================
-# transform.py —— range-v3 0.12.0 → cxx14 模块就地替换（可重放）
-#
-# 口径（用户裁决，v2）：
-#   * 消费方（range-v3 test/，245 TU）保持 -std=c++14；
-#   * 库头（include/ 树，含 vendored meta/、concepts/）中本仓 cxx14 覆盖的
-#     设施**整组合批**替换为 cxx14::；同一设施不得 std/cxx14 混用；
-#   * 本仓没有的语言特性（C++11 变参模板/完美转发）与设施
-#     （string/iostream/initializer_list 等）保留宿主 std，报告列明；
-#   * 只改 example/range-v3/**，不改本库 include/。
-#
-# 实现：
-#   1) 词法遮蔽：注释/字符串/字符字面量等长替换为空格，只对代码区替换；
-#   2) 跳过 `namespace std { ... }` 块（range-v3 对 std::tuple_size /
-#      std::tuple_element / std::hash 的偏特化必须留在宿主 std）；
-#   3) 整词匹配 `std::name` -> `cxx14::name`；
-#   4) declval 只替换**单引用形式**（`declval<T&>`）：cxx14::declval<T&> 与
-#      std 精确等价；`declval<T>()`/`declval<T&&>()` 返回类型与 std 不同
-#      （T& 而非 T&&），保留宿主并在报告中登记（B 类边界）；
-#   5) 每个被改动头文件在 include guard 之后插入
-#      `#include <range/v3/detail/cxx14_compat.hpp>`（幂等），该适配层提供
-#      `_t` alias 模板（C++14 语言特性包装 cxx14 trait）。
-# ===========================================================================
 import argparse
 import json
 import re
 import sys
 from pathlib import Path
 
-# ---------------------------------------------------------------------------
-# 设施表（本仓 cxx14 真实提供的 std 同名类/函数）
-# ---------------------------------------------------------------------------
 TRAITS = """
 is_integral is_floating_point is_array is_enum is_union is_class is_function
 is_pointer is_lvalue_reference is_rvalue_reference is_reference is_member_object_pointer
@@ -63,7 +37,6 @@ bit_or bit_xor
 
 MEMORY = ["addressof", "allocator", "allocator_traits", "uses_allocator"]
 
-# alias 模板（`std::xxx_t`）→ 本仓 compat 层的 `cxx14::xxx_t`
 ALIAS = """
 enable_if_t remove_reference_t remove_cv_t remove_const_t remove_volatile_t
 remove_pointer_t remove_extent_t remove_all_extents_t decay_t add_const_t
@@ -100,7 +73,7 @@ def find_namespace_std_spans(masked):
     """返回 `namespace std { ... }`（含 `namespace std` 别名）的 [start,end) 区间。"""
     spans = []
     for m in re.finditer(r"\bnamespace\s+std\b[^{;]*\{", masked):
-        i = m.end() - 1  # at '{'
+        i = m.end() - 1
         depth = 0
         for j in range(i, len(masked)):
             c = masked[j]
@@ -127,7 +100,6 @@ def rewrite_declval(text):
         if not m:
             out.append(text[pos:])
             break
-        # 找到匹配的 '>'
         depth = 1
         i = m.end()
         while i < len(text) and depth:
@@ -141,7 +113,6 @@ def rewrite_declval(text):
             pos = m.end()
             continue
         inner = text[m.end():i - 1].strip()
-        # 单引用（且不是右值引用 &&）
         if inner.endswith("&") and not inner.endswith("&&"):
             out.append(text[pos:m.start()])
             out.append("cxx14::declval<" + text[m.end():i - 1] + ">")
@@ -175,27 +146,10 @@ def apply_names(masked, text, names):
 
 GUARD_INCLUDE = "#include <range/v3/detail/cxx14_compat.hpp>"
 
-# ---------------------------------------------------------------------------
-# 源码级适配（post-pass）：cxx14::integral_constant 没有 constexpr 转换/
-# operator()（C++98 库不声明 constexpr），range-v3 有少量 `X()` / `X{}` 把
-# integral_constant **对象**当常量值用的写法（C++14 std 的 constexpr
-# operator() 允许）。这些点改为 `X::value` 取静态常量，语义完全等价。
-# 每一条都给出文件与理由，属「接口改写」不属「换回 std」。
-# ---------------------------------------------------------------------------
 POST_FIXES = [
-    # view/adaptor.hpp: `single_pass_t<Adapt>()` = 构造 bool_ 对象再 operator()
     (r"single_pass_t<Adapt>\(\)", "single_pass_t<Adapt>::value"),
-    # meta/meta.hpp: reverse_find_index<Tags,T>() 返回 size_t 对象，用于常量
-    # 表达式比较需要 ::value（C++14 std 的 constexpr operator value_type 提供，
-    # cxx14 按 C++98 单一语义不声明 constexpr——库缺陷 B1 的消费方绕行）
     (r"reverse_find_index<Tags, T>\(\)", "reverse_find_index<Tags, T>::value"),
-    # meta/meta.hpp: `npos()` = 构造 meta::size_t 对象再 operator()（同上）
     (r"\bnpos\(\)", "npos::value"),
-    # view/exclusive_scan.hpp: 原 `single_pass{}` 是对象实参，交给 cxx14_port
-    # 的 constexpr integral_constant 后无需改写（B1 绕行已覆盖常量语境）。
-    # 库缺陷 A1/A2/A4 绕行：这些 trait 的 cxx14 版本是 C++98 近似（T&& 形态、
-    # move-only、非平凡 noexcept 析构），range-v3 concepts 依赖精确判定 →
-    # 指向 compat 层用 C++14 语言特性实现的精确版本（仍不经由 std）。
     (r"\bcxx14::(is_nothrow_destructible|is_destructible|is_convertible|"
      r"is_constructible|is_assignable|is_nothrow_constructible|"
      r"is_nothrow_assignable|is_copy_constructible|is_copy_assignable|"
@@ -208,15 +162,11 @@ POST_FIXES = [
      r"ranges::cxx14_port::\1"),
     (r"ranges::cxx14_port::nothrow_destructible_fix",
      "ranges::cxx14_port::is_nothrow_destructible"),
-    # 宿主 std 与 cxx14 tag 的边界：std::tuple_size<T> 派生自 std::integral_constant，
-    # 与 meta::size_t<2> 的 cxx14 tag 不同源 → derived_from 恒假；改为按值等价。
     (r"is_complete_<std::tuple_size<T>> AND\s+"
      r"derived_from<std::tuple_size<T>, meta::size_t<2>> AND",
      "ranges::cxx14_port::tuple_size_is<std::tuple_size<T>, 2>::value AND"),
-    # B1 绕行：integral_constant 组 → compat 的 constexpr 版本
     (r"\bcxx14::(integral_constant|true_type|false_type)\b",
      r"ranges::cxx14_port::\1"),
-    # 对应 alias 模板
     (r"\bcxx14::(decay_t|remove_reference_t|add_pointer_t|"
      r"add_lvalue_reference_t|add_rvalue_reference_t)\b",
      r"ranges::cxx14_port::\1"),
@@ -228,13 +178,11 @@ def insert_include(text):
     if GUARD_INCLUDE in text:
         return text, False
     lines = text.split("\n")
-    # 找到 include guard 的 `#define X` 之后插入
     for i, ln in enumerate(lines[:40]):
         if re.match(r"#\s*define\s+\w+_HPP\b", ln) or re.match(r"#\s*define\s+RANGES_", ln):
             lines.insert(i + 1, "")
             lines.insert(i + 2, GUARD_INCLUDE)
             return "\n".join(lines), True
-    # 退化：插到第一个 #include 之前
     for i, ln in enumerate(lines):
         if ln.startswith("#include"):
             lines.insert(i, GUARD_INCLUDE)
@@ -248,7 +196,7 @@ def main():
     ap.add_argument("--facilities", default="traits,integral")
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--stats-out")
-    ap.add_argument("--only", default="")  # 逗号分隔的 glob，限制文件
+    ap.add_argument("--only", default="")
     ap.add_argument("--tests", action="store_true",
                     help="处理 test/ 树：只做 tag 身份改写（true_type/false_type/"
                          "integral_constant → cxx14_port），不插 include、不换 std 设施")
@@ -277,9 +225,6 @@ def main():
     for p in files:
         text = p.read_text(encoding="utf-8", errors="surrogateescape")
         if args.tests:
-            # 测试树：只把 std 的 tag 类型换成 cxx14_port 版本（meta::bool_ 等的
-            # 身份断言需与库内一致）；测试的其余 std 用法（宿主容器/字符串/
-            # 断言用 trait）保持，属"宿主 std 保留清单"（报告 §剩余清单）。
             new = re.sub(r"\bstd::(true_type|false_type|integral_constant)\b",
                          r"ranges::cxx14_port::\1", text)
             if new == text:

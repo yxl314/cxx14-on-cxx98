@@ -1,14 +1,3 @@
-// Range v3 library
-//
-//  Copyright Casey Carter 2017
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-//
 #ifndef RANGES_TEST_DEBUG_VIEW_HPP
 #define RANGES_TEST_DEBUG_VIEW_HPP
 
@@ -54,7 +43,7 @@ struct debug_input_view : ranges::view_base
     debug_input_view &operator=(debug_input_view const &that)
     {
         data_ = that.data_;
-        ++version_; // invalidate outstanding iterators
+        ++version_;
         return *this;
     }
 

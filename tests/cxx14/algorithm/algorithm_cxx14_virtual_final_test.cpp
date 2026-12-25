@@ -1,24 +1,3 @@
-// Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
-// 授权，并依 GCC Runtime Exception v3.1 授予额外许可；
-// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
-
-// algorithm · 1.1.7 接口属性族（虚析构 / override / final / 访问控制）回归
-//
-// 口径：algorithm 模块（含 numeric）全部为函数模板，无公开多态类、无 virtual /
-// override / final 代码与继承，-Wsuggest-override 探针 0 告警（GCC 6.4 同源套件
-// 亦无 override）。本 TU 以用户自定义多态基类、final 派生元素类型、final 可调用
-// 体为探针，覆盖：
-//   * 基类指针/引用虚派发、虚析构与经基类指针销毁（存活计数归零）；
-//   * final 元素类型经 stable_sort / stable_partition / inplace_merge 实例化内部
-//     _Temporary_buffer<FinalOrder>（tag 搬移构造/赋值/析构路径）与稳定语义；
-//   * override 覆盖签名（多态比较器、谓词、visitor、纯虚实现）与 final 函数对象；
-//   * 返回类型不被切片（迭代器 / const 引用 / pair<It,It> / void / 函数对象）。
-// 内部类 _Temporary_buffer 的私有拷贝访问控制由 tests/negative/algorithm 负向锁定。
-// 不写平台/编译器条件分支；不推导宿主 std 实现定义差异（GCC 6.4 为统一基准）。
-// 覆盖契约行见各 TEST 前的 // CONTRACT: algorithm:<row>。
-
 #include <cxx14/algorithm/algorithm.hpp>
 
 #include <gtest/gtest.h>
@@ -28,8 +7,6 @@
 
 namespace
 {
-
-// ---- 多态基类（虚派发、虚析构存活计数、继承自 Form 的最终类） ----
 
 class Form
 {
@@ -116,9 +93,6 @@ private:
   int weight_;
 };
 
-// final 派生元素：经 final 类 + override 覆盖签名；提供 cxx14::tag 搬移入口，
-// 使 stable_sort / stable_partition / inplace_merge 的 _Temporary_buffer 走
-// tag 构造/赋值/析构路径（1.1.7 内部类与访问控制审计探针）。
 class FinalOrder final : public Form
 {
 public:
@@ -163,8 +137,6 @@ public:
     return priority() * 2;
   }
 };
-
-// ---- 多态比较器/谓词/visitor：override 覆盖签名与 final 类 ----
 
 class FormCompare
 {
@@ -248,7 +220,6 @@ public:
   virtual void operator()(Form& form) const = 0;
 };
 
-// 带状态 visitor：for_each 返回值按值复制，调用次数可观察（[alg.foreach]）。
 class AddWeightVisitor final : public FormVisitor
 {
 public:
@@ -274,8 +245,6 @@ public:
 private:
   mutable int calls_;
 };
-
-// ---- 编译期类型属性断言（1.1.7 属性族） ----
 
 static_assert(std::is_polymorphic<Form>::value, "Form 为多态基类");
 static_assert(std::has_virtual_destructor<Form>::value, "Form 必须虚析构");
@@ -329,7 +298,6 @@ TEST(AlgorithmCxx14VirtualFinal, PolymorphicBasesRespectVirtualDispatch)
   }
   EXPECT_EQ(Form::alive(), 0);
 
-  // 经基类指针虚析构：delete Form* 必须分派到 FinalOrder 析构并回落到 Form。
   {
     Form* heap_form = new FinalOrder(7, 70);
     EXPECT_EQ(Form::alive(), 1);
@@ -340,9 +308,6 @@ TEST(AlgorithmCxx14VirtualFinal, PolymorphicBasesRespectVirtualDispatch)
   EXPECT_EQ(Form::alive(), 0);
 }
 
-// CONTRACT: algorithm:56
-// CONTRACT: algorithm:51
-// CONTRACT: algorithm:67
 TEST(AlgorithmCxx14VirtualFinal, FinalElementTypesThroughStableAlgorithms)
 {
   EXPECT_EQ(Form::alive(), 0);
@@ -404,16 +369,6 @@ TEST(AlgorithmCxx14VirtualFinal, FinalElementTypesThroughStableAlgorithms)
   EXPECT_EQ(Form::alive(), 0);
 }
 
-// CONTRACT: algorithm:4
-// CONTRACT: algorithm:34
-// CONTRACT: algorithm:35
-// CONTRACT: algorithm:48
-// CONTRACT: algorithm:79
-// CONTRACT: algorithm:80
-// CONTRACT: algorithm:81
-// CONTRACT: algorithm:82
-// CONTRACT: algorithm:83
-// CONTRACT: algorithm:84
 TEST(AlgorithmCxx14VirtualFinal, FinalCallableObjectsAndExtrema)
 {
   EXPECT_EQ(Form::alive(), 0);
@@ -593,4 +548,4 @@ TEST(AlgorithmCxx14VirtualFinal, ReturnTypesAndAutoDeductionKeepElementTypes)
   EXPECT_EQ(Form::alive(), 0);
 }
 
-} // namespace
+}

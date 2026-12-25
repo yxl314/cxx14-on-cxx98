@@ -1,41 +1,5 @@
-; Copyright 2005-2014 Intel Corporation.  All Rights Reserved.
-;
-; This file is part of Threading Building Blocks. Threading Building Blocks is free software;
-; you can redistribute it and/or modify it under the terms of the GNU General Public License
-; version 2  as  published  by  the  Free Software Foundation.  Threading Building Blocks is
-; distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the
-; implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
-; See  the GNU General Public License for more details.   You should have received a copy of
-; the  GNU General Public License along with Threading Building Blocks; if not, write to the
-; Free Software Foundation, Inc.,  51 Franklin St,  Fifth Floor,  Boston,  MA 02110-1301 USA
-;
-; As a special exception,  you may use this file  as part of a free software library without
-; restriction.  Specifically,  if other files instantiate templates  or use macros or inline
-; functions from this file, or you compile this file and link it with other files to produce
-; an executable,  this file does not by itself cause the resulting executable to be covered
-; by the GNU General Public License. This exception does not however invalidate any other
-; reasons why the executable file might be covered by the GNU General Public License.
-
 EXPORTS
 
-; Assembly-language support that is called directly by clients
-;__TBB_machine_cmpswp1
-;__TBB_machine_cmpswp2
-;__TBB_machine_cmpswp4
-;__TBB_machine_cmpswp8
-;__TBB_machine_fetchadd1
-;__TBB_machine_fetchadd2
-;__TBB_machine_fetchadd4
-;__TBB_machine_fetchadd8
-;__TBB_machine_fetchstore1
-;__TBB_machine_fetchstore2
-;__TBB_machine_fetchstore4
-;__TBB_machine_fetchstore8
-;__TBB_machine_store8
-;__TBB_machine_load8
-;__TBB_machine_trylockbyte
-
-; cache_aligned_allocator.cpp
 ?NFS_Allocate@internal@tbb@@YAPAXIIPAX@Z @1
 ?NFS_GetLineSize@internal@tbb@@YAIXZ @2
 ?NFS_Free@internal@tbb@@YAXPAX@Z @3 
@@ -43,7 +7,6 @@ EXPORTS
 ?deallocate_via_handler_v3@internal@tbb@@YAXPAX@Z @5
 ?is_malloc_used_v3@internal@tbb@@YA_NXZ @6
 
-; task.cpp v3
 ?allocate@allocate_additional_child_of_proxy@internal@tbb@@QBAAAVtask@3@I@Z @7
 ?allocate@allocate_child_proxy@internal@tbb@@QBAAAVtask@3@I@Z @8
 ?allocate@allocate_continuation_proxy@internal@tbb@@QBAAAVtask@3@I@Z @9
@@ -65,7 +28,6 @@ EXPORTS
 ?terminate@task_scheduler_init@tbb@@QAAXXZ @25
 ?observe@task_scheduler_observer_v3@internal@tbb@@QAAX_N@Z @26
 
-; exception handling support
 ?allocate@allocate_root_with_context_proxy@internal@tbb@@QBAAAVtask@3@I@Z @27
 ?free@allocate_root_with_context_proxy@internal@tbb@@QBAXAAVtask@3@@Z @28
 ?is_group_execution_cancelled@task_group_context@tbb@@QBA_NXZ @29
@@ -77,18 +39,15 @@ EXPORTS
 ?what@captured_exception@tbb@@UBAPBDXZ @35   
 ??1captured_exception@tbb@@UAA@XZ @36
 
-; tbb_misc.cpp
 ?assertion_failure@tbb@@YAXPBDH00@Z @37
 ?get_initial_auto_partitioner_divisor@internal@tbb@@YAIXZ @38
 ?handle_perror@internal@tbb@@YAXHPBD@Z @39
 ?set_assertion_handler@tbb@@YAP6AXPBDH00@ZP6AX0H00@Z@Z @40
 ?runtime_warning@internal@tbb@@YAXPBDZZ @41
 
-; tbb_main.cpp
 ?itt_load_pointer_with_acquire_v3@internal@tbb@@YAPAXPBX@Z @42
 ?itt_store_pointer_with_release_v3@internal@tbb@@YAXPAX0@Z @43
 
-; pipeline.cpp
 ??0pipeline@tbb@@QAA@XZ @44
 ??1filter@tbb@@UAA@XZ @45
 ??1pipeline@tbb@@UAA@XZ @46   
@@ -98,7 +57,6 @@ EXPORTS
 ?inject_token@pipeline@tbb@@AAAXAAVtask@2@@Z @50
 ?run@pipeline@tbb@@QAAXI@Z @51
 
-; queuing_rw_mutex.cpp
 ?acquire@scoped_lock@queuing_rw_mutex@tbb@@QAAXAAV23@_N@Z @52
 ?downgrade_to_reader@scoped_lock@queuing_rw_mutex@tbb@@QAA_NXZ @53
 ?release@scoped_lock@queuing_rw_mutex@tbb@@QAAXXZ @54
@@ -106,7 +64,6 @@ EXPORTS
 ?try_acquire@scoped_lock@queuing_rw_mutex@tbb@@QAA_NAAV23@_N@Z @56
 
 #if !TBB_NO_LEGACY
-; spin_rw_mutex.cpp v2
 ?internal_acquire_reader@spin_rw_mutex@tbb@@CAXPAV12@@Z @57
 ?internal_acquire_writer@spin_rw_mutex@tbb@@CA_NPAV12@@Z @58
 ?internal_downgrade@spin_rw_mutex@tbb@@CAXPAV12@@Z @59
@@ -118,7 +75,6 @@ EXPORTS
 ?internal_try_acquire_reader@spin_rw_mutex@tbb@@CA_NPAV12@@Z @65
 #endif
 
-; spin_rw_mutex v3
 ?internal_upgrade@spin_rw_mutex_v3@tbb@@AAA_NXZ @66
 ?internal_downgrade@spin_rw_mutex_v3@tbb@@AAAXXZ @67
 ?internal_acquire_reader@spin_rw_mutex_v3@tbb@@AAAXXZ @68
@@ -128,35 +84,29 @@ EXPORTS
 ?internal_try_acquire_reader@spin_rw_mutex_v3@tbb@@AAA_NXZ @72
 ?internal_try_acquire_writer@spin_rw_mutex_v3@tbb@@AAA_NXZ @73
 
-; spin_mutex.cpp
 ?internal_acquire@scoped_lock@spin_mutex@tbb@@AAAXAAV23@@Z @74
 ?internal_release@scoped_lock@spin_mutex@tbb@@AAAXXZ @75
 ?internal_try_acquire@scoped_lock@spin_mutex@tbb@@AAA_NAAV23@@Z @76
 
-; mutex.cpp
 ?internal_acquire@scoped_lock@mutex@tbb@@AAAXAAV23@@Z @77
 ?internal_release@scoped_lock@mutex@tbb@@AAAXXZ @78
 ?internal_try_acquire@scoped_lock@mutex@tbb@@AAA_NAAV23@@Z @79
 ?internal_construct@mutex@tbb@@AAAXXZ @80
 ?internal_destroy@mutex@tbb@@AAAXXZ @81
 
-; recursive_mutex.cpp
 ?internal_acquire@scoped_lock@recursive_mutex@tbb@@AAAXAAV23@@Z @82 
 ?internal_release@scoped_lock@recursive_mutex@tbb@@AAAXXZ @83
 ?internal_try_acquire@scoped_lock@recursive_mutex@tbb@@AAA_NAAV23@@Z @84
 ?internal_construct@recursive_mutex@tbb@@AAAXXZ @85
 ?internal_destroy@recursive_mutex@tbb@@AAAXXZ @86
 
-; queuing_mutex.cpp
 ?acquire@scoped_lock@queuing_mutex@tbb@@QAAXAAV23@@Z @87
 ?release@scoped_lock@queuing_mutex@tbb@@QAAXXZ @88
 ?try_acquire@scoped_lock@queuing_mutex@tbb@@QAA_NAAV23@@Z @89
 
-; concurrent_hash_map.cpp
 ?internal_grow_predicate@hash_map_segment_base@internal@tbb@@QBA_NXZ @90
 
 #if !TBB_NO_LEGACY
-; concurrent_queue.cpp v2
 ?advance@concurrent_queue_iterator_base@internal@tbb@@IAAXXZ @91
 ?assign@concurrent_queue_iterator_base@internal@tbb@@IAAXABV123@@Z @92
 ?internal_size@concurrent_queue_base@internal@tbb@@IBAHXZ @93
@@ -171,7 +121,6 @@ EXPORTS
 ?internal_set_capacity@concurrent_queue_base@internal@tbb@@IAAXHI@Z @102
 #endif
 
-; concurrent_queue v3
 ??1concurrent_queue_iterator_base_v3@internal@tbb@@IAA@XZ @103
 ??0concurrent_queue_iterator_base_v3@internal@tbb@@IAA@ABVconcurrent_queue_base_v3@12@@Z @104
 ?advance@concurrent_queue_iterator_base_v3@internal@tbb@@IAAXXZ @105
@@ -188,7 +137,6 @@ EXPORTS
 ?internal_throw_exception@concurrent_queue_base_v3@internal@tbb@@IBAXXZ @116
 
 #if !TBB_NO_LEGACY
-; concurrent_vector.cpp v2
 ?internal_assign@concurrent_vector_base@internal@tbb@@IAAXABV123@IP6AXPAXI@ZP6AX1PBXI@Z4@Z @117
 ?internal_capacity@concurrent_vector_base@internal@tbb@@IBAIXZ @118
 ?internal_clear@concurrent_vector_base@internal@tbb@@IAAXP6AXPAXI@Z_N@Z @119
@@ -199,7 +147,6 @@ EXPORTS
 ?internal_reserve@concurrent_vector_base@internal@tbb@@IAAXIII@Z @124
 #endif
 
-; concurrent_vector v3
 ??1concurrent_vector_base_v3@internal@tbb@@IAA@XZ @125
 ?internal_assign@concurrent_vector_base_v3@internal@tbb@@IAAXABV123@IP6AXPAXI@ZP6AX1PBXI@Z4@Z @126
 ?internal_capacity@concurrent_vector_base_v3@internal@tbb@@IBAIXZ @127
@@ -213,7 +160,6 @@ EXPORTS
 ?internal_swap@concurrent_vector_base_v3@internal@tbb@@IAAXAAV123@@Z @135
 ?internal_throw_exception@concurrent_vector_base_v3@internal@tbb@@IBAXI@Z @136
 
-; tbb_thread
 ?join@tbb_thread_v3@internal@tbb@@QAAXXZ @137
 ?detach@tbb_thread_v3@internal@tbb@@QAAXXZ @138
 ?internal_start@tbb_thread_v3@internal@tbb@@AAAXP6AIPAX@Z0@Z @139

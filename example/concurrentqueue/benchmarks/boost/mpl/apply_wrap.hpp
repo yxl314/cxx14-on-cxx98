@@ -1,22 +1,8 @@
 
 #if !defined(BOOST_PP_IS_ITERATING)
 
-///// header body
-
 #ifndef BOOST_MPL_APPLY_WRAP_HPP_INCLUDED
 #define BOOST_MPL_APPLY_WRAP_HPP_INCLUDED
-
-// Copyright Aleksey Gurtovoy 2000-2008
-//
-// Distributed under the Boost Software License, Version 1.0. 
-// (See accompanying file LICENSE_1_0.txt or copy at 
-// http://www.boost.org/LICENSE_1_0.txt)
-//
-// See http://www.boost.org/libs/mpl for documentation.
-
-// $Id$
-// $Date$
-// $Revision$
 
 #if !defined(BOOST_MPL_PREPROCESSING_MODE)
 #   include <boost/mpl/aux_/arity.hpp>
@@ -54,14 +40,11 @@
 
 namespace boost { namespace mpl {
 
-// local macros, #undef-ined at the end of the header
 #   define AUX778076_APPLY_WRAP_PARAMS(n, param) \
     BOOST_MPL_PP_PARAMS(n, param) \
-    /**/
 
 #   define AUX778076_APPLY_WRAP_SPEC_PARAMS(n, param) \
     BOOST_MPL_PP_ENUM(BOOST_PP_INC(n), param) \
-    /**/
 
 
 #define BOOST_PP_ITERATION_PARAMS_1 \
@@ -74,20 +57,15 @@ namespace boost { namespace mpl {
 
 }}
 
-#endif // BOOST_MPL_CFG_NO_PREPROCESSED_HEADERS
-#endif // BOOST_MPL_APPLY_WRAP_HPP_INCLUDED
+#endif
+#endif
 
-///// iteration, depth == 1
-
-// For gcc 4.4 compatability, we must include the
-// BOOST_PP_ITERATION_DEPTH test inside an #else clause.
-#else // BOOST_PP_IS_ITERATING
+#else
 #if BOOST_PP_ITERATION_DEPTH() == 1
 
 #   define i_ BOOST_PP_FRAME_ITERATION(1)
 
 #   if BOOST_WORKAROUND(BOOST_MSVC, < 1300)
-// MSVC version
 
 #define AUX778076_MSVC_DTW_NAME BOOST_PP_CAT(msvc_apply,i_)
 #define AUX778076_MSVC_DTW_ORIGINAL_NAME apply
@@ -99,14 +77,12 @@ template<
     >
 struct BOOST_PP_CAT(apply_wrap,i_)
 {
-    // Metafunction forwarding confuses vc6
     typedef typename BOOST_PP_CAT(msvc_apply,i_)<F>::template result_<
           AUX778076_APPLY_WRAP_PARAMS(i_, T)
         >::type type;
 };
 
 #   elif defined(BOOST_MPL_CFG_BROKEN_DEFAULT_PARAMETERS_IN_NESTED_TEMPLATES)
-// MWCW/Borland version
 
 template<
       int N, typename F BOOST_PP_COMMA_IF(i_) AUX778076_APPLY_WRAP_PARAMS(i_, typename T)
@@ -130,7 +106,6 @@ struct BOOST_PP_CAT(apply_wrap,i_)
 };
 
 #   else
-// ISO98 C++, with minor concession to vc7
 
 template<
       typename F BOOST_PP_COMMA_IF(i_) AUX778076_APPLY_WRAP_PARAMS(i_, typename T)
@@ -139,7 +114,6 @@ template<
 #endif
     >
 struct BOOST_PP_CAT(apply_wrap,i_)
-// metafunction forwarding confuses MSVC 7.0
 #if !BOOST_WORKAROUND(BOOST_MSVC, == 1300)
     : F::template apply< AUX778076_APPLY_WRAP_PARAMS(i_, T) >
 {
@@ -159,10 +133,9 @@ struct BOOST_PP_CAT(apply_wrap,i_)<F,true_>
 };
 #endif
 
-#   endif // workarounds
+#   endif
 
 #if defined(BOOST_MPL_CFG_MSVC_ETI_BUG)
-/// workaround for ETI bug
 template<>
 struct BOOST_PP_CAT(apply_wrap,i_)<AUX778076_APPLY_WRAP_SPEC_PARAMS(i_, int)>
 {
@@ -171,8 +144,6 @@ struct BOOST_PP_CAT(apply_wrap,i_)<AUX778076_APPLY_WRAP_SPEC_PARAMS(i_, int)>
 #endif
 
 #   undef i_
-
-///// iteration, depth == 2
 
 #elif BOOST_PP_ITERATION_DEPTH() == 2
 
@@ -217,8 +188,6 @@ struct BOOST_PP_CAT(apply_wrap_impl,i_)<
     typedef typename F::template apply<
           AUX778076_APPLY_WRAP_PARAMS(i_, T)
 #if i_ == 0 && j_ == 0
-/// since the defaults are "lost", we have to pass *something* even for nullary
-/// metafunction classes
         na
 #else
         BOOST_PP_COMMA_IF(BOOST_PP_AND(i_, j_)) BOOST_MPL_PP_ENUM(j_, na)
@@ -230,5 +199,5 @@ struct BOOST_PP_CAT(apply_wrap_impl,i_)<
 
 #   undef j_
 
-#endif // BOOST_PP_ITERATION_DEPTH()
-#endif // BOOST_PP_IS_ITERATING
+#endif
+#endif

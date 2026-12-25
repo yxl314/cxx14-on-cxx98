@@ -1,14 +1,3 @@
-// Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
-// 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
-// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
-
-// smart_ptr 单元测试：shared_ptr 原子自由函数（A 组）与公开头内的控制块/工厂入口（B 组）。
-//
-// 契约行：A1、A2、A3、A4、A5、B1、B2、B3。
-// 只使用公开接口：<cxx14/smart_ptr/smart_ptr.hpp> 与 "unit/smart_ptr/support_smart_ptr_types.hpp"。
-// 无平台/编译器分支；锁策略/原子族按公开头提供的非标准名称实例化，断言可观察语义。
 #include <gtest/gtest.h>
 
 #include <cxx14/smart_ptr/smart_ptr.hpp>
@@ -25,7 +14,6 @@ using smart_ptr_test_support::throwing_default;
 using smart_ptr_test_support::tracked;
 using smart_ptr_test_support::tracking_allocator;
 
-// B1：三档锁策略下的 __shared_ptr/__weak_ptr 构造/拷贝/weak 计数/销毁。
 template <cxx14::_Lock_policy Lp>
 void check_lock_policy()
 {
@@ -54,7 +42,6 @@ void check_lock_policy()
     EXPECT_EQ(1L, p.use_count());
     EXPECT_EQ(1, tracked::count().live);
 
-    // weak -> shared 提升（lock）与过期语义。
     shared_type locked = w.lock();
     ASSERT_NE(static_cast<tracked*>(0), locked.get());
     EXPECT_EQ(p.get(), locked.get());
@@ -71,7 +58,6 @@ void check_lock_policy()
   EXPECT_TRUE(smart_ptr_test_support::tracked_balanced());
 }
 
-// B2：__make_shared<T, Lp> 0~8 元形态。
 template <cxx14::_Lock_policy Lp>
 void check_internal_make_shared()
 {
@@ -104,7 +90,6 @@ void check_internal_make_shared()
   EXPECT_EQ(1L, a8.use_count());
 }
 
-// B2：__allocate_shared<T, Lp> 0~8 元形态；用户分配器 allocate/deallocate 各 1 次。
 template <cxx14::_Lock_policy Lp>
 void check_internal_allocate_shared()
 {
@@ -167,7 +152,6 @@ void check_internal_allocate_shared()
   EXPECT_EQ(1L, s8.deallocate_calls);
 }
 
-// B2：各元数内部工厂的构造抛出：异常展开穿越内部自由函数档（0~4 元）。
 template <cxx14::_Lock_policy Lp>
 void check_internal_factory_exceptions()
 {
@@ -324,7 +308,6 @@ void check_internal_factory_exceptions()
   EXPECT_EQ(1L, a4.deallocate_calls);
 }
 
-// B1：不覆写 _M_destroy 的自定义控制块：经基类虚派发执行默认体（delete this）。
 struct bare_counted_block : cxx14::_Sp_counted_base<cxx14::_S_atomic>
 {
 	static int& disposed()
@@ -337,10 +320,8 @@ struct bare_counted_block : cxx14::_Sp_counted_base<cxx14::_S_atomic>
 	virtual void* _M_get_deleter(const std::type_info&) throw() { return 0; }
 };
 
-} // namespace
+}
 
-// CONTRACT: smart_ptr:A1
-// atomic_is_lock_free：本实现以锁串行化，shared_ptr 与 __shared_ptr 两形态均恒 false。
 TEST(SmartPtrAtomic, atomic_is_lock_free_false)
 {
   cxx14::shared_ptr<int> sp(new int(1));
@@ -350,8 +331,6 @@ TEST(SmartPtrAtomic, atomic_is_lock_free_false)
   EXPECT_FALSE(cxx14::atomic_is_lock_free(&internal));
 }
 
-// CONTRACT: smart_ptr:A2
-// atomic_load：原子读回拷贝，共享计数 +1；两形态一致。
 TEST(SmartPtrAtomic, atomic_load_copies)
 {
   cxx14::shared_ptr<tracked> sp(new tracked(3));
@@ -372,8 +351,6 @@ TEST(SmartPtrAtomic, atomic_load_copies)
   EXPECT_EQ(2L, internal.use_count());
 }
 
-// CONTRACT: smart_ptr:A3
-// atomic_store：原子写入；被替换的旧值按计数规则释放。
 TEST(SmartPtrAtomic, atomic_store_replaces_and_releases)
 {
   tracked::reset();
@@ -385,7 +362,7 @@ TEST(SmartPtrAtomic, atomic_store_replaces_and_releases)
     cxx14::atomic_store(&target, replacement);
     EXPECT_EQ(replacement.get(), target.get());
     EXPECT_EQ(2L, target.use_count());
-    EXPECT_EQ(1, tracked::count().live);   // 旧值被释放
+    EXPECT_EQ(1, tracked::count().live);
     EXPECT_EQ(2, target->value);
   }
   EXPECT_EQ(0, tracked::count().live);
@@ -397,8 +374,6 @@ TEST(SmartPtrAtomic, atomic_store_replaces_and_releases)
   EXPECT_EQ(2L, internal.use_count());
 }
 
-// CONTRACT: smart_ptr:A4
-// atomic_exchange：返回旧值，写入新值；旧值由返回值持有。
 TEST(SmartPtrAtomic, atomic_exchange_returns_old)
 {
   tracked::reset();
@@ -409,10 +384,10 @@ TEST(SmartPtrAtomic, atomic_exchange_returns_old)
         &target, replacement);
     EXPECT_EQ(replacement.get(), target.get());
     ASSERT_NE(static_cast<tracked*>(0), previous.get());
-    EXPECT_EQ(1, previous->value);         // 返回的是旧值
+    EXPECT_EQ(1, previous->value);
     EXPECT_EQ(2, target->value);
     EXPECT_EQ(2L, target.use_count());
-    EXPECT_EQ(2, tracked::count().live);   // 旧值由 previous 持有、新值由 target 持有
+    EXPECT_EQ(2, tracked::count().live);
     previous.reset();
     EXPECT_EQ(1, tracked::count().live);
   }
@@ -426,13 +401,10 @@ TEST(SmartPtrAtomic, atomic_exchange_returns_old)
   EXPECT_EQ(8, *internal);
 }
 
-// CONTRACT: smart_ptr:A5
-// atomic_compare_exchange_strong：相等（同指针同 owner）替换成功返回 true；
-// 不等则把当前值写入 expected 返回 false。
 TEST(SmartPtrAtomic, atomic_compare_exchange_strong_semantics)
 {
   cxx14::shared_ptr<int> target(new int(1));
-  cxx14::shared_ptr<int> expected(target);       // 与 target 相等
+  cxx14::shared_ptr<int> expected(target);
   cxx14::shared_ptr<int> desired(new int(2));
 
   const bool success = cxx14::atomic_compare_exchange_strong(
@@ -440,22 +412,19 @@ TEST(SmartPtrAtomic, atomic_compare_exchange_strong_semantics)
   EXPECT_TRUE(success);
   EXPECT_EQ(desired.get(), target.get());
   EXPECT_EQ(2, *target);
-  EXPECT_EQ(1, *expected);                       // expected 保留旧值
+  EXPECT_EQ(1, *expected);
   EXPECT_EQ(2L, target.use_count());
 
-  // 失败路径：expected 与 target 不等，expected 被更新为当前值。
   cxx14::shared_ptr<int> stale(new int(9));
   cxx14::shared_ptr<int> desired2(new int(3));
   const bool failed = cxx14::atomic_compare_exchange_strong(
       &target, &stale, desired2);
   EXPECT_FALSE(failed);
-  EXPECT_EQ(desired.get(), target.get());        // target 不变
-  EXPECT_EQ(desired.get(), stale.get());         // expected 被写成当前值
+  EXPECT_EQ(desired.get(), target.get());
+  EXPECT_EQ(desired.get(), stale.get());
   EXPECT_EQ(3, *desired2);
 }
 
-// CONTRACT: smart_ptr:A5
-// atomic_compare_exchange_weak：与 strong 同语义（此实现无自旋伪失败）。
 TEST(SmartPtrAtomic, atomic_compare_exchange_weak_semantics)
 {
   cxx14::shared_ptr<int> target(new int(4));
@@ -471,8 +440,6 @@ TEST(SmartPtrAtomic, atomic_compare_exchange_weak_semantics)
   EXPECT_EQ(desired.get(), target.get());
 }
 
-// CONTRACT: smart_ptr:A5
-// __shared_ptr 形态的原子族同样可用（compare_exchange 成功/失败）。
 TEST(SmartPtrAtomic, internal_shared_ptr_atomic_family)
 {
   typedef cxx14::__shared_ptr<int, cxx14::_S_atomic> shared_type;
@@ -497,8 +464,6 @@ TEST(SmartPtrAtomic, internal_shared_ptr_atomic_family)
   EXPECT_EQ(desired.get(), stale.get());
 }
 
-// CONTRACT: smart_ptr:B1
-// __shared_ptr/__weak_ptr 三档锁策略：控制块构造/拷贝/weak 计数/销毁语义一致。
 TEST(SmartPtrInternal, lock_policy_control_blocks)
 {
   check_lock_policy<cxx14::_S_single>();
@@ -506,8 +471,6 @@ TEST(SmartPtrInternal, lock_policy_control_blocks)
   check_lock_policy<cxx14::_S_atomic>();
 }
 
-// CONTRACT: smart_ptr:B2
-// __make_shared / __allocate_shared（0~8 元）：非标准工厂入口，两档锁策略抽样。
 TEST(SmartPtrInternal, internal_make_and_allocate_shared)
 {
   check_internal_make_shared<cxx14::_S_atomic>();
@@ -516,16 +479,12 @@ TEST(SmartPtrInternal, internal_make_and_allocate_shared)
   check_internal_allocate_shared<cxx14::_S_atomic>();
 }
 
-// CONTRACT: smart_ptr:B2
-// 内部工厂的构造抛出穿越 0~4 元档：异常传播、分配回滚（清理边可达）。
 TEST(SmartPtrInternal, internal_factory_ctor_throws)
 {
   check_internal_factory_exceptions<cxx14::_S_atomic>();
   check_internal_factory_exceptions<cxx14::_S_single>();
 }
 
-// CONTRACT: smart_ptr:B3
-// __sp_array_delete：shared_ptr<T[]> 裸指针路径的 delete[] 删除器；直接调用亦按 delete[]。
 TEST(SmartPtrInternal, sp_array_delete)
 {
   cxx14::__sp_array_delete array_delete;
@@ -538,7 +497,6 @@ TEST(SmartPtrInternal, sp_array_delete)
   EXPECT_EQ(3, tracked::count().dtor);
   EXPECT_TRUE(smart_ptr_test_support::tracked_balanced());
 
-  // shared_ptr<T[]> 裸指针路径经同一删除器释放（逐元素析构）。
   tracked::reset();
   {
     cxx14::shared_ptr<tracked[]> owned(new tracked[2]);
@@ -548,20 +506,14 @@ TEST(SmartPtrInternal, sp_array_delete)
   EXPECT_EQ(2, tracked::count().dtor);
 }
 
-// CONTRACT: smart_ptr:B1
-// 控制块默认 _M_destroy：所有库控制块都覆写它，基类默认体（delete this）仅在
-// 用户自定义派生控制块不覆写时可达；经虚派发执行并自删除。
 TEST(SmartPtrInternal, control_block_default_destroy)
 {
   bare_counted_block* block = new bare_counted_block();
   const int before = bare_counted_block::disposed();
-  block->_M_release();          // use 1 -> 0: _M_dispose; weak 1 -> 0: _M_destroy()
+  block->_M_release();
   EXPECT_EQ(before + 1, bare_counted_block::disposed());
 }
 
-// CONTRACT: smart_ptr:B1
-// 安全布尔桩 _M_bool_dummy（C++98 成员指针目标）只被取地址；直接经成员指针调用
-// 可执行空函数体（防御性桩的语义：无副作用）。
 TEST(SmartPtrInternal, bool_dummy_member_pointer_invocation)
 {
   typedef cxx14::__shared_ptr<int, cxx14::_S_atomic> shared_type;
@@ -574,15 +526,11 @@ TEST(SmartPtrInternal, bool_dummy_member_pointer_invocation)
   EXPECT_EQ(static_cast<bool_type>(0), empty_flag);
   EXPECT_NE(static_cast<bool_type>(0), nonnull_flag);
 
-  // 成员指针指向 _M_bool_dummy：调用函数体，不改变共享状态。
   (nonnull.*nonnull_flag)();
   EXPECT_EQ(3, *nonnull);
   EXPECT_EQ(1L, nonnull.use_count());
 }
 
-// CONTRACT: smart_ptr:B1
-// _S_single 策略在无弱引用时的共享释放：use 计数归零后 weak 计数同步归零，
-// 控制块自销毁（_M_release 内的 _M_destroy 分支）。
 TEST(SmartPtrInternal, single_policy_release_without_weak_refs)
 {
   tracked::reset();
@@ -601,9 +549,6 @@ TEST(SmartPtrInternal, single_policy_release_without_weak_refs)
   EXPECT_EQ(0, tracked::count().live);
 }
 
-// CONTRACT: smart_ptr:A5
-// _Sp_locker 双键同键形态：compare_exchange 的 expected 与目标同址时只取一把锁
-// （双键按地址定序、同键去重的实现边界），语义仍为成功替换。
 TEST(SmartPtrAtomic, compare_exchange_with_aliased_expected)
 {
   cxx14::shared_ptr<int> target(new int(21));
@@ -615,22 +560,16 @@ TEST(SmartPtrAtomic, compare_exchange_with_aliased_expected)
   EXPECT_EQ(desired.get(), target.get());
   EXPECT_EQ(22, *target);
 
-  // 同键形态也用于 weak：再次对同址 expected 做失败比较（目标已变）。
   cxx14::shared_ptr<int> stale(new int(23));
   cxx14::shared_ptr<int> current(target);
   const bool second = cxx14::atomic_compare_exchange_weak(
       &target, &target, stale);
   EXPECT_TRUE(second);
   EXPECT_EQ(stale.get(), target.get());
-  // 不比较「旧对象地址」：旧 int 已随第一次 CAS 释放，新分配复用同一地址合法
-  // （32 位堆上实测会复用）。改用仍存活的 desired 证明目标确实被再次替换。
   EXPECT_NE(desired.get(), target.get());
   (void)current;
 }
 
-// CONTRACT: smart_ptr:B1
-// _S_single 策略多弱引用：_M_weak_release 的「仍有弱引用」与「归零销毁」两臂
-// 均须可达（共享计数归零后由最后一个 weak 释放控制块）。
 TEST(SmartPtrInternal, single_policy_multiple_weak_releases)
 {
   typedef cxx14::__shared_ptr<tracked, cxx14::_S_single> shared_type;
@@ -646,14 +585,12 @@ TEST(SmartPtrInternal, single_policy_multiple_weak_releases)
       EXPECT_FALSE(first.expired());
       EXPECT_FALSE(third.expired());
     }
-    owner.reset();          // use 0；仍有 weak 引用 -> 控制块保留
+    owner.reset();
   }
   EXPECT_EQ(0, tracked::count().live);
   EXPECT_EQ(1, tracked::count().dtor);
 }
 
-// CONTRACT: smart_ptr:A5
-// _Sp_locker 双键不同键形态：按锁地址定序的两条加锁顺序臂（升序/降序）均可达。
 TEST(SmartPtrAtomic, locker_distinct_keys_both_orders)
 {
   const int slot_count = 24;
@@ -667,7 +604,6 @@ TEST(SmartPtrAtomic, locker_distinct_keys_both_orders)
       const int j = (i + 7) % slot_count;
       if (i == j)
         continue;
-      // 两个方向各调一次：不同键时一条走升序加锁、另一条走降序加锁。
       cxx14::atomic_compare_exchange_strong(&slots[i], &slots[j], desired);
       cxx14::atomic_compare_exchange_strong(&slots[j], &slots[i], desired);
     }

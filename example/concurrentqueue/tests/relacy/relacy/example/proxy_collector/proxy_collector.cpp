@@ -200,7 +200,6 @@ struct foo_node
 
 void foo_node_dtor(pc_node* pcn)
 {
-    // yes, very fragile
     foo_node* const n = (foo_node*)pcn;
     delete n;
 }
@@ -285,14 +284,9 @@ struct proxy_collector_test : rl::test_suite<proxy_collector_test, 4>
 
                     if (node)
                     {
-                        //if (1 == i)
                         {
                             m_list.pc.mutate(&node->pcn);
                         }
-                        //else
-                        //{
-                        //    pcr->defer_node(&node->pcn);
-                        //}
                     }
                 }
                 if (i % 2)

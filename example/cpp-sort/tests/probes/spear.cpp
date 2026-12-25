@@ -1,7 +1,3 @@
-/*
- * Copyright (c) 2025 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #include <forward_list>
 #include <testing-tools/cxx14_init.h>
 #include <initializer_list>
@@ -30,8 +26,6 @@ TEST_CASE( "presortedness measure: spear", "[probe][max]" )
 
     SECTION( "upper bound" )
     {
-        // The upper bound should be n²/2 when the collection
-        // is sorted in reverse order
 
         auto li = cppsort_test::make<cxx14::forward_list<int>>({ 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0 });
         auto max_n = spear.max_for_size(cppsort::utility::size(li));
@@ -42,8 +36,6 @@ TEST_CASE( "presortedness measure: spear", "[probe][max]" )
 
     SECTION( "exhaustive check for 4 distinct values" )
     {
-        // Results from Spearman's Footrule as a Measure of Disarray
-        // by Diaconis and Graham
 
         auto spear = [](cppsort_test::init<cxx14::vector<int>> vec) {
             return cppsort::probe::spear(vec);

@@ -1,15 +1,3 @@
-/// \file
-// Range v3 library
-//
-//  Copyright Eric Niebler 2013-present
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-//
 #ifndef RANGES_V3_FUNCTIONAL_NOT_FN_HPP
 #define RANGES_V3_FUNCTIONAL_NOT_FN_HPP
 
@@ -29,8 +17,6 @@
 
 namespace ranges
 {
-    /// \addtogroup group-functional
-    /// @{
     template<typename FD>
     struct logical_negate
     {
@@ -40,8 +26,8 @@ namespace ranges
 
     public:
         CPP_member
-        constexpr CPP_ctor(logical_negate)()(                          //
-            noexcept(ranges::cxx14_port::is_nothrow_default_constructible<FD>::value) //
+        constexpr CPP_ctor(logical_negate)()(
+            noexcept(ranges::cxx14_port::is_nothrow_default_constructible<FD>::value)
                 requires default_constructible<FD>)
         {}
         template(typename T)(
@@ -57,14 +43,12 @@ namespace ranges
         {
             return !invoke(pred_, static_cast<Args &&>(args)...);
         }
-        /// \overload
         template(typename... Args)(
             requires predicate<FD const &, Args...>)
         constexpr bool operator()(Args &&... args) const &
         {
             return !invoke(pred_, static_cast<Args &&>(args)...);
         }
-        /// \overload
         template(typename... Args)(
             requires predicate<FD, Args...>)
         constexpr bool operator()(Args &&... args) &&
@@ -84,16 +68,13 @@ namespace ranges
         }
     };
 
-    /// \ingroup group-functional
-    /// \sa `not_fn_fn`
     RANGES_INLINE_VARIABLE(not_fn_fn, not_fn)
 
     namespace cpp20
     {
         using ranges::not_fn;
     }
-    /// @}
-} // namespace ranges
+}
 
 #include <range/v3/detail/epilogue.hpp>
 

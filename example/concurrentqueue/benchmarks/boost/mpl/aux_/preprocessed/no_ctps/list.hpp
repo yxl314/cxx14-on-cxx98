@@ -1,14 +1,4 @@
 
-// Copyright Aleksey Gurtovoy 2000-2004
-//
-// Distributed under the Boost Software License, Version 1.0. 
-// (See accompanying file LICENSE_1_0.txt or copy at 
-// http://www.boost.org/LICENSE_1_0.txt)
-//
-
-// Preprocessed version of "boost/mpl/list.hpp" header
-// -- DO NOT modify by hand!
-
 namespace boost { namespace mpl {
 
 namespace aux {
@@ -37,7 +27,7 @@ struct list_chooser<0>
     };
 };
 
-} // namespace aux
+}
 
 namespace aux {
 
@@ -59,7 +49,7 @@ struct list_chooser<1>
     };
 };
 
-} // namespace aux
+}
 
 namespace aux {
 
@@ -81,7 +71,7 @@ struct list_chooser<2>
     };
 };
 
-} // namespace aux
+}
 
 namespace aux {
 
@@ -103,7 +93,7 @@ struct list_chooser<3>
     };
 };
 
-} // namespace aux
+}
 
 namespace aux {
 
@@ -125,7 +115,7 @@ struct list_chooser<4>
     };
 };
 
-} // namespace aux
+}
 
 namespace aux {
 
@@ -147,7 +137,7 @@ struct list_chooser<5>
     };
 };
 
-} // namespace aux
+}
 
 namespace aux {
 
@@ -169,7 +159,7 @@ struct list_chooser<6>
     };
 };
 
-} // namespace aux
+}
 
 namespace aux {
 
@@ -191,7 +181,7 @@ struct list_chooser<7>
     };
 };
 
-} // namespace aux
+}
 
 namespace aux {
 
@@ -213,7 +203,7 @@ struct list_chooser<8>
     };
 };
 
-} // namespace aux
+}
 
 namespace aux {
 
@@ -235,7 +225,7 @@ struct list_chooser<9>
     };
 };
 
-} // namespace aux
+}
 
 namespace aux {
 
@@ -257,7 +247,7 @@ struct list_chooser<10>
     };
 };
 
-} // namespace aux
+}
 
 namespace aux {
 
@@ -279,7 +269,7 @@ struct list_chooser<11>
     };
 };
 
-} // namespace aux
+}
 
 namespace aux {
 
@@ -301,7 +291,7 @@ struct list_chooser<12>
     };
 };
 
-} // namespace aux
+}
 
 namespace aux {
 
@@ -323,7 +313,7 @@ struct list_chooser<13>
     };
 };
 
-} // namespace aux
+}
 
 namespace aux {
 
@@ -345,7 +335,7 @@ struct list_chooser<14>
     };
 };
 
-} // namespace aux
+}
 
 namespace aux {
 
@@ -367,7 +357,7 @@ struct list_chooser<15>
     };
 };
 
-} // namespace aux
+}
 
 namespace aux {
 
@@ -389,7 +379,7 @@ struct list_chooser<16>
     };
 };
 
-} // namespace aux
+}
 
 namespace aux {
 
@@ -411,7 +401,7 @@ struct list_chooser<17>
     };
 };
 
-} // namespace aux
+}
 
 namespace aux {
 
@@ -433,7 +423,7 @@ struct list_chooser<18>
     };
 };
 
-} // namespace aux
+}
 
 namespace aux {
 
@@ -455,7 +445,7 @@ struct list_chooser<19>
     };
 };
 
-} // namespace aux
+}
 
 namespace aux {
 
@@ -477,7 +467,7 @@ struct list_chooser<20>
     };
 };
 
-} // namespace aux
+}
 
 namespace aux {
 
@@ -532,7 +522,7 @@ struct list_impl
         ::template result_< T0,T1,T2,T3,T4,T5,T6,T7,T8,T9,T10,T11,T12,T13,T14,T15,T16,T17,T18,T19 >::type type;
 };
 
-} // namespace aux
+}
 
 template<
       typename T0 = na, typename T1 = na, typename T2 = na, typename T3 = na

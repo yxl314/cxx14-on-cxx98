@@ -124,9 +124,7 @@ struct sched_load_test : rl::test_suite<sched_load_test, 2>
 
             if (mtx1.try_lock($))
             {
-                //mtx1.lock($);
                 VAR(data1) = 1;
-                //mtx1.unlock($);
                 mtx1.unlock($);
             }
 
@@ -157,9 +155,7 @@ struct sched_load_test : rl::test_suite<sched_load_test, 2>
 
             if (mtx2.try_lock($))
             {
-                //mtx2.lock($);
                 VAR(data2) = 1;
-                //mtx2.unlock($);
                 mtx2.unlock($);
             }
 

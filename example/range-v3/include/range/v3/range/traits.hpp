@@ -1,16 +1,3 @@
-/// \file
-// Range v3 library
-//
-//  Copyright Eric Niebler 2013-present
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-//
-
 #ifndef RANGES_V3_RANGE_TRAITS_HPP
 #define RANGES_V3_RANGE_TRAITS_HPP
 
@@ -32,7 +19,6 @@
 
 namespace ranges
 {
-    /// \cond
     namespace detail
     {
         template<typename I, typename S>
@@ -40,15 +26,11 @@ namespace ranges
             enable_if_t<(bool)(input_or_output_iterator<I> && sentinel_for<S, I>),
                         common_iterator<I, S>>;
     }
-    /// \endcond
 
-    /// \addtogroup group-range
-    /// @{
     template<typename I, typename S>
     using common_iterator_t = meta::conditional_t<cxx14::is_same<I, S>::value, I,
                                                 detail::common_iterator_impl_t<I, S>>;
 
-    /// \cond
     namespace detail
     {
         template<typename I, typename S>
@@ -56,9 +38,7 @@ namespace ranges
             meta::conditional_t<cxx14::is_integral<iter_difference_t<I>>::value,
                       common_iterator_t<I, S>, cpp17_iterator<common_iterator_t<I, S>>>;
     }
-    /// \endcond
 
-    // Aliases (SFINAE-able)
     template<typename Rng>
     using range_difference_t = iter_difference_t<iterator_t<Rng>>;
 
@@ -77,7 +57,6 @@ namespace ranges
     template<typename Rng>
     using range_size_t = decltype(ranges::size(cxx14::declval<Rng &>()));
 
-    /// \cond
     template<typename Rng>
     using range_difference_type_t RANGES_DEPRECATED(
         "range_difference_type_t is deprecated. Use the range_difference_t instead.") =
@@ -97,12 +76,10 @@ namespace ranges
     using range_size_type_t RANGES_DEPRECATED(
         "range_size_type_t is deprecated. Use range_size_t instead.") =
         detail::iter_size_t<iterator_t<Rng>>;
-    /// \endcond
 
     template<typename Rng>
     using range_common_iterator_t = common_iterator_t<iterator_t<Rng>, sentinel_t<Rng>>;
 
-    /// \cond
     namespace detail
     {
         template<typename Rng>
@@ -117,11 +94,9 @@ namespace ranges
         template<typename T, std::size_t N>
         ranges::cxx14_port::integral_constant<cardinality, static_cast<cardinality>(N)> test_cardinality(
             std::array<T, N> *);
-    } // namespace detail
-    /// \endcond
+    }
 
-    // User customization point for specifying the cardinality of ranges:
-    template<typename Rng, typename Void /*= void*/>
+    template<typename Rng, typename Void >
     struct range_cardinality
       : meta::conditional_t<RANGES_IS_SAME(Rng, uncvref_t<Rng>),
                           decltype(detail::test_cardinality(
@@ -129,15 +104,14 @@ namespace ranges
                           range_cardinality<uncvref_t<Rng>>>
     {};
 
-    /// @}
     namespace cpp20
     {
         using ranges::range_difference_t;
         using ranges::range_reference_t;
         using ranges::range_rvalue_reference_t;
         using ranges::range_value_t;
-    } // namespace cpp20
-} // namespace ranges
+    }
+}
 
 #include <range/v3/detail/epilogue.hpp>
 

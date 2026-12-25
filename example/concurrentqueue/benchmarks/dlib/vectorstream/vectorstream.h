@@ -1,5 +1,3 @@
-// Copyright (C) 2012  Davis E. King (davis@dlib.net)
-// License: Boost Software License   See LICENSE.txt for the full license.
 #ifndef DLIB_VECTORStREAM_Hh_
 #define DLIB_VECTORStREAM_Hh_
 
@@ -14,11 +12,8 @@
 #include "../assert.h"
 
 #ifdef _MSC_VER
-// Disable the warning about inheriting from std::iostream 'via dominance' since this warning is a warning about
-// visual studio conforming to the standard and is ignorable.  See http://connect.microsoft.com/VisualStudio/feedback/details/733720/inheriting-from-std-fstream-produces-c4250-warning
-// for further details if interested.
 #pragma warning(disable : 4250)
-#endif // _MSC_VER
+#endif
 
 namespace dlib
 {
@@ -27,7 +22,7 @@ namespace dlib
         class vector_streambuf : public std::streambuf
         {
             typedef std::vector<char>::size_type size_type;
-            size_type read_pos; // buffer[read_pos] == next byte to read from buffer
+            size_type read_pos;
         public:
             std::vector<char>& buffer;
 
@@ -70,8 +65,6 @@ namespace dlib
                 return pos_type(read_pos);
             }
 
-            // ------------------------ OUTPUT FUNCTIONS ------------------------
-
             int_type overflow ( int_type c)
             {
                 if (c != EOF) buffer.push_back(static_cast<char>(c));
@@ -83,8 +76,6 @@ namespace dlib
                 buffer.insert(buffer.end(), s, s+num);
                 return num;
             }
-
-            // ------------------------ INPUT FUNCTIONS ------------------------
 
             int_type underflow( 
             )
@@ -108,8 +99,6 @@ namespace dlib
                 int_type c
             )
             {  
-                // if they are trying to push back a character that they didn't read last
-                // that is an error
                 const unsigned long prev = read_pos-1;
                 if (c != EOF && prev < buffer.size() && 
                     c != static_cast<unsigned char>(buffer[prev]))
@@ -155,5 +144,5 @@ namespace dlib
     };
 }
 
-#endif // DLIB_VECTORStREAM_Hh_
+#endif
 

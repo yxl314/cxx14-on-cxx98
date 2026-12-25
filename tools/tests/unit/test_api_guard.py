@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Unit tests for ``tools/api_guard.py``.
 
 The clang-query / clang / compile_commands interactions are faked through
@@ -43,9 +42,6 @@ def _load_tool_module():
 api_guard = _load_tool_module()
 
 
-# ---------------------------------------------------------------------------
-# helpers
-# ---------------------------------------------------------------------------
 def _touch_executable(path):
     _write(path, "#!/bin/sh\nexit 0\n")
     os.chmod(path, os.stat(path).st_mode | stat.S_IXUSR)
@@ -89,9 +85,6 @@ class _FakeStart(object):
         return proc
 
 
-# ---------------------------------------------------------------------------
-# config / discovery
-# ---------------------------------------------------------------------------
 def test_load_rules_success_and_missing(tmp_path):
     rules = {"version": 1, "rules": []}
     config = tmp_path / "tools" / "config" / "api_rules.json"
@@ -266,9 +259,6 @@ def test_windows_preflight_paths(tmp_path, monkeypatch):
     assert "-D_X" in factory.commands[0]
 
 
-# ---------------------------------------------------------------------------
-# clang-query execution
-# ---------------------------------------------------------------------------
 def test_query_error_variants():
     assert api_guard._query_error("all good", 0) == ""
     assert api_guard._query_error("x.cpp:3:4: error: bad", 0) == \
@@ -419,9 +409,6 @@ def test_timeout_error_kills_proc():
     assert "超时" in text and "partial output" in text
 
 
-# ---------------------------------------------------------------------------
-# probes / hit normalisation
-# ---------------------------------------------------------------------------
 def test_write_probes_umbrella_and_modules(tmp_path):
     include = tmp_path / "include"
     _write(include / "cxx14" / "a.hpp", "// a\n")
@@ -457,9 +444,6 @@ def test_normalize_hit_kinds(tmp_path):
                                    probes) == ("other", "relative/system.hpp")
 
 
-# ---------------------------------------------------------------------------
-# scan / classification
-# ---------------------------------------------------------------------------
 def _rules_fixture():
     return {
         "version": 1,
@@ -509,7 +493,6 @@ def test_scan_hits_errors_and_dedup(tmp_path, monkeypatch):
         if matcher == "matcher-2":
             if os.path.basename(probe) == "probe_b.cpp":
                 return ([], "boom")
-            # Duplicate of the first hit above: same rule/probe/file/line/col.
             return ([(os.path.join(include, "cxx14", "public.hpp"), 1, 1, [])],
                     "")
         if matcher == "matcher-3":
@@ -520,7 +503,6 @@ def test_scan_hits_errors_and_dedup(tmp_path, monkeypatch):
     hits, errors = api_guard.scan(str(tmp_path), include, "/fake/cq", probes,
                                   rules, extra_args=["-DCLI"])
 
-    # Two distinct hits per probe; matcher-2 duplicates are deduplicated.
     assert len(hits) == 4
     public = [h for h in hits if h["file"] == "cxx14/public.hpp"][0]
     assert public["owned"] is True
@@ -532,7 +514,6 @@ def test_scan_hits_errors_and_dedup(tmp_path, monkeypatch):
     owned_hit = [h for h in hits if h["file"] == "cxx14/detail/ok.hpp"][0]
     assert owned_hit["owned"] is True
     assert owned_hit["expansions"] == []
-    # probe_a: r2 error; probe_b: r1 and r2 report the same "boom" -> dedup.
     assert len(errors) == 2
     assert {item["rule"] for item in errors} == {"r1", "r2"}
     assert {item["probe"] for item in errors} == {"a", "b"}
@@ -708,9 +689,6 @@ def test_rejects_unknown_allowlist(monkeypatch):
     assert api_guard._rejects_unknown_allowlist() is False
 
 
-# ---------------------------------------------------------------------------
-# selftest
-# ---------------------------------------------------------------------------
 def test_selftest_runs_all_cases(monkeypatch, capsys):
     calls = []
 
@@ -739,9 +717,6 @@ def test_selftest_runs_all_cases(monkeypatch, capsys):
     assert any("--platform" in call for call in subprocess_calls)
 
 
-# ---------------------------------------------------------------------------
-# main
-# ---------------------------------------------------------------------------
 def _main_argv(monkeypatch, argv):
     monkeypatch.setattr(sys, "argv", ["api_guard.py"] + list(argv))
 

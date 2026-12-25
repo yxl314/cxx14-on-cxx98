@@ -1,13 +1,6 @@
-/*
- * Copyright (c) 2016-2022 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #ifndef CPPSORT_DETAIL_COUNTING_SORT_H_
 #define CPPSORT_DETAIL_COUNTING_SORT_H_
 
-////////////////////////////////////////////////////////////
-// Headers
-////////////////////////////////////////////////////////////
 #include <algorithm>
 #include <functional>
 #include <iterator>
@@ -76,4 +69,4 @@ namespace detail
     }
 }}
 
-#endif // CPPSORT_DETAIL_COUNTING_SORT_H_
+#endif

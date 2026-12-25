@@ -1,19 +1,3 @@
-/// \file
-//  CPP, the Concepts PreProcessor library
-//
-//  Copyright Eric Niebler 2018-present
-//  Copyright (c) 2020-present, Google LLC.
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// This source code is licensed under the MIT license found in the
-// LICENSE file in the root directory of this source tree.
-//
-// Project home: https://github.com/ericniebler/range-v3
-//
 #ifndef CPP_COMPARE_HPP
 #define CPP_COMPARE_HPP
 
@@ -24,17 +8,13 @@
 #include <concepts/concepts.hpp>
 #include <range/v3/compare.hpp>
 
-// clang-format off
-
 namespace concepts
 {
-    // Note: concepts in this file can use C++20 concepts, since operator<=> isn't available in
-    // compilers that don't support core concepts.
     namespace detail
     {
         template<typename T, typename Cat>
         concept compares_as = same_as<ranges::common_comparison_category_t<T, Cat>, Cat>;
-    } // namespace detail
+    }
 
     inline namespace defs
     {
@@ -57,10 +37,8 @@ namespace concepts
                 { t <=> u } -> detail::compares_as<Cat>;
                 { u <=> t } -> detail::compares_as<Cat>;
             };
-    } // inline namespace defs
-} // namespace concepts
+    }
+}
 
-// clang-format on
-
-#endif // __cplusplus
-#endif // CPP_COMPARE_HPP
+#endif
+#endif

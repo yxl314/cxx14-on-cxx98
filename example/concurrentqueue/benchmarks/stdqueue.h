@@ -1,12 +1,9 @@
-// ©2014 Cameron Desrochers.
-
 #pragma once
 
 #include <queue>
 
 #include "wrappers.h"
 
-// Simple wrapper around std::queue (not thread safe)
 template<typename T>
 class StdQueueWrapper
 {
@@ -33,7 +30,6 @@ public:
 		return true;
 	}
 	
-	// Dummy token methods (not used)
 	bool enqueue(producer_token_t const&, T const&) { return false; }
 	bool try_enqueue(producer_token_t, T const&) { return false; }
 	bool try_dequeue(consumer_token_t, T& item) { return false; }

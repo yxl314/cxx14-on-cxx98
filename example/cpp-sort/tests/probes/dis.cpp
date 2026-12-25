@@ -1,7 +1,3 @@
-/*
- * Copyright (c) 2016-2022 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #include <forward_list>
 #include <testing-tools/cxx14_init.h>
 #include <vector>
@@ -37,8 +33,6 @@ TEST_CASE( "presortedness measure: dis", "[probe][dis]" )
 
     SECTION( "roughly sorting test" )
     {
-        // Example from *Roughly Sorting: Sequential and Parallel Approach*
-        // by T. Altman and Y. Igarashi
 
         const auto li = cppsort_test::make<cxx14::forward_list<int>>({
             2, 3, 5, 1, 4, 2, 6,
@@ -51,8 +45,6 @@ TEST_CASE( "presortedness measure: dis", "[probe][dis]" )
 
     SECTION( "upper bound" )
     {
-        // The upper bound should correspond to the size of
-        // the input sequence minus one
 
         auto li = cppsort_test::make<cxx14::forward_list<int>>({ 10, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0 });
         auto max_n = dis.max_for_size(cppsort::utility::size(li));

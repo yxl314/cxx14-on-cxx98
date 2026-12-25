@@ -1,15 +1,3 @@
-/// \file
-// Range v3 library
-//
-//  Copyright Eric Niebler 2014-present
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-//
 #ifndef RANGES_V3_ALGORITHM_COPY_N_HPP
 #define RANGES_V3_ALGORITHM_COPY_N_HPP
 
@@ -33,14 +21,11 @@
 
 namespace ranges
 {
-    /// \addtogroup group-algorithms
-    /// @{
     template<typename I, typename O>
     using copy_n_result = detail::in_out_result<I, O>;
 
     RANGES_FUNC_BEGIN(copy_n)
 
-        /// \brief function template \c copy_n
         template(typename I, typename O, typename P = identity)(
             requires input_iterator<I> AND weakly_incrementable<O> AND
             indirectly_copyable<I, O>)
@@ -60,9 +45,8 @@ namespace ranges
     {
         using ranges::copy_n;
         using ranges::copy_n_result;
-    } // namespace cpp20
-    /// @}
-} // namespace ranges
+    }
+}
 
 #include <range/v3/detail/epilogue.hpp>
 

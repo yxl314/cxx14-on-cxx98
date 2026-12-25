@@ -1,13 +1,6 @@
-/*
- * Copyright (c) 2015-2021 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #ifndef CPPSORT_SORTERS_SPREAD_SORTER_STRING_SPREAD_SORTER_H_
 #define CPPSORT_SORTERS_SPREAD_SORTER_STRING_SPREAD_SORTER_H_
 
-////////////////////////////////////////////////////////////
-// Headers
-////////////////////////////////////////////////////////////
 #include <cstdint>
 #include <functional>
 #include <iterator>
@@ -29,15 +22,11 @@
 
 namespace cppsort
 {
-    ////////////////////////////////////////////////////////////
-    // Sorter
 
     namespace detail
     {
         struct string_spread_sorter_impl
         {
-            ////////////////////////////////////////////////////////////
-            // Ascending string sort
 
             template<
                 typename RandomAccessIterator,
@@ -91,9 +80,6 @@ namespace cppsort
                 spreadsort::string_sort(static_cast<typename std::remove_reference<decltype((first))>::type&&>(first), static_cast<typename std::remove_reference<decltype((last))>::type&&>(last),
                                         static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection), unused);
             }
-
-            ////////////////////////////////////////////////////////////
-            // Descending string sort
 
             template<
                 typename RandomAccessIterator,
@@ -203,9 +189,6 @@ namespace cppsort
             }
 #endif
 
-            ////////////////////////////////////////////////////////////
-            // Sorter traits
-
             using iterator_category = cxx14::random_access_iterator_tag;
             using is_always_stable = cxx14::false_type;
         };
@@ -215,9 +198,6 @@ namespace cppsort
         sorter_facade<detail::string_spread_sorter_impl>
     {};
 
-    ////////////////////////////////////////////////////////////
-    // Sort function
-
     namespace
     {
         constexpr auto&& string_spread_sort
@@ -225,4 +205,4 @@ namespace cppsort
     }
 }
 
-#endif // CPPSORT_SORTERS_SPREAD_SORTER_STRING_SPREAD_SORTER_H_
+#endif

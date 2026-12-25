@@ -1,15 +1,3 @@
-// Range v3 library
-//
-//  Copyright Tobias Mayer 2016
-//  Copyright Casey Carter 2016
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-
 #include <forward_list>
 #include <list>
 #include <vector>
@@ -56,9 +44,6 @@ namespace
     {
         CPP_assert(common_range<decltype(a)>);
     }
-    // template<typename Adapted>
-    // void test_common(Adapted&, ranges::cxx14_port::false_type)
-    // {}
 
     template<typename Adapted>
     void test_prev(Adapted& a, iterator_t<Adapted> const& it, ranges::cxx14_port::true_type)
@@ -154,14 +139,12 @@ int main()
     test_finite(identity{});
 
     {
-        // An infinite, cyclic range with cycle length == 1
         auto rng = views::repeat(5) | views::sliding(K);
         CPP_assert(random_access_range<decltype(rng)>);
         auto it = rng.begin();
         CPP_assert(random_access_iterator<decltype(it)>);
 #if defined(__GNUC__) && !defined(__clang__) && \
     ((__GNUC__ == 6 && __GNUC_MINOR__ < 3) || __GNUC__ < 6)
-        // Avoid https://gcc.gnu.org/bugzilla/show_bug.cgi?id=78047
         {
             auto deref = *it;
             auto i = deref.begin();
@@ -193,7 +176,6 @@ int main()
     }
 
     {
-        // An infinite, cyclic range with cycle length == K
         auto rng = views::iota(0, K) | views::cycle | views::sliding(K);
         CPP_assert(random_access_range<decltype(rng)>);
         auto it = rng.begin();
@@ -209,9 +191,7 @@ int main()
     }
 
     {
-        // An infinite, cyclic range with cycle length > K
         auto rng = views::iota(0,7) | views::cycle | views::sliding(K);
-        //[0,1,2],[1,2,3],[2,3,4],[3,4,5],[4,5,6],[5,6,0],[6,0,1],...
         auto it = rng.begin();
         CPP_assert(random_access_iterator<decltype(it)>);
         ::check_equal(*it, {0,1,2});

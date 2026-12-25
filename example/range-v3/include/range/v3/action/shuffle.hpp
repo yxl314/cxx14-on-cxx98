@@ -1,16 +1,3 @@
-/// \file
-// Range v3 library
-//
-//  Copyright Filip Matzner 2015
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-//
-
 #ifndef RANGES_V3_ACTION_SHUFFLE_HPP
 #define RANGES_V3_ACTION_SHUFFLE_HPP
 
@@ -31,8 +18,6 @@
 
 namespace ranges
 {
-    /// \addtogroup group-actions
-    /// @{
     namespace actions
     {
         struct shuffle_fn
@@ -63,22 +48,17 @@ namespace ranges
                 return static_cast<Rng &&>(rng);
             }
 
-            /// \cond
             template<typename Rng, typename T>
-            invoke_result_t<shuffle_fn, Rng, T &> //
+            invoke_result_t<shuffle_fn, Rng, T &>
             operator()(Rng && rng, detail::reference_wrapper_<T> r) const
             {
                 return (*this)(static_cast<Rng &&>(rng), r.get());
             }
-            /// \endcond
         };
 
-        /// \relates actions::shuffle_fn
-        /// \sa `action_closure`
         RANGES_INLINE_VARIABLE(shuffle_fn, shuffle)
-    } // namespace actions
-    /// @}
-} // namespace ranges
+    }
+}
 
 #include <range/v3/detail/epilogue.hpp>
 

@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """端到端 CLI 测试：`tools/api_inventory.py`。
 
 通过临时目录中的假 `clang.cindex` 包 + 假 `CXX` 驱动隔离真实 libclang 与预处理。

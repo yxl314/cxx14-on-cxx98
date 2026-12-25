@@ -1,26 +1,3 @@
-// Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
-// 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
-// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
-
-// cxx14 move 模块 1.1.9 声明与链接（2-TU ODR）C++14 测试：主翻译单元。
-//
-// 与 move_cxx14_link_odr_test_tu2.cpp 由 tests/CMakeLists.txt 的
-// `<stem>_test_*.cpp` 自动链接成同一可执行文件（不改 CMake）。只包含公开
-// 聚合头 <cxx14/move/move.hpp>、共享声明头、gtest 与标准头；不引用 detail/、
-// 不写平台/编译器/标准宏。
-//
-// 审计面：
-//  * 1.1.9 P0：tag 转换构造的默认实参不得吸收越权二参——C++14 下
-//    `tag<Base>(tag<Derived>(d), 0)`、`(..., {})`、`(..., nullptr)` 必须与
-//    C++14 对应式 `Base&& r(std::move(d), 0/...)` 一样被拒绝；合法单参
-//    （直接初始化/复制初始化/const/引用标签/载体切片）保持可行（B 边界）。
-//  * inline 函数与模板实例化跨 TU 为同一实体；函数局部静态计数器唯一。
-//  * rvalue 载体窃取、swap、exchange（含 tag 新值入口）跨 TU 行为一致。
-//  * noexcept 面：tag 载体构造/转换构造保持 `noexcept`（X-1 同源），
-//    swap 无规范（既有 B 边界，不把它误升为 A）。
-
 #include <gtest/gtest.h>
 
 #include <cxx14/move/move.hpp>
@@ -72,11 +49,6 @@ using move_test_support::all_constructions_destroyed;
 using move_test_support::copy_only;
 using move_test_support::tag_ctor_copy_assign;
 
-// CONTRACT: move:B1 —— tag 转换构造边界（P0 修复约束面；C++14 无第二形参）。
-// 1.1.9 B1（声明与链接边界）：tag 转换构造的约束面。
-// C++14 对应式：`Base&& r(std::move(d))` 可绑定（派生→基类），而
-// `Base&& r(std::move(d), 0)` / `(..., nullptr)` 被标准拒绝；本库以 tag 为载体，
-// 约束不满足时 SFINAE 掉、越权二参不可借默认实参通过。
 static_assert(std::is_constructible<cxx14::tag<link_base>,
                                     cxx14::tag<link_derived>>::value,
               "tag<Base> 必须可由 tag<Derived> 单参构造");
@@ -99,7 +71,6 @@ static_assert(!std::is_convertible<cxx14::tag<link_other>,
                                    cxx14::tag<link_base>>::value,
               "无继承关系的 tag<Other> 不得隐式转为 tag<Base>");
 
-// P0 正锁：越权第二实参（0 / nullptr）不得被默认实参吸收。
 static_assert(!std::is_constructible<cxx14::tag<link_base>,
                                      cxx14::tag<link_derived>, int>::value,
               "1.1.9 P0：tag<Base>(tag<Derived>(d), 0) 必须被拒绝");
@@ -111,8 +82,6 @@ static_assert(!std::is_constructible<cxx14::tag<const link_base>,
                                      cxx14::tag<link_derived>, int>::value,
               "1.1.9 P0：const 目标同样不得吸收越权第二实参");
 
-// C++14 标准参照（GCC 6.4 / 宿主 std 可观察语义）：右值引用的单参绑定成立，
-// 带第二实参的初始化被标准拒绝。
 static_assert(std::is_constructible<link_base&&, link_derived&&>::value,
               "C++14 参照：Base&& 可由 Derived&& 绑定");
 static_assert(std::is_convertible<link_derived&&, link_base&&>::value,
@@ -123,14 +92,11 @@ static_assert(!std::is_constructible<link_base&&, link_derived&&,
                                      std::nullptr_t>::value,
               "C++14 参照：Base&& r(std::move(d), nullptr) 必须被拒绝");
 
-// 既有 tag<void> 占位边界（私有构造，不可构造）。
 static_assert(!std::is_constructible<cxx14::tag<void>>::value,
               "tag<void> 占位不可默认构造");
 static_assert(!std::is_constructible<cxx14::tag<void>, int>::value,
               "tag<void> 占位不可由实参构造");
 
-// CONTRACT: move:B3 —— noexcept 面（X-1 同源；swap/exchange 保留既有 B 边界）。
-// noexcept 面（X-1 同源，1.1.5 已登记；1.1.9 复核未被转换构造修复回退）。
 static_assert(noexcept(cxx14::move(::std::declval<movable&>())),
               "move(movable&) 必须无抛");
 static_assert(noexcept(cxx14::move_if_noexcept(::std::declval<movable&>())),
@@ -153,8 +119,6 @@ static_assert(cxx14::move_traits<copy_only>::nothrow_move == 0,
 static_assert(cxx14::move_traits<tag_ctor_copy_assign>::nothrow_move == 1,
               "tag_ctor_copy_assign 有 tag 构造 -> nothrow_move=1");
 
-// CONTRACT: move:B2 —— 声明/链接载体：跨 TU 地址、模板实例化、函数局部静态
-// 与用户类型同一实体；无静态数据成员/匿名命名空间/外部 C 声明。
 TEST(MoveCxx14LinkOdr, InlineFunctionsAndTemplateAddressesMatchAcrossTUs)
 {
   count_fn cnt = &movable::count;
@@ -200,7 +164,6 @@ TEST(MoveCxx14LinkOdr, TagConversionRuntimeAndStdParity)
   EXPECT_TRUE(&copy_init.get() == static_cast<link_base*>(&d));
   EXPECT_EQ(37, copy_init.get().value);
 
-  /* C++14 参照：std::move 的派生→基类右值绑定，对应 tag<Base> 的转换语义。 */
   link_derived ref_d(40, 6);
   link_base&& std_ref = ::std::move(ref_d);
   EXPECT_TRUE(&std_ref == static_cast<link_base*>(&ref_d));
@@ -226,7 +189,6 @@ TEST(MoveCxx14LinkOdr, ValidConversionPathsAndCarrierSlicing)
   EXPECT_TRUE(&const_movable.get() == &resource);
   EXPECT_EQ(12, const_movable.get().value);
 
-  /* 载体切片借用：tag<Base> 自 rvalue<Derived> 转换，载体存活期间有效。 */
   link_derived d2(21, 3);
   cxx14::rvalue<link_derived> carrier(cxx14::move(d2));
   cxx14::tag<link_base> borrow = carrier;
@@ -266,7 +228,7 @@ TEST(MoveCxx14LinkOdr, CarrierSwapExchangeAndSingletonAcrossTUs)
     EXPECT_TRUE(&carrier.get() != &src);
     EXPECT_EQ(11, carrier.get().value);
     EXPECT_EQ(0, src.value);
-    EXPECT_EQ(2, movable::count().live); /* src + 载体内部对象 */
+    EXPECT_EQ(2, movable::count().live);
     EXPECT_EQ(2, tu2_live_count());
   }
   EXPECT_EQ(0, movable::count().live);
@@ -298,4 +260,4 @@ TEST(MoveCxx14LinkOdr, CarrierSwapExchangeAndSingletonAcrossTUs)
   EXPECT_TRUE(all_constructions_destroyed(movable::count()));
 }
 
-} // namespace
+}

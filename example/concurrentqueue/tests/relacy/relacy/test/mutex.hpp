@@ -19,7 +19,7 @@ struct test_mutex : rl::test_suite<test_mutex, 3>
         RL_ASSERT(data($) == 3);
     }
 
-    void thread(unsigned /*index*/)
+    void thread(unsigned )
     {
         mtx.lock($);
         data($) += 1;
@@ -144,7 +144,7 @@ struct test_mutex_recursion : rl::test_suite<test_mutex_recursion, 2>
         RL_ASSERT(data($) == 2);
     }
 
-    void thread(unsigned /*index*/)
+    void thread(unsigned )
     {
         mtx.lock($);
         mtx.lock($);
@@ -171,7 +171,7 @@ struct test_mutex_try_lock : rl::test_suite<test_mutex_try_lock, 2>
         RL_ASSERT(data($) == 2);
     }
 
-    void thread(unsigned /*index*/)
+    void thread(unsigned )
     {
         while (false == mtx.try_lock($))
             rl::yield(1, $);

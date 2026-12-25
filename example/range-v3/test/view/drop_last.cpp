@@ -1,16 +1,3 @@
-/// \file
-// Range v3 library
-//
-//  Copyright Andrey Diduh 2019
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-//
-
 #include "../simple_test.hpp"
 #include "../test_utils.hpp"
 
@@ -55,7 +42,6 @@ view_non_const_only<views::all_t<Rng>> non_const_only(Rng &&rng)
 template<class Rng>
 void test_range(Rng&& src)
 {
-    // additional src copy for InputStream
     {
         auto src_ = src;
         ::check_equal(src_, {1,2,3,4});
@@ -94,7 +80,6 @@ void test_size(Rng&& src)
 template<class Rng>
 void test_non_convert_range(Rng&& src)
 {
-    // test non-convertible const<=>non-const range
     test_range(src | views::transform([](const int& i) -> const int& {return i;}));
 }
 
@@ -128,9 +113,6 @@ void bidirectional_test()
         , "Must be exactly bidirectional.");
     static_assert(
         std::is_same<
-            /* mode_sized for max_performance profile.
-             * mode_bidi  for compatible profile.
-             * See aux::drop_last::get_mode */
             drop_last_view<views::all_t<Src&>>,
             drop_last_view<views::all_t<Src&>, detail::drop_last_view::mode_bidi>
         >::value
@@ -184,7 +166,6 @@ void sized_test()
         , "Must have correct view.");
 
     {
-        // always non-const
         auto src_ = src;
         test_range(src_);
     }

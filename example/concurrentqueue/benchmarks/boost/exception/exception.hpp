@@ -1,8 +1,3 @@
-//Copyright (c) 2006-2009 Emil Dotchevski and Reverge Studios, Inc.
-
-//Distributed under the Boost Software License, Version 1.0. (See accompanying
-//file LICENSE_1_0.txt or copy at http://www.boost.org/LICENSE_1_0.txt)
-
 #ifndef UUID_274DA366004E11DCB1DDFE2E56D89593
 #define UUID_274DA366004E11DCB1DDFE2E56D89593
 #if (__GNUC__*100+__GNUC_MINOR__>301) && !defined(BOOST_EXCEPTION_ENABLE_WARNINGS)
@@ -80,8 +75,6 @@ boost
                 }
             };
         }
-
-    ////////////////////////////////////////////////////////////////////////
 
     template <class Tag,class T>
     class error_info;
@@ -207,11 +200,9 @@ boost
     class
     exception
         {
-        //<N3757>
         public:
         template <class Tag> void set( typename Tag::type const & );
         template <class Tag> typename Tag::type const * get() const;
-        //</N3757>
 
         protected:
 
@@ -223,8 +214,6 @@ boost
             }
 
 #ifdef __HP_aCC
-        //On HP aCC, this protected copy constructor prevents throwing boost::exception.
-        //On all other platforms, the same effect is achieved by the pure virtual destructor.
         exception( exception const & x ) throw():
             data_(x.data_),
             throw_function_(x.throw_function_),
@@ -236,7 +225,7 @@ boost
 
         virtual ~exception() throw()
 #ifndef __HP_aCC
-            = 0 //Workaround for HP aCC, =0 incorrectly leads to link errors.
+            = 0
 #endif
             ;
 
@@ -311,8 +300,6 @@ boost
             }
         }
 
-    ////////////////////////////////////////////////////////////////////////
-
     namespace
     exception_detail
         {
@@ -383,8 +370,6 @@ boost
         typedef typename exception_detail::enable_error_info_return_type<T>::type rt;
         return rt(x);
         }
-
-    ////////////////////////////////////////////////////////////////////////
 
     namespace
     exception_detail

@@ -1,5 +1,3 @@
-// Copyright (C) 2007  Davis E. King (davis@dlib.net)
-// License: Boost Software License   See LICENSE.txt for the full license.
 #ifndef DLIB_THREAD_FUNCTIOn_
 #define DLIB_THREAD_FUNCTIOn_
 
@@ -12,8 +10,6 @@
 
 namespace dlib
 {
-
-// ----------------------------------------------------------------------------------------
 
     class thread_function : private threaded_object
     {
@@ -200,16 +196,13 @@ namespace dlib
 
         std::unique_ptr<base_funct> f;
 
-        // restricted functions
-        thread_function(thread_function&);        // copy constructor
-        thread_function& operator=(thread_function&);    // assignment operator
+        thread_function(thread_function&);
+        thread_function& operator=(thread_function&);
     };
-
-// ----------------------------------------------------------------------------------------
 
 }
 
-#endif // DLIB_THREAD_FUNCTIOn_
+#endif
 
 
 

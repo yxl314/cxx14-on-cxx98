@@ -1,16 +1,3 @@
-/// \file
-// Range v3 library
-//
-//  Copyright Eric Niebler 2013-present
-//  Copyright Casey Carter 2016
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-
 #ifndef RANGES_V3_UTILITY_TAGGED_PAIR_HPP
 #define RANGES_V3_UTILITY_TAGGED_PAIR_HPP
 
@@ -34,7 +21,6 @@ RANGES_DIAGNOSTIC_IGNORE_DEPRECATED_DECLARATIONS
 
 namespace ranges
 {
-    /// \cond
     namespace detail
     {
         template<typename T>
@@ -54,16 +40,15 @@ namespace ranges
             using type = typename First::template getter<
                 Base, I, meta::_t<tagged_chain<Base, I + 1, Rest...>>>;
         };
-    } // namespace detail
+    }
 
 #if RANGES_BROKEN_CPO_LOOKUP
     namespace _tagged_
     {
         struct adl_hook_
         {};
-    } // namespace _tagged_
+    }
 #endif
-    /// \endcond
 
     template<typename Base, typename... Tags>
     class RANGES_EMPTY_BASES RANGES_DEPRECATED(
@@ -86,20 +71,20 @@ namespace ranges
         tagged() = default;
         using base_t::base_t;
         template(typename Other)(
-            requires can_convert<Other>::value)          //
-        constexpr tagged(tagged<Other, Tags...> && that) //
+            requires can_convert<Other>::value)
+        constexpr tagged(tagged<Other, Tags...> && that)
             noexcept(ranges::cxx14_port::is_nothrow_constructible<Base, Other>::value)
           : base_t(static_cast<Other &&>(that))
         {}
         template(typename Other)(
-            requires can_convert<Other>::value)               //
-        constexpr tagged(tagged<Other, Tags...> const & that) //
+            requires can_convert<Other>::value)
+        constexpr tagged(tagged<Other, Tags...> const & that)
             noexcept(ranges::cxx14_port::is_nothrow_constructible<Base, Other const &>::value)
           : base_t(static_cast<Other const &>(that))
         {}
         template(typename Other)(
-            requires can_convert<Other>::value) //
-        constexpr tagged & operator=(tagged<Other, Tags...> && that) //
+            requires can_convert<Other>::value)
+        constexpr tagged & operator=(tagged<Other, Tags...> && that)
             noexcept(
                 noexcept(cxx14::declval<Base &>() = static_cast<Other &&>(that)))
         {
@@ -107,8 +92,8 @@ namespace ranges
             return *this;
         }
         template(typename Other)(
-            requires can_convert<Other>::value) //
-        constexpr tagged & operator=(tagged<Other, Tags...> const & that) //
+            requires can_convert<Other>::value)
+        constexpr tagged & operator=(tagged<Other, Tags...> const & that)
             noexcept(
                 noexcept(cxx14::declval<Base &>() = static_cast<Other const &>(that)))
         {
@@ -118,21 +103,21 @@ namespace ranges
         template(typename U)(
             requires (!same_as<tagged, detail::decay_t<U>>) AND
                 satisfies<Base &, ranges::cxx14_port::is_assignable, U>)
-        constexpr tagged & operator=(U && u) //
+        constexpr tagged & operator=(U && u)
             noexcept(noexcept(cxx14::declval<Base &>() = static_cast<U &&>(u)))
         {
             static_cast<Base &>(*this) = static_cast<U &&>(u);
             return *this;
         }
         template(typename B = Base)(
-            requires is_swappable<B>::value) //
+            requires is_swappable<B>::value)
         constexpr void swap(tagged & that) noexcept(is_nothrow_swappable<B>::value)
         {
             ranges::swap(static_cast<Base &>(*this), static_cast<Base &>(that));
         }
 #if !RANGES_BROKEN_CPO_LOOKUP
         template<typename B = Base>
-        friend constexpr auto swap(tagged & x, tagged & y) //
+        friend constexpr auto swap(tagged & x, tagged & y)
             noexcept(is_nothrow_swappable<B>::value)
             -> CPP_broken_friend_ret(void)(
                 requires is_swappable<B>::value)
@@ -146,13 +131,13 @@ namespace ranges
     namespace _tagged_
     {
         template(typename Base, typename... Tags)(
-            requires is_swappable<Base>::value) //
-        constexpr void swap(tagged<Base, Tags...> & x, tagged<Base, Tags...> & y) //
+            requires is_swappable<Base>::value)
+        constexpr void swap(tagged<Base, Tags...> & x, tagged<Base, Tags...> & y)
             noexcept(is_nothrow_swappable<Base>::value)
         {
             x.swap(y);
         }
-    } // namespace _tagged_
+    }
 #endif
 
     template<typename F, typename S>
@@ -168,7 +153,7 @@ namespace ranges
     {
         return {static_cast<T1 &&>(t1), static_cast<T2 &&>(t2)};
     }
-} // namespace ranges
+}
 
 #define RANGES_DEFINE_TAG_SPECIFIER(NAME)                                               \
     namespace tag                                                                       \
@@ -207,7 +192,6 @@ namespace ranges
             };                                                                          \
         };                                                                              \
     }                                                                                   \
-    /**/
 
 RANGES_DIAGNOSTIC_IGNORE_MISMATCHED_TAGS
 
@@ -221,7 +205,7 @@ namespace std
     struct tuple_element<N, ::ranges::tagged<Untagged, Tags...>>
       : tuple_element<N, Untagged>
     {};
-} // namespace std
+}
 
 RANGES_DIAGNOSTIC_POP
 

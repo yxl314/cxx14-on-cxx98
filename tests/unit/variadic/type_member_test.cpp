@@ -1,19 +1,3 @@
-// Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
-// 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
-// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
-
-// variadic 单元测试（1.1.10 审查）：类型/成员面与查询谓词（C++98 档）。
-//
-// 契约来源：docs/test-contract/variadic.md 的 A 行（#1~#19）与 B 行（#31~#32）。
-// 覆盖：typelist head/tail、push_front/push_back/concat、tuple_size/tuple_element
-// （空表/单位/4 元/8 元、cv 转发、重复首命中、npos 恒等表长）、contains/index_of、
-// construct 0/4/8 元成员 typedef（value_type/typelist_type/arity/paramN/lparamN）
-// 与运行期 apply/in_place 一致性。断言使用公开面 + 单元辅助 vtest::meta_value，
-// 不引内部宏/头、不设平台/编译器/标准宏；C++98 档无 static_assert，用运行期
-// EXPECT_EQ/EXPECT_TRUE 与 cxx14::is_same 锁定同一语义。
-// 契约标记格式（一行一个）：// CONTRACT: variadic:<契约行号>
 #include <gtest/gtest.h>
 
 #include <cxx14/type_traits/type_traits.hpp>
@@ -47,7 +31,6 @@ typedef cxx14::typelist<const int,
                         cxx14::typelist<volatile char,
                                          cxx14::null_type> > cvtl2;
 
-// construct 目标（4 元）：各形参转换后落盘，便于验证参数顺序与转发。
 struct unit_target4
 {
   unit_target4(int a, char b, double c, short d) : a_(a), b_(b), c_(c), d_(d) {}
@@ -57,9 +40,6 @@ struct unit_target4
   short d_;
 };
 
-// construct 目标（8 元）：形参类型与 tl8 逐元一致（避免 MSVC /W4 在
-// construct::in_place 内对 const float&/const double& → int 的隐式收窄报
-// C4244；与 1.1.10 其它 C++98 单元测试的老编译器/宿主告警可移植性同口径）。
 struct unit_target8
 {
   unit_target8(int a, char b, double c, short d, long e, float f, unsigned g, bool h)
@@ -77,13 +57,8 @@ struct unit_target0
   int v;
 };
 
-} // namespace
+}
 
-// CONTRACT: variadic:1
-// CONTRACT: variadic:2
-// CONTRACT: variadic:12
-// CONTRACT: variadic:13
-// CONTRACT: variadic:14
 TEST(VariadicTypeMember, TypelistHeadTailAndTransforms)
 {
   EXPECT_TRUE((cxx14::is_same<tl4::head, int>::value));
@@ -94,14 +69,12 @@ TEST(VariadicTypeMember, TypelistHeadTailAndTransforms)
   EXPECT_TRUE((cxx14::is_same<tl1::head, int>::value));
   EXPECT_TRUE((cxx14::is_same<tl1::tail, cxx14::null_type>::value));
 
-  // 空表基例：null_type 无 head/tail，push_front/push_back 得单元素表。
   EXPECT_TRUE((cxx14::is_same<cxx14::push_front<cxx14::null_type, int>::type,
                               tl1>::value));
   EXPECT_TRUE((cxx14::is_same<cxx14::push_back<cxx14::null_type, int>::type,
                               tl1>::value));
   EXPECT_EQ(0u, vtest::meta_value(cxx14::tuple_size<cxx14::null_type>::value));
 
-  // 深表：vtest::list8 首尾与变换（与 typelist 手写 8 元同构）。
   typedef vtest::list8 eight;
   EXPECT_TRUE((cxx14::is_same<eight::head, vtest::numbered<0> >::value));
   typedef cxx14::push_back<eight, vtest::numbered<8> >::type nine;
@@ -111,7 +84,6 @@ TEST(VariadicTypeMember, TypelistHeadTailAndTransforms)
   EXPECT_TRUE((cxx14::is_same<cxx14::tuple_element<7, nine>::type,
                               vtest::numbered<7> >::value));
 
-  // concat / push_front 长度与元素顺序。
   EXPECT_EQ(5u, vtest::meta_value(cxx14::tuple_size<cxx14::concat<tl4, tl1>::type>::value));
   EXPECT_EQ(8u, vtest::meta_value(cxx14::tuple_size<cxx14::concat<tl4, tl4>::type>::value));
   EXPECT_TRUE((cxx14::is_same<cxx14::tuple_element<4, cxx14::concat<tl4, tl1>::type>::type,
@@ -122,18 +94,8 @@ TEST(VariadicTypeMember, TypelistHeadTailAndTransforms)
   EXPECT_TRUE((cxx14::is_same<cxx14::tuple_element<4, front5>::type, short>::value));
 }
 
-// CONTRACT: variadic:3
-// CONTRACT: variadic:4
-// CONTRACT: variadic:5
-// CONTRACT: variadic:6
-// CONTRACT: variadic:7
-// CONTRACT: variadic:8
-// CONTRACT: variadic:9
-// CONTRACT: variadic:10
-// CONTRACT: variadic:11
 TEST(VariadicTypeMember, TupleQueriesPredicatesAndNpos)
 {
-  // 表长：0/1/4/8 元 + cv 转发。
   EXPECT_EQ(0u, vtest::meta_value(cxx14::tuple_size<cxx14::null_type>::value));
   EXPECT_EQ(1u, vtest::meta_value(cxx14::tuple_size<tl1>::value));
   EXPECT_EQ(4u, vtest::meta_value(cxx14::tuple_size<tl4>::value));
@@ -142,7 +104,6 @@ TEST(VariadicTypeMember, TupleQueriesPredicatesAndNpos)
   EXPECT_EQ(4u, vtest::meta_value(cxx14::tuple_size<volatile tl4>::value));
   EXPECT_EQ(4u, vtest::meta_value(cxx14::tuple_size<const volatile tl4>::value));
 
-  // tuple_element：逐元类型 + cv 转发（const 表 + const 元素幂等；volatile 并集）。
   EXPECT_TRUE((cxx14::is_same<cxx14::tuple_element<0, tl4>::type, int>::value));
   EXPECT_TRUE((cxx14::is_same<cxx14::tuple_element<1, tl4>::type, char>::value));
   EXPECT_TRUE((cxx14::is_same<cxx14::tuple_element<2, tl4>::type, double>::value));
@@ -155,7 +116,6 @@ TEST(VariadicTypeMember, TupleQueriesPredicatesAndNpos)
   EXPECT_TRUE((cxx14::is_same<cxx14::tuple_element<1, const cvtl2>::type,
                               const volatile char>::value));
 
-  // 重复元素：首次命中；未命中 value == 表长且 npos == 表长。
   EXPECT_EQ(0u, vtest::meta_value(cxx14::index_of<dup_tl3, int>::value));
   EXPECT_EQ(2u, vtest::meta_value(cxx14::index_of<dup_tl3, char>::value));
   EXPECT_EQ(3u, vtest::meta_value(cxx14::index_of<dup_tl3, int>::npos));
@@ -171,7 +131,6 @@ TEST(VariadicTypeMember, TupleQueriesPredicatesAndNpos)
   EXPECT_EQ(0u, vtest::meta_value(cxx14::index_of<cxx14::null_type, int>::value));
   EXPECT_EQ(0u, vtest::meta_value(cxx14::index_of<cxx14::null_type, int>::npos));
 
-  // contains：值 true/false 与 cv 转发。
   EXPECT_TRUE(vtest::meta_bool(cxx14::contains<tl4, int>::value));
   EXPECT_TRUE(vtest::meta_bool(cxx14::contains<tl4, short>::value));
   EXPECT_FALSE(vtest::meta_bool(cxx14::contains<tl4, long>::value));
@@ -180,7 +139,6 @@ TEST(VariadicTypeMember, TupleQueriesPredicatesAndNpos)
   EXPECT_FALSE(vtest::meta_bool(cxx14::contains<cxx14::null_type, int>::value));
   EXPECT_TRUE(vtest::meta_bool(cxx14::contains<dup_tl3, int>::value));
 
-  // cv 实现：公开继承可观测（const 转发类派生自基础类，B8 同源 cv 转发模型）。
   EXPECT_TRUE((cxx14::is_base_of<cxx14::tuple_size<tl4>,
                                 cxx14::tuple_size<const tl4> >::value));
   EXPECT_TRUE((cxx14::is_base_of<cxx14::tuple_size<tl4>,
@@ -189,11 +147,6 @@ TEST(VariadicTypeMember, TupleQueriesPredicatesAndNpos)
                                 cxx14::tuple_size<const volatile tl4> >::value));
 }
 
-// CONTRACT: variadic:16
-// CONTRACT: variadic:17
-// CONTRACT: variadic:18
-// CONTRACT: variadic:19
-// CONTRACT: variadic:20
 TEST(VariadicTypeMember, ConstructMemberTypedefsAndRuntime)
 {
   typedef cxx14::variadic::construct<unit_target4, tl4> c4;
@@ -220,7 +173,6 @@ TEST(VariadicTypeMember, ConstructMemberTypedefsAndRuntime)
   EXPECT_TRUE((cxx14::is_same<c8::param8, const bool&>::value));
   EXPECT_TRUE((cxx14::is_same<c8::lparam8, bool&>::value));
 
-  // 运行期：0 元 apply 默认构造；4 元 apply 堆构造；4 元 in_place 就地构造。
   unit_target0* p0 = c0::apply();
   ASSERT_TRUE(p0 != 0);
   EXPECT_EQ(7, p0->v);
@@ -244,11 +196,10 @@ TEST(VariadicTypeMember, ConstructMemberTypedefsAndRuntime)
   EXPECT_EQ(3, q4->d_);
   q4->~unit_target4();
 
-  // 8 元 in_place：参数经目标形参转换（bool 末元）。
   vtest::storage<unit_target8> s8;
   unit_target8* q8 = c8::in_place(s8.address(), 1, static_cast<char>(2), 3.0,
                                   static_cast<short>(4), 5L, 6.0f, 7u, true);
   ASSERT_TRUE(q8 != 0);
-  EXPECT_EQ(29, q8->sum); // 1..7 + bool(1)
+  EXPECT_EQ(29, q8->sum);
   q8->~unit_target8();
 }

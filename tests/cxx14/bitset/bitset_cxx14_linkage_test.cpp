@@ -1,23 +1,3 @@
-// Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
-// 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
-// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
-
-// bitset 1.1.9 跨 TU 链接/ODR、默认实参与使用声明/无隐藏友元用例。
-// 第二翻译单元 bitset_cxx14_linkage_test_tu2.cpp 与本文件链接为同一测试
-// 可执行文件（tests/CMakeLists.txt 按 <stem>_test_*.cpp 自动收拢）。
-//
-// 覆盖点：
-//  1) 成员函数（含重载）与公开 inline 模板（自由运算符/流运算符/hash 特化）
-//     跨 TU 取地址得到同一实体（无重复强符号、无内部链接副本）；
-//  2) 4 个构造函数族与 set/reset/flip/to_string 全部默认实参调用点在第二
-//     TU 中实例化并链接一致；
-//  3) to_ulong/to_ullong 的 overflow_error 从第二 TU 抛出、主 TU 以标准
-//     异常类型捕获（跨 TU 异常与模板实例化无 ODR 冲突）；
-//  4) 流往返、自由位运算、hash 与 SGI 扩展查找跨 TU 一致；
-//  5) bitset<0> 边界。
-
 #include "bitset_cxx14_linkage_shared.hpp"
 
 #include <gtest/gtest.h>
@@ -168,16 +148,8 @@ std::string to_string_expected()
   return __output;
 }
 
-} // namespace
+}
 
-// CONTRACT: bitset:45
-// CONTRACT: bitset:46
-// CONTRACT: bitset:47
-// CONTRACT: bitset:50
-// CONTRACT: bitset:51
-// CONTRACT: bitset:52
-// CONTRACT: bitset:53
-// CONTRACT: bitset:54
 TEST(BitsetLinkage, PublicAddressesMatchAcrossTus)
 {
   const bitset_linkage_test::AddressTable __a = main_addresses();
@@ -239,13 +211,8 @@ TEST(BitsetLinkage, PublicAddressesMatchAcrossTus)
   EXPECT_TRUE(__a.hash_0 == __b.hash_0);
 }
 
-// CONTRACT: bitset:4
-// CONTRACT: bitset:5
-// CONTRACT: bitset:6
-// CONTRACT: bitset:7
 TEST(BitsetLinkage, ConstructorDefaultArgumentsAcrossTus)
 {
-  // string 构造默认实参：pos=0, n=npos, zero='0', one='1'。
   EXPECT_EQ(bitset_linkage_test::tu2_ctor_string_default(),
             bitset_linkage_test::bitset65(21UL));
   EXPECT_EQ(bitset_linkage_test::tu2_ctor_string_pos(),
@@ -254,7 +221,6 @@ TEST(BitsetLinkage, ConstructorDefaultArgumentsAcrossTus)
             bitset_linkage_test::bitset65(1UL));
   EXPECT_EQ(bitset_linkage_test::tu2_ctor_string_full(),
             bitset_linkage_test::bitset65(5UL));
-  // char* 构造默认实参：n=basic_string::npos, zero='0', one='1'。
   EXPECT_EQ(bitset_linkage_test::tu2_ctor_charptr_default(),
             bitset_linkage_test::bitset65(21UL));
   EXPECT_EQ(bitset_linkage_test::tu2_ctor_charptr_n(),
@@ -265,12 +231,6 @@ TEST(BitsetLinkage, ConstructorDefaultArgumentsAcrossTus)
             bitset_linkage_test::bitset65(5UL));
 }
 
-// CONTRACT: bitset:21
-// CONTRACT: bitset:22
-// CONTRACT: bitset:23
-// CONTRACT: bitset:24
-// CONTRACT: bitset:25
-// CONTRACT: bitset:26
 TEST(BitsetLinkage, SetResetFlipDefaultArgumentsAcrossTus)
 {
   EXPECT_EQ(bitset_linkage_test::tu2_set_default(),
@@ -281,22 +241,12 @@ TEST(BitsetLinkage, SetResetFlipDefaultArgumentsAcrossTus)
             ~bitset_linkage_test::bitset65(1UL << 5));
 }
 
-// CONTRACT: bitset:30
-// CONTRACT: bitset:31
-// CONTRACT: bitset:32
-// CONTRACT: bitset:33
-// CONTRACT: bitset:34
-// CONTRACT: bitset:35
-// CONTRACT: bitset:36
-// CONTRACT: bitset:37
 TEST(BitsetLinkage, ToStringDefaultArgumentsAcrossTus)
 {
   EXPECT_EQ(bitset_linkage_test::tu2_to_string_defaults(),
             to_string_expected());
 }
 
-// CONTRACT: bitset:28
-// CONTRACT: bitset:29
 TEST(BitsetLinkage, ConversionsAndOverflowAcrossTus)
 {
   EXPECT_EQ(bitset_linkage_test::tu2_to_ulong_defaults(),
@@ -304,15 +254,12 @@ TEST(BitsetLinkage, ConversionsAndOverflowAcrossTus)
   EXPECT_EQ(bitset_linkage_test::tu2_to_ullong_defaults(),
             static_cast<cxx14::uint64_t>((1ULL << 0) | (1ULL << 7) |
                                          (1ULL << 63)));
-  // 65 位对象置位 bit64：to_ulong 在 32/64 位宿主都超宽，to_ullong 超 64 位。
   EXPECT_THROW(bitset_linkage_test::tu2_to_ulong_overflow(),
                std::overflow_error);
   EXPECT_THROW(bitset_linkage_test::tu2_to_ullong_overflow(),
                std::overflow_error);
 }
 
-// CONTRACT: bitset:50
-// CONTRACT: bitset:51
 TEST(BitsetLinkage, StreamRoundTripAcrossTus)
 {
   std::string __input(65, '0');
@@ -322,14 +269,6 @@ TEST(BitsetLinkage, StreamRoundTripAcrossTus)
   EXPECT_EQ(bitset_linkage_test::tu2_stream_roundtrip(__input), __input);
 }
 
-// CONTRACT: bitset:43
-// CONTRACT: bitset:44
-// CONTRACT: bitset:45
-// CONTRACT: bitset:46
-// CONTRACT: bitset:47
-// CONTRACT: bitset:52
-// CONTRACT: bitset:53
-// CONTRACT: bitset:54
 TEST(BitsetLinkage, FreeOperatorsHashAndFindAcrossTus)
 {
   const bitset_linkage_test::bitset8 __a(0xA5UL);
@@ -349,9 +288,6 @@ TEST(BitsetLinkage, FreeOperatorsHashAndFindAcrossTus)
             static_cast<cxx14::size_t>(4565));
 }
 
-// CONTRACT: bitset:1
-// CONTRACT: bitset:8
-// CONTRACT: bitset:52
 TEST(BitsetLinkage, ZeroWidthBoundaryAcrossTus)
 {
   const bitset_linkage_test::bitset0 __z = bitset_linkage_test::tu2_zero_bitset();

@@ -1,16 +1,3 @@
-/// \file
-// Range v3 library
-//
-//  Copyright Eric Niebler 2013-present
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-//
-
 #ifndef RANGES_V3_VIEW_MOVE_HPP
 #define RANGES_V3_VIEW_MOVE_HPP
 
@@ -32,8 +19,6 @@
 
 namespace ranges
 {
-    /// \addtogroup group-views
-    /// @{
     template<typename Rng>
     struct move_view : view_adaptor<move_view<Rng>, Rng>
     {
@@ -44,7 +29,7 @@ namespace ranges
         {
             adaptor() = default;
             template(bool Other)(
-                requires Const AND CPP_NOT(Other)) //
+                requires Const AND CPP_NOT(Other))
             constexpr adaptor(adaptor<Other>)
             {}
             using CRng = meta::const_if_c<Const, Rng>;
@@ -67,14 +52,14 @@ namespace ranges
             return {};
         }
         CPP_member
-        auto begin_adaptor() const //
+        auto begin_adaptor() const
             -> CPP_ret(adaptor<true>)(
                 requires input_range<Rng const>)
         {
             return {};
         }
         CPP_member
-        auto end_adaptor() const //
+        auto end_adaptor() const
             -> CPP_ret(adaptor<true>)(
                 requires input_range<Rng const>)
         {
@@ -87,7 +72,7 @@ namespace ranges
           : move_view::view_adaptor{std::move(rng)}
         {}
         CPP_auto_member
-        auto CPP_fun(size)()(const //
+        auto CPP_fun(size)()(const
             requires sized_range<Rng const>)
         {
             return ranges::size(this->base());
@@ -106,7 +91,7 @@ namespace ranges
 
 #if RANGES_CXX_DEDUCTION_GUIDES >= RANGES_CXX_DEDUCTION_GUIDES_17
     template<typename Rng>
-    move_view(Rng &&) //
+    move_view(Rng &&)
         -> move_view<views::all_t<Rng>>;
 #endif
 
@@ -122,12 +107,9 @@ namespace ranges
             }
         };
 
-        /// \relates move_fn
-        /// \ingroup group-views
         RANGES_INLINE_VARIABLE(view_closure<move_fn>, move)
-    } // namespace views
-    /// @}
-} // namespace ranges
+    }
+}
 
 #include <range/v3/detail/epilogue.hpp>
 #include <range/v3/detail/satisfy_boost_range.hpp>

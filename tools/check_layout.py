@@ -45,10 +45,10 @@ import tempfile
 _HERE = os.path.dirname(os.path.abspath(__file__))
 if _HERE not in sys.path:
     sys.path.insert(0, _HERE)
-from gate import profile                          # noqa: E402
-from gate.console import configure_stdio  # noqa: E402
-from gate.selftest import SelfChecks      # noqa: E402
-from gate.source import (parse_includes, read_text,  # noqa: E402
+from gate import profile
+from gate.console import configure_stdio
+from gate.selftest import SelfChecks
+from gate.source import (parse_includes, read_text,
                          rel_posix, write_text)
 
 _write = write_text
@@ -58,18 +58,13 @@ DEFAULT_REPO = os.path.normpath(os.path.join(_HERE, ".."))
 
 AGGREGATE = "{m}/{m}.hpp"
 
-# 项目事实（顶层允许文件/模块清单/detail 目录/消费者目录/伞头）全部来自档案。
 TOP_ALLOWED_FILES = PROF.top_allowed_files
 MODULES = PROF.modules
 DETAIL_DIR = PROF.detail_dir
 UMBRELLA = os.path.basename(PROF.umbrella)
 
-# 顶层公开头（伞头 + version.hpp + cstdint.hpp/cstddef.hpp 等基础公开头）：
-# L1 只允许这些文件平铺在 include/<pkg>/ 根下；L3 允许（并要求）伞头聚合
-# 除自身外的全部顶层公开头；L6 允许消费者直接包含它们。
 TOP_PUBLIC_HEADERS = {PROF.package + "/" + f for f in TOP_ALLOWED_FILES}
 
-# 消费者目录：档案声明的目录（profile.consumer_dirs）。
 CONSUMER_DIRS = PROF.consumer_dirs
 
 
@@ -89,7 +84,6 @@ def _includes_of(inc, rel):
     """读 inc/rel，返回其中 ``<pkg/...>`` 形式的 include 目标（保持文件内顺序）。"""
     with open(os.path.join(inc, rel), "r", encoding="utf-8",
               errors="replace") as fh:
-        # HUNT-R3：续行合并后再解析，防止 `#include \\` + 头名绕过。
         return [header for _ln, header, _quote in parse_includes(fh.read())
                 if header.startswith(PROF.package + "/")]
 
@@ -154,9 +148,6 @@ def _check_fine_headers(inc, pkg, headers):
     errors = []
     for rel, module in sorted(fine.items()):
         allowed_includers = {AGGREGATE.format(m=module)}
-        # 任意模块：**同模块内**公共细头允许互相 include（invoke/result_of/
-        # bind/function 这类分组互含，以及 condition_variable 依赖 mutex 等
-        # 都是正常设计；跨模块与消费者包含仍由 L4/L6 约束）。
         allowed_includers |= {h for h in fine if h.startswith(module + "/")}
         for inc_by in fine_includers.get(rel, []):
             if inc_by not in allowed_includers:
@@ -177,7 +168,6 @@ def _iter_consumer_texts(repo):
             for fn in filenames:
                 if fn.endswith((".cpp", ".cc", ".cxx", ".h", ".hpp")):
                     files.append(os.path.join(root, fn))
-    # 消费者文件只读一遍，L6/L7 两查共用。
     return [(rel_posix(path, repo), read_text(path, default=""))
             for path in files]
 
@@ -279,7 +269,6 @@ def selftest():
         errs, _stats = scan(tmp)
         checks.expect("顶层平铺头违规检出", any(
             "L1" in e and "bad_toplevel.hpp" in e for e in errs))
-        # HUNT-R3 回归：续行 include 不得绕过 L3 伞头 / L6 消费者包含面。
         inc = os.path.join(tmp, "include", PROF.package)
         fine_mod = MODULES[0]
         fine_rel = "%s/%s/%s_fine.hpp" % (PROF.package, fine_mod, fine_mod)

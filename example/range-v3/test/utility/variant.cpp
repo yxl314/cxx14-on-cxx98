@@ -1,14 +1,3 @@
-// Range v3 library
-//
-//  Copyright Eric Niebler 2015-present
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-
 #include <vector>
 #include <sstream>
 #include <iostream>
@@ -36,7 +25,6 @@ int main()
 {
     using namespace ranges;
 
-    // Simple variant and access.
     {
         variant<int, short> v;
         CHECK(v.index() == 0u);
@@ -60,7 +48,6 @@ int main()
         CHECK(v.index() == 0u);
     }
 
-    // variant of void
     {
         variant<void, void> v;
         CHECK(v.index() == 0u);
@@ -68,7 +55,6 @@ int main()
         CHECK(v.index() == 0u);
         try
         {
-            // Will only compile if get returns void
             v.index() == 0 ? void() : get<0>(v);
         }
         catch(...)
@@ -90,7 +76,6 @@ int main()
         }
     }
 
-    // variant of references
     {
         int i = 42;
         std::string s = "hello world";
@@ -110,7 +95,6 @@ int main()
         CHECK(s == "goodbye");
     }
 
-    // Move test 1
     {
         variant<int, MoveOnlyString> v{emplaced_index<1>, "hello world"};
         CHECK(get<1>(v) == "hello world");
@@ -127,7 +111,6 @@ int main()
         CHECK(get<1>(v2) == "");
     }
 
-    // Move test 2
     {
         MoveOnlyString s = "hello world";
         variant<MoveOnlyString&> v{emplaced_index<0>, s};
@@ -136,7 +119,6 @@ int main()
         CHECK(&s2 == &s);
     }
 
-    // Apply test 1
     {
         std::stringstream sout;
         variant<int, std::string> v{emplaced_index<1>, "hello"};
@@ -149,7 +131,6 @@ int main()
         CHECK(get<1>(x) == 42);
     }
 
-    // Apply test 2
     {
         std::stringstream sout;
         std::string s = "hello";
@@ -163,14 +144,12 @@ int main()
         CHECK(get<1>(x) == 42);
     }
 
-    // constexpr variant
     {
         constexpr variant<int, short> v{emplaced_index<1>, (short)2};
         static_assert(v.index() == 1,"");
         static_assert(v.valid(),"");
     }
 
-    // Variant and arrays
     {
         variant<int[5], std::vector<int>> v{emplaced_index<0>, {1,2,3,4,5}};
         int (&rgi)[5] = get<0>(v);
@@ -191,7 +170,6 @@ int main()
             T &operator=(T const &) = default;
         };
 
-        // Should compile and not assert at runtime.
         variant<T[5]> vrgt{emplaced_index<0>, {T{42},T{42},T{42},T{42},T{42}}};
         (void) vrgt;
     }

@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """gate.cli：guard_main 共享 CLI 骨架（进程内 argv 驱动）。"""
 
 import sys

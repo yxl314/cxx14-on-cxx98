@@ -1,13 +1,5 @@
-# -*- coding: utf-8 -*-
-
-# Copyright (c) 2015-2020 Morwenn
-# SPDX-License-Identifier: MIT
-
 import math
 
-
-###########################################################
-# Functions taken from Wikipedia
 
 def oddeven_merge(lo, hi, r):
     step = r * 2
@@ -24,12 +16,6 @@ def oddeven_merge_sort_range(lo, hi):
     Note: endpoints (lo and hi) are included.
     """
     if (hi - lo) >= 1:
-        # if there is more than one element, split the input
-        # down the middle and first sort the first and second
-        # half, followed by merging them.
-        #mid = lo + ((hi - lo) // 2)
-        #yield from oddeven_merge_sort_range(lo, mid)
-        #yield from oddeven_merge_sort_range(mid + 1, hi)
         yield from oddeven_merge(lo, hi, 1)
 
 def oddeven_merge_sort(length):
@@ -50,14 +36,11 @@ def partner(index: int, merge: int, step: int) -> int:
         sn = index / scale - (index / scale / box) * box
 
         if sn == 0 or sn == box - 1:
-            return index # no exchange at this level
+            return index
         elif sn % 2 == 0:
             return index - scale
         return index + scale
 
-
-###########################################################
-# Function adapted from Perl's Algorithm::Networksort
 
 def oddeven_merge_sort2(length):
     t = math.ceil(math.log2(length))
@@ -96,11 +79,7 @@ def oddeven_merge2(length):
         r = 1
 
 
-###########################################################
-# Index-based recursive approach
-
 def oddeven_merge3(indices):
-    # TODO: make it work for networks of arbitrary size
     size = len(indices)
 
     if size == 2:
@@ -112,20 +91,6 @@ def oddeven_merge3(indices):
             yield (indices[i], indices[i+1])
 
 
-###########################################################
-# Function adapted from http://flylib.com/books/en/3.55.1.112/1/
-
-#def oddeven_merge2(l: int, m: int, r: int): 
-#    N = r - l + 1  # assuming N/2 is m - l + 1 
-#    for (int k = N/2; k > 0; k /= 2) 
-#        for (int j = k % (N/2); j+k < N; j += k+k) 
-#            for i in range(k):
-#                yield (l+j+i, l+j+i+k)
-
-
-###########################################################
-# Pairwise sorting networks
-
 def pairwise_merge(lo, hi, r):
     step = r * 2
     if step < hi - lo:
@@ -135,7 +100,6 @@ def pairwise_merge(lo, hi, r):
             yield i, i + r
     else:
         pass
-        # yield lo, lo + r
 
 def pairwise_split(lo, hi):
     mid = lo + ((hi - lo) // 2)

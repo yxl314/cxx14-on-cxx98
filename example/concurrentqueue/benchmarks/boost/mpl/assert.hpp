@@ -2,18 +2,6 @@
 #ifndef BOOST_MPL_ASSERT_HPP_INCLUDED
 #define BOOST_MPL_ASSERT_HPP_INCLUDED
 
-// Copyright Aleksey Gurtovoy 2000-2006
-//
-// Distributed under the Boost Software License, Version 1.0. 
-// (See accompanying file LICENSE_1_0.txt or copy at 
-// http://www.boost.org/LICENSE_1_0.txt)
-//
-// See http://www.boost.org/libs/mpl for documentation.
-
-// $Id$
-// $Date$
-// $Revision$
-
 #include <boost/mpl/not.hpp>
 #include <boost/mpl/aux_/value_wknd.hpp>
 #include <boost/mpl/aux_/nested_type_wknd.hpp>
@@ -32,7 +20,7 @@
 
 #include <boost/preprocessor/cat.hpp>
 
-#include <boost/config.hpp> // make sure 'size_t' is placed into 'std'
+#include <boost/config.hpp>
 #include <cstddef>
 
 #if BOOST_WORKAROUND(BOOST_MSVC, == 1700)
@@ -52,9 +40,6 @@
 #   define BOOST_MPL_CFG_ASSERT_BROKEN_POINTER_TO_POINTER_TO_MEMBER
 #endif
 
-// agurt, 10/nov/06: use enums for Borland (which cannot cope with static constants) 
-// and GCC (which issues "unused variable" warnings when static constants are used 
-// at a function scope)
 #if BOOST_WORKAROUND(__BORLANDC__, BOOST_TESTED_AT(0x610)) \
     || (BOOST_MPL_CFG_GCC != 0) || (BOOST_MPL_CFG_GPU != 0)
 #   define BOOST_MPL_AUX_ASSERT_CONSTANT(T, expr) enum { expr }
@@ -67,9 +52,6 @@ BOOST_MPL_AUX_ADL_BARRIER_NAMESPACE_OPEN
 
 struct failed {};
 
-// agurt, 24/aug/04: MSVC 7.1 workaround here and below: return/accept 
-// 'assert<false>' by reference; can't apply it unconditionally -- apparently it
-// degrades the quality of GCC diagnostics
 #if BOOST_WORKAROUND(BOOST_MSVC, == 1310)
 #   define AUX778076_ASSERT_ARG(x) x&
 #else
@@ -122,7 +104,7 @@ struct assert_relation {};
 #   define BOOST_MPL_AUX_ASSERT_RELATION(x, y, r) assert_relation<x,y,r>
 #endif
 
-#else // BOOST_MPL_CFG_ASSERT_USE_RELATION_NAMES
+#else
 
 boost::mpl::aux::weighted_tag<1>::type operator==( assert_, assert_ );
 boost::mpl::aux::weighted_tag<2>::type operator!=( assert_, assert_ );
@@ -203,7 +185,7 @@ AUX778076_ASSERT_ARG(assert<false>)
 assert_not_arg( void (*)(Pred), typename assert_arg_pred<Pred>::type );
 
 
-#else // BOOST_MPL_CFG_ASSERT_BROKEN_POINTER_TO_POINTER_TO_MEMBER
+#else
         
 template< bool c, typename Pred > struct assert_arg_type_impl
 {
@@ -239,15 +221,13 @@ typename assert_arg_type_impl< false,assert_relation<r,x,y> >::type
 assert_rel_arg( assert_relation<r,x,y> );
 #   endif
 
-#endif // BOOST_MPL_CFG_ASSERT_BROKEN_POINTER_TO_POINTER_TO_MEMBER
+#endif
 
 #undef AUX778076_ASSERT_ARG
 
 BOOST_MPL_AUX_ADL_BARRIER_NAMESPACE_CLOSE
 
 #if BOOST_WORKAROUND(BOOST_MSVC, == 1700)
-
-// BOOST_MPL_ASSERT((pred<x,...>))
 
 #define BOOST_MPL_ASSERT(pred) \
 BOOST_MPL_AUX_ASSERT_CONSTANT( \
@@ -260,9 +240,6 @@ BOOST_MPL_AUX_ASSERT_CONSTANT( \
             ) \
         ) \
     ) \
-/**/
-
-// BOOST_MPL_ASSERT_NOT((pred<x,...>))
 
 #define BOOST_MPL_ASSERT_NOT(pred) \
 BOOST_MPL_AUX_ASSERT_CONSTANT( \
@@ -275,11 +252,8 @@ BOOST_MPL_AUX_ASSERT_CONSTANT( \
             ) \
         ) \
     ) \
-/**/
 
 #else
-
-// BOOST_MPL_ASSERT((pred<x,...>))
 
 #define BOOST_MPL_ASSERT(pred) \
 BOOST_MPL_AUX_ASSERT_CONSTANT( \
@@ -290,9 +264,6 @@ BOOST_MPL_AUX_ASSERT_CONSTANT( \
             ) \
         ) \
     ) \
-/**/
-
-// BOOST_MPL_ASSERT_NOT((pred<x,...>))
 
 #if BOOST_WORKAROUND(BOOST_MSVC, <= 1300)
 #   define BOOST_MPL_ASSERT_NOT(pred) \
@@ -303,7 +274,6 @@ enum { \
             ) \
         ) \
 }\
-/**/
 #else
 #   define BOOST_MPL_ASSERT_NOT(pred) \
 BOOST_MPL_AUX_ASSERT_CONSTANT( \
@@ -314,17 +284,13 @@ BOOST_MPL_AUX_ASSERT_CONSTANT( \
             ) \
         ) \
    ) \
-/**/
 #endif
 
 #endif
-
-// BOOST_MPL_ASSERT_RELATION(x, ==|!=|<=|<|>=|>, y)
 
 #if defined(BOOST_MPL_CFG_ASSERT_USE_RELATION_NAMES)
 
 #   if !defined(BOOST_MPL_CFG_ASSERT_BROKEN_POINTER_TO_POINTER_TO_MEMBER)
-// agurt, 9/nov/06: 'enum' below is a workaround for gcc 4.0.4/4.1.1 bugs #29522 and #29518
 #   define BOOST_MPL_ASSERT_RELATION_IMPL(counter, x, rel, y)      \
 enum { BOOST_PP_CAT(mpl_assert_rel_value,counter) = (x rel y) }; \
 BOOST_MPL_AUX_ASSERT_CONSTANT( \
@@ -340,7 +306,6 @@ BOOST_MPL_AUX_ASSERT_CONSTANT( \
                 >::************)) 0 ) \
         ) \
     ) \
-/**/
 #   else
 #   define BOOST_MPL_ASSERT_RELATION_IMPL(counter, x, rel, y)    \
 BOOST_MPL_AUX_ASSERT_CONSTANT( \
@@ -362,14 +327,12 @@ BOOST_MPL_AUX_ASSERT_CONSTANT( \
             ) \
         ) \
     ) \
-/**/
 #   endif
 
 #   define BOOST_MPL_ASSERT_RELATION(x, rel, y) \
 BOOST_MPL_ASSERT_RELATION_IMPL(BOOST_MPL_AUX_PP_COUNTER(), x, rel, y) \
-/**/
 
-#else // !BOOST_MPL_CFG_ASSERT_USE_RELATION_NAMES
+#else
 
 #   if defined(BOOST_MPL_CFG_ASSERT_BROKEN_POINTER_TO_POINTER_TO_MEMBER)
 #   define BOOST_MPL_ASSERT_RELATION(x, rel, y) \
@@ -381,7 +344,6 @@ BOOST_MPL_AUX_ASSERT_CONSTANT( \
             ) ) \
         ) \
     ) \
-/**/
 #   else
 #   define BOOST_MPL_ASSERT_RELATION(x, rel, y) \
 BOOST_MPL_AUX_ASSERT_CONSTANT( \
@@ -391,13 +353,10 @@ BOOST_MPL_AUX_ASSERT_CONSTANT( \
             boost::mpl::BOOST_MPL_AUX_ASSERT_RELATION(x,y,(&boost::mpl::operator rel))::************))0 ) \
         ) \
     ) \
-/**/
 #   endif
 
 #endif
 
-
-// BOOST_MPL_ASSERT_MSG( (pred<x,...>::value), USER_PROVIDED_MESSAGE, (types<x,...>) ) 
 
 #if BOOST_WORKAROUND(__MWERKS__, BOOST_TESTED_AT(0x3202))
 #   define BOOST_MPL_ASSERT_MSG_IMPL( counter, c, msg, types_ ) \
@@ -414,7 +373,6 @@ BOOST_MPL_AUX_ASSERT_CONSTANT( \
         boost::mpl::assertion<(c)>::failed( BOOST_PP_CAT(mpl_assert_arg,counter)::assert_arg() ) \
         ) \
     ) \
-/**/
 #else
 #   define BOOST_MPL_ASSERT_MSG_IMPL( counter, c, msg, types_ )  \
 struct msg; \
@@ -429,11 +387,9 @@ BOOST_MPL_AUX_ASSERT_CONSTANT( \
         boost::mpl::assertion_failed<(c)>( BOOST_PP_CAT(mpl_assert_arg,counter)::assert_arg() ) \
         ) \
     ) \
-/**/
 #endif
 
 #define BOOST_MPL_ASSERT_MSG( c, msg, types_ ) \
 BOOST_MPL_ASSERT_MSG_IMPL( BOOST_MPL_AUX_PP_COUNTER(), c, msg, types_ ) \
-/**/
 
-#endif // BOOST_MPL_ASSERT_HPP_INCLUDED
+#endif

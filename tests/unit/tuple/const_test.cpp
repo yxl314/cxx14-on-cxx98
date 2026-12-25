@@ -1,31 +1,3 @@
-// Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
-// 授权，并依 GCC Runtime Exception v3.1 授予额外许可；
-// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
-
-// tuple/const 单元测试：1.1.1 属性族「const-volatile-mutable」的 const 面。
-//
-// 覆盖目标（只 include 公开模块聚合头，黑盒、纯 C++98）：
-//   * const tuple 对象上的 `get<I>` / `get<T>`：返回 `const 元素&`、引用元素
-//     不因对象 const 而变 const（写穿）、高位下标（get<7>）、嵌套 tuple、
-//     EBO 空元素；
-//   * 元素类型本身带 cv 的形态：`tuple<const T>`、`tuple<const T&>`、
-//     `tuple<volatile T>`、`tuple<const volatile T>`；
-//   * const tuple 的值语义：从 const 左值拷贝构造/拷贝赋值/转换构造、
-//     `tie` 赋值接受 const 源、比较六件套、`tuple_cat` 接受 const 源并保留
-//     引用/const 元素类型；
-//   * const pair 对象：first/second 读取、get<0>/get<1> const 引用、引用元素
-//     写穿、从 const 拷贝/转换；
-//   * `tuple_size` / `tuple_element` 的 const/volatile/cv 转发（含引用元素）；
-//   * const 对象不可赋值、const 引用不可写等否定形态（traits 层）；
-//   * const `get` 不复制类元素（拷贝计数为 0）；
-//   * `make_tuple` / `forward_as_tuple` / `tie` / `ignore` 的 const 实参形态。
-//
-// 本模块在 C++14 公开面（C++14 <tuple>）没有 volatile 成员函数、mutable
-// 成员、const/non-const 成员重载对（tuple 的 const 面全部经自由 `get` 与
-// `tuple_element/tuple_size` 暴露），对照见 docs/验证/1.1.1/tuple.md。
-
 #include <gtest/gtest.h>
 
 #include <cxx14/tuple/tuple.hpp>
@@ -37,8 +9,6 @@
 namespace
 {
 
-// 拷贝计数类型：验证 const get 不复制元素（纯 C++98，计数用函数内局部静态量，
-// 头/测试 TU 内唯一实例）。
 struct copy_counted
 {
   int value;
@@ -63,9 +33,8 @@ typedef cxx14::tuple<int> t1;
 typedef cxx14::tuple<int, long, double> t3;
 typedef cxx14::tuple<int, int, int, int, int, int, int, int> t8;
 
-} // namespace
+}
 
-// const tuple 对象上的 get<I>：返回 const 元素引用；非 const 对象仍可写。
 TEST(TupleConst, ConstObjectGetByIndex)
 {
   t3 value(1, 2L, 3.5);
@@ -91,7 +60,6 @@ TEST(TupleConst, ConstObjectGetByIndex)
   EXPECT_EQ(7, *p7);
 }
 
-// const tuple 对象上的 get<T>（按类型）：返回 const 引用；引用元素按类型取仍可写穿。
 TEST(TupleConst, ConstObjectGetByType)
 {
   const t3 value(5, 6L, 7.5);
@@ -107,7 +75,6 @@ TEST(TupleConst, ConstObjectGetByType)
   EXPECT_EQ(9, referent);
 }
 
-// 元素类型带 cv：const 元素只读、const 引用元素只读、volatile 元素保留 volatile。
 TEST(TupleConst, ConstElementTypes)
 {
   const int const_referent = 7;
@@ -131,7 +98,6 @@ TEST(TupleConst, ConstElementTypes)
   EXPECT_EQ(0, *cv_element_pointer);
 }
 
-// const tuple<int&> 的引用元素写穿：对象 const 不使引用元素变 const（C++14 语义）。
 TEST(TupleConst, ConstReferenceElementWriteThrough)
 {
   int first = 1;
@@ -145,13 +111,11 @@ TEST(TupleConst, ConstReferenceElementWriteThrough)
   EXPECT_EQ(11, first);
   EXPECT_EQ(22, second);
 
-  /* 经 const 引用取到的 int& 可继续绑定到普通 int& */
   int &written = cxx14::get<0>(const_references);
   written = 33;
   EXPECT_EQ(33, first);
 }
 
-// const tuple 的值语义：从 const 左值拷贝/转换构造与赋值、tie 赋值、比较。
 TEST(TupleConst, ConstTupleValueSemantics)
 {
   const t3 source(3, 4L, 5.5);
@@ -188,7 +152,6 @@ TEST(TupleConst, ConstTupleValueSemantics)
   EXPECT_TRUE((lhs == cxx14::tuple<int, long>(1, 2L)));
 }
 
-// const tuple 源进入 tuple_cat：值/引用/const 元素类型均保留。
 TEST(TupleConst, ConstTupleCat)
 {
   const t1 first(1);
@@ -215,7 +178,6 @@ TEST(TupleConst, ConstTupleCat)
                               const int>::value));
 }
 
-// const pair 对象：成员与 tuple 接口 get 的 const 形态、引用元素写穿、const 源转换。
 TEST(TupleConst, ConstPairObject)
 {
   const cxx14::pair<int, double> value(1, 2.5);
@@ -246,7 +208,6 @@ TEST(TupleConst, ConstPairObject)
   EXPECT_EQ(1L, converted.first);
 }
 
-// tuple_size / tuple_element 的 const/volatile/cv 转发（含引用元素与 pair）。
 TEST(TupleConst, CvTupleTraits)
 {
   EXPECT_TRUE((cxx14::is_same<
@@ -275,7 +236,6 @@ TEST(TupleConst, CvTupleTraits)
   EXPECT_EQ(2u, (cxx14::tuple_size<const cxx14::pair<int, double> >::value));
 }
 
-// const get 不复制类元素（引用语义）：拷贝计数保持 0，且返回同一子对象。
 TEST(TupleConst, ConstGetDoesNotCopyClassElement)
 {
   copy_counted::copies() = 0;
@@ -290,7 +250,6 @@ TEST(TupleConst, ConstGetDoesNotCopyClassElement)
   EXPECT_EQ(element_pointer, &element);
 }
 
-// const tuple 的嵌套与 EBO 空元素：get 返回 const 子对象引用。
 TEST(TupleConst, ConstNestedAndEbo)
 {
   cxx14::tuple<cxx14::tuple<int>, int> nested(cxx14::tuple<int>(1), 2);
@@ -310,7 +269,6 @@ TEST(TupleConst, ConstNestedAndEbo)
   EXPECT_EQ(element_pointer, &mutable_element);
 }
 
-// make_tuple / forward_as_tuple / tie / ignore 的 const 实参形态。
 TEST(TupleConst, MakeTieForwardAsTupleConst)
 {
   const int constant = 5;
@@ -328,6 +286,5 @@ TEST(TupleConst, MakeTieForwardAsTupleConst)
   cxx14::tuple<const int &> tied = cxx14::tie(tied_value);
   EXPECT_EQ(6, cxx14::get<0>(tied));
 
-  /* ignore 是 const 对象，operator= 为 const 成员（契约同款） */
   cxx14::ignore = 42;
 }

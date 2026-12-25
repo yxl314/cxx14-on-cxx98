@@ -33,8 +33,6 @@ struct test : rl::test_suite<test, 4> {
   }
 
   void after() {
-    // This assert should fire according to C++ memory model,
-    // however it does not in the current relacy implementation.
     RL_ASSERT(!(r2x == 1 && r3y == 1 && r2y == 0 && r3x == 0));
   }
 };

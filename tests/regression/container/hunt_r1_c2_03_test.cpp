@@ -1,14 +1,3 @@
-// Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
-// 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
-// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
-
-// 回归用例：HUNT-R1-C2-03 —— 8 类关联/无序容器的 tag 移动赋值必须按
-// propagate_on_container_move_assignment 分派（C++14 [container.requirements.
-// general]/11）：POC-MA=true 且实例不等 → 传播分配器并 O(1) 接管源节点；
-// POC-MA 缺失/false 且实例不等 → 用目标分配器重建、源节点由源分配器释放。
-// 当前实现曾把 POC-MA 硬编码为 false_type，POC-MA=true 被忽略。
 #include <gtest/gtest.h>
 
 #include <cxx14/container/container.hpp>
@@ -51,14 +40,12 @@ typedef cxx14::map<int, int, cxx14::container::less<int>, PlainMapAlloc>
 typedef cxx14::set<int, cxx14::container::less<int>, PlainSetAlloc>
     PlainSet;
 
-} // namespace
+}
 
-// REGRESSION: HUNT-R1-C2-03
 TEST(ContainerRegression, HuntR1C203MoveAssignmentPropagatesAllocatorWithPocma)
 {
   hunt_r1_c2::Ledger::reset();
   {
-    // 有序 4 类：源 id=5、目标 id=3，POC-MA=true → 目标改用 5 且 O(1) 接管。
     PropMap map_source((MapAlloc(5)));
     map_source.insert(cxx14::make_pair(1, 10));
     map_source.insert(cxx14::make_pair(2, 20));
@@ -69,7 +56,7 @@ TEST(ContainerRegression, HuntR1C203MoveAssignmentPropagatesAllocatorWithPocma)
     EXPECT_EQ(5, map_target.get_allocator().id());
     EXPECT_EQ(static_cast<std::size_t>(2), map_target.size());
     EXPECT_TRUE(map_source.empty());
-    EXPECT_EQ(map_first, &(*map_target.begin()).second); // 节点被接管（O(1)）
+    EXPECT_EQ(map_first, &(*map_target.begin()).second);
 
     PropMultiMap multimap_source((MapAlloc(6)));
     multimap_source.insert(cxx14::make_pair(1, 10));
@@ -105,7 +92,6 @@ TEST(ContainerRegression, HuntR1C203MoveAssignmentPropagatesAllocatorWithPocma)
 
   hunt_r1_c2::Ledger::reset();
   {
-    // 无序 4 类：同语义（POC-MA=true → 传播 + O(1) 接管）。
     PropUnorderedMap umap_source((MapAlloc(5)));
     umap_source.insert(cxx14::make_pair(1, 10));
     umap_source.insert(cxx14::make_pair(2, 20));
@@ -151,11 +137,8 @@ TEST(ContainerRegression, HuntR1C203MoveAssignmentPropagatesAllocatorWithPocma)
   EXPECT_TRUE(hunt_r1_c2::Ledger::balanced());
 }
 
-// REGRESSION: HUNT-R1-C2-03
 TEST(ContainerRegression, HuntR1C203MoveAssignmentKeepsAllocatorWithoutPocma)
 {
-  // 分配器没有 POC-MA 钩子且实例不等：目标保持自己的分配器实例，元素逐元素
-  // 搬到目标分配器的节点，源清空（源节点由源分配器释放，不跨 allocator）。
   hunt_r1_c2::Ledger::reset();
   {
     PlainMap map_source((PlainMapAlloc(5)));

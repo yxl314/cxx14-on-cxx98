@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Integration CLI tests for ``tools/tools_audit.py`` (CPD + PMD-lite).
 
 CPD external tools are fake executables; synthetic repos contain only small
@@ -16,11 +15,7 @@ TOOLS_DIR = os.path.dirname(os.path.dirname(os.path.dirname(
 
 
 def _synthetic_repo(tmp_path, bad=False):
-    # resolve_repo() treats ``<repo>/cxx14`` as the new-layout marker, so the
-    # synthetic repository root is the tmp_path itself (tools/ + include/).
     root = tmp_path
-    # resolve_repo() uses the default "cmake" marker to recognise a new-layout
-    # repository root; without it the parent directory would be used.
     (root / "cmake").mkdir(exist_ok=True)
     _write(root / "include" / "cxx14" / "cxx14.hpp", "// x\n")
     _write(root / "tools" / "good.py",

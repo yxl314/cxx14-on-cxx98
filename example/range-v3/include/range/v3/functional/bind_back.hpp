@@ -1,16 +1,3 @@
-/// \file
-// Range v3 library
-//
-//  Copyright Andrey Diduh 2019
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-//
-
 #ifndef RANGES_V3_DETAIL_BIND_BACK_HPP
 #define RANGES_V3_DETAIL_BIND_BACK_HPP
 
@@ -27,9 +14,6 @@
 
 namespace ranges
 {
-    // bind_back like std::bind_front has no special treatment for nested
-    // bind-expressions or reference_wrappers; there is no need to wrap
-    // Callables with ranges::protect.
     namespace detail
     {
         template<typename Fn, typename... Args>
@@ -39,7 +23,7 @@ namespace ranges
             tuple_t fn_args_;
 
             template<typename... CallArgs>
-            constexpr invoke_result_t<Fn, CallArgs..., Args...> //
+            constexpr invoke_result_t<Fn, CallArgs..., Args...>
             operator()(CallArgs &&... cargs) &&
                 noexcept(is_nothrow_invocable_v<Fn, CallArgs..., Args...>)
             {
@@ -52,7 +36,6 @@ namespace ranges
                     (std::tuple<Fn, Args...> &&) fn_args_);
             }
 
-            /// \overload
             template<typename... CallArgs>
             constexpr invoke_result_t<Fn &, CallArgs..., Args &...>
             operator()(CallArgs &&... cargs) &
@@ -65,10 +48,9 @@ namespace ranges
                     fn_args_);
             }
 
-            /// \overload
             template<typename... CallArgs>
             constexpr invoke_result_t<Fn const &, CallArgs..., Args const &...>
-            operator()(CallArgs &&... cargs) const & //
+            operator()(CallArgs &&... cargs) const &
                 noexcept(is_nothrow_invocable_v<Fn const &, CallArgs..., Args const &...>)
             {
                 return tuple_apply(
@@ -79,8 +61,6 @@ namespace ranges
             }
         };
 
-        /// \cond
-        // Unroll a few instantiations to avoid a heavy-weight tuple instantiation
         template<typename Fn, typename Arg>
         struct bind_back_fn_<Fn, Arg>
         {
@@ -92,8 +72,8 @@ namespace ranges
             tuple_t fn_args_;
 
             template<typename... CallArgs>
-            constexpr invoke_result_t<Fn, CallArgs..., Arg> //
-            operator()(CallArgs &&... cargs) && //
+            constexpr invoke_result_t<Fn, CallArgs..., Arg>
+            operator()(CallArgs &&... cargs) &&
                 noexcept(is_nothrow_invocable_v<Fn, CallArgs..., Arg>)
             {
                 return invoke(
@@ -101,16 +81,16 @@ namespace ranges
             }
 
             template<typename... CallArgs>
-            constexpr invoke_result_t<Fn &, CallArgs..., Arg &> //
-            operator()(CallArgs &&... cargs) & //
+            constexpr invoke_result_t<Fn &, CallArgs..., Arg &>
+            operator()(CallArgs &&... cargs) &
                 noexcept(is_nothrow_invocable_v<Fn &, CallArgs..., Arg &>)
             {
                 return invoke(fn_args_.fn_, (CallArgs &&) cargs..., fn_args_.arg_);
             }
 
             template<typename... CallArgs>
-            constexpr invoke_result_t<Fn const &, CallArgs..., Arg const &> //
-            operator()(CallArgs &&... cargs) const & //
+            constexpr invoke_result_t<Fn const &, CallArgs..., Arg const &>
+            operator()(CallArgs &&... cargs) const &
                 noexcept(is_nothrow_invocable_v<Fn const &, CallArgs..., Arg const &>)
             {
                 return invoke(fn_args_.fn_, (CallArgs &&) cargs..., fn_args_.arg_);
@@ -129,8 +109,8 @@ namespace ranges
             tuple_t fn_args_;
 
             template<typename... CallArgs>
-            constexpr invoke_result_t<Fn, CallArgs..., Arg0, Arg1> //
-            operator()(CallArgs &&... cargs) && //
+            constexpr invoke_result_t<Fn, CallArgs..., Arg0, Arg1>
+            operator()(CallArgs &&... cargs) &&
                 noexcept(is_nothrow_invocable_v<Fn, CallArgs..., Arg0, Arg1>)
             {
                 return invoke((Fn &&) fn_args_.fn_,
@@ -140,8 +120,8 @@ namespace ranges
             }
 
             template<typename... CallArgs>
-            constexpr invoke_result_t<Fn &, CallArgs..., Arg0 &, Arg1 &> //
-            operator()(CallArgs &&... cargs) & //
+            constexpr invoke_result_t<Fn &, CallArgs..., Arg0 &, Arg1 &>
+            operator()(CallArgs &&... cargs) &
                 noexcept(is_nothrow_invocable_v<Fn &, CallArgs..., Arg0 &, Arg1 &>)
             {
                 return invoke(
@@ -160,16 +140,15 @@ namespace ranges
                     fn_args_.fn_, (CallArgs &&) cargs..., fn_args_.arg0_, fn_args_.arg1_);
             }
         };
-        /// \endcond
 
         template<typename Fn, typename... Args>
         using bind_back_fn = bind_back_fn_<decay_t<Fn>, decay_t<Args>...>;
-    } // namespace detail
+    }
 
     struct bind_back_fn
     {
         template<typename Fn, typename Arg1, typename... Args>
-        constexpr detail::bind_back_fn<Fn, Arg1, Args...> //
+        constexpr detail::bind_back_fn<Fn, Arg1, Args...>
         operator()(Fn && fn, Arg1 && arg1, Args &&... args) const
         {
 #if defined(__GNUC__) && !defined(__clang__) && __GNUC__ <= 5
@@ -181,12 +160,10 @@ namespace ranges
         }
     };
 
-    /// \ingroup group-utility
-    /// \sa `bind_back_fn`
     RANGES_INLINE_VARIABLE(bind_back_fn, bind_back)
 
-} // namespace ranges
+}
 
 #include <range/v3/detail/epilogue.hpp>
 
-#endif // RANGES_V3_DETAIL_BIND_BACK_HPP
+#endif

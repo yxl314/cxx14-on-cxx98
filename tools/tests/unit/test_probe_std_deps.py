@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Unit tests for ``tools/probe_std_deps.py`` (S1-S12 checks).
 
 All compilers, nm and cross toolchains are faked via ``monkeypatch``; tests
@@ -45,9 +44,6 @@ def _load_tool_module():
 probe = _load_tool_module()
 
 
-# ---------------------------------------------------------------------------
-# helpers
-# ---------------------------------------------------------------------------
 def _router(handler):
     """Fake ``probe.run``: record commands, dispatch on the command argv."""
     calls = []
@@ -67,9 +63,6 @@ def _rows(results):
     return {row["item"]: row for row in results.rows}
 
 
-# ---------------------------------------------------------------------------
-# guarded defines
-# ---------------------------------------------------------------------------
 def test_guarded_define_names_covers_directive_matrix():
     code = "\n".join([
         "#ifndef __OK",
@@ -119,9 +112,6 @@ def test_guarded_define_names_unknown_directive_branch(monkeypatch):
     assert probe.guarded_define_names("#custom\n#define X 1\n") == set()
 
 
-# ---------------------------------------------------------------------------
-# header classification
-# ---------------------------------------------------------------------------
 def test_classify_header_all_kinds():
     assert probe.classify_header("cxx14/x.hpp", "cxx14/demo.hpp")[0] == "OWN"
     assert probe.classify_header("cxx14/x.hpp", "vector")[0] == "STD"
@@ -149,9 +139,6 @@ def test_classify_header_all_kinds():
         assert (kind, ok) == ("PLATFORM", True), name
 
 
-# ---------------------------------------------------------------------------
-# scan (S1-S6)
-# ---------------------------------------------------------------------------
 _SCAN_FILES = {
     "cxx14.hpp": (
         "#include <cxx14/demo/bad.hpp>\n"
@@ -204,7 +191,6 @@ def test_scan_both_layouts_and_all_findings(tmp_path, monkeypatch):
 
     owner_rel = "cxx14/detail/platform/compiler/atomic_backend.hpp"
     monkeypatch.setattr(probe, "GNU_STYLE_OWNERS", (owner_rel,))
-    # Force a GNU-style owner hit as well (owner branch of the S4 report).
     with open(str(root / "include" / owner_rel), "a", encoding="utf-8") as fh:
         fh.write("namespace cxx14 { using std::__addressof; }\n")
 
@@ -234,7 +220,7 @@ def test_scan_both_layouts_and_all_findings(tmp_path, monkeypatch):
 
     s4 = rows["S4 本库 GNU 风格设施（应为 0，禁止信息项掩盖）"]
     assert s4["ok"] is False
-    assert "uses_gnu" not in s4["hint"]  # not in this fixture
+    assert "uses_gnu" not in s4["hint"]
     assert "bad.hpp" in s4["hint"]
 
     s5 = rows["S5 平台头只出现在平台 owner 目录"]
@@ -245,7 +231,6 @@ def test_scan_both_layouts_and_all_findings(tmp_path, monkeypatch):
     assert s6["ok"] is False
     assert "cxx14/demo/bad.hpp" in s6["hint"]
 
-    # src/ layout is auto-detected too.
     src_root = tmp_path / "srcrepo"
     _write(src_root / "src" / "include" / "cxx14" / "ok.hpp", "")
     results = _results()
@@ -274,9 +259,6 @@ def test_scan_clean_tree_uses_owner_macros(tmp_path, monkeypatch):
     assert rows["S3 public 头 #define 一律 CXX14_ 前缀"]["detail"].count("平台 owner 宏") == 1
 
 
-# ---------------------------------------------------------------------------
-# compiler discovery / TU helpers
-# ---------------------------------------------------------------------------
 def test_find_cxx_argument_and_path(tmp_path, monkeypatch):
     assert probe.find_cxx("/custom/g++") == "/custom/g++"
     bindir = tmp_path / "bin"
@@ -345,9 +327,6 @@ def test_classify_link_symbols_matrix():
     assert klass == "C" and "MinGW" in hint
 
 
-# ---------------------------------------------------------------------------
-# S6/S7 link check
-# ---------------------------------------------------------------------------
 def test_link_check_compile_failure(tmp_path, monkeypatch):
     _write(tmp_path / "include" / "cxx14" / "cxx14.hpp", "")
     monkeypatch.setattr(probe, "run", lambda cmd, cwd=None: (2, "error: boom"))
@@ -406,9 +385,6 @@ def test_link_check_mingw_environment_difference(tmp_path, monkeypatch):
     assert "C 类未验证" in row["detail"]
 
 
-# ---------------------------------------------------------------------------
-# libstdc++ detection / S7 hostile include
-# ---------------------------------------------------------------------------
 def test_detect_libstdcxx_variants(tmp_path, monkeypatch):
     def handler_factory(nm_out, nm_rc, pre_out, pre_rc):
         def handler(cmd):
@@ -471,9 +447,6 @@ def test_hostile_check_outcomes(tmp_path, monkeypatch):
     assert "bits/gthr.h" in row["hint"]
 
 
-# ---------------------------------------------------------------------------
-# S8/S9 degraded compile
-# ---------------------------------------------------------------------------
 def test_degraded_compile_checks(monkeypatch):
     responses = [
         (0, [], ""),
@@ -496,9 +469,6 @@ def test_degraded_compile_checks(monkeypatch):
     assert statuses == [True, False, False]
 
 
-# ---------------------------------------------------------------------------
-# S12 single-order policy
-# ---------------------------------------------------------------------------
 def _single_order_repo(tmp_path, positive_run_ok=True, positive_compile_ok=True):
     root = tmp_path / "repo"
     inc = root / "include" / "cxx14"
@@ -527,13 +497,13 @@ def test_single_order_check_static_negative_positive(tmp_path, monkeypatch):
         if "-fsyntax-only" in cmd:
             if len(handler.negatives) < 2:
                 handler.negatives.append(cmd)
-                return (0, "")          # negative compiled -> violation
+                return (0, "")
             handler.negatives.append(cmd)
             if len(handler.negatives) == 3:
-                return (1, "fatal: unrelated\n")  # wrong reason
+                return (1, "fatal: unrelated\n")
             return (1, "error: memory_order not a member\n")
         if "-o" in cmd:
-            return (0, "")              # positive compile
+            return (0, "")
         return (0, "SINGLE_ORDER_OK 4\n")
 
     handler.negatives = []
@@ -545,7 +515,6 @@ def test_single_order_check_static_negative_positive(tmp_path, monkeypatch):
     assert s12a["ok"] is False
     assert "volatile" not in s12a["hint"]
     assert "remove_volatile" not in s12a["hint"]
-    # S12b has: two passed negatives, then one wrong-reason negative.
     s12b = rows["S12b 负向编译（order/explicit/fence 必须失败）"]
     assert s12b["ok"] is False
     s12c = rows["S12c 新 API 正向冒烟（原子/flag/指针）"]
@@ -605,9 +574,6 @@ def test_single_order_check_positive_run_failure(tmp_path, monkeypatch):
     assert _rows(results)["S12c 新 API 正向冒烟（原子/flag/指针）"]["ok"] is False
 
 
-# ---------------------------------------------------------------------------
-# S11 header self-containment + cross checks
-# ---------------------------------------------------------------------------
 def test_header_selfcontained_variants(tmp_path, monkeypatch):
     root = tmp_path / "repo"
     inc = root / "include" / "cxx14"
@@ -716,7 +682,6 @@ def test_windows_cross_check_states(monkeypatch):
     assert row["ok"] is False and row["klass"] == "A"
     assert "未验证 1" in row["detail"]
 
-    # Only UNVERIFIED -> C class.
     monkeypatch.setattr(
         probe, "compile_tu",
         lambda *a, **k: (1, [], "#error guard\nerror: #error guard\n"))
@@ -725,7 +690,6 @@ def test_windows_cross_check_states(monkeypatch):
     row = results.rows[0]
     assert row["ok"] is False and row["klass"] == "C"
 
-    # All PASS -> None class (and no CXX14_MINGW_FLAGS -> shlex skipped).
     monkeypatch.delenv("CXX14_MINGW_FLAGS", raising=False)
     monkeypatch.setattr(probe, "compile_tu", lambda *a, **k: (0, [], ""))
     results = _results()
@@ -733,7 +697,6 @@ def test_windows_cross_check_states(monkeypatch):
     row = results.rows[0]
     assert row["ok"] is True and row["klass"] is None
 
-    # Plain compile failure -> A class.
     monkeypatch.setattr(
         probe, "compile_tu", lambda *a, **k: (1, [], "error: real failure\n"))
     results = _results()
@@ -742,9 +705,6 @@ def test_windows_cross_check_states(monkeypatch):
     assert row["ok"] is False and row["klass"] == "A"
 
 
-# ---------------------------------------------------------------------------
-# S11c MSVC native evidence
-# ---------------------------------------------------------------------------
 def test_find_msvc_cxx(monkeypatch, tmp_path):
     explicit = tmp_path / "cl"
     _write(explicit, "")
@@ -948,9 +908,6 @@ def test_msvc_native_check_evidence_paths(monkeypatch, tmp_path):
     assert row["ok"] is True and row["klass"] is None
 
 
-# ---------------------------------------------------------------------------
-# S10 libc++ cross check
-# ---------------------------------------------------------------------------
 def test_libcxx_cross_check_no_root(monkeypatch, tmp_path):
     monkeypatch.delenv("CXX14_LIBCXX_ROOT", raising=False)
     monkeypatch.setattr(probe.os.path, "isdir", lambda path: False)
@@ -982,7 +939,6 @@ def test_libcxx_cross_check_invalid_root(monkeypatch, tmp_path):
 def _libcxx_root(tmp_path):
     root = tmp_path / "libcxx-root"
     _write(root / "usr" / "include" / "c++" / "v1" / "vector", "")
-    # First libdir has no libc++ (loop must continue), second one has it.
     (root / "usr" / "lib" / "x86_64-linux-gnu").mkdir(parents=True)
     _write(root / "usr" / "lib64" / "libc++.so.1", "")
     return root
@@ -1056,9 +1012,6 @@ def test_libcxx_cross_check_compile_and_run(monkeypatch, tmp_path):
     assert row["ok"] is True
 
 
-# ---------------------------------------------------------------------------
-# selftest
-# ---------------------------------------------------------------------------
 def test_selftest_passes(capsys):
     assert probe.selftest() == 0
     out = capsys.readouterr().out
@@ -1066,9 +1019,6 @@ def test_selftest_passes(capsys):
     assert "无放行参数" in out
 
 
-# ---------------------------------------------------------------------------
-# main
-# ---------------------------------------------------------------------------
 def _main_argv(monkeypatch, argv):
     monkeypatch.setattr(sys, "argv", ["probe_std_deps.py"] + list(argv))
 

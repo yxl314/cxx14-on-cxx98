@@ -1,23 +1,3 @@
-/*
-    Copyright 2005-2014 Intel Corporation.  All Rights Reserved.
-
-    This file is part of Threading Building Blocks. Threading Building Blocks is free software;
-    you can redistribute it and/or modify it under the terms of the GNU General Public License
-    version 2  as  published  by  the  Free Software Foundation.  Threading Building Blocks is
-    distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the
-    implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
-    See  the GNU General Public License for more details.   You should have received a copy of
-    the  GNU General Public License along with Threading Building Blocks; if not, write to the
-    Free Software Foundation, Inc.,  51 Franklin St,  Fifth Floor,  Boston,  MA 02110-1301 USA
-
-    As a special exception,  you may use this file  as part of a free software library without
-    restriction.  Specifically,  if other files instantiate templates  or use macros or inline
-    functions from this file, or you compile this file and link it with other files to produce
-    an executable,  this file does not by itself cause the resulting executable to be covered
-    by the GNU General Public License. This exception does not however invalidate any other
-    reasons why the executable file might be covered by the GNU General Public License.
-*/
-
 #include <stdio.h>
 #include <stdlib.h>
 #include "governor.h"
@@ -33,12 +13,7 @@
 namespace tbb {
 namespace internal {
 
-//------------------------------------------------------------------------
-// governor
-//------------------------------------------------------------------------
-
 #if __TBB_SURVIVE_THREAD_SWITCH
-// Support for interoperability with Intel(R) Cilk(TM) Plus.
 
 #if _WIN32
 #define CILKLIB_NAME "cilkrts20.dll"
@@ -46,11 +21,9 @@ namespace internal {
 #define CILKLIB_NAME "libcilkrts.so"
 #endif
 
-//! Handler for interoperation with cilkrts library.
 static __cilk_tbb_retcode (*watch_stack_handler)(struct __cilk_tbb_unwatch_thunk* u,
                                                  struct __cilk_tbb_stack_op_thunk o);
 
-//! Table describing how to link the handlers.
 static const dynamic_link_descriptor CilkLinkTable[] = {
     { "__cilkrts_watch_stack", (pointer_to_handler*)(void*)(&watch_stack_handler) }
 };
@@ -58,11 +31,9 @@ static const dynamic_link_descriptor CilkLinkTable[] = {
 static atomic<do_once_state> cilkrts_load_state;
 
 bool initialize_cilk_interop() {
-    // Pinning can fail. This is a normal situation, and means that the current
-    // thread does not use cilkrts and consequently does not need interop.
-    return dynamic_link( CILKLIB_NAME, CilkLinkTable, 1,  /*handle=*/0, DYNAMIC_LINK_GLOBAL );
+    return dynamic_link( CILKLIB_NAME, CilkLinkTable, 1,  0, DYNAMIC_LINK_GLOBAL );
 }
-#endif /* __TBB_SURVIVE_THREAD_SWITCH */
+#endif
 
 namespace rml {
     tbb_server* make_private_server( tbb_client& client );
@@ -117,15 +88,14 @@ void governor::sign_on(generic_scheduler* s) {
         o.routine = &stack_op_handler;
         o.data = s;
         if( (*watch_stack_handler)(&s->my_cilk_unwatch_thunk, o) ) {
-            // Failed to register with cilkrts, make sure we are clean
             s->my_cilk_unwatch_thunk.routine = NULL;
         }
 #if TBB_USE_ASSERT
         else
             s->my_cilk_state = generic_scheduler::cs_running;
-#endif /* TBB_USE_ASSERT */
+#endif
     }
-#endif /* __TBB_SURVIVE_THREAD_SWITCH */
+#endif
 }
 
 void governor::sign_off(generic_scheduler* s) {
@@ -136,7 +106,7 @@ void governor::sign_off(generic_scheduler* s) {
     __cilk_tbb_unwatch_thunk &ut = s->my_cilk_unwatch_thunk;
     if ( ut.routine )
        (*ut.routine)(ut.data);
-#endif /* __TBB_SURVIVE_THREAD_SWITCH */
+#endif
 }
 
 void governor::setBlockingTerminate(const task_scheduler_init *tsi) {
@@ -156,7 +126,7 @@ generic_scheduler* governor::init_scheduler( unsigned num_threads, stack_size_ty
     }
 #if __TBB_SURVIVE_THREAD_SWITCH
     atomic_do_once( &initialize_cilk_interop, cilkrts_load_state );
-#endif /* __TBB_SURVIVE_THREAD_SWITCH */
+#endif
     if( (int)num_threads == task_scheduler_init::automatic )
         num_threads = default_num_threads();
     s = generic_scheduler::create_master( 
@@ -170,7 +140,6 @@ void governor::terminate_scheduler( generic_scheduler* s, const task_scheduler_i
     __TBB_ASSERT( s == theTLS.get(), "Attempt to terminate non-local scheduler instance" );
     if (--(s->my_ref_count)) {
         if (BlockingTSI && BlockingTSI==tsi_ptr) {
-            // can't throw exception, because this is on dtor's call chain
             fprintf(stderr, "Attempt to terminate nested scheduler in blocking mode\n");
             exit(1);
         }
@@ -194,8 +163,6 @@ void governor::auto_terminate(void* arg){
     if( s && s->my_auto_initialized ) {
         if( !--(s->my_ref_count) ) {
             __TBB_ASSERT( !BlockingTSI, "Blocking auto-terminate is not supported." );
-            // If the TLS slot is already cleared by OS or underlying concurrency
-            // runtime, restore its value.
             if ( !theTLS.get() )
                 theTLS.set(s);
             else __TBB_ASSERT( s == theTLS.get(), NULL );
@@ -215,7 +182,7 @@ void governor::print_version_info () {
 #if __TBB_SURVIVE_THREAD_SWITCH
     if( watch_stack_handler )
         PrintExtraVersionInfo( "CILK", CILKLIB_NAME );
-#endif /* __TBB_SURVIVE_THREAD_SWITCH */
+#endif
 }
 
 void governor::initialize_rml_factory () {
@@ -235,7 +202,7 @@ __cilk_tbb_retcode governor::stack_op_handler( __cilk_tbb_stack_op op, void* dat
     uintptr_t thread_id = uintptr_t(pthread_self());
 #endif
 
-#endif /* TBB_USE_ASSERT */
+#endif
     switch( op ) {
         default:
             __TBB_ASSERT( 0, "invalid op" );
@@ -246,7 +213,7 @@ __cilk_tbb_retcode governor::stack_op_handler( __cilk_tbb_stack_op op, void* dat
             if( current==s ) 
                 runtime_warning( "redundant adoption of %p by thread %p\n", s, (void*)thread_id );
             s->my_cilk_state = generic_scheduler::cs_running;
-#endif /* TBB_USE_ASSERT */
+#endif
             theTLS.set(s);
             break;
         }
@@ -254,7 +221,7 @@ __cilk_tbb_retcode governor::stack_op_handler( __cilk_tbb_stack_op op, void* dat
             __TBB_ASSERT( current==s && s->my_cilk_state==generic_scheduler::cs_running, "invalid orphaning" ); 
 #if TBB_USE_ASSERT
             s->my_cilk_state = generic_scheduler::cs_limbo;
-#endif /* TBB_USE_ASSERT */
+#endif
             theTLS.set(NULL);
             break;
         }
@@ -263,24 +230,19 @@ __cilk_tbb_retcode governor::stack_op_handler( __cilk_tbb_stack_op op, void* dat
                           current==s && s->my_cilk_state==generic_scheduler::cs_running, "invalid release" );
 #if TBB_USE_ASSERT
             s->my_cilk_state = generic_scheduler::cs_freed;
-#endif /* TBB_USE_ASSERT */
+#endif
             s->my_cilk_unwatch_thunk.routine = NULL;
             auto_terminate( s );
         } 
     }
     return 0;
 }
-#endif /* __TBB_SURVIVE_THREAD_SWITCH */
+#endif
 
-} // namespace internal
-
-//------------------------------------------------------------------------
-// task_scheduler_init
-//------------------------------------------------------------------------
+}
 
 using namespace internal;
 
-/** Left out-of-line for the sake of the backward binary compatibility **/
 void task_scheduler_init::initialize( int number_of_threads ) {
     initialize( number_of_threads, 0 );
 }
@@ -301,20 +263,17 @@ void task_scheduler_init::initialize( int number_of_threads, stack_size_type thr
                     "number_of_threads for task_scheduler_init must be -1 or positive" );
         if (blocking_terminate)
             governor::setBlockingTerminate(this);
-        internal::generic_scheduler *s = governor::init_scheduler( number_of_threads, thread_stack_size, /*auto_init=*/false );
+        internal::generic_scheduler *s = governor::init_scheduler( number_of_threads, thread_stack_size, false );
 #if __TBB_TASK_GROUP_CONTEXT && TBB_USE_EXCEPTIONS
         if ( s->master_outermost_level() ) {
             uintptr_t &vt = s->default_context()->my_version_and_traits;
             uintptr_t prev_mode = vt & task_group_context::exact_exception ? propagation_mode_exact : 0;
             vt = new_mode & propagation_mode_exact ? vt | task_group_context::exact_exception
                     : new_mode & propagation_mode_captured ? vt & ~task_group_context::exact_exception : vt;
-            // Use least significant bit of the scheduler pointer to store previous mode.
-            // This is necessary when components compiled with different compilers and/or
-            // TBB versions initialize the 
             my_scheduler = static_cast<scheduler*>((generic_scheduler*)((uintptr_t)s | prev_mode));
         }
         else
-#endif /* __TBB_TASK_GROUP_CONTEXT && TBB_USE_EXCEPTIONS */
+#endif
             my_scheduler = s;
     } else {
         __TBB_ASSERT( !thread_stack_size, "deferred initialization ignores stack size setting" );
@@ -325,7 +284,7 @@ void task_scheduler_init::terminate() {
 #if __TBB_TASK_GROUP_CONTEXT && TBB_USE_EXCEPTIONS
     uintptr_t prev_mode = (uintptr_t)my_scheduler & propagation_mode_exact;
     my_scheduler = (scheduler*)((uintptr_t)my_scheduler & ~(uintptr_t)propagation_mode_exact);
-#endif /* __TBB_TASK_GROUP_CONTEXT && TBB_USE_EXCEPTIONS */
+#endif
     generic_scheduler* s = static_cast<generic_scheduler*>(my_scheduler);
     my_scheduler = NULL;
     __TBB_ASSERT( s, "task_scheduler_init::terminate without corresponding task_scheduler_init::initialize()");
@@ -335,7 +294,7 @@ void task_scheduler_init::terminate() {
         vt = prev_mode & propagation_mode_exact ? vt | task_group_context::exact_exception
                                         : vt & ~task_group_context::exact_exception;
     }
-#endif /* __TBB_TASK_GROUP_CONTEXT && TBB_USE_EXCEPTIONS */
+#endif
     governor::terminate_scheduler(s, this);
 }
 
@@ -343,4 +302,4 @@ int task_scheduler_init::default_num_threads() {
     return governor::default_num_threads();
 }
 
-} // namespace tbb
+}

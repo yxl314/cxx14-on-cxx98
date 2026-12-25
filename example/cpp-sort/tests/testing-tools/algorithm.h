@@ -1,13 +1,6 @@
-/*
- * Copyright (c) 2015-2021 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #ifndef CPPSORT_TESTSUITE_ALGORITHM_H_
 #define CPPSORT_TESTSUITE_ALGORITHM_H_
 
-////////////////////////////////////////////////////////////
-// Headers
-////////////////////////////////////////////////////////////
 #include <functional>
 #include <cpp-sort/utility/as_function.h>
 #include <cpp-sort/utility/functional.h>
@@ -60,4 +53,4 @@ namespace helpers
     }
 }
 
-#endif // CPPSORT_TESTSUITE_ALGORITHM_H_
+#endif

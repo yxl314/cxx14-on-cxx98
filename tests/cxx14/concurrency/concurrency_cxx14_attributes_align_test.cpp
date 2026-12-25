@@ -1,28 +1,3 @@
-// Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
-// 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
-// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
-
-// concurrency · C++14 标准属性/对齐/TLS 审计（1.1.8 铁面整改）：
-//   * [[noreturn]]：T0 在 C++14 把 CXX14_NORETURN 映射为标准属性；
-//     __throw_future_error 声明点可抛语义（noexcept 交互）与无 return 路径的
-//     严格档 -Wreturn-type 编译守卫；
-//   * alignof / alignment_of / aligned_storage 对拍与公开类型对齐；
-//   * 结果存储对齐：默认 new 路径保证 max_align_t 内对齐（promise/packaged_task）；
-//     allocator-aware promise/packaged_task 经 aligned_storage 按 alignof(_Res)
-//     对齐，支持 over-aligned 结果（alignas(64)）且 reset() 沿用原分配器重建
-//     （C++14 无 over-aligned operator new，默认 new 路径受 max_align_t 限制，
-//     见契约行 33/34 边界）；
-//   * aligned_storage 对齐桶上限 256：对齐 >256 的结果类型编译期拒绝，由负向
-//     用例 tests/negative/concurrency/neg_future_overaligned_result_512.cpp 固化。
-//   TLS：concurrency 公开 API 无 thread_local 设施（C 类边界，契约行 35）；内部
-//   TLS 载体为 notify_all_at_thread_exit 的线程退出链（native_key：POSIX
-//   pthread_key / Win32 FLS），由本文件 ThreadExitNotifyChainsArePerThread 与
-//   既有 unit NotifyAllAtThreadExit 用例覆盖。
-//
-// 编译标准：-std=c++14（tests/CMakeLists.txt 源文件级）；只经公开聚合头。
-
 #include <cxx14/concurrency/concurrency.hpp>
 #include <cxx14/type_traits/type_traits.hpp>
 
@@ -38,7 +13,6 @@ namespace
 typedef cxx14::mutex mutex_type;
 typedef cxx14::shared_timed_mutex stm_type;
 
-// 64 字节对齐的结果类型：超过 max_align_t（x86_64 为 16）的 over-aligned 类型。
 struct Over64
 {
   Over64() : value(0) { }
@@ -46,7 +20,6 @@ struct Over64
   alignas(64) int value;
 };
 
-// 256 字节对齐：aligned_storage 对齐桶上限（契约行 34 边界内）。
 struct Over256
 {
   Over256() : value(0) { }
@@ -60,8 +33,6 @@ struct MakeOver64
   Over64 operator()() const { return Over64(21); }
 };
 
-// max_align_t 对齐的结果类型：默认 new 路径（无 over-aligned operator new）能
-// 承诺的最大对齐；验证 _Result::_M_storage 的 aligned_buffer 在默认路径正确对齐。
 struct MaxAligned
 {
   MaxAligned() : value(0) { }
@@ -75,8 +46,6 @@ struct MakeMaxAligned
   MaxAligned operator()() const { return MaxAligned(17); }
 };
 
-// notify_all_at_thread_exit 的线程体：等待主线程放行后，在本线程持锁注册退出
-// 通知并立即返回；通知由线程退出阶段的 TLS 退出链回调发出。
 struct ThreadExitRegistrar
 {
   cxx14::mutex *m;
@@ -97,9 +66,6 @@ struct ThreadExitRegistrar
   }
 };
 
-// 64 对齐分配器：C++14 无 over-aligned operator new，自行在 operator new 返回
-// 的内存里向上对齐到 64 并记录原始指针；allocate_shared 的控制块经此分配后，
-// 其 aligned_storage 成员才能满足 alignof(_Res)（=64）的地址对齐。
 template <typename _Tp>
 struct AlignedAlloc
 {
@@ -160,8 +126,6 @@ bool operator!=(const AlignedAlloc<_Tp> &x, const AlignedAlloc<_Up> &y)
   return !(x == y);
 }
 
-// 公开类型对齐：alignof 必须与 cxx14::alignment_of 一致（C++14 下 T0 的
-// CXX14_ALIGNOF 映射标准 alignof），且不越过 max_align_t（无意外 over-aligned）。
 template <typename _Tp>
 void check_public_alignment()
 {
@@ -171,7 +135,6 @@ void check_public_alignment()
   EXPECT_LE(alignof(_Tp), alignof(::std::max_align_t));
 }
 
-// aligned_storage 承载：大小/对齐满足要求，放置构造对象地址按 alignof(_Tp) 对齐。
 template <typename _Tp>
 void check_aligned_storage()
 {
@@ -189,18 +152,13 @@ void check_aligned_storage()
   p->~_Tp();
 }
 
-// 非 void 函数只在末尾调用 __throw_future_error：若声明点缺 [[noreturn]]，
-// 严格档（-Wall -Wextra -Werror）会报 -Wreturn-type，本 TU 即编译失败。
 int no_return_future_error()
 {
   cxx14::__throw_future_error(static_cast<int>(cxx14::future_errc::no_state));
 }
 
-} // namespace
+}
 
-// CONTRACT: concurrency:33
-// 公开类型的 alignof 与 alignment_of 对拍（C++14 标准 alignof 映射生效），
-// 且公开句柄不越过 max_align_t。
 TEST(ConcurrencyCxx14AttributesAlign, AlignofMatchesAlignmentOfForPublicTypes)
 {
   check_public_alignment<mutex_type>();
@@ -226,8 +184,6 @@ TEST(ConcurrencyCxx14AttributesAlign, AlignofMatchesAlignmentOfForPublicTypes)
   check_public_alignment<cxx14::shared_lock<stm_type> >();
 }
 
-// CONTRACT: concurrency:33
-// aligned_storage 承载公开类型：放置构造后对象地址满足 alignof(T)。
 TEST(ConcurrencyCxx14AttributesAlign, AlignedStorageCarriesPublicTypes)
 {
   check_aligned_storage<mutex_type>();
@@ -250,10 +206,6 @@ TEST(ConcurrencyCxx14AttributesAlign, AlignedStorageCarriesPublicTypes)
   check_aligned_storage<cxx14::shared_lock<stm_type> >();
 }
 
-// CONTRACT: concurrency:33
-// 默认 new 路径（promise<MaxAligned>）：_Result::_M_storage 的 aligned_buffer 按
-// alignof(_Res) 对齐；max_align_t 内对齐由 C++14 operator new 保证，shared_future
-// ::get() 返回的结果地址必须满足 alignof(MaxAligned)。
 TEST(ConcurrencyCxx14AttributesAlign, PromiseStoresMaxAlignedResultAligned)
 {
   cxx14::promise<MaxAligned> p;
@@ -266,9 +218,6 @@ TEST(ConcurrencyCxx14AttributesAlign, PromiseStoresMaxAlignedResultAligned)
             reinterpret_cast<std::uintptr_t>(&stored) % alignof(MaxAligned));
 }
 
-// CONTRACT: concurrency:33
-// 默认 new 路径（packaged_task<MaxAligned()>)：_Task_state_base 的结果存储对齐
-// 与 reset() 非 allocator 重建路径（_Alloc=void 空载体）均返回对齐结果。
 TEST(ConcurrencyCxx14AttributesAlign,
      DefaultPackagedTaskStoresMaxAlignedResultAligned)
 {
@@ -292,9 +241,6 @@ TEST(ConcurrencyCxx14AttributesAlign,
   }
 }
 
-// CONTRACT: concurrency:33
-// allocator-aware promise：64 对齐分配器分配共享状态/结果存储，结果地址 64 对齐；
-// 分配器计数配平（allocate/deallocate 都经传入分配器）。
 TEST(ConcurrencyCxx14AttributesAlign, AllocatorAwarePromiseAlignsOverAlignedResult)
 {
   int allocs = 0;
@@ -314,10 +260,6 @@ TEST(ConcurrencyCxx14AttributesAlign, AllocatorAwarePromiseAlignsOverAlignedResu
   EXPECT_EQ(allocs, deallocs);
 }
 
-// CONTRACT: concurrency:33
-// allocator-aware packaged_task：任务结果存储同样按 64 对齐；reset() 沿用原
-// 分配器重建共享状态与结果存储（GCC 6.4 _Task_state::_M_reset 同义），重置后的
-// 结果仍 64 对齐，分配/释放计数配平。
 TEST(ConcurrencyCxx14AttributesAlign,
      AllocatorAwarePackagedTaskAlignsOverAlignedResult)
 {
@@ -338,8 +280,6 @@ TEST(ConcurrencyCxx14AttributesAlign,
     }
     const int allocs_before_reset = allocs;
     const int deallocs_before_reset = deallocs;
-    // reset 重建状态 + 结果存储都要走传入分配器（非默认 new，否则 over-aligned
-    // 结果在 C++14 严格档下无法实例化）。
     task.reset();
     EXPECT_GT(allocs, allocs_before_reset + 1);
     EXPECT_GE(deallocs, deallocs_before_reset);
@@ -355,9 +295,6 @@ TEST(ConcurrencyCxx14AttributesAlign,
   EXPECT_EQ(allocs, deallocs);
 }
 
-// CONTRACT: concurrency:34
-// aligned_storage 对齐桶上限 256 内（64/256）可承载 over-aligned 类型；
-// 超过 256 的对齐在实例化 aligned_storage 时被拒绝（负向用例固化该边界）。
 TEST(ConcurrencyCxx14AttributesAlign, AlignedStorageBucketsUpTo256)
 {
   check_aligned_storage<Over64>();
@@ -370,10 +307,6 @@ TEST(ConcurrencyCxx14AttributesAlign, AlignedStorageBucketsUpTo256)
   EXPECT_EQ(static_cast<std::size_t>(256), alignof(Over256));
 }
 
-// CONTRACT: concurrency:32
-// __throw_future_error 声明点带标准 [[noreturn]]（T0 映射）：可抛（noexcept 为
-// false，不误标 noexcept），抛出 future_error 且 code 为传入 future_errc；
-// no_return_future_error 无 return 语句在严格档下无 -Wreturn-type。
 TEST(ConcurrencyCxx14AttributesAlign, NoreturnThrowFutureError)
 {
   EXPECT_FALSE(noexcept(cxx14::__throw_future_error(0)));
@@ -393,13 +326,6 @@ TEST(ConcurrencyCxx14AttributesAlign, NoreturnThrowFutureError)
   EXPECT_THROW(cxx14::__throw_future_error(0), cxx14::future_error);
 }
 
-// 注：契约行 35 为 C 类（公开 API 不提供 TLS 设施），按门禁规则 C 行不挂 CONTRACT 标记；
-// 本用例覆盖其内部 TLS 载体审计（退出链）。
-// TLS 审计（C 类：公开 API 无 thread_local 设施）：内部 TLS 载体仅
-// notify_all_at_thread_exit 的每线程退出链（native_key：POSIX pthread_key /
-// Win32 FLS）。同一 TU 内先后两个线程各自持锁注册、各自退出：每个线程的退出
-// 链必须独立建立并释放（前一线程的退出链不得残留或串到后一线程），通知由各自
-// 线程的退出回调发出，且等待方被唤醒后重新持有互斥量。
 TEST(ConcurrencyCxx14AttributesAlign, ThreadExitNotifyChainsArePerThread)
 {
   cxx14::mutex m1;
@@ -415,7 +341,6 @@ TEST(ConcurrencyCxx14AttributesAlign, ThreadExitNotifyChainsArePerThread)
   ThreadExitRegistrar r1 = { &m1, &cv1, &gate1, &gate_cv1, &go1 };
   ThreadExitRegistrar r2 = { &m2, &cv2, &gate2, &gate_cv2, &go2 };
 
-  // 第一阶段：线程 1 注册并退出，其退出回调解锁 m1 并通知 cv1。
   {
     cxx14::thread t1(r1);
     cxx14::unique_lock<cxx14::mutex> lk1(m1);
@@ -429,8 +354,6 @@ TEST(ConcurrencyCxx14AttributesAlign, ThreadExitNotifyChainsArePerThread)
     t1.join();
   }
 
-  // 第二阶段：前一线程退出链已收尾后，线程 2 使用新的互斥量/条件变量重复同一
-  // 流程，验证每线程退出链彼此独立。
   {
     cxx14::thread t2(r2);
     cxx14::unique_lock<cxx14::mutex> lk2(m2);

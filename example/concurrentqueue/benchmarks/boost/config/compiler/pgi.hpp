@@ -1,31 +1,14 @@
-//  (C) Copyright Noel Belcourt 2007.
-//  Use, modification and distribution are subject to the
-//  Boost Software License, Version 1.0. (See accompanying file
-//  LICENSE_1_0.txt or copy at http://www.boost.org/LICENSE_1_0.txt)
-
-//  See http://www.boost.org for most recent version.
-
-//  PGI C++ compiler setup:
-
 #define BOOST_COMPILER_VERSION __PGIC__##__PGIC_MINOR__
 #define BOOST_COMPILER "PGI compiler version " BOOST_STRINGIZE(BOOST_COMPILER_VERSION)
 
-//
-// Threading support:
-// Turn this on unconditionally here, it will get turned off again later
-// if no threading API is detected.
-//
-
 #if __PGIC__ >= 11
 
-// options requested by configure --enable-test
 #define BOOST_HAS_PTHREADS
 #define BOOST_HAS_THREADS
 #define BOOST_HAS_PTHREAD_YIELD
 #define BOOST_HAS_NRVO
 #define BOOST_HAS_LONG_LONG
 
-// options --enable-test wants undefined
 #undef BOOST_NO_STDC_NAMESPACE
 #undef BOOST_NO_EXCEPTION_STD_NAMESPACE
 #undef BOOST_DEDUCED_TYPENAME
@@ -37,7 +20,6 @@
 
 #elif __PGIC__ >= 10
 
-// options requested by configure --enable-test
 #define BOOST_HAS_THREADS
 #define BOOST_HAS_NRVO
 #define BOOST_HAS_LONG_LONG
@@ -45,7 +27,6 @@
 #  define BOOST_HAS_STDINT_H
 #endif
 
-// options --enable-test wants undefined
 #undef BOOST_NO_STDC_NAMESPACE
 #undef BOOST_NO_EXCEPTION_STD_NAMESPACE
 #undef BOOST_DEDUCED_TYPENAME
@@ -63,11 +44,6 @@
 #  error "Pgi compiler not configured - please reconfigure"
 
 #endif
-//
-// C++0x features
-//
-//   See boost\config\suffix.hpp for BOOST_NO_LONG_LONG
-//
 #define BOOST_NO_CXX11_CHAR16_T
 #define BOOST_NO_CXX11_CHAR32_T
 #define BOOST_NO_CXX11_CONSTEXPR
@@ -121,7 +97,6 @@
 #define BOOST_NO_CXX11_REF_QUALIFIERS
 #define BOOST_NO_CXX11_FINAL
 
-// C++ 14:
 #if !defined(__cpp_aggregate_nsdmi) || (__cpp_aggregate_nsdmi < 201304)
 #  define BOOST_NO_CXX14_AGGREGATE_NSDMI
 #endif
@@ -134,7 +109,7 @@
 #if !defined(__cpp_decltype_auto) || (__cpp_decltype_auto < 201304)
 #  define BOOST_NO_CXX14_DECLTYPE_AUTO
 #endif
-#if (__cplusplus < 201304) // There's no SD6 check for this....
+#if (__cplusplus < 201304)
 #  define BOOST_NO_CXX14_DIGIT_SEPARATORS
 #endif
 #if !defined(__cpp_generic_lambdas) || (__cpp_generic_lambdas < 201304)
@@ -149,7 +124,3 @@
 #if !defined(__cpp_variable_templates) || (__cpp_variable_templates < 201304)
 #  define BOOST_NO_CXX14_VARIABLE_TEMPLATES
 #endif
-//
-// version check:
-// probably nothing to do here?
-

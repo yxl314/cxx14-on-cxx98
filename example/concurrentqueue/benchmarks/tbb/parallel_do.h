@@ -1,23 +1,3 @@
-/*
-    Copyright 2005-2014 Intel Corporation.  All Rights Reserved.
-
-    This file is part of Threading Building Blocks. Threading Building Blocks is free software;
-    you can redistribute it and/or modify it under the terms of the GNU General Public License
-    version 2  as  published  by  the  Free Software Foundation.  Threading Building Blocks is
-    distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the
-    implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
-    See  the GNU General Public License for more details.   You should have received a copy of
-    the  GNU General Public License along with Threading Building Blocks; if not, write to the
-    Free Software Foundation, Inc.,  51 Franklin St,  Fifth Floor,  Boston,  MA 02110-1301 USA
-
-    As a special exception,  you may use this file  as part of a free software library without
-    restriction.  Specifically,  if other files instantiate templates  or use macros or inline
-    functions from this file, or you compile this file and link it with other files to produce
-    an executable,  this file does not by itself cause the resulting executable to be covered
-    by the GNU General Public License. This exception does not however invalidate any other
-    reasons why the executable file might be covered by the GNU General Public License.
-*/
-
 #ifndef __TBB_parallel_do_H
 #define __TBB_parallel_do_H
 
@@ -28,12 +8,10 @@
 
 namespace tbb {
 
-//! @cond INTERNAL
 namespace internal {
     template<typename Body, typename Item> class parallel_do_feeder_impl;
     template<typename Body> class do_group_task;
 
-    //! Strips its template type argument from 'cv' and '&' qualifiers
     template<typename T>
     struct strip { typedef T type; };
     template<typename T>
@@ -44,19 +22,14 @@ namespace internal {
     struct strip<volatile T&> { typedef T type; };
     template<typename T>
     struct strip<const volatile T&> { typedef T type; };
-    // Most of the compilers remove cv-qualifiers from non-reference function argument types. 
-    // But unfortunately there are those that don't.
     template<typename T>
     struct strip<const T> { typedef T type; };
     template<typename T>
     struct strip<volatile T> { typedef T type; };
     template<typename T>
     struct strip<const volatile T> { typedef T type; };
-} // namespace internal
-//! @endcond
+}
 
-//! Class the user supplied algorithm body uses to add new tasks
-/** \param Item Work item type **/
 template<typename Item>
 class parallel_do_feeder: internal::no_copy
 {
@@ -65,15 +38,10 @@ class parallel_do_feeder: internal::no_copy
     virtual void internal_add( const Item& item ) = 0;
     template<typename Body_, typename Item_> friend class internal::parallel_do_feeder_impl;
 public:
-    //! Add a work item to a running parallel_do.
     void add( const Item& item ) {internal_add(item);}
 };
 
-//! @cond INTERNAL
 namespace internal {
-    //! For internal use only.
-    /** Selects one of the two possible forms of function call member operator.
-        @ingroup algorithms **/
     template<class Body, typename Item>
     class parallel_do_operator_selector
     {
@@ -95,9 +63,6 @@ namespace internal {
         }
     };
 
-    //! For internal use only.
-    /** Executes one iteration of a do.
-        @ingroup algorithms */
     template<typename Body, typename Item>
     class do_iteration_task: public task
     {
@@ -110,7 +75,6 @@ namespace internal {
             my_value(value), my_feeder(feeder)
         {}
 
-        /*override*/ 
         task* execute()
         {
             parallel_do_operator_selector<Body, Item>::call(*my_feeder.my_body, my_value, my_feeder);
@@ -118,7 +82,7 @@ namespace internal {
         }
 
         template<typename Body_, typename Item_> friend class parallel_do_feeder_impl;
-    }; // class do_iteration_task
+    };
 
     template<typename Iterator, typename Body, typename Item>
     class do_iteration_task_iter: public task
@@ -132,7 +96,6 @@ namespace internal {
             my_iter(iter), my_feeder(feeder)
         {}
 
-        /*override*/ 
         task* execute()
         {
             parallel_do_operator_selector<Body, Item>::call(*my_feeder.my_body, *my_iter, my_feeder);
@@ -142,15 +105,11 @@ namespace internal {
         template<typename Iterator_, typename Body_, typename Item_> friend class do_group_task_forward;    
         template<typename Body_, typename Item_> friend class do_group_task_input;    
         template<typename Iterator_, typename Body_, typename Item_> friend class do_task_iter;    
-    }; // class do_iteration_task_iter
+    };
 
-    //! For internal use only.
-    /** Implements new task adding procedure.
-        @ingroup algorithms **/
     template<class Body, typename Item>
     class parallel_do_feeder_impl : public parallel_do_feeder<Item>
     {
-        /*override*/ 
         void internal_add( const Item& item )
         {
             typedef do_iteration_task<Body, Item> iteration_type;
@@ -181,13 +140,9 @@ namespace internal {
         {
             my_barrier->destroy(*my_barrier);
         }
-    }; // class parallel_do_feeder_impl
+    };
 
 
-    //! For internal use only
-    /** Unpacks a block of iterations.
-        @ingroup algorithms */
-    
     template<typename Iterator, typename Body, typename Item>
     class do_group_task_forward: public task
     {
@@ -203,7 +158,7 @@ namespace internal {
             : my_feeder(feeder), my_first(first), my_size(size)
         {}
 
-        /*override*/ task* execute()
+         task* execute()
         {
             typedef do_iteration_task_iter<Iterator, Body, Item> iteration_type;
             __TBB_ASSERT( my_size>0, NULL );
@@ -223,7 +178,7 @@ namespace internal {
         }
 
         template<typename Iterator_, typename Body_, typename _Item> friend class do_task_iter;
-    }; // class do_group_task_forward
+    };
 
     template<typename Body, typename Item>
     class do_group_task_input: public task
@@ -240,7 +195,7 @@ namespace internal {
             : my_feeder(feeder), my_size(0)
         {}
 
-        /*override*/ task* execute()
+         task* execute()
         {
             typedef do_iteration_task_iter<Item*, Body, Item> iteration_type;
             __TBB_ASSERT( my_size>0, NULL );
@@ -264,11 +219,8 @@ namespace internal {
         }
 
         template<typename Iterator_, typename Body_, typename Item_> friend class do_task_iter;
-    }; // class do_group_task_input
+    };
     
-    //! For internal use only.
-    /** Gets block of iterations and packages them into a do_group_task.
-        @ingroup algorithms */
     template<typename Iterator, typename Body, typename Item>
     class do_task_iter: public task
     {
@@ -284,24 +236,12 @@ namespace internal {
         Iterator my_last;
         feeder_type& my_feeder;
 
-        /* Do not merge run(xxx) and run_xxx() methods. They are separated in order
-            to make sure that compilers will eliminate unused argument of type xxx
-            (that is will not put it on stack). The sole purpose of this argument 
-            is overload resolution.
-            
-            An alternative could be using template functions, but explicit specialization 
-            of member function templates is not supported for non specialized class 
-            templates. Besides template functions would always fall back to the least 
-            efficient variant (the one for input iterators) in case of iterators having 
-            custom tags derived from basic ones. */
-        /*override*/ task* execute()
+         task* execute()
         {
             typedef typename std::iterator_traits<Iterator>::iterator_category iterator_tag;
             return run( (iterator_tag*)NULL );
         }
 
-        /** This is the most restricted variant that operates on input iterators or
-            iterators with unknown tags (tags not derived from the standard ones). **/
         inline task* run( void* ) { return run_for_input_iterator(); }
         
         task* run_for_input_iterator() {
@@ -379,11 +319,8 @@ namespace internal {
             }
             return NULL;
         }
-    }; // class do_task_iter
+    };
 
-    //! For internal use only.
-    /** Implements parallel iteration over a range.
-        @ingroup algorithms */
     template<typename Iterator, typename Body, typename Item> 
     void run_parallel_do( Iterator first, Iterator last, const Body& body
 #if __TBB_TASK_GROUP_CONTEXT
@@ -405,68 +342,37 @@ namespace internal {
         feeder.my_barrier->spawn_and_wait_for_all(t);
     }
 
-    //! For internal use only.
-    /** Detects types of Body's operator function arguments.
-        @ingroup algorithms **/
     template<typename Iterator, typename Body, typename Item> 
     void select_parallel_do( Iterator first, Iterator last, const Body& body, void (Body::*)(Item) const
 #if __TBB_TASK_GROUP_CONTEXT
         , task_group_context& context 
-#endif // __TBB_TASK_GROUP_CONTEXT 
+#endif
         )
     {
         run_parallel_do<Iterator, Body, typename strip<Item>::type>( first, last, body
 #if __TBB_TASK_GROUP_CONTEXT
             , context
-#endif // __TBB_TASK_GROUP_CONTEXT 
+#endif
             );
     }
 
-    //! For internal use only.
-    /** Detects types of Body's operator function arguments.
-        @ingroup algorithms **/
     template<typename Iterator, typename Body, typename Item, typename _Item> 
     void select_parallel_do( Iterator first, Iterator last, const Body& body, void (Body::*)(Item, parallel_do_feeder<_Item>&) const
 #if __TBB_TASK_GROUP_CONTEXT
         , task_group_context& context 
-#endif // __TBB_TASK_GROUP_CONTEXT
+#endif
         )
     {
         run_parallel_do<Iterator, Body, typename strip<Item>::type>( first, last, body
 #if __TBB_TASK_GROUP_CONTEXT
             , context
-#endif // __TBB_TASK_GROUP_CONTEXT
+#endif
             );
     }
 
-} // namespace internal
-//! @endcond
+}
 
 
-/** \page parallel_do_body_req Requirements on parallel_do body
-    Class \c Body implementing the concept of parallel_do body must define:
-    - \code 
-        B::operator()( 
-                cv_item_type item,
-                parallel_do_feeder<item_type>& feeder
-        ) const
-        
-        OR
-
-        B::operator()( cv_item_type& item ) const
-      \endcode                                                      Process item. 
-                                                                    May be invoked concurrently  for the same \c this but different \c item.
-                                                        
-    - \code item_type( const item_type& ) \endcode 
-                                                                    Copy a work item.
-    - \code ~item_type() \endcode                            Destroy a work item
-**/
-
-/** \name parallel_do
-    See also requirements on \ref parallel_do_body_req "parallel_do Body". **/
-//@{
-//! Parallel iteration over a range, with optional addition of more work.
-/** @ingroup algorithms */
 template<typename Iterator, typename Body> 
 void parallel_do( Iterator first, Iterator last, const Body& body )
 {
@@ -474,11 +380,11 @@ void parallel_do( Iterator first, Iterator last, const Body& body )
         return;
 #if __TBB_TASK_GROUP_CONTEXT
     task_group_context context;
-#endif // __TBB_TASK_GROUP_CONTEXT
+#endif
     internal::select_parallel_do( first, last, body, &Body::operator()
 #if __TBB_TASK_GROUP_CONTEXT
         , context
-#endif // __TBB_TASK_GROUP_CONTEXT
+#endif
         );
 }
 
@@ -493,8 +399,6 @@ void parallel_do(const Range& rng, const Body& body) {
 }
 
 #if __TBB_TASK_GROUP_CONTEXT
-//! Parallel iteration over a range, with optional addition of more work and user-supplied context
-/** @ingroup algorithms */
 template<typename Iterator, typename Body> 
 void parallel_do( Iterator first, Iterator last, const Body& body, task_group_context& context  )
 {
@@ -513,10 +417,8 @@ void parallel_do(const Range& rng, const Body& body, task_group_context& context
     parallel_do(tbb::internal::first(rng), tbb::internal::last(rng), body, context);
 }
 
-#endif // __TBB_TASK_GROUP_CONTEXT
+#endif
 
-//@}
+}
 
-} // namespace 
-
-#endif /* __TBB_parallel_do_H */
+#endif

@@ -1,14 +1,3 @@
-// Range v3 library
-//
-//  Copyright Eric Niebler 2014-present
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-
 #include <list>
 #include <vector>
 #include <sstream>
@@ -28,7 +17,6 @@
 #include "../test_utils.hpp"
 #include "../test_iterators.hpp"
 
-// https://github.com/ericniebler/range-v3/issues/1291
 void bug_1291()
 {
     std::vector<int> vec;
@@ -111,7 +99,6 @@ int main()
     }
 
     {
-        // Regression test #368
         int n = 42;
         (void)ranges::views::stride(n);
     }
@@ -164,11 +151,9 @@ int main()
                     {48, 45, 42, 39, 36, 33, 30, 27, 24, 21, 18, 15, 12, 9, 6, 3, 0});
     }
 
-    // https://github.com/ericniebler/range-v3/issues/901
     {
         auto r = views::iota( 0, 12 );
 
-        // Evenly divisible stride:
         auto strided1 = r | views::stride(3);
         ::check_equal(strided1, {0, 3, 6, 9});
         CHECK(strided1.size() == 4u);
@@ -178,7 +163,6 @@ int main()
         CHECK(strided1[3] == 9);
         CHECK(strided1[(int)strided1.size() - 1] == 9);
 
-        // Not evenly divisible stride:
         auto strided2 = r | views::stride(5);
         ::check_equal(strided2, {0, 5, 10});
         CHECK(strided2.size() == 3u);

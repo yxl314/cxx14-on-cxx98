@@ -1,15 +1,5 @@
 
-//  (C) Copyright Dave Abrahams, Steve Cleary, Beman Dawes, 
-//  Aleksey Gurtovoy, Howard Hinnant & John Maddock 2000.  
-//  Use, modification and distribution are subject to the Boost Software License,
-//  Version 1.0. (See accompanying file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt).
-//
-//  See http://www.boost.org/libs/type_traits for most recent version including documentation.
-
 #if !defined(BOOST_PP_IS_ITERATING)
-
-///// header body
 
 #ifndef BOOST_TT_DETAIL_IS_FUNCTION_PTR_TESTER_HPP_INCLUDED
 #define BOOST_TT_DETAIL_IS_FUNCTION_PTR_TESTER_HPP_INCLUDED
@@ -17,10 +7,6 @@
 #include <boost/type_traits/detail/yes_no_type.hpp>
 
 #if defined(BOOST_TT_PREPROCESSING_MODE)
-//
-// Hide include dependencies from analysers since they're
-// only require in maintenance mode:
-//
 #define PP1 <boost/preprocessor/iterate.hpp>
 #define PP2 <boost/preprocessor/enum_params.hpp>
 #define PP3 <boost/preprocessor/comma_if.hpp>
@@ -35,13 +21,9 @@
 namespace boost {
 namespace type_traits {
 
-// Note it is acceptable to use ellipsis here, since the argument will
-// always be a pointer type of some sort (JM 2005/06/04):
 no_type BOOST_TT_DECL is_function_ptr_tester(...);
 
 #if !defined(BOOST_TT_PREPROCESSING_MODE)
-// pre-processed code, don't edit, try GNU cpp with 
-// cpp -I../../../ -DBOOST_TT_PREPROCESSING_MODE -x c++ -P filename
 
 template <class R >
 yes_type is_function_ptr_tester(R (*)());
@@ -413,14 +395,12 @@ yes_type is_function_ptr_tester(R (__cdecl*)( T0 , T1 , T2 , T3 , T4 , T5 , T6 ,
     (3, (0, 25, "boost/type_traits/detail/is_function_ptr_tester.hpp"))
 #include BOOST_PP_ITERATE()
 
-#endif // BOOST_TT_PREPROCESSING_MODE
+#endif
 
-} // namespace type_traits
-} // namespace boost
+}
+}
 
-#endif // BOOST_TT_DETAIL_IS_FUNCTION_PTR_TESTER_HPP_INCLUDED
-
-///// iteration
+#endif
 
 #else
 #define BOOST_PP_COUNTER BOOST_PP_FRAME_ITERATION(1)
@@ -446,4 +426,4 @@ yes_type is_function_ptr_tester(R (__cdecl*)(BOOST_PP_ENUM_PARAMS(BOOST_PP_COUNT
 @#endif
 
 #undef BOOST_PP_COUNTER
-#endif // BOOST_PP_IS_ITERATING
+#endif

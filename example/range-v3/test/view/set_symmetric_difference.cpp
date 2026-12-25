@@ -1,15 +1,3 @@
-// Range v3 library
-//
-//  Copyright Eric Niebler 2014-present
-//  Copyright Tomislav Ivek 2015-2016
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-
 #include <vector>
 #include <sstream>
 #include <range/v3/core.hpp>
@@ -49,7 +37,6 @@ int main()
         return x * x;
     });
 
-    // symmetric difference between two finite ranges/sets
     {
         auto res = views::set_symmetric_difference(i1_finite, i2_finite);
 
@@ -68,7 +55,6 @@ int main()
 
         ::check_equal(res, {-3, 1, 2, 3, 3, 3, 4, 4, 6, 9});
 
-        // check if the final result agrees with the greedy algorithm
         std::vector<int> greedy_sd;
         set_symmetric_difference(i1_finite, i2_finite, back_inserter(greedy_sd));
         ::check_equal(res, greedy_sd);
@@ -79,7 +65,6 @@ int main()
         CHECK(&*it == &*(begin(i1_finite)));
     }
 
-    // symmetric difference between two infinite ranges
     {
         auto res = views::set_symmetric_difference(i1_infinite, i2_infinite);
 
@@ -106,13 +91,11 @@ int main()
 
         ::check_equal(res | views::take(6), {1, 3, 4, 6, 12, 15});
 
-        // check if the final result agrees with the greedy algorithm
         std::vector<int> greedy_sd;
         set_symmetric_difference(i1_infinite | views::take(10), i2_infinite | views::take(10), back_inserter(greedy_sd));
         ::check_equal(res | views::take(6), greedy_sd | views::take(6));
     }
 
-    // symmetric difference between a finite and an infinite range
     {
         auto res1 = views::set_symmetric_difference(i1_finite, i2_infinite);
 
@@ -124,14 +107,13 @@ int main()
         using R1 = decltype(res1);
 
         CPP_assert(same_as<range_value_t<R1>, int>);
-        CPP_assert(same_as<range_reference_t<R1>, int>); // our infinite range does not give out references
+        CPP_assert(same_as<range_reference_t<R1>, int>);
         CPP_assert(same_as<range_rvalue_reference_t<R1>, int>);
 
         static_assert(range_cardinality<R1>::value == ranges::infinite, "Cardinality of symmetric difference between a finite and an infinite range should be infinite!");
 
         ::check_equal(res1 | views::take(10), {0, 2, 2, 3, 3, 3, 4, 4, 4, 9});
 
-        // now swap the operands:
         auto res2 = views::set_symmetric_difference(i2_infinite, i1_finite);
 
         CPP_assert(view_<decltype(res2)>);
@@ -142,7 +124,7 @@ int main()
         using R2 = decltype(res2);
 
         CPP_assert(same_as<range_value_t<R2>, int>);
-        CPP_assert(same_as<range_reference_t<R2>, int>); // our infinite range does not give out references
+        CPP_assert(same_as<range_reference_t<R2>, int>);
         CPP_assert(same_as<range_rvalue_reference_t<R2>, int>);
 
         static_assert(range_cardinality<R2>::value == ranges::infinite, "Cardinality of symmetric difference between a finite and an infinite range should be infinite!");
@@ -150,7 +132,6 @@ int main()
         ::check_equal(res1 | views::take(10), res2 | views::take(10));
     }
 
-    // symmetric differences involving unknown cardinalities
     {
         auto rng0 = views::iota(10) | views::drop_while([](int i)
         {
@@ -174,7 +155,6 @@ int main()
         static_assert(range_cardinality<decltype(res5)>::value == ranges::unknown, "Symmetric difference between two unknown cardinality sets should have unknown cardinality!");
     }
 
-    // test const ranges
     {
         auto res1 = views::set_symmetric_difference(views::const_(i1_finite), views::const_(i2_finite));
         using R1 = decltype(res1);
@@ -189,7 +169,6 @@ int main()
         CPP_assert(same_as<range_rvalue_reference_t<R2>, const int&&>);
     }
 
-    // test different orderings
     {
         auto res = views::set_symmetric_difference(views::reverse(i1_finite), views::reverse(i2_finite), [](int a, int b)
         {
@@ -218,7 +197,6 @@ int main()
     B b_finite[] = {B{-20}, B{-10}, B{1}, B{3}, B{3}, B{6}, B{8}, B{20}};
     D d_finite[] = {D{0}, D{2}, D{4}, D{6}};
 
-    // sets with different element types, custom orderings
     {
         auto res = views::set_symmetric_difference(b_finite, d_finite, [](const B& a, const D& b){ return a.val < b.val; });
         CPP_assert(same_as<range_value_t<decltype(res)>, B>);
@@ -231,7 +209,6 @@ int main()
         CHECK(&*it == &*begin(d_finite));
     }
 
-    // projections
     {
         auto res1 = views::set_symmetric_difference(b_finite, d_finite,
                                                    less(),
@@ -254,7 +231,6 @@ int main()
         ::check_equal(res2, {B{-20}, B{-10}, B{-2}, B{-1}, B{0}, B{2}, B{3}, B{4}, B{5}, B{7}, B{9}, B{20}});
     }
 
-    // move
     {
         auto v0 = to<std::vector<MoveOnlyString>>({"a","b","b","c","x","x"});
         auto v1 = to<std::vector<MoveOnlyString>>({"b","x","y","z"});
@@ -284,26 +260,19 @@ int main()
         CPP_assert(same_as<range_rvalue_reference_t<R>, MoveOnlyString &&>);
     }
 
-    // WARNING: set_symmetric_difference between two infinite ranges can create infinite loops!
-    // {
-    //     auto empty_range = views::set_symmetric_difference(views::ints, views::ints);
-    //     begin(empty_range); // infinite loop!
-    // }
-
-    // iterator (in)equality
     {
         int r1[] = {1, 2, 3};
         int r2[] = {   2, 3, 4, 5};
-        auto res = views::set_symmetric_difference(r1, r2); // 1, 4, 5
+        auto res = views::set_symmetric_difference(r1, r2);
 
-        auto it1 = ranges::next(res.begin()); // *it1 == 4, member iterator into r1 points to r1.end()
-        auto it2 = ranges::next(it1);         // *it2 == 5, member iterator into r1 also points to r1.end()
+        auto it1 = ranges::next(res.begin());
+        auto it2 = ranges::next(it1);
         auto sentinel = res.end();
 
         CHECK(*it1 == 4);
         CHECK(*it2 == 5);
 
-        CHECK(it1 != it2); // should be different even though member iterators into r1 are the same
+        CHECK(it1 != it2);
 
         CHECK(it1 != sentinel);
         CHECK(ranges::next(it1, 2) == sentinel);

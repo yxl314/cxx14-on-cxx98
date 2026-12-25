@@ -1,7 +1,3 @@
-// Copyright Daniel Wallin 2006. Use, modification and distribution is
-// subject to the Boost Software License, Version 1.0. (See accompanying
-// file LICENSE_1_0.txt or copy at http://www.boost.org/LICENSE_1_0.txt)
-
 #ifndef BOOST_PARAMETER_NAME_060806_HPP
 # define BOOST_PARAMETER_NAME_060806_HPP
 
@@ -23,7 +19,6 @@
 
 namespace boost { namespace parameter { namespace aux {
 
-// Tag type passed to MPL lambda.
 struct lambda_tag;
 
 struct name_tag_base
@@ -38,7 +33,7 @@ struct is_name_tag
   : mpl::false_
 {};
 
-}}} // namespace boost::parameter::aux
+}}}
 
 namespace boost { namespace mpl {
 
@@ -55,20 +50,17 @@ struct lambda<
     typedef result_ type;
 };
 
-}} // namespace boost::mpl
+}}
 
 # endif
 
 # if BOOST_WORKAROUND(__BORLANDC__, BOOST_TESTED_AT(0x564))
 # include <boost/preprocessor/detail/split.hpp>
-// From Paul Mensonides
 #  define BOOST_PARAMETER_IS_BINARY(x) \
     BOOST_PP_SPLIT(1, BOOST_PARAMETER_IS_BINARY_C x BOOST_PP_COMMA() 0) \
-    /**/
 #  define BOOST_PARAMETER_IS_BINARY_C(x,y) \
     ~, 1 BOOST_PP_RPAREN() \
     BOOST_PP_TUPLE_EAT(2) BOOST_PP_LPAREN() ~ \
-    /**/
 # else
 #  include <boost/preprocessor/detail/is_binary.hpp>
 #  define BOOST_PARAMETER_IS_BINARY(x) BOOST_PP_IS_BINARY(x)
@@ -117,7 +109,6 @@ struct lambda<
       , BOOST_PP_TUPLE_EAT(2) name                                  \
       , BOOST_PARAMETER_COMPLEX_NAME_TAG(name)                      \
     )                                                               \
-/**/
 
 # define BOOST_PARAMETER_SIMPLE_NAME(name)                          \
     BOOST_PARAMETER_BASIC_NAME(tag, name, BOOST_PP_CAT(_, name))
@@ -128,7 +119,6 @@ struct lambda<
       , BOOST_PARAMETER_COMPLEX_NAME                                \
       , BOOST_PARAMETER_SIMPLE_NAME                                 \
     )(name)                                                         \
-/**/
 
 
 # define BOOST_PARAMETER_TEMPLATE_KEYWORD(name)                     \
@@ -140,7 +130,6 @@ struct lambda<
     struct name                                                     \
       : boost::parameter::template_keyword<tag::name, T>            \
     {};                                                             \
-/**/
 
-#endif // BOOST_PARAMETER_NAME_060806_HPP
+#endif
 

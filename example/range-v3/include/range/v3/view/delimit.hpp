@@ -1,16 +1,3 @@
-/// \file
-// Range v3 library
-//
-//  Copyright Eric Niebler 2013-present
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-//
-
 #ifndef RANGES_V3_VIEW_DELIMIT_HPP
 #define RANGES_V3_VIEW_DELIMIT_HPP
 
@@ -32,8 +19,6 @@
 
 namespace ranges
 {
-    /// \addtogroup group-views
-    /// @{
     template<typename Rng, typename Val>
     struct delimit_view
       : view_adaptor<delimit_view<Rng, Val>, Rng,
@@ -70,10 +55,8 @@ namespace ranges
         {}
     };
 
-    // the begin iterator will be an iterator into the underlying view (conditionally
-    // borrowed) and the end iterator owns the value to be compared against (borrowed)
     template<typename Rng, typename Val>
-    RANGES_INLINE_VAR constexpr bool enable_borrowed_range<delimit_view<Rng, Val>> = //
+    RANGES_INLINE_VAR constexpr bool enable_borrowed_range<delimit_view<Rng, Val>> =
         enable_borrowed_range<Rng>;
 
 #if RANGES_CXX_DEDUCTION_GUIDES >= RANGES_CXX_DEDUCTION_GUIDES_17
@@ -100,7 +83,7 @@ namespace ranges
             template(typename Rng, typename Val)(
                 requires viewable_range<Rng> AND input_range<Rng> AND semiregular<
                         Val> AND equality_comparable_with<Val, range_reference_t<Rng>>)
-            constexpr auto operator()(Rng && rng, Val value) const //
+            constexpr auto operator()(Rng && rng, Val value) const
                 -> delimit_view<all_t<Rng>, Val>
             {
                 return {all(static_cast<Rng &&>(rng)), std::move(value)};
@@ -118,12 +101,9 @@ namespace ranges
             }
         };
 
-        /// \relates delimit_fn
-        /// \ingroup group-views
         RANGES_INLINE_VARIABLE(delimit_fn, delimit)
-    } // namespace views
-    /// @}
-} // namespace ranges
+    }
+}
 
 #include <range/v3/detail/epilogue.hpp>
 #include <range/v3/detail/satisfy_boost_range.hpp>

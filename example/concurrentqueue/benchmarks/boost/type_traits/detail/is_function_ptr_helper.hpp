@@ -1,25 +1,10 @@
 
-//  Copyright 2000 John Maddock (john@johnmaddock.co.uk)
-//  Copyright 2002 Aleksey Gurtovoy (agurtovoy@meta-comm.com)
-//
-//  Use, modification and distribution are subject to the Boost Software License,
-//  Version 1.0. (See accompanying file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt).
-//
-//  See http://www.boost.org/libs/type_traits for most recent version including documentation.
-
 #if !defined(BOOST_PP_IS_ITERATING)
-
-///// header body
 
 #ifndef BOOST_TT_DETAIL_IS_FUNCTION_PTR_HELPER_HPP_INCLUDED
 #define BOOST_TT_DETAIL_IS_FUNCTION_PTR_HELPER_HPP_INCLUDED
 
 #if defined(BOOST_TT_PREPROCESSING_MODE)
-//
-// Hide these #include from dependency analysers as
-// these are required in maintenance mode only:
-//
 #define PP1 <boost/preprocessor/iterate.hpp>
 #include PP1
 #undef PP1
@@ -41,7 +26,6 @@ struct is_function_ptr_helper
 };
 
 #if !defined(BOOST_TT_PREPROCESSING_MODE)
-// preprocessor-generated part, don't edit by hand!
 
 template <class R >
 struct is_function_ptr_helper<R (*)()> { BOOST_STATIC_CONSTANT(bool, value = true); };
@@ -154,14 +138,12 @@ struct is_function_ptr_helper<R (*)( T0 , T1 , T2 , T3 , T4 , T5 , T6 , T7 , T8 
     (3, (0, 25, "boost/type_traits/detail/is_function_ptr_helper.hpp"))
 #include BOOST_PP_ITERATE()
 
-#endif // BOOST_TT_PREPROCESSING_MODE
+#endif
 
-} // namespace type_traits
-} // namespace boost
+}
+}
 
-#endif // BOOST_TT_DETAIL_IS_FUNCTION_PTR_HELPER_HPP_INCLUDED
-
-///// iteration
+#endif
 
 #else
 #define BOOST_PP_COUNTER BOOST_PP_FRAME_ITERATION(1)
@@ -173,4 +155,4 @@ template <class R BOOST_PP_COMMA_IF(BOOST_PP_COUNTER) BOOST_PP_ENUM_PARAMS(BOOST
 struct is_function_ptr_helper<R (*)(BOOST_PP_ENUM_PARAMS(BOOST_PP_COUNTER,T) ...)> { BOOST_STATIC_CONSTANT(bool, value = true); };
 @#endif
 #undef BOOST_PP_COUNTER
-#endif // BOOST_PP_IS_ITERATING
+#endif

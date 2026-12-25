@@ -1,5 +1,3 @@
-// Copyright (C) 2006  Davis E. King (davis@dlib.net)
-// License: Boost Software License   See LICENSE.txt for the full license.
 #ifndef DLIB_MEMORY_MANAGER_GLOBAl_1_
 #define DLIB_MEMORY_MANAGER_GLOBAl_1_
 
@@ -15,15 +13,7 @@ namespace dlib
         >
     class memory_manager_global_kernel_1
     {
-        /*!      
-            INITIAL VALUE
-                - *global_mm == get_global_memory_manager()
 
-            CONVENTION
-                - global_mm->get_number_of_allocations() == get_number_of_allocations()
-                - *global_mm == get_global_memory_manager()
-        !*/
-        
         public:
 
             typedef typename factory::template return_type<T>::type mm_global_type; 
@@ -88,9 +78,8 @@ namespace dlib
             mm_global_type* global_mm;
 
 
-            // restricted functions
-            memory_manager_global_kernel_1(memory_manager_global_kernel_1&);        // copy constructor
-            memory_manager_global_kernel_1& operator=(memory_manager_global_kernel_1&);    // assignment operator
+            memory_manager_global_kernel_1(memory_manager_global_kernel_1&);
+            memory_manager_global_kernel_1& operator=(memory_manager_global_kernel_1&);
     };
 
     template <
@@ -101,13 +90,10 @@ namespace dlib
         memory_manager_global_kernel_1<T,factory>& a, 
         memory_manager_global_kernel_1<T,factory>& b 
     ) { a.swap(b); }   
-    /*!
-        provides a global swap function
-    !*/
 
 }
 
-#endif // DLIB_MEMORY_MANAGER_GLOBAl_1_
+#endif
 
 
 

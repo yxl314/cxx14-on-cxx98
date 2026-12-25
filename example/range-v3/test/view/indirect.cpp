@@ -1,14 +1,3 @@
-// Range v3 library
-//
-//  Copyright Eric Niebler 2014-present
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-
 #include <vector>
 #include <memory>
 #include <range/v3/core.hpp>
@@ -46,7 +35,6 @@ int main()
 
 #if RANGES_CXX_RETURN_TYPE_DEDUCTION >= RANGES_CXX_RETURN_TYPE_DEDUCTION_14
     {
-        // regression test for #946
         class Data;
 
         struct Test
@@ -64,10 +52,9 @@ int main()
 
         CHECK(Test{std::vector<Data*>(42)}.list().size() == 42u);
     }
-#endif // RANGES_CXX_RETURN_TYPE_DEDUCTION
+#endif
 
     {
-        // regression test for #952
         int some_ints[42]{};
         auto a = some_ints | views::transform([](int& i) { return &i; })
                            | views::indirect;

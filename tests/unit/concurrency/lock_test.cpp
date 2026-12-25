@@ -1,16 +1,3 @@
-// Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
-// 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
-// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
-
-// 锁封装与锁算法单元测试：锁标签、lock_guard、unique_lock（全部构造/成员/误用）、
-// lock()/try_lock() 2..8 元算法与死锁避免。
-//
-// 契约行：docs/test-contract/concurrency.md #6 / #7 / #8 / #9 / #26。
-// 竞争场景由后台线程确定性持锁（OtherThreadHolds / OtherThreadTryLock）或可注入
-// 失败的 Lockable 探针（RetryProbe）构造，无 sleep 计时、无调度时序依赖。
-
 #include <gtest/gtest.h>
 
 #include <cxx14/concurrency/concurrency.hpp>
@@ -26,7 +13,6 @@ using cxx14_test::OtherThreadHolds;
 using cxx14_test::OtherThreadTryLock;
 using cxx14_test::RetryProbe;
 
-// lock(...) 的实参展开（2..8 元，与定长重载一一对应）。
 #define LOCK_RETRY_ARGS_2 , __ps[1]
 #define LOCK_RETRY_ARGS_3 , __ps[1], __ps[2]
 #define LOCK_RETRY_ARGS_4 , __ps[1], __ps[2], __ps[3]
@@ -35,7 +21,6 @@ using cxx14_test::RetryProbe;
 #define LOCK_RETRY_ARGS_7 , __ps[1], __ps[2], __ps[3], __ps[4], __ps[5], __ps[6]
 #define LOCK_RETRY_ARGS_8 , __ps[1], __ps[2], __ps[3], __ps[4], __ps[5], __ps[6], __ps[7]
 
-// try_lock(...) 失败下标用例：让后台线程确定性持有 ms[POS]。
 #define TRY_FAIL_CASE(N, POS, CALL)                                     \
   do                                                                          \
     {                                                                         \
@@ -59,7 +44,6 @@ using cxx14_test::RetryProbe;
     }                                                                         \
   while (0)
 
-// lock(...) 重试路径：自定义 Lockable 的 try_lock 首次失败，必然经过回滚与重试。
 #define LOCK_RETRY_CASE(N)                                              \
   do                                                                          \
     {                                                                         \
@@ -110,10 +94,8 @@ struct LockTwoOpposite
   }
 };
 
-} // namespace
+}
 
-// CONTRACT: concurrency:8
-// 锁标签是普通可构造/可拷贝的值类型，用于选择构造语义。
 TEST(LockTag, TagsAreValueTypes)
 {
   cxx14::defer_lock_t defer = cxx14::defer_lock;
@@ -127,7 +109,6 @@ TEST(LockTag, TagsAreValueTypes)
   cxx14::unique_lock<cxx14::mutex> d(m, cxx14::defer_lock);
   EXPECT_FALSE(d.owns_lock());
 
-  // adopt_lock 的前提是调用方已持有互斥量；先加锁再接管，析构负责解锁。
   m.lock();
   {
     cxx14::unique_lock<cxx14::mutex> a(m, cxx14::adopt_lock);
@@ -137,8 +118,6 @@ TEST(LockTag, TagsAreValueTypes)
   m.unlock();
 }
 
-// CONTRACT: concurrency:6
-// lock_guard 构造加锁（其他线程 try_lock 必失败）、析构解锁。
 TEST(LockGuard, LocksOnConstructionUnlocksOnDestruction)
 {
   cxx14::mutex m;
@@ -151,8 +130,6 @@ TEST(LockGuard, LocksOnConstructionUnlocksOnDestruction)
   m.unlock();
 }
 
-// CONTRACT: concurrency:6
-// lock_guard(adopt_lock)：调用方已持锁，构造不再加锁、析构负责解锁。
 TEST(LockGuard, AdoptLockDoesNotRelock)
 {
   cxx14::mutex m;
@@ -162,13 +139,10 @@ TEST(LockGuard, AdoptLockDoesNotRelock)
     OtherThreadTryLock<cxx14::mutex> probe(m);
     EXPECT_FALSE(probe.got());
   }
-  // guard 析构已解锁：可再次获取。
   EXPECT_TRUE(m.try_lock());
   m.unlock();
 }
 
-// CONTRACT: concurrency:7
-// unique_lock 默认构造：无关联 mutex、不持有；mutex 构造：持有。
 TEST(UniqueLock, DefaultAndMutexConstructors)
 {
   cxx14::unique_lock<cxx14::mutex> empty;
@@ -185,8 +159,6 @@ TEST(UniqueLock, DefaultAndMutexConstructors)
   EXPECT_FALSE(lk.owns_lock());
 }
 
-// CONTRACT: concurrency:7
-// defer_lock / try_to_lock 构造：defer 不加锁；try_to_lock 按竞争结果设置 owns。
 TEST(UniqueLock, DeferAndTryToLockConstructors)
 {
   cxx14::mutex m;
@@ -205,8 +177,6 @@ TEST(UniqueLock, DeferAndTryToLockConstructors)
   }
 }
 
-// CONTRACT: concurrency:7
-// adopt_lock 构造：假定已持有；不重复加锁；析构释放。
 TEST(UniqueLock, AdoptLockConstructor)
 {
   cxx14::mutex m;
@@ -222,8 +192,6 @@ TEST(UniqueLock, AdoptLockConstructor)
   m.unlock();
 }
 
-// CONTRACT: concurrency:7
-// 定时构造（duration / time_point）：无竞争时成功取得，竞争时失败。
 TEST(UniqueLock, TimedConstructors)
 {
   cxx14::timed_mutex m;
@@ -250,8 +218,6 @@ TEST(UniqueLock, TimedConstructors)
   }
 }
 
-// CONTRACT: concurrency:7
-// try_lock_for / try_lock_until 成员：deferred 锁无竞争成功、有竞争失败。
 TEST(UniqueLock, TryLockForAndUntilMembers)
 {
   cxx14::timed_mutex m;
@@ -273,9 +239,6 @@ TEST(UniqueLock, TryLockForAndUntilMembers)
   }
 }
 
-// CONTRACT: concurrency:7
-// CONTRACT: concurrency:26
-// tag 移动构造 / 移动赋值：所有权与 mutex 指针随之转移，源不再持有。
 TEST(UniqueLock, TagMoveConstructionAndAssignment)
 {
   cxx14::mutex m1;
@@ -290,9 +253,8 @@ TEST(UniqueLock, TagMoveConstructionAndAssignment)
 
   cxx14::unique_lock<cxx14::mutex> c(m1);
   cxx14::unique_lock<cxx14::mutex> d(m2);
-  d = cxx14::move(c);       // 移动赋值：先释放 d 原持有的 m2
+  d = cxx14::move(c);
 
-  // 移动赋值到未持有任何锁的目标（不执行 unlock 分支）。
   cxx14::unique_lock<cxx14::mutex> target;
   cxx14::unique_lock<cxx14::mutex> source(m2);
   target = cxx14::move(source);
@@ -305,13 +267,10 @@ TEST(UniqueLock, TagMoveConstructionAndAssignment)
   EXPECT_TRUE(d.mutex() == &m1);
   d.unlock();
 
-  // 被换下的 m2 已由移动赋值释放。
   EXPECT_TRUE(m2.try_lock());
   m2.unlock();
 }
 
-// CONTRACT: concurrency:7
-// release()：放弃所有权但不解锁；之后可手工 unlock。
 TEST(UniqueLock, ReleaseDoesNotUnlock)
 {
   cxx14::mutex m;
@@ -320,7 +279,6 @@ TEST(UniqueLock, ReleaseDoesNotUnlock)
   EXPECT_TRUE(released == &m);
   EXPECT_FALSE(lk.owns_lock());
   EXPECT_TRUE(lk.mutex() == 0);
-  // 互斥量仍处于锁定状态：由 release 的接收者负责解锁。
   OtherThreadTryLock<cxx14::mutex> probe(m);
   EXPECT_FALSE(probe.got());
   m.unlock();
@@ -328,9 +286,6 @@ TEST(UniqueLock, ReleaseDoesNotUnlock)
   m.unlock();
 }
 
-// CONTRACT: concurrency:7
-// CONTRACT: concurrency:26
-// 成员 swap 与自由 swap：交换 mutex 指针与 owns 状态。
 TEST(UniqueLock, SwapAndFreeSwap)
 {
   cxx14::mutex m1;
@@ -351,9 +306,6 @@ TEST(UniqueLock, SwapAndFreeSwap)
   b.unlock();
 }
 
-// CONTRACT: concurrency:7
-// unique_lock 误用矩阵：未关联 mutex 与已持有状态下的错误路径抛 system_error，
-// 且错误码与 errc 语义等价。
 TEST(UniqueLock, MisuseThrowsSystemError)
 {
   cxx14::unique_lock<cxx14::mutex> empty;
@@ -368,8 +320,6 @@ TEST(UniqueLock, MisuseThrowsSystemError)
 
   cxx14::unique_lock<cxx14::mutex> deferred(m, cxx14::defer_lock);
   EXPECT_THROW(deferred.unlock(), cxx14::system_error);
-  // 合法路径：deferred 锁上的 lock()/try_lock() 成功并置 owns（用独立互斥量，
-  // 避免与上面仍被 lk 持有的 m 竞争）。
   cxx14::mutex m_deferred;
   cxx14::unique_lock<cxx14::mutex> deferred2(m_deferred, cxx14::defer_lock);
   deferred2.lock();
@@ -379,7 +329,6 @@ TEST(UniqueLock, MisuseThrowsSystemError)
   EXPECT_TRUE(deferred2.owns_lock());
   deferred2.unlock();
 
-  // 定时成员在无关联 mutex / 已持有时的错误路径。
   cxx14::unique_lock<cxx14::timed_mutex> empty_timed;
   EXPECT_THROW(empty_timed.try_lock_for(cxx14::chrono::milliseconds(0)),
                cxx14::system_error);
@@ -392,7 +341,6 @@ TEST(UniqueLock, MisuseThrowsSystemError)
   EXPECT_THROW(timed.try_lock_until(cxx14::chrono::steady_clock::now()),
                cxx14::system_error);
 
-  // 错误码等价性（code 与 errc 比较）。
   try
     {
       lk.lock();
@@ -413,8 +361,6 @@ TEST(UniqueLock, MisuseThrowsSystemError)
     }
 }
 
-// CONTRACT: concurrency:7
-// unique_lock 可包装任意 BasicLockable（以 4 种标准互斥量各实例化一次）。
 TEST(UniqueLock, WorksWithAllMutexFamilies)
 {
   cxx14::mutex m1;
@@ -432,8 +378,6 @@ TEST(UniqueLock, WorksWithAllMutexFamilies)
   EXPECT_TRUE(l4.owns_lock());
 }
 
-// CONTRACT: concurrency:9
-// lock(...) 2..8 元：全部取得后已被当前线程持有（异线程 try_lock 必失败），逐把解锁。
 TEST(LockAlgorithm, LockTwoToEightMutexes)
 {
   cxx14::mutex m2[2];
@@ -570,8 +514,6 @@ TEST(LockAlgorithm, LockTwoToEightMutexes)
     }
 }
 
-// CONTRACT: concurrency:9
-// try_lock(...) 2..8 元：全部成功返回 -1，且全部处于持有状态。
 TEST(LockAlgorithm, TryLockTwoToEightSucceeds)
 {
   cxx14::mutex m2[2];
@@ -605,8 +547,6 @@ TEST(LockAlgorithm, TryLockTwoToEightSucceeds)
   for (int i = 0; i < 8; ++i) m8[i].unlock();
 }
 
-// CONTRACT: concurrency:9
-// try_lock(...) 失败下标矩阵：每个失败位置返回对应下标，且此前取得的锁全部回滚。
 TEST(LockAlgorithm, TryLockFailureIndexMatrix)
 {
   TRY_FAIL_CASE(2, 0, cxx14::try_lock(ms[0], ms[1]));
@@ -678,8 +618,6 @@ TEST(LockAlgorithm, TryLockFailureIndexMatrix)
                                              ms[4], ms[5], ms[6], ms[7]));
 }
 
-// CONTRACT: concurrency:9
-// lock(...) 重试路径：暂时不可锁定对象必须被重试直到全部取得（2..8 元）。
 TEST(LockAlgorithm, LockRetriesUntilAllAcquired)
 {
   LOCK_RETRY_CASE(2);
@@ -691,8 +629,6 @@ TEST(LockAlgorithm, LockRetriesUntilAllAcquired)
   LOCK_RETRY_CASE(8);
 }
 
-// CONTRACT: concurrency:9
-// 死锁避免：两个线程以相反顺序 lock(m1, m2) / lock(m2, m1) 都能完成。
 TEST(LockAlgorithm, DeadlockAvoidanceOppositeOrder)
 {
   cxx14::mutex m1;

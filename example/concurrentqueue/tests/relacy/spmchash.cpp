@@ -1,5 +1,3 @@
-// ©2014 Cameron Desrochers
-
 #include "relacy/relacy/relacy_std.hpp"
 
 namespace details
@@ -37,9 +35,6 @@ struct SPMCSequentialHashMap
         }
     }
     
-    // Not thread safe. Only call from single producer thread.
-    // Note: key must *not* be in hash already, and must be exactly
-    // one larger than the previously inserted key value.
     void insert(std::uint64_t key, TValue* value)
     {
         IndexEntry* idxEntry;
@@ -47,10 +42,6 @@ struct SPMCSequentialHashMap
         idxEntry->value.store(value, std::memory_order_release);
     }
     
-    // Thread-safe, but if somebody can remove the key while find() is
-    // in progress, then any returned value is not guaranteed to correspond
-    // to that key. This also applies if the key was not already present but
-    // once was. Elements can be found in any order.
     TValue* find(std::uint64_t key)
     {
         auto idxEntry = get_entry_for_key(key);
@@ -59,10 +50,6 @@ struct SPMCSequentialHashMap
         return idxEntry->value.load(std::memory_order_acquire);
     }
     
-    // Thread-safe, but if somebody else can remove the same key while remove()
-    // is in progress, then any removed value is not guaranteed to correspond
-    // to that key This also applies if the key was not already present but
-    // once was. Elements can be removed in an order.
     TValue* remove(std::uint64_t key)
     {
         auto idxEntry = get_entry_for_key(key);
@@ -92,7 +79,7 @@ private:
     
     inline void insert_index_entry(IndexEntry*& idxEntry, std::uint64_t key)
     {
-        auto localIndex = index.load(std::memory_order_relaxed);        // We're the only writer thread, relaxed is OK
+        auto localIndex = index.load(std::memory_order_relaxed);
         auto newTail = (localIndex->tail.load(std::memory_order_relaxed) + 1) & (localIndex->capacity - 1);
         idxEntry = localIndex->index[newTail];
         if (idxEntry->key.load(std::memory_order_relaxed) == INVALID_KEY ||
@@ -103,7 +90,6 @@ private:
             return;
         }
         
-        // No room in the old index, try to allocate another one!
         new_index();
         localIndex = index.load(std::memory_order_relaxed);
         newTail = (localIndex->tail.load(std::memory_order_relaxed) + 1) & (localIndex->capacity - 1);
@@ -202,14 +188,12 @@ struct test : rl::test_suite<test<ThreadCount, NUM_VALUES>, ThreadCount>
 	void thread(unsigned int tid)
 	{
         if (tid == 0) {
-            // Producer
             for (int i = 0; i != NUM_VALUES; ++i) {
                 hash->insert(i, &values[i]);
                 useCounts[i].store(ThreadCount / 2, std::memory_order_release);
             }
         }
 		else {
-            // Consumer
             for (int i = 0; i != NUM_VALUES; ++i) {
                 auto useCount = useCounts[i].fetch_add(-1, std::memory_order_acquire);
                 auto val = hash->find(i);
@@ -240,8 +224,6 @@ struct test : rl::test_suite<test<ThreadCount, NUM_VALUES>, ThreadCount>
 int main()
 {
 	rl::test_params params;
-	//params.search_type = rl::sched_full;
-	//params.iteration_count = 100000000;
 	params.search_type = rl::sched_random;
 	params.iteration_count = 1000000;
     rl::simulate<test<2, 4>>(params);

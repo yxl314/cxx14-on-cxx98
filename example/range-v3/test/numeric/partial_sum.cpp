@@ -1,27 +1,3 @@
-// Range v3 library
-//
-//  Copyright Eric Niebler 2014-present
-//  Copyright Gonzalo Brito Gadeschi 2014
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-//
-// Implementation based on the code in libc++
-//   http://http://libcxx.llvm.org/
-
-//===----------------------------------------------------------------------===//
-//
-//                     The LLVM Compiler Infrastructure
-//
-// This file is dual licensed under the MIT and the University of Illinois Open
-// Source Licenses. See LICENSE.TXT for details.
-//
-//===----------------------------------------------------------------------===//
-
 #include <range/v3/core.hpp>
 #include <range/v3/numeric/partial_sum.hpp>
 #include <range/v3/view/zip.hpp>
@@ -37,7 +13,7 @@ template<class InIter, class OutIter, class InSent = InIter> void test()
 {
     using ranges::partial_sum;
     using ranges::make_subrange;
-    { // iterator
+    {
         int ir[] = {1, 3, 6, 10, 15};
         const unsigned s = sizeof(ir) / sizeof(ir[0]);
         int ia[] = {1, 2, 3, 4, 5};
@@ -51,7 +27,7 @@ template<class InIter, class OutIter, class InSent = InIter> void test()
         }
     }
 
-    { // range + output iterator
+    {
         int ir[] = {1, 3, 6, 10, 15};
         const unsigned s = sizeof(ir) / sizeof(ir[0]);
         int ia[] = {1, 2, 3, 4, 5};
@@ -66,7 +42,7 @@ template<class InIter, class OutIter, class InSent = InIter> void test()
         }
     }
 
-    { // range + output range
+    {
         int ir[] = {1, 3, 6, 10, 15};
         const unsigned s = sizeof(ir) / sizeof(ir[0]);
         int ia[] = {1, 2, 3, 4, 5};
@@ -133,7 +109,7 @@ int main()
 
     using ranges::partial_sum;
 
-    { // Test projections
+    {
         S ia[] = {{1}, {2}, {3}, {4}, {5}};
         int ir[] = {1, 3, 6, 10, 15};
         const unsigned s = sizeof(ir) / sizeof(ir[0]);
@@ -148,7 +124,7 @@ int main()
         }
     }
 
-    { // Test BinaryOp
+    {
         int ia[] = {1, 2, 3, 4, 5};
         int ir[] = {1, 2, 6, 24, 120};
         const unsigned s = sizeof(ir) / sizeof(ir[0]);
@@ -162,7 +138,7 @@ int main()
         }
     }
 
-    { // Test calling it with an array
+    {
         int ia[] = {1, 2, 3, 4, 5};
         int ir[] = {1, 2, 6, 24, 120};
         const unsigned s = sizeof(ir) / sizeof(ir[0]);
@@ -176,7 +152,7 @@ int main()
         }
     }
 
-    { // Test calling it with proxy iterators
+    {
         using namespace ranges;
         int ia[] = {1, 2, 3, 4, 5};
         int ib[] = {99, 99, 99, 99, 99};

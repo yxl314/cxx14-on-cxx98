@@ -1,27 +1,3 @@
-// Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
-// 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
-// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
-
-// [C++14 类型 / 成员 / 模板属性对拍] variadic · 1.1.10 审查（task-255）：
-//   1. 类型表与查询的类型成员面：typelist head/tail、tuple_element type、
-//      变换 type、tuple_size/contains/index_of 的 value/npos 常量（含 cv 转发）；
-//   2. tuple_size / tuple_element 的 value 与元素类型和 std::tuple_size /
-//      std::tuple_element（GCC 6.4 基准语义，宿主 std 作标准强制可观察对拍）
-//      逐项一致；cv 转发、重复元素首次命中、npos 哨兵、空表基例；
-//   3. 元载体的类型属性：空/平凡/标准布局/字面类型/非多态/非 final、sizeof/
-//      alignof = 1；静态常量成员声明类型（const std::size_t / const bool）与
-//      常量表达式可用性；npos 恒等于表长；
-//   4. construct 0~8 元的成员面：value_type / typelist_type / arity（匿名 enum）
-//      / paramN / lparamN 逐元一致，tag/引用/数组/函数/cv/成员指针元素形状；
-//   5. 模板层：显式实例化定义（_tu2.cpp）+ extern template 声明跨 TU 共享同一
-//      静态常量/成员函数实体；偏特化分派（首元命中/尾递归/cv 继承）；
-//   6. B8 成员面边界：tuple_size 为 value-only 常量载体，不派生
-//      integral_constant、不提供 value_type/type/operator value_type/operator()；
-//      与 std::tuple_size（UnaryTypeTrait / integral_constant）形状差异锁定。
-// 参考：third_party/gcc-6.4（唯一基准）；宿主 ::std 仅作标准强制可观察语义补充。
-// 覆盖契约 row：variadic 1/2/3/4/5/6/7/8/9/10/11/12/13/14/16/17/18/19/20。
 #include "variadic_cxx14_type_member_template_shared.hpp"
 
 #include <cxx14/variadic/variadic.hpp>
@@ -33,7 +9,6 @@
 #include <type_traits>
 #include <utility>
 
-// 显式实例化声明：禁止本 TU 隐式实例化，定义全部由 _tu2.cpp 提供。
 extern template struct cxx14::tuple_size<variadic_type_member::tl4>;
 extern template struct cxx14::tuple_size<const variadic_type_member::tl4>;
 extern template struct cxx14::tuple_size<volatile variadic_type_member::tl4>;
@@ -96,13 +71,11 @@ typedef cxx14::typelist<int,
                                                                                                          cxx14::typelist<int,
                                                                                                                          cxx14::null_type> > > > > > > tl7i;
 
-// 含 cv 元素的类型表：验证 cv 转发叠加幂等/并集。
 typedef cxx14::typelist<const int,
                         cxx14::typelist<volatile char,
                                         cxx14::typelist<const volatile double,
                                                         cxx14::null_type> > > cvtl3;
 
-// 0 参/8 参构造目标（成员面与运行期调用）。
 struct target0
 {
   target0() : value(7) {}
@@ -123,7 +96,6 @@ struct target8
   int sum;
 };
 
-// B8 成员面探针：检测嵌套 value_type / type / operator() 是否存在。
 template <typename T>
 struct has_value_type
 {
@@ -161,16 +133,8 @@ struct has_call_operator
   static const bool value = decltype(test<T>(0))::value;
 };
 
-} // namespace
+}
 
-// ---------------------------------------------------------------------------
-// 1. typelist 成员（head/tail）与变换 type / 空表基例 / cv 转发
-// ---------------------------------------------------------------------------
-// CONTRACT: variadic:1
-// CONTRACT: variadic:2
-// CONTRACT: variadic:12
-// CONTRACT: variadic:13
-// CONTRACT: variadic:14
 TEST(VariadicCxx14TypeMemberTemplate, TypelistHeadTailAndTransformMemberTypes)
 {
   static_assert(std::is_same<tl4::head, int>::value, "typelist::head = 首元");
@@ -206,7 +170,6 @@ TEST(VariadicCxx14TypeMemberTemplate, TypelistHeadTailAndTransformMemberTypes)
   static_assert(cxx14::tuple_size<cxx14::concat<tl4, tl2>::type>::value == 6,
                 "concat 表长相加");
 
-  // cv 转发（公开继承面）与元素 cv 并集/幂等。
   static_assert(std::is_same<cxx14::tuple_element<0, cvtl3>::type,
                              const int>::value,
                 "cv 元素原样保留");
@@ -224,21 +187,8 @@ TEST(VariadicCxx14TypeMemberTemplate, TypelistHeadTailAndTransformMemberTypes)
                 "cv 表 + cv 元素不变");
 }
 
-// ---------------------------------------------------------------------------
-// 2. tuple_size / tuple_element 与 std::tuple 对拍（值/元素/cv 转发）
-// ---------------------------------------------------------------------------
-// CONTRACT: variadic:3
-// CONTRACT: variadic:4
-// CONTRACT: variadic:5
-// CONTRACT: variadic:6
-// CONTRACT: variadic:7
-// CONTRACT: variadic:8
-// CONTRACT: variadic:9
-// CONTRACT: variadic:10
-// CONTRACT: variadic:11
 TEST(VariadicCxx14TypeMemberTemplate, TupleQueriesMatchStdTupleAnalogs)
 {
-  // 表长：空表/1/2/4/8 元与 std::tuple 对应长度一致。
   static_assert(cxx14::tuple_size<tl0>::value == std::tuple_size<std::tuple<> >::value,
                 "空表长度 = 0");
   static_assert(cxx14::tuple_size<tl1>::value == std::tuple_size<std::tuple<int> >::value,
@@ -252,7 +202,6 @@ TEST(VariadicCxx14TypeMemberTemplate, TupleQueriesMatchStdTupleAnalogs)
   static_assert(cxx14::tuple_size<tl4>::value == 4, "4 元表长度 = 4");
   static_assert(cxx14::tuple_size<tl8>::value == 8, "8 元表长度 = 8");
 
-  // cv 转发：const/volatile/const volatile 表长度不变。
   static_assert(cxx14::tuple_size<const tl4>::value == std::tuple_size<const std_tuple4>::value,
                 "const 表长与 std 一致");
   static_assert(cxx14::tuple_size<volatile tl4>::value == 4, "volatile 表长");
@@ -260,7 +209,6 @@ TEST(VariadicCxx14TypeMemberTemplate, TupleQueriesMatchStdTupleAnalogs)
   static_assert(cxx14::tuple_size<const tl0>::value == 0, "const 空表长");
   static_assert(cxx14::tuple_size<volatile tl0>::value == 0, "volatile 空表长");
 
-  // tuple_element：非 cv 表逐元素与 std::tuple_element 类型一致。
   static_assert(std::is_same<cxx14::tuple_element<0, tl4>::type,
                              std::tuple_element<0, std_tuple4>::type>::value,
                 "元素 0 与 std 一致");
@@ -282,7 +230,6 @@ TEST(VariadicCxx14TypeMemberTemplate, TupleQueriesMatchStdTupleAnalogs)
   static_assert(std::is_same<cxx14::tuple_element<0, tl1>::type, int>::value,
                 "1 元表元素 0");
 
-  // cv 表元素类型与 std 的 cv tuple_element 逐项一致。
   static_assert(std::is_same<cxx14::tuple_element<0, const tl4>::type,
                              std::tuple_element<0, const std_tuple4>::type>::value,
                 "const 表元素 0 与 std 一致");
@@ -299,7 +246,6 @@ TEST(VariadicCxx14TypeMemberTemplate, TupleQueriesMatchStdTupleAnalogs)
                              const volatile char>::value,
                 "cv 表元素 cv 并集");
 
-  // 含 cv 元素的表：与 std::tuple<const int, volatile char, const volatile double>。
   typedef std::tuple<const int, volatile char, const volatile double> std_cvtl;
   static_assert(std::is_same<cxx14::tuple_element<0, cvtl3>::type,
                              std::tuple_element<0, std_cvtl>::type>::value,
@@ -308,7 +254,6 @@ TEST(VariadicCxx14TypeMemberTemplate, TupleQueriesMatchStdTupleAnalogs)
                              std::tuple_element<1, const std_cvtl>::type>::value,
                 "cv 表 + cv 元素 1 与 std 一致");
 
-  // contains / index_of：与 std 语义可对照部分（表长哨兵、首次出现）。
   static_assert(cxx14::contains<tl4, int>::value, "contains 首元");
   static_assert(cxx14::contains<tl4, short>::value, "contains 尾元");
   static_assert(!cxx14::contains<tl4, long>::value, "contains 未命中");
@@ -327,14 +272,12 @@ TEST(VariadicCxx14TypeMemberTemplate, TupleQueriesMatchStdTupleAnalogs)
   static_assert(cxx14::index_of<const tl4, double>::value == 2, "cv 表 index_of 转发");
   static_assert(cxx14::index_of<volatile tl4, long>::npos == 4, "cv 表 npos");
 
-  // 重复元素：取首次出现（头匹配偏特化优先于尾递归）。
   static_assert(cxx14::index_of<dup_tl3, int>::value == 0, "重复 int 首次命中 0");
   static_assert(cxx14::index_of<dup_tl3, char>::value == 2, "char 命中 2");
   static_assert(cxx14::index_of<dup_tl3, int>::npos == 3, "dup_tl3 npos = 3");
   static_assert(cxx14::contains<dup_tl3, int>::value, "dup_tl3 contains int");
   static_assert(cxx14::index_of<dup_tl3, double>::value == 3, "dup_tl3 未命中 = 表长");
 
-  // 运行期读取（一元 + 避免对全特化 tuple_size<null_type>::value 的 ODR-use，B4）。
   EXPECT_EQ(4u, +cxx14::tuple_size<tl4>::value);
   EXPECT_EQ(8u, +cxx14::tuple_size<tl8>::value);
   EXPECT_EQ(0u, +cxx14::tuple_size<cxx14::null_type>::value);
@@ -347,20 +290,8 @@ TEST(VariadicCxx14TypeMemberTemplate, TupleQueriesMatchStdTupleAnalogs)
   EXPECT_TRUE((std::is_same<cxx14::tuple_element<2, tl4>::type, double>::value));
 }
 
-// ---------------------------------------------------------------------------
-// 3. 载体类型属性与静态常量成员声明类型/常量表达式
-// ---------------------------------------------------------------------------
-// CONTRACT: variadic:3
-// CONTRACT: variadic:4
-// CONTRACT: variadic:7
-// CONTRACT: variadic:8
-// CONTRACT: variadic:9
-// CONTRACT: variadic:10
-// CONTRACT: variadic:11
 TEST(VariadicCxx14TypeMemberTemplate, CarrierTraitsAndStaticConstantTypes)
 {
-  // 元载体为空类型：sizeof/alignof = 1，空、平凡、标准布局、字面类型、非多态、
-  // 非 final（1.1.7/1.1.8 结论不回退）。
   static_assert(sizeof(tl4) == 1 && alignof(tl4) == 1, "typelist 大小/对齐 1");
   static_assert(sizeof(cxx14::tuple_size<tl4>) == 1, "tuple_size 大小 1");
   static_assert(alignof(cxx14::tuple_size<tl4>) == 1, "tuple_size 对齐 1");
@@ -403,8 +334,6 @@ TEST(VariadicCxx14TypeMemberTemplate, CarrierTraitsAndStaticConstantTypes)
                 "typelist 非多态");
   static_assert(!std::is_final<cxx14::typelist<int> >::value, "typelist 非 final");
 
-  // 静态常量声明类型：value 为 const std::size_t，contains::value 为 const bool，
-  // index_of::npos 为 const std::size_t（与 std/GCC 6.4 常量成员同形，1.1.6 语义）。
   static_assert(std::is_same<decltype(cxx14::tuple_size<tl4>::value),
                              const std::size_t>::value,
                 "tuple_size::value 类型 const std::size_t");
@@ -421,7 +350,6 @@ TEST(VariadicCxx14TypeMemberTemplate, CarrierTraitsAndStaticConstantTypes)
                              const std::size_t>::value,
                 "index_of::npos 类型 const std::size_t");
 
-  // 常量表达式可用性（含 npos 与 enum arity）。
   static_assert(cxx14::tuple_size<tl8>::value == 8, "常量表达式");
   static_assert((cxx14::index_of<tl4, short>::npos + 1u) == 5u, "npos 常量表达式");
   static_assert(cxx14::variadic::construct<target4, tl4>::arity == 4,
@@ -438,17 +366,8 @@ TEST(VariadicCxx14TypeMemberTemplate, CarrierTraitsAndStaticConstantTypes)
   EXPECT_EQ(0, static_cast<int>(cxx14::variadic::construct<target0, tl0>::arity));
 }
 
-// ---------------------------------------------------------------------------
-// 4. construct 0~8 元成员面：value_type / typelist_type / arity / paramN / lparamN
-// ---------------------------------------------------------------------------
-// CONTRACT: variadic:16
-// CONTRACT: variadic:17
-// CONTRACT: variadic:18
-// CONTRACT: variadic:19
-// CONTRACT: variadic:20
 TEST(VariadicCxx14TypeMemberTemplate, ConstructMemberTypedefsAndArities)
 {
-  // 0~8 元：value_type / typelist_type / arity 一致；paramN=const A&、lparamN=A&。
   typedef cxx14::variadic::construct<target0, tl0> c0;
   static_assert(std::is_same<c0::value_type, target0>::value, "0 元 value_type");
   static_assert(std::is_same<c0::typelist_type, cxx14::null_type>::value,
@@ -496,7 +415,6 @@ TEST(VariadicCxx14TypeMemberTemplate, ConstructMemberTypedefsAndArities)
   static_assert(std::is_same<c8::param8, const bool&>::value, "8 元 param8");
   static_assert(std::is_same<c8::lparam8, bool&>::value, "8 元 lparam8");
 
-  // 元素种类 → paramN/lparamN 形状（tag/引用/数组/函数类型）。
   typedef cxx14::typelist<cxx14::tag<int>,
                           cxx14::typelist<int&,
                                           cxx14::typelist<int[3],
@@ -518,7 +436,6 @@ TEST(VariadicCxx14TypeMemberTemplate, ConstructMemberTypedefsAndArities)
   static_assert(std::is_same<ck::lparam4, int (&)(double)>::value,
                 "函数元素 lparam = R(&)(A...)");
 
-  // cv 元素：param 保留 const/volatile 并集；lparam 保留 cv 并集（cxx14 约定）。
   typedef cxx14::typelist<volatile int,
                           cxx14::typelist<const int,
                                           cxx14::typelist<const volatile int,
@@ -537,7 +454,6 @@ TEST(VariadicCxx14TypeMemberTemplate, ConstructMemberTypedefsAndArities)
   static_assert(std::is_same<ccv::lparam3, const volatile int&>::value,
                 "cv 元素 lparam = const volatile int&");
 
-  // 运行期：0 元 apply/in_place；8 元 apply/in_place（左值族/const& 族）。
   target0* p0 = cxx14::variadic::construct<target0, tl0>::apply();
   EXPECT_EQ(7, p0->value);
   delete p0;
@@ -549,8 +465,6 @@ TEST(VariadicCxx14TypeMemberTemplate, ConstructMemberTypedefsAndArities)
     q0->~target0();
     ::operator delete(storage);
   }
-  // tl8 元素依次为 int/char/double/short/long/float/unsigned/bool；实参取
-  // 同型，避免 MSVC /W4 把 int→char/short/float/double 判 C4244（/WX）。
   int a1 = 1;
   char a2 = 2;
   double a3 = 3.0;
@@ -561,7 +475,7 @@ TEST(VariadicCxx14TypeMemberTemplate, ConstructMemberTypedefsAndArities)
   bool a8 = true;
   target8* p8 = cxx14::variadic::construct<target8, tl8>::apply(
     a1, a2, a3, a4, a5, a6, a7, a8);
-  EXPECT_EQ(29, p8->sum); // 1+2+3+4+5+6+7+bool(8→1)
+  EXPECT_EQ(29, p8->sum);
   delete p8;
   {
     void* storage = ::operator new(sizeof(target8));
@@ -574,23 +488,8 @@ TEST(VariadicCxx14TypeMemberTemplate, ConstructMemberTypedefsAndArities)
   }
 }
 
-// ---------------------------------------------------------------------------
-// 5. 模板层：extern template + 显式实例化定义跨 TU 同一实体
-// ---------------------------------------------------------------------------
-// CONTRACT: variadic:3
-// CONTRACT: variadic:4
-// CONTRACT: variadic:7
-// CONTRACT: variadic:8
-// CONTRACT: variadic:9
-// CONTRACT: variadic:10
-// CONTRACT: variadic:16
-// CONTRACT: variadic:17
-// CONTRACT: variadic:18
-// CONTRACT: variadic:19
 TEST(VariadicCxx14TypeMemberTemplate, ExplicitInstantiationSharesEntityAcrossTus)
 {
-  // 静态常量：本 TU（extern template 抑制隐式实例化）取址必须等于 _tu2 显式
-  // 实例化定义的实体地址（跨 TU 唯一）。
   EXPECT_EQ(variadic_type_member::tuple_size_tl4_address_tu2(),
             (&cxx14::tuple_size<tl4>::value));
   EXPECT_EQ(variadic_type_member::tuple_size_const_tl4_address_tu2(),
@@ -622,7 +521,6 @@ TEST(VariadicCxx14TypeMemberTemplate, ExplicitInstantiationSharesEntityAcrossTus
   EXPECT_EQ(variadic_type_member::index_int_dup_tl3_npos_address_tu2(),
             (&cxx14::index_of<dup_tl3, int>::npos));
 
-  // construct<target4, tl4> 的非模板成员函数（apply/in_place）跨 TU 同一实体。
   construct_apply4_sig apply4 =
     &cxx14::variadic::construct<target4, tl4>::apply;
   construct_in_place4_sig in_place4 =
@@ -650,22 +548,8 @@ TEST(VariadicCxx14TypeMemberTemplate, ExplicitInstantiationSharesEntityAcrossTus
   }
 }
 
-// ---------------------------------------------------------------------------
-// 6. B8 边界：tuple_size 成员面为 value-only 常量（与 std 形状差异）
-// ---------------------------------------------------------------------------
-// CONTRACT: variadic:3
-// CONTRACT: variadic:4
-// CONTRACT: variadic:7
-// CONTRACT: variadic:8
-// CONTRACT: variadic:9
-// CONTRACT: variadic:10
-// CONTRACT: variadic:11
 TEST(VariadicCxx14TypeMemberTemplate, TupleSizeMemberSurfaceIsValueOnlyBoundary)
 {
-  // 当前成员面仅 value（及其 cv 继承），无嵌套 value_type / type、无
-  // operator value_type() / operator()()、不派生 integral_constant；
-  // 与 GCC 6.4 std::tuple_size（UnaryTypeTrait，BaseCharacteristic =
-  // integral_constant<size_t, N>）形状不同（B8，仅承诺 value 语义）。
   static_assert(!has_value_type<cxx14::tuple_size<tl4> >::value,
                 "cxx14::tuple_size 无 value_type（B8）");
   static_assert(!has_nested_type<cxx14::tuple_size<tl4> >::value,
@@ -682,8 +566,6 @@ TEST(VariadicCxx14TypeMemberTemplate, TupleSizeMemberSurfaceIsValueOnlyBoundary)
                                  cxx14::tuple_size<const tl4> >::value,
                 "cv tuple_size 也不派生 integral_constant（B8）");
 
-  // 同一探针在 std::tuple_size<std::tuple<...>> 上为真（GCC 6.4 基准与宿主
-  // std 一致），证明探针本身有效、差异属 cxx14 自定载体边界。
   static_assert(has_value_type<std::tuple_size<std_tuple4> >::value,
                 "std::tuple_size 有 value_type");
   static_assert(has_nested_type<std::tuple_size<std_tuple4> >::value,
@@ -694,8 +576,6 @@ TEST(VariadicCxx14TypeMemberTemplate, TupleSizeMemberSurfaceIsValueOnlyBoundary)
                                 std::tuple_size<std_tuple4> >::value,
                 "std::tuple_size 派生 integral_constant");
 
-  // cv 转发 / contains / index_of 同样为 value-only；条件成员由 SFINAE 保持
-  // 不出现（行为锁定，不影响 value 读取）。
   static_assert(!has_value_type<cxx14::tuple_size<const tl4> >::value,
                 "cv tuple_size 无 value_type");
   static_assert(!has_value_type<cxx14::contains<tl4, int> >::value,
@@ -705,8 +585,6 @@ TEST(VariadicCxx14TypeMemberTemplate, TupleSizeMemberSurfaceIsValueOnlyBoundary)
   static_assert(!std::is_convertible<cxx14::contains<tl4, int>, bool>::value,
                 "contains 无到 bool 的隐式转换");
 
-  // 成员面仍可空初始化/默认构造（非聚合性变化见报告探针 __is_aggregate：
-  // 非 cv 载体 = 1，cv 转发类因公开继承 = 0，属 C++14 继承规则与同源 B8）。
   cxx14::tuple_size<tl4> agg = {};
   EXPECT_EQ(4u, +agg.value);
   cxx14::tuple_size<const tl4> cv_obj = cxx14::tuple_size<const tl4>();

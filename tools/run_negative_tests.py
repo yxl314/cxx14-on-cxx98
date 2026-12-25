@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# -*- coding: utf-8 -*-
 """负向测试运行器：把「必须编译失败」当成规格来验证（gate 共享框架版）。
 
 背景
@@ -74,18 +73,17 @@ import tempfile
 _HERE = os.path.dirname(os.path.abspath(__file__))
 if _HERE not in sys.path:
     sys.path.insert(0, _HERE)
-from gate.console import configure_stdio  # noqa: E402
-from gate import profile                                    # noqa: E402
-from gate.layout import (EXIT_FAIL, EXIT_OK, EXIT_USAGE,    # noqa: E402
+from gate.console import configure_stdio
+from gate import profile
+from gate.layout import (EXIT_FAIL, EXIT_OK, EXIT_USAGE,
                          default_repo, resolve_repo)
-from gate.proc import run as run_proc                       # noqa: E402
-from gate.results import Results                            # noqa: E402
-from gate.source import (line_of, read_text, rel_posix,     # noqa: E402
+from gate.proc import run as run_proc
+from gate.results import Results
+from gate.source import (line_of, read_text, rel_posix,
                          write_text)
 
 PROF = profile.load()
 
-# 用例声明（与旧实现同一口径；一条用例各恰一处，NEG-ALLOW-LINE 可选）。
 EXPECT_RE = re.compile(r"^[ \t]*//[ \t]*NEG-EXPECT:[ \t]*(.+?)[ \t]*$", re.MULTILINE)
 NEGLINE_RE = re.compile(r"//[ \t]*NEG-LINE\b")
 ALLOWLINE_RE = re.compile(
@@ -94,51 +92,39 @@ ALLOWLINE_RE = re.compile(
 STD_RE = re.compile(r"^[ \t]*//[ \t]*NEG-STD:[ \t]*([^\s]+)[ \t]*$",
                     re.MULTILINE)
 
-# 英文诊断行：GCC / Clang 都是 "file:line[:col]: error: msg"。
 DIAG_RE = re.compile(
     r"^(?P<file>(?:[A-Za-z]:)?[^:]+?):(?P<line>\d+):(?:(?P<col>\d+):)?\s*"
     r"(?P<kind>fatal error|error|warning|note)\s*:\s*(?P<msg>.*)$")
-# 诊断上下文帧（无 error:/note: 前缀）：老 GCC 把访问控制 error 报在声明处，
-# NEG-LINE 处只留 "instantiated from here" 之类回溯，用它建立同源关联。
 CTX_RE = re.compile(
     r"^(?P<file>(?:[A-Za-z]:)?[^:]+?):(?P<line>\d+):\s+"
     r"(?P<msg>(?:instantiated|required)\s+from|In instantiation of|"
     r"within this context)")
-# 预处理阶段失败特征（防「缺头/宏错误」级联出的伪诊断。
 PRECHECK_BAD = re.compile(
     r"No such file or directory|file not found|cannot open source file|"
     r"fatal error|#include.*(?:failed|missing)", re.IGNORECASE)
-# 措辞无关守卫：NEG-EXPECT 不得绑定编译器/驱动文案（只描述语言语义）。
 WORDING_BANNED = re.compile(
     r"\b(?:gcc|g\+\+|clang\+\+|clang|msvc|cc1plus|mingw)\b|"
     r"\bnote\s*:|\bwarning\s*:|<source>|in expansion of",
     re.IGNORECASE)
 
-# 结果状态（PASS 之外全部计 FAIL，输出里给出可审计原因）。
 PASS = "PASS"
 COMPILED = "COMPILED"
 WRONG_REASON = "WRONG-REASON"
 MISCONFIG = "MISCONFIG"
 TIMEOUT = "TIMEOUT"
 
-# A/B/C 分类：COMPILED/WRONG-REASON 是真实规格失效（A 类，小结里单列）；
-# MISCONFIG/TIMEOUT 同样是硬失败，但不属于「代码违规」，按未分类硬失败列出。
 KLASS = {COMPILED: "A", WRONG_REASON: "A"}
 
-LINE_WINDOW = 3            # NEG-LINE 行号容差（旧实现同口径）
-MAX_ALLOW_LINES = 4        # NEG-ALLOW-LINE 最多条数
+LINE_WINDOW = 3
+MAX_ALLOW_LINES = 4
 NEG_STDS = ("c++98", "c++14")
-DEFAULT_NEG_STD = "c++98"  # 未声明 NEG-STD 时保持既有 C++98 口径
-DEFAULT_TIMEOUT = 300      # 单次预处理/编译超时（秒）
+DEFAULT_NEG_STD = "c++98"
+DEFAULT_TIMEOUT = 300
 NEG_DIR_KEY = "negative_dir"
-# gate.proc.run 的超时/缺失退出码约定（见 tools/gate/proc.py）。
 TIMEOUT_RC = 124
 MISSING_RC = 127
 
 
-# ---------------------------------------------------------------------------
-# 用例收集与标记解析
-# ---------------------------------------------------------------------------
 def negative_rel():
     """项目档案里的负向用例目录（相对仓库根，POSIX 风格）。"""
     rel = PROF.test(NEG_DIR_KEY)
@@ -296,9 +282,6 @@ def collect_cases(layout, filt=None, module=None):
     return cases, neg_dir
 
 
-# ---------------------------------------------------------------------------
-# 单用例执行（预处理前置检查 + -fsyntax-only 编译 + 诊断判定）
-# ---------------------------------------------------------------------------
 def _spawn(cmd, ctx, timeout=DEFAULT_TIMEOUT):
     """执行编译器命令；返回 (rc, 合并输出文本)。rc 124=超时，127=无法执行。"""
     return run_proc(cmd, timeout=timeout, cwd=ctx["root"], env=ctx["env"])
@@ -359,14 +342,14 @@ def _diag_linked(match, ctx, case_abs, inc_abs, negline, allow,
     """单条命中诊断是否与 NEG-LINE 同源（库头/窗口/回溯/ALLOW-LINE）。"""
     path = _resolve_diag_file(match, ctx["root"])
     if path.startswith(inc_abs + os.sep):
-        return True                       # 诊断落在库头内部
+        return True
     if path != case_abs:
         return False
     if _near_negline(match.group("line"), negline):
-        return True                       # 命中行就在 NEG-LINE 窗口
+        return True
     if int(match.group("line")) in allow:
-        return True                       # 用例显式声明的同源声明行
-    return bool(window_errs or window_ctx)  # 窗口内有同源 error/回溯
+        return True
+    return bool(window_errs or window_ctx)
 
 
 def _linked_to_negline(case, matched, all_errs, diag, ctx):
@@ -391,7 +374,6 @@ def run_case(case, ctx):
     path = case["path"]
     std = ["-std=" + case.get("std", DEFAULT_NEG_STD), "-I", inc] + flags
 
-    # 0) 预处理前置检查：include/宏层面的错误直接 MISCONFIG，避免级联假绿。
     pp_rc, pp_out = _spawn([cxx] + std + ["-E", path, "-o", os.devnull],
                            ctx)
     if pp_rc == TIMEOUT_RC:
@@ -405,10 +387,6 @@ def run_case(case, ctx):
                 "detail": "前置错误：预处理/include 失败：%s"
                           % _first_line(pp_out)}
 
-    # 1) 真实编译：负向规格 = 必须编译失败。
-    # 用 -c -o <devnull> 而不是 -fsyntax-only：老 GCC 的 -fsyntax-only 不实例化
-    # 函数模板体，会把模板体内的约束失败误判成 COMPILED（C-1/R28）。目标文件写
-    # 设备空文件，不产生中间产物（os.devnull：POSIX /dev/null、Windows nul）。
     cc_rc, diag = _spawn([cxx] + std + ["-c", path, "-o", os.devnull], ctx)
     if cc_rc == TIMEOUT_RC:
         return {"rel": rel, "status": TIMEOUT,
@@ -420,7 +398,6 @@ def run_case(case, ctx):
         return {"rel": rel, "status": COMPILED,
                 "detail": "用例编译通过（本应编译失败，约束失效）"}
 
-    # 2) 只拿 error 诊断行匹配 NEG-EXPECT（warning/note 不算）。
     errs = _error_lines(diag)
     expect = case["expect"]
     matched = [m for m in errs if _matches_expect(m, expect)]
@@ -430,7 +407,6 @@ def run_case(case, ctx):
                 "detail": "未命中 NEG-EXPECT=%r；首条错误：%s"
                           % (expect, head)}
 
-    # 3) 命中必须与 NEG-LINE 同源，杜绝「别处的级联错误刚好命中正则」。
     if not _linked_to_negline(case, matched, errs, diag, ctx):
         first = matched[0]
         return {"rel": rel, "status": WRONG_REASON,
@@ -441,12 +417,9 @@ def run_case(case, ctx):
     return {"rel": rel, "status": PASS, "detail": ""}
 
 
-# ---------------------------------------------------------------------------
-# 运行与报告
-# ---------------------------------------------------------------------------
 def _diag_env():
     env = dict(os.environ)
-    env["LC_ALL"] = "C"      # 固定英文诊断：跨编译器/语言环境正则可复用
+    env["LC_ALL"] = "C"
     env["LANG"] = "C"
     return env
 
@@ -507,9 +480,6 @@ def make_context(layout, args, flags=None):
     }
 
 
-# ---------------------------------------------------------------------------
-# selftest：合成树自证「能判 PASS，也能判 FAIL」
-# ---------------------------------------------------------------------------
 def _fixture_sources(pkg):
     """合成用例：(相对 negative_dir 的路径, 文件文本, 期望状态, 说明)。"""
     inc = "#include <%s/%s.hpp>\n" % (pkg, pkg)
@@ -586,7 +556,7 @@ def _selftest_tree(base):
     pkg = PROF.package
     write_text(os.path.join(root, "include", pkg, pkg + ".hpp"),
                "// synthetic umbrella header (selftest)\n")
-    os.makedirs(os.path.join(root, "cmake"))   # 供 resolve_repo 识别仓库根
+    os.makedirs(os.path.join(root, "cmake"))
     neg_dir = os.path.join(root, negative_rel())
     fixtures = _fixture_sources(pkg)
     for rel, text, _want, _label in fixtures:
@@ -628,10 +598,8 @@ def _fixture_failures(fixtures, got):
 def _selftest_exit_failures(rows, got):
     """核对「非全绿必红、全 PASS 子集必绿」的退出码口径。"""
     failures = []
-    # 合成树必须整体非全绿：证明失败用例确实会传染为门禁失败。
     if all(r["status"] == PASS for r in rows):
         failures.append("合成树全部 PASS，未证明失败路径生效（假绿）")
-    # 退出码口径：含失败项 → 1；全 PASS 子集 → 0（证明不误红）。
     good_row = got.get("demo/good.cpp")
     with contextlib.redirect_stdout(io.StringIO()):
         bad_code = report(list(got.values()))
@@ -669,9 +637,6 @@ def run_selftest(args):
     return EXIT_OK
 
 
-# ---------------------------------------------------------------------------
-# CLI
-# ---------------------------------------------------------------------------
 def build_parser():
     parser = argparse.ArgumentParser(
         description="负向（必须编译失败）测试运行器：编译必须失败，"

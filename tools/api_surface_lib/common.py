@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """API 公开面抽取的共享工具：配置、文本规范化、CSV schema。"""
 
 from __future__ import print_function
@@ -53,14 +52,14 @@ def surface_cfg(config, surface):
 def kind_name(cursor):
     try:
         return cursor.kind.name
-    except Exception:  # noqa: BLE001 - libclang 新 kind 与绑定不匹配
+    except Exception:
         return ""
 
 
 def safe_attr(cursor, name, default=None):
     try:
         return getattr(cursor, name)
-    except Exception:  # noqa: BLE001 - 个别 cursor 不支持该属性
+    except Exception:
         return default
 
 
@@ -95,7 +94,7 @@ def source_text(cursor, _cache=None):
         path = cursor.location.file.name
         start = cursor.extent.start.offset
         end = cursor.extent.end.offset
-    except Exception:  # noqa: BLE001
+    except Exception:
         return ""
     cache = _cache if _cache is not None else {}
     if path not in cache:
@@ -110,7 +109,7 @@ def source_text(cursor, _cache=None):
 def token_text(cursor):
     try:
         return normalize_space(" ".join(tok.spelling for tok in cursor.get_tokens()))
-    except Exception:  # noqa: BLE001
+    except Exception:
         return ""
 
 

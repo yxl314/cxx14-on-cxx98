@@ -2,18 +2,6 @@
 #ifndef BOOST_MPL_SET_AUX_INSERT_RANGE_IMPL_HPP_INCLUDED
 #define BOOST_MPL_SET_AUX_INSERT_RANGE_IMPL_HPP_INCLUDED
 
-// Copyright Bruno Dutra 2015
-//
-// Distributed under the Boost Software License, Version 1.0. 
-// (See accompanying file LICENSE_1_0.txt or copy at 
-// http://www.boost.org/LICENSE_1_0.txt)
-//
-// See http://www.boost.org/libs/mpl for documentation.
-
-// $Id$
-// $Date$
-// $Revision$
-
 #include <boost/mpl/insert_range_fwd.hpp>
 #include <boost/mpl/set/aux_/tag.hpp>
 #include <boost/mpl/placeholders.hpp>
@@ -27,7 +15,7 @@ struct insert_range_impl< aux::set_tag >
 {
     template<
           typename Sequence
-        , typename /*Pos*/
+        , typename
         , typename Range
         >
     struct apply
@@ -38,4 +26,4 @@ struct insert_range_impl< aux::set_tag >
 
 }}
 
-#endif // BOOST_MPL_SET_AUX_INSERT_RANGE_IMPL_HPP_INCLUDED
+#endif

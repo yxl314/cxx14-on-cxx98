@@ -1,13 +1,6 @@
-# /* **************************************************************************
-#  *                                                                          *
-#  *     (C) Copyright Edward Diener 2014.
-#  *     Distributed under the Boost Software License, Version 1.0. (See
-#  *     accompanying file LICENSE_1_0.txt or copy at
-#  *     http://www.boost.org/LICENSE_1_0.txt)
-#  *                                                                          *
-#  ************************************************************************** */
 #
-# /* See http://www.boost.org for most recent version. */
+#
+#
 #
 #ifndef BOOST_PREPROCESSOR_DETAIL_IS_EMPTY_HPP
 #define BOOST_PREPROCESSOR_DETAIL_IS_EMPTY_HPP
@@ -35,7 +28,6 @@
     	( \
         BOOST_PP_DETAIL_IS_EMPTY_NON_FUNCTION_C param () \
         ) \
-/**/
 
 #else
 
@@ -44,7 +36,6 @@
         ( \
         BOOST_PP_DETAIL_IS_EMPTY_NON_FUNCTION_C __VA_ARGS__ () \
         ) \
-/**/
 
 #endif
 
@@ -52,4 +43,4 @@
 #define BOOST_PP_DETAIL_IS_EMPTY_IIF(bit) BOOST_PP_DETAIL_IS_EMPTY_PRIMITIVE_CAT(BOOST_PP_DETAIL_IS_EMPTY_IIF_,bit)
 #define BOOST_PP_DETAIL_IS_EMPTY_NON_FUNCTION_C(...) ()
 
-#endif /* BOOST_PREPROCESSOR_DETAIL_IS_EMPTY_HPP */
+#endif

@@ -1,14 +1,3 @@
-// Range v3 library
-//
-//  Copyright Eric Niebler 2015-present
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-
 #include <list>
 #include <vector>
 #include <range/v3/core.hpp>
@@ -29,7 +18,6 @@ int main()
 {
     using namespace ranges;
 
-    // Reverse a random-access, common, sized range
     std::vector<int> rgv{0,1,2,3,4,5,6,7,8,9};
     auto const rng0 = rgv | views::reverse;
     CPP_assert(view_<std::remove_const_t<decltype(rng0)>>);
@@ -50,7 +38,6 @@ int main()
 
 #if RANGES_CXX_DEDUCTION_GUIDES >= RANGES_CXX_DEDUCTION_GUIDES_17
 #if defined(__clang__) && __clang_major__ < 6
-    // Workaround https://bugs.llvm.org/show_bug.cgi?id=33314
     RANGES_DIAGNOSTIC_PUSH
     RANGES_DIAGNOSTIC_IGNORE_UNDEFINED_FUNC_TEMPLATE
 #endif
@@ -60,16 +47,15 @@ int main()
         ranges::reverse_view dg1{dg0};
 #ifdef RANGES_WORKAROUND_MSVC_934330
         ::check_equal(dg1, {9, 8, 7, 6, 5, 4, 3, 2, 1, 0});
-#else // ^^^ "workaround" / no "workaround" vvv
+#else
         ::check_equal(dg1, {0, 1, 2, 3, 4, 5, 6, 7, 8, 9});
-#endif // RANGES_WORKAROUND_MSVC_934330
+#endif
     }
 #if defined(__clang__) && __clang_major__ < 6
     RANGES_DIAGNOSTIC_POP
-#endif // clang bug workaround
-#endif // use deduction guides
+#endif
+#endif
 
-    // Reverse another random-access, non-common, sized range
     auto cnt = counted_view<std::vector<int>::iterator>(rgv.begin(), 10);
     CPP_assert(!common_range<decltype(cnt)>);
     auto const rng1 = rgv | views::reverse;
@@ -81,7 +67,6 @@ int main()
     ::check_equal(rng1, {9,8,7,6,5,4,3,2,1,0});
     ::check_equal(rng1 | views::reverse, {0,1,2,3,4,5,6,7,8,9});
 
-    // Reverse a random-access, non-common, non-sized range
     auto sz = views::c_str((char const*)"hello");
     auto rng2 = sz | views::reverse;
     CPP_assert(view_<decltype(rng2)>);
@@ -94,7 +79,6 @@ int main()
     ::check_equal(rng2, {'o','l','l','e','h'});
     ::check_equal(rng2 | views::reverse, {'h','e','l','l','o'});
 
-    // Reverse a bidirectional, common, sized range
     std::list<int> rgl{0,1,2,3,4,5,6,7,8,9};
     auto const rng3 = rgl | views::reverse;
     CPP_assert(view_<std::remove_const_t<decltype(rng3)>>);
@@ -106,7 +90,6 @@ int main()
     ::check_equal(rng3, {9,8,7,6,5,4,3,2,1,0});
     ::check_equal(rng3 | views::reverse, {0,1,2,3,4,5,6,7,8,9});
 
-    // Reverse a bidirectional, weak, sized range
     auto cnt2 = views::counted(rgl.begin(), 10);
     auto rng4 = cnt2 | views::reverse;
     CPP_assert(view_<decltype(rng4)>);
@@ -120,7 +103,6 @@ int main()
     ::check_equal(rng4, {9,8,7,6,5,4,3,2,1,0});
     ::check_equal(rng4 | views::reverse, {0,1,2,3,4,5,6,7,8,9});
 
-    // Reverse a bidirectional, weak, non-sized range
     auto dlm = views::delimit(rgl.begin(), 9);
     CPP_assert(!common_range<decltype(dlm)>);
     auto rng5 = dlm | views::reverse;
@@ -134,7 +116,6 @@ int main()
     ::check_equal(rng5, {8,7,6,5,4,3,2,1,0});
     ::check_equal(rng5 | views::reverse, {0,1,2,3,4,5,6,7,8});
 
-    // Reverse a bidirectional, weak, non-sized range
     auto dlm2 = views::delimit(rgl, 10);
     CPP_assert(!common_range<decltype(dlm2)>);
     auto rng6 = dlm2 | views::reverse;

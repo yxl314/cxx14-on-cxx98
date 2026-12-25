@@ -1,13 +1,6 @@
-/*
- * Copyright (c) 2016-2021 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #ifndef CPPSORT_DETAIL_CONTAINER_AWARE_MERGE_SORT_H_
 #define CPPSORT_DETAIL_CONTAINER_AWARE_MERGE_SORT_H_
 
-////////////////////////////////////////////////////////////
-// Headers
-////////////////////////////////////////////////////////////
 #include <forward_list>
 #include <functional>
 #include <iterator>
@@ -34,13 +27,11 @@ namespace cppsort
         {
             if (collection.size() < 2) return;
 
-            // Extract left part
             auto first = collection.begin();
             auto middle = cxx14::next(first, collection.size() / 2);
             cxx14::list<Args...> left(collection.get_allocator());
             left.splice(left.begin(), collection, first, middle);
 
-            // Recursively sort, then merge
             list_merge_sort(left, compare, projection);
             list_merge_sort(collection, compare, projection);
             collection.merge(cxx14::move(left), make_projection_compare(static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare),
@@ -55,13 +46,11 @@ namespace cppsort
         {
             if (size < 2) return;
 
-            // Extract left part
             auto first = collection.before_begin();
             auto middle = cxx14::next(first, size / 2 + 1);
             cxx14::forward_list<Args...> left(collection.get_allocator());
             left.splice_after(left.before_begin(), collection, first, middle);
 
-            // Recursively sort, then merge
             flist_merge_sort(left, size / 2, compare, projection);
             flist_merge_sort(collection, size - size / 2, compare, projection);
             collection.merge(cxx14::move(left), make_projection_compare(static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare),
@@ -81,9 +70,6 @@ namespace cppsort
 
         container_aware_adapter() = default;
         constexpr explicit container_aware_adapter(merge_sorter) noexcept {}
-
-        ////////////////////////////////////////////////////////////
-        // cxx14::list
 
         template<typename... Args>
         auto operator()(cxx14::list<Args...>& iterable) const
@@ -124,9 +110,6 @@ namespace cppsort
         {
             detail::list_merge_sort(iterable, static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
         }
-
-        ////////////////////////////////////////////////////////////
-        // cxx14::forward_list
 
         template<typename... Args>
         auto operator()(cxx14::forward_list<Args...>& iterable) const
@@ -174,4 +157,4 @@ namespace cppsort
     };
 }
 
-#endif // CPPSORT_DETAIL_CONTAINER_AWARE_MERGE_SORT_H_
+#endif

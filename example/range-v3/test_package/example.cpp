@@ -1,21 +1,8 @@
-// Range v3 library
-//
-//  Copyright Eric Niebler 2013-present
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-
-
 #include <range/v3/all.hpp>
 #include <iostream>
 
 using namespace ranges;
 
-// A range that iterates over all the characters in a
-// null-terminated string.
 class c_string_range
   : public view_facade<c_string_range>
 {
@@ -35,9 +22,7 @@ public:
 int main()
 {
     c_string_range r("hello world");
-    // Iterate over all the characters and print them out
     ranges::for_each(r, [](char ch){
         std::cout << ch << ' ';
     });
-    // prints: h e l l o   w o r l d
 }

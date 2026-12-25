@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """gate.results：Results 逐项报告（A/B/C 分类）与 Checker 违规收集器。"""
 
 from gate.results import CLASS_LABEL, Checker, Results
@@ -7,8 +6,6 @@ from gate.results import CLASS_LABEL, Checker, Results
 def test_class_labels_cover_abc():
     assert CLASS_LABEL == {"A": "[A]", "B": "[B]", "C": "[C]"}
 
-
-# -- Results.add / ok ------------------------------------------------------
 
 def test_add_prints_pass_and_fail_rows_with_tags_and_truncation(capsys):
     results = Results(width=20)
@@ -40,8 +37,6 @@ def test_ok_requires_all_rows_to_pass(capsys):
     results.add("b", "d", False)
     assert results.ok() is False
 
-
-# -- Results.summary -------------------------------------------------------
 
 def test_summary_all_pass_returns_zero(capsys):
     results = Results()
@@ -100,8 +95,6 @@ def test_summary_non_c_failures_return_one(capsys):
     assert "C 类客观未验证" not in out
 
 
-# -- Checker ---------------------------------------------------------------
-
 def test_checker_check_and_add_record_violations():
     checker = Checker()
     assert checker.check(True, "ok") is True
@@ -120,7 +113,6 @@ def test_checker_report_pass(capsys):
     assert "MyGate：检查 1 项" in out
     assert "SUMMARY violations=0" in out
     assert "小结：PASS（全部符合）" in out
-    # 无违规时 env_error 不影响退出码
     assert checker.report("MyGate", gate_mode=True, env_error=True) == 0
     capsys.readouterr()
 

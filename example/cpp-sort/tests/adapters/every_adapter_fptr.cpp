@@ -1,7 +1,3 @@
-/*
- * Copyright (c) 2018-2022 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #include <algorithm>
 #include <forward_list>
 #include <functional>
@@ -22,7 +18,6 @@ TEST_CASE( "function pointer test for every adapter",
 {
     auto distribution = dist::shuffled{};
 
-    // Collections to sort
     cxx14::vector<short int> collection; collection.reserve(65);
     distribution(cxx14::back_inserter(collection), 65, 0);
     cxx14::list<short int> li;

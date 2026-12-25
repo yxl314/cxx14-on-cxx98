@@ -1,6 +1,3 @@
-#=============================================================================
-# Setup the documentation
-#=============================================================================
 if (NOT DOXYGEN_FOUND)
     message(STATUS
     "Doxygen not found; the 'range-v3-doc' and 'range-v3-gh-pages.{clean,copy,update}' targets "
@@ -21,19 +18,9 @@ set_target_properties(range.v3.doc.check
     PROPERTIES FOLDER ${CMAKE_FOLDER}
 )
 
-# if (NOT TARGET benchmarks)
-#     message(STATUS
-#         "The 'benchmarks' target is not available; the 'doc' and "
-#         "'gh-pages.{clean,copy,update}' targets will be unavailable. "
-#         "The 'doc.check' target can still be used to generate the "
-#         "documentation to check for errors/warnings.")
-#     return()
-# endif()
-
 add_custom_target(range-v3-doc
     COMMAND ${DOXYGEN_EXECUTABLE} Doxyfile
     COMMENT "Generating API documentation with Doxygen"
-#     DEPENDS range-v3-benchmarks
     VERBATIM
 )
 set_target_properties(range-v3-doc

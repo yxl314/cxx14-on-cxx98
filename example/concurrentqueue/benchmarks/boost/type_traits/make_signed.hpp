@@ -1,11 +1,4 @@
 
-//  (C) Copyright John Maddock 2007.
-//  Use, modification and distribution are subject to the Boost Software License,
-//  Version 1.0. (See accompanying file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt).
-//
-//  See http://www.boost.org/libs/type_traits for most recent version including documentation.
-
 #ifndef BOOST_TT_MAKE_SIGNED_HPP_INCLUDED
 #define BOOST_TT_MAKE_SIGNED_HPP_INCLUDED
 
@@ -75,7 +68,6 @@ private:
                >::type
             >::type
          >::type,
-         // Not a regular integer type:
          typename conditional<
             sizeof(t_no_cv) == sizeof(unsigned char),
             signed char,
@@ -110,14 +102,12 @@ private:
       >::type
    >::type base_integer_type;
    
-   // Add back any const qualifier:
    typedef typename conditional<
       is_const<T>::value,
       typename add_const<base_integer_type>::type,
       base_integer_type
    >::type const_base_integer_type;
 public:
-   // Add back any volatile qualifier:
    typedef typename conditional<
       is_volatile<T>::value,
       typename add_volatile<const_base_integer_type>::type,
@@ -125,7 +115,7 @@ public:
    >::type type;
 };
 
-} // namespace boost
+}
 
-#endif // BOOST_TT_ADD_REFERENCE_HPP_INCLUDED
+#endif
 

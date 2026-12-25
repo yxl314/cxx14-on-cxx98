@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """gate_skip：显式 SKIP 占位工具的 _emit/main 与脚本入口。
 
 注意：任务规定的覆盖率命令写作 ``--cov=tools/gate_skip.py``，coverage 会把
@@ -57,8 +56,6 @@ class _TextOnlyStdout(object):
         self.flushed += 1
 
 
-# -- _emit -----------------------------------------------------------------
-
 def test_emit_writes_utf8_bytes_to_buffer(monkeypatch):
     stream = _BinaryStdout()
     monkeypatch.setattr(sys, "stdout", stream)
@@ -75,8 +72,6 @@ def test_emit_escapes_non_ascii_when_no_binary_buffer(monkeypatch):
     assert out == "\\xe4\\xb8\\xad\\xe2\\x98\\x83\n"
     assert stream.flushed == 1
 
-
-# -- main ------------------------------------------------------------------
 
 def _capture_main(monkeypatch, argv):
     stream = _BinaryStdout()
@@ -117,8 +112,6 @@ def test_main_requires_reason(monkeypatch, capsys):
     assert exc.value.code == 2
     assert "--reason" in capsys.readouterr().err
 
-
-# -- __main__ 脚本入口 ------------------------------------------------------
 
 def test_script_entrypoint_exits_with_skip_code(monkeypatch):
     stream = _BinaryStdout()

@@ -1,7 +1,3 @@
-/*
- * Copyright (c) 2021-2022 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #include <algorithm>
 #include <deque>
 #include <forward_list>
@@ -45,7 +41,6 @@ namespace
         throw_on_move(const throw_on_move&) = delete;
         throw_on_move& operator=(throw_on_move&) = delete;
 
-        // Port adaptation: cxx14 tag/rvalue move entry points.
         throw_on_move(const cxx14::tag<throw_on_move>& other):
             throw_on_move(static_cast<throw_on_move&&>(other.get()))
         {}
@@ -121,7 +116,6 @@ TEMPLATE_TEST_CASE( "random-access sorters against throwing move operations", "[
                     > )
 {
     auto distribution = dist::shuffled{};
-    // Initialize counters
     correctly_constructed = 0;
     correctly_destructed = 0;
     moves_count = 0;
@@ -173,7 +167,6 @@ TEMPLATE_TEST_CASE( "bidirectional sorters against throwing move operations", "[
                     cppsort::verge_sorter )
 {
     auto distribution = dist::shuffled{};
-    // Initialize counters
     correctly_constructed = 0;
     correctly_destructed = 0;
     moves_count = 0;
@@ -202,7 +195,6 @@ TEMPLATE_TEST_CASE( "forward sorters against throwing move operations", "[sorter
                     cppsort::splay_sorter )
 {
     auto distribution = dist::shuffled{};
-    // Initialize counters
     correctly_constructed = 0;
     correctly_destructed = 0;
     moves_count = 0;

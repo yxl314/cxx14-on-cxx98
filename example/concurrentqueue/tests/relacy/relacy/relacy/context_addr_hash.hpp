@@ -1,12 +1,3 @@
-/*  Relacy Race Detector
- *  Copyright (c) 2008-2013, Dmitry S. Vyukov
- *  All rights reserved.
- *  This software is provided AS-IS with no warranty, either express or implied.
- *  This software is distributed under a license and may not be copied,
- *  modified or distributed except as expressly authorized under the
- *  terms of the license contained in the file LICENSE in this distribution.
- */
-
 #ifndef RL_CONTEXT_ADDR_HASH_HPP
 #define RL_CONTEXT_ADDR_HASH_HPP
 #ifdef _MSC_VER
@@ -23,7 +14,7 @@ namespace rl
 struct context_addr_hash_iface
 {
     virtual size_t      get_addr_hash               (void const* p) = 0;
-    virtual             ~context_addr_hash_iface    () {} // to calm down g++
+    virtual             ~context_addr_hash_iface    () {}
 };
 
 
@@ -57,8 +48,6 @@ private:
 
     virtual size_t      get_addr_hash               (void const* p)
     {
-        //!!! accept 'table size' to do 'hash % table_size'
-        // will give more information for state exploration
 
         hash_map_t::iterator iter (hash_map_.find(p));
         if (iter != hash_map_.end() && iter->first == p)
@@ -67,7 +56,6 @@ private:
         }
         else
         {
-            //!!! distribute hashes more randomly, use rand()
             size_t hash = hash_seq_++;
             hash_map_.insert(std::make_pair(p, hash));
             return hash;

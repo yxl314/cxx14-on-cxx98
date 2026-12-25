@@ -1,23 +1,3 @@
-// Range v3 library
-//
-//  Copyright Eric Niebler 2014-present
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-//
-//===----------------------------------------------------------------------===//
-//
-//                     The LLVM Compiler Infrastructure
-//
-// This file is dual licensed under the MIT and the University of Illinois Open
-// Source Licenses. See LICENSE.TXT for details.
-//
-//===----------------------------------------------------------------------===//
-
 #include <algorithm>
 #include <functional>
 #include <vector>
@@ -262,7 +242,6 @@ int main()
     test<const int*, const int*, int*>();
 #endif
 #ifdef SET_UNION_6
-    // Test projections
     {
         S ia[] = {S{1}, S{2}, S{2}, S{3}, S{3}, S{3}, S{4}, S{4}, S{4}, S{4}};
         T ib[] = {T{2}, T{4}, T{4}, T{6}};
@@ -282,7 +261,6 @@ int main()
         CHECK(ranges::lexicographical_compare(ic, res2.out, ir, ir+sr, std::less<int>(), &U::k) == false);
     }
 
-    // Test projections
 #ifndef RANGES_WORKAROUND_MSVC_573728
     {
         S ia[] = {S{1}, S{2}, S{2}, S{3}, S{3}, S{3}, S{4}, S{4}, S{4}, S{4}};
@@ -304,7 +282,7 @@ int main()
         CHECK((res2.out - ic) == sr);
         CHECK(ranges::lexicographical_compare(ic, res2.out, ir, ir+sr, std::less<int>(), &U::k) == false);
     }
-#endif // RANGES_WORKAROUND_MSVC_573728
+#endif
     {
         std::vector<S> ia{S{1}, S{2}, S{2}, S{3}, S{3}, S{3}, S{4}, S{4}, S{4}, S{4}};
         std::vector<T> ib{T{2}, T{4}, T{4}, T{6}};

@@ -1,14 +1,3 @@
-// Range v3 library
-//
-//  Copyright Eric Niebler 2014-present
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-
 #include <string>
 #include <vector>
 #include <iterator>
@@ -34,7 +23,6 @@ struct is_odd
     }
 };
 
-// https://github.com/ericniebler/range-v3/issues/996
 void bug_996()
 {
     std::vector<int> buff(12, -1);
@@ -108,7 +96,6 @@ int main()
         (void)i;
     }
 
-    // Test transform with a mutable lambda
     {
         int cnt = 100;
         auto mutable_rng = views::transform(rgi, [cnt](int) mutable { return cnt++;});
@@ -118,7 +105,6 @@ int main()
         CPP_assert(!view_<decltype(mutable_rng) const>);
     }
 
-    // Test iter_transform by transforming a zip view to select one element.
     {
         auto v0 = to<std::vector<MoveOnlyString>>({"a","b","c"});
         auto v1 = to<std::vector<MoveOnlyString>>({"x","y","z"});
@@ -129,8 +115,6 @@ int main()
         std::vector<MoveOnlyString> res;
         using R1 = decltype(rng1);
         using I1 = iterator_t<R1>;
-        // Needlessly verbose -- a simple transform would do the same, but this
-        // is an interesting test.
         auto proj = overload(
             [](I1 i1) -> MoveOnlyString& {return (*i1).first;},
             [](copy_tag, I1) -> MoveOnlyString {return {};},
@@ -147,7 +131,6 @@ int main()
         CPP_assert(same_as<range_rvalue_reference_t<R2>, MoveOnlyString &&>);
     }
 
-    // two range transform
     {
         auto v0 = to<std::vector<std::string>>({"a","b","c"});
         auto v1 = to<std::vector<std::string>>({"x","y","z"});
@@ -162,7 +145,6 @@ int main()
         ::check_equal(rng, {T{"a","x"}, T{"b","y"}, T{"c","z"}});
     }
 
-    // two range indirect transform
     {
         auto v0 = to<std::vector<std::string>>({"a","b","c"});
         auto v1 = to<std::vector<std::string>>({"x","y","z"});
@@ -209,7 +191,6 @@ int main()
     {
 #if RANGES_CXX_DEDUCTION_GUIDES >= RANGES_CXX_DEDUCTION_GUIDES_17
 #if defined(__clang__) && __clang_major__ < 6
-        // Workaround https://bugs.llvm.org/show_bug.cgi?id=33314
         RANGES_DIAGNOSTIC_PUSH
         RANGES_DIAGNOSTIC_IGNORE_UNDEFINED_FUNC_TEMPLATE
 #endif
@@ -218,8 +199,8 @@ int main()
         ::check_equal(times_ten, {10, 20, 30});
 #if defined(__clang__) && __clang_major__ < 6
         RANGES_DIAGNOSTIC_POP
-#endif // clang bug workaround
-#endif // use deduction guides
+#endif
+#endif
     }
 
     return test_result();

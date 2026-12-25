@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """`tools/api_inventory.py` 单元测试。
 
 全部使用合成 libclang 假对象与假 gate.proc 封装，不依赖真实 clang / libclang。
@@ -17,11 +16,6 @@ from clang_fixture import Cursor as _Cursor, Kind as _Kind, loc as _loc
 from support import load_tool as _load_tool, run_as_main
 
 api_inventory = _load_tool("api_inventory.py", "tools/api_inventory.py")
-
-
-# ---------------------------------------------------------------------------
-# 合成 libclang 对象
-# ---------------------------------------------------------------------------
 
 
 class _FakeCursorKind(object):
@@ -87,11 +81,6 @@ def _install_parse(monkeypatch, diagnostics=()):
     ci = _FakeCI(index=_FakeIndex(tu, log))
     monkeypatch.setattr(api_inventory, "_ci", ci)
     return log, ci
-
-
-# ---------------------------------------------------------------------------
-# 基础辅助函数
-# ---------------------------------------------------------------------------
 
 
 def test_load_json_reads_utf8(tmp_path):
@@ -172,11 +161,6 @@ def test_require_libclang_present_configures(monkeypatch):
     monkeypatch.setattr(api_inventory, "_LIBCLANG_READY", [True])
     monkeypatch.setattr(api_inventory, "_ci", _FakeCI())
     api_inventory._require_libclang()
-
-
-# ---------------------------------------------------------------------------
-# clang 预处理 / TU 解析
-# ---------------------------------------------------------------------------
 
 
 def test_system_includes_parses_clang_search_list(monkeypatch):
@@ -341,11 +325,6 @@ def test_parse_reports_first_five_errors_and_exits_1(monkeypatch, tmp_path,
     assert "warning" not in err
 
 
-# ---------------------------------------------------------------------------
-# 父链 / 名字过滤
-# ---------------------------------------------------------------------------
-
-
 def _chain(kind, spelling="", parent=None):
     cursor = _Cursor(kind, spelling=spelling, location=_loc("include/x.hpp"))
     cursor.semantic_parent = parent
@@ -366,15 +345,12 @@ def test_parent_parts_walks_class_like_parents(monkeypatch):
     assert api_inventory._parent_parts(leaf) == ["cxx14", "Spec<int>"]
     assert api_inventory._parent_parts(enum) == [
         "cxx14", "inner", "Outer"]
-    # 非 class 类父节点只是被跳过，但继续向上走。
     function = _chain(_Kind("FUNCTION_DECL"), "f", ns)
     nested = _chain(_Kind("FUNCTION_DECL"), "g", function)
     assert api_inventory._parent_parts(nested) == ["cxx14"]
-    # 父节点 spelling 为空时不计入。
     empty_ns = _chain(_FakeCursorKind.NAMESPACE, "", ns)
     assert api_inventory._parent_parts(
         _chain(_Kind("FUNCTION_DECL"), "h", empty_ns)) == ["cxx14"]
-    # 无父节点。
     assert api_inventory._parent_parts(
         _chain(_Kind("FUNCTION_DECL"), "solo")) == []
 
@@ -432,11 +408,6 @@ def test_skip_parts_default_and_custom_filters():
     assert api_inventory._skip_parts(["cxx14", "hidden"], custom) is True
     assert api_inventory._skip_parts(["cxx14", "internal_x"], custom) is True
     assert api_inventory._skip_parts(["cxx14", "_still_ok"], custom) is False
-
-
-# ---------------------------------------------------------------------------
-# 签名 / 可见性 / 文件过滤 / 基类
-# ---------------------------------------------------------------------------
 
 
 def test_signature_for_functions_and_members():
@@ -505,10 +476,8 @@ def test_resolve_base_prefers_same_prefix_and_falls_back():
     }
     assert api_inventory._resolve_base("std::Base", class_map, "cxx14") == \
         "cxx14::Base"
-    # prefix 无命中时仍保留全部候选。
     assert api_inventory._resolve_base("std::Other", class_map, "zeta") == \
         "alpha::Other"
-    # 无 prefix / 唯一候选时不进入前缀过滤分支。
     assert api_inventory._resolve_base("std::Base", class_map, "") == \
         "cxx14::Base"
     assert api_inventory._resolve_base(
@@ -523,18 +492,12 @@ def test_resolve_base_endswith_fallback(monkeypatch):
         if name == "std::Base":
             return "Base"
         if name == "cxx14::Base":
-            # 模拟规范化结果与短名不一致，触发 endswith 兜底。
             return "NotBase"
         return real_norm(name)
 
     monkeypatch.setattr(api_inventory, "_norm_base", fake_norm)
     assert api_inventory._resolve_base(
         "std::Base", {"cxx14::Base": {}}, "cxx14") == "cxx14::Base"
-
-
-# ---------------------------------------------------------------------------
-# 继承成员
-# ---------------------------------------------------------------------------
 
 
 def _class_entry(members=(), bases=()):
@@ -589,11 +552,6 @@ def test_strip_inline_parts():
     assert api_inventory._strip_inline_parts(
         ["cxx14", "A"], ()) == ["cxx14", "A"]
     assert api_inventory._strip_inline_parts([], ("inline_ns",)) == []
-
-
-# ---------------------------------------------------------------------------
-# 类 / 命名空间抽取
-# ---------------------------------------------------------------------------
 
 
 def test_collect_class_decls_filters_and_records_bases():
@@ -753,7 +711,6 @@ def test_public_class_symbols_filters_members_and_files():
     assert symbols[("cxx14::Derived::base_m", "member", "int()")][
         "inherited"] is True
 
-    # 无文件过滤、无 inline namespace 时不剥 inline 段，也不丢外部文件。
     without_filters = api_inventory._public_class_symbols(
         classes, {}, [], "cxx14")
     assert ("cxx14::SkippedFile", "class", "") in without_filters
@@ -873,7 +830,6 @@ def test_public_symbols_merges_classes_and_namespace_entries():
         "cxx14::Derived::size",
         "cxx14::run_all",
     ]
-    # 命名空间抽取对同名 class 的条目覆盖 class 抽取条目（携带真实 file/line）。
     assert symbols[0] == {
         "qualname": "cxx14::Base", "kind": "class", "signature": "",
         "file": "include/cxx14/base.hpp", "line": 1, "inherited": False}
@@ -896,11 +852,6 @@ def test_symbol_from_cursor_and_entry():
             "qualname": "cxx14::f", "kind": "function",
             "signature": "void()", "file": "", "line": 0,
             "inherited": True}
-
-
-# ---------------------------------------------------------------------------
-# 参考面 vendored GCC 校验 / surface 组装
-# ---------------------------------------------------------------------------
 
 
 def test_assert_gcc64_reference_accepts_vendored_and_system(tmp_path, capsys):
@@ -1086,11 +1037,6 @@ def test_target_patterns_for_module_dir_and_top_level_header():
     assert api_inventory._target_patterns(
         "misc", ["other/header.hpp"]) == [
             "include/cxx14/misc/", "include/cxx14/detail/"]
-
-
-# ---------------------------------------------------------------------------
-# 输出 / CLI 参数 / main
-# ---------------------------------------------------------------------------
 
 
 def test_write_json_creates_parent_and_preserves_unicode(tmp_path):

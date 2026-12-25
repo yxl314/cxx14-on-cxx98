@@ -1,13 +1,6 @@
-/*
- * Copyright (c) 2015-2023 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #ifndef CPPSORT_SORTERS_VERGE_SORTER_H_
 #define CPPSORT_SORTERS_VERGE_SORTER_H_
 
-////////////////////////////////////////////////////////////
-// Headers
-////////////////////////////////////////////////////////////
 #include <cpp-sort/adapters/hybrid_adapter.h>
 #include <cpp-sort/adapters/stable_adapter.h>
 #include <cpp-sort/adapters/verge_adapter.h>
@@ -38,11 +31,6 @@ namespace cppsort
         };
     }
 
-    ////////////////////////////////////////////////////////////
-    // Stable sorter
-
-    // Declare the specialization first to avoid deprecation
-    // warning at definition time
     template<>
     struct stable_adapter<verge_sorter>:
         sorter_facade<
@@ -97,9 +85,6 @@ namespace cppsort
         {}
     };
 
-    ////////////////////////////////////////////////////////////
-    // Sorters
-
     struct CPPSORT_DEPRECATED("verge_sorter is deprecated and will be removed in version 2.0.0, use verge_adapter instead")
     verge_sorter:
         sorter_facade<
@@ -115,9 +100,6 @@ namespace cppsort
         verge_sorter() = default;
     };
 
-    ////////////////////////////////////////////////////////////
-    // Sort function
-
     namespace
     {
         CPPSORT_DEPRECATED("verge_sort is deprecated and will be removed in version 2.0.0, use verge_adapter instead")
@@ -126,4 +108,4 @@ namespace cppsort
     }
 }
 
-#endif // CPPSORT_SORTERS_VERGE_SORTER_H_
+#endif

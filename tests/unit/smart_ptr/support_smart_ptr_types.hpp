@@ -1,17 +1,3 @@
-// Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
-// 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
-// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
-
-// smart_ptr 模块单元测试的共享辅助类型与计账装置（不是 *_test.cpp，不单独注册 CTest）。
-//
-// 只依赖公开聚合头 <cxx14/smart_ptr/smart_ptr.hpp> 与其转发的公开模块聚合头
-// （move/type_traits/memory/utility）。所有计数器用内联函数里的函数局部静态对象，
-// 每个测试程序唯一实例；用例先 reset 再断言「构造==析构、live==0」，不双删。
-//
-// 契约口径（docs/test-contract/smart_ptr.md）：断言对象只取公开可观察量——
-// 计数（构造/析构/删除器调用/分配器钩子）、use_count、get 返回指针、异常类型。
 #ifndef CXX14_TESTS_UNIT_SMART_PTR_SUPPORT_SMART_PTR_TYPES_HPP
 #define CXX14_TESTS_UNIT_SMART_PTR_SUPPORT_SMART_PTR_TYPES_HPP 1
 
@@ -27,9 +13,6 @@
 namespace smart_ptr_test_support
 {
 
-// ---------------------------------------------------------------------------
-// 生命周期计数：ctor/copy-ctor/dtor/live
-// ---------------------------------------------------------------------------
 struct counters
 {
 	int ctor;
@@ -46,7 +29,6 @@ inline counters zero_counters()
 	return c;
 }
 
-// 资源对象：记录构造/拷贝/析构次数，析构时递减 live。
 struct tracked
 {
 	int value;
@@ -78,7 +60,6 @@ private:
 	tracked& operator=(const tracked&);
 };
 
-// 数组元素：记录 live / 构造 / 析构，用于验证 delete[] 逐元素析构。
 struct array_element
 {
 	int value;
@@ -113,9 +94,6 @@ struct array_element
 	}
 };
 
-// ---------------------------------------------------------------------------
-// 删除器：记录调用次数与是否收到空指针；泛型版本适配 shared_ptr<void>/数组。
-// ---------------------------------------------------------------------------
 struct del_stats
 {
 	int calls;
@@ -126,7 +104,6 @@ struct del_stats
 	void reset() { calls = null_calls = nonnull_calls = 0; }
 };
 
-// 单对象删除器：delete。
 struct int_deleter
 {
 	del_stats* stats;
@@ -146,7 +123,6 @@ struct int_deleter
 	}
 };
 
-// 单对象删除器：delete（任意 T，用于 shared_ptr<tracked> 等）。
 template <typename T>
 struct object_deleter
 {
@@ -167,7 +143,6 @@ struct object_deleter
 	}
 };
 
-// 数组删除器：delete[]（记录元素析构由 array_element 自己计）。
 template <typename T>
 struct array_deleter
 {
@@ -188,7 +163,6 @@ struct array_deleter
 	}
 };
 
-// 抛异常的删除器：先释放资源再抛出（用于 reset/析构路径的异常传播断言）。
 struct throwing_int_deleter
 {
 	int* calls;
@@ -203,7 +177,6 @@ struct throwing_int_deleter
 	}
 };
 
-// 拷贝即抛的删除器：移动构造/赋值时复制删除器会抛（用于「源不被改动」）。
 struct throwing_copy_deleter
 {
 	static int& copies()
@@ -242,9 +215,6 @@ private:
 	throwing_copy_deleter& operator=(const throwing_copy_deleter&);
 };
 
-// 拷贝/赋值即抛的删除器：移动赋值时复制删除器（operator=）会抛
-//（用于「移动赋值无条件 throw()」死亡测试；ctor-initializer 的 throw() 在 MSVC
-// 上不强制，故移动路径以赋值覆盖）。
 struct throwing_assign_deleter
 {
 	static int& copies()
@@ -288,13 +258,9 @@ struct throwing_assign_deleter
 	}
 };
 
-// 函数指针删除器（U18 的「函数指针删除器」形态）。
 inline void free_int_deleter(int* p) { delete p; }
 typedef void (*int_deleter_fn)(int*);
 
-// ---------------------------------------------------------------------------
-// 分配器：跨 rebind 共享统计（allocate/deallocate/construct/destroy 各计次）。
-// ---------------------------------------------------------------------------
 struct alloc_stats
 {
 	long allocate_calls;
@@ -364,7 +330,6 @@ struct tracking_allocator
 	{ return stats != other.stats; }
 };
 
-// 分配必抛的分配器（验证 make_shared/allocate_shared 分配失败回滚）。
 template <typename T>
 struct failing_allocator
 {
@@ -389,9 +354,6 @@ struct failing_allocator
 	void destroy(pointer) { }
 };
 
-// ---------------------------------------------------------------------------
-// 构造实参类型：0~8 元工厂、ref/cref 解包、构造抛出。
-// ---------------------------------------------------------------------------
 struct many_args
 {
 	int sum;
@@ -412,20 +374,17 @@ struct many_args
 	    : sum(a + b + c + d + e + f + g + h), arity(8) { }
 };
 
-// 无用户提供构造函数：0 元工厂必须值初始化（成员清零）。
 struct value_initialized
 {
 	int value;
 };
 
-// 单实参隐式转换构造类型：让 allocator_traits 的 construct 钩子被调用。
 struct one_arg
 {
 	int value;
 	one_arg(int v) : value(v) { }
 };
 
-// 必须绑定非 const 左值引用 / const 左值引用的构造函数（ref/cref 解包）。
 struct mutable_ref_ctor
 {
 	int* referred;
@@ -438,9 +397,6 @@ struct const_ref_ctor
 	explicit const_ref_ctor(const int& r) : referred(&r) { }
 };
 
-// 构造必抛类型（验证工厂的分配/构造回滚）。
-// 类专属 operator new/delete 记录裸分配与回滚释放次数：构造函数抛出时 new 表达式
-// 必须自动调用 operator delete（分配回滚的可观察证据）。
 struct throwing_ctor
 {
 	static int& attempts()
@@ -518,8 +474,6 @@ struct throwing_ctor
 	}
 };
 
-// 构造必抛的 0~4 元类型：驱动工厂（make_shared/allocate_shared 及其内部形态）的
-// 异常展开穿过各元数档，验证分配回滚/清理边可达。
 struct throwing_default
 {
 	static int& attempts()
@@ -556,7 +510,6 @@ struct throwing_default
 	}
 };
 
-// 构造抛出的 tracked 变体：构造中抛，live 不增加。
 struct throwing_tracked
 {
 	static int& attempts()
@@ -574,9 +527,6 @@ struct throwing_tracked
 	}
 };
 
-// ---------------------------------------------------------------------------
-// 多态 / 多继承类型（转换移动、cast、MI 比较与严格弱序）。
-// ---------------------------------------------------------------------------
 struct base
 {
 	int base_value;
@@ -603,7 +553,6 @@ struct other_base
 	virtual int kind() const { return 3; }
 };
 
-// base 的另一个派生类型：用于 dynamic_pointer_cast 失败路径。
 struct sibling_derived : base
 {
 	sibling_derived() { }
@@ -611,7 +560,6 @@ struct sibling_derived : base
 	virtual int kind() const { return 6; }
 };
 
-// 多继承：both 同时是 left_base 与 right_base 子对象。
 struct left_base
 {
 	int left_value;
@@ -635,7 +583,6 @@ struct both_bases : left_base, right_base
 	virtual ~both_bases() { }
 };
 
-// 派生自 enable_shared_from_this 的类型（S19）。
 struct esft_owner : cxx14::enable_shared_from_this<esft_owner>
 {
 	int value;
@@ -644,11 +591,6 @@ struct esft_owner : cxx14::enable_shared_from_this<esft_owner>
 	explicit esft_owner(int v) : value(v) { }
 };
 
-// 非多态类型上做 dynamic_pointer_cast 无意义：only 多态类型参与 RTTI cast。
-
-// ---------------------------------------------------------------------------
-// 断言辅助：读计数、比较计数
-// ---------------------------------------------------------------------------
 inline bool tracked_balanced()
 {
 	return tracked::count().ctor == tracked::count().dtor
@@ -661,6 +603,6 @@ inline bool array_balanced()
 	       && array_element::count().live == 0;
 }
 
-} // namespace smart_ptr_test_support
+}
 
-#endif // CXX14_TESTS_UNIT_SMART_PTR_SUPPORT_SMART_PTR_TYPES_HPP
+#endif

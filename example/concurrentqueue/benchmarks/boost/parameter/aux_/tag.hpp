@@ -1,6 +1,3 @@
-// Copyright David Abrahams 2005. Distributed under the Boost
-// Software License, Version 1.0. (See accompanying
-// file LICENSE_1_0.txt or copy at http://www.boost.org/LICENSE_1_0.txt)
 #ifndef BOOST_PARAMETER_AUX_TAG_DWA2005610_HPP
 # define BOOST_PARAMETER_AUX_TAG_DWA2005610_HPP
 
@@ -33,6 +30,6 @@ struct tag<Keyword,ActualArg,mpl::false_>
 };
 #endif 
 
-}}} // namespace boost::parameter::aux_
+}}}
 
-#endif // BOOST_PARAMETER_AUX_TAG_DWA2005610_HPP
+#endif

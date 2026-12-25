@@ -1,13 +1,6 @@
-/*
- * Copyright (c) 2021-2023 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #ifndef CPPSORT_DETAIL_EMPTY_SORTER_H_
 #define CPPSORT_DETAIL_EMPTY_SORTER_H_
 
-////////////////////////////////////////////////////////////
-// Headers
-////////////////////////////////////////////////////////////
 #include <array>
 #include <cstddef>
 #include <functional>
@@ -23,10 +16,6 @@ namespace cppsort
 {
 namespace detail
 {
-    ////////////////////////////////////////////////////////////
-    // Basic empty fixed-size "sorter", generally the one used
-    // by fixed-size sorters of size 0 or 1, which don't need
-    // to reorder anything
 
     struct empty_sorter_impl
     {
@@ -44,10 +33,6 @@ namespace detail
         {}
     };
 
-    ////////////////////////////////////////////////////////////
-    // Dedicated empty sorter for sorting networks, providing
-    // additional sorting network-specific functions
-
     struct empty_network_sorter_impl:
         empty_sorter_impl
     {
@@ -61,4 +46,4 @@ namespace detail
     };
 }}
 
-#endif // CPPSORT_DETAIL_EMPTY_SORTER_H_
+#endif

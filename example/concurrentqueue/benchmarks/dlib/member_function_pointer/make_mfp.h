@@ -1,5 +1,3 @@
-// Copyright (C) 2011  Davis E. King (davis@dlib.net)
-// License: Boost Software License   See LICENSE.txt for the full license.
 #ifndef DLIB_MAKE_MFp_H_
 #define DLIB_MAKE_MFp_H_
 
@@ -8,8 +6,6 @@
 
 namespace dlib
 {
-
-// ----------------------------------------------------------------------------------------
 
     template <
         typename T
@@ -36,8 +32,6 @@ namespace dlib
         temp.set(object, cb);
         return temp;
     }
-
-// ----------------------------------------------------------------------------------------
 
     template <
         typename T,
@@ -66,8 +60,6 @@ namespace dlib
         temp.set(object, cb);
         return temp;
     }
-
-// ----------------------------------------------------------------------------------------
 
     template <
         typename T,
@@ -98,8 +90,6 @@ namespace dlib
         temp.set(object, cb);
         return temp;
     }
-
-// ----------------------------------------------------------------------------------------
 
     template <
         typename T,
@@ -132,8 +122,6 @@ namespace dlib
         temp.set(object, cb);
         return temp;
     }
-
-// ----------------------------------------------------------------------------------------
 
     template <
         typename T,
@@ -169,11 +157,9 @@ namespace dlib
         return temp;
     }
 
-// ----------------------------------------------------------------------------------------
-
 }
 
-#endif // DLIB_MAKE_MFp_H_
+#endif
 
 
 

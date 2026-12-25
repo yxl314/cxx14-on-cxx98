@@ -1,5 +1,3 @@
-// Copyright (C) 2006  Davis E. King (davis@dlib.net)
-// License: Boost Software License   See LICENSE.txt for the full license.
 #ifndef DLIB_THREAD_SPECIFIC_DATA_EXTENSIOn_
 #define DLIB_THREAD_SPECIFIC_DATA_EXTENSIOn_
 
@@ -11,18 +9,11 @@
 namespace dlib
 {
 
-// ----------------------------------------------------------------------------------------
-
     template <
         typename T
         >
     class thread_specific_data
     {
-        /*!
-            CONVENTION
-                - for all valid ID:
-                  (*items[ID]) == pointer to the data for thread with id ID
-        !*/
     public:
 
         thread_specific_data (
@@ -34,10 +25,6 @@ namespace dlib
         ~thread_specific_data (
         )
         {
-            // We should only call the unregister_thread_end_handler function if there are
-            // some outstanding callbacks we expect to get.  Otherwise lets avoid calling it
-            // since the dlib state that maintains the registered thread end handlers may have
-            // been destructed already (since the program might be in the process of terminating).
             bool call_unregister = false;
             m.lock();
             if (thread_end_handler_calls_left > 0)
@@ -76,7 +63,6 @@ namespace dlib
             }
             else
             {
-                // register an end handler for this thread so long as it is a dlib created thread.
                 T* new_item = new T;
 
                 bool in_tree = false;
@@ -126,16 +112,13 @@ namespace dlib
         mutex m;
         mutable long thread_end_handler_calls_left;
 
-        // restricted functions
-        thread_specific_data(thread_specific_data&);        // copy constructor
-        thread_specific_data& operator=(thread_specific_data&);    // assignment operator
+        thread_specific_data(thread_specific_data&);
+        thread_specific_data& operator=(thread_specific_data&);
     };
-
-// ----------------------------------------------------------------------------------------
 
 }
 
-#endif // DLIB_THREAD_SPECIFIC_DATA_EXTENSIOn_
+#endif
 
 
 

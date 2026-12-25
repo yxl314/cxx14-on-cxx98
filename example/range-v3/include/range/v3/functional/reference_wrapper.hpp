@@ -1,15 +1,3 @@
-/// \file
-// Range v3 library
-//
-//  Copyright Eric Niebler 2013-present
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-//
 #ifndef RANGES_V3_FUNCTIONAL_REFERENCE_WRAPPER_HPP
 #define RANGES_V3_FUNCTIONAL_REFERENCE_WRAPPER_HPP
 
@@ -30,10 +18,7 @@
 
 namespace ranges
 {
-    /// \addtogroup group-functional
-    /// @{
 
-    /// \cond
     namespace detail
     {
         template<typename T>
@@ -68,11 +53,8 @@ namespace ranges
                 return static_cast<T &&>(*t_);
             }
         };
-    } // namespace detail
-    /// \endcond
+    }
 
-    // Can be used to store rvalue references in addition to lvalue references.
-    // Also, see: https://wg21.link/lwg2993
     template<typename T>
     struct reference_wrapper : private detail::reference_wrapper_<T>
     {
@@ -101,35 +83,31 @@ namespace ranges
             return get();
         }
         template(typename...)(
-            requires (!ranges::cxx14_port::is_rvalue_reference<T>::value)) //
+            requires (!ranges::cxx14_port::is_rvalue_reference<T>::value))
         constexpr operator std::reference_wrapper<type>() const noexcept
         {
             return {get()};
         }
-        // clang-format off
         template<typename ...Args>
         constexpr auto CPP_auto_fun(operator())(Args &&...args) (const)
         (
             return invoke(static_cast<reference>(*t_), static_cast<Args &&>(args)...)
         )
-        // clang-format on
     };
 
     struct ref_fn
     {
         template(typename T)(
-            requires (!is_reference_wrapper_v<T>)) //
+            requires (!is_reference_wrapper_v<T>))
         constexpr reference_wrapper<T> operator()(T & t) const
         {
             return {t};
         }
-        /// \overload
         template<typename T>
         constexpr reference_wrapper<T> operator()(reference_wrapper<T> t) const
         {
             return t;
         }
-        /// \overload
         template<typename T>
         constexpr reference_wrapper<T> operator()(std::reference_wrapper<T> t) const
         {
@@ -137,8 +115,6 @@ namespace ranges
         }
     };
 
-    /// \ingroup group-functional
-    /// \sa `ref_fn`
     RANGES_INLINE_VARIABLE(ref_fn, ref)
 
     template<typename T>
@@ -151,20 +127,17 @@ namespace ranges
         {
             return static_cast<T &&>(t);
         }
-        /// \overload
         template<typename T>
         constexpr typename reference_wrapper<T>::reference operator()(reference_wrapper<T> t) const
             noexcept
         {
             return t.get();
         }
-        /// \overload
         template<typename T>
         constexpr T & operator()(std::reference_wrapper<T> t) const noexcept
         {
             return t.get();
         }
-        /// \overload
         template<typename T>
         constexpr T & operator()(ref_view<T> t) const noexcept
         {
@@ -172,14 +145,11 @@ namespace ranges
         }
     };
 
-    /// \ingroup group-functional
-    /// \sa `unwrap_reference_fn`
     RANGES_INLINE_VARIABLE(unwrap_reference_fn, unwrap_reference)
 
     template<typename T>
     using unwrap_reference_t = decltype(unwrap_reference(std::declval<T>()));
-    /// @}
-} // namespace ranges
+}
 
 #include <range/v3/detail/epilogue.hpp>
 

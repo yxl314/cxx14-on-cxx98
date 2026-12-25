@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """layer_guard / platform_guard CLI 集成测试（subprocess + 合成仓库）。
 
 只使用 Python 标准库门禁，不依赖 clang/cmake 等真实外部工具。
@@ -10,9 +9,6 @@ import os
 from support import write_text as _write
 
 
-# ---------------------------------------------------------------------------
-# 合成仓库
-# ---------------------------------------------------------------------------
 def _layer_rules():
     return {
         "version": 1,
@@ -80,9 +76,6 @@ def make_platform_repo(tmp_path, bad=True):
     return str(repo)
 
 
-# ---------------------------------------------------------------------------
-# layer_guard CLI
-# ---------------------------------------------------------------------------
 def test_layer_guard_selftest(run_cli):
     result = run_cli(["tools/layer_guard.py", "--selftest"])
     assert result.returncode == 0, result.stderr
@@ -138,9 +131,6 @@ def test_layer_guard_cli_missing_rules(run_cli, tmp_path):
     assert "找不到规则文件" in result.stderr
 
 
-# ---------------------------------------------------------------------------
-# platform_guard CLI
-# ---------------------------------------------------------------------------
 def test_platform_guard_selftest(run_cli):
     result = run_cli(["tools/platform_guard.py", "--selftest"])
     assert result.returncode == 0, result.stderr

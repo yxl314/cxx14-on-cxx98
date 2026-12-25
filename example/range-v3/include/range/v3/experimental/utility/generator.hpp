@@ -1,15 +1,3 @@
-/// \file
-// Range v3 library
-//
-//  Copyright Casey Carter 2017
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-//
 #ifndef RANGES_V3_EXPERIMENTAL_UTILITY_GENERATOR_HPP
 #define RANGES_V3_EXPERIMENTAL_UTILITY_GENERATOR_HPP
 
@@ -50,20 +38,16 @@
     "Use the latter at your own risk. "                                          \
     "(RANGES_SILENCE_COROUTINE_WARNING will silence this message.)")
 #endif
-#endif // RANGES_SILENCE_COROUTINE_WARNINGS
+#endif
 
 #include <range/v3/detail/prologue.hpp>
 
 namespace ranges
 {
-    /// \addtogroup group-view
-    /// @{
     namespace experimental
     {
-        // The type of size() for a sized_generator
         using generator_size_t = std::size_t;
 
-        // Type upon which to co_await to set the size of a sized_generator
         enum struct generator_size : generator_size_t
         {
             invalid = ~generator_size_t(0)
@@ -78,14 +62,12 @@ namespace ranges
             friend struct coroutine_owner;
             std::atomic<unsigned int> refcount_{1};
         };
-    } // namespace experimental
+    }
 
-    /// \cond
     namespace detail
     {
         inline void resume(RANGES_COROUTINES_NS::coroutine_handle<> coro)
         {
-            // Pre: coro refers to a suspended coroutine.
             RANGES_EXPECT(coro);
             RANGES_EXPECT(!coro.done());
             coro.resume();
@@ -102,13 +84,11 @@ namespace ranges
             {
                 x.swap(y);
             }
-        } // namespace coroutine_owner_
-    }     // namespace detail
-    /// \endcond
+        }
+    }
 
     namespace experimental
     {
-        // An owning coroutine_handle
         template<typename Promise>
         struct RANGES_EMPTY_BASES coroutine_owner
           : private RANGES_COROUTINES_NS::coroutine_handle<Promise>
@@ -180,9 +160,8 @@ namespace ranges
                 return *this;
             }
         };
-    } // namespace experimental
+    }
 
-    /// \cond
     namespace detail
     {
         template<typename Reference>
@@ -214,7 +193,7 @@ namespace ranges
             }
             template(typename Arg)(
                 requires convertible_to<Arg, Reference> AND
-                        ranges::cxx14_port::is_assignable<semiregular_box_t<Reference> &, Arg>::value) //
+                        ranges::cxx14_port::is_assignable<semiregular_box_t<Reference> &, Arg>::value)
             RANGES_COROUTINES_NS::suspend_always yield_value(Arg && arg) noexcept(
                 ranges::cxx14_port::is_nothrow_assignable<semiregular_box_t<Reference> &, Arg>::value)
             {
@@ -247,14 +226,11 @@ namespace ranges
             }
             RANGES_COROUTINES_NS::suspend_never initial_suspend() const noexcept
             {
-                // sized_generator doesn't suspend at its initial suspend point because...
                 return {};
             }
             RANGES_COROUTINES_NS::suspend_always await_transform(
                 experimental::generator_size size) noexcept
             {
-                // ...we need the coroutine set the size of the range first by
-                // co_awaiting on a generator_size.
                 size_ = size;
                 return {};
             }
@@ -267,8 +243,7 @@ namespace ranges
         private:
             experimental::generator_size size_ = experimental::generator_size::invalid;
         };
-    } // namespace detail
-    /// \endcond
+    }
 
     namespace experimental
     {
@@ -334,7 +309,7 @@ namespace ranges
             }
         };
 
-        template<typename Reference, typename Value /* = uncvref_t<Reference>*/>
+        template<typename Reference, typename Value >
         struct sized_generator : generator<Reference, Value>
         {
             using promise_type = detail::sized_generator_promise<Reference>;
@@ -358,13 +333,12 @@ namespace ranges
                 return static_cast<promise_type const &>(coro_.promise());
             }
         };
-    } // namespace experimental
+    }
 
-    /// @}
-} // namespace ranges
+}
 
 #include <range/v3/detail/epilogue.hpp>
 
-#endif // RANGES_CXX_COROUTINES >= RANGES_CXX_COROUTINES_TS1
+#endif
 
-#endif // RANGES_V3_EXPERIMENTAL_UTILITY_GENERATOR_HPP
+#endif

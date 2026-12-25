@@ -1,14 +1,4 @@
 
-// Copyright Aleksey Gurtovoy 2001-2004
-//
-// Distributed under the Boost Software License, Version 1.0. 
-// (See accompanying file LICENSE_1_0.txt or copy at 
-// http://www.boost.org/LICENSE_1_0.txt)
-//
-
-// Preprocessed version of "boost/mpl/inherit.hpp" header
-// -- DO NOT modify by hand!
-
 namespace boost { namespace mpl {
 
 template<
@@ -105,8 +95,6 @@ struct inherit5
 };
 
 BOOST_MPL_AUX_NA_SPEC(5, inherit5)
-
-/// primary template
 
 template<
       typename T1 = empty_base, typename T2 = empty_base

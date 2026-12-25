@@ -1,7 +1,3 @@
-/*
- * Copyright (c) 2018-2022 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #include <functional>
 #include <iterator>
 #include <list>
@@ -67,7 +63,6 @@ namespace
 TEST_CASE( "check that adapters correctly forward the result of the wrapped sorter",
            "[adapters]" )
 {
-    // Collections to "sort"
     cxx14::vector<int> vec;
     cxx14::list<int> li;
 
@@ -78,7 +73,6 @@ TEST_CASE( "check that adapters correctly forward the result of the wrapped sort
         >{};
         CHECK( sort(vec) == 42 );
 
-        // TODO: check with dedicated collection
     }
 
     SECTION( "hybrid_adapter" )
@@ -126,10 +120,7 @@ TEST_CASE( "check that adapters correctly forward the result of the wrapped sort
         >{};
         CHECK( sort(vec) == 42 );
 
-        // TODO: check with dedicated collection
     }
-
-    // TODO: small_array_adapter
 
     SECTION( "stable_adapter" )
     {

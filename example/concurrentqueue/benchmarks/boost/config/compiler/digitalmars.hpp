@@ -1,11 +1,3 @@
-//  Copyright (C) Christof Meerwald 2003
-//  Copyright (C) Dan Watkins 2003
-//
-//  Use, modification and distribution are subject to the
-//  Boost Software License, Version 1.0. (See accompanying file
-//  LICENSE_1_0.txt or copy at http://www.boost.org/LICENSE_1_0.txt)
-
-//  Digital Mars C++ compiler setup:
 #define BOOST_COMPILER __DMC_VERSION_STRING__
 
 #define BOOST_HAS_LONG_LONG
@@ -20,8 +12,6 @@
 #define BOOST_FUNCTION_SCOPE_USING_DECLARATION_BREAKS_ADL
 #endif
 
-//
-// has macros:
 #define BOOST_HAS_DIRENT_H
 #define BOOST_HAS_STDINT_H
 #define BOOST_HAS_WINTHREADS
@@ -31,9 +21,6 @@
 #define BOOST_HAS_LOG1P
 #endif
 
-//
-// Is this really the best way to detect whether the std lib is in namespace std?
-//
 #ifdef __cplusplus
 #include <cstddef>
 #endif
@@ -42,14 +29,10 @@
 #endif
 
 
-// check for exception handling support:
 #if !defined(_CPPUNWIND) && !defined(BOOST_NO_EXCEPTIONS)
 #  define BOOST_NO_EXCEPTIONS
 #endif
 
-//
-// C++0x features
-//
 #define BOOST_NO_CXX11_AUTO_DECLARATIONS
 #define BOOST_NO_CXX11_AUTO_MULTIDECLARATIONS
 #define BOOST_NO_CXX11_CHAR16_T
@@ -83,7 +66,6 @@
 #define BOOST_NO_CXX11_REF_QUALIFIERS
 #define BOOST_NO_CXX11_FINAL
 
-// C++ 14:
 #if !defined(__cpp_aggregate_nsdmi) || (__cpp_aggregate_nsdmi < 201304)
 #  define BOOST_NO_CXX14_AGGREGATE_NSDMI
 #endif
@@ -96,7 +78,7 @@
 #if !defined(__cpp_decltype_auto) || (__cpp_decltype_auto < 201304)
 #  define BOOST_NO_CXX14_DECLTYPE_AUTO
 #endif
-#if (__cplusplus < 201304) // There's no SD6 check for this....
+#if (__cplusplus < 201304)
 #  define BOOST_NO_CXX14_DIGIT_SEPARATORS
 #endif
 #if !defined(__cpp_generic_lambdas) || (__cpp_generic_lambdas < 201304)
@@ -115,8 +97,6 @@
 #if (__DMC__ <= 0x840)
 #error "Compiler not supported or configured - please reconfigure"
 #endif
-//
-// last known and checked version is ...:
 #if (__DMC__ > 0x848)
 #  if defined(BOOST_ASSERT_CONFIG)
 #     error "Unknown compiler version - please run the configure tests and report the results"

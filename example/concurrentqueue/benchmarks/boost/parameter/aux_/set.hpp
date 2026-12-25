@@ -1,7 +1,3 @@
-// Copyright Daniel Wallin 2006. Use, modification and distribution is
-// subject to the Boost Software License, Version 1.0. (See accompanying
-// file LICENSE_1_0.txt or copy at http://www.boost.org/LICENSE_1_0.txt)
-
 #ifndef BOOST_PARAMETER_SET_060912_HPP
 # define BOOST_PARAMETER_SET_060912_HPP
 
@@ -28,7 +24,7 @@ struct has_key_
     typedef typename mpl::has_key<Set, K>::type type;
 };
 
-}}} // namespace boost::parameter::aux
+}}}
 
 # else
 
@@ -57,10 +53,10 @@ struct has_key_
     > type;
 };
 
-}}} // namespace boost::parameter::aux
+}}}
 
 # endif
 
 
-#endif // BOOST_PARAMETER_SET_060912_HPP
+#endif
 

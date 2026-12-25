@@ -1,16 +1,3 @@
-/// \file
-// Range v3 library
-//
-//  Copyright Eric Niebler 2013-present
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-//
-
 #ifndef RANGES_V3_ACTION_SLICE_HPP
 #define RANGES_V3_ACTION_SLICE_HPP
 
@@ -31,8 +18,6 @@
 
 namespace ranges
 {
-    /// \addtogroup group-actions
-    /// @{
     namespace actions
     {
         struct slice_fn
@@ -42,7 +27,6 @@ namespace ranges
             using diff_t = range_difference_t<D>;
 
         public:
-            // Overloads for the pipe syntax: rng | actions::slice(from, to)
             template(typename D)(
                 requires integral<D>)
             constexpr auto operator()(D from, D to) const
@@ -143,11 +127,9 @@ namespace ranges
             }
         };
 
-        /// \relates actions::slice_fn
         RANGES_INLINE_VARIABLE(slice_fn, slice)
-    } // namespace actions
-    /// @}
-} // namespace ranges
+    }
+}
 
 #include <range/v3/detail/epilogue.hpp>
 

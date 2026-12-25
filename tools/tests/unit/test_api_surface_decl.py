@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """tools/api_surface_lib/decl.py 单元测试。
 
 用 fake cursor 模拟 libclang 节点，覆盖声明抽取的公开性过滤、
@@ -19,9 +18,6 @@ from clang_fixture import (CursorBase, Kind as _Kind, Location as _Loc,
                            WalkPreorderTU as _FakeTU)
 
 
-# ---------------------------------------------------------------------------
-# fake libclang 对象
-# ---------------------------------------------------------------------------
 class _Obj(types.SimpleNamespace):
     pass
 
@@ -79,9 +75,6 @@ def _patch_parts(monkeypatch, parts):
     monkeypatch.setattr(decl, "_public_parts", lambda cursor, config: list(parts))
 
 
-# ---------------------------------------------------------------------------
-# 基础访问器
-# ---------------------------------------------------------------------------
 def test_kind():
     assert decl._kind(FakeCursor(kind="CLASS_DECL")) == "CLASS_DECL"
 
@@ -113,9 +106,6 @@ def test_is_member():
     assert not decl._is_member("FUNCTION_DECL")
 
 
-# ---------------------------------------------------------------------------
-# 模块映射
-# ---------------------------------------------------------------------------
 def test_reference_patterns():
     inventory = {"modules": {
         "algorithm": {"files": ["bits/stl_algo.h", "algorithm$"]},
@@ -184,17 +174,14 @@ def test_modules_for_file(tmp_path):
     ref_file = os.path.join(repo, "include", "cxx14", "bits", "stl_algo.h")
     assert decl._modules_for_file(repo, inventory, "reference", ref_file,
                                   patterns) == ["algorithm"]
-    # target surface 合并 _target_modules
     target_patterns = decl._module_patterns(inventory, "target")
     target_file = os.path.join(repo, "include", "cxx14", "algorithm",
                                "algorithm.hpp")
     assert decl._modules_for_file(repo, inventory, "target", target_file,
                                   target_patterns) == ["algorithm"]
-    # target surface：patterns 未命中，由 _target_modules 兜底
     top_file = os.path.join(repo, "include", "cxx14", "algorithm")
     assert decl._modules_for_file(repo, inventory, "target", top_file,
                                   []) == ["algorithm"]
-    # 无匹配
     patterns = [(decl.re.compile("nomatch$"), "atomic")]
     assert decl._modules_for_file(repo, inventory, "reference",
                                   os.path.join(repo, "include/x.hpp"),
@@ -214,16 +201,12 @@ def test_include_headers():
     assert decl._include_headers(inventory, ["algorithm"], "target") == [
         "cxx14/algorithm/algorithm.hpp"]
     assert decl._include_headers(inventory, ["empty"], "reference") == []
-    # 重复头去重
     dup_inventory = {"modules": {"a": {"std": ["x"]},
                                  "b": {"std": ["x", "y"]}}}
     assert decl._include_headers(dup_inventory, ["a", "b"],
                                  "reference") == ["x", "y"]
 
 
-# ---------------------------------------------------------------------------
-# 源码 / 参数 / 签名
-# ---------------------------------------------------------------------------
 def test_source_falls_back_to_tokens():
     assert decl._source(FakeCursor(tokens=[_tok("int"), _tok("f()")]),
                         {}) == "int f()"
@@ -284,7 +267,6 @@ def test_function_signature_canonical_and_fallback():
     fallback.result_type = _Raiser()
     assert decl._function_signature(fallback, "FUNCTION_DECL", ["int"]) == \
         "(int)"
-    # cursor.type.spelling 抛异常 -> canonical 为空
     broken_type = FakeCursor()
     broken_type.type = _Raiser()
     assert decl._function_signature(broken_type, "FUNCTION_DECL", ["int"]) == \
@@ -326,20 +308,15 @@ def test_qualifiers_raising_accessors():
 
 
 def test_qualifiers_constructor_explicit():
-    # 无 is_explicit_method 属性（抛异常）时按声明文本补 explicit
     cursor = FakeCursor(kind="CONSTRUCTOR")
     assert "explicit" in decl._qualifiers(cursor, "CONSTRUCTOR",
                                           "explicit Widget()")
     cursor2 = FakeCursor(kind="CONSTRUCTOR")
     cursor2.is_explicit_method = lambda: True
     assert decl._qualifiers(cursor2, "CONSTRUCTOR", "") == ["explicit"]
-    # 非构造函数不补
     assert decl._qualifiers(FakeCursor(), "FUNCTION_DECL", "explicit f()") == []
 
 
-# ---------------------------------------------------------------------------
-# 基类 / 枚举 / 默认参数
-# ---------------------------------------------------------------------------
 def test_bases():
     virt = FakeCursor(kind="CXX_BASE_SPECIFIER", type_spelling="Base",
                       tokens=[_tok("virtual"), _tok("Base")],
@@ -371,9 +348,6 @@ def test_defaults_text():
     assert decl._defaults_text({}) == ""
 
 
-# ---------------------------------------------------------------------------
-# 行构造 / 填充
-# ---------------------------------------------------------------------------
 def _config(repo, **extra):
     config = {"_repo": repo, "filters": {"skip_segment_prefixes": ["_"],
                                          "skip_segments": ["detail"]},
@@ -453,7 +427,6 @@ def test_fill_function(monkeypatch):
     assert row["params"] == ["T v"]
     assert row["return_type"] == "int"
     assert row["signature"] == "void (int)"
-    # 声明来自 row 的 declaration，而不是 token
     row2 = {"declaration": "template <typename T> void f(T)"}
     decl._fill_function(row2, FakeCursor(spelling="f"), "FUNCTION_DECL", {})
     assert row2["template_params"] == "typename T"
@@ -500,7 +473,6 @@ def test_fill_enum():
     decl._fill_enum(row, cursor)
     assert row["enum_values"] == ["A=0"]
     assert row["underlying_type"] == "unsigned"
-    # enum_type 抛异常
     broken = FakeCursor(kind="ENUM_DECL")
     broken.enum_type = _Raiser()
     row2 = {}
@@ -520,9 +492,6 @@ def test_fill_alias():
     assert "underlying_type" not in row2
 
 
-# ---------------------------------------------------------------------------
-# 公开性 / 根命名空间
-# ---------------------------------------------------------------------------
 def test_record_identity_detail_target(monkeypatch):
     _patch_parts(monkeypatch, ["cxx14"])
     cursor = FakeCursor(spelling="f",
@@ -624,20 +593,15 @@ def test_should_consider_branches(monkeypatch):
     no_file = FakeCursor(spelling="f")
     no_file.location = _Loc(None)
     assert not decl._should_consider(no_file, "FUNCTION_DECL", "target", {})
-    # allow_name 命中
     config = {"allow_qualified_names": ["cxx14::*"]}
     assert decl._should_consider(cursor, "FUNCTION_DECL", "target", config)
-    # skip_symbol
     assert not decl._should_consider(FakeCursor(spelling="_x",
                                                 file_name="/repo/x.hpp"),
                                       "FUNCTION_DECL", "target", {})
-    # parts 为空 -> 通过
     _patch_parts(monkeypatch, [])
     assert decl._should_consider(cursor, "FUNCTION_DECL", "target", {})
-    # parts 含 detail -> 拒绝
     _patch_parts(monkeypatch, ["cxx14", "detail"])
     assert not decl._should_consider(cursor, "FUNCTION_DECL", "target", {})
-    # parts 正常
     _patch_parts(monkeypatch, ["cxx14", "algorithm"])
     assert decl._should_consider(cursor, "FUNCTION_DECL", "target", {})
 
@@ -648,17 +612,14 @@ def test_root_file_ok(monkeypatch):
     assert decl._root_file_ok(cursor, "target", {})
     _patch_parts(monkeypatch, ["std"])
     assert not decl._root_file_ok(cursor, "target", {})
-    # target 且无 parts -> False
     _patch_parts(monkeypatch, [])
     assert not decl._root_file_ok(cursor, "target", {})
-    # reference 且无 parts，global 模式命中/不命中
     assert decl._root_file_ok(FakeCursor(file_name="/usr/include/stdint.h"),
                               "reference",
                               {"global_file_patterns": ["/stdint.h$"]})
     assert not decl._root_file_ok(FakeCursor(file_name="/usr/include/other.h"),
                                   "reference",
                                   {"global_file_patterns": ["/stdint.h$"]})
-    # 自定义 root
     _patch_parts(monkeypatch, ["special"])
     assert decl._root_file_ok(cursor, "target", {"root": "special"})
 
@@ -672,29 +633,23 @@ def test_cursor_row_branches(monkeypatch):
     no_file = FakeCursor(spelling="f")
     no_file.location = _Loc(None)
     assert decl._cursor_row(no_file, "target", {}, [], {}, {}) is None
-    # root 不对
     monkeypatch.setattr(decl, "_root_file_ok", lambda *a: False)
     assert decl._cursor_row(FakeCursor(spelling="f"), "target", {}, [], {},
                             {}) is None
-    # should_consider 为 False
     monkeypatch.setattr(decl, "_root_file_ok", lambda *a: True)
     monkeypatch.setattr(decl, "_should_consider", lambda *a: False)
     assert decl._cursor_row(FakeCursor(spelling="f"), "target", {}, [], {},
                             {}) is None
-    # 成员非 public
     monkeypatch.setattr(decl, "_should_consider", lambda *a: True)
     monkeypatch.setattr(api_inventory, "_is_public", lambda c: False)
     assert decl._cursor_row(FakeCursor(spelling="m", kind="CXX_METHOD"),
                             "target", {}, [], {}, {}) is None
-    # 非成员 -> _record
     monkeypatch.setattr(decl, "_record", lambda *a: {"ok": True})
     assert decl._cursor_row(FakeCursor(spelling="f"), "target", {}, [], {},
                             {}) == {"ok": True}
-    # 成员 public -> _record
     monkeypatch.setattr(api_inventory, "_is_public", lambda c: True)
     assert decl._cursor_row(FakeCursor(spelling="m", kind="CXX_METHOD"),
                             "target", {}, [], {}, {}) == {"ok": True}
-    # 异常分支
     monkeypatch.setattr(decl, "_root_file_ok",
                         lambda *a: (_ for _ in ()).throw(RuntimeError()))
     assert decl._cursor_row(FakeCursor(spelling="f"), "target", {}, [], {},
@@ -710,9 +665,6 @@ def test_cursor_row_record_returns_none(monkeypatch):
                             {}) is None
 
 
-# ---------------------------------------------------------------------------
-# 重声明合并 / 重载编号
-# ---------------------------------------------------------------------------
 def _row(**kwargs):
     row = common.base_row("target", "algorithm")
     row.update(kwargs)
@@ -727,7 +679,6 @@ def test_merge_row_insert_and_merge():
                  redeclarations=0)
     decl._merge_row(rows, first, cursor)
     assert list(rows) == ["usr:f"]
-    # 重复：合并 modules/include_headers 并增加 redeclarations
     second = _row(name="f", usr="usr:f", source_file="b.hpp", line=2,
                   modules=["atomic", "algorithm"],
                   include_headers=["a.hpp", "b.hpp"], redeclarations=3)
@@ -736,7 +687,6 @@ def test_merge_row_insert_and_merge():
     assert merged["redeclarations"] == 1
     assert merged["modules"] == ["algorithm", "atomic"]
     assert merged["include_headers"] == ["a.hpp", "b.hpp"]
-    # 定义覆盖
     definition = _row(name="f", usr="usr:f", source_file="c.hpp", line=3,
                       modules=["container"], include_headers=["c.hpp"],
                       redeclarations=0, signature="void f()")
@@ -772,9 +722,6 @@ def test_assign_overloads():
     assert rows[2]["group_size"] == 1
 
 
-# ---------------------------------------------------------------------------
-# extract / build_hub
-# ---------------------------------------------------------------------------
 def test_extract(monkeypatch, tmp_path):
     repo = str(tmp_path)
     inventory = {"modules": {"algorithm": {"files": ["algorithm$"]}},

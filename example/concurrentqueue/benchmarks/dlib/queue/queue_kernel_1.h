@@ -1,5 +1,3 @@
-// Copyright (C) 2003  Davis E. King (davis@dlib.net)
-// License: Boost Software License   See LICENSE.txt for the full license.
 #ifndef DLIB_QUEUE_KERNEl_1_
 #define DLIB_QUEUE_KERNEl_1_
 
@@ -19,32 +17,6 @@ namespace dlib
     class queue_kernel_1 : public enumerable<T>,
                            public remover<T>
     {
-
-        /*!
-            INITIAL VALUE
-                queue_size == 0   
-                current_element == 0
-                at_start_ == true
-            
-            CONVENTION
-                queue_size == the number of elements in the queue
-                at_start() == at_start_
-                current_element_valid() == (current_element != 0)
-                element() == current_element->item
-
-                if (queue_size > 0)
-                {
-                    in points to the last element to be inserted into the queue
-                    out points to the next element to be dequeued
-
-                    each node points to the node inserted after it except for the most 
-                    recently inserted node
-
-                    current_element == 0
-                }
-                
-        !*/
-
 
         struct node
         {
@@ -97,12 +69,10 @@ namespace dlib
                 queue_kernel_1& item
             );
 
-            // functions from the remover interface
             inline void remove_any (
                 T& item
             );
 
-            // functions from the enumerable interface
             inline size_t size (
             ) const;
 
@@ -130,17 +100,6 @@ namespace dlib
                 node* start,
                 unsigned long length
             );
-            /*!
-                requires
-                    - start points to a node in a singly linked list 
-                    - start->last points to the next node in the list 
-                    - there are at least length nodes in the list beginning with start
-                ensures
-                    - length nodes have been deleted starting with the node pointed 
-                      to by start
-            !*/
-
-            // data members
 
             node* in;
             node* out;
@@ -148,9 +107,8 @@ namespace dlib
             mutable node* current_element;
             mutable bool at_start_;
 
-            // restricted functions
-            queue_kernel_1(queue_kernel_1&);        // copy constructor
-            queue_kernel_1& operator=(queue_kernel_1&);    // assignment operator
+            queue_kernel_1(queue_kernel_1&);
+            queue_kernel_1& operator=(queue_kernel_1&);
 
     };
 
@@ -191,12 +149,6 @@ namespace dlib
         }
     }
 
-// ----------------------------------------------------------------------------------------
-// ----------------------------------------------------------------------------------------
-    // member function definitions
-// ----------------------------------------------------------------------------------------
-// ----------------------------------------------------------------------------------------
-
     template <
         typename T,
         typename mem_manager
@@ -207,8 +159,6 @@ namespace dlib
     {
         delete_nodes(out,queue_size);
     }
-
-// ----------------------------------------------------------------------------------------
 
     template <
         typename T,
@@ -221,11 +171,8 @@ namespace dlib
         delete_nodes(out,queue_size);
         queue_size = 0;
 
-        // put the enumerator at the start
         reset();
     }
-
-// ----------------------------------------------------------------------------------------
 
     template <
         typename T,
@@ -236,10 +183,8 @@ namespace dlib
         T& item
     )
     {
-        // make new node
         node* temp = new node;
 
-        // swap item into new node
         exchange(item,temp->item);
         
         if (queue_size == 0)
@@ -247,16 +192,12 @@ namespace dlib
         else
             in->last = temp;
 
-        // make in point to the new node
         in = temp;
         
         ++queue_size;
 
-        // put the enumerator at the start
         reset();
     }
-
-// ----------------------------------------------------------------------------------------
 
     template <
         typename T,
@@ -267,7 +208,6 @@ namespace dlib
         T& item
     )
     {
-        // swap out into item
         exchange(item,out->item);
 
         --queue_size;
@@ -280,18 +220,13 @@ namespace dlib
         {
             node* temp = out;
             
-            // move out pointer to the next element in the queue
             out = out->last;
 
-            // delete old node
             delete temp;
         }
 
-        // put the enumerator at the start
         reset();
     }
-
-// ----------------------------------------------------------------------------------------
 
     template <
         typename T,
@@ -319,11 +254,8 @@ namespace dlib
             item.queue_size = 0;
         }
 
-        // put the enumerator at the start
         reset();
     }
-
-// ----------------------------------------------------------------------------------------
 
     template <
         typename T,
@@ -336,8 +268,6 @@ namespace dlib
         return out->item;
     }
 
-// ----------------------------------------------------------------------------------------
-
     template <
         typename T,
         typename mem_manager
@@ -348,8 +278,6 @@ namespace dlib
     {
         return out->item;
     }
-
-// ----------------------------------------------------------------------------------------
 
     template <
         typename T,
@@ -379,12 +307,6 @@ namespace dlib
         item.at_start_ = at_start_temp;
     }
 
-// ----------------------------------------------------------------------------------------
-// ----------------------------------------------------------------------------------------
-    // enumerable function definitions
-// ----------------------------------------------------------------------------------------
-// ----------------------------------------------------------------------------------------
-
     template <
         typename T,
         typename mem_manager
@@ -396,8 +318,6 @@ namespace dlib
         return at_start_;
     }
 
-// ----------------------------------------------------------------------------------------
-
     template <
         typename T,
         typename mem_manager
@@ -408,8 +328,6 @@ namespace dlib
     {
         return queue_size;
     }
-
-// ----------------------------------------------------------------------------------------
 
     template <
         typename T,
@@ -423,8 +341,6 @@ namespace dlib
         current_element = 0;
     }
 
-// ----------------------------------------------------------------------------------------
-
     template <
         typename T,
         typename mem_manager
@@ -435,8 +351,6 @@ namespace dlib
     {
         return (current_element != 0);
     }
-
-// ----------------------------------------------------------------------------------------
 
     template <
         typename T,
@@ -449,8 +363,6 @@ namespace dlib
         return current_element->item;
     }
 
-// ----------------------------------------------------------------------------------------
-
     template <
         typename T,
         typename mem_manager
@@ -461,8 +373,6 @@ namespace dlib
     {
         return current_element->item;
     }
-
-// ----------------------------------------------------------------------------------------
 
     template <
         typename T,
@@ -475,7 +385,6 @@ namespace dlib
         if (at_start_)
         {
             at_start_ = false;
-            // if the queue is empty then there is nothing to do
             if (queue_size == 0)
             {
                 return false;
@@ -488,7 +397,6 @@ namespace dlib
         }
         else
         {
-            // if we are at the last element then the enumeration has finished
             if (current_element == in || current_element == 0)
             {
                 current_element = 0;
@@ -502,12 +410,6 @@ namespace dlib
         }
     }
 
-// ----------------------------------------------------------------------------------------
-// ----------------------------------------------------------------------------------------
-    // remover function definitions
-// ----------------------------------------------------------------------------------------
-// ----------------------------------------------------------------------------------------
-
     template <
         typename T,
         typename mem_manager
@@ -519,12 +421,6 @@ namespace dlib
     {
         dequeue(item);
     }
-
-// ----------------------------------------------------------------------------------------
-// ----------------------------------------------------------------------------------------
-    // private member function definitions
-// ----------------------------------------------------------------------------------------
-// ----------------------------------------------------------------------------------------
 
     template <
         typename T,
@@ -546,9 +442,7 @@ namespace dlib
         }
     }
 
-// ----------------------------------------------------------------------------------------
-
 }
 
-#endif // DLIB_QUEUE_KERNEl_1_
+#endif
 

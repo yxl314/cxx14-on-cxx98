@@ -1,16 +1,3 @@
-/// \file
-// Range v3 library
-//
-//  Copyright Eric Niebler 2013-present
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-//
-
 #ifndef RANGES_V3_UTILITY_COMMON_TUPLE_HPP
 #define RANGES_V3_UTILITY_COMMON_TUPLE_HPP
 
@@ -34,7 +21,6 @@
 
 namespace ranges
 {
-    /// \cond
     namespace detail
     {
         template<typename... Us, typename Tup, std::size_t... Is>
@@ -58,7 +44,7 @@ namespace ranges
         template<std::size_t N, typename... Ts, typename... Us>
         inline constexpr bool argsignable<args_<N, Ts...>, args_<N, Us...>> =
             (std::is_assignable_v<Ts &, Us> && ...);
-#endif // RANGES_WORKAROUND_MSVC_786312
+#endif
 
         template<std::size_t N, typename... Ts>
         struct args_
@@ -67,19 +53,19 @@ namespace ranges
             args_(args_<N, Us...>, meta::if_c<
 #ifdef RANGES_WORKAROUND_MSVC_786312
                                        argstructible<args_, args_<N, Us...>>
-#else  // ^^^ workaround / no workaround vvv
+#else
                                        meta::and_c<META_IS_CONSTRUCTIBLE(Ts,
                                                                          Us)...>::value
-#endif // RANGES_WORKAROUND_MSVC_786312
+#endif
                                        > * = nullptr)
             {}
             template<typename... Us>
             meta::if_c<
 #ifdef RANGES_WORKAROUND_MSVC_786312
                 argsignable<args_, args_<N, Us...>>,
-#else  // ^^^ workaround / no workaround vvv
+#else
                 meta::and_c<ranges::cxx14_port::is_assignable<Ts &, Us>::value...>::value,
-#endif // RANGES_WORKAROUND_MSVC_786312
+#endif
                 args_ &>
             operator=(args_<N, Us...>)
             {
@@ -90,8 +76,7 @@ namespace ranges
         using args = args_<sizeof...(Ts), Ts...>;
         template<typename... Ts>
         using rargs = args_<sizeof...(Ts), Ts &...>;
-    } // namespace detail
-    /// \endcond
+    }
 
     template<typename... Ts>
     struct common_tuple : _tuple_wrapper_::forward_tuple_interface<std::tuple<Ts...>>
@@ -113,60 +98,59 @@ namespace ranges
         };
 
     public:
-        // Construction
         CPP_member
-        CPP_ctor(common_tuple)()( //
-            noexcept( //
+        CPP_ctor(common_tuple)()(
+            noexcept(
                 meta::and_c<ranges::cxx14_port::is_nothrow_default_constructible<Ts>::value...>::value)
                 requires default_constructible<std::tuple<Ts...>>)
           : common_tuple::forward_tuple_interface{}
         {}
         template(typename... Us)(
             requires constructible_from<detail::args<Ts...>, detail::args<Us...>>)
-        explicit common_tuple(Us &&... us) //
+        explicit common_tuple(Us &&... us)
             noexcept(meta::and_c<ranges::cxx14_port::is_nothrow_constructible<Ts, Us>::value...>::value)
           : common_tuple::forward_tuple_interface{static_cast<Us &&>(us)...}
         {}
         template(typename... Us)(
             requires constructible_from<detail::args<Ts...>, detail::rargs<Us...>>)
-        common_tuple(std::tuple<Us...> & that) //
+        common_tuple(std::tuple<Us...> & that)
             noexcept(
-                meta::and_c<ranges::cxx14_port::is_nothrow_constructible<Ts, Us &>::value...>::value) //
+                meta::and_c<ranges::cxx14_port::is_nothrow_constructible<Ts, Us &>::value...>::value)
           : common_tuple(that, meta::make_index_sequence<sizeof...(Ts)>{})
         {}
         template(typename... Us)(
             requires constructible_from<detail::args<Ts...>, detail::rargs<Us const...>>)
-        common_tuple(std::tuple<Us...> const & that) //
+        common_tuple(std::tuple<Us...> const & that)
             noexcept(meta::and_c<
-                     ranges::cxx14_port::is_nothrow_constructible<Ts, Us const &>::value...>::value) //
+                     ranges::cxx14_port::is_nothrow_constructible<Ts, Us const &>::value...>::value)
           : common_tuple(that, meta::make_index_sequence<sizeof...(Ts)>{})
         {}
         template(typename... Us)(
             requires constructible_from<detail::args<Ts...>, detail::args<Us...>>)
-        common_tuple(std::tuple<Us...> && that) //
+        common_tuple(std::tuple<Us...> && that)
             noexcept(
-                meta::and_c<ranges::cxx14_port::is_nothrow_constructible<Ts, Us>::value...>::value) //
+                meta::and_c<ranges::cxx14_port::is_nothrow_constructible<Ts, Us>::value...>::value)
           : common_tuple(std::move(that), meta::make_index_sequence<sizeof...(Ts)>{})
         {}
         template(typename... Us)(
             requires constructible_from<detail::args<Ts...>, detail::rargs<Us...>>)
-        common_tuple(common_tuple<Us...> & that) //
+        common_tuple(common_tuple<Us...> & that)
             noexcept(
-                meta::and_c<ranges::cxx14_port::is_nothrow_constructible<Ts, Us &>::value...>::value) //
+                meta::and_c<ranges::cxx14_port::is_nothrow_constructible<Ts, Us &>::value...>::value)
           : common_tuple(that, meta::make_index_sequence<sizeof...(Ts)>{})
         {}
         template(typename... Us)(
             requires constructible_from<detail::args<Ts...>, detail::rargs<Us const...>>)
-        common_tuple(common_tuple<Us...> const & that) //
+        common_tuple(common_tuple<Us...> const & that)
             noexcept(meta::and_c<
-                     ranges::cxx14_port::is_nothrow_constructible<Ts, Us const &>::value...>::value) //
+                     ranges::cxx14_port::is_nothrow_constructible<Ts, Us const &>::value...>::value)
           : common_tuple(that, meta::make_index_sequence<sizeof...(Ts)>{})
         {}
         template(typename... Us)(
             requires constructible_from<detail::args<Ts...>, detail::args<Us...>>)
-        common_tuple(common_tuple<Us...> && that) //
+        common_tuple(common_tuple<Us...> && that)
             noexcept(
-                meta::and_c<ranges::cxx14_port::is_nothrow_constructible<Ts, Us>::value...>::value) //
+                meta::and_c<ranges::cxx14_port::is_nothrow_constructible<Ts, Us>::value...>::value)
           : common_tuple(std::move(that), meta::make_index_sequence<sizeof...(Ts)>{})
         {}
 
@@ -179,10 +163,9 @@ namespace ranges
             return *this;
         }
 
-        // Assignment
         template(typename... Us)(
             requires ranges::cxx14_port::is_assignable<detail::args<Ts...> &,
-                                        detail::rargs<Us...>>::value) //
+                                        detail::rargs<Us...>>::value)
         common_tuple & operator=(std::tuple<Us...> & that) noexcept(
             meta::and_c<ranges::cxx14_port::is_nothrow_assignable<Ts &, Us &>::value...>::value)
         {
@@ -191,7 +174,7 @@ namespace ranges
         }
         template(typename... Us)(
             requires ranges::cxx14_port::is_assignable<detail::args<Ts...> &,
-                                        detail::rargs<Us const...>>::value) //
+                                        detail::rargs<Us const...>>::value)
         common_tuple & operator=(std::tuple<Us...> const & that) noexcept(
             meta::and_c<ranges::cxx14_port::is_nothrow_assignable<Ts &, Us const &>::value...>::value)
         {
@@ -200,7 +183,7 @@ namespace ranges
         }
         template(typename... Us)(
             requires ranges::cxx14_port::is_assignable<detail::args<Ts...> &,
-                                        detail::args<Us...>>::value) //
+                                        detail::args<Us...>>::value)
         common_tuple & operator=(std::tuple<Us...> && that) noexcept(
             meta::and_c<ranges::cxx14_port::is_nothrow_assignable<Ts &, Us>::value...>::value)
         {
@@ -237,7 +220,6 @@ namespace ranges
             return *this;
         }
 
-        // Conversion
         template(typename... Us)(
             requires constructible_from<detail::args<Us...>, detail::rargs<Ts...>>)
         operator std::tuple<Us...>() & noexcept(
@@ -265,7 +247,6 @@ namespace ranges
         }
     };
 
-    // Logical operators
 #define LOGICAL_OP(OP, CONCEPT)                                                    \
     template(typename... Ts, typename... Us)(                                      \
         requires and_v<CONCEPT<Ts, Us>...>)                                        \
@@ -285,7 +266,6 @@ namespace ranges
     {                                                                              \
         return a.base() OP b;                                                      \
     }                                                                              \
-    /**/
     LOGICAL_OP(==, equality_comparable_with)
     LOGICAL_OP(!=, equality_comparable_with)
     LOGICAL_OP(<, totally_ordered_with)
@@ -306,8 +286,6 @@ namespace ranges
         }
     };
 
-    /// \ingroup group-utility
-    /// \sa `make_common_tuple_fn`
     RANGES_INLINE_VARIABLE(make_common_tuple_fn, make_common_tuple)
 
     template<typename F, typename S>
@@ -320,48 +298,46 @@ namespace ranges
         }
 
     public:
-        // Construction
         CPP_member
-        CPP_ctor(common_pair)()( //
-            noexcept(ranges::cxx14_port::is_nothrow_default_constructible<F>::value && //
-                     ranges::cxx14_port::is_nothrow_default_constructible<S>::value) //
+        CPP_ctor(common_pair)()(
+            noexcept(ranges::cxx14_port::is_nothrow_default_constructible<F>::value &&
+                     ranges::cxx14_port::is_nothrow_default_constructible<S>::value)
             requires default_constructible<F> && default_constructible<S>)
           : std::pair<F, S>{}
         {}
         template(typename F2, typename S2)(
             requires constructible_from<F, F2> AND constructible_from<S, S2>)
-        common_pair(F2 && f2, S2 && s2) //
+        common_pair(F2 && f2, S2 && s2)
             noexcept(ranges::cxx14_port::is_nothrow_constructible<F, F2>::value &&
-                     ranges::cxx14_port::is_nothrow_constructible<S, S2>::value) //
+                     ranges::cxx14_port::is_nothrow_constructible<S, S2>::value)
           : std::pair<F, S>{static_cast<F2 &&>(f2), static_cast<S2 &&>(s2)}
         {}
         template(typename F2, typename S2)(
             requires constructible_from<F, F2 &> AND constructible_from<S, S2 &>)
-        common_pair(std::pair<F2, S2> & that) //
+        common_pair(std::pair<F2, S2> & that)
             noexcept(ranges::cxx14_port::is_nothrow_constructible<F, F2 &>::value &&
-                     ranges::cxx14_port::is_nothrow_constructible<S, S2 &>::value) //
+                     ranges::cxx14_port::is_nothrow_constructible<S, S2 &>::value)
           : std::pair<F, S>{that.first, that.second}
         {}
         template(typename F2, typename S2)(
             requires constructible_from<F, F2 const &> AND
                 constructible_from<S, S2 const &>)
-        common_pair(std::pair<F2, S2> const & that) //
+        common_pair(std::pair<F2, S2> const & that)
             noexcept(ranges::cxx14_port::is_nothrow_constructible<F, F2 const &>::value &&
-                     ranges::cxx14_port::is_nothrow_constructible<S, S2 const &>::value) //
+                     ranges::cxx14_port::is_nothrow_constructible<S, S2 const &>::value)
           : std::pair<F, S>{that.first, that.second}
         {}
         template(typename F2, typename S2)(
             requires constructible_from<F, F2> AND constructible_from<S, S2>)
-        common_pair(std::pair<F2, S2> && that) //
+        common_pair(std::pair<F2, S2> && that)
             noexcept(ranges::cxx14_port::is_nothrow_constructible<F, F2>::value &&
-                     ranges::cxx14_port::is_nothrow_constructible<S, S2>::value) //
+                     ranges::cxx14_port::is_nothrow_constructible<S, S2>::value)
           : std::pair<F, S>{std::forward<F2>(that.first), std::forward<S2>(that.second)}
         {}
 
-        // Conversion
         template(typename F2, typename S2)(
             requires constructible_from<F2, F &> AND constructible_from<S2, S &>)
-        operator std::pair<F2, S2>() & //
+        operator std::pair<F2, S2>() &
             noexcept(ranges::cxx14_port::is_nothrow_constructible<F2, F &>::value &&
                      ranges::cxx14_port::is_nothrow_constructible<S2, S &>::value)
         {
@@ -370,7 +346,7 @@ namespace ranges
         template(typename F2, typename S2)(
             requires constructible_from<F2, F const &> AND
                 constructible_from<S2, S const &>)
-        operator std::pair<F2, S2>() const & //
+        operator std::pair<F2, S2>() const &
             noexcept(ranges::cxx14_port::is_nothrow_constructible<F2, F const &>::value &&
                      ranges::cxx14_port::is_nothrow_constructible<S2, S const &>::value)
         {
@@ -385,10 +361,9 @@ namespace ranges
             return {std::forward<F>(this->first), std::forward<S>(this->second)};
         }
 
-        // Assignment
         template(typename F2, typename S2)(
             requires assignable_from<F &, F2 &> AND assignable_from<S &, S2 &>)
-        common_pair & operator=(std::pair<F2, S2> & that) //
+        common_pair & operator=(std::pair<F2, S2> & that)
             noexcept(ranges::cxx14_port::is_nothrow_assignable<F &, F2 &>::value &&
                      ranges::cxx14_port::is_nothrow_assignable<S &, S2 &>::value)
         {
@@ -399,7 +374,7 @@ namespace ranges
         template(typename F2, typename S2)(
             requires assignable_from<F &, F2 const &> AND
                 assignable_from<S &, S2 const &>)
-        common_pair & operator=(std::pair<F2, S2> const & that) //
+        common_pair & operator=(std::pair<F2, S2> const & that)
             noexcept(ranges::cxx14_port::is_nothrow_assignable<F &, F2 const &>::value &&
                      ranges::cxx14_port::is_nothrow_assignable<S &, S2 const &>::value)
         {
@@ -409,7 +384,7 @@ namespace ranges
         }
         template(typename F2, typename S2)(
             requires assignable_from<F &, F2> AND assignable_from<S &, S2>)
-        common_pair & operator=(std::pair<F2, S2> && that) //
+        common_pair & operator=(std::pair<F2, S2> && that)
             noexcept(ranges::cxx14_port::is_nothrow_assignable<F &, F2>::value &&
                      ranges::cxx14_port::is_nothrow_assignable<S &, S2>::value)
         {
@@ -421,7 +396,7 @@ namespace ranges
         template(typename F2, typename S2)(
             requires assignable_from<F const &, F2 &> AND
                 assignable_from<S const &, S2 &>)
-        common_pair const & operator=(std::pair<F2, S2> & that) const //
+        common_pair const & operator=(std::pair<F2, S2> & that) const
             noexcept(ranges::cxx14_port::is_nothrow_assignable<F const &, F2 &>::value &&
                      ranges::cxx14_port::is_nothrow_assignable<S const &, S2 &>::value)
         {
@@ -432,7 +407,7 @@ namespace ranges
         template(typename F2, typename S2)(
             requires assignable_from<F const &, F2 const &> AND
                         assignable_from<S const &, S2 const &>)
-        common_pair const & operator=(std::pair<F2, S2> const & that) const //
+        common_pair const & operator=(std::pair<F2, S2> const & that) const
             noexcept(ranges::cxx14_port::is_nothrow_assignable<F const &, F2 const &>::value &&
                      ranges::cxx14_port::is_nothrow_assignable<S const &, S2 const &>::value)
         {
@@ -442,7 +417,7 @@ namespace ranges
         }
         template(typename F2, typename S2)(
             requires assignable_from<F const &, F2> AND assignable_from<S const &, S2>)
-        common_pair const & operator=(std::pair<F2, S2> && that) const //
+        common_pair const & operator=(std::pair<F2, S2> && that) const
             noexcept(ranges::cxx14_port::is_nothrow_assignable<F const &, F2 &&>::value &&
                      ranges::cxx14_port::is_nothrow_assignable<S const &, S2 &&>::value)
         {
@@ -452,7 +427,6 @@ namespace ranges
         }
     };
 
-    // Logical operators
     template(typename F1, typename S1, typename F2, typename S2)(
         requires equality_comparable_with<F1, F2> AND equality_comparable_with<S1, S2>)
     bool operator==(common_pair<F1, S1> const & a, common_pair<F2, S2> const & b)
@@ -508,7 +482,6 @@ namespace ranges
     {                                                                              \
         return RET;                                                                \
     }                                                                              \
-    /**/
     LOGICAL_OP(!=, equality_comparable_with, !(a == b))
     LOGICAL_OP(<=, totally_ordered_with, !(b < a))
     LOGICAL_OP(>, totally_ordered_with, (b < a))
@@ -519,7 +492,7 @@ namespace ranges
     {
         template<typename First, typename Second, typename F = bind_element_t<First>,
                  typename S = bind_element_t<Second>>
-        common_pair<F, S> operator()(First && f, Second && s) const //
+        common_pair<F, S> operator()(First && f, Second && s) const
             noexcept(ranges::cxx14_port::is_nothrow_constructible<F, unwrap_reference_t<First>>::value &&
                      ranges::cxx14_port::is_nothrow_constructible<F, unwrap_reference_t<Second>>::value)
         {
@@ -528,11 +501,8 @@ namespace ranges
         }
     };
 
-    /// \ingroup group-utility
-    /// \sa `make_common_pair_fn`
     RANGES_INLINE_VARIABLE(make_common_pair_fn, make_common_pair)
 
-    /// \cond
     namespace detail
     {
         template<typename, typename, typename, typename = void>
@@ -558,14 +528,11 @@ namespace ranges
           : meta::lazy::let<meta::lazy::invoke<
                 TupleLike, meta::lazy::_t<common_reference<Ts, Us>>...>>
         {};
-    } // namespace detail
-    /// \endcond
-} // namespace ranges
+    }
+}
 
-/// \cond
 namespace concepts
 {
-    // common_type for pairs
     template<typename F1, typename S1, typename F2, typename S2>
     struct common_type<std::pair<F1, S1>, ranges::common_pair<F2, S2>>
       : ranges::detail::common_type_tuple_like<
@@ -584,7 +551,6 @@ namespace concepts
                                                ranges::common_pair<F2, S2>,
                                                meta::quote<ranges::common_pair>>
     {};
-    // common_type for tuples
     template<typename... Ts, typename... Us>
     struct common_type<ranges::common_tuple<Ts...>, std::tuple<Us...>>
       : ranges::detail::common_type_tuple_like<
@@ -604,7 +570,6 @@ namespace concepts
                                                meta::quote<ranges::common_tuple>>
     {};
 
-    // common reference for pairs
     template<typename F1, typename S1, typename F2, typename S2,
              template<typename> class Qual1, template<typename> class Qual2>
     struct basic_common_reference<ranges::common_pair<F1, S1>, std::pair<F2, S2>, Qual1,
@@ -629,7 +594,6 @@ namespace concepts
                                               ranges::common_pair<Qual2<F2>, Qual2<S2>>,
                                               meta::quote<ranges::common_pair>>
     {};
-    // common reference for tuples
     template<typename... Ts, typename... Us, template<typename> class Qual1,
              template<typename> class Qual2>
     struct basic_common_reference<ranges::common_tuple<Ts...>, std::tuple<Us...>, Qual1,
@@ -654,8 +618,7 @@ namespace concepts
                                               ranges::common_tuple<Qual2<Us>...>,
                                               meta::quote<ranges::common_tuple>>
     {};
-} // namespace concepts
-/// \endcond
+}
 
 RANGES_DIAGNOSTIC_PUSH
 RANGES_DIAGNOSTIC_IGNORE_MISMATCHED_TAGS
@@ -692,7 +655,6 @@ RANGES_BEGIN_NAMESPACE_VERSION
     template<typename...>
     struct common_type;
 
-    // common_type for pairs
     template<typename F1, typename S1, typename F2, typename S2>
     struct common_type<std::pair<F1, S1>, ::ranges::common_pair<F2, S2>>
       : ::ranges::detail::common_type_tuple_like<
@@ -711,7 +673,6 @@ RANGES_BEGIN_NAMESPACE_VERSION
                                                ::ranges::common_pair<F2, S2>,
                                                ::meta::quote<::ranges::common_pair>>
     {};
-    // common_type for tuples
     template<typename... Ts, typename... Us>
     struct common_type<::ranges::common_tuple<Ts...>, std::tuple<Us...>>
       : ::ranges::detail::common_type_tuple_like<
@@ -734,7 +695,6 @@ RANGES_BEGIN_NAMESPACE_VERSION
     template<typename, typename, template<typename> class, template<typename> class>
     struct basic_common_reference;
 
-    // common reference for pairs
     template<typename F1, typename S1, typename F2, typename S2,
              template<typename> class Qual1, template<typename> class Qual2>
     struct basic_common_reference<::ranges::common_pair<F1, S1>, std::pair<F2, S2>, Qual1,
@@ -759,7 +719,6 @@ RANGES_BEGIN_NAMESPACE_VERSION
                                               ::ranges::common_pair<Qual2<F2>, Qual2<S2>>,
                                               ::meta::quote<::ranges::common_pair>>
     {};
-    // common reference for tuples
     template<typename... Ts, typename... Us, template<typename> class Qual1,
              template<typename> class Qual2>
     struct basic_common_reference<::ranges::common_tuple<Ts...>, std::tuple<Us...>, Qual1,
@@ -785,7 +744,7 @@ RANGES_BEGIN_NAMESPACE_VERSION
                                               ::meta::quote<::ranges::common_tuple>>
     {};
 RANGES_END_NAMESPACE_VERSION
-#endif // RANGES_CXX_VER > RANGES_CXX_STD_17
+#endif
 RANGES_END_NAMESPACE_STD
 RANGES_DIAGNOSTIC_POP
 

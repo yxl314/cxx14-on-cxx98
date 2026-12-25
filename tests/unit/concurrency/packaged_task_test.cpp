@@ -1,16 +1,3 @@
-// Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
-// 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
-// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
-
-// packaged_task 单元测试：R(Args...) 构造/operator()/valid/get_future/reset/
-// tag 移动/swap、0~7 元实参、异常经 future 传播、未调用析构 broken_promise、
-// move-only 可调用体（tag 载体 0~8 元）、无 result_type 依赖。
-//
-// 契约行：docs/test-contract/concurrency.md #18。
-// 全部单线程执行，无 sleep/调度依赖。
-
 #include <gtest/gtest.h>
 
 #include <cxx14/concurrency/concurrency.hpp>
@@ -25,7 +12,6 @@ bool code_is(const cxx14::future_error &__e, cxx14::future_errc __errc)
   return __e.code() == cxx14::make_error_code(__errc);
 }
 
-// 有状态可调用体：每次调用自增并返回当前值（验证 operator() 调用的是存储体本身）。
 struct Counter
 {
   typedef int result_type;
@@ -34,7 +20,6 @@ struct Counter
   int operator()() { return ++n; }
 };
 
-// 累计写回 *out 的 0~7 元可调用体。
 struct AddressOut
 {
   typedef void result_type;
@@ -66,7 +51,6 @@ struct ThrowTask
   void operator()() const { throw 1; }
 };
 
-// 非 void 结果形态的抛异常任务：覆盖非 void _Task_setter 的 catch 分支。
 struct ThrowIntTask
 {
   typedef int result_type;
@@ -80,7 +64,6 @@ struct BumpTask
   void operator()() const { ++*p; }
 };
 
-// 非 void 返回、不提供 result_type 的函数对象（结果类型由签名 int() 给出）。
 struct NoResultTypeInt
 {
   int *sink;
@@ -92,7 +75,7 @@ struct NoResultTypeVoid
 {
   int *sink;
   explicit NoResultTypeVoid(int *__p) : sink(__p) { }
-  int operator()() const { return ++*sink; }   // 签名 void()：返回值被丢弃
+  int operator()() const { return ++*sink; }
 };
 
 struct MemberCarrier
@@ -104,7 +87,6 @@ struct MemberCarrier
   int read() const { return value; }
 };
 
-// move-only 可调用体（0~8 元）：只提供 tag 移动构造。
 struct MoveOnlyTask
 {
   int *sink;
@@ -135,10 +117,8 @@ private:
   MoveOnlyTask &operator=(const MoveOnlyTask &);
 };
 
-} // namespace
+}
 
-// CONTRACT: concurrency:18
-// operator() 调用存储的可调用体（非副本）：首次返回 1，reset 后同一状态返回 2。
 TEST(PackagedTask, OperatorCallsStoredCallable)
 {
   cxx14::packaged_task<int()> task((Counter()));
@@ -152,8 +132,6 @@ TEST(PackagedTask, OperatorCallsStoredCallable)
   EXPECT_EQ(2, task.get_future().get());
 }
 
-// CONTRACT: concurrency:18
-// get_future 取结果通道；调用后 get 得到结果。
 TEST(PackagedTask, GetFutureThenInvoke)
 {
   cxx14::packaged_task<int()> task((Counter()));
@@ -163,8 +141,6 @@ TEST(PackagedTask, GetFutureThenInvoke)
   EXPECT_EQ(1, f.get());
 }
 
-// CONTRACT: concurrency:18
-// get_future 第二次抛 future_error(future_already_retrieved)。
 TEST(PackagedTask, GetFutureTwiceThrows)
 {
   cxx14::packaged_task<int()> task((Counter()));
@@ -180,8 +156,6 @@ TEST(PackagedTask, GetFutureTwiceThrows)
     }
 }
 
-// CONTRACT: concurrency:18
-// 0~7 元签名：operator()(args...) 把实参传给可调用体。
 TEST(PackagedTask, ZeroToSevenArguments)
 {
   int out = 0;
@@ -248,8 +222,6 @@ TEST(PackagedTask, ZeroToSevenArguments)
   EXPECT_EQ(8, out);
 }
 
-// CONTRACT: concurrency:18
-// 重复调用抛 promise_already_satisfied，且不再调用可调用体。
 TEST(PackagedTask, SecondInvokeThrowsAndDoesNotRun)
 {
   int counter = 0;
@@ -270,8 +242,6 @@ TEST(PackagedTask, SecondInvokeThrowsAndDoesNotRun)
   EXPECT_EQ(1, counter);
 }
 
-// CONTRACT: concurrency:18
-// 可调用体抛出的异常经 future 传播（get 重抛原类型）。
 TEST(PackagedTask, ExceptionPropagatesThroughFuture)
 {
   cxx14::packaged_task<void()> task((ThrowTask()));
@@ -280,8 +250,6 @@ TEST(PackagedTask, ExceptionPropagatesThroughFuture)
   EXPECT_THROW(f.get(), int);
 }
 
-// CONTRACT: concurrency:18
-// 非 void 结果形态的异常传播：异常在结果存储 setter 的 catch 分支被捕获并存入。
 TEST(PackagedTask, NonVoidExceptionPropagatesThroughFuture)
 {
   cxx14::packaged_task<int()> task((ThrowIntTask()));
@@ -290,8 +258,6 @@ TEST(PackagedTask, NonVoidExceptionPropagatesThroughFuture)
   EXPECT_THROW(f.get(), int);
 }
 
-// CONTRACT: concurrency:18
-// 未调用即析构：future::get 抛 broken_promise。
 TEST(PackagedTask, DestructWithoutInvokeBreaksFuture)
 {
   cxx14::future<void> f;
@@ -301,7 +267,7 @@ TEST(PackagedTask, DestructWithoutInvokeBreaksFuture)
     bump.p = &unused;
     cxx14::packaged_task<void()> task(bump);
     cxx14::future<void> temp = task.get_future();
-    f = cxx14::move(temp); // 1.0.8：拷贝赋值已封印，转移用 tag 赋值
+    f = cxx14::move(temp);
   }
   try
     {
@@ -314,9 +280,6 @@ TEST(PackagedTask, DestructWithoutInvokeBreaksFuture)
     }
 }
 
-// CONTRACT: concurrency:18
-// CONTRACT: concurrency:26
-// tag 移动构造 / 移动赋值 / 成员 swap / 自由 swap。
 TEST(PackagedTask, TagMoveSwapAndReset)
 {
   cxx14::packaged_task<int()> task((Counter()));
@@ -333,14 +296,12 @@ TEST(PackagedTask, TagMoveSwapAndReset)
   assigned();
   EXPECT_EQ(1, f.get());
 
-  // reset 后可重新 get_future 并获得新状态。
   assigned.reset();
   EXPECT_TRUE(assigned.valid());
   cxx14::future<int> f2 = assigned.get_future();
   assigned();
   EXPECT_EQ(2, f2.get());
 
-  // swap / 自由 swap。
   cxx14::packaged_task<int()> empty;
   assigned.swap(empty);
   EXPECT_FALSE(assigned.valid());
@@ -348,11 +309,9 @@ TEST(PackagedTask, TagMoveSwapAndReset)
   cxx14::swap(assigned, empty);
   EXPECT_TRUE(assigned.valid());
   EXPECT_FALSE(empty.valid());
-  assigned.reset();   // 丢弃未取走的 future，避免 broken_promise 影响后续
+  assigned.reset();
 }
 
-// CONTRACT: concurrency:18
-// move-only 可调用体（tag 载体）：0~8 元构造后执行；reset 以 tag 移动重建状态。
 TEST(PackagedTask, MoveOnlyCallableTagConstructorZeroToEightArgs)
 {
   int sink = 0;
@@ -418,8 +377,6 @@ TEST(PackagedTask, MoveOnlyCallableTagConstructorZeroToEightArgs)
   }
 }
 
-// CONTRACT: concurrency:18
-// v8.1 起不要求 result_type：结果类型由签名给出，无 result_type 的类函数对象可用。
 TEST(PackagedTask, NoResultTypeRequired)
 {
   int sink = 0;
@@ -437,17 +394,13 @@ TEST(PackagedTask, NoResultTypeRequired)
   EXPECT_EQ(1, sink2);
 }
 
-// CONTRACT: concurrency:18
-// 成员函数指针 / 成员数据指针作为可调用体：按 INVOKE 语义分派。
 TEST(PackagedTask, MemberPointerCallables)
 {
   MemberCarrier c;
-  // 成员指针要求对象实参，经 packaged_task 签名承载对象指针。
   cxx14::packaged_task<void(MemberCarrier *)> call(&MemberCarrier::bump);
   call(&c);
   EXPECT_EQ(1, c.value);
 
-  // 成员数据指针作为可调用体：INVOKE(PMD, obj) 的结果按签名复制进结果状态。
   MemberCarrier c2;
   c2.data = 42;
   cxx14::packaged_task<int(MemberCarrier *)> data_task(&MemberCarrier::data);

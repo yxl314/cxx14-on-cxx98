@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """gate.layout：仓库布局定位、Repo 路径拼接与退出码常量。"""
 
 import os
@@ -21,7 +20,6 @@ def test_exit_code_constants():
 
 
 def test_default_repo_is_parent_of_tools_dir():
-    # layout.py -> gate -> tools -> <repo>
     expected = os.path.dirname(os.path.dirname(os.path.dirname(
         os.path.abspath(layout.__file__))))
     assert default_repo() == expected
@@ -49,7 +47,6 @@ def test_resolve_repo_old_layout(tmp_path):
 
 
 def test_resolve_repo_old_layout_accepts_src_dir(tmp_path):
-    # 传入 src/ 时走新布局分支，marker 缺失则 root 回退为上一级
     root = tmp_path / "repo"
     _mkdirs(root, "src", "include", "pkg")
     repo = resolve_repo(str(root / "src"), "pkg")

@@ -1,46 +1,10 @@
-// -*- C++ -*-
-// Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
-// 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
-// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
-//
-// cxx14/detail/platform/os/win32/wait_address.hpp —— Win32 等地址原语
-//
-// 接口按 INTERFACE.md §2 的共享约定（与 os/posix/wait_address.hpp 同名同形）：
-// wait(addr, expected, has_timeout, abs_sec, abs_nsec) / notify_one / notify_all。
-// expected 为完整 32 位字（含 waiter bit）；返回 false 当且仅当超时，其它情况
-// （值已变 / EAGAIN / EINTR / 伪唤醒）返回 true。
-//
-// 实现口径：
-//   * 主路径：WaitOnAddress / WakeByAddressSingle / WakeByAddressAll（Windows 8+）。
-//     为不引入额外链接依赖，**不经 #pragma comment 链接 Synchronization.lib**，
-//     而是用 GetProcAddress 运行期解析（由 KernelBase.dll 导出、kernel32 不转发，
-//     故先查 KernelBase 再兜底 kernel32）；解析失败（老系统）时自动落到回退路径。
-//     WaitOnAddress 原子地「比较 4 字节并进入等待」，天然无丢失唤醒；唤醒后
-//     可能值未变（虚假唤醒），返回 true 由调用方重读判定。
-//   * 超时：接口收**绝对 CLOCK_REALTIME 秒+纳秒**（与 pthread_cond_timedwait
-//     同口径），换算成相对毫秒（向上取整、至少 1ms）后交给等待原语；deadline
-//     已过 → 立即返回 false。语义「不早于 deadline 放弃、可能晚于 deadline
-//     返回」（B 边界：系统时间被调整时等待长度会偏离请求值）。
-//   * 回退路径：SRWLOCK + CONDITION_VARIABLE + 地址等待链表实现
-//     （-DCXX14_WIN32_WAIT_ADDRESS_FALLBACK 强制走它，用于在 Win8+ 上验证）。
-//     回退路径的 notify_one 也唤醒全部等待者（多唤醒是合法的虚假唤醒，调用方
-//     重读；换来 notify_one 一定能唤醒目标地址的等待者）。
-//   * notify 不 deref 地址对象（允许对象销毁后 notify）：只比较指针值。
-//
-// 本目录是 OS 后端轴：允许原始平台宏、系统头（<windows.h> 等）与内建；
-// 业务头/select/ 不得模仿。
-
 #ifndef CXX14_DETAIL_PLATFORM_OS_WIN32_WAIT_ADDRESS_HPP
 #define CXX14_DETAIL_PLATFORM_OS_WIN32_WAIT_ADDRESS_HPP 1
 
-// 本头只允许在 Windows（非 Cygwin）上编译；其它平台请走 os/posix 或 os/single。
 #if !defined(_WIN32) || defined(__CYGWIN__)
 # error "cxx14/detail/platform/os/win32/wait_address.hpp: 仅适用于 Windows（Win32 API）；其它平台请走 os/posix 或 os/single 后端"
 #endif
 
-// Win32 原语（含 <windows.h> 宏卫生）+ 绝对时间换算（backend-internal）。
 #include <cxx14/detail/platform/os/win32/clock.hpp>
 
 namespace cxx14
@@ -55,14 +19,10 @@ namespace win32
 namespace detail_wait_address
 {
 
-// WaitOnAddress 运行期解析（避免额外链接依赖；Windows 8+ 才导出）
 typedef BOOL (WINAPI *wait_on_address_fn) (volatile void *, void *, SIZE_T,
 					   DWORD);
 typedef void (WINAPI *wake_by_address_fn) (void *);
 
-/* FARPROC 与具体函数指针在 Win32 ABI 都是 8 字节；GetProcAddress 返回
- * FARPROC，直接函数指针强转会被 -Wextra 的 -Wcast-function-type 判为告警。
- * 用平台层局部 union 做 ABI 转换（MSVC/GCC 均接受；不关闭任何告警）。 */
 union wait_on_address_proc
 {
   FARPROC _M_raw;
@@ -78,8 +38,6 @@ struct wait_on_address_api
   bool _M_available;
 };
 
-// inline 函数内函数级 static：C++98 7.1.2/4 保证跨 TU 唯一。初始化竞态是
-// 良性的（所有线程解析出相同地址/相同结果）。
 inline wait_on_address_api &
 wait_on_address_api_state (void)
 {
@@ -87,9 +45,6 @@ wait_on_address_api_state (void)
   static bool __resolved = false;
   if (!__resolved)
     {
-      // WaitOnAddress/WakeByAddress* 由 KernelBase.dll 导出、kernel32.dll
-      // **不转发**（GetProcAddress(kernel32) 返回 0/ERROR_PROC_NOT_FOUND）。
-      // 故先解析 KernelBase，再兜底 kernel32（老系统/其它实现上可能转发）。
       const wchar_t *__mods[2] = { L"KernelBase.dll", L"kernel32.dll" };
       for (int __i = 0; __i < 2 && !__api._M_wait; ++__i)
 	{
@@ -111,7 +66,6 @@ wait_on_address_api_state (void)
   return __api;
 }
 
-// 回退实现：单把 SRWLOCK + CONDITION_VARIABLE + 地址等待链表
 struct entry
 {
   const unsigned *_M_addr;
@@ -163,7 +117,6 @@ fallback_wait (const unsigned *__addr, unsigned __expected, bool __has_timeout,
 		      static_cast<LONGLONG> (__abs_nsec));
 
   AcquireSRWLockExclusive (&fallback_lock ());
-  // 二次检查（在锁内）：避免「检查后-入链前」丢失 notify 的窗口。
   if (*reinterpret_cast<const volatile unsigned *> (__addr) != __expected)
     {
       ReleaseSRWLockExclusive (&fallback_lock ());
@@ -188,13 +141,12 @@ fallback_wait (const unsigned *__addr, unsigned __expected, bool __has_timeout,
 	      break;
 	    }
 	  if (__ms > 1)
-	    __ms = 1;	// 轮询 recheck：单条件变量无法定向唤醒校验
+	    __ms = 1;
 	}
-      // 返回时锁重新持有（Win32 契约）；超时也重新持有。
       if (!SleepConditionVariableSRW (&fallback_cond (), &fallback_lock (),
 				      __ms, 0)
 	  && GetLastError () != ERROR_TIMEOUT)
-	break;		// 参数/状态错误：按伪唤醒处理（调用方重读后重试）
+	break;
       if (*reinterpret_cast<const volatile unsigned *> (__addr) != __expected)
 	break;
       if (__has_timeout && remaining_ms (now_100ns (), __deadline) == 0)
@@ -213,14 +165,12 @@ static inline void
 fallback_notify_all (void)
 {
   AcquireSRWLockExclusive (&fallback_lock ());
-  // 单条件变量：唤醒全部，等待者按地址值重判（虚假唤醒合法）。
   WakeAllConditionVariable (&fallback_cond ());
   ReleaseSRWLockExclusive (&fallback_lock ());
 }
 
-} // namespace detail_wait_address
+}
 
-// wait_address：平台契约实现
 struct wait_address
 {
   static bool
@@ -232,7 +182,6 @@ struct wait_address
 					       __has_timeout, __abs_sec,
 					       __abs_nsec);
 #else
-    // 快速路径：调用方通常刚读过值，这里再确认一次（省一次系统调用）。
     if (*reinterpret_cast<const volatile unsigned *> (__addr) != __expected)
       return true;
 
@@ -244,7 +193,7 @@ struct wait_address
 			    static_cast<LONGLONG> (__abs_nsec));
 	__ms = remaining_ms (now_100ns (), __deadline);
 	if (__ms == 0)
-	  return false;		// deadline 已过：按超时返回
+	  return false;
       }
 
     detail_wait_address::wait_on_address_api &__api
@@ -260,11 +209,9 @@ struct wait_address
 		       const_cast<unsigned *> (&__expected),
 		       sizeof (unsigned), __ms);
     if (__ok)
-      return true;		// 被唤醒（可能虚假唤醒：调用方重读）
-    // 唯一 false 情形：WAIT_TIMEOUT（ERROR_TIMEOUT==WAIT_TIMEOUT）。
+      return true;
     if (GetLastError () == ERROR_TIMEOUT)
       return false;
-    // 其它错误（参数/状态）：按伪唤醒返回 true，调用方重读后重试。
     return true;
 #endif
   }
@@ -302,9 +249,9 @@ struct wait_address
   }
 };
 
-} // namespace win32
-} // namespace platform
-} // namespace detail
-} // namespace cxx14
+}
+}
+}
+}
 
-#endif // CXX14_DETAIL_PLATFORM_OS_WIN32_WAIT_ADDRESS_HPP
+#endif

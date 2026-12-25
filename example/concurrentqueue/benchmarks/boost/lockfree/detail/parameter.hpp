@@ -1,11 +1,3 @@
-// boost lockfree
-//
-// Copyright (C) 2011 Tim Blechmann
-//
-// Distributed under the Boost Software License, Version 1.0. (See
-// accompanying file LICENSE_1_0.txt or copy at
-// http://www.boost.org/LICENSE_1_0.txt)
-
 #ifndef BOOST_LOCKFREE_DETAIL_PARAMETER_HPP
 #define BOOST_LOCKFREE_DETAIL_PARAMETER_HPP
 
@@ -66,8 +58,8 @@ struct extract_fixed_sized
 };
 
 
-} /* namespace detail */
-} /* namespace lockfree */
-} /* namespace boost */
+}
+}
+}
 
-#endif /* BOOST_LOCKFREE_DETAIL_PARAMETER_HPP */
+#endif

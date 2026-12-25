@@ -1,12 +1,3 @@
-//===----------------------------------------------------------------------===//
-//
-//                     The LLVM Compiler Infrastructure
-//
-// This file is dual licensed under the MIT and the University of Illinois Open
-// Source Licenses. See LICENSE.TXT for details.
-//
-//===----------------------------------------------------------------------===//
-
 #ifndef RANGES_TEST_ITERATORS_HPP
 #define RANGES_TEST_ITERATORS_HPP
 
@@ -33,25 +24,25 @@ class RandomAccessIterator;
 
 
 template<class Iter, bool Sized>
-constexpr /*c++14*/ Iter base(Sentinel<Iter, Sized> i) { return i.base(); }
+constexpr  Iter base(Sentinel<Iter, Sized> i) { return i.base(); }
 
 template<class Iter>
-constexpr /*c++14*/ Iter base(OutputIterator<Iter> i) { return i.base(); }
+constexpr  Iter base(OutputIterator<Iter> i) { return i.base(); }
 
 template<class Iter, bool Sized>
-constexpr /*c++14*/ Iter base(InputIterator<Iter, Sized> i) { return i.base(); }
+constexpr  Iter base(InputIterator<Iter, Sized> i) { return i.base(); }
 
 template<class Iter, bool Sized>
-constexpr /*c++14*/ Iter base(ForwardIterator<Iter, Sized> i) { return i.base(); }
+constexpr  Iter base(ForwardIterator<Iter, Sized> i) { return i.base(); }
 
 template<class Iter, bool Sized>
-constexpr /*c++14*/ Iter base(BidirectionalIterator<Iter, Sized> i) { return i.base(); }
+constexpr  Iter base(BidirectionalIterator<Iter, Sized> i) { return i.base(); }
 
 template<class Iter>
-constexpr /*c++14*/ Iter base(RandomAccessIterator<Iter> i) { return i.base(); }
+constexpr  Iter base(RandomAccessIterator<Iter> i) { return i.base(); }
 
-template<class Iter>    // everything else
-constexpr /*c++14*/ Iter base(Iter i) { return i; }
+template<class Iter>
+constexpr  Iter base(Iter i) { return i; }
 
 
 template<class It, bool Sized>
@@ -59,52 +50,51 @@ class Sentinel
 {
     It it_;
 public:
-    constexpr /*c++14*/ Sentinel() : it_() {}
-    constexpr /*c++14*/ explicit Sentinel(It it) : it_(it) {}
-    constexpr /*c++14*/ It base() const { return it_; }
-    constexpr /*c++14*/ friend bool operator==(const Sentinel& x, const Sentinel& y)
+    constexpr  Sentinel() : it_() {}
+    constexpr  explicit Sentinel(It it) : it_(it) {}
+    constexpr  It base() const { return it_; }
+    constexpr  friend bool operator==(const Sentinel& x, const Sentinel& y)
     {
         RANGES_ENSURE(x.it_ == y.it_);
         return true;
     }
-    constexpr /*c++14*/ friend bool operator!=(const Sentinel& x, const Sentinel& y)
+    constexpr  friend bool operator!=(const Sentinel& x, const Sentinel& y)
     {
         RANGES_ENSURE(x.it_ == y.it_);
         return false;
     }
     template<typename I>
-    constexpr /*c++14*/ friend bool operator==(const I& x, const Sentinel& y)
+    constexpr  friend bool operator==(const I& x, const Sentinel& y)
     {
         using ::base;
         return base(x) == y.it_;
     }
     template<typename I>
-    constexpr /*c++14*/ friend bool operator!=(const I& x, const Sentinel& y)
+    constexpr  friend bool operator!=(const I& x, const Sentinel& y)
     {
         return !(x == y);
     }
     template<typename I>
-    constexpr /*c++14*/ friend bool operator==(const Sentinel& x, const I& y)
+    constexpr  friend bool operator==(const Sentinel& x, const I& y)
     {
         using ::base;
         return x.it_ == base(y);
     }
     template<typename I>
-    constexpr /*c++14*/ friend bool operator!=(const Sentinel& x, const I& y)
+    constexpr  friend bool operator!=(const Sentinel& x, const I& y)
     {
         return !(x == y);
     }
 };
 
-// For making sized iterator ranges:
 template<template<typename> class I, typename It>
-constexpr /*c++14*/
+constexpr
 auto CPP_auto_fun(operator-)(Sentinel<It, true> last, I<It> first)
 (
     return base(last) - base(first)
 )
 template<template<typename> class I, typename It>
-constexpr /*c++14*/
+constexpr
 auto CPP_auto_fun(operator-)(I<It> first, Sentinel<It, true> last)
 (
     return base(first) - base(last)
@@ -123,18 +113,18 @@ public:
     typedef It                                                 pointer;
     typedef typename std::iterator_traits<It>::reference       reference;
 
-    constexpr /*c++14*/ It base() const {return it_;}
+    constexpr  It base() const {return it_;}
 
-    constexpr /*c++14*/ OutputIterator () {}
-    constexpr /*c++14*/ explicit OutputIterator(It it) : it_(it) {}
+    constexpr  OutputIterator () {}
+    constexpr  explicit OutputIterator(It it) : it_(it) {}
     template<class U, class = typename std::enable_if<std::is_convertible<U, It>{}>::type>
-    constexpr /*c++14*/
+    constexpr
     OutputIterator(const OutputIterator<U>& u) :it_(u.it_) {}
 
-    constexpr /*c++14*/ reference operator*() const {return *it_;}
+    constexpr  reference operator*() const {return *it_;}
 
-    constexpr /*c++14*/ OutputIterator& operator++() {++it_; return *this;}
-    constexpr /*c++14*/ OutputIterator operator++(int)
+    constexpr  OutputIterator& operator++() {++it_; return *this;}
+    constexpr  OutputIterator operator++(int)
     {OutputIterator tmp(*this); ++(*this); return tmp;}
 };
 
@@ -151,36 +141,36 @@ public:
     typedef It                                                 pointer;
     typedef typename std::iterator_traits<It>::reference       reference;
 
-    constexpr /*c++14*/ It base() const {return it_;}
+    constexpr  It base() const {return it_;}
 
-    constexpr /*c++14*/ InputIterator() : it_() {}
-    constexpr /*c++14*/ explicit InputIterator(It it) : it_(it) {}
+    constexpr  InputIterator() : it_() {}
+    constexpr  explicit InputIterator(It it) : it_(it) {}
     template<class U, bool USized>
-    constexpr /*c++14*/ CPP_ctor(InputIterator)(const InputIterator<U, USized>& u)(
+    constexpr  CPP_ctor(InputIterator)(const InputIterator<U, USized>& u)(
         requires (std::is_convertible<U, It>::value)) :it_(u.it_) {}
 
-    constexpr /*c++14*/ reference operator*() const {return *it_;}
-    constexpr /*c++14*/ pointer operator->() const {return it_;}
+    constexpr  reference operator*() const {return *it_;}
+    constexpr  pointer operator->() const {return it_;}
 
-    constexpr /*c++14*/ InputIterator& operator++() {++it_; return *this;}
-    constexpr /*c++14*/ InputIterator operator++(int)
+    constexpr  InputIterator& operator++() {++it_; return *this;}
+    constexpr  InputIterator operator++(int)
         {InputIterator tmp(*this); ++(*this); return tmp;}
 
-    constexpr /*c++14*/
+    constexpr
     friend bool operator==(const InputIterator& x, const InputIterator& y)
         {return x.it_ == y.it_;}
-    constexpr /*c++14*/
+    constexpr
     friend bool operator!=(const InputIterator& x, const InputIterator& y)
         {return !(x == y);}
 
     template<bool B = Sized, meta::if_c<B, int> = 42>
-    constexpr /*c++14*/
+    constexpr
     friend difference_type operator-(const InputIterator& x, const InputIterator& y)
         {return x.it_ - y.it_;}
 };
 
 template<class T, bool TSized, class U, bool USized>
-constexpr /*c++14*/
+constexpr
 bool
 operator==(const InputIterator<T, TSized>& x, const InputIterator<U, USized>& y)
 {
@@ -188,7 +178,7 @@ operator==(const InputIterator<T, TSized>& x, const InputIterator<U, USized>& y)
 }
 
 template<class T, bool TSized, class U, bool USized>
-constexpr /*c++14*/
+constexpr
 bool
 operator!=(const InputIterator<T, TSized>& x, const InputIterator<U, USized>& y)
 {
@@ -208,31 +198,31 @@ public:
     typedef It                                                 pointer;
     typedef typename std::iterator_traits<It>::reference       reference;
 
-    constexpr /*c++14*/ It base() const {return it_;}
+    constexpr  It base() const {return it_;}
 
-    constexpr /*c++14*/ ForwardIterator() : it_() {}
-    constexpr /*c++14*/ explicit ForwardIterator(It it) : it_(it) {}
+    constexpr  ForwardIterator() : it_() {}
+    constexpr  explicit ForwardIterator(It it) : it_(it) {}
     template<class U, bool USized>
-    constexpr /*c++14*/ CPP_ctor(ForwardIterator)(const ForwardIterator<U, USized>& u)(
+    constexpr  CPP_ctor(ForwardIterator)(const ForwardIterator<U, USized>& u)(
         requires (std::is_convertible<U, It>::value)) :it_(u.it_) {}
 
-    constexpr /*c++14*/ reference operator*() const {return *it_;}
-    constexpr /*c++14*/ pointer operator->() const {return it_;}
+    constexpr  reference operator*() const {return *it_;}
+    constexpr  pointer operator->() const {return it_;}
 
-    constexpr /*c++14*/ ForwardIterator& operator++() {++it_; return *this;}
-    constexpr /*c++14*/ ForwardIterator operator++(int)
+    constexpr  ForwardIterator& operator++() {++it_; return *this;}
+    constexpr  ForwardIterator operator++(int)
     {ForwardIterator tmp(*this); ++(*this); return tmp;}
 
-    constexpr /*c++14*/
+    constexpr
     friend bool operator==(const ForwardIterator& x, const ForwardIterator& y)
     {return x.it_ == y.it_;}
-    constexpr /*c++14*/
+    constexpr
     friend bool operator!=(const ForwardIterator& x, const ForwardIterator& y)
     {return !(x == y);}
 };
 
 template<class T, bool TSized, class U, bool USized>
-constexpr /*c++14*/
+constexpr
 bool
 operator==(const ForwardIterator<T, TSized>& x, const ForwardIterator<U, USized>& y)
 {
@@ -240,7 +230,7 @@ operator==(const ForwardIterator<T, TSized>& x, const ForwardIterator<U, USized>
 }
 
 template<class T, bool TSized, class U, bool USized>
-constexpr /*c++14*/
+constexpr
 bool
 operator!=(const ForwardIterator<T, TSized>& x, const ForwardIterator<U, USized>& y)
 {
@@ -260,28 +250,28 @@ public:
     typedef It                                                 pointer;
     typedef typename std::iterator_traits<It>::reference       reference;
 
-    constexpr /*c++14*/ It base() const {return it_;}
+    constexpr  It base() const {return it_;}
 
-    constexpr /*c++14*/ BidirectionalIterator() : it_() {}
-    constexpr /*c++14*/ explicit BidirectionalIterator(It it) : it_(it) {}
+    constexpr  BidirectionalIterator() : it_() {}
+    constexpr  explicit BidirectionalIterator(It it) : it_(it) {}
     template<class U, bool USized>
-    constexpr /*c++14*/ CPP_ctor(BidirectionalIterator)(const BidirectionalIterator<U, USized>& u)(
+    constexpr  CPP_ctor(BidirectionalIterator)(const BidirectionalIterator<U, USized>& u)(
         requires (std::is_convertible<U, It>::value)) :it_(u.it_) {}
 
-    constexpr /*c++14*/ reference operator*() const {return *it_;}
-    constexpr /*c++14*/ pointer operator->() const {return it_;}
+    constexpr  reference operator*() const {return *it_;}
+    constexpr  pointer operator->() const {return it_;}
 
-    constexpr /*c++14*/ BidirectionalIterator& operator++() {++it_; return *this;}
-    constexpr /*c++14*/ BidirectionalIterator operator++(int)
+    constexpr  BidirectionalIterator& operator++() {++it_; return *this;}
+    constexpr  BidirectionalIterator operator++(int)
     {BidirectionalIterator tmp(*this); ++(*this); return tmp;}
 
-    constexpr /*c++14*/ BidirectionalIterator& operator--() {--it_; return *this;}
-    constexpr /*c++14*/ BidirectionalIterator operator--(int)
+    constexpr  BidirectionalIterator& operator--() {--it_; return *this;}
+    constexpr  BidirectionalIterator operator--(int)
     {BidirectionalIterator tmp(*this); --(*this); return tmp;}
 };
 
 template<class T, bool TSized, class U, bool USized>
-constexpr /*c++14*/
+constexpr
 bool
 operator==(const BidirectionalIterator<T, TSized>& x, const BidirectionalIterator<U, USized>& y)
 {
@@ -289,7 +279,7 @@ operator==(const BidirectionalIterator<T, TSized>& x, const BidirectionalIterato
 }
 
 template<class T, bool TSized, class U, bool USized>
-constexpr /*c++14*/
+constexpr
 bool
 operator!=(const BidirectionalIterator<T, TSized>& x, const BidirectionalIterator<U, USized>& y)
 {
@@ -309,45 +299,45 @@ public:
     typedef It                                                 pointer;
     typedef typename std::iterator_traits<It>::reference       reference;
 
-    constexpr /*c++14*/ It base() const {return it_;}
+    constexpr  It base() const {return it_;}
 
-    constexpr /*c++14*/ RandomAccessIterator() : it_() {}
-    constexpr /*c++14*/ explicit RandomAccessIterator(It it) : it_(it) {}
+    constexpr  RandomAccessIterator() : it_() {}
+    constexpr  explicit RandomAccessIterator(It it) : it_(it) {}
     template<class U>
-    constexpr /*c++14*/ CPP_ctor(RandomAccessIterator)(const RandomAccessIterator<U>& u)(
+    constexpr  CPP_ctor(RandomAccessIterator)(const RandomAccessIterator<U>& u)(
         requires (std::is_convertible<U, It>::value)) :it_(u.it_) {}
 
-    constexpr /*c++14*/ reference operator*() const {return *it_;}
-    constexpr /*c++14*/ pointer operator->() const {return it_;}
+    constexpr  reference operator*() const {return *it_;}
+    constexpr  pointer operator->() const {return it_;}
 
-    constexpr /*c++14*/ RandomAccessIterator& operator++() {++it_; return *this;}
-    constexpr /*c++14*/ RandomAccessIterator operator++(int)
+    constexpr  RandomAccessIterator& operator++() {++it_; return *this;}
+    constexpr  RandomAccessIterator operator++(int)
     {RandomAccessIterator tmp(*this); ++(*this); return tmp;}
 
-    constexpr /*c++14*/ RandomAccessIterator& operator--() {--it_; return *this;}
-    constexpr /*c++14*/ RandomAccessIterator operator--(int)
+    constexpr  RandomAccessIterator& operator--() {--it_; return *this;}
+    constexpr  RandomAccessIterator operator--(int)
     {RandomAccessIterator tmp(*this); --(*this); return tmp;}
 
-    constexpr /*c++14*/
+    constexpr
     RandomAccessIterator& operator+=(difference_type n) {it_ += n; return *this;}
-    constexpr /*c++14*/
+    constexpr
     RandomAccessIterator operator+(difference_type n) const
     {RandomAccessIterator tmp(*this); tmp += n; return tmp;}
-    constexpr /*c++14*/
+    constexpr
     friend RandomAccessIterator operator+(difference_type n, RandomAccessIterator x)
     {x += n; return x;}
-    constexpr /*c++14*/
+    constexpr
     RandomAccessIterator& operator-=(difference_type n) {return *this += -n;}
-    constexpr /*c++14*/
+    constexpr
     RandomAccessIterator operator-(difference_type n) const
     {RandomAccessIterator tmp(*this); tmp -= n; return tmp;}
 
-    constexpr /*c++14*/
+    constexpr
     reference operator[](difference_type n) const {return it_[n];}
 };
 
 template<class T, class U>
-constexpr /*c++14*/
+constexpr
 bool
 operator==(const RandomAccessIterator<T>& x, const RandomAccessIterator<U>& y)
 {
@@ -355,7 +345,7 @@ operator==(const RandomAccessIterator<T>& x, const RandomAccessIterator<U>& y)
 }
 
 template<class T, class U>
-constexpr /*c++14*/
+constexpr
 bool
 operator!=(const RandomAccessIterator<T>& x, const RandomAccessIterator<U>& y)
 {
@@ -363,7 +353,7 @@ operator!=(const RandomAccessIterator<T>& x, const RandomAccessIterator<U>& y)
 }
 
 template<class T, class U>
-constexpr /*c++14*/
+constexpr
 bool
 operator<(const RandomAccessIterator<T>& x, const RandomAccessIterator<U>& y)
 {
@@ -371,7 +361,7 @@ operator<(const RandomAccessIterator<T>& x, const RandomAccessIterator<U>& y)
 }
 
 template<class T, class U>
-constexpr /*c++14*/
+constexpr
 bool
 operator<=(const RandomAccessIterator<T>& x, const RandomAccessIterator<U>& y)
 {
@@ -379,7 +369,7 @@ operator<=(const RandomAccessIterator<T>& x, const RandomAccessIterator<U>& y)
 }
 
 template<class T, class U>
-constexpr /*c++14*/
+constexpr
 bool
 operator>(const RandomAccessIterator<T>& x, const RandomAccessIterator<U>& y)
 {
@@ -387,7 +377,7 @@ operator>(const RandomAccessIterator<T>& x, const RandomAccessIterator<U>& y)
 }
 
 template<class T, class U>
-constexpr /*c++14*/
+constexpr
 bool
 operator>=(const RandomAccessIterator<T>& x, const RandomAccessIterator<U>& y)
 {
@@ -395,7 +385,7 @@ operator>=(const RandomAccessIterator<T>& x, const RandomAccessIterator<U>& y)
 }
 
 template<class T, class U>
-constexpr /*c++14*/
+constexpr
 auto CPP_auto_fun(operator-)(const RandomAccessIterator<T>& x, const RandomAccessIterator<U>& y)
 (
     return x.base() - y.base()
@@ -444,4 +434,4 @@ constexpr bool is_dangling(::ranges::dangling)
     return true;
 }
 
-#endif  // RANGES_TEST_ITERATORS_HPP
+#endif

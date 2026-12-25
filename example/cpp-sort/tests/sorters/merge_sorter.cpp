@@ -1,7 +1,3 @@
-/*
- * Copyright (c) 2015-2022 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #include <algorithm>
 #include <forward_list>
 #include <functional>
@@ -15,7 +11,6 @@
 
 TEST_CASE( "merge_sorter tests", "[merge_sorter]" )
 {
-    // Collection to sort
     cxx14::vector<int> vec; vec.reserve(80);
     auto distribution = dist::shuffled{};
     distribution(cxx14::back_inserter(vec), 80, 0);

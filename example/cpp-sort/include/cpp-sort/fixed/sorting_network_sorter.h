@@ -1,13 +1,6 @@
-/*
- * Copyright (c) 2015-2023 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #ifndef CPPSORT_FIXED_SORTING_NETWORK_SORTER_H_
 #define CPPSORT_FIXED_SORTING_NETWORK_SORTER_H_
 
-////////////////////////////////////////////////////////////
-// Headers
-////////////////////////////////////////////////////////////
 #include <cstddef>
 #include <iterator>
 #include <type_traits>
@@ -18,8 +11,6 @@
 
 namespace cppsort
 {
-    ////////////////////////////////////////////////////////////
-    // Adapter
 
     namespace detail
     {
@@ -48,9 +39,6 @@ namespace cppsort
         sorter_facade<detail::sorting_network_sorter_impl<N>>
     {};
 
-    ////////////////////////////////////////////////////////////
-    // sorter_traits
-
     template<std::size_t N>
     struct sorter_traits<sorting_network_sorter<N>>
     {
@@ -72,9 +60,6 @@ namespace cppsort
         using is_always_stable = cxx14::true_type;
     };
 
-    ////////////////////////////////////////////////////////////
-    // fixed_sorter_traits
-
     template<>
     struct fixed_sorter_traits<sorting_network_sorter>
     {
@@ -84,7 +69,6 @@ namespace cppsort
     };
 }
 
-// Common includes for specializations
 #include <array>
 #include <functional>
 #include <cpp-sort/utility/functional.h>
@@ -93,7 +77,6 @@ namespace cppsort
 #include "../detail/swap_if.h"
 #include "../detail/type_traits.h"
 
-// Explicit specializations of sorting_network_sorter
 #include "../detail/sorting_network/sort2.h"
 #include "../detail/sorting_network/sort3.h"
 #include "../detail/sorting_network/sort4.h"
@@ -159,4 +142,4 @@ namespace cppsort
 #include "../detail/sorting_network/sort64.h"
 #include <cxx14/cxx14.hpp>
 
-#endif // CPPSORT_FIXED_SORTING_NETWORK_SORTER_H_
+#endif

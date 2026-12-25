@@ -1,7 +1,3 @@
-/*
- * Copyright (c) 2016-2022 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #include <algorithm>
 #include <forward_list>
 #include <functional>
@@ -18,9 +14,6 @@
 #include <testing-tools/wrapper.h>
 #include <cxx14/cxx14.hpp>
 
-// NOTE: this test used to use wrapper<double>, but it was later
-//       switched to wrapper<float> because the former segfaults
-//       with MinGW-w64 64 bits in Release mode
 template<typename T=float>
 using wrapper = generic_wrapper<T>;
 

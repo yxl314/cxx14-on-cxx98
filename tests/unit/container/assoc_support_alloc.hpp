@@ -1,18 +1,3 @@
-// Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
-// 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
-// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
-
-// container 关联/无序容器半区测试辅助分配器（纯 C++98，只依赖标准库头）。
-//
-// 契约里与 allocator 相关的可观察承诺全部经「真实调用 + 分账」锁定：
-//   * TagAlloc  : 有状态分配器（按运行期 id 判等）。tag 移动构造/赋值必须按
-//                 **运行期 allocator 相等性**分派：相等 -> O(1) 接管；不等 ->
-//                 用目标 allocator 重建节点后清空源。分配/释放按 id 分账：
-//                 跨 allocator 释放（UB）会让某个 id 的分账不平，断言失败。
-//   * ThrowingAlloc : 可武装的分配失败分配器（注入 std::bad_alloc），用于
-//                 insert 的强异常保证（分配失败时容器不变、无泄漏）。
 #ifndef CXX14_TESTS_UNIT_CONTAINER_ASSOC_SUPPORT_ALLOC_HPP
 #define CXX14_TESTS_UNIT_CONTAINER_ASSOC_SUPPORT_ALLOC_HPP
 
@@ -23,7 +8,6 @@
 namespace assoc_support
 {
 
-// 分配器全局账本（按 allocator id 分账；各测试用 reset 隔离）。
 struct AllocLedger
 {
   enum
@@ -74,7 +58,6 @@ struct AllocLedger
   static long allocations(int id) { return allocation_count()[id]; }
   static long deallocations(int id) { return deallocation_count()[id]; }
 
-  // 每个使用过的 id 分账必须配平（跨 allocator 释放会破坏本断言）。
   static bool balanced()
   {
     for (int i = 0; i < max_ids; ++i)
@@ -87,7 +70,6 @@ struct AllocLedger
     return true;
   }
 
-  // 只检查某个 id 是否配平（用于「源 allocator 释放源节点」的针对性断言）。
   static bool balanced(int id)
   {
     return allocated_bytes()[id] == freed_bytes()[id]
@@ -95,12 +77,6 @@ struct AllocLedger
   }
 };
 
-// ---------------------------------------------------------------------------
-// TagAlloc：有状态分配器。id 相同即相等；满足 C++11 allocator 概念的
-// C++98 子集（value_type/pointer/size_type/rebind/allocate/deallocate/
-// construct/destroy/max_size/operator==）。无 POCMA/is_always_equal 声明，
-// 因此库按「运行期 allocator 相等性」分派（契约 §6 A-011 的口径）。
-// ---------------------------------------------------------------------------
 template <typename T>
 class TagAlloc
 {
@@ -170,10 +146,6 @@ inline bool operator!=(const TagAlloc<T>& lhs, const TagAlloc<U>& rhs)
   return !(lhs == rhs);
 }
 
-// ---------------------------------------------------------------------------
-// ThrowingAlloc：armed 时 allocate 抛 std::bad_alloc。
-//   用于验证 insert/emplace 的强异常保证：分配失败容器不变、无泄漏。
-// ---------------------------------------------------------------------------
 struct ThrowLedger
 {
   static int& armed()
@@ -262,6 +234,6 @@ inline bool operator!=(const ThrowingAlloc<T>&, const ThrowingAlloc<U>&)
   return false;
 }
 
-} // namespace assoc_support
+}
 
-#endif // CXX14_TESTS_UNIT_CONTAINER_ASSOC_SUPPORT_ALLOC_HPP
+#endif

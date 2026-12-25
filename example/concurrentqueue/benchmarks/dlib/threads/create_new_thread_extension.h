@@ -1,5 +1,3 @@
-// Copyright (C) 2006  Davis E. King (davis@dlib.net)
-// License: Boost Software License   See LICENSE.txt for the full license.
 #ifndef DLIB_CREATE_NEW_THREAD_EXTENSIOn_
 #define DLIB_CREATE_NEW_THREAD_EXTENSIOn_ 
 
@@ -9,8 +7,6 @@
 
 namespace dlib
 {
-
-// ----------------------------------------------------------------------------------------
 
     template <
         typename T,
@@ -24,8 +20,6 @@ namespace dlib
         (o->*funct)();
     }
 
-// ----------------------------------------------------------------------------------------
-
     template <
         typename T,
         void (T::*funct)()
@@ -37,10 +31,8 @@ namespace dlib
         return create_new_thread(dlib_create_new_thread_helper<T,funct>,&obj);
     }
 
-// ----------------------------------------------------------------------------------------
-
 }
 
-#endif // DLIB_CREATE_NEW_THREAD_EXTENSIOn_
+#endif
 
 

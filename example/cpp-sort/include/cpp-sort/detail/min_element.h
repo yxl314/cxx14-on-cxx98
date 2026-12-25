@@ -1,13 +1,6 @@
-/*
- * Copyright (c) 2015-2018 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #ifndef CPPSORT_DETAIL_MIN_ELEMENT_H_
 #define CPPSORT_DETAIL_MIN_ELEMENT_H_
 
-////////////////////////////////////////////////////////////
-// Headers
-////////////////////////////////////////////////////////////
 #include <utility>
 #include <cpp-sort/utility/as_function.h>
 #include "config.h"
@@ -22,8 +15,6 @@ namespace detail
                                Compare compare, Projection projection)
         -> ForwardIterator
     {
-        // Same algorithm as min_element, but assumes that the
-        // the input range is never empty
         CPPSORT_ASSUME(first != last);
 
         auto&& comp = utility::as_function(compare);
@@ -49,4 +40,4 @@ namespace detail
     }
 }}
 
-#endif // CPPSORT_DETAIL_MIN_ELEMENT_H_
+#endif

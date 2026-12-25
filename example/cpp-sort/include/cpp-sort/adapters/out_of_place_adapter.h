@@ -1,13 +1,6 @@
-/*
- * Copyright (c) 2018-2022 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #ifndef CPPSORT_ADAPTERS_OUT_OF_PLACE_ADAPTER_H_
 #define CPPSORT_ADAPTERS_OUT_OF_PLACE_ADAPTER_H_
 
-////////////////////////////////////////////////////////////
-// Headers
-////////////////////////////////////////////////////////////
 #include <algorithm>
 #include <iterator>
 #include <type_traits>
@@ -25,8 +18,6 @@
 
 namespace cppsort
 {
-    ////////////////////////////////////////////////////////////
-    // Adapter
 
     namespace detail
     {
@@ -37,23 +28,17 @@ namespace cppsort
         {
             using rvalue_type = rvalue_type_t<ForwardIterator>;
 
-            // Copy the collection into contiguous memory buffer
             immovable_vector<rvalue_type> buffer(size);
             buffer.insert_back(first, last);
 
 #ifdef __cpp_lib_uncaught_exceptions
-            // Work around the sorters that return void
             auto exit_function = make_scope_success([&] {
-                // Copy the sorted elements back in the original collection
                 std::move(buffer.begin(), buffer.end(), first);
             });
 
-            // Sort the elements in the memory buffer
             return sorter(buffer.begin(), buffer.end(), static_cast<Args&&>(args)...);
 #else
-            // Sort the elements in the memory buffer
             sorter(buffer.begin(), buffer.end(), static_cast<Args&&>(args)...);
-            // Copy the sorted elements back in the original collection
             std::move(buffer.begin(), buffer.end(), first);
 #endif
         }
@@ -68,17 +53,12 @@ namespace cppsort
             cxx14::is_empty<Sorter>::value
         >
     {
-        ////////////////////////////////////////////////////////////
-        // Construction
 
         out_of_place_adapter() = default;
 
         constexpr explicit out_of_place_adapter(Sorter sorter):
             utility::adapter_storage<Sorter>(static_cast<typename std::remove_reference<decltype((sorter))>::type&&>(sorter))
         {}
-
-        ////////////////////////////////////////////////////////////
-        // Wrap and call the sorter
 
         template<typename Iterator, typename... Args>
         auto operator()(Iterator first, Iterator last, Args&&... args) const
@@ -92,20 +72,13 @@ namespace cppsort
         auto operator()(Iterable&& iterable, Args&&... args) const
             -> decltype(auto)
         {
-            // Might be an optimization for forward/bidirectional iterables
             auto size = utility::size(iterable);
             return detail::sort_out_of_place(std::begin(iterable), std::end(iterable), size,
                                              this->get(), static_cast<Args&&>(args)...);
         }
 
-        ////////////////////////////////////////////////////////////
-        // Sorter traits
-
         using iterator_category = cxx14::forward_iterator_tag;
     };
-
-    ////////////////////////////////////////////////////////////
-    // is_stable specialization
 
     template<typename Sorter, typename... Args>
     struct is_stable<out_of_place_adapter<Sorter>(Args...)>:
@@ -113,4 +86,4 @@ namespace cppsort
     {};
 }
 
-#endif // CPPSORT_ADAPTERS_OUT_OF_PLACE_ADAPTER_H_
+#endif

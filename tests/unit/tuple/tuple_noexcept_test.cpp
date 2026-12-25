@@ -1,30 +1,3 @@
-// Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
-// 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
-// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
-
-// tuple 单元测试：1.1.5 noexcept / throw 异常规范（纯 C++98）。
-//
-// 覆盖 docs/验证/1.1.5/tuple.md 的 P0 修复与负向行为：
-//   1) 正向：get（下标/类型 × 左值/const 左值/tag）、tie 0~8 元、
-//      forward_as_tuple 0~8 元、tuple<>::swap 的 throw() 声明（C++14 无条件
-//      noexcept 对位）——用 C++98 直接声明式函数/成员指针转换锁定；
-//   2) 体无可抛操作：get/tie/forward_as_tuple 只返回或绑定引用（不可拷贝元素
-//      也能通过，且地址身份一致）；
-//   3) C++98 档 trait 关系：move 族与 copy 族同判据（契约 B12）；
-//   4) 负向：元素拷贝/赋值、tag 移动、ADL 定制 swap 抛出时异常必须透传，
-//      不得因新增 throw() 变成 terminate()（throw() 只加在不抛的 API 上）。
-//
-// 指针正测说明：C++98 禁止在 typedef 里写 throw()，这里用直接声明式
-// `R (*p)(...) throw() = &f;` / `R (C::*p)(...) throw() = &C::f;`。
-// 该声明式转换要求目标声明带 throw()；完整等价性由
-// tests/cxx14/tuple/tuple_cxx14_noexcept_test.cpp 的 C++14 noexcept 表达式矩阵
-// 严格拦截。
-//
-// 只使用公开聚合头：<cxx14/tuple/tuple.hpp>、<cxx14/move/move.hpp>。
-// 纯 C++98。
-
 #include <gtest/gtest.h>
 
 #include <cxx14/move/move.hpp>
@@ -37,8 +10,6 @@ struct test_error
 {
 };
 
-// 可武装的「拷贝/赋值炸弹」：用于验证 tuple 拷贝构造/拷贝赋值路径的异常透传。
-// 默认未武装，构造/搬入 tuple 时正常；武装后下一次拷贝或赋值抛出 test_error。
 struct copy_bomb
 {
   int value;
@@ -64,8 +35,6 @@ struct copy_bomb
   }
 };
 
-// 可武装的「tag 移动炸弹」：验证 tag 移动构造/赋值路径的异常透传。
-// 有 tag 移动入口 ⇒ move_if_noexcept 走 tag 分支（move 模块契约）。
 struct tag_bomb
 {
   int value;
@@ -103,7 +72,6 @@ struct tag_bomb
   }
 };
 
-// 不可拷贝元素：get/tie/forward_as_tuple 只返回/绑定引用，不拷贝对象。
 struct no_copy
 {
   int value;
@@ -115,9 +83,8 @@ private:
   no_copy &operator=(const no_copy &);
 };
 
-} // namespace
+}
 
-// ADL 定制 swap 抛出：放在命名空间内供无限定 swap 查找命中。
 namespace tuple_noexcept_swap_ns
 {
 struct swap_bomb
@@ -147,19 +114,13 @@ inline void swap(swap_bomb &a, swap_bomb &b)
   a.value = b.value;
   b.value = tmp;
 }
-} // namespace tuple_noexcept_swap_ns
-
-// ---------------------------------------------------------------------------
-// 正向：P0 throw() 声明（C++14 无条件 noexcept 对位）
-// ---------------------------------------------------------------------------
+}
 
 TEST(TupleNoexcept, GetCarriesNonThrowingSpec)
 {
-  // 下标形态：左值 / const 左值 / tag 载体。
   int &(*p_index)(cxx14::tuple<int, long> &) throw() = &cxx14::get<0>;
   const int &(*pc_index)(const cxx14::tuple<int, long> &) throw() = &cxx14::get<0>;
   int &(*p_tag)(const cxx14::tag<cxx14::tuple<int, long> > &) throw() = &cxx14::get<0>;
-  // 类型形态：左值 / const 左值。
   long &(*p_type)(cxx14::tuple<int, long> &) throw() = &cxx14::get<long>;
   const long &(*pc_type)(const cxx14::tuple<int, long> &) throw() = &cxx14::get<long>;
 
@@ -173,7 +134,6 @@ TEST(TupleNoexcept, GetCarriesNonThrowingSpec)
   EXPECT_EQ(&cxx14::get<long>(t), &p_type(t));
   EXPECT_EQ(&cxx14::get<long>(ct), &pc_type(ct));
 
-  // 引用身份：通过指针调用拿到的就是元素本身，可写穿。
   p_index(t) = 11;
   EXPECT_EQ(11, cxx14::get<0>(t));
 }
@@ -184,7 +144,6 @@ TEST(TupleNoexcept, TieAndForwardAsTupleCarryNonThrowingSpec)
                        bool &, unsigned &>
       tuple8_refs;
 
-  // tie：0~8 元全部 throw()。
   cxx14::tuple<> (*pt0)() throw() = &cxx14::tie;
   cxx14::tuple<int &> (*pt1)(int &) throw() = &cxx14::tie;
   cxx14::tuple<int &, long &> (*pt2)(int &, long &) throw() = &cxx14::tie;
@@ -200,7 +159,6 @@ TEST(TupleNoexcept, TieAndForwardAsTupleCarryNonThrowingSpec)
   tuple8_refs (*pt8)(int &, long &, char &, short &, float &, double &, bool &,
                      unsigned &) throw() = &cxx14::tie;
 
-  // forward_as_tuple：0~8 元全部 throw()。
   cxx14::tuple<> (*pf0)() throw() = &cxx14::forward_as_tuple;
   cxx14::tuple<int &> (*pf1)(int &) throw() = &cxx14::forward_as_tuple;
   cxx14::tuple<int &, long &> (*pf2)(int &, long &) throw() = &cxx14::forward_as_tuple;
@@ -226,7 +184,6 @@ TEST(TupleNoexcept, TieAndForwardAsTupleCarryNonThrowingSpec)
   bool b = true;
   unsigned u = 8;
 
-  // 调用并通过地址验证引用绑定。
   cxx14::tuple<> e0 = pt0();
   (void)e0;
   cxx14::tuple<int &> tr1 = pt1(i);
@@ -285,7 +242,6 @@ TEST(TupleNoexcept, EmptyTupleSwapCarriesNonThrowingSpec)
   EXPECT_EQ(1u, sizeof(cxx14::tuple<>));
 }
 
-// 体无可抛操作：get/tie/forward_as_tuple 对不可拷贝元素也能通过，且只绑定引用。
 TEST(TupleNoexcept, AccessorsOnlyBindReferences)
 {
   no_copy x(42);
@@ -298,31 +254,22 @@ TEST(TupleNoexcept, AccessorsOnlyBindReferences)
   EXPECT_EQ(43, x.value);
 }
 
-// C++98 档 trait 关系：move 族与 copy 族同判据（契约 B12），且不把可抛操作
-// 误报为 nothrow。
 TEST(TupleNoexcept, MoveTraitsFollowCopyTraits)
 {
-  // tuple<int,long>：隐式拷贝构造可用；赋值/元素构造为带约束的用户提供操作。
   EXPECT_EQ((cxx14::is_nothrow_copy_constructible<cxx14::tuple<int, long> >::value),
             (cxx14::is_nothrow_move_constructible<cxx14::tuple<int, long> >::value));
   EXPECT_EQ((cxx14::is_nothrow_copy_assignable<cxx14::tuple<int, long> >::value),
             (cxx14::is_nothrow_move_assignable<cxx14::tuple<int, long> >::value));
 
-  // 元素拷贝可抛 ⇒ tuple 拷贝构造 trait 必须为假（不得声称 nothrow）。
   EXPECT_FALSE(cxx14::is_nothrow_copy_constructible<cxx14::tuple<copy_bomb> >::value);
   EXPECT_FALSE(cxx14::is_nothrow_move_constructible<cxx14::tuple<copy_bomb> >::value);
 
-  // 空 tuple 只有隐式特殊成员，四类操作均为 nothrow。
   EXPECT_TRUE(cxx14::is_nothrow_default_constructible<cxx14::tuple<> >::value);
   EXPECT_TRUE(cxx14::is_nothrow_copy_constructible<cxx14::tuple<> >::value);
   EXPECT_TRUE(cxx14::is_nothrow_copy_assignable<cxx14::tuple<> >::value);
   EXPECT_TRUE(cxx14::is_nothrow_move_constructible<cxx14::tuple<> >::value);
   EXPECT_TRUE(cxx14::is_nothrow_move_assignable<cxx14::tuple<> >::value);
 }
-
-// ---------------------------------------------------------------------------
-// 负向：可抛路径必须透传异常（不得 terminate / 吞掉）
-// ---------------------------------------------------------------------------
 
 TEST(TupleNoexcept, ThrowingElementCopyPropagates)
 {
@@ -370,7 +317,6 @@ TEST(TupleNoexcept, ThrowingElementTagMovePropagates)
   cxx14::tuple<tag_bomb, int> a(first, 7);
   cxx14::tuple<tag_bomb, int> b(second, 8);
 
-  // tag 移动构造：move_if_noexcept 走 tag 分支 ⇒ 元素 tag 构造抛出须透传。
   tag_bomb::armed() = true;
   bool caught = false;
   try
@@ -384,7 +330,6 @@ TEST(TupleNoexcept, ThrowingElementTagMovePropagates)
   }
   EXPECT_TRUE(caught);
 
-  // tag 移动赋值：逐元素 tag 赋值抛出须透传。
   caught = false;
   try
   {
@@ -397,8 +342,6 @@ TEST(TupleNoexcept, ThrowingElementTagMovePropagates)
   EXPECT_TRUE(caught);
 
   tag_bomb::armed() = false;
-  // 基础保证：tag 赋值在写入元素前抛出；b 保持原值、a 源元素不变（不承诺强保证，
-  // 但也不发生半写/破坏）。
   EXPECT_EQ(2, cxx14::get<0>(b).value);
   EXPECT_EQ(1, cxx14::get<0>(a).value);
 }

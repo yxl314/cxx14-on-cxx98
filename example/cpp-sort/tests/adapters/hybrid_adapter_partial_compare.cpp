@@ -1,7 +1,3 @@
-/*
- * Copyright (c) 2015-2022 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #include <functional>
 #include <iterator>
 #include <vector>
@@ -21,7 +17,6 @@ namespace
 
     struct partial_comparison_sorter_impl
     {
-        // Sort in ascending order
         template<typename Iterator>
         auto operator()(Iterator, Iterator) const
             -> sorter_type
@@ -29,7 +24,6 @@ namespace
             return sorter_type::ascending;
         }
 
-        // Sort in descending order
         template<typename Iterator>
         auto operator()(Iterator, Iterator, cxx14::greater<>) const
             -> sorter_type
@@ -64,15 +58,12 @@ namespace
 TEST_CASE( "hybrid_adapter over partial comparison sorter",
            "[hybrid_adapter][comparison]" )
 {
-    // Check that hybrid_adapter works as expected even
-    // with partial comparison sorters
 
     cppsort::hybrid_adapter<
         partial_comparison_sorter,
         generic_sorter
     > sorter;
 
-    // Vector to "sort"
     cxx14::vector<int> vec(3);
 
     SECTION( "without a comparison function" )

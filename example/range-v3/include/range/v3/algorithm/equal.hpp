@@ -1,15 +1,3 @@
-/// \file
-// Range v3 library
-//
-//  Copyright Eric Niebler 2014-present
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-//
 #ifndef RANGES_V3_ALGORITHM_EQUAL_HPP
 #define RANGES_V3_ALGORITHM_EQUAL_HPP
 
@@ -32,10 +20,7 @@
 
 namespace ranges
 {
-    /// \addtogroup group-algorithms
-    /// @{
 
-    /// \cond
     namespace detail
     {
         template<typename I0, typename S0, typename I1, typename S1, typename C,
@@ -48,12 +33,10 @@ namespace ranges
                     return false;
             return begin0 == end0 && begin1 == end1;
         }
-    } // namespace detail
-    /// \endcond
+    }
 
     RANGES_FUNC_BEGIN(equal)
 
-        /// \brief function template \c equal
         template(typename I0,
                      typename S0,
                      typename I1,
@@ -70,7 +53,7 @@ namespace ranges
                                           I1 begin1,
                                           C pred = C{},
                                           P0 proj0 = P0{},
-                                          P1 proj1 = P1{}) //
+                                          P1 proj1 = P1{})
         {
             for(; begin0 != end0; ++begin0, ++begin1)
                 if(!invoke(pred, invoke(proj0, *begin0), invoke(proj1, *begin1)))
@@ -78,7 +61,6 @@ namespace ranges
             return true;
         }
 
-        /// \overload
         template(typename I0,
                  typename S0,
                  typename I1,
@@ -95,7 +77,7 @@ namespace ranges
                                           S1 end1,
                                           C pred = C{},
                                           P0 proj0 = P0{},
-                                          P1 proj1 = P1{}) //
+                                          P1 proj1 = P1{})
         {
             if(RANGES_CONSTEXPR_IF(sized_sentinel_for<S0, I0> &&
                                    sized_sentinel_for<S1, I1>))
@@ -110,7 +92,6 @@ namespace ranges
                                          std::move(proj1));
         }
 
-        /// \overload
         template(typename Rng0,
                      typename I1Ref,
                      typename C = equal_to,
@@ -125,7 +106,7 @@ namespace ranges
                                           I1Ref && begin1,
                                           C pred = C{},
                                           P0 proj0 = P0{},
-                                          P1 proj1 = P1{}) //
+                                          P1 proj1 = P1{})
         {
             RANGES_DIAGNOSTIC_PUSH
             RANGES_DIAGNOSTIC_IGNORE_DEPRECATED_DECLARATIONS
@@ -138,7 +119,6 @@ namespace ranges
             RANGES_DIAGNOSTIC_POP
         }
 
-        /// \overload
         template(typename Rng0,
                      typename Rng1,
                      typename C = equal_to,
@@ -147,7 +127,7 @@ namespace ranges
             requires input_range<Rng0> AND input_range<Rng1> AND
                 indirectly_comparable<iterator_t<Rng0>, iterator_t<Rng1>, C, P0, P1>)
         constexpr bool RANGES_FUNC(equal)(
-            Rng0 && rng0, Rng1 && rng1, C pred = C{}, P0 proj0 = P0{}, P1 proj1 = P1{}) //
+            Rng0 && rng0, Rng1 && rng1, C pred = C{}, P0 proj0 = P0{}, P1 proj1 = P1{})
         {
             if(RANGES_CONSTEXPR_IF(sized_range<Rng0> && sized_range<Rng1>))
                 if(distance(rng0) != distance(rng1))
@@ -167,8 +147,7 @@ namespace ranges
     {
         using ranges::equal;
     }
-    /// @}
-} // namespace ranges
+}
 
 #include <range/v3/detail/epilogue.hpp>
 

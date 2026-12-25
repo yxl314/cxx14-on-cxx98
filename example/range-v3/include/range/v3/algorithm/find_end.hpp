@@ -1,15 +1,3 @@
-/// \file
-// Range v3 library
-//
-//  Copyright Eric Niebler 2014-present
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-//
 #ifndef RANGES_V3_ALGORITHM_FIND_END_HPP
 #define RANGES_V3_ALGORITHM_FIND_END_HPP
 
@@ -37,7 +25,6 @@
 
 namespace ranges
 {
-    /// \cond
     namespace detail
     {
         template(typename I, typename S)(
@@ -110,34 +97,24 @@ namespace ranges
                                    std::bidirectional_iterator_tag,
                                    std::bidirectional_iterator_tag)
         {
-            // modeled after search algorithm (in reverse)
             if(begin2 == end2)
-                return {end1, end1}; // Everything matches an empty sequence
+                return {end1, end1};
             I1 l1 = end1;
             I2 l2 = end2;
             --l2;
             while(true)
             {
-                // Find end element in sequence 1 that matches *(end2-1), with a mininum
-                // of loop checks
                 do
-                    // return {end1,end1} if no element matches *begin2
                     if(begin1 == l1)
                         return {end1, end1};
                 while(!invoke(pred, invoke(proj, *--l1), *l2));
-                // *l1 matches *l2, now match elements before here
                 I1 m1 = l1;
                 I2 m2 = l2;
                 do
-                    // If pattern exhausted, {m1,++l1} is the answer
-                    // (works for 1 element pattern)
                     if(m2 == begin2)
                         return {m1, ++l1};
-                    // Otherwise if source exhausted, pattern not found
                     else if(m1 == begin1)
                         return {end1, end1};
-                // if there is a mismatch, restart with a new l1
-                // else there is a match, check next elements
                 while(invoke(pred, invoke(proj, *--m1), *--m2));
             }
         }
@@ -147,8 +124,6 @@ namespace ranges
                                    std::random_access_iterator_tag,
                                    std::random_access_iterator_tag)
         {
-            // Take advantage of knowing source and pattern lengths.  Stop short when
-            // source is smaller than pattern
             auto len2 = end2 - begin2;
             if(len2 == 0)
                 return {end1, end1};
@@ -156,7 +131,7 @@ namespace ranges
             if(len1 < len2)
                 return {end1, end1};
             I1 const start =
-                begin1 + (len2 - 1); // End of pattern match can't go before here
+                begin1 + (len2 - 1);
             I1 l1 = end1;
             I2 l2 = end2;
             --l2;
@@ -171,18 +146,13 @@ namespace ranges
                 do
                     if(m2 == begin2)
                         return {m1, ++l1};
-                // no need to check range on m1 because s guarantees we have enough source
                 while(invoke(pred, invoke(proj, *--m1), *--m2));
             }
         }
-    } // namespace detail
-    /// \endcond
+    }
 
-    /// \addtogroup group-algorithms
-    /// @{
     RANGES_FUNC_BEGIN(find_end)
 
-        /// \brief function template \c find_end
         template(typename I1,
                  typename S1,
                  typename I2,
@@ -193,7 +163,7 @@ namespace ranges
                 forward_iterator<I2> AND sentinel_for<S2, I2> AND
                 indirect_relation<R, projected<I1, P>, I2>)
         constexpr subrange<I1> RANGES_FUNC(find_end)(
-            I1 begin1, S1 end1, I2 begin2, S2 end2, R pred = R{}, P proj = P{}) //
+            I1 begin1, S1 end1, I2 begin2, S2 end2, R pred = R{}, P proj = P{})
         {
             constexpr bool Bidi =
                 bidirectional_iterator<I1> && bidirectional_iterator<I2>;
@@ -207,7 +177,6 @@ namespace ranges
                                          iterator_tag_of<I2>());
         }
 
-        /// \overload
         template(typename Rng1,
                  typename Rng2,
                  typename R = equal_to,
@@ -215,7 +184,7 @@ namespace ranges
             requires forward_range<Rng1> AND forward_range<Rng2> AND
                 indirect_relation<R, projected<iterator_t<Rng1>, P>, iterator_t<Rng2>>)
         constexpr borrowed_subrange_t<Rng1> RANGES_FUNC(find_end)(
-            Rng1 && rng1, Rng2 && rng2, R pred = R{}, P proj = P{}) //
+            Rng1 && rng1, Rng2 && rng2, R pred = R{}, P proj = P{})
         {
             return (*this)(begin(rng1),
                            end(rng1),
@@ -231,8 +200,7 @@ namespace ranges
     {
         using ranges::find_end;
     }
-    /// @}
-} // namespace ranges
+}
 
 #include <range/v3/detail/epilogue.hpp>
 

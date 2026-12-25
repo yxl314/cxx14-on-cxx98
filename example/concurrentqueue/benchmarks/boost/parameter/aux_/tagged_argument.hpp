@@ -1,8 +1,3 @@
-// Copyright Daniel Wallin, David Abrahams 2005. Use, modification and
-// distribution is subject to the Boost Software License, Version 1.0. (See
-// accompanying file LICENSE_1_0.txt or copy at
-// http://www.boost.org/LICENSE_1_0.txt)
-
 #ifndef BOOST_PARAMETER_TAGGED_ARGUMENT_050328_HPP
 # define BOOST_PARAMETER_TAGGED_ARGUMENT_050328_HPP
 
@@ -24,9 +19,6 @@ struct arg_list_tag;
 
 struct tagged_argument_base {};
 
-// Holds a reference to an argument of type Arg associated with
-// keyword Keyword
-    
 template <class Keyword, class Arg>
 struct tagged_argument : tagged_argument_base
 {
@@ -36,9 +28,6 @@ struct tagged_argument : tagged_argument_base
 
     tagged_argument(reference x) : value(x) {}
 
-    // A metafunction class that, given a keyword and a default
-    // type, returns the appropriate result type for a keyword
-    // lookup given that default
     struct binding
     {
         template <class KW, class Default, class Reference>
@@ -52,8 +41,6 @@ struct tagged_argument : tagged_argument_base
         };
     };
 
-    // Comma operator to compose argument list without using parameters<>.
-    // Useful for argument lists with undetermined length.
     template <class Keyword2, class Arg2>
     arg_list<
         tagged_argument<Keyword, Arg>
@@ -156,19 +143,15 @@ struct tagged_argument : tagged_argument_base
 
     reference value;
 # if BOOST_WORKAROUND(BOOST_MSVC, BOOST_TESTED_AT(1310))
-    // warning suppression
  private:
     void operator=(tagged_argument const&);
  public:    
 # endif
-    // MPL sequence support
-    typedef tagged_argument type;            // Convenience for users
-    typedef empty_arg_list tail_type;        // For the benefit of iterators
-    typedef arg_list_tag tag; // For dispatching to sequence intrinsics
+    typedef tagged_argument type;
+    typedef empty_arg_list tail_type;
+    typedef arg_list_tag tag;
 };
 
-// Defines a metafunction, is_tagged_argument, that identifies
-// tagged_argument specializations and their derived classes.
 template <class T>
 struct is_tagged_argument_aux
   : is_convertible<T*,tagged_argument_base const*>
@@ -182,7 +165,7 @@ struct is_tagged_argument
     >
 {};
 
-}}} // namespace boost::parameter::aux
+}}}
 
-#endif // BOOST_PARAMETER_TAGGED_ARGUMENT_050328_HPP
+#endif
 

@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """tools/tests shared fixtures."""
 
 from __future__ import print_function
@@ -57,7 +56,6 @@ def run_cli(repo_root):
 
 
 def pytest_configure(config):
-    # TESTS_DIR 让 unit/、integration/ 都能 `import support` / `import clang_fixture`。
     for path in (REPO_ROOT, TOOLS_DIR, TESTS_DIR):
         if path not in sys.path:
             sys.path.insert(0, path)

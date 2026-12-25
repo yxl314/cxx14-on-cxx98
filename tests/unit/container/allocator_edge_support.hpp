@@ -1,30 +1,3 @@
-// Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
-// 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
-// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
-
-// container 半区测试辅助分配器 —— R2 覆盖率收口：POC-CA 边与强异常保证口径。
-//
-// 只提供三件测试载体（纯 C++98，只依赖公开聚合头）：
-//   * PoccaAlloc        : 有状态分配器（id 判等、POC-CA=true、is_always_equal 为假、
-//                         非平凡析构函数）。用于覆盖 [container.requirements.general]/9
-//                         的「实例相等 / 实例不等」两臂，以及实例不等的整体替换路径；
-//                         析构函数非平凡使范围退出处的 allocator 析构调用进入
-//                         gcov 行映射（vector 拷贝赋值的分支块收尾行）。
-//                         armed 时拷贝赋值抛异常（allocator 契约外形态，仅用于
-//                         触发 vector 拷贝赋值中 _S_on_copy 的 catch 回滚路径）。
-//   * StatelessPoccaAlloc : 空类分配器（POC-CA=true、is_empty 为真 → is_always_equal
-//                         为真、实例恒相等）。用于覆盖「!always_equal 为假」臂：
-//                         跳过实例比较直接传播分配器（vector/deque/list/forward_list
-//                         与 vector<bool> 的同型条件）。
-//   * ThrowingCopy / PoisonAssign : 元素侧异常注入。ThrowingCopy 拷贝构造预算耗尽
-//                         抛异常（vector 拷贝赋值按源实例构造副本时的回滚 catch）；
-//                         PoisonAssign 对指定毒值的拷贝赋值抛异常（vector tag 插入
-//                         原地路径的 catch 回滚）。
-//
-// 分账口径：分配/释放按 allocator id 记账，跨 allocator 释放（UB）会让某个 id
-// 分账不平 → 断言失败；元素存活计数用于断言异常路径无泄漏/无重复析构。
 #ifndef CXX14_TESTS_UNIT_CONTAINER_ALLOCATOR_EDGE_SUPPORT_HPP
 #define CXX14_TESTS_UNIT_CONTAINER_ALLOCATOR_EDGE_SUPPORT_HPP
 
@@ -37,12 +10,11 @@
 namespace alloc_edge
 {
 
-// 分配器全局账本（按 allocator id 分账；各测试用 reset 隔离）。
 struct Ledger
 {
   enum
   {
-    max_ids = 64 // 测试使用的 allocator id 必须 < 本上界
+    max_ids = 64
   };
 
   static long* allocated_bytes()
@@ -84,7 +56,6 @@ struct Ledger
     destructor_calls() = 0;
   }
 
-  // 每个使用过的 id 分账必须配平（跨 allocator 释放会破坏本断言）。
   static bool balanced()
   {
     for (int i = 0; i < max_ids; ++i)
@@ -98,11 +69,6 @@ struct Ledger
   }
 };
 
-// ---------------------------------------------------------------------------
-// PoccaAlloc：有状态分配器，POC-CA=true。id 相同即相等。
-//   armed 拷贝赋值（allocator 契约外的可构造形态）用于让容器拷贝赋值里
-//   _S_on_copy 的传播调用抛异常，触发实现侧的回滚 catch。
-// ---------------------------------------------------------------------------
 template <typename T>
 class PoccaAlloc
 {
@@ -129,8 +95,6 @@ public:
   }
   ~PoccaAlloc() { ++Ledger::destructor_calls(); }
 
-  // 非平凡析构函数（见文件头）：不改变 is_empty 判据，但让范围退出处的
-  // allocator 析构调用进入行映射。
   typedef cxx14::true_type propagate_on_container_copy_assignment;
   typedef cxx14::false_type propagate_on_container_move_assignment;
   typedef cxx14::false_type propagate_on_container_swap;
@@ -186,11 +150,6 @@ inline bool operator!=(const PoccaAlloc<T>& lhs, const PoccaAlloc<U>& rhs)
   return !(lhs == rhs);
 }
 
-// ---------------------------------------------------------------------------
-// StatelessPoccaAlloc：空类分配器 → is_empty 为真 → is_always_equal 为真。
-//   POC-CA=true 但恒相等，容器拷贝赋值跳过实例比较直接传播（编译期/运行期
-//   常量臂的另一方向）。
-// ---------------------------------------------------------------------------
 template <typename T>
 class StatelessPoccaAlloc
 {
@@ -252,9 +211,6 @@ inline bool operator!=(const StatelessPoccaAlloc<T>&,
   return false;
 }
 
-// ---------------------------------------------------------------------------
-// ThrowingCopy：拷贝构造预算耗尽即抛；alive 计数用于断言异常回滚无泄漏。
-// ---------------------------------------------------------------------------
 class ThrowingCopy
 {
 public:
@@ -265,7 +221,7 @@ public:
   }
   static int& budget()
   {
-    static int value = -1; // -1 = 不限制
+    static int value = -1;
     return value;
   }
   static void reset(int copy_budget)
@@ -296,10 +252,6 @@ public:
   int value;
 };
 
-// ---------------------------------------------------------------------------
-// PoisonAssign：拷贝赋值遇到「毒值」即抛；其余赋值正常。
-//   用于让 vector tag 插入原地路径的最后一步赋值抛异常，触发 catch 回滚。
-// ---------------------------------------------------------------------------
 class PoisonAssign
 {
 public:
@@ -336,6 +288,6 @@ public:
   int value;
 };
 
-} // namespace alloc_edge
+}
 
-#endif // CXX14_TESTS_UNIT_CONTAINER_ALLOCATOR_EDGE_SUPPORT_HPP
+#endif

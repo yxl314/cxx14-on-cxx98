@@ -1,13 +1,6 @@
-/*
- * Copyright (c) 2016-2019 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #ifndef CPPSORT_COMPARATORS_NATURAL_LESS_H_
 #define CPPSORT_COMPARATORS_NATURAL_LESS_H_
 
-////////////////////////////////////////////////////////////
-// Headers
-////////////////////////////////////////////////////////////
 #include <cctype>
 #include <iterator>
 #include <utility>
@@ -18,8 +11,6 @@ namespace cppsort
 {
     namespace detail
     {
-        ////////////////////////////////////////////////////////////
-        // Natural order for char sequences
 
         template<typename ForwardIterator1, typename ForwardIterator2>
         auto natural_less_impl(ForwardIterator1 begin1, ForwardIterator1 end1,
@@ -39,7 +30,6 @@ namespace cppsort
                 } while (last2 != end2);
 
                 if (last1 != begin1 && last2 != begin2) {
-                    // Skip leading zeros
                     do {
                         if (*begin1 != '0') break;
                         ++begin1;
@@ -49,7 +39,6 @@ namespace cppsort
                         ++begin2;
                     } while (begin2 != last2);
 
-                    // Compare numbers
                     auto size1 = cxx14::distance(begin1, last1);
                     auto size2 = cxx14::distance(begin2, last2);
                     if (size1 != size2) {
@@ -59,7 +48,6 @@ namespace cppsort
                         return false;
                     }
 
-                    // Sizes are equal and not 0
                     while (begin1 != end1) {
                         if (*begin1 != *begin2) {
                             return *begin1 < *begin2;
@@ -95,9 +83,6 @@ namespace cppsort
                                      std::begin(rhs), std::end(rhs));
         }
 
-        ////////////////////////////////////////////////////////////
-        // Customization point
-
         struct natural_less_fn
         {
             template<typename T, typename U>
@@ -122,4 +107,4 @@ namespace cppsort
     }
 }
 
-#endif // CPPSORT_COMPARATORS_NATURAL_LESS_H_
+#endif

@@ -1,7 +1,3 @@
-/*
- * Copyright (c) 2017-2022 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #include <algorithm>
 #include <iterator>
 #include <string>
@@ -47,7 +43,6 @@ TEMPLATE_TEST_CASE( "test most sorters with no_post_iterator", "[sorters]",
     auto distribution = dist::shuffled{};
     distribution(cxx14::back_inserter(collection), 310, -56);
 
-    // Iterators with no post-increment and no post-decrement
     auto first = make_no_post_iterator(collection.begin());
     auto last = make_no_post_iterator(collection.end());
 
@@ -67,7 +62,6 @@ TEMPLATE_TEST_CASE( "test type-specific sorters with no_post_iterator further",
     cxx14::vector<float> collection_float;
     distribution.call<float>(cxx14::back_inserter(collection_float), 310, -56);
 
-    // Iterators with no post-increment and no post-decrement
     auto first_float = make_no_post_iterator(collection_float.begin());
     auto last_float = make_no_post_iterator(collection_float.end());
 
@@ -77,7 +71,6 @@ TEMPLATE_TEST_CASE( "test type-specific sorters with no_post_iterator further",
     cxx14::vector<double> collection_double;
     distribution.call<double>(cxx14::back_inserter(collection_double), 310, -56);
 
-    // Iterators with no post-increment and no post-decrement
     auto first_double = make_no_post_iterator(collection_double.begin());
     auto last_double = make_no_post_iterator(collection_double.end());
 
@@ -90,7 +83,6 @@ TEMPLATE_TEST_CASE( "test type-specific sorters with no_post_iterator further",
     }
     std::shuffle(collection_str.begin(), collection_str.end(), hasard::engine());
 
-    // Iterators with no post-increment and no post-decrement
     auto first_str = make_no_post_iterator(collection_str.begin());
     auto last_str = make_no_post_iterator(collection_str.end());
 

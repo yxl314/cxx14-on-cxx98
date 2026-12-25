@@ -1,5 +1,3 @@
-// ©2013-2014 Cameron Desrochers
-
 #include "systemtime.h"
 #include <climits>
 
@@ -61,7 +59,7 @@ double getTimeDelta(SystemTime start)
 #endif
 }
 
-}  // end namespace moodycamel
+}
 
 #elif defined(ST_APPLE)
 
@@ -100,7 +98,7 @@ double getTimeDelta(SystemTime start)
 	return static_cast<double>(end - start) * toNano * 0.000001;
 }
 
-}  // end namespace moodycamel
+}
 
 #elif defined(ST_NIX)
 
@@ -139,6 +137,6 @@ double getTimeDelta(SystemTime start)
 	return static_cast<double>(static_cast<long>(t.tv_sec) - static_cast<long>(start.tv_sec)) * 1000 + double(t.tv_nsec - start.tv_nsec) / 1000000;
 }
 
-}  // end namespace moodycamel
+}
 
 #endif

@@ -1,14 +1,3 @@
-// Range v3 library
-//
-//  Copyright Eric Niebler 2014-present
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-
 #include <cstring>
 #include <tuple>
 
@@ -32,7 +21,6 @@ namespace test_weak_input
         struct mixin : ranges::basic_mixin<cursor>
         {
             mixin() = default;
-            //using ranges::basic_mixin<cursor>::basic_mixin;
             explicit mixin(cursor && cur)
               : ranges::basic_mixin<cursor>(static_cast<cursor &&>(cur))
             {}
@@ -48,8 +36,7 @@ namespace test_weak_input
           : it_(i)
         {}
         CPP_template(class J)(
-            /// \pre
-            requires ranges::convertible_to<J, I>)  //
+            requires ranges::convertible_to<J, I>)
         cursor(cursor<J> that)
           : it_(std::move(that.it_))
         {}
@@ -93,7 +80,7 @@ namespace test_weak_input
         CHECK(*i == 'e');
         CHECK(&*i == i.operator->());
     }
-} // namespace test_weak_input
+}
 
 namespace test_random_access
 {
@@ -104,7 +91,6 @@ namespace test_random_access
         struct mixin : ranges::basic_mixin<cursor>
         {
             mixin() = default;
-            //using ranges::basic_mixin<cursor>::basic_mixin;
             explicit mixin(cursor && cur)
               : ranges::basic_mixin<cursor>(static_cast<cursor &&>(cur))
             {}
@@ -120,8 +106,7 @@ namespace test_random_access
           : it_(i)
         {}
         CPP_template(class J)(
-            /// \pre
-            requires ranges::convertible_to<J, I>)  //
+            requires ranges::convertible_to<J, I>)
         cursor(cursor<J> that)
           : it_(std::move(that.it_))
         {}
@@ -131,8 +116,7 @@ namespace test_random_access
             return *it_;
         }
         CPP_template(class J)(
-            /// \pre
-            requires ranges::sentinel_for<J, I>)    //
+            requires ranges::sentinel_for<J, I>)
         bool equal(cursor<J> const & that) const
         {
             return that.it_ == it_;
@@ -150,8 +134,7 @@ namespace test_random_access
             it_ += n;
         }
         CPP_template(class J)(
-            /// \pre
-            requires ranges::sized_sentinel_for<J, I>)  //
+            requires ranges::sized_sentinel_for<J, I>)
         ranges::iter_difference_t<I> distance_to(cursor<J> const & that) const
         {
             return that.it_ - it_;
@@ -183,17 +166,17 @@ namespace test_random_access
         d = (a != b);
 
         detail::ignore_unused(
-            d,      //
-            a < b,  //
-            a <= b, //
-            a > b,  //
-            a >= b, //
-            (a-b),  //
-            (b-a),  //
-            (a-a),  //
-            (b-b)); //
+            d,
+            a < b,
+            a <= b,
+            a > b,
+            a >= b,
+            (a-b),
+            (b-a),
+            (a-a),
+            (b-b));
     }
-} // namespace test_random_access
+}
 
  namespace test_weak_output
 {
@@ -203,7 +186,6 @@ namespace test_random_access
         struct mixin : ranges::basic_mixin<cursor>
         {
             mixin() = default;
-            // using ranges::basic_mixin<cursor>::basic_mixin;
             explicit mixin(cursor && cur)
               : ranges::basic_mixin<cursor>(static_cast<cursor &&>(cur))
             {}
@@ -259,7 +241,7 @@ namespace test_random_access
         *i = '\0';
         CHECK(0 == std::strcmp(buf, "hello"));
     }
-} // namespace test_weak_output
+}
 
  namespace test_output
 {
@@ -270,7 +252,6 @@ namespace test_random_access
         struct mixin : ranges::basic_mixin<cursor>
         {
             mixin() = default;
-            //using ranges::basic_mixin<cursor>::basic_mixin;
             explicit mixin(cursor && cur)
               : ranges::basic_mixin<cursor>(static_cast<cursor &&>(cur))
             {}
@@ -286,8 +267,7 @@ namespace test_random_access
           : it_(i)
         {}
         CPP_template(class J)(
-            /// \pre
-            requires ranges::convertible_to<J, I>)  //
+            requires ranges::convertible_to<J, I>)
         cursor(cursor<J> that)
           : it_(std::move(that.it_))
         {}
@@ -350,7 +330,7 @@ namespace test_random_access
         CHECK(i != iterator<char *>{buf + 5});
         CHECK(i == iterator<char *>{buf + 6});
     }
-} // namespace test_output
+}
 
  namespace test_move_only
 {
@@ -370,7 +350,6 @@ namespace test_random_access
         struct mixin : ranges::basic_mixin<zip1_cursor>
         {
             mixin() = default;
-            // using ranges::basic_mixin<zip1_cursor>::basic_mixin;
             explicit mixin(zip1_cursor && cur)
               : ranges::basic_mixin<zip1_cursor>(static_cast<zip1_cursor &&>(cur))
             {}
@@ -386,8 +365,7 @@ namespace test_random_access
           : it_(i)
         {}
         CPP_template(class J)(
-            /// \pre
-            requires ranges::convertible_to<J, I>)  //
+            requires ranges::convertible_to<J, I>)
         zip1_cursor(zip1_cursor<J> that)
           : it_(std::move(that.it_))
         {}
@@ -442,7 +420,7 @@ namespace test_random_access
         std::tuple<MoveOnly> v = ranges::iter_move(i);
         *i = std::move(v);
     }
-} // namespace test_move_only
+}
 
  namespace test_forward_sized
 {
@@ -453,7 +431,6 @@ namespace test_random_access
         struct mixin : ranges::basic_mixin<cursor>
         {
             mixin() = default;
-            // using ranges::basic_mixin<cursor>::basic_mixin;
             explicit mixin(cursor && cur)
               : ranges::basic_mixin<cursor>(static_cast<cursor &&>(cur))
             {}
@@ -469,8 +446,7 @@ namespace test_random_access
           : it_(i)
         {}
         CPP_template(class J)(
-            /// \pre
-            requires ranges::convertible_to<J, I>)  //
+            requires ranges::convertible_to<J, I>)
         cursor(cursor<J> that)
           : it_(std::move(that.it_))
         {}
@@ -480,8 +456,7 @@ namespace test_random_access
             return *it_;
         }
         CPP_template(class J)(
-            /// \pre
-            requires ranges::sentinel_for<J, I>)    //
+            requires ranges::sentinel_for<J, I>)
         bool equal(cursor<J> const & that) const
         {
             return that.it_ == it_;
@@ -491,8 +466,7 @@ namespace test_random_access
             ++it_;
         }
         CPP_template(class J)(
-            /// \pre
-            requires ranges::sized_sentinel_for<J, I>)  //
+            requires ranges::sized_sentinel_for<J, I>)
         ranges::iter_difference_t<I> distance_to(cursor<J> const & that) const
         {
             return that.it_ - it_;
@@ -522,17 +496,17 @@ namespace test_random_access
         d = (a != b);
 
         detail::ignore_unused(
-            d,      //
-            a < b,  //
-            a <= b, //
-            a > b,  //
-            a >= b, //
-            (a-b),  //
-            (b-a),  //
-            (a-a),  //
-            (b-b)); //
+            d,
+            a < b,
+            a <= b,
+            a > b,
+            a >= b,
+            (a-b),
+            (b-a),
+            (a-a),
+            (b-b));
     }
-} // namespace test_forward_sized
+}
 
 RANGES_DIAGNOSTIC_IGNORE_UNNEEDED_MEMBER
 
@@ -565,7 +539,6 @@ void test_box()
     CHECK((&c1.get() != &c2.get()));
 
     {
-        // empty but not trivial cursor that defines value_type:
         struct cursor
         {
             using value_type = int;

@@ -13,7 +13,7 @@ struct BoostQueueWrapper
 	typedef DummyToken consumer_token_t;
 	
 public:
-  BoostQueueWrapper() : q(/* starting capacity */ 16384) { }
+  BoostQueueWrapper() : q( 16384) { }
 
 	template<typename U>
 	inline bool enqueue(U&& item)
@@ -26,7 +26,6 @@ public:
 		return q.pop(item);
 	}
 	
-	// Dummy token methods (not used)
 	bool enqueue(producer_token_t const&, T const&) { return false; }
 	bool try_enqueue(producer_token_t, T const&) { return false; }
 	bool try_dequeue(consumer_token_t, T& item) { return false; }

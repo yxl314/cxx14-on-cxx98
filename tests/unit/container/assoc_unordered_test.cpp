@@ -1,18 +1,3 @@
-// Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
-// 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
-// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
-
-// container 无序关联容器半区：`unordered_map` / `unordered_multimap` /
-// `unordered_set` / `unordered_multiset` 单元测试（类型别名/构造/赋值/迭代器/
-// 容量/修改器/查找/桶接口/局部迭代器/哈希策略/失效语义/观察器/分配器/比较）。
-//
-// 契约来源：docs/test-contract/container-associative.md §1.2 的 A/B 行（#12–#25）。
-// 不断言实现定义量（raw bucket_count 具体值、迭代顺序）；只断言契约承诺：
-// 桶求和不变式、局部迭代器计数、load_factor 上界、reserve 后无 rehash、
-// 引用/指针稳定性、均摊复杂度（计数器在 assoc_contract_test 中）。
-// 只使用公开聚合头；纯 C++98 + gtest。
 #include <gtest/gtest.h>
 
 #include <cxx14/container/container.hpp>
@@ -34,11 +19,8 @@ typedef cxx14::unordered_multimap<int, int> IntUMultiMap;
 typedef cxx14::unordered_set<int> IntUSet;
 typedef cxx14::unordered_multiset<int> IntUMultiSet;
 
-} // namespace
+}
 
-// CONTRACT: container-associative:12
-// 类型别名：key_type/mapped_type/value_type/hasher/key_equal/allocator_type/
-// 四种迭代器/size_type/difference_type 与标准一致。
 TEST(AssocUnordered, TypeAliases)
 {
   EXPECT_TRUE((cxx14::is_same<IntUMap::key_type, int>::value));
@@ -78,9 +60,6 @@ TEST(AssocUnordered, TypeAliases)
   EXPECT_TRUE((cxx14::is_same<IntUMultiSet::hasher, cxx14::hash<int> >::value));
 }
 
-// CONTRACT: container-associative:13
-// 构造族：默认/桶数/桶数+hash+eq/桶数+hash+eq+alloc/单参 allocator/
-// 范围族（3 个形态）/拷贝/拷贝+alloc/tag 移动。
 TEST(AssocUnordered, Constructors)
 {
   IntUMap defaulted;
@@ -133,7 +112,7 @@ TEST(AssocUnordered, Constructors)
   EXPECT_EQ(from_range.size(), copied.size());
   EXPECT_TRUE(copied.find(2) != copied.end());
   copied[2] = 99;
-  EXPECT_EQ(20, from_range[2]); // 深拷贝
+  EXPECT_EQ(20, from_range[2]);
 
   AllocUMap copied_alloc(
       from_range_n_alloc,
@@ -147,7 +126,6 @@ TEST(AssocUnordered, Constructors)
   EXPECT_EQ(static_cast<std::size_t>(1), moved.size());
   EXPECT_EQ(static_cast<std::size_t>(0), move_source.size());
 
-  // 其余三类容器的最小构造矩阵。
   IntUMultiMap defaulted_multi;
   EXPECT_TRUE(defaulted_multi.empty());
   IntUMultiMap multi_range(source, source + 3, 8);
@@ -159,7 +137,7 @@ TEST(AssocUnordered, Constructors)
   EXPECT_TRUE(defaulted_set.empty());
   const int int_source[] = {1, 2, 2};
   IntUSet set_range(int_source, int_source + 3, 8);
-  EXPECT_EQ(static_cast<std::size_t>(2), set_range.size()); // 重复键去重
+  EXPECT_EQ(static_cast<std::size_t>(2), set_range.size());
   IntUSet set_moved(cxx14::move(set_range));
   EXPECT_EQ(static_cast<std::size_t>(2), set_moved.size());
   typedef cxx14::unordered_set<int, cxx14::hash<int>, cxx14::equal_to<int>,
@@ -177,8 +155,6 @@ TEST(AssocUnordered, Constructors)
   EXPECT_EQ(static_cast<std::size_t>(3), multiset_moved.size());
 }
 
-// CONTRACT: container-associative:14
-// 赋值：copy assign（不传播 allocator）、tag 移动赋值（含自赋值）。
 TEST(AssocUnordered, Assignment)
 {
   typedef cxx14::unordered_map<
@@ -241,8 +217,6 @@ TEST(AssocUnordered, Assignment)
   EXPECT_EQ(static_cast<std::size_t>(1), multi_set.size());
 }
 
-// CONTRACT: container-associative:15
-// 迭代器：begin/end/cbegin/cend 遍历每个元素恰好一次（无反向迭代器，标准如此）。
 TEST(AssocUnordered, Iterators)
 {
   IntUMap m;
@@ -297,8 +271,6 @@ TEST(AssocUnordered, Iterators)
   EXPECT_EQ(static_cast<std::size_t>(2), multi_set_count);
 }
 
-// CONTRACT: container-associative:16
-// 容量：empty / size / max_size。
 TEST(AssocUnordered, Capacity)
 {
   IntUMap m;
@@ -306,7 +278,7 @@ TEST(AssocUnordered, Capacity)
   EXPECT_EQ(static_cast<std::size_t>(0), m.size());
   EXPECT_TRUE(m.max_size() > 0);
   m.insert(cxx14::make_pair(1, 1));
-  m.insert(cxx14::make_pair(1, 2)); // 唯一键：第二次不插入
+  m.insert(cxx14::make_pair(1, 2));
   EXPECT_EQ(static_cast<std::size_t>(1), m.size());
   EXPECT_FALSE(m.empty());
   m.clear();
@@ -331,9 +303,6 @@ TEST(AssocUnordered, Capacity)
   EXPECT_TRUE(multi_set.max_size() > 0);
 }
 
-// CONTRACT: container-associative:17
-// 修改器：insert（value/tag/hint/range/互操作 pair）、emplace 0~8、emplace_hint、
-// erase（pos/const_iterator/range/key）、clear、swap。
 TEST(AssocUnordered, Modifiers)
 {
   IntUMap m;
@@ -346,18 +315,17 @@ TEST(AssocUnordered, Modifiers)
 
   IntUMap::value_type tagged(cxx14::make_pair(2, 20));
   EXPECT_TRUE(m.insert(cxx14::move(tagged)).second);
-  m.insert(m.begin(), cxx14::make_pair(3, 30)); // hint + iterator
-  m.insert(m.cbegin(), cxx14::make_pair(4, 40)); // hint + const_iterator
+  m.insert(m.begin(), cxx14::make_pair(3, 30));
+  m.insert(m.cbegin(), cxx14::make_pair(4, 40));
   IntUMap::value_type tagged_hint(cxx14::make_pair(5, 50));
   m.insert(m.cbegin(), cxx14::move(tagged_hint));
-  m.insert(std::make_pair(6, 60)); // std::pair 互操作
-  m.insert(cxx14::make_pair(7, 70)); // cxx14::pair 互操作
+  m.insert(std::make_pair(6, 60));
+  m.insert(cxx14::make_pair(7, 70));
   const cxx14::pair<int, int> range[] = {cxx14::make_pair(8, 80),
                                          cxx14::make_pair(9, 90)};
   m.insert(range, range + 2);
   EXPECT_EQ(static_cast<std::size_t>(9), m.size());
 
-  // emplace 0~8 元。
   cxx14::unordered_map<int, assoc_support::Multi> em;
   em.emplace();
   em.emplace(cxx14::make_pair(1, assoc_support::Multi(1)));
@@ -384,13 +352,12 @@ TEST(AssocUnordered, Modifiers)
   hint_em.emplace_hint(hint_em.end(), 8, 1, 2, 3, 4, 5, 6, 7);
   EXPECT_EQ(static_cast<std::size_t>(9), hint_em.size());
 
-  // erase 五种形态。
   IntUMap erasing;
   for (int i = 1; i <= 6; ++i)
     erasing.insert(cxx14::make_pair(i, i * 10));
-  IntUMap::iterator next = erasing.erase(erasing.begin()); // iterator
+  IntUMap::iterator next = erasing.erase(erasing.begin());
   EXPECT_TRUE(next != erasing.end());
-  next = erasing.erase(erasing.cbegin()); // const_iterator
+  next = erasing.erase(erasing.cbegin());
   EXPECT_TRUE(next != erasing.end());
   EXPECT_EQ(static_cast<std::size_t>(1), erasing.erase(4));
   EXPECT_EQ(static_cast<std::size_t>(0), erasing.erase(4));
@@ -417,7 +384,6 @@ TEST(AssocUnordered, Modifiers)
   std::swap(left, right);
   EXPECT_EQ(static_cast<std::size_t>(2), left.size());
 
-  // move-only 键：2 元 emplace(move(k), v) 可用（COMPOSITE-003）。
   cxx14::unordered_map<assoc_support::MoveKey, int, assoc_support::MoveKeyHash,
                        assoc_support::MoveKeyEq>
       move_key_map;
@@ -427,7 +393,6 @@ TEST(AssocUnordered, Modifiers)
   const assoc_support::MoveKey lookup_key(5);
   EXPECT_EQ(50, move_key_map.find(lookup_key)->second);
 
-  // 多值容器修改器：insert 返回 iterator、等价键可重复。
   IntUMultiMap multi;
   IntUMultiMap::iterator multi_it = multi.insert(cxx14::make_pair(1, 10));
   EXPECT_EQ(1, multi_it->first);
@@ -436,7 +401,7 @@ TEST(AssocUnordered, Modifiers)
   multi.insert(multi.cbegin(), cxx14::make_pair(2, 20));
   multi.insert(std::make_pair(2, 21));
   multi.insert(cxx14::make_pair(3, 30));
-  EXPECT_EQ(static_cast<std::size_t>(2), multi.erase(2)); // 删除全部等价键
+  EXPECT_EQ(static_cast<std::size_t>(2), multi.erase(2));
   EXPECT_EQ(static_cast<std::size_t>(3), multi.size());
   multi.clear();
   EXPECT_TRUE(multi.empty());
@@ -477,8 +442,6 @@ TEST(AssocUnordered, Modifiers)
   EXPECT_TRUE(multi_set.empty());
 }
 
-// CONTRACT: container-associative:18
-// 查找：count/find/equal_range 的 const/非 const 形态；等键组在迭代中连续相邻。
 TEST(AssocUnordered, Lookup)
 {
   IntUMap m;
@@ -498,7 +461,6 @@ TEST(AssocUnordered, Lookup)
       cm.equal_range(30);
   EXPECT_EQ(30, crange.first->first);
 
-  // 多值容器：等价键组连续相邻（标准 [unord.req] 要求）。
   IntUMultiMap multi;
   for (int key = 1; key <= 4; ++key)
     for (int value = 0; value < 2; ++value)
@@ -516,7 +478,6 @@ TEST(AssocUnordered, Lookup)
         ++length;
       if (it == group.first)
         {
-          // 从 group.first 到 group.second 之间必须全为等价键。
           for (IntUMultiMap::iterator walk = group.first;
                walk != group.second; ++walk)
             if (walk->first != 2)
@@ -564,8 +525,6 @@ TEST(AssocUnordered, Lookup)
   EXPECT_EQ(static_cast<std::size_t>(2), set_length);
 }
 
-// CONTRACT: container-associative:19
-// 桶接口：桶数 > 0、max_bucket_count 上界、Σ bucket_size == size、bucket(key) 有效。
 TEST(AssocUnordered, BucketInterface)
 {
   IntUMap m;
@@ -621,8 +580,6 @@ TEST(AssocUnordered, BucketInterface)
   EXPECT_EQ(multi_set.size(), multi_set_total);
 }
 
-// CONTRACT: container-associative:20
-// 局部迭代器：单桶遍历元素数 == bucket_size；合计 == size；const/非 const。
 TEST(AssocUnordered, LocalIterators)
 {
   IntUMap m;
@@ -700,16 +657,13 @@ TEST(AssocUnordered, LocalIterators)
   EXPECT_EQ(multi_set.size(), multi_set_total);
 }
 
-// CONTRACT: container-associative:21
-// 哈希策略：load_factor ≤ max_load_factor；rehash/reserve 桶数下界；
-// reserve 后插入不 rehash（桶数不变）。
 TEST(AssocUnordered, HashPolicy)
 {
   IntUMap m;
   for (int i = 0; i < 20; ++i)
     m.insert(cxx14::make_pair(i, i));
   EXPECT_TRUE(m.load_factor() <= m.max_load_factor());
-  EXPECT_FLOAT_EQ(1.0f, m.max_load_factor()); // 默认最大加载因子 1.0
+  EXPECT_FLOAT_EQ(1.0f, m.max_load_factor());
   m.max_load_factor(2.0f);
   EXPECT_FLOAT_EQ(2.0f, m.max_load_factor());
 
@@ -717,7 +671,7 @@ TEST(AssocUnordered, HashPolicy)
   EXPECT_TRUE(m.bucket_count() >= 64);
   const float load = m.load_factor();
   EXPECT_TRUE(load <= m.max_load_factor());
-  m.rehash(0); // 收缩到最小桶数：仍满足下界
+  m.rehash(0);
   EXPECT_TRUE(static_cast<float>(m.bucket_count()) * m.max_load_factor()
               >= static_cast<float>(m.size()));
 
@@ -725,7 +679,6 @@ TEST(AssocUnordered, HashPolicy)
   EXPECT_TRUE(static_cast<float>(m.bucket_count()) * m.max_load_factor()
               >= 100.0f);
 
-  // reserve 之后插入到预留容量内：桶数不变（无 rehash）。
   int hash_calls = 0;
   cxx14::unordered_map<int, int, assoc_support::IdentityHash> reserved(
       0, assoc_support::IdentityHash(&hash_calls));
@@ -736,7 +689,6 @@ TEST(AssocUnordered, HashPolicy)
   EXPECT_EQ(bucket_count_before, reserved.bucket_count());
   EXPECT_TRUE(reserved.load_factor() <= reserved.max_load_factor());
 
-  // 其余三类容器同样满足 load_factor 上界与 reserve 下界。
   IntUMultiMap multi;
   multi.insert(cxx14::make_pair(1, 10));
   multi.insert(cxx14::make_pair(1, 11));
@@ -763,9 +715,6 @@ TEST(AssocUnordered, HashPolicy)
   EXPECT_TRUE(multi_set.bucket_count() >= 16);
 }
 
-// CONTRACT: container-associative:22
-// 迭代器失效：rehash 后迭代器失效但引用/指针保持有效；reserve 后未 rehash 时
-// 迭代器保持有效。
 TEST(AssocUnordered, IteratorValidity)
 {
   IntUMap m;
@@ -775,16 +724,15 @@ TEST(AssocUnordered, IteratorValidity)
   IntUMap::iterator it = m.find(3);
   int* pointer = &it->second;
   const std::size_t size_before = m.size();
-  m.rehash(m.bucket_count() * 8 + 17); // 触发 rehash
+  m.rehash(m.bucket_count() * 8 + 17);
   EXPECT_EQ(size_before, m.size());
-  EXPECT_EQ(30, *pointer); // 引用/指针仍有效
+  EXPECT_EQ(30, *pointer);
   EXPECT_EQ(pointer, &m.find(3)->second);
 
-  // reserve 到同一目标桶数（mlf=1）不 rehash：迭代器保持有效。
   m.rehash(1000);
   IntUMap::iterator stable = m.find(5);
   const std::size_t stable_bucket_count = m.bucket_count();
-  m.reserve(1000); // 与 rehash(1000) 的目标桶数一致：桶数不变
+  m.reserve(1000);
   EXPECT_EQ(stable_bucket_count, m.bucket_count());
   EXPECT_TRUE(stable == m.find(5));
 
@@ -815,8 +763,6 @@ TEST(AssocUnordered, IteratorValidity)
   EXPECT_EQ(7, *multi_set_pointer);
 }
 
-// CONTRACT: container-associative:23
-// 观察器：hash_function/key_eq 返回构造时的副本（含状态哈希/相等谓词）。
 TEST(AssocUnordered, Observers)
 {
   int hash_calls = 0;
@@ -833,7 +779,6 @@ TEST(AssocUnordered, Observers)
   EXPECT_FALSE(m.key_eq()(1, 2));
   EXPECT_TRUE(eq_calls > 0);
 
-  // 默认哈希与公开 cxx14::hash 一致（关系，不比较具体数值）。
   IntUMap plain;
   plain.insert(cxx14::make_pair(3, 30));
   EXPECT_EQ(cxx14::hash<int>()(3), plain.hash_function()(3));
@@ -851,8 +796,6 @@ TEST(AssocUnordered, Observers)
   EXPECT_TRUE(multi_set.key_eq()(7, 7));
 }
 
-// CONTRACT: container-associative:24
-// 分配器感知：get_allocator 返回构造用分配器；分配/释放配平。
 TEST(AssocUnordered, AllocatorBalance)
 {
   assoc_support::AllocLedger::reset();
@@ -899,8 +842,6 @@ TEST(AssocUnordered, AllocatorBalance)
   EXPECT_TRUE(assoc_support::AllocLedger::balanced());
 }
 
-// CONTRACT: container-associative:25
-// 非成员比较：==/!=（无序容器无 <）；四类失败路径（大小/键缺失/映射值/多重性）。
 TEST(AssocUnordered, Comparisons)
 {
   IntUMap empty;
@@ -913,11 +854,11 @@ TEST(AssocUnordered, Comparisons)
   different_value.insert(cxx14::make_pair(1, 11));
 
   IntUMap empty_other;
-  EXPECT_TRUE(empty == empty_other); // 等价关系（不同对象）
+  EXPECT_TRUE(empty == empty_other);
   EXPECT_TRUE(one == one_copy);
-  EXPECT_FALSE(one == empty); // 大小不同
-  EXPECT_FALSE(one == missing_key); // 键缺失
-  EXPECT_FALSE(one == different_value); // 映射值不同
+  EXPECT_FALSE(one == empty);
+  EXPECT_FALSE(one == missing_key);
+  EXPECT_FALSE(one == different_value);
   EXPECT_TRUE(one != empty);
   EXPECT_TRUE(one != missing_key);
   EXPECT_TRUE(one != different_value);
@@ -932,15 +873,15 @@ TEST(AssocUnordered, Comparisons)
   multi_missing.insert(cxx14::make_pair(1, 10));
   multi_missing.insert(cxx14::make_pair(3, 20));
   multi_missing.insert(cxx14::make_pair(3, 21));
-  EXPECT_FALSE(multi == multi_missing); // 键缺失
+  EXPECT_FALSE(multi == multi_missing);
   IntUMultiMap multi_value;
   multi_value.insert(cxx14::make_pair(1, 10));
   multi_value.insert(cxx14::make_pair(1, 11));
   multi_value.insert(cxx14::make_pair(2, 99));
-  EXPECT_FALSE(multi == multi_value); // 映射值不同
+  EXPECT_FALSE(multi == multi_value);
   IntUMultiMap multi_size;
   multi_size.insert(cxx14::make_pair(1, 10));
-  EXPECT_FALSE(multi == multi_size); // 大小不同
+  EXPECT_FALSE(multi == multi_size);
   EXPECT_TRUE(multi != multi_size);
 
   IntUMultiSet multi_set;
@@ -953,7 +894,7 @@ TEST(AssocUnordered, Comparisons)
   multi_set_multiplicity.insert(1);
   multi_set_multiplicity.insert(2);
   multi_set_multiplicity.insert(2);
-  EXPECT_FALSE(multi_set == multi_set_multiplicity); // 多重性不同
+  EXPECT_FALSE(multi_set == multi_set_multiplicity);
   EXPECT_TRUE(multi_set != multi_set_multiplicity);
   IntUMultiSet multi_set_size;
   multi_set_size.insert(1);

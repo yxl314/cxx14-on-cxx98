@@ -1,5 +1,3 @@
-// Copyright (C) 2006  Davis E. King (davis@dlib.net)
-// License: Boost Software License   See LICENSE.txt for the full license.
 #ifndef DLIB_RSIGNALER_EXTENSIOn_
 #define DLIB_RSIGNALER_EXTENSIOn_ 
 
@@ -8,8 +6,6 @@
 
 namespace dlib
 {
-
-// ----------------------------------------------------------------------------------------
 
     class rsignaler
     {
@@ -75,16 +71,13 @@ namespace dlib
         signaler s;
 
 
-        // restricted functions
-        rsignaler(rsignaler&);        // copy constructor
-        rsignaler& operator=(rsignaler&);    // assignment operator
+        rsignaler(rsignaler&);
+        rsignaler& operator=(rsignaler&);
     };
-
-// ----------------------------------------------------------------------------------------
 
 }
 
-#endif // DLIB_RSIGNALER_EXTENSIOn_ 
+#endif
 
 
 

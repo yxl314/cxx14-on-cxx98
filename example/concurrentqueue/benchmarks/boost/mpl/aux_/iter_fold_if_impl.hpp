@@ -2,19 +2,6 @@
 #ifndef BOOST_MPL_AUX_ITER_FOLD_IF_IMPL_HPP_INCLUDED
 #define BOOST_MPL_AUX_ITER_FOLD_IF_IMPL_HPP_INCLUDED
 
-// Copyright Aleksey Gurtovoy 2001-2004
-// Copyright David Abrahams 2001-2002
-//
-// Distributed under the Boost Software License, Version 1.0. 
-// (See accompanying file LICENSE_1_0.txt or copy at 
-// http://www.boost.org/LICENSE_1_0.txt)
-//
-// See http://www.boost.org/libs/mpl for documentation.
-
-// $Id$
-// $Date$
-// $Revision$
-
 #if !defined(BOOST_MPL_PREPROCESSING_MODE)
 #   include <boost/mpl/identity.hpp>
 #   include <boost/mpl/next.hpp>
@@ -81,9 +68,6 @@ struct iter_fold_if_step_impl<false>
     };
 };
 
-// agurt, 25/jun/02: MSVC 6.5 workaround, had to get rid of inheritance 
-// here and in 'iter_fold_if_backward_step', because sometimes it interfered 
-// with the "early template instantiation bug" in _really_ ugly ways
 template<
       typename Iterator
     , typename State
@@ -119,8 +103,6 @@ struct iter_fold_if_backward_step
 };
 
 
-// local macros, #undef-ined at the end of the header
-
 #   define AUX_ITER_FOLD_FORWARD_STEP(unused, i, unused2) \
     typedef iter_fold_if_forward_step< \
           typename BOOST_PP_CAT(forward_step,i)::iterator \
@@ -128,7 +110,6 @@ struct iter_fold_if_backward_step
         , ForwardOp \
         , ForwardPredicate \
         > BOOST_PP_CAT(forward_step, BOOST_PP_INC(i)); \
-    /**/
 
 #   define AUX_ITER_FOLD_BACKWARD_STEP_FUNC(i) \
     typedef iter_fold_if_backward_step< \
@@ -137,21 +118,17 @@ struct iter_fold_if_backward_step
         , BackwardOp \
         , BackwardPredicate \
         > BOOST_PP_CAT(backward_step,BOOST_PP_DEC(i)); \
-    /**/
 
 #   define AUX_ITER_FOLD_BACKWARD_STEP(unused, i, unused2) \
     AUX_ITER_FOLD_BACKWARD_STEP_FUNC( \
         BOOST_PP_SUB_D(1,BOOST_MPL_LIMIT_UNROLLING,i) \
         ) \
-    /**/
 
 #   define AUX_LAST_FORWARD_STEP \
     BOOST_PP_CAT(forward_step, BOOST_MPL_LIMIT_UNROLLING) \
-    /**/
 
 #   define AUX_LAST_BACKWARD_STEP \
     BOOST_PP_CAT(backward_step, BOOST_MPL_LIMIT_UNROLLING) \
-    /**/
 
 template<
       typename Iterator
@@ -206,5 +183,5 @@ struct iter_fold_if_impl
 
 }}}
 
-#endif // BOOST_MPL_CFG_NO_PREPROCESSED_HEADERS
-#endif // BOOST_MPL_AUX_ITER_FOLD_IF_IMPL_HPP_INCLUDED
+#endif
+#endif

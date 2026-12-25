@@ -1,27 +1,3 @@
-// Range v3 library
-//
-//  Copyright Eric Niebler 2014-present
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-//
-//  Copyright 2005 - 2007 Adobe Systems Incorporated
-//  Distributed under the MIT License(see accompanying file LICENSE_1_0_0.txt
-//  or a copy at http://stlab.adobe.com/licenses.html)
-
-//===----------------------------------------------------------------------===//
-//
-//                     The LLVM Compiler Infrastructure
-//
-// This file is dual licensed under the MIT and the University of Illinois Open
-// Source Licenses. See LICENSE.TXT for details.
-//
-//===----------------------------------------------------------------------===//
-
 #include <memory>
 #include <utility>
 #include <vector>
@@ -154,7 +130,6 @@ int main()
     test<RandomAccessIterator<const int*>, RandomAccessIterator<int*>, Sentinel<const int*>>();
     test<RandomAccessIterator<const int*>, int*, Sentinel<const int*>>();
 
-    // Check projection
     {
         S ia[] = {S{0}, S{1}, S{2}, S{3}, S{4}, S{2}, S{3}, S{4}, S{2}};
         constexpr auto sa = ranges::size(ia);
@@ -170,7 +145,6 @@ int main()
         CHECK(ib[5].i == 4);
     }
 
-    // Check rvalue range
     {
         S ia[] = {S{0}, S{1}, S{2}, S{3}, S{4}, S{2}, S{3}, S{4}, S{2}};
         constexpr auto sa = ranges::size(ia);
@@ -179,7 +153,7 @@ int main()
 #ifndef RANGES_WORKAROUND_MSVC_573728
         static_assert(std::is_same<decltype(r0),
             ranges::remove_copy_result<ranges::dangling, S *>>::value, "");
-#endif // RANGES_WORKAROUND_MSVC_573728
+#endif
         CHECK(r0.out == ib + sa-3);
         CHECK(ib[0].i == 0);
         CHECK(ib[1].i == 1);

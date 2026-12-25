@@ -112,7 +112,7 @@ struct business_logic_test : rl::test_suite<business_logic_test, 2>
         }
     }
 
-    void thread(unsigned /*index*/)
+    void thread(unsigned )
     {
         business_logic::account_id_t acc1 = rl::rand(account_count);
         business_logic::account_id_t acc2 = rl::rand(account_count);

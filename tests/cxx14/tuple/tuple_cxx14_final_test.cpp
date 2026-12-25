@@ -1,34 +1,3 @@
-// Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
-// 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
-// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
-
-// tuple · C++14 标准模式测试（1.1.7 virtual/override/final 审计：final 用户类型与 EBO）
-//
-// 1.1.7 审计结论（证据见 docs/验证/1.1.7/tuple.md）：
-//   * P0：tuple 的 EBO 基类选择 `detail::__empty_not_final` 原先只查
-//     is_class/非 cv/is_empty，未排除 final；C++14 用户 final 空类作元素时
-//     `_Head_base` 继承 final 类 → 库头硬错误。现经 T0 `CXX14_DETAIL_IS_FINAL`
-//     （override_spec.hpp；C++11+ 走 `__is_final`，C++98/GCC<4.7 回退 0）排除
-//     final 类，改为成员存储（与 GCC 6.4 `__empty_not_final` 对齐）；
-//   * 可移植布局口径：final 空元素不 EBO（`sizeof(tuple<Final,int>) >
-//     sizeof(int)`），非 final 空元素保持 EBO（`== sizeof(int)`）；具体字节数
-//     属实现定义，不作为断言，也不拿宿主 std 的布局字节数当 benchmark；
-//   * tuple 公开面无虚函数/虚析构/override 站点（1.1.7 A 层 void）；本 TU 以
-//     用户 final 多态类型 + `override` 证明 C++14 模式下 override/final 语义
-//     与 tuple 的构造/取值/比较协作正常；`is_final` 维持 C 类不提供；
-//   * get/make_tuple/tie/tuple_cat/比较保持 1.1.6 语义；不引用内部名。
-//
-// 对拍口径：
-//   * 编译期：final 空元素不 EBO、非 final 空元素 EBO 的可移植形态；
-//     tuple_size / tuple_element / get 返回类型 / make_tuple 结果类型与 std 对拍；
-//   * 运行期：std::tuple 同值对拍构造、get、比较、虚派发结果；负向（final 类
-//     不可派生）见 tests/negative/tuple/neg_final_class_inheritance_rejected.cpp
-//     （NEG-STD: c++14）。
-//
-// 编译标准：-std=c++14（tests/CMakeLists.txt 源文件级标准旗标）；只经公开聚合头。
-
 #include <cxx14/tuple/tuple.hpp>
 
 #include <gtest/gtest.h>
@@ -43,18 +12,13 @@ namespace
 
 namespace cx = cxx14;
 
-// final 空类：C++11+ 不可作基类，tuple 的 EBO 必须对其关闭。
 struct final_empty_a final {};
 struct final_empty_b final {};
 
-// final 且派生自 tuple<> 的仍为空类：__is_empty_non_tuple 不排除它，
-// 只能靠 __is_final 守卫识别。
 struct final_empty_tuple final : cx::tuple<> {};
 
-// 非 final 空类：对照组，EBO 必须保持启用。
 struct nonfinal_empty {};
 
-// final 数据类与不可默认构造 final 类。
 struct final_data final
 {
   int value;
@@ -66,7 +30,6 @@ struct final_no_default final
   int value;
 };
 
-// final 多态类：C++14 override 编译期签名检查 + 虚派发；tuple 按成员存储。
 struct poly_base
 {
   virtual ~poly_base() {}
@@ -93,7 +56,6 @@ inline bool operator<(const final_data &a, const final_data &b)
   return a.value < b.value;
 }
 
-// ---- 编译期布局：final 空元素不得走 EBO（否则需继承 final 类，硬错）----
 static_assert(sizeof(cx::tuple<nonfinal_empty, int>) == sizeof(int),
               "非 final 空元素保持 EBO");
 static_assert(sizeof(cx::tuple<final_empty_a, int>) > sizeof(int),
@@ -107,7 +69,6 @@ static_assert(sizeof(cx::tuple<final_empty_tuple, int>) > sizeof(int),
 static_assert(sizeof(cx::tuple<final_empty_a, final_empty_b>) >= 2,
               "两个 final 空元素各自占位（C++ 对象模型，成员不可共享首字节）");
 
-// ---- 编译期对拍：元函数 / get 返回类型 / make_tuple 结果类型 ----
 static_assert(std::is_same<cx::tuple_element<0, cx::tuple<final_empty_a, int> >::type,
                            std::tuple_element<0, std::tuple<final_empty_a, int> >::type>::value,
               "tuple_element 对 final 元素与 std 一致");
@@ -130,11 +91,8 @@ static_assert(std::is_same<decltype(std::make_tuple(final_empty_a(), 7)),
                            std::tuple<final_empty_a, int> >::value,
               "std::make_tuple 对 final 实参的结果类型（标准强制）");
 
-// ================= 运行期对拍 =================
-
 TEST(TupleCxx14Final, FinalEmptyElementsDisableEbo)
 {
-  // CONTRACT: tuple:22 —— 布局 / EBO（final 空元素不继承、不 EBO）
   EXPECT_GT(sizeof(cx::tuple<final_empty_a, int>), sizeof(int));
   EXPECT_GT(sizeof(cx::tuple<int, final_empty_a>), sizeof(int));
   EXPECT_EQ(sizeof(cx::tuple<nonfinal_empty, int>), sizeof(int));
@@ -153,9 +111,6 @@ TEST(TupleCxx14Final, FinalEmptyElementsDisableEbo)
 
 TEST(TupleCxx14Final, FinalElementPositionsCopyAndAssign)
 {
-  // CONTRACT: tuple:3 —— tuple 逐元素构造
-  // CONTRACT: tuple:10 —— get<I>
-  // CONTRACT: tuple:11 —— get<T>（final 类型唯一出现）
   cx::tuple<final_empty_a, int, final_empty_b> t(final_empty_a(), 4, final_empty_b());
   EXPECT_EQ(cx::get<1>(t), 4);
   EXPECT_EQ(&cx::get<0>(t), &cx::get<final_empty_a>(t));
@@ -168,7 +123,6 @@ TEST(TupleCxx14Final, FinalElementPositionsCopyAndAssign)
   EXPECT_EQ(cx::get<1>(assigned), 4);
   EXPECT_TRUE(assigned == copy);
 
-  // 8 元 arity：final 位于末位（走 8 元 EBO 选择路径）。
   cx::tuple<int, int, int, int, int, int, int, final_empty_a> t8(
       1, 2, 3, 4, 5, 6, 7, final_empty_a());
   EXPECT_EQ(cx::get<6>(t8), 7);
@@ -176,7 +130,6 @@ TEST(TupleCxx14Final, FinalElementPositionsCopyAndAssign)
   cx::tuple<int, int, int, int, int, int, int, final_empty_a> t8_copy(t8);
   EXPECT_EQ(cx::get<6>(t8_copy), 7);
 
-  // final 数据类与不可默认构造 final 类。
   cx::tuple<final_data, int> fd(final_data{3}, 9);
   EXPECT_EQ(cx::get<0>(fd).value, 3);
   EXPECT_EQ(cx::get<1>(fd), 9);
@@ -190,9 +143,6 @@ TEST(TupleCxx14Final, FinalElementPositionsCopyAndAssign)
 
 TEST(TupleCxx14Final, FinalElementComparisonAndFactory)
 {
-  // CONTRACT: tuple:21 —— 比较六件套（短路与字典序）
-  // CONTRACT: tuple:14 —— make_tuple
-  // CONTRACT: tuple:18 —— tuple_cat
   cx::tuple<final_empty_a, int> a(final_empty_a(), 1);
   cx::tuple<final_empty_a, int> b(final_empty_a(), 2);
   cx::tuple<final_empty_a, int> c(final_empty_a(), 2);
@@ -217,7 +167,6 @@ TEST(TupleCxx14Final, FinalElementComparisonAndFactory)
   EXPECT_FALSE(d2 < d1);
   EXPECT_FALSE(d1 == d2);
 
-  // 两个 final 空元素与 final 的 tuple<> 派生类均参与比较（用到各自的 ==/<）。
   final_empty_a ea;
   final_empty_b eb;
   cx::tuple<final_empty_a, final_empty_b> ab1(ea, eb);
@@ -252,8 +201,6 @@ TEST(TupleCxx14Final, FinalElementComparisonAndFactory)
 
 TEST(TupleCxx14Final, FinalPolymorphicAndReferenceElement)
 {
-  // CONTRACT: tuple:10 —— get<I>（final 多态元素按成员存储，虚派发正常）
-  // CONTRACT: tuple:15 —— tie（final 类引用元素写穿/寻址）
   cx::tuple<final_poly> tp;
   const std::tuple<final_poly> stp;
   const poly_base *pb = &cx::get<0>(tp);
@@ -279,4 +226,4 @@ TEST(TupleCxx14Final, FinalPolymorphicAndReferenceElement)
   EXPECT_EQ(cx::get<1>(fw), gi2);
 }
 
-} // namespace
+}

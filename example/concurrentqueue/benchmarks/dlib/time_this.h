@@ -1,12 +1,8 @@
-// Copyright (C) 2003  Davis E. King (davis@dlib.net)
-// License: Boost Software License   See LICENSE.txt for the full license.
 #ifndef DLIB_TIME_THIs_
 #define DLIB_TIME_THIs_
 
 
 #include <chrono>
-
-// ----------------------------------------------------------------------------------------
 
 #define TIME_THIS_TO(_tt_op,_tt_out)                                                                            \
     {                                                                                                           \
@@ -30,7 +26,5 @@
 
 #define TIME_THIS(_tt_op)  TIME_THIS_TO(_tt_op,std::cout)
 
-// ----------------------------------------------------------------------------------------
-
-#endif // DLIB_TIME_THIs_
+#endif
 

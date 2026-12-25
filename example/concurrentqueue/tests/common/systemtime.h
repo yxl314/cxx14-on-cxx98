@@ -1,5 +1,3 @@
-// ©2013-2014 Cameron Desrochers
-
 #pragma once
 
 #if defined(_WIN32)
@@ -15,7 +13,7 @@
 #if defined(ST_WINDOWS)
 namespace moodycamel { typedef unsigned long long SystemTime; }
 #elif defined(ST_APPLE)
-#include <cxx14/cstdint.hpp> // B13：定宽整型改用本仓公开头
+#include <cxx14/cstdint.hpp>
 namespace moodycamel { typedef cxx14::uint64_t SystemTime; }
 #elif defined(ST_NIX)
 #include <time.h>
@@ -28,6 +26,5 @@ void sleep(int milliseconds);
 
 SystemTime getSystemTime();
 
-// Returns the delta time, in milliseconds
 double getTimeDelta(SystemTime start);
 }

@@ -1,8 +1,3 @@
-//  Copyright 2010 John Maddock
-
-//  Distributed under the Boost Software License, Version 1.0.
-//  See http://www.boost.org/LICENSE_1_0.txt
-
 #ifndef BOOST_TYPE_TRAITS_EXT_ADD_LVALUE_REFERENCE__HPP
 #define BOOST_TYPE_TRAITS_EXT_ADD_LVALUE_REFERENCE__HPP
 
@@ -24,4 +19,4 @@ template <class T> struct add_lvalue_reference<T&&>
 
 }
 
-#endif  // BOOST_TYPE_TRAITS_EXT_ADD_LVALUE_REFERENCE__HPP
+#endif

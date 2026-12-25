@@ -1,15 +1,3 @@
-// Range v3 library
-//
-//  Copyright Casey Carter 2016
-//  Copyright Eric Niebler 2018
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-
 #include <range/v3/range/access.hpp>
 #include <range/v3/range/primitives.hpp>
 #include <range/v3/view/subrange.hpp>
@@ -82,7 +70,7 @@ namespace begin_testing
 {
     template<class R>
     CPP_requires(can_begin_,
-        requires(R&& r) //
+        requires(R&& r)
         (
             ranges::begin((R &&) r)
         ));
@@ -92,7 +80,7 @@ namespace begin_testing
 
     template<class R>
     CPP_requires(can_cbegin_,
-        requires(R&& r) //
+        requires(R&& r)
         (
             ranges::cbegin((R &&) r)
         ));
@@ -119,7 +107,6 @@ namespace begin_testing
 
     void test()
     {
-        // Valid
         CPP_assert(can_begin<int(&)[2]>);
         CPP_assert(ranges::same_as<decltype(ranges::begin(std::declval<int(&)[2]>())), int*>);
         CPP_assert(can_begin<int const(&)[2]>);
@@ -131,15 +118,13 @@ namespace begin_testing
         CPP_assert(ranges::same_as<decltype(ranges::cbegin(std::declval<int const(&)[2]>())), int const *>);
 
 #ifndef RANGES_WORKAROUND_MSVC_573728
-        // Ill-formed: array rvalue
         CPP_assert(!can_begin<int(&&)[2]>);
         CPP_assert(!can_begin<int const(&&)[2]>);
 
         CPP_assert(!can_cbegin<int(&&)[2]>);
         CPP_assert(!can_cbegin<int const(&&)[2]>);
-#endif // RANGES_WORKAROUND_MSVC_573728
+#endif
 
-        // Valid: only member begin
         CPP_assert(can_begin<A&>);
         CPP_assert(!can_begin<A>);
         CPP_assert(ranges::same_as<decltype(ranges::begin(std::declval<A&>())), int*>);
@@ -147,7 +132,6 @@ namespace begin_testing
         CPP_assert(!can_begin<const A>);
         CPP_assert(ranges::same_as<decltype(ranges::begin(std::declval<const A&>())), int const *>);
 
-        // Valid: Both member and non-member begin, but non-member returns non-Iterator.
         CPP_assert(can_begin<B&>);
         CPP_assert(!can_begin<B>);
         CPP_assert(ranges::same_as<decltype(ranges::begin(std::declval<B&>())), int*>);
@@ -155,13 +139,11 @@ namespace begin_testing
         CPP_assert(!can_begin<const B>);
         CPP_assert(ranges::same_as<decltype(ranges::begin(std::declval<const B&>())), int const *>);
 
-        // Valid: Both member and non-member begin, but non-member returns non-Iterator.
         CPP_assert(can_begin<C&>);
         CPP_assert(!can_begin<C>);
         CPP_assert(can_begin<const C&>);
         CPP_assert(!can_begin<const C>);
 
-        // Valid: Prefer member begin
         CPP_assert(can_begin<D&>);
         CPP_assert(!can_begin<D>);
         CPP_assert(ranges::same_as<int*, decltype(ranges::begin(std::declval<D&>()))>);
@@ -171,7 +153,6 @@ namespace begin_testing
 
         {
             using T = std::initializer_list<int>;
-            // Valid: begin accepts lvalue initializer_list
             CPP_assert(ranges::same_as<int const *, decltype(ranges::begin(std::declval<T&>()))>);
             CPP_assert(ranges::same_as<int const *, decltype(ranges::begin(std::declval<const T&>()))>);
             CPP_assert(!can_begin<T>);
@@ -198,18 +179,8 @@ namespace begin_testing
         CPP_assert(can_cbegin<ranges::ref_view<int[5]>>);
         CPP_assert(can_cbegin<const ranges::ref_view<int[5]>>);
 
-        // TODO
-        // CPP_assert(can_begin<ranges::iota_view<int, int>&>);
-        // CPP_assert(can_begin<const ranges::iota_view<int, int>&>);
-        // CPP_assert(can_begin<ranges::iota_view<int, int>>);
-        // CPP_assert(can_begin<const ranges::iota_view<int, int>>);
-
-        // CPP_assert(can_cbegin<ranges::iota_view<int, int>&>);
-        // CPP_assert(can_cbegin<const ranges::iota_view<int, int>&>);
-        // CPP_assert(can_cbegin<ranges::iota_view<int, int>>);
-        // CPP_assert(can_cbegin<const ranges::iota_view<int, int>>);
     }
-} // namespace begin_testing
+}
 
 namespace X
 {
@@ -231,7 +202,7 @@ namespace X
     constexpr T const *begin(array<T, N> const &a) noexcept { return a.elements_; }
     template<class T, std::size_t N>
     constexpr T const *end(array<T, N> const &a) noexcept { return a.elements_ + N; }
-} // namespace X
+}
 
 using I = int*;
 using CI = int const *;
@@ -241,7 +212,6 @@ CPP_assert(ranges::input_or_output_iterator<CI>);
 #if defined(__cpp_lib_string_view) && __cpp_lib_string_view >= 201603L
 void test_string_view_p0970()
 {
-    // basic_string_views are non-dangling
     using I2 = ranges::iterator_t<std::string_view>;
     CPP_assert(ranges::same_as<I2, decltype(ranges::begin(std::declval<std::string_view>()))>);
     CPP_assert(ranges::same_as<I2, decltype(ranges::end(std::declval<std::string_view>()))>);

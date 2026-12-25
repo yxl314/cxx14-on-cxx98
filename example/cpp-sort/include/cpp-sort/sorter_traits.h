@@ -1,13 +1,6 @@
-/*
- * Copyright (c) 2015-2023 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #ifndef CPPSORT_SORTER_TRAITS_H_
 #define CPPSORT_SORTER_TRAITS_H_
 
-////////////////////////////////////////////////////////////
-// Headers
-////////////////////////////////////////////////////////////
 #include <cstddef>
 #include <functional>
 #include <iterator>
@@ -20,8 +13,6 @@
 
 namespace cppsort
 {
-    ////////////////////////////////////////////////////////////
-    // Whether a type is a projection
 
     namespace detail
     {
@@ -63,9 +54,6 @@ namespace cppsort
     template<typename Projection, typename Iterator, typename Compare=cxx14::less<>>
     constexpr bool is_projection_iterator_v
         = is_projection_iterator<Projection, Iterator, Compare>::value;
-
-    ////////////////////////////////////////////////////////////
-    // Sorter type categories
 
     namespace detail
     {
@@ -200,14 +188,6 @@ namespace cppsort
     constexpr bool is_comparison_projection_sorter_iterator_v
         = is_comparison_projection_sorter_iterator<Sorter, Iterator, Compare, Projection>::value;
 
-    ////////////////////////////////////////////////////////////
-    // Sorter traits
-
-    // This trait class is a bit different than usual traits
-    // classes: the goal is to decrease the coupling between
-    // the different traits and to make programs using one of
-    // the traits valid even if the other traits don't exist
-
     template<typename Sorter>
     struct sorter_traits:
         detail::raw_check_iterator_category<Sorter>,
@@ -223,10 +203,6 @@ namespace cppsort
     template<typename Sorter>
     constexpr bool is_always_stable_v = is_always_stable<Sorter>::value;
 
-    ////////////////////////////////////////////////////////////
-    // Whether a sorter is stable when called with parameter of
-    // specific types
-
     template<typename>
     struct is_stable;
 
@@ -238,17 +214,10 @@ namespace cppsort
     template<typename Arg>
     constexpr bool is_stable_v = is_stable<Arg>::value;
 
-    ////////////////////////////////////////////////////////////
-    // Fixed-size sorter traits
-
     template<template<std::size_t> class FixedSizeSorter>
     struct fixed_sorter_traits
     {
-        // Empty for SFINAE-friendliness
     };
-
-    ////////////////////////////////////////////////////////////
-    // Sorter traits modifiers
 
     template<typename Sorter, typename Category>
     struct rebind_iterator_category:
@@ -262,14 +231,8 @@ namespace cppsort
             "the new iterator category should be more specific"
         );
 
-        // New category
         using iterator_category = Category;
     };
-
-    ////////////////////////////////////////////////////////////
-    // Half-baked utility for split_adapter and verge_adapter,
-    // aliases cxx14::bidirectional_iterator_tag when possible,
-    // and a stricter iterator tag otherwise
 
     namespace detail
     {
@@ -297,4 +260,4 @@ namespace cppsort
     }
 }
 
-#endif // CPPSORT_SORTER_TRAITS_H_
+#endif

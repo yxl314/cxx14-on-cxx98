@@ -1,16 +1,3 @@
-/// \file
-// Range v3 library
-//
-//  Copyright Eric Niebler 2013-present
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-//
-
 #ifndef RANGES_V3_VIEW_ADJACENT_FILTER_HPP
 #define RANGES_V3_VIEW_ADJACENT_FILTER_HPP
 
@@ -33,28 +20,18 @@
 
 namespace ranges
 {
-    /// \cond
     namespace detail
     {
-        // clang-format off
-        /// \concept adjacent_filter_constraints_
-        /// \brief The \c adjacent_filter_constraints_ concept
         template(typename Rng, typename Pred)(
         concept (adjacent_filter_constraints_)(Rng, Pred),
             indirect_binary_predicate_<Pred, iterator_t<Rng>, iterator_t<Rng>>
         );
-        /// \concept adjacent_filter_constraints
-        /// \brief The \c adjacent_filter_constraints concept
         template<typename Rng, typename Pred>
         CPP_concept adjacent_filter_constraints =
             viewable_range<Rng> && forward_range<Rng> &&
             CPP_concept_ref(detail::adjacent_filter_constraints_, Rng, Pred);
-        // clang-format on
-    } // namespace detail
-    /// \endcond
+    }
 
-    /// \addtogroup group-views
-    /// @{
     template<typename Rng, typename Pred>
     struct RANGES_EMPTY_BASES adjacent_filter_view
       : view_adaptor<adjacent_filter_view<Rng, Pred>, Rng,
@@ -79,7 +56,7 @@ namespace ranges
               : rng_(rng)
             {}
             template(bool Other)(
-                requires Const && CPP_NOT(Other)) //
+                requires Const && CPP_NOT(Other))
                 constexpr adaptor(adaptor<Other> that)
               : rng_(that.rng_)
             {}
@@ -93,7 +70,7 @@ namespace ranges
                         break;
             }
             CPP_member
-            constexpr auto prev(iterator_t<CRng> & it) const //
+            constexpr auto prev(iterator_t<CRng> & it) const
                 -> CPP_ret(void)(
                     requires bidirectional_range<CRng>)
             {
@@ -116,7 +93,7 @@ namespace ranges
             return {this};
         }
         CPP_member
-        constexpr auto begin_adaptor() const noexcept //
+        constexpr auto begin_adaptor() const noexcept
             -> CPP_ret(adaptor<true>)(
                 requires detail::adjacent_filter_constraints<Rng const, Pred const>)
         {
@@ -127,7 +104,7 @@ namespace ranges
             return {this};
         }
         CPP_member
-        constexpr auto end_adaptor() const noexcept //
+        constexpr auto end_adaptor() const noexcept
             -> CPP_ret(adaptor<true>)(
                 requires detail::adjacent_filter_constraints<Rng const, Pred const>)
         {
@@ -155,7 +132,7 @@ namespace ranges
         {
             template(typename Rng, typename Pred)(
                 requires detail::adjacent_filter_constraints<Rng, Pred>)
-            constexpr adjacent_filter_view<all_t<Rng>, Pred> //
+            constexpr adjacent_filter_view<all_t<Rng>, Pred>
             operator()(Rng && rng, Pred pred) const
             {
                 return {all(static_cast<Rng &&>(rng)), std::move(pred)};
@@ -174,12 +151,9 @@ namespace ranges
             }
         };
 
-        /// \relates adjacent_filter_fn
-        /// \ingroup group-views
         RANGES_INLINE_VARIABLE(adjacent_filter_fn, adjacent_filter)
-    } // namespace views
-    /// @}
-} // namespace ranges
+    }
+}
 
 #include <range/v3/detail/epilogue.hpp>
 

@@ -2,18 +2,6 @@
 #ifndef BOOST_MPL_AUX_LAMBDA_SPEC_HPP_INCLUDED
 #define BOOST_MPL_AUX_LAMBDA_SPEC_HPP_INCLUDED
 
-// Copyright Aleksey Gurtovoy 2001-2007
-//
-// Distributed under the Boost Software License, Version 1.0. 
-// (See accompanying file LICENSE_1_0.txt or copy at 
-// http://www.boost.org/LICENSE_1_0.txt)
-//
-// See http://www.boost.org/libs/mpl for documentation.
-
-// $Id$
-// $Date$
-// $Revision$
-
 #include <boost/mpl/void.hpp>
 #include <boost/mpl/lambda_fwd.hpp>
 #include <boost/mpl/int_fwd.hpp>
@@ -38,12 +26,11 @@ struct lambda< \
     typedef name< BOOST_MPL_PP_PARAMS(i, T) > result_; \
     typedef result_ type; \
 }; \
-/**/
 
 #else
 
-#   define BOOST_MPL_AUX_PASS_THROUGH_LAMBDA_SPEC(i, name) /**/
+#   define BOOST_MPL_AUX_PASS_THROUGH_LAMBDA_SPEC(i, name)
 
 #endif
 
-#endif // BOOST_MPL_AUX_LAMBDA_SPEC_HPP_INCLUDED
+#endif

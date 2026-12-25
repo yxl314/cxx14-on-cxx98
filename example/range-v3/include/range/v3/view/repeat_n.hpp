@@ -1,16 +1,3 @@
-/// \file
-// Range v3 library
-//
-//  Copyright Eric Niebler 2013-present
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-//
-
 #ifndef RANGES_V3_VIEW_REPEAT_N_HPP
 #define RANGES_V3_VIEW_REPEAT_N_HPP
 
@@ -30,16 +17,7 @@
 
 namespace ranges
 {
-    /// \addtogroup group-views
-    /// @{
 
-    // Ordinarily, a view shouldn't contain its elements. This is so that copying
-    // and assigning ranges is O(1), and also so that in the event of element
-    // mutation, all the copies of the range see the mutation the same way. The
-    // repeat_n_view *does* own its lone element, though. This is OK because:
-    //  - O(N) copying is fine when N==1 as it is in this case, and
-    //  - The element is immutable, so there is no potential for incorrect
-    //    semantics.
     template<typename Val>
     struct repeat_n_view : view_facade<repeat_n_view<Val>, finite>
     {
@@ -119,12 +97,9 @@ namespace ranges
             }
         };
 
-        /// \relates repeat_n_fn
-        /// \ingroup group-views
         RANGES_INLINE_VARIABLE(repeat_n_fn, repeat_n)
-    } // namespace views
-    /// @}
-} // namespace ranges
+    }
+}
 
 #include <range/v3/detail/epilogue.hpp>
 #include <range/v3/detail/satisfy_boost_range.hpp>

@@ -1,16 +1,3 @@
-/// \file
-// Range v3 library
-//
-//  Copyright Eric Niebler 2013-present
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-//
-
 #ifndef RANGES_V3_VIEW_TOKENIZE_HPP
 #define RANGES_V3_VIEW_TOKENIZE_HPP
 
@@ -34,8 +21,6 @@
 
 namespace ranges
 {
-    /// \addtogroup group-views
-    /// @{
     template<typename Rng, typename Regex, typename SubMatchRange>
     struct tokenize_view
       : view_interface<tokenize_view<Rng, Regex, SubMatchRange>,
@@ -103,15 +88,15 @@ namespace ranges
         {
             template(typename Rng, typename Regex)(
                 requires bidirectional_range<Rng> AND common_range<Rng> AND
-                    same_as< //
-                        range_value_t<Rng>, //
+                    same_as<
+                        range_value_t<Rng>,
                         typename detail::decay_t<Regex>::value_type>)
-            tokenize_view<all_t<Rng>, detail::decay_t<Regex>, int> //
+            tokenize_view<all_t<Rng>, detail::decay_t<Regex>, int>
             operator()(Rng && rng,
                        Regex && rex,
                        int sub = 0,
                        std::regex_constants::match_flag_type flags =
-                            std::regex_constants::match_default) const //
+                            std::regex_constants::match_default) const
             {
                 return {all(static_cast<Rng &&>(rng)),
                         static_cast<Regex &&>(rex),
@@ -123,12 +108,12 @@ namespace ranges
                 requires bidirectional_range<Rng> AND common_range<Rng> AND
                     same_as<range_value_t<Rng>,
                             typename detail::decay_t<Regex>::value_type>)
-            tokenize_view<all_t<Rng>, detail::decay_t<Regex>, std::vector<int>> //
+            tokenize_view<all_t<Rng>, detail::decay_t<Regex>, std::vector<int>>
             operator()(Rng && rng,
                        Regex && rex,
                        std::vector<int> subs,
                        std::regex_constants::match_flag_type flags =
-                           std::regex_constants::match_default) const //
+                           std::regex_constants::match_default) const
             {
                 return {all(static_cast<Rng &&>(rng)),
                         static_cast<Regex &&>(rex),
@@ -142,12 +127,12 @@ namespace ranges
                             typename detail::decay_t<Regex>::value_type>)
             tokenize_view<all_t<Rng>,
                           detail::decay_t<Regex>,
-                          std::initializer_list<int>> //
+                          std::initializer_list<int>>
             operator()(Rng && rng,
                        Regex && rex,
                        std::initializer_list<int> subs,
                        std::regex_constants::match_flag_type flags =
-                           std::regex_constants::match_default) const //
+                           std::regex_constants::match_default) const
             {
                 return {all(static_cast<Rng &&>(rng)),
                         static_cast<Regex &&>(rex),
@@ -193,12 +178,9 @@ namespace ranges
             }
         };
 
-        /// \relates tokenize_fn
-        /// \ingroup group-views
         RANGES_INLINE_VARIABLE(tokenize_fn, tokenize)
-    } // namespace views
-    /// @}
-} // namespace ranges
+    }
+}
 
 #include <range/v3/detail/epilogue.hpp>
 #include <range/v3/detail/satisfy_boost_range.hpp>

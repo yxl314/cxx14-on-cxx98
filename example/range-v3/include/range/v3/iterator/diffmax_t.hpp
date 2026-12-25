@@ -1,16 +1,3 @@
-/// \file
-// Range v3 library
-//
-//  Copyright Eric Niebler 2019-present
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-//
-
 #ifndef RANGES_V3_ITERATOR_DIFFMAX_T_HPP
 #define RANGES_V3_ITERATOR_DIFFMAX_T_HPP
 
@@ -31,7 +18,6 @@ RANGES_DIAGNOSTIC_IGNORE_UNSIGNED_MATH
 
 namespace ranges
 {
-    /// \cond
     namespace detail
     {
         struct diffmax_t
@@ -47,7 +33,6 @@ namespace ranges
               , val_(val)
             {}
 
-            /// \cond
             constexpr void _check()
             {
                 RANGES_ENSURE(!neg_ || val_);
@@ -56,7 +41,6 @@ namespace ranges
             {
                 return diffmax_t{tag{}, val && neg, val};
             }
-            /// \endcond
 
         public:
             diffmax_t() = default;
@@ -347,11 +331,9 @@ namespace ranges
         template<typename Enable>
         constexpr bool _is_integer_like_<diffmax_t, Enable> = true;
 #endif
-    } // namespace detail
-    /// \endcond
-} // namespace ranges
+    }
+}
 
-/// \cond
 RANGES_DIAGNOSTIC_IGNORE_MISMATCHED_TAGS
 
 namespace std
@@ -374,7 +356,7 @@ namespace std
         static constexpr bool is_modulo = false;
         static constexpr int digits = CHAR_BIT * sizeof(std::uintmax_t) + 1;
         static constexpr int digits10 =
-            static_cast<int>(digits * 0.301029996); // digits * std::log10(2)
+            static_cast<int>(digits * 0.301029996);
         static constexpr int max_digits10 = 0;
         static constexpr int radix = 2;
         static constexpr int min_exponent = 0;
@@ -460,8 +442,7 @@ namespace std
     inline constexpr bool numeric_limits<::ranges::detail::diffmax_t>::traps;
     inline constexpr bool numeric_limits<::ranges::detail::diffmax_t>::tinyness_before;
 #endif
-} // namespace std
-/// \endcond
+}
 
 RANGES_DIAGNOSTIC_POP
 

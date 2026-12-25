@@ -1,25 +1,3 @@
-#  -*- coding: utf-8 -*-
-
-# Copyright (c) 2015-2021 Morwenn
-# SPDX-License-Identifier: MIT
-
-# Copyright (c) 2015 Orson Peters <orsonpeters@gmail.com>
-#
-# This software is provided 'as-is', without any express or implied warranty. In no event will the
-# authors be held liable for any damages arising from the use of this software.
-#
-# Permission is granted to anyone to use this software for any purpose, including commercial
-# applications, and to alter it and redistribute it freely, subject to the following restrictions:
-#
-# 1. The origin of this software must not be misrepresented; you must not claim that you wrote the
-#    original software. If you use this software in a product, an acknowledgment in the product
-#    documentation would be appreciated but is not required.
-#
-# 2. Altered source versions must be plainly marked as such, and must not be misrepresented as
-#    being the original software.
-#
-# 3. This notice may not be removed or altered from any source distribution.
-
 import argparse
 import math
 import os
@@ -56,7 +34,6 @@ def main():
         "alternating": "Alternating",
     }
 
-    # Algorithm results will be displayed in this order
     algos = [
         "heap_sort",
         "pdq_sort",
@@ -80,12 +57,9 @@ def main():
             data[size].setdefault(distribution, {})
             data[size][distribution][algo] = results
 
-        # Choose the colour palette and markers to use
         if args.use_alt_palette:
-            # That one has the advantage of being infinite
             palette = pyplot.cm.rainbow(numpy.linspace(0, 1, len(algos)))
         else:
-            # Colorblind-friendly palette (https://gist.github.com/thriveth/8560036)
             palette = ['#377eb8', '#ff7f00', '#4daf4a',
                        '#f781bf', '#a65628', '#984ea3',
                        '#999999', '#e41a1c', '#dede00']
@@ -119,13 +93,11 @@ def main():
                 pyplot.barh([barwidth * i + groupwidth * n for n in range(len(distributions))],
                             heights, 0.6, color=next(colors), label=algo, **kwargs)
 
-            # Set axes limits and labels.
             groupnames = ['\n'.join(wrap(l, 11)) for l in groupnames]
             pyplot.yticks([barwidth * groupsize/2 + groupwidth*n for n in range(len(groupnames))],
                           groupnames, horizontalalignment='center')
             pyplot.xlabel("Cycles per element (lower is better)")
 
-            # Turn off ticks for y-axis.
             pyplot.tick_params(axis="y",
                                which="both",
                                left="off",

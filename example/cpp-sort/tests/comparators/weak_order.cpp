@@ -1,7 +1,3 @@
-/*
- * Copyright (c) 2026 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #include <algorithm>
 #include <cmath>
 #include <iterator>
@@ -40,8 +36,6 @@ TEST_CASE( "Weak ordering of floating-point numbers", "[comparison]" )
     {
         cppsort::heap_sort(array, cppsort::weak_less);
 
-        // Check that equivalent values compare equivalent,
-        // regardless of their representation
         CHECK( std::isnan(array[0]) );
         CHECK( std::signbit(array[0]) );
         CHECK( std::isinf(array[1]) );
@@ -60,8 +54,6 @@ TEST_CASE( "Weak ordering of floating-point numbers", "[comparison]" )
     {
         cppsort::heap_sort(array, cppsort::weak_greater);
 
-        // Check that equivalent values compare equivalent,
-        // regardless of their representation
         CHECK( not std::signbit(array[0]) );
         CHECK( std::isnan(array[0]) );
         CHECK( std::isinf(array[1]) );
@@ -82,7 +74,6 @@ TEST_CASE( "Weak order customization point", "[comparison]" )
     helpers::totally_comparable ta, tb;
     helpers::weakly_comparable wa, wb;
 
-    // Ensure that overload resolution is correct
     STATIC_CHECK( cppsort::weak_less(ta, tb) == helpers::compare_result::total_less );
     STATIC_CHECK( cppsort::weak_greater(ta, tb) == helpers::compare_result::total_greater );
     STATIC_CHECK( cppsort::weak_less(wa, wb) == helpers::compare_result::weak_less );

@@ -1,13 +1,6 @@
-/*
- * Copyright (c) 2015-2021 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #ifndef CPPSORT_UTILITY_BUFFER_H_
 #define CPPSORT_UTILITY_BUFFER_H_
 
-////////////////////////////////////////////////////////////
-// Headers
-////////////////////////////////////////////////////////////
 #include <array>
 #include <cstddef>
 #include <memory>
@@ -17,8 +10,6 @@ namespace cppsort
 {
 namespace utility
 {
-    ////////////////////////////////////////////////////////////
-    // Fixed-size buffer
 
     template<std::size_t N>
     struct fixed_buffer
@@ -33,7 +24,7 @@ namespace utility
             public:
 
                 buffer() = default;
-                explicit constexpr buffer(std::size_t /* size */) {}
+                explicit constexpr buffer(std::size_t ) {}
 
                 constexpr auto size() const
                     -> typename cxx14::array<T, N>::size_type
@@ -95,16 +86,12 @@ namespace utility
     template<>
     struct fixed_buffer<0>
     {
-        // Not sure how to handle this one, but buffered sorters should
-        // tolerate 0-sized buffers and do nothing with them; we take a
-        // somewhat hazardous route and make some things rely on a 1-sized
-        // cxx14::array
 
         template<typename T>
         struct buffer
         {
             buffer() = default;
-            explicit constexpr buffer(std::size_t /* size */) {}
+            explicit constexpr buffer(std::size_t ) {}
 
             constexpr auto size() const
                 -> typename cxx14::array<T, 1>::size_type
@@ -115,14 +102,12 @@ namespace utility
             constexpr auto operator[](std::size_t pos)
                 -> typename cxx14::array<T, 1>::reference
             {
-                // Should never be called
                 return begin()[pos];
             }
 
             constexpr auto operator[](std::size_t pos) const
                 -> typename cxx14::array<T, 1>::const_reference
             {
-                // Should never be called
                 return begin()[pos];
             }
 
@@ -165,14 +150,8 @@ namespace utility
     };
 #endif
 
-    ////////////////////////////////////////////////////////////
-    // Dynamic buffer accepting a size policy
-
     namespace detail
     {
-        // This class is used as a base class by dynamic_buffer::buffer
-        // to reduce template bloat, notably by making sure that it isn't
-        // instantiated for every different size policy
 
         template<typename T>
         class dynamic_buffer_impl
@@ -261,4 +240,4 @@ namespace utility
     };
 }}
 
-#endif // CPPSORT_UTILITY_BUFFER_H_
+#endif

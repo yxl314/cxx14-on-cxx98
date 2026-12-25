@@ -1,37 +1,3 @@
-// Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
-// 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
-// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
-//
-// [C++14 标准模式] 1.1.10 类型 / 成员 / 模板属性审查（task-251）。
-// 仅在现代 C++14 标准模式下构建运行（tests/CMakeLists.txt 源文件级
-// -std=c++14）；只包含公开聚合头 <cxx14/memory/memory.hpp> 与 C++14 标准库，
-// 不引用 detail 名、不依赖宿主可选 std::pointer_safety。
-//
-// 覆盖（对齐 docs/验证/1.1.10/memory.md T1–T4）：
-//   T1 allocator_arg_t：1.1.10 P0-1，C++11+ 档按 GCC 6.4
-//      bits/uses_allocator.h:46 改为 `explicit allocator_arg_t() = default;`
-//      后，is_trivial / is_trivially_default_constructible / is_pod /
-//      is_trivially_assignable 等属性与 std::allocator_arg_t 全项一致；
-//      explicit 默认构造语义（仍不可由 int/bool 转换）、空类/标准布局/不抛；
-//   T2 公开类型属性与成员/数据成员矩阵：allocator<T>、allocator<void>、
-//      new_allocator<T>、allocator_traits、pointer_traits、uses_allocator 与
-//      std:: 对照；成员 typedef/静态成员/可派生非 final/非多态；
-//      pointer_safety 维持既有 C++98 载体 B 边界（非 scoped enum、用户构造
-//      导致 trivial/POD/tdc 为 0；literal/trivially_copyable 保持）；
-//   T3 数据成员/命名空间常量/constexpr 面：allocator_arg 为 constexpr 常量对象、
-//      类型为 const allocator_arg_t、可作常量表达式实参；get_pointer_safety
-//      的 noexcept/relaxed 语义；allocator_traits 传播 trait 的静态成员值；
-//   T4 模板参数/默认实参/SFINAE/偏特化/实例化：pointer_traits<T*> 偏特化与
-//      rebind::other 载体、pointer_traits 主模板成员回退、uses_allocator
-//      的 allocator_type 探测与 cv/无类型边界、final 分配器经 allocator_traits
-//      组合（不派生）与 rebind_traits、allocator_traits 的默认回退与
-//      select_on_container_copy_construction；finally 用户 final 类型不回归。
-//
-// 契约行：memory #39（allocator_arg_t，P0-1）、#48（1.1.10 类型/成员/模板属性
-// 矩阵）、#49（1.1.10 C++98 载体边界登记）。
-
 #include <gtest/gtest.h>
 
 #include <cstddef>
@@ -54,14 +20,11 @@ struct NoAlloc
 {
 };
 
-/* std 对照用：与 UsesAlloc 同构，但 allocator_type 取 std::allocator<int>
-   （std::uses_allocator 必须与 std 族 allocator 配对比较）。 */
 struct UsesStdAlloc
 {
   typedef ::std::allocator<int> allocator_type;
 };
 
-/* 无嵌套 rebind 的花式指针：pointer_traits 主模板按成员组合。 */
 struct TrackedPtr
 {
   typedef int element_type;
@@ -75,7 +38,6 @@ struct TrackedPtr
   }
 };
 
-/* final 分配器：经 allocator_traits / rebind_traits 组合，不被派生。 */
 struct FinalAlloc final
 {
   typedef int value_type;
@@ -105,8 +67,6 @@ struct FinalAlloc final
   }
 };
 
-/* 无 pointer/difference/size 成员、无 select 钩子的最小分配器模板（回退面；
-   单类型模板形参供 Note A 的 rebind 兜底）。 */
 template<typename T>
 struct MinimalAlloc
 {
@@ -122,8 +82,6 @@ struct MinimalAlloc
     ::operator delete(p);
   }
 };
-
-/* ---------- T1：allocator_arg_t P0-1 属性矩阵（编译期） ---------- */
 
 static_assert(std::is_trivial<cxx14::allocator_arg_t>::value,
               "C++11+ 应显式 default 默认构造，allocator_arg_t 为 trivial");
@@ -171,7 +129,6 @@ static_assert(sizeof(cxx14::allocator_arg_t) == sizeof(std::allocator_arg_t),
 static_assert(alignof(cxx14::allocator_arg_t) == alignof(std::allocator_arg_t),
               "alignof 须与 std 一致");
 
-/* explicit 语义：允许直接初始化/值初始化，不允许隐式转换。 */
 static_assert(std::is_constructible<cxx14::allocator_arg_t>::value,
               "allocator_arg_t 可默认构造");
 static_assert(std::is_default_constructible<cxx14::allocator_arg_t>::value,
@@ -187,12 +144,6 @@ static_assert(!std::is_convertible<cxx14::allocator_arg_t, int>::value,
 static_assert(!std::is_convertible<cxx14::allocator_arg_t, bool>::value,
               "allocator_arg_t 不得隐式转换到 bool");
 
-/* ---------- T2：公开类型属性与成员矩阵（编译期） ---------- */
-
-/* allocator<T>：GCC 6.4 用户提供 0/拷贝/跨型构造与析构 → 非 trivial，
-   但空类、标准布局、可平凡赋值。1.1.10 收口修订：这些属性是宿主实现细节
-   （libc++ 的 std::allocator<int> 为 1/1/1，GCC 6.4/libstdc++ 为 0/0/0，
-   MSVC 亦不同），不再与宿主 std::allocator 对拍，固定锁定 GCC 6.4 基线。 */
 static_assert(!std::is_trivial<cxx14::allocator<int> >::value,
               "allocator<int> 用户提供构造/析构，非 trivial（GCC 6.4 同）");
 static_assert(!std::is_trivially_default_constructible<cxx14::allocator<int> >::value,
@@ -217,8 +168,6 @@ static_assert(std::is_nothrow_default_constructible<cxx14::allocator<int> >::val
 static_assert(sizeof(cxx14::allocator<int>) == 1,
               "allocator<int> 为空类（sizeof == 1）");
 
-/* allocator<void>：C++14 标准最小面特化（GCC 6.4 bits/allocator.h:66-97
-   无用户特殊成员）→ trivial/POD/literal；固定 GCC 6.4 基线，不依赖宿主。 */
 static_assert(std::is_trivial<cxx14::allocator<void> >::value,
               "allocator<void> 无用户特殊成员，C++14 为 trivial");
 static_assert(std::is_pod<cxx14::allocator<void> >::value,
@@ -230,9 +179,6 @@ static_assert(std::is_standard_layout<cxx14::allocator<void> >::value,
 static_assert(std::is_literal_type<cxx14::allocator<void> >::value,
               "allocator<void> 为 literal（GCC 6.4）");
 
-/* new_allocator<T>：与 GCC 6.4 ext/new_allocator.h 一致的用户提供构造/析构 →
-   非 trivial/非 POD/非 literal；默认构造 noexcept；固定 GCC 6.4 基线，
-   不引用宿主 std::allocator 属性。 */
 static_assert(!std::is_trivial<cxx14::new_allocator<int> >::value,
               "new_allocator<int> 用户提供构造/析构（GCC 6.4），非 trivial");
 static_assert(!std::is_trivially_default_constructible<cxx14::new_allocator<int> >::value,
@@ -254,7 +200,6 @@ static_assert(!std::is_polymorphic<cxx14::new_allocator<int> >::value
                 && !std::is_final<cxx14::new_allocator<int> >::value,
               "new_allocator 非多态、非 final");
 
-/* allocator_traits / pointer_traits / uses_allocator 均为无状态模板类。 */
 static_assert(std::is_empty<cxx14::allocator_traits<cxx14::allocator<int> > >::value,
               "allocator_traits 无数据成员");
 static_assert(std::is_trivial<cxx14::allocator_traits<cxx14::allocator<int> > >::value,
@@ -275,9 +220,6 @@ static_assert(std::is_empty<cxx14::uses_allocator<UsesAlloc, cxx14::allocator<in
 static_assert(std::is_trivial<cxx14::uses_allocator<UsesAlloc, cxx14::allocator<int> > >::value,
               "uses_allocator 无用户特殊成员（trivial）");
 
-/* pointer_safety：既有 C++98 载体 B 边界（契约 #45）。公开面非多态/非 final；
-   C++14 literal/trivially_copyable/standard_layout 保持；非 scoped enum 且
-   用户声明默认构造 → is_enum/trivial/POD/tdc 为 0；不依赖宿主 std 设施。 */
 static_assert(std::is_literal_type<cxx14::pointer_safety>::value,
               "pointer_safety 载体为 literal（1.1.6 结论不回退）");
 static_assert(std::is_trivially_copyable<cxx14::pointer_safety>::value,
@@ -295,8 +237,6 @@ static_assert(!std::is_polymorphic<cxx14::pointer_safety>::value
               "pointer_safety 非多态、非 final");
 static_assert(sizeof(cxx14::pointer_safety) == sizeof(int),
               "载体仅含内层枚举（大小与 int 同）");
-
-/* ---------- T3：常量对象 / 数据成员 / constexpr 面（编译期） ---------- */
 
 static_assert(std::is_same<decltype(cxx14::allocator_arg),
                            const cxx14::allocator_arg_t>::value,
@@ -336,8 +276,6 @@ static_assert(std::is_same<cxx14::allocator_traits<MinimalAlloc<int> >::size_typ
 static_assert(std::is_same<cxx14::allocator_traits<MinimalAlloc<int> >::difference_type,
                            ::std::ptrdiff_t>::value,
               "无 difference_type 成员经 pointer_traits 回退 ptrdiff_t");
-
-/* ---------- T4：模板参数 / 偏特化 / SFINAE / final 边界（编译期） ---------- */
 
 static_assert(std::is_same<cxx14::pointer_traits<int*>::element_type, int>::value,
               "pointer_traits<T*> 偏特化：element_type=T");
@@ -397,10 +335,6 @@ static_assert(std::is_base_of<cxx14::allocator_traits<MinimalAlloc<long> >,
                               cxx14::allocator_traits<MinimalAlloc<int> >::rebind_traits<long> >::value,
               "无嵌套 rebind 的分配器经 Note A 兜底：单参模板 rebind 为同模板<U>");
 
-/* ---------- T1：运行期复核（P0-1） ---------- */
-
-// CONTRACT: memory:48
-// CONTRACT: memory:39
 TEST(MemoryCxx14TypeAttrs, T1AllocatorArgTagTraitsMatchCxx14Default)
 {
   EXPECT_TRUE(std::is_trivial<cxx14::allocator_arg_t>::value);
@@ -417,7 +351,6 @@ TEST(MemoryCxx14TypeAttrs, T1AllocatorArgTagTraitsMatchCxx14Default)
   EXPECT_EQ(sizeof(cxx14::allocator_arg_t), sizeof(std::allocator_arg_t));
   EXPECT_EQ(alignof(cxx14::allocator_arg_t), alignof(std::allocator_arg_t));
 
-  /* explicit 默认构造仍可用；拷贝初始化与隐式转换被阻断（不是聚合体）。 */
   cxx14::allocator_arg_t a;
   cxx14::allocator_arg_t b(a);
   cxx14::allocator_arg_t c = a;
@@ -431,13 +364,8 @@ TEST(MemoryCxx14TypeAttrs, T1AllocatorArgTagTraitsMatchCxx14Default)
   EXPECT_TRUE((std::is_convertible<cxx14::allocator_arg_t, cxx14::allocator_arg_t>::value));
 }
 
-/* ---------- T2：公开类型成员、继承模型与 B 边界（运行期复核） ---------- */
-
-// CONTRACT: memory:48
-// CONTRACT: memory:45
 TEST(MemoryCxx14TypeAttrs, T2PublicTypeMemberAndDataTraitsMatchStd)
 {
-  /* allocator<T> 成员 typedef 与 GCC 6.4 转换模型（公开派生自 new_allocator 族）。 */
   EXPECT_TRUE((std::is_same<cxx14::allocator<int>::value_type, int>::value));
   EXPECT_TRUE((std::is_same<cxx14::allocator<int>::pointer, int*>::value));
   EXPECT_TRUE((std::is_same<cxx14::allocator<int>::const_pointer, const int*>::value));
@@ -455,7 +383,6 @@ TEST(MemoryCxx14TypeAttrs, T2PublicTypeMemberAndDataTraitsMatchStd)
   EXPECT_TRUE((std::is_convertible<cxx14::allocator<long>,
                                    cxx14::allocator<int> >::value));
 
-  /* allocator<void> 成员面：typedef 齐全、无 allocate/construct/destroy 扩展。 */
   EXPECT_TRUE((std::is_same<cxx14::allocator<void>::value_type, void>::value));
   EXPECT_TRUE((std::is_same<cxx14::allocator<void>::pointer, void*>::value));
   EXPECT_TRUE((std::is_same<cxx14::allocator<void>::const_pointer,
@@ -463,9 +390,6 @@ TEST(MemoryCxx14TypeAttrs, T2PublicTypeMemberAndDataTraitsMatchStd)
   EXPECT_TRUE((std::is_same<cxx14::allocator<void>::rebind<int>::other,
                            cxx14::allocator<int> >::value));
 
-  /* 类型属性（T2 核心矩阵）：固定 GCC 6.4 基线，不与宿主 std::allocator
-     对拍（libc++ 的 std::allocator<int> 为 1/1/1，GCC 6.4/libstdc++ 为
-     0/0/0；与上方 static_assert 块同口径）。 */
   EXPECT_FALSE(std::is_trivial<cxx14::allocator<int> >::value);
   EXPECT_FALSE(std::is_trivially_default_constructible<cxx14::allocator<int> >::value);
   EXPECT_FALSE(std::is_trivially_copyable<cxx14::allocator<int> >::value);
@@ -477,7 +401,6 @@ TEST(MemoryCxx14TypeAttrs, T2PublicTypeMemberAndDataTraitsMatchStd)
   EXPECT_TRUE(std::is_pod<cxx14::allocator<void> >::value);
   EXPECT_TRUE(std::is_empty<cxx14::allocator<void> >::value);
 
-  /* new_allocator<T> 与 GCC 6.4 同族（非 trivial/tdc=0；空、标准布局、不抛）。 */
   EXPECT_FALSE(std::is_trivial<cxx14::new_allocator<int> >::value);
   EXPECT_FALSE(std::is_trivially_default_constructible<cxx14::new_allocator<int> >::value);
   EXPECT_FALSE(std::is_trivially_copyable<cxx14::new_allocator<int> >::value);
@@ -485,7 +408,6 @@ TEST(MemoryCxx14TypeAttrs, T2PublicTypeMemberAndDataTraitsMatchStd)
   EXPECT_TRUE(std::is_empty<cxx14::new_allocator<int> >::value);
   EXPECT_TRUE(std::is_nothrow_default_constructible<cxx14::new_allocator<int> >::value);
 
-  /* traits 模板类无状态、非多态、非 final。 */
   EXPECT_TRUE(std::is_empty<cxx14::allocator_traits<cxx14::allocator<int> > >::value);
   EXPECT_TRUE(std::is_empty<cxx14::pointer_traits<int*> >::value);
   EXPECT_TRUE((std::is_empty<
@@ -495,7 +417,6 @@ TEST(MemoryCxx14TypeAttrs, T2PublicTypeMemberAndDataTraitsMatchStd)
   EXPECT_FALSE(std::is_final<cxx14::allocator<void> >::value);
   EXPECT_FALSE(std::is_final<cxx14::pointer_safety>::value);
 
-  /* pointer_safety B 载体边界（#45；不依赖宿主 std::pointer_safety）。 */
   EXPECT_FALSE(std::is_enum<cxx14::pointer_safety>::value);
   EXPECT_FALSE(std::is_trivial<cxx14::pointer_safety>::value);
   EXPECT_FALSE(std::is_pod<cxx14::pointer_safety>::value);
@@ -504,7 +425,6 @@ TEST(MemoryCxx14TypeAttrs, T2PublicTypeMemberAndDataTraitsMatchStd)
   EXPECT_TRUE(std::is_trivially_copyable<cxx14::pointer_safety>::value);
   EXPECT_TRUE(std::is_standard_layout<cxx14::pointer_safety>::value);
 
-  /* 用户可派生公开 allocator（不标 final）。 */
   struct DerivedAlloc : cxx14::allocator<int>
   {
   };
@@ -512,19 +432,13 @@ TEST(MemoryCxx14TypeAttrs, T2PublicTypeMemberAndDataTraitsMatchStd)
   (void)da;
 }
 
-/* ---------- T3：数据成员 / 常量对象 / constexpr 面（运行期复核） ---------- */
-
 static constexpr int tag_to_int(cxx14::allocator_arg_t)
 {
   return 7;
 }
 
-// CONTRACT: memory:48
-// CONTRACT: memory:45
-// CONTRACT: memory:11
 TEST(MemoryCxx14TypeAttrs, T3DataMemberAndConstexprConstantSurface)
 {
-  /* allocator_arg 是 constexpr 常量对象：可作为常量表达式实参。 */
   static_assert(tag_to_int(cxx14::allocator_arg) == 7,
                 "allocator_arg 作为 constexpr 常量实参可用");
   constexpr cxx14::allocator_arg_t copy = cxx14::allocator_arg;
@@ -534,7 +448,6 @@ TEST(MemoryCxx14TypeAttrs, T3DataMemberAndConstexprConstantSurface)
   EXPECT_TRUE((std::is_same<decltype(cxx14::allocator_arg),
                             const cxx14::allocator_arg_t>::value));
 
-  /* 静态成员值：allocator_traits 的传播 trait / is_always_equal。 */
   EXPECT_TRUE((cxx14::allocator_traits<cxx14::allocator<int> >::is_always_equal::value));
   EXPECT_TRUE((cxx14::allocator_traits<cxx14::allocator<int> >::propagate_on_container_move_assignment::value));
   EXPECT_EQ(cxx14::allocator_traits<cxx14::allocator<int> >::propagate_on_container_copy_assignment::value,
@@ -542,7 +455,6 @@ TEST(MemoryCxx14TypeAttrs, T3DataMemberAndConstexprConstantSurface)
   EXPECT_EQ(cxx14::allocator_traits<cxx14::allocator<int> >::propagate_on_container_swap::value,
             std::allocator_traits<std::allocator<int> >::propagate_on_container_swap::value);
 
-  /* 异常规范：get_pointer_safety noexcept 与 relaxed 返回值（1.1.8 结论）。 */
   EXPECT_TRUE(noexcept(cxx14::get_pointer_safety()));
   EXPECT_EQ(cxx14::get_pointer_safety(), cxx14::pointer_safety::relaxed);
   EXPECT_FALSE(noexcept(cxx14::declare_reachable(static_cast<void*>(0))));
@@ -551,27 +463,18 @@ TEST(MemoryCxx14TypeAttrs, T3DataMemberAndConstexprConstantSurface)
   EXPECT_FALSE((noexcept(cxx14::undeclare_no_pointers(static_cast<char*>(0), 0))));
 }
 
-/* ---------- T4：模板参数 / SFINAE / 偏特化 / final 边界（运行期复核） ---------- */
-
-// CONTRACT: memory:49
-// CONTRACT: memory:26
-// CONTRACT: memory:27
-// CONTRACT: memory:38
 TEST(MemoryCxx14TypeAttrs, T4TemplateDefaultsSpecializationsAndFinalBoundary)
 {
   int value = 42;
 
-  /* pointer_traits<T*> 偏特化：pointer_to 返回真实地址（绕过 operator&）。 */
   int* p = cxx14::pointer_traits<int*>::pointer_to(value);
   EXPECT_EQ(p, &value);
   EXPECT_EQ(*p, 42);
 
-  /* pointer_traits 主模板：经成员 element_type/difference_type/pointer_to 组合。 */
   TrackedPtr tp = cxx14::pointer_traits<TrackedPtr>::pointer_to(value);
   EXPECT_EQ(tp.p, &value);
   EXPECT_EQ(*tp.p, 42);
 
-  /* uses_allocator SFINAE：allocator_type 探测与转换方向。 */
   EXPECT_TRUE((cxx14::uses_allocator<UsesAlloc, cxx14::allocator<int> >::value));
   EXPECT_TRUE((cxx14::uses_allocator<UsesAlloc, cxx14::allocator<long> >::value));
   EXPECT_FALSE((cxx14::uses_allocator<NoAlloc, cxx14::allocator<int> >::value));
@@ -579,7 +482,6 @@ TEST(MemoryCxx14TypeAttrs, T4TemplateDefaultsSpecializationsAndFinalBoundary)
   EXPECT_EQ((cxx14::uses_allocator<const UsesAlloc, cxx14::allocator<int> >::value),
             (std::uses_allocator<const UsesStdAlloc, std::allocator<int> >::value));
 
-  /* final 分配器：经 allocator_traits 分配/回退与 rebind_traits（不派生）。 */
   FinalAlloc fa;
   int* fp = cxx14::allocator_traits<FinalAlloc>::allocate(fa, 2);
   ASSERT_TRUE(fp != 0);
@@ -592,9 +494,6 @@ TEST(MemoryCxx14TypeAttrs, T4TemplateDefaultsSpecializationsAndFinalBoundary)
   EXPECT_TRUE((std::is_base_of<cxx14::allocator_traits<cxx14::allocator<long> >,
                                cxx14::allocator_traits<cxx14::allocator<int> >::rebind_traits<long> >::value));
 
-  /* 默认实参与回退：select_on_container_copy_construction 无钩子回传副本；
-     allocate 的单参回退（MinimalAlloc 无 hint 重载）；默认 hint 实参跨 TU 已由
-     memory_cxx14_odr_link_test 锁定，这里只验证类型/值可观察面。 */
   cxx14::allocator<int> a1;
   cxx14::allocator<int> a2 =
       cxx14::allocator_traits<cxx14::allocator<int> >::select_on_container_copy_construction(a1);
@@ -608,10 +507,9 @@ TEST(MemoryCxx14TypeAttrs, T4TemplateDefaultsSpecializationsAndFinalBoundary)
   EXPECT_EQ(*mp, 9);
   cxx14::allocator_traits<MinimalAlloc<int> >::deallocate(ma, mp, 1);
 
-  /* 模板默认真空/偏特化匹配：allocator_traits<allocator<void>> 类型族可用。 */
   EXPECT_TRUE((std::is_base_of<
                cxx14::allocator_traits<cxx14::allocator<int> >,
                cxx14::allocator_traits<cxx14::allocator<void> >::rebind_traits<int> >::value));
 }
 
-}  // namespace
+}

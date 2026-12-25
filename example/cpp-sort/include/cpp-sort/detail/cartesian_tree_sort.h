@@ -1,13 +1,6 @@
-/*
- * Copyright (c) 2021-2022 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #ifndef CPPSORT_DETAIL_CARTESIAN_TREE_SORT_H_
 #define CPPSORT_DETAIL_CARTESIAN_TREE_SORT_H_
 
-////////////////////////////////////////////////////////////
-// Headers
-////////////////////////////////////////////////////////////
 #include <cstddef>
 #include <type_traits>
 #include <utility>
@@ -31,31 +24,22 @@ namespace detail
     {
         public:
 
-            ////////////////////////////////////////////////////////////
-            // Public types
-
             using difference_type = std::ptrdiff_t;
             using node_type = binary_tree_node<T>;
-
-            ////////////////////////////////////////////////////////////
-            // Constructor
 
             template<typename ForwardIterator, typename Compare, typename Projection>
             explicit cartesian_tree(ForwardIterator first, ForwardIterator last,
                                     difference_type_t<ForwardIterator> size,
                                     Compare compare, Projection projection):
                 buffer_(size),
-                root_(buffer_.begin()) // Original root is first element
+                root_(buffer_.begin())
             {
                 using utility::iter_move;
                 auto&& proj = utility::as_function(projection);
 
-                // Pointer to the last node that was inserted
                 node_type* prev_node = buffer_.begin();
-                // Create the first node
                 buffer_.emplace_back(iter_move(first), nullptr, nullptr);
 
-                // Advance to the next element
                 ++first;
 
                 for (; first != last ; ++first) {
@@ -71,9 +55,6 @@ namespace detail
                 }
             }
 
-            ////////////////////////////////////////////////////////////
-            // Accessors
-
             auto root() const noexcept
                 -> node_type*
             {
@@ -81,9 +62,6 @@ namespace detail
             }
 
         private:
-
-            ////////////////////////////////////////////////////////////
-            // Helper function
 
             template<typename U, typename Compare, typename Projection>
             auto _find_insertion_parent(node_type* prev_node, U&& value,
@@ -102,12 +80,7 @@ namespace detail
                 return prev_node;
             }
 
-            ////////////////////////////////////////////////////////////
-            // Data members
-
-            // Backing storage
             immovable_vector<node_type> buffer_;
-            // Root of the Cartesian tree
             node_type* root_;
     };
 
@@ -125,7 +98,7 @@ namespace detail
         }
 
         tree_type tree(first, last, size, compare, projection);
-        cxx14::vector<binary_tree_node_base*> pq; // Priority queue
+        cxx14::vector<binary_tree_node_base*> pq;
         pq.push_back(tree.root());
 
         auto&& comp = cppsort::flip(compare);
@@ -134,14 +107,11 @@ namespace detail
         };
 
         while (not pq.empty()) {
-            // Retrieve biggest element
             auto* node = pq.front();
 
-            // Add the element back to the original collection
             *first = static_cast<typename std::remove_reference<decltype((static_cast<node_type*>(node)->value))>::type&&>(static_cast<node_type*>(node)->value);
             ++first;
 
-            // Add the node's children to the priority queue
             if (node->left_child != nullptr) {
                 pq.front() = node->left_child;
                 detail::sift_down(pq.begin(), pq.end(), comp, proj_value, pq.size(), pq.begin());
@@ -160,4 +130,4 @@ namespace detail
     }
 }}
 
-#endif // CPPSORT_DETAIL_CARTESIAN_TREE_SORT_H_
+#endif

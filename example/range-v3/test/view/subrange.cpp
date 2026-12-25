@@ -1,14 +1,3 @@
-// Range v3 library
-//
-//  Copyright Eric Niebler 2017-present
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-
 #include <list>
 #include <vector>
 #include <range/v3/core.hpp>
@@ -32,28 +21,21 @@ int main()
 
     std::vector<int> vi{1,2,3,4};
 
-    ////////////////////////////////////////////////////////////////////////////
-    // borrowed_subrange_t tests:
-
-    // lvalues are ReferenceableRanges and do not dangle:
     CPP_assert(same_as<subrange<int*>,
         decltype(::algorithm(std::declval<int(&)[42]>()))>);
     CPP_assert(same_as<subrange<std::vector<int>::iterator>,
         decltype(::algorithm(vi))>);
 
-    // subrange and ref_view are ReferenceableRanges and do not dangle:
     CPP_assert(same_as<subrange<int*>,
         decltype(::algorithm(std::declval<subrange<int*>>()))>);
     CPP_assert(same_as<subrange<int*>,
         decltype(::algorithm(std::declval<ref_view<int[42]>>()))>);
 
-    // non-ReferenceableRange rvalue ranges dangle:
     CPP_assert(same_as<dangling,
         decltype(::algorithm(std::declval<std::vector<int>>()))>);
     CPP_assert(same_as<dangling,
         decltype(::algorithm(std::move(vi)))>);
 
-    // Test that slicing conversions are not allowed.
     CPP_assert(constructible_from<subrange<Base*, Base*>, Base*, Base*>);
     CPP_assert(!constructible_from<subrange<Base*, Base*>, Derived*, Derived*>);
     CPP_assert(constructible_from<subrange<const Base*, const Base*>, Base*, Base*>);
@@ -116,7 +98,7 @@ int main()
     ++r0.begin();
     CHECK(r0.begin() == vi.begin()+2);
     CHECK(r0.size() == 2u);
-    r0 = {r0.begin(), --r0.end()}; // --r0.end();
+    r0 = {r0.begin(), --r0.end()};
     CHECK(r0.end() == vi.end()-1);
     CHECK(r0.size() == 1u);
     CHECK(r0.front() == 3);
@@ -146,7 +128,6 @@ int main()
 
 #if RANGES_CXX_DEDUCTION_GUIDES >= RANGES_CXX_DEDUCTION_GUIDES_17
 #if defined(__clang__) && __clang_major__ < 6
-// Workaround https://bugs.llvm.org/show_bug.cgi?id=33314
 RANGES_DIAGNOSTIC_PUSH
 RANGES_DIAGNOSTIC_IGNORE_UNDEFINED_FUNC_TEMPLATE
 #endif
@@ -200,8 +181,8 @@ RANGES_DIAGNOSTIC_IGNORE_UNDEFINED_FUNC_TEMPLATE
     }
 #if defined(__clang__) && __clang_major__ < 6
 RANGES_DIAGNOSTIC_POP
-#endif // clang bug workaround
-#endif // use deduction guides
+#endif
+#endif
 
     return ::test_result();
 }

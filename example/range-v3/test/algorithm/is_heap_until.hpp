@@ -1,30 +1,3 @@
-// Range v3 library
-//
-//  Copyright Eric Niebler 2014-present
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-//
-//  Copyright 2005 - 2007 Adobe Systems Incorporated
-//  Distributed under the MIT License(see accompanying file LICENSE_1_0_0.txt
-//  or a copy at http://stlab.adobe.com/licenses.html)
-
-//===----------------------------------------------------------------------===//
-//
-//                     The LLVM Compiler Infrastructure
-//
-// This file is dual licensed under the MIT and the University of Illinois Open
-// Source Licenses. See LICENSE.TXT for details.
-//
-//===----------------------------------------------------------------------===//
-
-// Implementation based on the code in libc++
-//   http://http://libcxx.llvm.org/
-
 #include <vector>
 #include <range/v3/core.hpp>
 #include <range/v3/algorithm/heap_algorithm.hpp>
@@ -1054,16 +1027,14 @@ int main()
     test_basic();
     test_pred();
 
-    // Test projections:
     S i185[] = {S{1}, S{0}, S{0}, S{0}, S{0}, S{0}, S{1}};
     ::make_testable_1(ranges::is_heap_until)(i185, i185+7, std::greater<int>(), &S::i)
         .check([&](S *r){ CHECK(r == i185+1); });
 
-    // Test rvalue range
 #ifndef RANGES_WORKAROUND_MSVC_573728
     auto res0 = ranges::is_heap_until(std::move(i185), std::greater<int>(), &S::i);
     CHECK(::is_dangling(res0));
-#endif // RANGES_WORKAROUND_MSVC_573728
+#endif
     std::vector<S> vec(ranges::begin(i185), ranges::end(i185));
     auto res1 = ranges::is_heap_until(std::move(vec), std::greater<int>(), &S::i);
     CHECK(::is_dangling(res1));

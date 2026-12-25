@@ -1,14 +1,3 @@
-// Range v3 library
-//
-//  Copyright Eric Niebler 2019-present
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-
 #include <range/v3/iterator/diffmax_t.hpp>
 #include "../simple_test.hpp"
 #include "../test_utils.hpp"
@@ -20,10 +9,6 @@ using ranges::detail::diffmax_t;
 template<template<typename> class Op>
 void check_1(std::ptrdiff_t a, std::ptrdiff_t b)
 {
-    // std::cout << std::dec;
-    // std::cout << a << "&" << b << " == " << (a&b) << std::endl;
-    // std::cout << std::hex;
-    // std::cout << a << "&" << b << " == " << (a&b) << std::endl;
     CHECK(Op<diffmax_t>{}(a, b) == Op<std::ptrdiff_t>{}(a, b));
 }
 template<>

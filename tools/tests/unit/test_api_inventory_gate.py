@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """`tools/api_inventory_gate.py` 单元测试。
 
 依赖 api_inventory / api_diff 的模块对象以 monkeypatch 替换；
@@ -18,18 +17,11 @@ import api_inventory
 
 from support import load_tool as _load_tool, run_as_main, write_json as _write_json
 
-# 先以 coverage 兼容模块名加载 api_diff，避免后续普通 import 抢先，
-# 使给定 --cov=tools/api_diff.py 命令仍能统计到该文件。
 _MEASURED_API_DIFF = _load_tool("api_diff.py", "tools/api_diff.py")
 
-import api_diff  # noqa: E402
+import api_diff
 
 gate = _load_tool("api_inventory_gate.py", "tools/api_inventory_gate.py")
-
-
-# ---------------------------------------------------------------------------
-# CLI 参数 / CXX 驱动
-# ---------------------------------------------------------------------------
 
 
 def test_args_defaults():
@@ -75,11 +67,6 @@ def test_cxx_driver_falls_back_for_empty_split(monkeypatch):
     assert gate._cxx_driver() == "clang++"
 
 
-# ---------------------------------------------------------------------------
-# 依赖探测
-# ---------------------------------------------------------------------------
-
-
 def test_missing_dependency_import_error(monkeypatch):
     monkeypatch.setitem(sys.modules, "api_inventory", None)
     assert gate._missing_dependency() == "模块 api_inventory 不可导入"
@@ -107,11 +94,6 @@ def test_missing_dependency_available(monkeypatch):
                         lambda name: checked.append(name) or "/usr/bin/x")
     assert gate._missing_dependency() == ""
     assert checked == ["ccache-clang"]
-
-
-# ---------------------------------------------------------------------------
-# 清单 JSON 读取 / 计数
-# ---------------------------------------------------------------------------
 
 
 def test_load_surface_missing_and_valid(tmp_path):
@@ -160,11 +142,6 @@ def test_load_surface_oserror_returns_none(tmp_path, monkeypatch):
 ])
 def test_surface_count(payload, expected):
     assert gate._surface_count(payload) == expected
-
-
-# ---------------------------------------------------------------------------
-# 模块清单完整性
-# ---------------------------------------------------------------------------
 
 
 def _patched_loader(monkeypatch, payloads):
@@ -218,11 +195,6 @@ def test_check_module_surfaces_empty_std_list_skips_reference(monkeypatch):
     })
     assert gate._check_module_surfaces("m", {"std": []}, "out") == []
     assert calls == ["m-target"]
-
-
-# ---------------------------------------------------------------------------
-# 清单整体校验
-# ---------------------------------------------------------------------------
 
 
 def _write_gate_config(tmp_path, payload):
@@ -287,11 +259,6 @@ def test_check_inventory_config_unreadable(tmp_path, monkeypatch, content):
     assert "无法读取清单配置" in errors[0]
 
 
-# ---------------------------------------------------------------------------
-# 调用 inventory / diff
-# ---------------------------------------------------------------------------
-
-
 def test_run_inventory_runs_both_phases(monkeypatch):
     calls = []
     monkeypatch.setattr(
@@ -323,11 +290,6 @@ def test_run_diff_passes_expected_arguments(monkeypatch):
         "--repo", "/repo", "--out-dir", "/out", "--umbrella", "--gate",
         "--report", api_diff.REPORT_REL, "--check-report",
     ]]
-
-
-# ---------------------------------------------------------------------------
-# main 分支
-# ---------------------------------------------------------------------------
 
 
 def _patch_main(monkeypatch, **overrides):

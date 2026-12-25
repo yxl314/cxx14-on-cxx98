@@ -1,14 +1,4 @@
 
-// Copyright Aleksey Gurtovoy 2000-2004
-//
-// Distributed under the Boost Software License, Version 1.0. 
-// (See accompanying file LICENSE_1_0.txt or copy at 
-// http://www.boost.org/LICENSE_1_0.txt)
-//
-
-// Preprocessed version of "boost/mpl/apply_wrap.hpp" header
-// -- DO NOT modify by hand!
-
 namespace boost { namespace mpl {
 
 template< typename F>
@@ -41,7 +31,6 @@ struct apply_wrap0
         >::type type;
 };
 
-/// workaround for ETI bug
 template<>
 struct apply_wrap0<int>
 {
@@ -77,7 +66,6 @@ struct apply_wrap1
         >::type type;
 };
 
-/// workaround for ETI bug
 template<>
 struct apply_wrap1< int,int >
 {
@@ -113,7 +101,6 @@ struct apply_wrap2
         >::type type;
 };
 
-/// workaround for ETI bug
 template<>
 struct apply_wrap2< int,int,int >
 {
@@ -149,7 +136,6 @@ struct apply_wrap3
         >::type type;
 };
 
-/// workaround for ETI bug
 template<>
 struct apply_wrap3< int,int,int,int >
 {
@@ -191,7 +177,6 @@ struct apply_wrap4
         >::type type;
 };
 
-/// workaround for ETI bug
 template<>
 struct apply_wrap4< int,int,int,int,int >
 {
@@ -236,7 +221,6 @@ struct apply_wrap5
         >::type type;
 };
 
-/// workaround for ETI bug
 template<>
 struct apply_wrap5< int,int,int,int,int,int >
 {

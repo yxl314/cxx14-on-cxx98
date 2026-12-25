@@ -1,22 +1,3 @@
-// Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
-// 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
-// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
-
-// atomic 模块 1.1.5 noexcept / throw() 异常规范单元测试（C++98 可观察面）：
-//   * C++98 无 noexcept 语法：本库公开 std 对齐操作以 `throw()`（C++98 的
-//     noexcept(true) 写法）声明；此处以 try/catch 验证实际调用不抛，并保留
-//     C++98 可观察的 is_nothrow_* 负向/析构契约断言；类类型 nothrow trait 的
-//     逐值精确断言与 std::atomic 对拍在 C++14 标准模式测试
-//     tests/cxx14/atomic/atomic_cxx14_traits_test.cpp；
-//   * 覆盖非 volatile、const、volatile、const volatile 对象上的操作族与自由函数；
-//   * 锁定 1.1.4 P0 的单一 `const volatile` 转换运算符成员指针形态（B 类边界见
-//     tests/negative/atomic/neg_conversion_member_pointer_const_form.cpp）；
-//   * 1.1.5 P2 回归：volatile CXX14_ATOMIC_BASE<T*>::compare_exchange_weak 此前
-//     委托基类不存在的非 volatile weak（调用即编译失败），现委托 strong。
-// 只经公开聚合头；无平台/编译器分支。
-
 #include <gtest/gtest.h>
 
 #include <cxx14/atomic/atomic.hpp>
@@ -27,7 +8,6 @@
 namespace
 {
 
-// 12 个整型特化：throw() 成员族在 C++98 下不抛（try/catch 可观察）且语义正确。
 template <typename A>
 void exercise_integral_throw_spec()
 {
@@ -42,7 +22,7 @@ void exercise_integral_throw_spec()
     EXPECT_EQ(static_cast<value_type>(0), def.load());
 
     A a(two);
-    EXPECT_EQ(two, static_cast<value_type>(a)); // 单一 const volatile 转换
+    EXPECT_EQ(two, static_cast<value_type>(a));
     a.store(two);
     EXPECT_EQ(two, a.load());
     EXPECT_EQ(two, a.exchange(three));
@@ -55,11 +35,11 @@ void exercise_integral_throw_spec()
     EXPECT_TRUE(a.compare_exchange_weak(expected, one));
     EXPECT_EQ(one, a.load());
 
-    EXPECT_EQ(one, a.fetch_add(one));   // 1+1=2
-    EXPECT_EQ(two, a.fetch_sub(one));   // 2-1=1
-    EXPECT_EQ(one, a.fetch_or(two));    // 1|2=3
-    EXPECT_EQ(three, a.fetch_and(one)); // 3&1=1
-    EXPECT_EQ(one, a.fetch_xor(three)); // 1^3=2
+    EXPECT_EQ(one, a.fetch_add(one));
+    EXPECT_EQ(two, a.fetch_sub(one));
+    EXPECT_EQ(one, a.fetch_or(two));
+    EXPECT_EQ(three, a.fetch_and(one));
+    EXPECT_EQ(one, a.fetch_xor(three));
     EXPECT_EQ(two, a.load());
 
     A c(one);
@@ -163,7 +143,7 @@ void exercise_integral_free_functions_throw_spec()
   }
 }
 
-} // namespace
+}
 
 TEST(AtomicExceptionSpec, IntegralSpecializationsDoNotThrow)
 {
@@ -249,12 +229,12 @@ TEST(AtomicExceptionSpec, BoolPointerAndFlagDoNotThrow)
     expected_p = &v2;
     EXPECT_TRUE(vp.compare_exchange_weak(expected_p, &v3));
 
-    cxx14::atomic_flag f; // B2：默认构造即 clear
+    cxx14::atomic_flag f;
     EXPECT_FALSE(f.test_and_set());
     EXPECT_TRUE(f.test_and_set());
     f.clear();
     EXPECT_FALSE(f.test_and_set());
-    volatile cxx14::atomic_flag vf; // B2：默认构造即 clear
+    volatile cxx14::atomic_flag vf;
     EXPECT_FALSE(vf.test_and_set());
     EXPECT_TRUE(vf.test_and_set());
     vf.clear();
@@ -305,8 +285,6 @@ TEST(AtomicExceptionSpec, BoolPointerAndFlagDoNotThrow)
   }
 }
 
-// C++98 可观察的规范声明面：is_nothrow_* 与 throw() 声明一致（类类型 nothrow
-// trait 的逐值精确断言在 C++14 标准模式测试 atomic_cxx14_traits_test.cpp）。
 TEST(AtomicExceptionSpec, Cxx98NothrowTraitsMatchThrowSpec)
 {
   using cxx14::is_nothrow_assignable;
@@ -338,14 +316,10 @@ TEST(AtomicExceptionSpec, Cxx98NothrowTraitsMatchThrowSpec)
   EXPECT_FALSE((is_nothrow_copy_constructible<cxx14::atomic<int *> >::value));
   EXPECT_FALSE((is_nothrow_copy_constructible<cxx14::atomic_flag>::value));
 
-  // 公开兼容基类（B 类非标准设施）：nothrow 精确断言在 C++14 标准模式对拍
-  // TU（atomic_cxx14_traits_test.cpp）；此处锁拷贝封印。
   EXPECT_FALSE((is_nothrow_copy_constructible<cxx14::CXX14_ATOMIC_BASE<int> >::value));
   EXPECT_FALSE((is_nothrow_copy_constructible<cxx14::CXX14_ATOMIC_BASE<int *> >::value));
 }
 
-// 1.1.4 P0 锁定：转换运算符只保留单一 `const volatile` 形态（C++98 单转换函数
-// 规则）；四类 cv 对象均可经该成员指针调用。`() const` 形态见负向用例。
 TEST(AtomicExceptionSpec, SingleConstVolatileConversionMemberPointerForm)
 {
   int (cxx14::atomic<int>::*to_int)() const volatile =
@@ -384,7 +358,6 @@ TEST(AtomicExceptionSpec, SingleConstVolatileConversionMemberPointerForm)
   EXPECT_TRUE((vp.*to_ptr)() == &v1);
   EXPECT_TRUE((cvp.*to_ptr)() == &v2);
 
-  // 派生类对象经基类成员指针调用（转换函数定义在基类）。
   int (cxx14::CXX14_ATOMIC_BASE<int>::*base_to_int)() const volatile =
       &cxx14::CXX14_ATOMIC_BASE<int>::operator int;
   cxx14::atomic<int> derived(11);
@@ -393,10 +366,6 @@ TEST(AtomicExceptionSpec, SingleConstVolatileConversionMemberPointerForm)
   EXPECT_EQ(12, (derived_cv.*base_to_int)());
 }
 
-// 1.1.5 P2 回归：`volatile CXX14_ATOMIC_BASE<T*>` 的 compare_exchange_weak
-// 此前委托基类不存在的非 volatile weak（实例化/调用即编译失败）；现委托
-// compare_exchange_strong（weak-as-strong，与 atomic<T*>::compare_exchange_weak
-// 口径一致），保留 1.1.1 已公开的 volatile 重载形态。
 TEST(AtomicExceptionSpec, VolatilePointerBaseCompareExchangeWeakDelegatesStrong)
 {
   int v1 = 1;
@@ -409,7 +378,7 @@ TEST(AtomicExceptionSpec, VolatilePointerBaseCompareExchangeWeakDelegatesStrong)
   EXPECT_TRUE(base.load() == &v2);
   EXPECT_TRUE(expected == &v1);
 
-  expected = &v1; // 失配：expected 被更新为当前值 &v2
+  expected = &v1;
   EXPECT_FALSE(volatile_base->compare_exchange_weak(expected, &v1));
   EXPECT_TRUE(base.load() == &v2);
   EXPECT_TRUE(expected == &v2);

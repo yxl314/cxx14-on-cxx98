@@ -1,7 +1,3 @@
-/*
- * Copyright (c) 2017-2022 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #include <algorithm>
 #include <iterator>
 #include <vector>
@@ -12,17 +8,12 @@
 
 TEST_CASE( "poplar_sorter tests", "[poplar_sorter]" )
 {
-    // Distribution used to generate the data to sort
     auto distribution = dist::shuffled{};
 
     SECTION( "tricky test case 131073" )
     {
-        // With signed 32-bit difference_type for an iterator,
-        // sorting a collection of 131073 elements triggered a
-        // problem with the underlying bit tricks that eventually
-        // made the algorithm fail
 
-        auto size = 131073; // This part matters the most
+        auto size = 131073;
         cxx14::vector<int> vec; vec.reserve(size);
         distribution(cxx14::back_inserter(vec), size, -1568);
         cppsort::poplar_sort(vec);

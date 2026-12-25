@@ -1,14 +1,3 @@
-// Range v3 library
-//
-//  Copyright Eric Niebler 2014-present
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-
 #include <iterator>
 #include <forward_list>
 #include <functional>
@@ -69,7 +58,6 @@ RANGES_DIAGNOSTIC_IGNORE("-Wunneeded-member-function")
 RANGES_DIAGNOSTIC_IGNORE("-Wunused-member-function")
 #endif
 
-    // https://github.com/ericniebler/range-v3/issues/283
     void test_issue_283()
     {
         const std::vector<std::vector<int>> nums =
@@ -81,10 +69,9 @@ RANGES_DIAGNOSTIC_IGNORE("-Wunused-member-function")
         ::check_equal(flat_nums, {1,2,3,4,5,6});
     }
 
-    // https://github.com/ericniebler/range-v3/issues/1414
     void test_issue_1414()
     {
-        std::forward_list<char> u2; // this can also be a vector
+        std::forward_list<char> u2;
         std::vector<char> i2;
         auto v2 = u2 | ranges::views::chunk(3) | ranges::views::join(i2);
         CPP_assert(ranges::input_range<decltype(v2)>);
@@ -95,7 +82,6 @@ int main()
 {
     using namespace ranges;
 
-    // Test that we can join an input range of input ranges:
     {
         auto rng0 = make_input_rng() | views::join;
         static_assert(range_cardinality<decltype(rng0)>::value == ranges::finite, "");
@@ -106,7 +92,6 @@ int main()
         check_equal(rng0, {0,1,2,3,4,5,6,7,8});
     }
 
-    // Joining with a value
     {
         N = 0;
         auto rng1 = make_input_rng() | views::join(42);
@@ -118,7 +103,6 @@ int main()
         check_equal(rng1, {0,1,2,42,3,4,5,42,6,7,8});
     }
 
-    // Joining with a range
     {
         N = 0;
         int rgi[] = {42,43};
@@ -131,7 +115,6 @@ int main()
         check_equal(rng2, {0,1,2,42,43,3,4,5,42,43,6,7,8});
     }
 
-    // Just for fun:
     {
         std::string str = "Now,is,the,time,for,all,good,men,to,come,to,the,aid,of,their,country";
         auto res = str | views::split(',') | views::join(' ') | to<std::string>();
@@ -238,7 +221,6 @@ int main()
         CPP_assert(!common_range<decltype(rng)>);
     }
 
-    // https://github.com/ericniebler/range-v3/issues/1320
     {
         auto op = [](auto & input, int i, auto & ins)
         {

@@ -1,13 +1,6 @@
-/*
- * Copyright (c) 2015-2022 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #ifndef CPPSORT_ADAPTERS_SMALL_ARRAY_ADAPTER_H_
 #define CPPSORT_ADAPTERS_SMALL_ARRAY_ADAPTER_H_
 
-////////////////////////////////////////////////////////////
-// Headers
-////////////////////////////////////////////////////////////
 #include <array>
 #include <cstddef>
 #include <type_traits>
@@ -21,8 +14,6 @@ namespace cppsort
 {
     namespace detail
     {
-        ////////////////////////////////////////////////////////////
-        // SFINAE helpers
 
         template<typename T, typename=void>
         struct has_domain:
@@ -38,13 +29,6 @@ namespace cppsort
             using domain = typename T::domain;
         };
     }
-
-    ////////////////////////////////////////////////////////////
-    // Adapter
-
-    // When no domain is given along with the fixed-size sorter,
-    // it is assumed that it works for small arrays of any size
-    // and thus void is given
 
     template<
         template<std::size_t> class FixedSizeSorter,
@@ -91,7 +75,7 @@ namespace cppsort
         fixed_sorter_traits<FixedSizeSorter>,
         detail::sorter_facade_fptr<
             small_array_adapter<FixedSizeSorter, void>,
-            true // TODO: how can we do better?
+            true
         >
     {
         template<typename T, std::size_t N, typename... Args>
@@ -108,9 +92,6 @@ namespace cppsort
             return FixedSizeSorter<N>{}(array, static_cast<Args&&>(args)...);
         }
     };
-
-    ////////////////////////////////////////////////////////////
-    // is_stable specialization
 
     template<
         template<std::size_t> class FixedSizeSorter,
@@ -138,4 +119,4 @@ namespace cppsort
 #include <cxx14/cxx14.hpp>
 #endif
 
-#endif // CPPSORT_ADAPTERS_SMALL_ARRAY_ADAPTER_H_
+#endif

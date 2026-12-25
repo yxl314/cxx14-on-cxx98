@@ -1,20 +1,12 @@
-/*
- * Copyright (c) 2026 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #ifndef CPPSORT_TESTSUITE_COMPARATORS_H_
 #define CPPSORT_TESTSUITE_COMPARATORS_H_
 
-////////////////////////////////////////////////////////////
-// Headers
-////////////////////////////////////////////////////////////
 #include <functional>
 #include <cpp-sort/utility/as_function.h>
 #include <cpp-sort/utility/functional.h>
 
 namespace helpers
 {
-    // Identify the function that was called
     enum struct compare_result
     {
         total_less,
@@ -24,9 +16,6 @@ namespace helpers
         partial_less,
         partial_greater,
     };
-
-    // Collection of empty classes and empty comparison overloads used
-    // to identify what overload was selected during resolution
 
     struct totally_comparable
     {
@@ -80,4 +69,4 @@ namespace helpers
     }
 }
 
-#endif // CPPSORT_TESTSUITE_COMPARATORS_H_
+#endif

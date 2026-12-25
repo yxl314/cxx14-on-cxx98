@@ -1,27 +1,3 @@
-// Range v3 library
-//
-//  Copyright Eric Niebler 2014-present
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-//
-//  Copyright 2005 - 2007 Adobe Systems Incorporated
-//  Distributed under the MIT License(see accompanying file LICENSE_1_0_0.txt
-//  or a copy at http://stlab.adobe.com/licenses.html)
-
-//===----------------------------------------------------------------------===//
-//
-//                     The LLVM Compiler Infrastructure
-//
-// This file is dual licensed under the MIT and the University of Illinois Open
-// Source Licenses. See LICENSE.TXT for details.
-//
-//===----------------------------------------------------------------------===//
-
 #include <utility>
 #include <range/v3/core.hpp>
 #include <range/v3/algorithm/permutation.hpp>
@@ -708,7 +684,6 @@ int main()
                                    std::equal_to<const int>()) == false);
     }
 
-    // Iterator tests, without predicate:
     {
         const int ia[] = {0, 1, 2, 3, 0, 5, 6, 2, 4, 4};
         const int ib[] = {4, 2, 3, 0, 1, 4, 0, 5, 6, 2};
@@ -731,7 +706,6 @@ int main()
                                    ForwardIterator<const int*>(ib + sa - 1)) == false);
     }
 
-    // Iterator tests, with sentinels:
     {
         const int ia[] = {0, 1, 2, 3, 0, 5, 6, 2, 4, 4};
         const int ib[] = {4, 2, 3, 0, 1, 4, 0, 5, 6, 2};
@@ -754,7 +728,6 @@ int main()
                                     Sentinel<const int*>(ib + sa - 1)) == false);
     }
 
-    // common_range tests, with sentinels:
     {
         const int ia[] = {0, 1, 2, 3, 0, 5, 6, 2, 4, 4};
         const int ib[] = {4, 2, 3, 0, 1, 4, 0, 5, 6, 2};
@@ -777,7 +750,6 @@ int main()
                                     Sentinel<const int*>(ib + sa - 1))) == false);
     }
 
-    // common_range tests, with sentinels, with predicate:
     {
         const int ia[] = {0, 1, 2, 3, 0, 5, 6, 2, 4, 4};
         const int ib[] = {4, 2, 3, 0, 1, 4, 0, 5, 6, 2};
@@ -804,7 +776,6 @@ int main()
                                    std::equal_to<int const>()) == false);
     }
 
-    // common_range tests, with sentinels, with predicate and projections:
     {
         const S ia[] = {{0}, {1}, {2}, {3}, {0}, {5}, {6}, {2}, {4}, {4}};
         const T ib[] = {{4}, {2}, {3}, {0}, {1}, {4}, {0}, {5}, {6}, {2}};
@@ -823,7 +794,6 @@ int main()
                                    std::equal_to<int const>(), &S::i, &T::i) == false);
     }
 
-    // Iterator tests, with sentinels, with predicate and projections:
     {
         const S ia[] = {{0}, {1}, {2}, {3}, {0}, {5}, {6}, {2}, {4}, {4}};
         const T ib[] = {{4}, {2}, {3}, {0}, {1}, {4}, {0}, {5}, {6}, {2}};

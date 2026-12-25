@@ -1,16 +1,3 @@
-/// \file
-// Range v3 library
-//
-//  Copyright Eric Niebler 2013-present
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-//
-
 #ifndef RANGES_V3_VIEW_MAP_HPP
 #define RANGES_V3_VIEW_MAP_HPP
 
@@ -30,12 +17,8 @@
 
 #include <range/v3/detail/prologue.hpp>
 
-// TODO: Reuse subrange's pair_like concept here and have get_first and get_second
-// dispatch through get<>()
-
 namespace ranges
 {
-    /// \cond
     namespace detail
     {
         template<typename T>
@@ -46,7 +29,7 @@ namespace ranges
 
         template(typename T)(
             requires move_constructible<T>)
-        constexpr T get_first_second_helper(T & t, ranges::cxx14_port::false_type) //
+        constexpr T get_first_second_helper(T & t, ranges::cxx14_port::false_type)
             noexcept(ranges::cxx14_port::is_nothrow_move_constructible<T>::value)
         {
             return std::move(t);
@@ -58,7 +41,6 @@ namespace ranges
 
         struct get_first
         {
-            // clang-format off
             template<typename Pair>
             constexpr auto CPP_auto_fun(operator())(Pair &&p)(const)
             (
@@ -66,12 +48,10 @@ namespace ranges
                     p.first,
                     get_first_second_tag<Pair, decltype(p.first)>{})
             )
-            // clang-format on
         };
 
         struct get_second
         {
-            // clang-format off
             template<typename Pair>
             constexpr auto CPP_auto_fun(operator())(Pair &&p)(const)
             (
@@ -79,22 +59,14 @@ namespace ranges
                     p.second,
                     get_first_second_tag<Pair, decltype(p.second)>{})
             )
-            // clang-format on
         };
 
-        // clang-format off
-        /// \concept kv_pair_like_
-        /// \brief The \c kv_pair_like_ concept
         template<typename T>
         CPP_concept kv_pair_like_ =
             invocable<get_first const &, T> &&
             invocable<get_second const &, T>;
-        // clang-format on
-    } // namespace detail
-    /// \endcond
+    }
 
-    /// \addtogroup group-views
-    /// @{
     namespace views
     {
         struct keys_fn
@@ -119,14 +91,10 @@ namespace ranges
             }
         };
 
-        /// \relates keys_fn
-        /// \ingroup group-views
         RANGES_INLINE_VARIABLE(view_closure<keys_fn>, keys)
 
-        /// \relates values_fn
-        /// \ingroup group-views
         RANGES_INLINE_VARIABLE(view_closure<values_fn>, values)
-    } // namespace views
+    }
 
     template<typename Rng>
     RANGES_INLINE_VAR constexpr bool enable_borrowed_range<keys_range_view<Rng>> =
@@ -141,11 +109,9 @@ namespace ranges
         {
             using ranges::views::keys;
             using ranges::views::values;
-        } // namespace views
-        // TODO(@cjdb): provide implementation for elements_view
-    } // namespace cpp20
-    /// @}
-} // namespace ranges
+        }
+    }
+}
 
 #include <range/v3/detail/epilogue.hpp>
 

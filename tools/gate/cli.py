@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Guard 型门禁工具的共享 CLI 骨架。
 
 两个构建依赖型门禁（fake_green / install_export）的入口完全同构：

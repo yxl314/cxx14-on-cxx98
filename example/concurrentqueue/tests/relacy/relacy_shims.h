@@ -1,6 +1,5 @@
 #pragma once
 
-// Use relacy assertions
 #undef assert
 #ifdef NDEBUG
 #define assert(x)
@@ -72,7 +71,6 @@ private:
 
 namespace std
 {
-	// Relacy doesn't wrap std::atomic_flag
 	struct atomic_flag {
 	private:
 		atomic_flag(atomic_flag const&);

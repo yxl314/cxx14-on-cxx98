@@ -1,13 +1,6 @@
-/*
- * Copyright (c) 2021-2023 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #ifndef CPPSORT_FIXED_ODD_EVEN_MERGE_NETWORK_SORTER_H_
 #define CPPSORT_FIXED_ODD_EVEN_MERGE_NETWORK_SORTER_H_
 
-////////////////////////////////////////////////////////////
-// Headers
-////////////////////////////////////////////////////////////
 #include <array>
 #include <cstddef>
 #include <functional>
@@ -27,8 +20,6 @@
 
 namespace cppsort
 {
-    ////////////////////////////////////////////////////////////
-    // Adapter
 
     template<std::size_t N>
     struct odd_even_merge_network_sorter;
@@ -123,9 +114,6 @@ namespace cppsort
                       "odd_even_merge_network_sorter only works when N is a power of 2");
     };
 
-    ////////////////////////////////////////////////////////////
-    // Sorter traits
-
     template<std::size_t N>
     struct sorter_traits<odd_even_merge_network_sorter<N>>
     {
@@ -141,4 +129,4 @@ namespace cppsort
     };
 }
 
-#endif // CPPSORT_FIXED_ODD_EVEN_MERGE_NETWORK_SORTER_H_
+#endif

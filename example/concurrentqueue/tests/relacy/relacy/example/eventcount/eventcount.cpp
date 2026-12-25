@@ -189,9 +189,6 @@ private:
 
 
 
-/** simple single-threaded double-linked list
- *  nothing interesting
- */
 class dlist
 {
 public:
@@ -294,8 +291,6 @@ private:
 
 
 
-/** pre-thread descriptor for eventcount
- */
 struct ec_thread
 {
     dlist::node         node_;
@@ -329,8 +324,6 @@ struct ec_thread
             ec_thread_instance = instance;
         }
         return instance;
-        // instance must be destroyed in DllMain() callback
-        // or in pthread_key_create() callback
     }
 
 private:
@@ -340,8 +333,6 @@ private:
 
 
 
-/** fine-grained eventcount implementation
- */
 class eventcount
 {
 public:
@@ -353,7 +344,6 @@ public:
     void prepare_wait(void* ctx = 0)
     {
         ec_thread* th = ec_thread::current();
-        // this is good place to pump previous spurious wakeup
         if (th->spurious_)
         {
             th->spurious_ = false;
@@ -372,7 +362,6 @@ public:
     void wait()
     {
         ec_thread* th = ec_thread::current();
-        // this check is just an optimization
         if (th->epoch_ == epoch_)
             th->sema_.wait();
         else
@@ -382,16 +371,12 @@ public:
     void retire_wait()
     {
         ec_thread* th = ec_thread::current();
-        // spurious wakeup will be pumped in following prepare_wait()
         th->spurious_  = true;
-        // try to remove node from waitset
         if (th->in_waitset_)
         {
             lock l (mtx_);
             if (th->in_waitset_)
             {
-                // successfully removed from waitset,
-                // so there will be no spurious wakeup
                 th->in_waitset_ = false;
                 th->spurious_ = false;
                 waitset_.remove(&th->node_);
@@ -620,24 +605,24 @@ struct queue
 
     void enqueue(void* data)
     {
-        int idx = ++producer_idx_; // atomic
+        int idx = ++producer_idx_;
         buffer_[idx] = data;
 
         struct local
         {
             int         idx_;
-            bool operator () (void* ctx, size_t /*count*/, size_t /*idx*/)
+            bool operator () (void* ctx, size_t , size_t )
             {
                 return idx_ == *(int*)ctx;
             }
         }
         pred = {idx};
-        ec_.notify(pred); // not relaxed!!!
+        ec_.notify(pred);
     }
 
     void* dequeue()
     {
-        int idx = ++consumer_idx_; // atomic
+        int idx = ++consumer_idx_;
         void* data = buffer_[idx];
         if (data)
             return data;
@@ -701,7 +686,6 @@ struct eventcount_test : rl::test_suite<eventcount_test, 2>
 int main()
 {
     rl::test_params p;
-    //p.iteration_count = 1000000;
     rl::simulate<eventcount_test>(p);
 }
 

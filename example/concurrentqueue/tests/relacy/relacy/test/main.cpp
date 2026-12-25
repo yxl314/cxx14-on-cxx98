@@ -1,7 +1,5 @@
 #include "stdafx.h"
 
-//#define RL_MSVC_OUTPUT
-
 #include "../relacy/relacy_std.hpp"
 #include "memory_order.hpp"
 #include "fence.hpp"
@@ -135,120 +133,6 @@ void queue_test()
         pthread_join(th[i], &res);
 }
 
-/*
-class recursive_timed_mutex
-{
-public:
-    recursive_timed_mutex()
-    {
-        sema.init(false, 1, 1, $);
-        owner = -1;
-        recursion_count = 0;
-    }
-
-    ~recursive_timed_mutex()
-    {
-        assert(owner == -1 && recursion_count == 0);
-        sema.deinit($);
-    }
-    
-    void lock(rl::debug_info_param info)
-    {
-        rl::context& c = rl::ctx();
-        if (owner == c.current_thread())
-        {
-            RL_HIST(rl::user_msg_event) {"recursive mutex lock"} RL_HIST_END();
-            assert(recursion_count > 0);
-            recursion_count += 1;
-        }
-        else
-        {
-            sema.wait(false, false, info);
-            assert(owner == -1 && recursion_count == 0);
-            owner = c.current_thread();
-            recursion_count = 1;
-        }
-    }
-
-    bool try_lock(rl::debug_info_param info)
-    {
-        rl::context& c = rl::ctx();
-        if (owner == c.current_thread())
-        {
-            RL_HIST(rl::user_msg_event) {"recursive mutex try lock"} RL_HIST_END();
-            assert(recursion_count > 0);
-            recursion_count += 1;
-            return true;
-        }
-        else
-        {
-            rl::sema_wakeup_reason r = sema.wait(true, false, info);
-            if (r == rl::sema_wakeup_reason_success)
-            {
-                assert(owner == -1 && recursion_count == 0);
-                owner = c.current_thread();
-                recursion_count = 1;
-                return true;
-            }
-            else
-            {
-                return false;
-            }
-        }
-    }
-
-    void unlock(rl::debug_info_param info)
-    {
-        rl::context& c = rl::ctx();
-        assert(owner == c.current_thread() && recursion_count > 0);
-        RL_HIST(rl::user_msg_event) {"recursive mutex unlock"} RL_HIST_END();
-        recursion_count -= 1;
-        if (recursion_count == 0)
-        {
-            owner = -1;
-            unsigned prev;
-            sema.post(1, prev, info);
-        }
-    }
-
-    bool timed_lock(rl::debug_info_param info, ... )
-    {
-        rl::context& c = rl::ctx();
-        if (owner == c.current_thread())
-        {
-            RL_HIST(rl::user_msg_event) {"recursive mutex timed lock"} RL_HIST_END();
-            assert(recursion_count > 0);
-            recursion_count += 1;
-            return true;
-        }
-        else
-        {
-            rl::sema_wakeup_reason r = sema.wait(false, true, info);
-            if (r == rl::sema_wakeup_reason_success)
-            {
-                assert(owner == -1 && recursion_count == 0);
-                owner = c.current_thread();
-                recursion_count = 1;
-                return true;
-            }
-            else
-            {
-                return false;
-            }
-        }
-    }
-
-private:
-    struct tag_t;
-    rl::semaphore<tag_t> sema;
-    rl::thread_id_t owner;
-    int recursion_count;
-
-    recursive_timed_mutex(recursive_timed_mutex const&);
-    recursive_timed_mutex& operator = (recursive_timed_mutex const&);
-};
-*/
-
 class recursive_timed_mutex
 {
 public:
@@ -277,7 +161,7 @@ public:
         rl::rl_ReleaseMutex(mtx, info);
     }
 
-    bool timed_lock(rl::debug_info_param info, ... /*abs_time*/)
+    bool timed_lock(rl::debug_info_param info, ... )
     {
         return WAIT_OBJECT_0 == rl::rl_WaitForSingleObject(mtx, 1, info);
     }
@@ -318,60 +202,12 @@ struct recursive_timed_mutex_test : rl::test_suite<recursive_timed_mutex_test, 3
 
     void after()
     {
-        //assert(VAR(data) != 2);
     }
 };
 
 
 int main()
 {
-    //rl::test_params p;
-    //p.search_type = rl::sched_full;
-    //p.context_bound = 5;
-    //p.execution_depth_limit = 200;
-    //rl::simulate<test_pthread_condvar>(p);
-    //if (rand() <= RAND_MAX) return 0;
-
-    //rl::execute<queue_test, 4>();
-    //if (rand() <= RAND_MAX) return 0;
-
-    //rl::test_params p;
-    //p.initial_state = "1000000";
-    //p.iteration_count = 2000000;
-    //p.collect_history = true;
-    //p.output_history = true;
-    //p.search_type = rl::sched_bound;
-    //p.search_type = rl::sched_full;
-    //p.execution_depth_limit = 500;
-    //p.context_bound = 1;
-    //rl::simulate<test_pthread_condvar>(p);
-    //std::cout << "scheduler state = \"" << p.final_state << "\"" << std::endl;
-    //std::cout << std::endl;
-    //if (rand() <= RAND_MAX) return 0;
-
-    //rl::test_params p;
-    //p.iteration_count = 80000000;
-    //p.initial_state = "50000000";
-    //p.search_type = rl::fair_context_bound_scheduler_type;
-    //p.context_bound = 1;
-    //p.collect_history = true;
-    //p.output_history = true;
-    //rl::simulate<test>(p);
-    //if (rand() <= RAND_MAX) return 0;
-
-    //rl::test_params p;
-    //p.context_bound = 1;
-    //p.iteration_count = 1000;
-    //p.search_type = rl::fair_full_search_scheduler_type;
-    //p.search_type = rl::random_scheduler_type;
-    //p.collect_history = true;
-    //p.output_history = true;
-    //p.execution_depth_limit = 1000;
-    //p.initial_state = "550 24 3 0 0 3 0 0 3 0 0 3 0 0 2 0 4 2 0 0 2 0 4 2 1 0 2 0 4 3 1 0 3 0 0 2 0 0 1 0 4 2 0 4 3 0 0 3 0 0 2 0 4 3 1 0 3 0 0 2 1 0 2 0 4 2 1 0 2 1 0 2 1 4";
-    //bool result = rl::simulate<test>(p);
-    //std::cout << "result=" << result << std::endl;
-    //simulate<my_test>();
-    //if (rand() <= RAND_MAX) return 0;
 
     rl::simulate_f tests[] = 
     {
@@ -380,10 +216,8 @@ int main()
 
         &rl::simulate<test_addr_hash>,
         &rl::simulate<test_addr_hash2>,
-        //!!! fails &rl::simulate<sched_load_test>,
         &rl::simulate<test_memory_allocation>,
 
-        // memory model
         &rl::simulate<test_pthread_thread>,
         &rl::simulate<test_pthread_mutex>,
         &rl::simulate<test_pthread_rwlock>,
@@ -419,7 +253,6 @@ int main()
         &rl::simulate<cc_transitive_test>,
         &rl::simulate<occasional_test>,
 
-        // fences
         &rl::simulate<fence_synch_test<0, 0> >,
         &rl::simulate<fence_synch_test<1, 0> >,
         &rl::simulate<fence_synch_test<2, 0> >,
@@ -431,7 +264,6 @@ int main()
         &rl::simulate<seq_cst_fence_test<0> >,
         &rl::simulate<seq_cst_fence_test<1> >,
 
-        // data races
         &rl::simulate<race_ld_ld_test>,
         &rl::simulate<race_ld_st_test>,
         &rl::simulate<race_st_st_test>,
@@ -444,12 +276,10 @@ int main()
         &rl::simulate<race_uninit_test>,
         &rl::simulate<race_indirect_test>,
 
-        // compare_exchange
         &rl::simulate<cas_spurious_fail_test<0> >,
         &rl::simulate<cas_spurious_fail_test<1> >,
         &rl::simulate<cas_spurious_fail_test<2> >,
 
-        // mutex
         &rl::simulate<test_deadlock>,
         &rl::simulate<test_deadlock2>,
         &rl::simulate<test_mutex_destuction>,
@@ -461,27 +291,22 @@ int main()
         &rl::simulate<test_mutex>,
         &rl::simulate<test_mutex_try_lock>,
 	
-        // futex
         &rl::simulate<test_futex>,
         &rl::simulate<test_futex_deadlock>,
         &rl::simulate<test_futex_sync1>,
         &rl::simulate<test_futex_sync2>,
         &rl::simulate<test_futex_intr>,
 
-        // condition variable
         &rl::simulate<test_condvar>,
         &rl::simulate<test_condvar2>,
 
-        // semaphore
         &rl::simulate<test_semaphore>,
         &rl::simulate<test_semaphore_atomic>,
 
-        // event
         &rl::simulate<test_event_auto>,
         &rl::simulate<test_event_manual>,
         &rl::simulate<test_event_atomic>,
 
-        //wfmo
         &rl::simulate<test_wfmo_all>,
         &rl::simulate<test_wfmo_single>,
         &rl::simulate<test_wfmo_timeout>,
@@ -492,13 +317,11 @@ int main()
         &rl::simulate<test_wfmo_event_any>,
         &rl::simulate<test_wfmo_atomic>,
 
-        // thread local storage
         &rl::simulate<tls_basic_test>,
         &rl::simulate<tls_reset_test>,
         &rl::simulate<tls_global_test>,
         &rl::simulate<tls_win32_test>,
 
-        // dynamic thread
         &rl::simulate<dyn_thread_basic_test>,
         &rl::simulate<dyn_thread_win32_test>,
         &rl::simulate<dyn_thread_visibility_test>,
@@ -511,7 +334,6 @@ int main()
 
         for (size_t i = 0; i != sizeof(tests)/sizeof(*tests); ++i)
         {
-            //!!! make it work under sched_full
             if (sched == rl::sched_full
                 && (tests[i] == (rl::simulate_f)&rl::simulate<test_pthread_condvar>
                     || tests[i] == (rl::simulate_f)&rl::simulate<test_win_condvar>))

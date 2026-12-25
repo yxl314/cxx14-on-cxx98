@@ -1,13 +1,6 @@
-/*
- * Copyright (c) 2018-2023 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #ifndef CPPSORT_DETAIL_QUICK_MERGE_SORT_H_
 #define CPPSORT_DETAIL_QUICK_MERGE_SORT_H_
 
-////////////////////////////////////////////////////////////
-// Headers
-////////////////////////////////////////////////////////////
 #include <iterator>
 #include <type_traits>
 #include <utility>
@@ -66,7 +59,6 @@ namespace detail
                 ++first1;
             }
         }
-        // first2 through last2 are already in the right place
     }
 
     template<typename ForwardIterator, typename Compare, typename Projection>
@@ -97,20 +89,12 @@ namespace detail
         auto&& comp = utility::as_function(compare);
         auto&& proj = utility::as_function(projection);
 
-        // Ensure left partition is smaller: in a typical inplace_merge implementation,
-        // the smallest partition is moved to the buffer, but we need the move the left
-        // one to be able to safely store the result from the beginning of the collection;
-        // it can also be done from the end but requires bidirectional iterators, so all
-        // in all, ensuring that the left partition is smaller allows to use the algorithm
-        // with forward iterators
         auto size_left = size / 2;
         auto middle = cxx14::next(first, size_left);
 
-        // Recursively mergesort the to partitions
         internal_mergesort(first, middle, size_left, buffer, compare, projection);
         internal_mergesort(middle, last, size - size_left, buffer, compare, projection);
 
-        // Reduce left partition even more if possible
         auto&& mid_value = proj(*middle);
         while (first != middle && not comp(mid_value, proj(*first))) {
             ++first;
@@ -128,20 +112,13 @@ namespace detail
                           Compare compare, Projection projection)
         -> void
     {
-        // This flavour of QuickMergesort splits the collection in [2/3, 1/3]
-        // partitions where the right partition is used as an internal buffer
-        // to apply mergesort to the left partition, then QuickMergesort is
-        // recursively applied to the smaller right partition
 
         while (size > qmsort_limit) {
-            // This represents both the size of the left partition
-            // and the position of the pivot
             auto size_left = 2 * (size / 3) - 2;
             auto pivot = detail::nth_element(first, last, size_left, size, compare, projection);
             internal_mergesort(first, pivot, size_left, pivot, compare, projection);
 
             if (std::is_base_of<cxx14::random_access_iterator_tag, iterator_category_t<ForwardIterator>>::value) {
-                // Avoid weird codegen bug with MinGW-w64 (see GitHub issue #151)
                 cxx14::advance(first, size_left);
             } else {
                 first = pivot;
@@ -152,4 +129,4 @@ namespace detail
     }
 }}
 
-#endif // CPPSORT_DETAIL_QUICK_MERGE_SORT_H_
+#endif

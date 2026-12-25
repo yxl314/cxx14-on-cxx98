@@ -1,27 +1,3 @@
-// Range v3 library
-//
-//  Copyright Eric Niebler 2014-present
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-//
-//  Copyright 2005 - 2007 Adobe Systems Incorporated
-//  Distributed under the MIT License(see accompanying file LICENSE_1_0_0.txt
-//  or a copy at http://stlab.adobe.com/licenses.html)
-
-//===----------------------------------------------------------------------===//
-//
-//                     The LLVM Compiler Infrastructure
-//
-// This file is dual licensed under the MIT and the University of Illinois Open
-// Source Licenses. See LICENSE.TXT for details.
-//
-//===----------------------------------------------------------------------===//
-
 #include <utility>
 #include <vector>
 #include <range/v3/core.hpp>
@@ -276,7 +252,6 @@ int main()
     test<BidirectionalIterator<int *>, Sentinel<int*>>();
     test<RandomAccessIterator<int *>, Sentinel<int*>>();
 
-    // test rvalue ranges
     {
         int rgi[] = {0,1,2,3,4,5};
         auto r = ranges::rotate(ranges::views::all(rgi), rgi+2);
@@ -294,7 +269,7 @@ int main()
         auto r = ranges::rotate(std::move(rgi), rgi+2);
 #ifndef RANGES_WORKAROUND_MSVC_573728
         CHECK(::is_dangling(r));
-#endif // RANGES_WORKAROUND_MSVC_573728
+#endif
         CHECK(rgi[0] == 2);
         CHECK(rgi[1] == 3);
         CHECK(rgi[2] == 4);

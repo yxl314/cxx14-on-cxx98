@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Unit tests for tools/run_negative_tests.py.
 
 目标：行/分支覆盖 100%。编译器/子进程全部用 monkeypatch 假实现
@@ -25,12 +24,9 @@ for _p in (_REPO, _TOOLS):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
-import run_negative_tests as rnt  # noqa: E402
+import run_negative_tests as rnt
 
 
-# ---------------------------------------------------------------------------
-# 合成仓库/文件辅助
-# ---------------------------------------------------------------------------
 def _mk_repo(tmp_path, cases=(), include=True, name="repo"):
     """合成仓库：include/<pkg>/<pkg>.hpp + cmake 标记 + tests/negative 用例。"""
     root = str(tmp_path / name)
@@ -72,9 +68,6 @@ def _mk_ctx(tmp_path):
             "flags": ["-DX"], "env": {"LC_ALL": "C"}}
 
 
-# ---------------------------------------------------------------------------
-# 用例目录 / 标记 lint / parse_case
-# ---------------------------------------------------------------------------
 def test_negative_rel_from_profile():
     assert rnt.negative_rel() == "tests/negative"
 
@@ -154,7 +147,6 @@ def test_parse_case_problems(tmp_path, text, keyword):
 
 
 def test_parse_case_negline_out_of_range_via_line_of(monkeypatch, tmp_path):
-    # 真实文本里 line_of 永远落在 1..total_lines；强制越界覆盖防御分支。
     monkeypatch.setattr(rnt, "line_of", lambda text, pos: 0)
     path = _write(tmp_path / "tests/negative/demo/x.cpp",
                   "// NEG-EXPECT: a\n// NEG-LINE\nint main() { return 0; }\n")
@@ -163,7 +155,6 @@ def test_parse_case_negline_out_of_range_via_line_of(monkeypatch, tmp_path):
 
 
 def test_parse_case_allow_not_number(monkeypatch, tmp_path):
-    # ALLOWLINE_RE 正常只捕获数字；放宽捕获以覆盖 int() 失败的防御分支。
     monkeypatch.setattr(
         rnt, "ALLOWLINE_RE",
         re.compile(r"^[ \t]*//[ \t]*NEG-ALLOW-LINE:[ \t]*(.+?)[ \t]*$",
@@ -174,9 +165,6 @@ def test_parse_case_allow_not_number(monkeypatch, tmp_path):
     assert "不是合法行号列表" in case["problem"]
 
 
-# ---------------------------------------------------------------------------
-# collect_cases
-# ---------------------------------------------------------------------------
 def test_collect_cases_missing_dir(tmp_path):
     root = _mk_repo(tmp_path)
     layout = SimpleNamespace(root=root)
@@ -196,26 +184,19 @@ def test_collect_cases_flat_nested_sorting_and_filters(tmp_path):
     layout = SimpleNamespace(root=root)
     cases, _ = rnt.collect_cases(layout)
     rels = [c["rel"] for c in cases]
-    # 根目录平铺文件按旧布局 MISCONFIG 登记；最后按 rel 排序
     assert rels == ["demo/a_good.cpp", "demo/b_good.cpp",
                     "flat_root.cpp", "other/thing.cpp"]
     flat = [c for c in cases if c["rel"] == "flat_root.cpp"][0]
     assert "子目录" in flat["problem"]
-    # --module 过滤
     only_demo = rnt.collect_cases(layout, module="demo")[0]
     assert {c["rel"] for c in only_demo} == {"demo/a_good.cpp",
                                              "demo/b_good.cpp",
                                              "flat_root.cpp"}
-    # --filter 子串过滤
     filtered = rnt.collect_cases(layout, filt="b_good")[0]
-    # 平铺在根目录的旧布局用例总是登记（不受 --filter 影响）
     assert {c["rel"] for c in filtered} == {"demo/b_good.cpp",
                                             "flat_root.cpp"}
 
 
-# ---------------------------------------------------------------------------
-# 子进程/诊断解析辅助
-# ---------------------------------------------------------------------------
 def test_spawn_passes_context(monkeypatch):
     seen = {}
 
@@ -228,7 +209,6 @@ def test_spawn_passes_context(monkeypatch):
     assert rnt._spawn(["cc", "-c"], ctx, timeout=5) == (7, "out")
     assert seen == {"cmd": ["cc", "-c"], "timeout": 5, "cwd": "/repo",
                     "env": {"LC_ALL": "C"}}
-    # 默认 timeout
     assert rnt._spawn(["cc"], ctx) == (7, "out")
     assert seen["timeout"] == rnt.DEFAULT_TIMEOUT
 
@@ -268,7 +248,6 @@ def test_matches_expect_message_and_full_line():
     match = rnt.DIAG_RE.match(
         "src/a.cpp:3:5: error: invalid conversion from int")
     assert rnt._matches_expect(match, "invalid conversion") is True
-    # 只在完整行（文件名）命中
     assert rnt._matches_expect(match, "a.cpp") is True
     assert rnt._matches_expect(match, "no such thing") is False
 
@@ -290,22 +269,18 @@ def test_linked_to_negline_all_paths(tmp_path):
            "flags": [], "env": {}}
     case_abs = os.path.abspath(case_path)
 
-    # 1) 诊断落在库头内部
     inc_err = _diag_match("include/cxx14/h.hpp:1: error: in header")
     assert rnt._linked_to_negline(case, [inc_err], [inc_err], "", ctx) is True
 
-    # 2) 命中行就在 NEG-LINE 窗口
     near = _diag_match("%s:6: error: near negline" % case_path)
     assert rnt._linked_to_negline(case, [near], [near], "", ctx) is True
 
-    # 3) NEG-LINE 处存在同源 error（级联回溯关联）
     window = _diag_match("%s:5: error: at negline" % case_path)
     far = _diag_match("%s:18: error: far away" % case_path)
     diag = "%s\n%s\n" % (window.group(0), far.group(0))
     assert rnt._linked_to_negline(case, [far], [window, far], diag,
                                   ctx) is True
 
-    # 4) NEG-LINE 窗口内存在实例化上下文帧
     ctx_line = "%s:6:   instantiated from here" % case_path
     assert rnt._linked_to_negline(case, [far], [far], ctx_line,
                                   ctx) is True
@@ -319,30 +294,23 @@ def test_linked_to_negline_all_paths(tmp_path):
     assert rnt._linked_to_negline(case, [far], [far], ctx_within,
                                   ctx) is True
 
-    # 5) 用例显式声明的同源声明行（ALLOW-LINE），且不在窗口/无回溯
     allow_match = _diag_match("%s:20: error: declared here" % case_path)
     assert rnt._linked_to_negline(case, [allow_match], [allow_match], "",
                                   ctx) is True
 
-    # 6) 都不满足 -> False（含 CTX_RE 不匹配的行）
     near_other_file = "%s:6: instantiated from here" % os.path.join(
         str(root), "other.cpp")
     assert rnt._linked_to_negline(case, [far], [far],
                                   near_other_file, ctx) is False
     assert rnt._linked_to_negline(case, [far], [far], "garbage line\n",
                                   ctx) is False
-    # 7) 命中的 error 本身来自其它文件 -> 不关联
     other_file_err = _diag_match("%s:6: error: elsewhere" % os.path.join(
         str(root), "other.cpp"))
     assert rnt._linked_to_negline(case, [other_file_err],
                                   [other_file_err], "", ctx) is False
-    # case_abs 用于保证路径口径一致
     assert case_abs == os.path.abspath(case_path)
 
 
-# ---------------------------------------------------------------------------
-# run_case：两种子进程（-E 预处理 / -c 编译）的全部状态
-# ---------------------------------------------------------------------------
 def _case(tmp_path, negline=4, allow=(), problem=None,
           expect="invalid conversion"):
     path = _write(tmp_path / "tests/negative/demo/x.cpp",
@@ -385,7 +353,7 @@ def test_run_case_preprocess_branches(monkeypatch, tmp_path, responses,
     row = rnt.run_case(_case(tmp_path), _mk_ctx(tmp_path))
     assert row["status"] == want_status
     assert want_detail in row["detail"]
-    assert len(calls) == 1          # 预处理失败不再进入编译
+    assert len(calls) == 1
 
 
 def test_run_case_compile_timeout_and_missing_compiler(monkeypatch, tmp_path):
@@ -405,7 +373,6 @@ def test_run_case_compiled_is_failure(monkeypatch, tmp_path):
     row = rnt.run_case(_case(tmp_path), _mk_ctx(tmp_path))
     assert row["status"] == rnt.COMPILED
     assert "本应编译失败" in row["detail"]
-    # 命令形态：-E 预处理 + -c -o <devnull> 真实编译
     assert "-E" in calls[0] and calls[0][-1] == os.devnull
     assert "-c" in calls[1] and calls[1][-1] == os.devnull
     assert "-std=c++98" in calls[0] and "-I" in calls[0]
@@ -447,9 +414,6 @@ def test_run_case_pass(monkeypatch, tmp_path):
     assert row == {"rel": "demo/x.cpp", "status": rnt.PASS, "detail": ""}
 
 
-# ---------------------------------------------------------------------------
-# _diag_env / compiler_version / run_cases
-# ---------------------------------------------------------------------------
 def test_diag_env_forces_c_locale():
     env = rnt._diag_env()
     assert env["LC_ALL"] == "C" and env["LANG"] == "C"
@@ -493,26 +457,19 @@ def test_run_cases_sequential_and_parallel(monkeypatch):
     ctx = {}
     cases = [{"rel": "a.cpp"}, {"rel": "b.cpp"}, {"rel": "c.cpp"}]
 
-    # jobs==1 -> 顺序执行
     assert [r["rel"] for r in rnt.run_cases(cases, ctx, 1)] == \
         ["a.cpp", "b.cpp", "c.cpp"]
-    # jobs<=0 -> 归一为 1
     executed[:] = []
     assert [r["rel"] for r in rnt.run_cases(cases, ctx, 0)] == \
         ["a.cpp", "b.cpp", "c.cpp"]
     assert executed == ["a.cpp", "b.cpp", "c.cpp"]
-    # 单用例即使 jobs>1 也走顺序分支
     executed[:] = []
     assert [r["rel"] for r in rnt.run_cases(cases[:1], ctx, 4)] == ["a.cpp"]
     assert executed == ["a.cpp"]
-    # 多线程并行：结果仍按输入顺序
     assert [r["rel"] for r in rnt.run_cases(cases, ctx, 2)] == \
         ["a.cpp", "b.cpp", "c.cpp"]
 
 
-# ---------------------------------------------------------------------------
-# report / print_list / make_context
-# ---------------------------------------------------------------------------
 def test_report_pass_and_fail(capsys):
     assert rnt.report([]) == rnt.EXIT_OK
     assert rnt.report([
@@ -560,9 +517,6 @@ def test_make_context_flags_from_cxxflags_and_explicit(tmp_path):
     assert ctx2["flags"] == ["-O1"]
 
 
-# ---------------------------------------------------------------------------
-# selftest：合成树 + 同一个判定路径（假编译器，无外部依赖）
-# ---------------------------------------------------------------------------
 def _line_with(path, needle):
     with open(path, encoding="utf-8") as fh:
         for index, line in enumerate(fh.read().splitlines(), 1):
@@ -648,9 +602,6 @@ def test_run_selftest_bad_exit_codes(monkeypatch, capsys):
     assert "退出码应为" in out
 
 
-# ---------------------------------------------------------------------------
-# main()/CLI 装配（无真实编译器）
-# ---------------------------------------------------------------------------
 @pytest.fixture
 def cli_env(monkeypatch):
     monkeypatch.setattr(rnt, "configure_stdio", lambda: None)
@@ -678,7 +629,6 @@ def test_main_compiler_missing(cli_env, capsys):
 def test_main_repo_resolution_failure(cli_env, capsys):
     assert rnt.main(["--repo", "/definitely/not/a/repo"]) == rnt.EXIT_USAGE
     assert "ERROR" in capsys.readouterr().out
-    # --repo 缺省 -> default_repo()（这里替换为不可定位路径）
     cli_env.setattr(rnt, "default_repo", lambda: "/definitely/not/a/repo")
     assert rnt.main([]) == rnt.EXIT_USAGE
 

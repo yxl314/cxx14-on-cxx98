@@ -1,21 +1,6 @@
-/*
- * Copyright (c) 2016-2022 Morwenn
- * SPDX-License-Identifier: MIT
- */
-// boost heap: d-ary heap as container adaptor
-//
-// Copyright (C) 2010 Tim Blechmann
-//
-// Distributed under the Boost Software License, Version 1.0. (See
-// accompanying file LICENSE_1_0.txt or copy at
-// http://www.boost.org/LICENSE_1_0.txt)
-
 #ifndef CPPSORT_DETAIL_D_ARY_HEAPSORT_H_
 #define CPPSORT_DETAIL_D_ARY_HEAPSORT_H_
 
-////////////////////////////////////////////////////////////
-// Headers
-////////////////////////////////////////////////////////////
 #include <iterator>
 #include <utility>
 #include <cpp-sort/comparators/flip.h>
@@ -49,7 +34,6 @@ namespace detail
                       Compare compare, Projection projection)
         -> RandomAccessIterator
     {
-        // invariant: it is not a leaf, so the iterator range is not empty
 
         auto first_child = first_child_it<D>(first, it);
         auto max_elements = last - first_child;
@@ -143,7 +127,6 @@ namespace detail
         for (auto it = cxx14::next(first); it != last; ++it) {
             push_d_ary_heap<D>(first, it, compare, projection);
         }
-        // Take the last element into consideration
         push_d_ary_heap<D>(first, last, static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
     }
 
@@ -168,4 +151,4 @@ namespace detail
     }
 }}
 
-#endif // CPPSORT_DETAIL_D_ARY_HEAPSORT_H_
+#endif

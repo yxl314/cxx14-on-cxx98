@@ -1,19 +1,3 @@
-// Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
-// 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
-// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
-
-// type_traits · C++14 标准模式 · 1.1.10 模板参数默认实参/偏特化/实例化与 ODR：
-// TU2（extern template 声明 + 跨 TU 探针定义；与 TU1 链接为同一测试可执行文件）。
-//
-// 属性族 / 契约：`docs/test-contract/type_traits.md` §1 A29/A30/A31、A49、B05、
-// B25/B27、§7 #26；1.1.10 §7.2 C 轴（默认实参 0–8 元、偏特化、实例化与 ODR）。
-//
-// 口径：与 TU1 共享 support_property_templates.hpp/support_property_fixtures.hpp 的
-// 同名同义定义；本 TU 对 TU1 显式实例化的特化做 extern template 声明（禁止重复
-// 隐式实例化），并提供跨 TU 地址/值探针供 TU1 断言。
-
 #include <cxx14/type_traits/type_traits.hpp>
 
 #include <type_traits>
@@ -21,7 +5,6 @@
 #include "support_property_fixtures.hpp"
 #include "support_property_templates.hpp"
 
-/* TU1 已给出显式实例化定义；本 TU 只声明、使用，不重复实例化。 */
 extern template struct ::cxx14::integral_constant<bool, true>;
 extern template struct ::cxx14::integral_constant<int, 7>;
 extern template struct ::cxx14::is_same<int, int>;
@@ -51,7 +34,6 @@ const void* tt110_tu2_value_address()
 
 const void* tt110_tu2_value_type_check()
 {
-    /* true_type 与 integral_constant<bool,true> 的 value 必须是同一对象。 */
     return static_cast<const void*>(&::cxx14::true_type::value);
 }
 
@@ -67,7 +49,6 @@ int tt110_tu2_da8_sum()
 
 int tt110_tu2_ps_ids()
 {
-    /* 与 TU1 相同的偏特化选择；返回值应等于 tt110_ps<int, long>::id（0）。 */
     return tt110_ps<int, long>::id;
 }
 
@@ -82,7 +63,6 @@ bool tt110_tu2_final_properties()
            && ::cxx14::is_same<::cxx14::remove_cv<const volatile int>::type, int>::value;
 }
 
-/* TU2 自己的显式实例化使用面：验证 extern template 声明与定义的链接一致性。 */
 bool tt110_tu2_explicit_instantiation_usable()
 {
     ::cxx14::integral_constant<int, 7> ci;

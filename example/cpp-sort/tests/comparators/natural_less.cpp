@@ -1,7 +1,3 @@
-/*
- * Copyright (c) 2016-2022 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #include <array>
 #include <string>
 #include <catch2/catch_test_macros.hpp>

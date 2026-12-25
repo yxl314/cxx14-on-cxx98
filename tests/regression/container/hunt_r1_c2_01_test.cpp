@@ -1,13 +1,3 @@
-// Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
-// 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
-// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
-
-// 回归用例：HUNT-R1-C2-01 —— 8 类关联/无序容器拷贝构造必须经
-// allocator_traits::select_on_container_copy_construction 取得分配器
-// （C++14 [container.requirements.general]/8）；当前实现曾恒走兜底（返回源
-// 分配器副本），有状态分配器场景下拷贝出的容器使用错误实例。
 #include <gtest/gtest.h>
 
 #include <cxx14/container/container.hpp>
@@ -43,9 +33,8 @@ typedef cxx14::unordered_multiset<int, cxx14::hash<int>, cxx14::equal_to<int>,
                                   SetAlloc>
     PropUnorderedMultiSet;
 
-} // namespace
+}
 
-// REGRESSION: HUNT-R1-C2-01
 TEST(ContainerRegression, HuntR1C201CopyConstructionUsesSOCCCHook)
 {
   hunt_r1_c2::Ledger::reset();
@@ -101,10 +90,8 @@ TEST(ContainerRegression, HuntR1C201CopyConstructionUsesSOCCCHook)
   EXPECT_TRUE(hunt_r1_c2::Ledger::balanced());
 }
 
-// REGRESSION: HUNT-R1-C2-01
 TEST(ContainerRegression, HuntR1C201CopyConstructionFallsBackWithoutHook)
 {
-  // 分配器没有 SOCCC 钩子：拷贝构造保持源分配器（钩子缺失回退 _Alloc2 副本）。
   typedef hunt_r1_c2::PlainAlloc<int> PlainSetAlloc;
   typedef hunt_r1_c2::PlainAlloc<cxx14::pair<const int, int> > PlainMapAlloc;
   typedef cxx14::map<int, int, cxx14::container::less<int>, PlainMapAlloc>

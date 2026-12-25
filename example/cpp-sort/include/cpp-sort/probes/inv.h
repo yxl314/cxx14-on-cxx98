@@ -1,13 +1,6 @@
-/*
- * Copyright (c) 2016-2022 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #ifndef CPPSORT_PROBES_INV_H_
 #define CPPSORT_PROBES_INV_H_
 
-////////////////////////////////////////////////////////////
-// Headers
-////////////////////////////////////////////////////////////
 #include <functional>
 #include <iterator>
 #include <memory>
@@ -107,4 +100,4 @@ namespace probe
     }
 }}
 
-#endif // CPPSORT_PROBES_INV_H_
+#endif

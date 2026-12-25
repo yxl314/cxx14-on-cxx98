@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# -*- coding: utf-8 -*-
 """layer_guard.py —— include 层叠方向守卫（零白名单，违规硬失败）。
 
 规则（tools/config/layer_rules.json）：
@@ -29,29 +28,23 @@ import sys
 _HERE = os.path.dirname(os.path.abspath(__file__))
 if _HERE not in sys.path:
     sys.path.insert(0, _HERE)
-from gate.console import configure_stdio  # noqa: E402
-from gate import profile                        # noqa: E402
-from gate.configio import load_rules as _load_rules  # noqa: E402
-from gate.source import (iter_headers as source_iter_headers,  # noqa: E402
+from gate.console import configure_stdio
+from gate import profile
+from gate.configio import load_rules as _load_rules
+from gate.source import (iter_headers as source_iter_headers,
                          write_text as _write)
-from gate.source import parse_includes as _source_parse_includes  # noqa: E402
-from gate.source import strip_comments          # noqa: E402
+from gate.source import parse_includes as _source_parse_includes
+from gate.source import strip_comments
 
 DEFAULT_RULES = "tools/config/layer_rules.json"
 PROF = profile.load()
 
 
-# ---------------------------------------------------------------------------
-# 配置
-# ---------------------------------------------------------------------------
 def load_rules(repo, explicit=None):
     return _load_rules("layer_guard", repo, DEFAULT_RULES, explicit,
                        keys=("layers", "rules"))
 
 
-# ---------------------------------------------------------------------------
-# 扫描
-# ---------------------------------------------------------------------------
 def include_root(repo):
     repo = os.path.abspath(repo)
     cand = os.path.join(repo, "include")
@@ -137,8 +130,6 @@ def scan_repo(inc_root, rules):
                     continue
                 if rule.get("owner_scope") and in_owner_scope(
                         rel, to_layer, layers):
-                    # owner 路径规则允许：facade 在其后端 owner_root 内委派
-                    # 自身后端子目录（如 platform/os/ 内部 facade → os/*/）。
                     owner_allowed.append({"rule": rule["id"], "file": rel,
                                           "line": lineno, "target": tgt,
                                           "from": from_layer, "to": to_layer,
@@ -152,9 +143,6 @@ def scan_repo(inc_root, rules):
     return headers, edges, violations, missing, owner_allowed
 
 
-# ---------------------------------------------------------------------------
-# 结果 / 报告
-# ---------------------------------------------------------------------------
 class ScanResult(object):
     def __init__(self, headers, edges, violations, missing, rule_path,
                  owner_allowed=None):
@@ -219,10 +207,6 @@ def print_report(res, verbose=False):
     return 0 if not res.fail else 1
 
 
-# ---------------------------------------------------------------------------
-# 自检
-# ---------------------------------------------------------------------------
-
 def _selftest_rules():
     """自检用合成规则：路径分层与 owner_root 形态与真实规则一致。"""
     return {
@@ -265,7 +249,6 @@ def _build_selftest_tree(tmp):
            "#include <cxx14/demo/demo.hpp>\n")
     _write(os.path.join(inc, "cxx14/demo/demo.hpp"),
            "#include <cxx14/detail/platform/platform.hpp>\n")
-    # 通用 facade 跨 owner 直连具体 OS/ABI 后端：必须 L9 FAIL。
     _write(os.path.join(inc, "cxx14/detail/platform/platform.hpp"),
            "#include <cxx14/detail/platform/os/posix/clock.hpp>\n"
            "#include <cxx14/detail/platform/abi/msvc.hpp>\n")
@@ -273,13 +256,11 @@ def _build_selftest_tree(tmp):
     _write(os.path.join(inc, "cxx14/detail/platform/select/backend.hpp"), "// sel\n")
     _write(os.path.join(inc, "cxx14/detail/platform/os/posix/clock.hpp"), "// be\n")
     _write(os.path.join(inc, "cxx14/detail/platform/os/win32/clock.hpp"), "// be\n")
-    # platform owner 内部 facade → 自身后端子目录：owner 路径规则允许。
     _write(os.path.join(inc, "cxx14/detail/platform/os/backend.hpp"),
            "#include <cxx14/detail/platform/os/win32/clock.hpp>\n"
            "#include <cxx14/detail/platform/os/posix/clock.hpp>\n")
     _write(os.path.join(inc, "cxx14/detail/platform/os/thread_ops.hpp"),
            "#include <cxx14/detail/platform/os/posix/clock.hpp>\n")
-    # 公共模块直连平台后端：必须 L8 FAIL（注释/字符串里的 include 不误报）。
     _write(os.path.join(inc, "cxx14/bad/bad.hpp"),
            "#include <cxx14/detail/platform/abi/msvc.hpp>\n"
            "#include <cxx14/detail/platform/os/win32/clock.hpp>\n"
@@ -287,7 +268,6 @@ def _build_selftest_tree(tmp):
            'static const char *kText = "#include <cxx14/detail/platform/select/backend.hpp>";\n')
     _write(os.path.join(inc, "cxx14/bad/bad_select.hpp"),
            "#include <cxx14/detail/platform/select/backend.hpp>\n")
-    # HUNT-R3 回归：续行 include 不得绕过层叠方向检查。
     _write(os.path.join(inc, "cxx14/bad/bad_cont.hpp"),
            "#include \\\n<cxx14/detail/platform/os/posix/clock.hpp>\n")
     return inc
@@ -297,13 +277,10 @@ def _selftest_cases(violations, missing, owner_allowed, res, source_text):
     """程序化断言清单 [(label, ok)]：正例放行 + 各类反例必须检出。"""
     got = sorted({(v["file"], v["line"], v["rule"]) for v in violations})
     expected = [
-        # 公共模块直连 ABI / OS 后端 / select：L8 必须 FAIL。
         ("cxx14/bad/bad.hpp", 1, "L8_public_to_platform_internal"),
         ("cxx14/bad/bad.hpp", 2, "L8_public_to_platform_internal"),
         ("cxx14/bad/bad_select.hpp", 1, "L8_public_to_platform_internal"),
-        # HUNT-R3 回归：续行写法同样违约。
         ("cxx14/bad/bad_cont.hpp", 1, "L8_public_to_platform_internal"),
-        # 通用 facade 跨 owner 直连具体后端：L9 必须 FAIL。
         ("cxx14/detail/platform/platform.hpp", 1, "L9_facade_to_backend"),
         ("cxx14/detail/platform/platform.hpp", 2, "L9_facade_to_backend"),
     ]
@@ -323,7 +300,6 @@ def _selftest_cases(violations, missing, owner_allowed, res, source_text):
                       "cxx14/detail/platform/os/thread_ops.hpp")
                       for v in violations)))
     cases.append(("owner 路径内部委派计数 = 3", len(owner_allowed) == 3))
-    # 规则引擎不得存在任何放行表/转发层读取路径（owner 规则按路径判定）。
     cases.append(("owner 规则不是放行表（代码不读取白名单/转发层）",
                   ("allow" + "list") not in source_text
                   and ("forward" + "ers") not in source_text))
@@ -374,9 +350,6 @@ def selftest(verbose=False):
         shutil.rmtree(tmp, ignore_errors=True)
 
 
-# ---------------------------------------------------------------------------
-# CLI
-# ---------------------------------------------------------------------------
 def main():
     configure_stdio()
     ap = argparse.ArgumentParser(

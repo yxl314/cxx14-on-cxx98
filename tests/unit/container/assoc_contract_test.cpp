@@ -1,20 +1,3 @@
-// Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
-// 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
-// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
-
-// container 关联/无序容器半区：跨切面契约单元测试。
-//
-// 契约来源：docs/test-contract/container-associative.md §1.1/§1.2 的 A/B 行中
-// 的横切承诺（#1–#26 的共享语义）以及 §5「复杂度与异常保证证据」：
-//   * 复杂度：有序 find/count/lower_bound/upper_bound/erase O(log n)（计数比较器
-//     n=1024 上界 22 次）、单次 insert O(log n)、正确 hint 的 insert 摊还 O(1)
-//     （≤6 次）；无序 insert/find 均摊 O(1)（计数哈希 n=4096 上界 12n，
-//     find 命中 ≤2 / 未命中 ≤3 次哈希）；
-//   * 异常保证：单元素 insert 失败容器不变（元素构造抛出 / 分配失败）、erase 不抛；
-//   * #6 erase(cbegin())（CONTAINER-003）、自 tag 赋值、#26 type_index 键。
-// 只使用公开聚合头；纯 C++98 + gtest。
 #include <gtest/gtest.h>
 
 #include <cxx14/container/container.hpp>
@@ -37,18 +20,14 @@ struct TypeIndexAlpha { };
 struct TypeIndexBeta { };
 struct TypeIndexGamma { };
 
-// 对容器执行「自 tag 赋值」：C++14 未指定行为，本库落为安全 no-op。
 template <typename Container>
 void self_tag_assign(Container& container)
 {
   container = cxx14::move(container);
 }
 
-} // namespace
+}
 
-// CONTRACT: container-associative:6
-// erase(cbegin())：const_iterator 重载必须可用（CONTAINER-003），四类关联容器
-// 与四类无序容器各测一次。
 TEST(AssocContract, EraseCbegin)
 {
   cxx14::map<int, int> map_container;
@@ -100,9 +79,6 @@ TEST(AssocContract, EraseCbegin)
   EXPECT_EQ(static_cast<std::size_t>(1), umultiset.size());
 }
 
-// CONTRACT: container-associative:3
-// CONTRACT: container-associative:14
-// 自 tag 赋值：八类容器均安全（不崩溃、不丢元素）。
 TEST(AssocContract, SelfTagAssignmentMatrix)
 {
   cxx14::map<int, int> map_container;
@@ -146,15 +122,13 @@ TEST(AssocContract, SelfTagAssignmentMatrix)
   EXPECT_EQ(static_cast<std::size_t>(1), umultiset.size());
 }
 
-// CONTRACT: container-associative:26
-// type_index 键作无序容器键：单 TU 内判等正确；成员/自由/泛型 swap 均可用。
 TEST(AssocContract, TypeIndexKeySwapAdl)
 {
   typedef cxx14::type_index Key;
   cxx14::unordered_set<Key> us;
   us.insert(Key(typeid(TypeIndexAlpha)));
   us.insert(Key(typeid(TypeIndexBeta)));
-  us.insert(Key(typeid(TypeIndexAlpha))); // 去重
+  us.insert(Key(typeid(TypeIndexAlpha)));
   EXPECT_EQ(static_cast<std::size_t>(2), us.size());
   EXPECT_TRUE(us.find(Key(typeid(TypeIndexAlpha))) != us.end());
   EXPECT_TRUE(us.find(Key(typeid(TypeIndexGamma))) == us.end());
@@ -171,10 +145,10 @@ TEST(AssocContract, TypeIndexKeySwapAdl)
   us.swap(other);
   EXPECT_EQ(static_cast<std::size_t>(1), us.size());
   EXPECT_EQ(static_cast<std::size_t>(2), other.size());
-  cxx14::swap(us, other); // ADL 非成员 swap
+  cxx14::swap(us, other);
   EXPECT_EQ(static_cast<std::size_t>(2), us.size());
   EXPECT_EQ(static_cast<std::size_t>(1), other.size());
-  std::swap(us, other); // std::swap 泛型算法
+  std::swap(us, other);
   EXPECT_EQ(static_cast<std::size_t>(1), us.size());
   EXPECT_EQ(static_cast<std::size_t>(2), other.size());
 
@@ -186,10 +160,6 @@ TEST(AssocContract, TypeIndexKeySwapAdl)
   EXPECT_TRUE(ordered.find(Key(typeid(TypeIndexGamma))) == ordered.end());
 }
 
-// CONTRACT: container-associative:6
-// CONTRACT: container-associative:7
-// 有序容器复杂度上界（§5）：n=1024 时 find/count/lower_bound/upper_bound/erase
-// 与单次 insert 的比较次数 ≤ 2*ceil(log2 n)+2 = 22。
 TEST(AssocContract, OrderedLogarithmicComplexity)
 {
   int compares = 0;
@@ -229,17 +199,11 @@ TEST(AssocContract, OrderedLogarithmicComplexity)
   m.insert(cxx14::make_pair(2000, 0));
   EXPECT_LE(compares, bound);
 
-  // 正确 hint（end 处插入最大键）摊还 O(1)：≤ 6 次比较。
   compares = 0;
   m.insert(m.end(), cxx14::make_pair(3000, 0));
   EXPECT_LE(compares, 6);
 }
 
-// CONTRACT: container-associative:17
-// CONTRACT: container-associative:18
-// CONTRACT: container-associative:21
-// 无序容器均摊复杂度（§5）：n=4096 插入哈希总次数 ≤ 12n、相等 ≤ 12n；
-// find 命中 ≤2 次哈希、未命中 ≤3 次；reserve 后桶数不变。
 TEST(AssocContract, UnorderedAmortizedConstantComplexity)
 {
   int hash_calls = 0;
@@ -269,7 +233,6 @@ TEST(AssocContract, UnorderedAmortizedConstantComplexity)
   EXPECT_EQ(static_cast<std::size_t>(1), m.count(1234));
   EXPECT_LE(hash_calls, 2);
 
-  // reserve 到容量内后插入不再 rehash（摊还 O(1) 的可观察面）。
   int reserve_hash_calls = 0;
   cxx14::unordered_map<int, int, assoc_support::IdentityHash> reserved(
       0, assoc_support::IdentityHash(&reserve_hash_calls));
@@ -280,9 +243,6 @@ TEST(AssocContract, UnorderedAmortizedConstantComplexity)
   EXPECT_EQ(bucket_count_before, reserved.bucket_count());
 }
 
-// CONTRACT: container-associative:6
-// CONTRACT: container-associative:10
-// 单元素 insert 失败容器不变（强异常保证）：元素构造抛异常。
 TEST(AssocContract, InsertExceptionStrongGuarantee)
 {
   typedef cxx14::map<int, assoc_support::Thrower> ThrowerMap;
@@ -292,7 +252,7 @@ TEST(AssocContract, InsertExceptionStrongGuarantee)
   const std::size_t size_before = m.size();
 
   assoc_support::Thrower value(2);
-  assoc_support::Thrower::arm(0); // 预算用尽：节点内构造映射值抛异常
+  assoc_support::Thrower::arm(0);
   bool threw = false;
   try
     {
@@ -307,7 +267,6 @@ TEST(AssocContract, InsertExceptionStrongGuarantee)
   EXPECT_TRUE(m.find(2) == m.end());
   EXPECT_EQ(1, m.find(1)->second.value);
 
-  // operator[] 的缺省值构造抛异常：容器不变。
   typedef cxx14::map<int, assoc_support::DefaultThrower> DefaultThrowerMap;
   DefaultThrowerMap default_map;
   default_map.emplace(1, assoc_support::DefaultThrower(10));
@@ -328,9 +287,6 @@ TEST(AssocContract, InsertExceptionStrongGuarantee)
   EXPECT_TRUE(default_map.find(2) == default_map.end());
 }
 
-// CONTRACT: container-associative:10
-// CONTRACT: container-associative:24
-// 单元素 insert 失败容器不变（强异常保证）：分配失败（bad_alloc）。
 TEST(AssocContract, InsertAllocFailureGuarantee)
 {
   typedef cxx14::map<int, int, cxx14::container::less<int>,
@@ -362,8 +318,6 @@ TEST(AssocContract, InsertAllocFailureGuarantee)
             assoc_support::ThrowLedger::deallocations());
 }
 
-// CONTRACT: container-associative:6
-// erase 不抛：单元素 / 区间 / 空容器 erase 均无异常且 size 正确。
 TEST(AssocContract, EraseNoThrow)
 {
   cxx14::map<int, int> m;
@@ -375,8 +329,8 @@ TEST(AssocContract, EraseNoThrow)
       m.erase(m.begin());
       m.erase(0);
       m.erase(m.begin(), m.end());
-      m.erase(m.begin(), m.end()); // 空容器区间 erase
-      m.erase(42); // 缺失键
+      m.erase(m.begin(), m.end());
+      m.erase(42);
     }
   catch (...)
     {
@@ -403,8 +357,6 @@ TEST(AssocContract, EraseNoThrow)
   EXPECT_TRUE(um.empty());
 }
 
-// CONTRACT: container-associative:9
-// map::at 越界抛 std::out_of_range；operator[] 已有键不插入、缺失键插入默认值。
 TEST(AssocContract, MapAtOutOfRange)
 {
   cxx14::map<int, int> m;

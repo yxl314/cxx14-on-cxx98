@@ -1,16 +1,3 @@
-/// \file
-// Range v3 library
-//
-//  Copyright Eric Niebler 2013-present
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-//
-
 #ifndef RANGES_V3_RANGE_FWD_HPP
 #define RANGES_V3_RANGE_FWD_HPP
 
@@ -28,38 +15,6 @@
 #include <range/v3/utility/static_const.hpp>
 #include <range/v3/version.hpp>
 
-/// \defgroup group-iterator Iterator
-/// Iterator functionality
-
-/// \defgroup group-iterator-concepts Iterator Concepts
-/// \ingroup group-iterator
-/// Iterator concepts
-
-/// \defgroup group-range Range
-/// Core range functionality
-
-/// \defgroup group-range-concepts Range Concepts
-/// \ingroup group-range
-/// Range concepts
-
-/// \defgroup group-algorithms Algorithms
-/// Iterator- and range-based algorithms, like the standard algorithms
-
-/// \defgroup group-views Views
-/// Lazy, non-owning, non-mutating, composable range views
-
-/// \defgroup group-actions Actions
-/// Eager, mutating, composable algorithms
-
-/// \defgroup group-utility Utility
-/// Utility classes
-
-/// \defgroup group-functional Functional
-/// Function and function object utilities
-
-/// \defgroup group-numerics Numerics
-/// Numeric utilities
-
 #include <range/v3/detail/prologue.hpp>
 
 RANGES_DIAGNOSTIC_PUSH
@@ -67,7 +22,6 @@ RANGES_DIAGNOSTIC_IGNORE_CXX17_COMPAT
 
 namespace ranges
 {
-    /// \cond
     namespace views
     {
     }
@@ -76,8 +30,6 @@ namespace ranges
     {
     }
 
-// GCC either fails to accept an attribute on a namespace, or else
-// it ignores the deprecation attribute. Frustrating.
 #if(RANGES_CXX_VER < RANGES_CXX_STD_17 || defined(__GNUC__) && !defined(__clang__))
     inline namespace v3
     {
@@ -127,7 +79,6 @@ namespace ranges
     using result_of_t RANGES_DEPRECATED(
         "ranges::result_of_t is deprecated. "
         "Please use ranges::invoke_result_t") = meta::_t<result_of<Sig>>;
-    /// \endcond
 
     template<typename...>
     struct variant;
@@ -183,7 +134,6 @@ namespace ranges
     struct view_base
     {};
 
-    /// \cond
     namespace detail
     {
         template<typename T>
@@ -191,7 +141,7 @@ namespace ranges
 
         template<typename T>
         struct value_type_;
-    } // namespace detail
+    }
 
     template<typename T>
     using difference_type RANGES_DEPRECATED(
@@ -206,9 +156,7 @@ namespace ranges
 
     template<typename T>
     struct size_type;
-    /// \endcond
 
-    /// \cond
     namespace detail
     {
         struct ignore_t
@@ -439,21 +387,15 @@ namespace ranges
         using is_final = ranges::cxx14_port::false_type;
 #endif
 
-        // Work around libc++'s buggy ranges::cxx14_port::is_function
-        // Function types here:
         template<typename T>
         char (&is_function_impl_(priority_tag<0>))[1];
 
-        // Array types here:
         template<typename T, typename = decltype((*(T *)0)[0])>
         char (&is_function_impl_(priority_tag<1>))[2];
 
-        // Anything that can be returned from a function here (including
-        // void and reference types):
         template<typename T, typename = T (*)()>
         char (&is_function_impl_(priority_tag<2>))[3];
 
-        // Classes and unions (including abstract types) here:
         template<typename T, typename = int T::*>
         char (&is_function_impl_(priority_tag<3>))[4];
 
@@ -476,15 +418,10 @@ namespace ranges
         template<typename T>
         using remove_rvalue_reference_t = meta::_t<remove_rvalue_reference<T>>;
 
-        // Workaround bug in the Standard Library:
-        // From cannot be an incomplete class type despite that
-        // is_convertible<X, Y> should be equivalent to is_convertible<X&&, Y>
-        // in such a case.
         template<typename From, typename To>
         using is_convertible =
             ranges::cxx14_port::is_convertible<meta::_t<ranges::cxx14_port::add_rvalue_reference<From>>, To>;
-    } // namespace detail
-    /// \endcond
+    }
 
     struct begin_tag
     {};
@@ -504,7 +441,7 @@ namespace ranges
 #if __cplusplus > 201703L && __has_include(<compare>) && \
     defined(__cpp_concepts) && defined(__cpp_impl_three_way_comparison)
     struct compare_three_way;
-#endif // __cplusplus
+#endif
     struct identity;
     template<typename Pred>
     struct logical_negate;
@@ -536,7 +473,7 @@ namespace ranges
         template<typename R>
         RANGES_DEPRECATED("Please use ranges::enable_borrowed_range instead.")
         RANGES_INLINE_VAR constexpr bool enable_safe_range = enable_borrowed_range<R>;
-    } // namespace detail
+    }
 
     using detail::enable_safe_range;
 
@@ -560,7 +497,6 @@ namespace ranges
     template<typename I, typename S>
     struct common_iterator;
 
-    /// \cond
     namespace detail
     {
         template<typename I>
@@ -568,8 +504,7 @@ namespace ranges
 
         template<typename I>
         using cpp17_iterator = basic_iterator<cpp17_iterator_cursor<I>>;
-    } // namespace detail
-    /// \endcond
+    }
 
     template<typename First, typename Second>
     struct compressed_pair;
@@ -595,8 +530,6 @@ namespace ranges
     template<typename T>
     struct reference_wrapper;
 
-    // Views
-    //
     template<typename Rng, typename Pred>
     struct RANGES_EMPTY_BASES adjacent_filter_view;
 
@@ -659,13 +592,11 @@ namespace ranges
         struct cycle_fn;
     }
 
-    /// \cond
     namespace detail
     {
         template<typename I>
         struct reverse_cursor;
     }
-    /// \endcond
 
     template<typename I>
     using reverse_iterator = basic_iterator<detail::reverse_cursor<I>>;
@@ -706,7 +637,7 @@ namespace ranges
     {
         struct iota_fn;
         struct closed_iota_fn;
-    } // namespace views
+    }
 
     template<typename Rng>
     struct join_view;
@@ -775,14 +706,6 @@ namespace ranges
         struct slice_fn;
     }
 
-    // template<typename Rng, typename Fun>
-    // struct split_view;
-
-    // namespace views
-    // {
-    //     struct split_fn;
-    // }
-
     template<typename Rng>
     struct single_view;
 
@@ -807,7 +730,6 @@ namespace ranges
         struct take_fn;
     }
 
-    /// \cond
     namespace detail
     {
         template<typename Rng>
@@ -816,8 +738,7 @@ namespace ranges
         template<typename Rng,
                  bool IsRandomAccessCommon = is_random_access_common_<Rng>::value>
         struct take_exactly_view_;
-    } // namespace detail
-    /// \endcond
+    }
 
     template<typename Rng>
     using take_exactly_view = detail::take_exactly_view_<Rng>;
@@ -837,7 +758,7 @@ namespace ranges
     {
         struct iter_take_while_fn;
         struct take_while_fn;
-    } // namespace views
+    }
 
     template<typename Rng, typename Regex, typename SubMatchRange>
     struct tokenize_view;
@@ -869,7 +790,7 @@ namespace ranges
         struct replace_fn;
 
         struct replace_if_fn;
-    } // namespace views
+    }
 
     template<typename Rng, typename Pred>
     struct trim_view;
@@ -906,7 +827,7 @@ namespace ranges
         struct keys_fn;
 
         struct values_fn;
-    } // namespace views
+    }
 
     template<typename Fun, typename... Rngs>
     struct iter_zip_with_view;
@@ -924,17 +845,15 @@ namespace ranges
         struct zip_with_fn;
 
         struct zip_fn;
-    } // namespace views
-} // namespace ranges
+    }
+}
 
-/// \cond
 namespace ranges
 {
     namespace concepts = ::concepts;
     using namespace ::concepts::defs;
     using ::concepts::and_v;
-} // namespace ranges
-/// \endcond
+}
 
 RANGES_DIAGNOSTIC_POP
 

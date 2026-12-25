@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """gate.configio：配置/规则 JSON 的定位、读取与必填字段校验。"""
 
 import json
@@ -26,7 +25,6 @@ def test_find_config_prefers_repo_root_over_tools_and_parent(tmp_path):
     _write_json(root / "rules.json", {})
     _write_json(tmp_path / "rules.json", {})
     _write_json(root / "tools" / "rules.json", {})
-    # explicit="" 视为未显式指定，走自动定位
     assert find_config(str(root), "rules.json", explicit="") == str(
         root / "rules.json")
 
@@ -49,7 +47,6 @@ def test_find_config_finds_tools_dir_candidate(tmp_path):
 def test_find_config_name_starting_with_tools_skips_tools_insert(tmp_path):
     root = tmp_path / "repo"
     name = "tools/config/rules.json"
-    # 若错误插入 repo/tools/<basename>，会命中这个诱饵文件
     _write_json(root / "tools" / "rules.json", {"decoy": True})
     expected = _write_json(tmp_path / "tools" / "config" / "rules.json", {})
     assert find_config(str(root), name) == expected

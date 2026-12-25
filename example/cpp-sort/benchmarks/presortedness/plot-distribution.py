@@ -1,8 +1,3 @@
-# -*- coding: utf-8 -*-
-
-# Copyright (c) 2023 Morwenn
-# SPDX-License-Identifier: MIT
-
 import argparse
 import pathlib
 import sys
@@ -21,10 +16,8 @@ if __name__ == '__main__':
         sys.exit(1)
 
     with path.open() as fd:
-        # Read metadata from the first line
         mop_name, _, max_disorder, _ = fd.readline().strip().split(',')
 
-        # Read the rest of the file
         percentages = []
         disorders = []
         for line in fd:
@@ -35,10 +28,8 @@ if __name__ == '__main__':
     fix, axes = pyplot.subplots()
     axes2 = axes.twinx()
 
-    # Plot the results
     axes.plot(percentages, disorders, linestyle='dashed')
     axes.ticklabel_format(style='plain')
-    # Add a tick for the maximum disorder possible
     axes2.axhline(int(max_disorder), linestyle=':', color='gray')
     axes2.set_yticks([int(max_disorder)], [f"$max({mop_name.capitalize()}(X))$"])
 

@@ -1,15 +1,3 @@
-/// \file
-// Range v3 library
-//
-//  Copyright Eric Niebler 2014-present
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-//
 #ifndef RANGES_V3_ALGORITHM_PARTITION_COPY_HPP
 #define RANGES_V3_ALGORITHM_PARTITION_COPY_HPP
 
@@ -35,14 +23,11 @@
 
 namespace ranges
 {
-    /// \addtogroup group-algorithms
-    /// @{
     template<typename I, typename O0, typename O1>
     using partition_copy_result = detail::in_out1_out2_result<I, O0, O1>;
 
     RANGES_FUNC_BEGIN(partition_copy)
 
-        /// \brief function template \c partition_copy
         template(typename I,
                  typename S,
                  typename O0,
@@ -73,7 +58,6 @@ namespace ranges
             return {first, o0, o1};
         }
 
-        /// \overload
         template(typename Rng,
                  typename O0,
                  typename O1,
@@ -83,7 +67,7 @@ namespace ranges
                 weakly_incrementable<O1> AND indirectly_copyable<iterator_t<Rng>, O0> AND
                 indirectly_copyable<iterator_t<Rng>, O1> AND
                 indirect_unary_predicate<C, projected<iterator_t<Rng>, P>>)
-        constexpr partition_copy_result<borrowed_iterator_t<Rng>, O0, O1> //
+        constexpr partition_copy_result<borrowed_iterator_t<Rng>, O0, O1>
         RANGES_FUNC(partition_copy)(Rng && rng, O0 o0, O1 o1, C pred, P proj = P{})
         {
             return (*this)(begin(rng),
@@ -100,9 +84,8 @@ namespace ranges
     {
         using ranges::partition_copy;
         using ranges::partition_copy_result;
-    } // namespace cpp20
-    /// @}
-} // namespace ranges
+    }
+}
 
 #include <range/v3/detail/epilogue.hpp>
 

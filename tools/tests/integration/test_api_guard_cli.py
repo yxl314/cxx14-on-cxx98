@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Integration CLI tests for ``tools/api_guard.py`` (fake clang-query).
 
 The synthetic repo contains no real headers; ``clang-query`` and the Windows
@@ -165,8 +164,6 @@ def test_api_guard_cli_selftest_with_fake_tools(run_cli, tmp_path):
     repo, rules = _synthetic_repo(tmp_path)
     _query, fakebin = _fake_toolchain(tmp_path)
     result = _run(run_cli, repo, rules, ["--selftest"], path=fakebin)
-    # Synthetic toolchain cannot satisfy the positive fixtures: selftest must
-    # report FAIL rather than claim success.
     assert result.returncode == 1
     assert "api_guard selftest" in result.stdout
     assert "不存在白名单参数" in result.stdout

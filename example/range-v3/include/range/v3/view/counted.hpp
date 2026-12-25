@@ -1,15 +1,3 @@
-/// \file
-// Range v3 library
-//
-//  Copyright Eric Niebler 2014-present
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-//
 #ifndef RANGES_V3_VIEW_COUNTED_HPP
 #define RANGES_V3_VIEW_COUNTED_HPP
 
@@ -29,8 +17,6 @@
 
 namespace ranges
 {
-    /// \addtogroup group-views
-    /// @{
     template<typename I>
     struct counted_view : view_interface<counted_view<I>, finite>
     {
@@ -75,8 +61,8 @@ namespace ranges
         struct cpp20_counted_fn
         {
             template(typename I)(
-                requires input_or_output_iterator<I> AND (!random_access_iterator<I>)) //
-            subrange<counted_iterator<I>, default_sentinel_t> //
+                requires input_or_output_iterator<I> AND (!random_access_iterator<I>))
+            subrange<counted_iterator<I>, default_sentinel_t>
             operator()(I it, iter_difference_t<I> n) const
             {
                 return {make_counted_iterator(std::move(it), n), default_sentinel};
@@ -92,7 +78,7 @@ namespace ranges
         struct counted_fn
         {
             template(typename I)(
-                requires input_or_output_iterator<I> AND (!random_access_iterator<I>)) //
+                requires input_or_output_iterator<I> AND (!random_access_iterator<I>))
             counted_view<I> operator()(I it, iter_difference_t<I> n) const
             {
                 return {std::move(it), n};
@@ -105,10 +91,8 @@ namespace ranges
             }
         };
 
-        /// \relates counted_fn
-        /// \ingroup group-views
         RANGES_INLINE_VARIABLE(counted_fn, counted)
-    } // namespace views
+    }
 
     namespace cpp20
     {
@@ -116,9 +100,8 @@ namespace ranges
         {
             RANGES_INLINE_VARIABLE(ranges::views::cpp20_counted_fn, counted)
         }
-    } // namespace cpp20
-    /// @}
-} // namespace ranges
+    }
+}
 
 #include <range/v3/detail/epilogue.hpp>
 #include <range/v3/detail/satisfy_boost_range.hpp>

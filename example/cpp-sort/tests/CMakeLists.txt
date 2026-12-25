@@ -1,11 +1,5 @@
-# Copyright (c) 2015-2026 Morwenn
-# SPDX-License-Identifier: MIT
-
 include(cpp-sort-utils)
 include(DownloadProject)
-
-########################################
-# Test suite options
 
 option(USE_VALGRIND "Whether to run the tests with Valgrind (deprecated, use CPPSORT_USE_VALGRIND)" OFF)
 option(ENABLE_COVERAGE "Whether to produce code coverage (deprecated, use CPPSORT_ENABLE_COVERAGE)" OFF)
@@ -14,9 +8,6 @@ option(CPPSORT_USE_VALGRIND "Whether to run the tests with Valgrind" ${USE_VALGR
 option(CPPSORT_ENABLE_COVERAGE "Whether to produce code coverage" ${ENABLE_COVERAGE})
 set(CPPSORT_SANITIZE ${SANITIZE} CACHE STRING "Comma-separated list of options to pass to -fsanitize")
 option(CPPSORT_STATIC_TESTS "Whether to turn some tests into static assertions" OFF)
-
-########################################
-# Find or download Catch2
 
 message(STATUS "Looking for Catch2 3.1.0+")
 find_package(Catch2 3.1.0 QUIET)
@@ -27,7 +18,7 @@ else()
     message(STATUS "Catch2 not found")
     download_project(PROJ Catch2
                      GIT_REPOSITORY https://github.com/catchorg/Catch2
-                     GIT_TAG 25319fd3047c6bdcf3c0170e76fa526c77f99ca9  # v3.10.0
+                     GIT_TAG 25319fd3047c6bdcf3c0170e76fa526c77f99ca9
                      UPDATE_DISCONNECTED 1
     )
     add_subdirectory(${Catch2_SOURCE_DIR} ${Catch2_BINARY_DIR})
@@ -36,9 +27,6 @@ else()
     list(APPEND CMAKE_MODULE_PATH ${Catch2_SOURCE_DIR}/extras)
 endif()
 include(Catch)
-
-########################################
-# Download RapidCheck
 
 message(STATUS "Looking for RapidCheck")
 find_package(rapidcheck QUIET)
@@ -59,21 +47,13 @@ else()
     mark_system_library(rapidcheck_catch)
 endif()
 
-########################################
-# Configure coverage
-
 if (CPPSORT_ENABLE_COVERAGE)
     set(ENABLE_COVERAGE ON CACHE BOOL "Enable coverage build." FORCE)
     find_package(codecov)
     list(APPEND LCOV_REMOVE_PATTERNS "'/usr/*'")
 endif()
 
-########################################
-# Configure runtime tests
-
 macro(configure_tests target)
-    # Make testing tools easily available to tests
-    # regardless of the directory of the test
     target_include_directories(${target} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 
     target_link_libraries(${target} PRIVATE
@@ -83,28 +63,21 @@ macro(configure_tests target)
     )
 
     target_compile_definitions(${target} PRIVATE
-        # Somewhat speed up Catch2 compile times
         CATCH_CONFIG_FAST_COMPILE
-        # Let libc++ be stricter about includes
         _LIBCPP_REMOVE_TRANSITIVE_INCLUDES
-        # Enable assertions for more thorough tests
         _GLIBCXX_ASSERTIONS
         _LIBCPP_ENABLE_ASSERTIONS=1
         CPPSORT_ENABLE_ASSERTIONS
-        # We test deprecated code but we don't want it to warn
         CPPSORT_DISABLE_DEPRECATION_WARNINGS
-        # Conditionally turn some tests into static assertions
         $<$<NOT:$<BOOL:${CPPSORT_STATIC_TESTS}>>:CATCH_CONFIG_RUNTIME_STATIC_REQUIRE>
     )
 
-    # More warnings and settings
     cppsort_add_warnings(${target})
     target_compile_options(${target} PRIVATE
         $<$<AND:$<CONFIG:Debug>,$<CXX_COMPILER_ID:Clang>>:-O0>
         $<$<AND:$<CONFIG:Debug>,$<CXX_COMPILER_ID:GNU>>:-Og>
     )
 
-    # Use lld or the gold linker if possible
     if (UNIX AND NOT APPLE)
         if (CMAKE_CXX_COMPILER_ID MATCHES "Clang")
             set_property(TARGET ${target} APPEND_STRING PROPERTY LINK_FLAGS " -fuse-ld=lld")
@@ -113,7 +86,6 @@ macro(configure_tests target)
         endif()
     endif()
 
-    # Optionally enable sanitizers
     if (UNIX AND CPPSORT_SANITIZE)
         target_compile_options(${target} PRIVATE
             -fsanitize=${CPPSORT_SANITIZE}
@@ -126,7 +98,6 @@ macro(configure_tests target)
     endif()
 
     if (MSVC)
-        # We've become too bloated for that poor compiler :(
         target_compile_options(${target} PRIVATE /bigobj)
     endif()
 
@@ -135,14 +106,9 @@ macro(configure_tests target)
     endif()
 endmacro()
 
-########################################
-# Main tests
-
 add_executable(main-tests
-    # Tooling
     testing-tools/random.cpp
 
-    # General utilities tests
     is_stable.cpp
     rebind_iterator_category.cpp
     sort_array.cpp
@@ -153,7 +119,6 @@ add_executable(main-tests
     sorter_facade_iterable.cpp
     stable_sort_array.cpp
 
-    # Adapters tests
     adapters/container_aware_adapter.cpp
     adapters/container_aware_adapter_forward_list.cpp
     adapters/container_aware_adapter_list.cpp
@@ -184,13 +149,11 @@ add_executable(main-tests
     adapters/stable_adapter_every_sorter.cpp
     adapters/verge_adapter_every_sorter.cpp
 
-    # Metrics tests
     metrics/comparisons.cpp
     metrics/moves.cpp
     metrics/projections.cpp
     metrics/running_time.cpp
 
-    # Comparators tests
     comparators/case_insensitive_less.cpp
     comparators/flip_not.cpp
     comparators/natural_less.cpp
@@ -200,7 +163,6 @@ add_executable(main-tests
     comparators/transparent_comparators.cpp
     comparators/weak_order.cpp
 
-    # Distributions tests
     distributions/all_equal.cpp
     distributions/alternating.cpp
     distributions/ascending.cpp
@@ -216,7 +178,6 @@ add_executable(main-tests
     distributions/shuffled.cpp
     distributions/shuffled_16_values.cpp
 
-    # Probes tests
     probes/block.cpp
     probes/dis.cpp
     probes/enc.cpp
@@ -234,7 +195,6 @@ add_executable(main-tests
     probes/every_probe_common.cpp
     probes/every_probe_move_compare_projection.cpp
 
-    # Sorters tests
     sorters/counting_sorter.cpp
     sorters/default_sorter.cpp
     $<$<NOT:$<CXX_COMPILER_ID:MSVC>>:sorters/default_sorter_fptr.cpp>
@@ -263,7 +223,6 @@ add_executable(main-tests
     sorters/spread_sorter_projection.cpp
     sorters/std_sorter.cpp
 
-    # Utilities tests
     utility/adapter_storage.cpp
     utility/apply_permutation.cpp
     utility/as_comparison.cpp
@@ -280,15 +239,8 @@ add_executable(main-tests
 )
 configure_tests(main-tests)
 
-########################################
-# Heap memory exhaustion tests
-
 if (NOT "${CPPSORT_SANITIZE}" MATCHES "address|memory")
     add_executable(heap-memory-exhaustion-tests
-        # These tests are in a separate executable because we replace
-        # the global [de]allocation functions in order to test the
-        # algorithms that have a fallback when heap exhaustion occurs,
-        # which isn't something we want for the main tests
         testing-tools/new_delete.cpp
         testing-tools/random.cpp
         adapters/every_adapter_heap_memory_exhaustion.cpp
@@ -298,16 +250,10 @@ if (NOT "${CPPSORT_SANITIZE}" MATCHES "address|memory")
     configure_tests(heap-memory-exhaustion-tests)
 endif()
 
-########################################
-# Configure Valgrind
-
 if (CPPSORT_USE_VALGRIND)
     find_program(MEMORYCHECK_COMMAND valgrind REQUIRED)
     set(MEMORYCHECK_COMMAND_OPTIONS "--leak-check=full --track-origins=yes --error-exitcode=1 --show-reachable=no")
 endif()
-
-########################################
-# Discover tests
 
 include(CTest)
 

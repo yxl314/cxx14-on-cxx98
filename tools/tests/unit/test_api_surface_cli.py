@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """tools/api_surface.py CLI 单元 + 集成测试。
 
 单元：参数解析、输出写出、self-test 两条路径、extract 过滤与 main 主循环。
@@ -24,9 +23,6 @@ from clang_fixture import (CursorBase, Kind as _Kind, Location as _Loc,
                            WalkPreorderTU as _TU)
 
 
-# ---------------------------------------------------------------------------
-# 基础写出
-# ---------------------------------------------------------------------------
 def test_write_creates_parent(tmp_path):
     path = tmp_path / "a" / "b.txt"
     api_surface._write(str(path), "hello")
@@ -39,9 +35,6 @@ def test_write_without_parent(tmp_path, monkeypatch):
     assert (tmp_path / "plain.txt").read_text(encoding="utf-8") == "x"
 
 
-# ---------------------------------------------------------------------------
-# self-test
-# ---------------------------------------------------------------------------
 def _selftest_rows():
     return [
         {"name": "g", "constraints": ["cond"]},
@@ -94,9 +87,6 @@ def test_selftest_returns_one(monkeypatch, tmp_path):
     assert api_surface._selftest(str(tmp_path)) == 1
 
 
-# ---------------------------------------------------------------------------
-# _extract_one
-# ---------------------------------------------------------------------------
 def _inv_config():
     inventory = {"modules": {"algorithm": {}}}
     config = {"target": {"root": "cxx14"}}
@@ -120,11 +110,9 @@ def test_extract_one_filters_and_sorts(monkeypatch, tmp_path):
                                               inventory, config, [])
     assert unmapped == 1
     assert [row["module"] for row in rows] == ["algorithm", "atomic"]
-    # --module 过滤
     rows, _ = api_surface._extract_one(str(tmp_path), "target", inventory,
                                        config, ["atomic"])
     assert [row["module"] for row in rows] == ["atomic"]
-    # 保留 unmapped
     rows, unmapped = api_surface._extract_one(str(tmp_path), "target",
                                               inventory, config, [],
                                               include_unmapped=True)
@@ -145,9 +133,6 @@ def test_extract_one_merges_macro_rows(monkeypatch, tmp_path):
     assert [row["kind"] for row in rows] == ["macro"]
 
 
-# ---------------------------------------------------------------------------
-# _write_outputs
-# ---------------------------------------------------------------------------
 def _args(**overrides):
     base = dict(repo=".", surface="all", module=[], out_dir="out",
                 data_dir="data", formats="csv,jsonl,md",
@@ -201,9 +186,6 @@ def test_write_outputs_no_formats(tmp_path):
     assert not (tmp_path / "data").exists()
 
 
-# ---------------------------------------------------------------------------
-# main
-# ---------------------------------------------------------------------------
 def test_main_selftest(monkeypatch, tmp_path):
     monkeypatch.setattr(api_surface, "_selftest", lambda repo: 7)
     assert api_surface.main(["--selftest", "--repo", str(tmp_path)]) == 7
@@ -290,9 +272,6 @@ def test_main_module_filter_passthrough(monkeypatch, tmp_path):
     assert captured["include_unmapped"] is True
 
 
-# ---------------------------------------------------------------------------
-# 集成：synthetic mini 仓库 + fake libclang / 预处理器
-# ---------------------------------------------------------------------------
 class _Obj(object):
     def __init__(self, **kwargs):
         self.__dict__.update(kwargs)
@@ -506,9 +485,6 @@ def test_integration_cli_include_unmapped(monkeypatch, tmp_path):
     assert any(row["module"] == "unmapped" for row in rows)
 
 
-# ---------------------------------------------------------------------------
-# 导入期 sys.path 兜底
-# ---------------------------------------------------------------------------
 def test_import_inserts_tools_dir_into_sys_path(tmp_path):
     tools_dir = os.path.dirname(api_surface.__file__)
     saved = list(sys.path)
@@ -528,9 +504,6 @@ def test_import_inserts_tools_dir_into_sys_path(tmp_path):
         sys.path[:] = saved
 
 
-# ---------------------------------------------------------------------------
-# __main__ 入口
-# ---------------------------------------------------------------------------
 def test_main_guard_via_runpy(monkeypatch, tmp_path):
     _patch_extraction(monkeypatch)
     monkeypatch.setattr(common, "HERE", str(tmp_path / "tools"))
@@ -553,9 +526,6 @@ def test_args_parser_defaults():
     assert args.classify_cxx98 is False
 
 
-# ---------------------------------------------------------------------------
-# C++98 参考面与 inherited/delta 标注入口
-# ---------------------------------------------------------------------------
 def _plan_args(**overrides):
     base = dict(repo=".", surface="all", module=[], out_dir="out",
                 data_dir="data", formats="csv,jsonl,md",

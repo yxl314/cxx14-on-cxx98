@@ -1,23 +1,9 @@
-// Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
-// 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
-// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
-
-// tests/cxx14/functional/functional_cxx14_lvalue_ref_result_test.cpp
-//
-// 回归：HUNT-R1-C6-03（function<R&(Args...)> 泛型构造必须支持左值引用结果）。
-// 契约：Lvalue-Callable 探针按形参绑定判定结果到 R 的转换，保留左值引用结果；
-// 右值结果不能绑定非 const 左值引用形参；按值返回语义不变。验证 0~8 元可调用体
-// 的 R& 构造与调用、bind/mem_fn/reference_wrapper 目标及函数指针入口一致性。
-
 #include <gtest/gtest.h>
 
 #include <cxx14/functional/functional.hpp>
 
 namespace functional_regression_c603
 {
-// 0 元：返回外部对象的引用。
 struct RefNullary
 {
   int* target;
@@ -27,7 +13,6 @@ struct RefNullary
   int& operator()() const { return *target; }
 };
 
-// 1~8 元：返回第一个实参的引用。
 struct RefUnary
 {
   int& operator()(int& __a1) const { return __a1; }
@@ -77,13 +62,11 @@ struct RefOctonary
   }
 };
 
-// const 引用结果（原本可用，防修复回退）。
 struct ConstRefUnary
 {
   const int& operator()(const int& __a1) const { return __a1; }
 };
 
-// 按值返回（语义不得改变）。
 struct ValueUnary
 {
   int operator()(int __a1) const { return __a1 + 1; }
@@ -99,7 +82,7 @@ struct Sample
 
   Sample() : value(0) {}
 };
-} // namespace functional_regression_c603
+}
 
 namespace functional_regression_c603
 {
@@ -173,7 +156,7 @@ void probe_targets()
   EXPECT_TRUE(&direct_reference == &value);
 }
 
-} // namespace functional_regression_c603
+}
 
 TEST(FunctionalCxx14LvalueRef, FunctionLvalueReferenceResultAllArities)
 {

@@ -1,33 +1,6 @@
-/*
- * Copyright (c) 2020-2023 Morwenn
- * SPDX-License-Identifier: MIT
- */
-
-// Copyright (c) 2020, Matthew Bentley (mattreecebentley@gmail.com) www.plflib.org
-
-// zLib license (https://www.zlib.net/zlib_license.html):
-// This software is provided 'as-is', without any express or implied
-// warranty. In no event will the authors be held liable for any damages
-// arising from the use of this software.
-//
-// Permission is granted to anyone to use this software for any purpose,
-// including commercial applications, and to alter it and redistribute it
-// freely, subject to the following restrictions:
-//
-// 1. The origin of this software must not be misrepresented; you must not
-// 	claim that you wrote the original software. If you use this software
-// 	in a product, an acknowledgement in the product documentation would be
-// 	appreciated but is not required.
-// 2. Altered source versions must be plainly marked as such, and must not be
-// 	misrepresented as being the original software.
-// 3. This notice may not be removed or altered from any source distribution.
-
 #ifndef CPPSORT_DETAIL_INDIESORT_H_
 #define CPPSORT_DETAIL_INDIESORT_H_
 
-////////////////////////////////////////////////////////////
-// Headers
-////////////////////////////////////////////////////////////
 #include <iterator>
 #include <utility>
 #include <cpp-sort/utility/functional.h>
@@ -81,7 +54,6 @@ namespace detail
         using item_index_tuple = it_and_index<ForwardIterator>;
         immovable_vector<item_index_tuple> storage(size);
 
-        // Construct pointers to all elements in the sequence
         difference_type_t<ForwardIterator> index = 0;
         for (auto current_element = first; current_element != last; ++current_element) {
             storage.emplace_back(current_element, index);
@@ -89,17 +61,14 @@ namespace detail
         }
 
 #ifndef __cpp_lib_uncaught_exceptions
-        // Sort the iterators on pointed values
         static_cast<Sorter&&>(sorter)(
             storage.begin(), storage.end(), static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare),
             &item_index_tuple::original_location | utility::indirect{} | static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection)
         );
 #else
-        // Work around the sorters that return void
         auto exit_function = make_scope_success([&] {
 #endif
 
-            // Sort the actual elements via the tuple array:
             index = 0;
             for (auto const& current_tuple : storage) {
                 if (current_tuple.original_index != index) {
@@ -126,7 +95,6 @@ namespace detail
             exit_function.deactivate();
         }
 
-        // Sort the iterators on pointed values
         return static_cast<Sorter&&>(sorter)(
             storage.begin(), storage.end(), static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare),
             &item_index_tuple::original_location | utility::indirect{} | static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection)
@@ -135,4 +103,4 @@ namespace detail
     }
 }}
 
-#endif // CPPSORT_DETAIL_INDIESORT_H_
+#endif

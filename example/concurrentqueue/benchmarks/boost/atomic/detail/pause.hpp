@@ -1,12 +1,3 @@
-/*
- * Distributed under the Boost Software License, Version 1.0.
- *    (See accompanying file LICENSE_1_0.txt or copy at
- *          http://www.boost.org/LICENSE_1_0.txt)
- *
- * (C) Copyright 2013 Tim Blechmann
- * (C) Copyright 2013 Andrey Semashev
- */
-
 #ifndef BOOST_ATOMIC_DETAIL_PAUSE_HPP_INCLUDED_
 #define BOOST_ATOMIC_DETAIL_PAUSE_HPP_INCLUDED_
 
@@ -36,8 +27,8 @@ BOOST_FORCEINLINE void pause() BOOST_NOEXCEPT
 #endif
 }
 
-} // namespace detail
-} // namespace atomics
-} // namespace boost
+}
+}
+}
 
-#endif // BOOST_ATOMIC_DETAIL_PAUSE_HPP_INCLUDED_
+#endif

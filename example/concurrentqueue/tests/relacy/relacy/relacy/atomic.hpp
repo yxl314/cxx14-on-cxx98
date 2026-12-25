@@ -1,12 +1,3 @@
-/*  Relacy Race Detector
- *  Copyright (c) 2008-2013, Dmitry S. Vyukov
- *  All rights reserved.
- *  This software is provided AS-IS with no warranty, either express or implied.
- *  This software is distributed under a license and may not be copied,
- *  modified or distributed except as expressly authorized under the
- *  terms of the license contained in the file LICENSE in this distribution.
- */
-
 #ifndef RL_ATOMIC_HPP
 #define RL_ATOMIC_HPP
 #ifdef _MSC_VER
@@ -38,7 +29,7 @@ template<typename T>
 class atomic_proxy_const
 {
 public:
-    atomic_proxy_const(atomic<T> const /*volatile*/& var, debug_info_param info)
+    atomic_proxy_const(atomic<T> const & var, debug_info_param info)
         : var_(const_cast<atomic<T>&>(var))
         , info_(info)
     {
@@ -70,7 +61,7 @@ class atomic_proxy : public atomic_proxy_const<T>
 public:
     typedef typename atomic_add_type<T>::type add_type;
 
-    atomic_proxy(atomic<T> /*volatile*/& var, debug_info_param info)
+    atomic_proxy(atomic<T> & var, debug_info_param info)
         : atomic_proxy_const<T>(var, info)
     {
     }
@@ -589,22 +580,22 @@ public:
     {
     }
 
-    /*explicit*/ atomic(T value)
+     atomic(T value)
     {
         this->store(value, mo_relaxed, $);
     }
 
-    atomic_proxy_const<T> operator () (debug_info_param info) const /*volatile*/
+    atomic_proxy_const<T> operator () (debug_info_param info) const
     {
         return atomic_proxy_const<T>(*this, info);
     }
 
-    atomic_proxy<T> operator () (debug_info_param info) /*volatile*/
+    atomic_proxy<T> operator () (debug_info_param info)
     {
         return atomic_proxy<T>(*this, info);
     }
 
-    bool is_lock_free() const /*volatile*/
+    bool is_lock_free() const
     {
         return true;
     }
@@ -632,33 +623,12 @@ typedef atomic<long> atomic_long;
 typedef atomic<unsigned long> atomic_ulong;
 typedef atomic<long long> atomic_llong;
 typedef atomic<unsigned long long> atomic_ullong;
-//typedef atomic<char16_t> atomic_char16_t;
-//typedef atomic<char32_t> atomic_char32_t;
 typedef atomic<wchar_t> atomic_wchar_t;
 
-//typedef atomic<int_least8_t> atomic_int_least8_t;
-//typedef atomic<uint_least8_t> atomic_uint_least8_t;
-//typedef atomic<int_least16_t> atomic_int_least16_t;
-//typedef atomic<uint_least16_t> atomic_uint_least16_t;
-//typedef atomic<int_least32_t> atomic_int_least32_t;
-//typedef atomic<uint_least32_t> atomic_uint_least32_t;
-//typedef atomic<int_least64_t> atomic_int_least64_t;
-//typedef atomic<uint_least64_t> atomic_uint_least64_t;
-//typedef atomic<int_fast8_t> atomic_int_fast8_t;
-//typedef atomic<uint_fast8_t> atomic_uint_fast8_t;
-//typedef atomic<int_fast16_t> atomic_int_fast16_t;
-//typedef atomic<uint_fast16_t> atomic_uint_fast16_t;
-//typedef atomic<int_fast32_t> atomic_int_fast32_t;
-//typedef atomic<uint_fast32_t> atomic_uint_fast32_t;
-//typedef atomic<int_fast64_t> atomic_int_fast64_t;
-//typedef atomic<uint_fast64_t> atomic_uint_fast64_t;
 typedef atomic<intptr_t> atomic_intptr_t;
 typedef atomic<uintptr_t> atomic_uintptr_t;
 typedef atomic<size_t> atomic_size_t;
-//typedef atomic<ssize_t> atomic_ssize_t;
 typedef atomic<ptrdiff_t> atomic_ptrdiff_t;
-//typedef atomic<intmax_t> atomic_intmax_t;
-//typedef atomic<uintmax_t> atomic_uintmax_t;
 
 
 

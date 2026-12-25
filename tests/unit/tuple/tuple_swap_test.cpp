@@ -1,16 +1,3 @@
-// Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
-// 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
-// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
-
-// tuple 单元测试：成员 swap / 自由 swap / ADL 定制 swap / 引用元素交换 /
-// move-only 元素交换。
-// 从 docs/test-contract/tuple.md 的 A/B 契约行出发（#19、#20、#25）。
-//
-// 只使用公开聚合头：<cxx14/tuple/tuple.hpp>、<cxx14/move/move.hpp>。
-// 纯 C++98。
-
 #include <gtest/gtest.h>
 
 #include <cxx14/move/move.hpp>
@@ -30,9 +17,8 @@ typedef cxx14::tuple<int, int, int, int, int, int> t6;
 typedef cxx14::tuple<int, int, int, int, int, int, int> t7;
 typedef cxx14::tuple<int, int, int, int, int, int, int, int> t8;
 
-} // namespace
+}
 
-// CONTRACT: tuple:19 —— 成员 swap：逐元素交换（0~8 元）；自交换安全
 TEST(TupleSwap, MemberSwapArities)
 {
   {
@@ -105,7 +91,6 @@ TEST(TupleSwap, MemberSwapArities)
   }
 }
 
-// CONTRACT: tuple:20 —— 自由 swap：委托成员 swap（0~8 元；ADL 可找到）
 TEST(TupleSwap, FreeSwapArities)
 {
   {
@@ -172,7 +157,6 @@ TEST(TupleSwap, FreeSwapArities)
   }
 }
 
-// CONTRACT: tuple:19 —— ADL 定制 swap 必须被调用（BUG-TUPLE-003 回归）
 TEST(TupleSwap, AdlCustomSwap)
 {
   tuple_test_support::adl_swapped first(1);
@@ -186,7 +170,6 @@ TEST(TupleSwap, AdlCustomSwap)
   EXPECT_EQ(2, cxx14::get<0>(a).value);
   EXPECT_EQ(1, cxx14::get<0>(b).value);
 
-  // 2 元：只有定制 swap 元素走 ADL，内建元素仍正常交换
   cxx14::tuple<tuple_test_support::adl_swapped, int> c(
     tuple_test_support::adl_swapped(3), 4);
   cxx14::tuple<tuple_test_support::adl_swapped, int> d(
@@ -200,7 +183,6 @@ TEST(TupleSwap, AdlCustomSwap)
   EXPECT_EQ(4, cxx14::get<1>(d));
 }
 
-// CONTRACT: tuple:19 —— 引用元素交换被引用对象的值
 TEST(TupleSwap, ReferenceElementSwap)
 {
   int x = 1;
@@ -216,7 +198,6 @@ TEST(TupleSwap, ReferenceElementSwap)
   EXPECT_EQ(1, x);
   EXPECT_EQ(2, y);
 
-  // 2 元引用元素：逐元素交换被引用对象
   int p = 10;
   int q = 20;
   int r = 30;
@@ -228,7 +209,6 @@ TEST(TupleSwap, ReferenceElementSwap)
   EXPECT_EQ(10, r);
 }
 
-// CONTRACT: tuple:25 —— move-only 元素：仅 tag 移动入口也可 swap / 移动
 TEST(TupleSwap, MoveOnlyElements)
 {
   tuple_test_support::move_only first(1);
@@ -247,7 +227,6 @@ TEST(TupleSwap, MoveOnlyElements)
   EXPECT_EQ(1, cxx14::get<0>(a).value);
   EXPECT_EQ(2, cxx14::get<0>(b).value);
 
-  // 2 元 move-only
   tuple_test_support::move_only third(3);
   tuple_test_support::move_only fourth(4);
   cxx14::tuple<tuple_test_support::move_only, tuple_test_support::move_only> c(

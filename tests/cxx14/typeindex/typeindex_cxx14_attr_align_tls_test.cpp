@@ -1,38 +1,3 @@
-// Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
-// 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
-// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
-//
-// 1.1.8 属性审查（标准属性 / 对齐 / TLS）· typeindex · C++14 标准模式测试
-//
-// 审计结论（证据化；详见 docs/验证/1.1.8/typeindex.md）：
-//   1. 标准属性（B5）：typeindex 公开头与测试对 [[noreturn]] / [[deprecated]] /
-//      [[carries_dependency]] / CXX14_NORETURN / CXX14_ALIGNAS / CXX14_ALIGNOF
-//      均 0 使用；无 noreturn 声明点、无废弃接口、无依赖顺序消费点，不伪造
-//      可选设施。T0（attributes.hpp）在 C++14 将 CXX14_NORETURN / CXX14_ALIGNAS /
-//      CXX14_ALIGNOF 映射为标准 [[noreturn]] / alignas / alignof（本 TU 不引用
-//      内部宏，只消费公开头）；本 TU 以 -Werror 编译并完整调用公开面，若未来
-//      给公开 API 加 [[deprecated]] 或误加 [[noreturn]]，默认开启的 deprecated
-//      告警 / noreturn 诊断会直接令编译失败（B5 的编译期哨兵）。
-//   2. 对齐（B6）：type_index 为单指针薄封装（const std::type_info* _M_target），
-//      自然对齐 == 指针对齐 == 宿主 std::type_index 对齐（本机 8），
-//      <= alignof(std::max_align_t)（本机 16），非 over-aligned；sizeof == 指针
-//      大小；hash<type_index> 空类仿函数对齐 1。alignas(type_index) 缓冲、
-//      std::aligned_storage<sizeof, alignof> 与普通 operator new 均满足对齐；
-//      alignas(32/64) 容器的栈/静态存储对齐由编译器保证（C++14 无 aligned new，
-//      over-aligned 堆分配不由库保证，见 B6 与报告 §2）。
-//   3. TLS（B4）：公开 API 无 thread_local 声明、模块内无 TLS 载体；C++11+ 用户
-//      可自建 thread_local cxx14::type_index（本 TU 锁定每线程独立实例、值与
-//      名称正确、线程间互不串扰）；C++98 无 thread_local（见负向
-//      neg_typeindex_thread_local_no_default_ctor.cpp 与报告 §3 探针）。
-//
-// 本文件只 include 公开聚合头与标准库/gtest；不引用 CXX14_DETAIL_* 宏或
-// cxx14::detail:: 命名空间（测试纯度 R14）。
-// CONTRACT: typeindex:B4
-// CONTRACT: typeindex:B5
-// CONTRACT: typeindex:B6
-
 #include <cxx14/typeindex/typeindex.hpp>
 #include <gtest/gtest.h>
 
@@ -51,13 +16,12 @@ namespace {
 namespace cxx14_std_mode_selfcheck {
 constexpr int sum_to_six() { return 1 + 2 + 3; }
 static_assert(sum_to_six() == 6, "必须以 C++14 标准模式编译");
-} // namespace cxx14_std_mode_selfcheck
+}
 
 typedef ::cxx14::type_index cxx14_ti;
 typedef ::cxx14::hash<cxx14_ti> cxx14_ti_hash;
 typedef ::std::type_index std_ti;
 
-// 对齐容器：type_index 无默认构造，故用聚合初始化 + 放置 new 构造。
 struct aligned_holder32 {
   alignas(32) cxx14_ti value;
 };
@@ -95,7 +59,6 @@ inline bool is_aligned_to(const void *pointer, ::std::size_t alignment) {
   return reinterpret_cast<::std::uintptr_t>(pointer) % alignment == 0;
 }
 
-// 每线程独立 TLS 实例：C++11+ 用户侧自建载体（库不提供 TLS 公开 API，B4）。
 inline cxx14_ti &thread_local_type_index() {
   thread_local cxx14_ti value(typeid(int));
   return value;
@@ -106,11 +69,10 @@ inline int &thread_local_counter() {
   return value;
 }
 
-} // namespace
+}
 
 TEST(TypeIndexCxx14AttrAlignTls,
      NaturalAlignmentMatchesPointerHostAndIsNotOveraligned) {
-  // B6：自然对齐 = 指针 = 宿主 std::type_index，且 <= max_align_t。
   EXPECT_EQ(alignof(const ::std::type_info *), alignof(cxx14_ti));
   EXPECT_EQ(alignof(std_ti), alignof(cxx14_ti));
   EXPECT_LE(alignof(cxx14_ti), alignof(::std::max_align_t));
@@ -130,7 +92,6 @@ TEST(TypeIndexCxx14AttrAlignTls,
      AlignedStorageAlignasAndOperatorNewRespectAlignment) {
   const ::std::size_t alignment = alignof(cxx14_ti);
 
-  // alignas(type_index) 缓冲 + 放置 new。
   alignas(cxx14_ti) unsigned char alignas_buffer[sizeof(cxx14_ti)];
   cxx14_ti *alignas_object = new (alignas_buffer) cxx14_ti(typeid(int));
   EXPECT_TRUE(is_aligned_to(alignas_object, alignment));
@@ -138,7 +99,6 @@ TEST(TypeIndexCxx14AttrAlignTls,
   EXPECT_STREQ(typeid(int).name(), alignas_object->name());
   alignas_object->~type_index();
 
-  // std::aligned_storage<sizeof, alignof> + 放置 new。
   ::std::aligned_storage<sizeof(cxx14_ti), alignof(cxx14_ti)>::type storage;
   cxx14_ti *storage_object = new (&storage) cxx14_ti(typeid(double));
   EXPECT_TRUE(is_aligned_to(storage_object, alignment));
@@ -146,7 +106,6 @@ TEST(TypeIndexCxx14AttrAlignTls,
   EXPECT_STREQ(typeid(double).name(), storage_object->name());
   storage_object->~type_index();
 
-  // 普通 operator new：type_index 非 over-aligned，分配必满足自然对齐。
   cxx14_ti *heap_object = new cxx14_ti(typeid(char));
   EXPECT_TRUE(is_aligned_to(heap_object, alignment));
   EXPECT_TRUE(*heap_object == cxx14_ti(typeid(char)));
@@ -158,7 +117,6 @@ TEST(TypeIndexCxx14AttrAlignTls,
      OverAlignedContainerPreservesAlignmentOnStackAndStaticStorage) {
   const ::std::size_t alignment = alignof(cxx14_ti);
 
-  // 栈上 over-aligned 容器：alignas(32) 缓冲 + 聚合放置 new。
   alignas(aligned_holder32)
       unsigned char holder32_buffer[sizeof(aligned_holder32)];
   aligned_holder32 *holder32 =
@@ -169,7 +127,6 @@ TEST(TypeIndexCxx14AttrAlignTls,
   EXPECT_STREQ(typeid(long).name(), holder32->value.name());
   holder32->~aligned_holder32();
 
-  // 静态存储 over-aligned 容器：alignas(64) 缓冲 + 聚合放置 new。
   alignas(aligned_holder64) static unsigned char
       holder64_buffer[sizeof(aligned_holder64)];
   aligned_holder64 *holder64 = new (holder64_buffer) aligned_holder64{
@@ -183,7 +140,6 @@ TEST(TypeIndexCxx14AttrAlignTls,
 
 TEST(TypeIndexCxx14AttrAlignTls,
      ThreadLocalStorageCarriesIndependentTypeIndexPerThread) {
-  // B4：库不提供 TLS 公开 API；用户可用 C++11 thread_local 自建每线程载体。
   thread_local_counter() = 7;
   const cxx14_ti *main_object = &thread_local_type_index();
   const cxx14_ti *worker_object = 0;
@@ -213,10 +169,6 @@ TEST(TypeIndexCxx14AttrAlignTls,
 
 TEST(TypeIndexCxx14AttrAlignTls,
      PublicSurfaceIsUsableWithoutStandardAttributeConsumption) {
-  // B5：公开面 0 处 [[deprecated]] / [[carries_dependency]] / [[noreturn]]。
-  // 本 TU 以 -Werror 编译并完整调用公开面：若未来给公开 API 加 [[deprecated]]
-  // 或误加 [[noreturn]]，默认开启的 deprecated 告警 / noreturn 诊断会令编译
-  // 失败（编译期哨兵）；运行期与宿主 std::type_index 对拍六比较语义。
   cxx14_ti first(typeid(int));
   cxx14_ti same(typeid(int));
   cxx14_ti second(typeid(double));

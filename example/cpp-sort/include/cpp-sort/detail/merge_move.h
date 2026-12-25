@@ -1,13 +1,6 @@
-/*
- * Copyright (c) 2019-2022 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #ifndef CPPSORT_DETAIL_MERGE_MOVE_H_
 #define CPPSORT_DETAIL_MERGE_MOVE_H_
 
-////////////////////////////////////////////////////////////
-// Headers
-////////////////////////////////////////////////////////////
 #include <utility>
 #include <cpp-sort/utility/as_function.h>
 #include <cpp-sort/utility/iter_move.h>
@@ -65,4 +58,4 @@ namespace detail
     }
 }}
 
-#endif // CPPSORT_DETAIL_MERGE_MOVE_H_
+#endif

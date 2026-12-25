@@ -1,15 +1,3 @@
-// Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
-// 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
-// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
-
-// algorithm 单元测试：迭代器类别分派与边界形态（补充 forward / bidirectional /
-// input 三类迭代器的实例化路径，以及算法内部的边界分支）。
-//
-// 契约驱动：这些用例的断言仍是公开接口的可观察结果（返回值/区间内容/位置），
-// 只是把同一契约在「非随机访问」迭代器类别上再验证一遍——契约正文对多类算
-// 法明确要求 forward/bidirectional/random 三分派可用。
 #include <gtest/gtest.h>
 
 #include <sstream>
@@ -110,15 +98,10 @@ struct throwing_after_one
   }
 };
 
-} // namespace
+}
 
-// CONTRACT: algorithm:5
-// CONTRACT: algorithm:6
-// CONTRACT: algorithm:7
 TEST(AlgorithmIteratorEdges, FindIfRandomAccessUnrolledSlots)
 {
-  // 随机访问 __find_if 的 4 槽展开 + switch 剩余槽：长度为 4..7 且无命中，
-  // 以及命中点覆盖每个展开槽。
   for (int length = 4; length <= 7; ++length)
     {
       cxx14::vector<int> sequence;
@@ -145,9 +128,6 @@ TEST(AlgorithmIteratorEdges, FindIfRandomAccessUnrolledSlots)
     }
 }
 
-// CONTRACT: algorithm:1
-// CONTRACT: algorithm:5
-// forward / bidirectional 迭代器上的线性查找。
 TEST(AlgorithmIteratorEdges, FindOnForwardAndBidirectionalRanges)
 {
   int values[] = { 1, 2, 3, 4 };
@@ -166,7 +146,6 @@ TEST(AlgorithmIteratorEdges, FindOnForwardAndBidirectionalRanges)
                                                     listed.end(), is_even())));
 }
 
-// CONTRACT: algorithm:8
 TEST(AlgorithmIteratorEdges, FindEndForwardEmptyNeedleAndNoMatch)
 {
   int haystack_values[] = { 1, 2, 1, 2 };
@@ -175,7 +154,7 @@ TEST(AlgorithmIteratorEdges, FindEndForwardEmptyNeedleAndNoMatch)
   int needle_values[] = { 1, 2 };
   cxx14::forward_list<int> needle = make_forward_list(needle_values,
                                                       needle_values + 2);
-  int absent_values[] = { 7, 9 };   // 同奇偶谓词下也不在 haystack 中出现
+  int absent_values[] = { 7, 9 };
   cxx14::forward_list<int> absent = make_forward_list(absent_values,
                                                       absent_values + 2);
 
@@ -199,7 +178,6 @@ TEST(AlgorithmIteratorEdges, FindEndForwardEmptyNeedleAndNoMatch)
                       needle.begin(), needle.end(), same_parity())));
 }
 
-// CONTRACT: algorithm:9
 TEST(AlgorithmIteratorEdges, FindFirstOfForwardPredicateNoMatch)
 {
   int values[] = { 1, 3, 5 };
@@ -216,7 +194,6 @@ TEST(AlgorithmIteratorEdges, FindFirstOfForwardPredicateNoMatch)
               == sequence.end());
 }
 
-// CONTRACT: algorithm:10
 TEST(AlgorithmIteratorEdges, AdjacentFindBidirectionalEdges)
 {
   int empty_values[] = { 0 };
@@ -238,7 +215,7 @@ TEST(AlgorithmIteratorEdges, AdjacentFindBidirectionalEdges)
       no_adjacent_values, no_adjacent_values + 3);
   EXPECT_TRUE(cxx14::adjacent_find(no_adjacent.begin(), no_adjacent.end(),
                                    same_parity())
-              == no_adjacent.end());   // 同奇偶谓词下也不相邻
+              == no_adjacent.end());
 
   int adjacent_values[] = { 1, 2, 2, 3 };
   cxx14::forward_list<int> adjacent = make_forward_list(adjacent_values,
@@ -247,8 +224,6 @@ TEST(AlgorithmIteratorEdges, AdjacentFindBidirectionalEdges)
       cxx14::adjacent_find(adjacent.begin(), adjacent.end(), same_parity())));
 }
 
-// CONTRACT: algorithm:14
-// CONTRACT: algorithm:16
 TEST(AlgorithmIteratorEdges, MismatchAndEqualInputIterators)
 {
   std::istringstream first_stream("1 2 3 4");
@@ -283,8 +258,6 @@ TEST(AlgorithmIteratorEdges, MismatchAndEqualInputIterators)
       same_parity()));
 }
 
-// CONTRACT: algorithm:15
-// CONTRACT: algorithm:16
 TEST(AlgorithmIteratorEdges, EqualFourIteratorPredicateBranches)
 {
   int lhs_values[] = { 1, 2, 3 };
@@ -294,15 +267,12 @@ TEST(AlgorithmIteratorEdges, EqualFourIteratorPredicateBranches)
   int parity_bad_values[] = { 3, 4, 6 };
   cxx14::vector<int> parity_bad(parity_bad_values, parity_bad_values + 3);
 
-  // 谓词在某元素返回 false → 循环内提前 false。
   EXPECT_FALSE(cxx14::equal(lhs.begin(), lhs.end(), parity_bad.begin(),
                             parity_bad.end(), same_parity()));
-  // 循环走完两区间同时耗尽 → true。
   EXPECT_TRUE(cxx14::equal(lhs.begin(), lhs.end(), parity_ok.begin(),
                            parity_ok.end(), same_parity()));
 }
 
-// CONTRACT: algorithm:19
 TEST(AlgorithmIteratorEdges, SearchForwardPartialMatchAndPredicate)
 {
   int haystack_values[] = { 1, 1, 2, 1, 2, 3 };
@@ -325,14 +295,13 @@ TEST(AlgorithmIteratorEdges, SearchForwardPartialMatchAndPredicate)
                             needle.begin(), needle.begin())
               == haystack.begin());
 
-  int absent_values[] = { 4, 6 };   // 同奇偶谓词下 haystack 无连续两个偶数
+  int absent_values[] = { 4, 6 };
   cxx14::forward_list<int> absent = make_forward_list(absent_values,
                                                       absent_values + 2);
   EXPECT_TRUE(cxx14::search(haystack.begin(), haystack.end(),
                             absent.begin(), absent.end())
               == haystack.end());
 
-  // 谓词版（含单元素快速路径与部分匹配回退）。
   int parity_needle_values[] = { 2, 3 };
   cxx14::forward_list<int> parity_needle = make_forward_list(
       parity_needle_values, parity_needle_values + 2);
@@ -356,7 +325,6 @@ TEST(AlgorithmIteratorEdges, SearchForwardPartialMatchAndPredicate)
               == haystack.end());
 }
 
-// CONTRACT: algorithm:20
 TEST(AlgorithmIteratorEdges, SearchNForwardAndPredicateRuns)
 {
   int values[] = { 2, 1, 1, 2, 1, 1, 1 };
@@ -369,7 +337,6 @@ TEST(AlgorithmIteratorEdges, SearchNForwardAndPredicateRuns)
   EXPECT_TRUE(cxx14::search_n(sequence.begin(), sequence.end(), 5, 1)
               == sequence.end());
 
-  // 谓词版：命中后扫描到非匹配再继续找下一段。
   int pred_values[] = { 1, 5, 6, 2, 7, 8, 9 };
   cxx14::vector<int> pred_sequence(pred_values, pred_values + 7);
   EXPECT_EQ(4, static_cast<int>(cxx14::search_n(pred_sequence.begin(),
@@ -381,8 +348,6 @@ TEST(AlgorithmIteratorEdges, SearchNForwardAndPredicateRuns)
               == pred_sequence.end());
 }
 
-// CONTRACT: algorithm:17
-// CONTRACT: algorithm:18
 TEST(AlgorithmIteratorEdges, IsPermutationDuplicateSkip)
 {
   int lhs_values[] = { 1, 1, 2, 2 };
@@ -405,7 +370,6 @@ TEST(AlgorithmIteratorEdges, IsPermutationDuplicateSkip)
                                      different.end(), same_parity()));
 }
 
-// CONTRACT: algorithm:44
 TEST(AlgorithmIteratorEdges, RotateForwardAllSplits)
 {
   for (int n = 1; n <= 6; ++n)
@@ -426,7 +390,6 @@ TEST(AlgorithmIteratorEdges, RotateForwardAllSplits)
     }
 }
 
-// CONTRACT: algorithm:44
 TEST(AlgorithmIteratorEdges, RotateBidirectionalAllSplits)
 {
   for (int n = 1; n <= 6; ++n)
@@ -445,8 +408,6 @@ TEST(AlgorithmIteratorEdges, RotateBidirectionalAllSplits)
     }
 }
 
-// CONTRACT: algorithm:48
-// CONTRACT: algorithm:49
 TEST(AlgorithmIteratorEdges, UniquePredicateEmptyForwardRanges)
 {
   int values[] = { 1, 1, 2, 2, 3 };
@@ -464,7 +425,6 @@ TEST(AlgorithmIteratorEdges, UniquePredicateEmptyForwardRanges)
                                        same_parity()));
 }
 
-// CONTRACT: algorithm:51
 TEST(AlgorithmIteratorEdges, StablePartitionForwardIteratorFastPath)
 {
   int values[] = { 2, 1, 4, 3, 6, 5 };
@@ -474,7 +434,6 @@ TEST(AlgorithmIteratorEdges, StablePartitionForwardIteratorFastPath)
   EXPECT_EQ(3, list_position(sequence, point));
   EXPECT_TRUE(is_even()(*sequence.begin()));
 
-  // 全真 → 返回 last（__find_if_not 后 first==last 分支）。
   int all_values[] = { 2, 4, 6 };
   cxx14::forward_list<int> all = make_forward_list(all_values,
                                                    all_values + 3);
@@ -489,10 +448,8 @@ TEST(AlgorithmIteratorEdges, StablePartitionForwardIteratorFastPath)
   EXPECT_EQ(2, list_position(mixed, mixed_point));
 }
 
-// CONTRACT: algorithm:55
 TEST(AlgorithmIteratorEdges, SortInsertionSortPatterns)
 {
-  // 更大的随机/有序/逆序输入覆盖 __unguarded_linear_insert 的两个出口。
   const int n = 64;
   cxx14::vector<int> random_input = random_sequence(n, 20240401u);
   cxx14::sort(random_input.begin(), random_input.end());
@@ -512,7 +469,6 @@ TEST(AlgorithmIteratorEdges, SortInsertionSortPatterns)
   cxx14::sort(equal_input.begin(), equal_input.end());
   EXPECT_EQ(7, equal_input[n - 1]);
 
-  // 小输入（≤ 插入排序阈值）与恰好阈值边界。
   for (int size = 1; size <= 17; ++size)
     {
       cxx14::vector<int> input = random_sequence(size, 20240402u + size);
@@ -521,8 +477,6 @@ TEST(AlgorithmIteratorEdges, SortInsertionSortPatterns)
     }
 }
 
-// CONTRACT: algorithm:60
-// CONTRACT: algorithm:61
 TEST(AlgorithmIteratorEdges, IsSortedForwardBidirectionalEdges)
 {
   cxx14::list<int> empty;
@@ -545,11 +499,8 @@ TEST(AlgorithmIteratorEdges, IsSortedForwardBidirectionalEdges)
                                                     breaking.end())));
 }
 
-// CONTRACT: algorithm:66
-// CONTRACT: algorithm:67
 TEST(AlgorithmIteratorEdges, InplaceMergeAdaptiveBranches)
 {
-  // len1 <= len2（前向缓冲区路径）。
   int forward_values[] = { 1, 2, 5, 3, 4, 6, 7, 8 };
   cxx14::vector<int> forward_merge(forward_values, forward_values + 8);
   cxx14::inplace_merge(forward_merge.begin(), forward_merge.begin() + 3,
@@ -557,7 +508,6 @@ TEST(AlgorithmIteratorEdges, InplaceMergeAdaptiveBranches)
   for (int i = 1; i < 8; ++i) EXPECT_LE(forward_merge[i - 1],
                                         forward_merge[i]);
 
-  // len1 > len2 且左半区先耗尽（backward 合并早退分支）。
   int backward_values[] = { 3, 4, 5, 1, 2 };
   cxx14::vector<int> backward_merge(backward_values, backward_values + 5);
   cxx14::inplace_merge(backward_merge.begin(), backward_merge.begin() + 3,
@@ -565,7 +515,6 @@ TEST(AlgorithmIteratorEdges, InplaceMergeAdaptiveBranches)
   for (int i = 1; i < 5; ++i) EXPECT_LE(backward_merge[i - 1],
                                         backward_merge[i]);
 
-  // 双向迭代器版本（list）：len1 > len2 / len1 < len2 / 空半区。
   int list_values[] = { 1, 4, 5, 2, 3, 6 };
   cxx14::list<int> listed = make_list(list_values, list_values + 6);
   cxx14::list<int>::iterator middle = listed.begin();
@@ -580,10 +529,6 @@ TEST(AlgorithmIteratorEdges, InplaceMergeAdaptiveBranches)
   EXPECT_EQ(6u, empty_half.size());
 }
 
-// CONTRACT: algorithm:68
-// CONTRACT: algorithm:69
-// CONTRACT: algorithm:70
-// CONTRACT: algorithm:71
 TEST(AlgorithmIteratorEdges, SetOperationsSecondRangeSmaller)
 {
   int lhs_values[] = { 2, 4, 6 };
@@ -593,7 +538,7 @@ TEST(AlgorithmIteratorEdges, SetOperationsSecondRangeSmaller)
   int* difference_end = cxx14::set_difference(lhs_values, lhs_values + 3,
                                               rhs_values, rhs_values + 4,
                                               output);
-  EXPECT_EQ(output + 3, difference_end);   // 第二区间的 1,3,5 只推进不输出
+  EXPECT_EQ(output + 3, difference_end);
   EXPECT_EQ(2, output[0]);
 
   int* symmetric_end = cxx14::set_symmetric_difference(
@@ -611,7 +556,6 @@ TEST(AlgorithmIteratorEdges, SetOperationsSecondRangeSmaller)
   EXPECT_EQ(output, intersection_end);
 }
 
-// CONTRACT: algorithm:9
 TEST(AlgorithmIteratorEdges, FindFirstOfNonPredicateEdges)
 {
   int values[] = { 4, 5, 6, 7 };
@@ -636,7 +580,6 @@ TEST(AlgorithmIteratorEdges, FindFirstOfNonPredicateEdges)
               == forwarded.end());
 }
 
-// CONTRACT: algorithm:10
 TEST(AlgorithmIteratorEdges, AdjacentFindNonPredicateEdges)
 {
   int values[] = { 1, 2, 2, 3 };
@@ -656,7 +599,6 @@ TEST(AlgorithmIteratorEdges, AdjacentFindNonPredicateEdges)
       cxx14::adjacent_find(adjacent.begin(), adjacent.end())));
 }
 
-// CONTRACT: algorithm:13
 TEST(AlgorithmIteratorEdges, MismatchThirdFormInputPredicate)
 {
   std::istringstream first_stream("1 2 3 4");
@@ -678,7 +620,6 @@ TEST(AlgorithmIteratorEdges, MismatchThirdFormInputPredicate)
   EXPECT_TRUE(differing.first == cxx14::istream_iterator<int>());
 }
 
-// CONTRACT: algorithm:16
 TEST(AlgorithmIteratorEdges, EqualFourIteratorInputPredicate)
 {
   std::istringstream first_stream("1 2 3");
@@ -700,7 +641,6 @@ TEST(AlgorithmIteratorEdges, EqualFourIteratorInputPredicate)
       same_parity()));
 }
 
-// CONTRACT: algorithm:19
 TEST(AlgorithmIteratorEdges, SearchBidirectionalEdges)
 {
   int haystack_values[] = { 9, 1, 2, 1, 2, 3 };
@@ -719,7 +659,6 @@ TEST(AlgorithmIteratorEdges, SearchBidirectionalEdges)
   EXPECT_TRUE(cxx14::search(haystack.begin(), haystack.end(),
                             absent.begin(), absent.end())
               == haystack.end());
-  // 谓词版：单元素快速路径 + 无命中 + 多元素命中。
   int even_values[] = { 4 };
   cxx14::list<int> even = make_list(even_values, even_values + 1);
   EXPECT_EQ(2, list_position(haystack,
@@ -735,7 +674,6 @@ TEST(AlgorithmIteratorEdges, SearchBidirectionalEdges)
                     parity.end(), same_parity())));
 }
 
-// CONTRACT: algorithm:20
 TEST(AlgorithmIteratorEdges, SearchNBidirectionalAndPredicateMiss)
 {
   int values[] = { 2, 1, 1, 1, 3 };
@@ -751,10 +689,9 @@ TEST(AlgorithmIteratorEdges, SearchNBidirectionalAndPredicateMiss)
   cxx14::vector<int> pred_sequence(pred_values, pred_values + 6);
   EXPECT_TRUE(cxx14::search_n(pred_sequence.begin(), pred_sequence.end(),
                               2, 9, counting_greater())
-              == pred_sequence.end());   // 谓词版无命中
+              == pred_sequence.end());
 }
 
-// CONTRACT: algorithm:48
 TEST(AlgorithmIteratorEdges, UniqueNonPredicateEmptyAndFindPath)
 {
   int empty_values[] = { 0 };
@@ -768,7 +705,6 @@ TEST(AlgorithmIteratorEdges, UniqueNonPredicateEmptyAndFindPath)
       cxx14::unique(all_same.begin(), all_same.end())));
 }
 
-// CONTRACT: algorithm:55
 TEST(AlgorithmIteratorEdges, SortPointerIteratorPatterns)
 {
   const int n = 64;
@@ -798,7 +734,6 @@ TEST(AlgorithmIteratorEdges, SortPointerIteratorPatterns)
   EXPECT_EQ(9, equal_values[n - 1]);
 }
 
-// CONTRACT: algorithm:59
 TEST(AlgorithmIteratorEdges, NthElementPointerAndBothCutArms)
 {
   int values[64];
@@ -807,7 +742,6 @@ TEST(AlgorithmIteratorEdges, NthElementPointerAndBothCutArms)
   for (int i = 0; i < 20; ++i) EXPECT_LE(values[i], values[20]);
   for (int i = 21; i < 64; ++i) EXPECT_GE(values[i], values[20]);
 
-  // 已降序的区间上取靠前/靠后的 nth，覆盖 introselect 的两种切分分支。
   for (int nth = 1; nth < 64; nth += 31)
     {
       int descending[64];
@@ -820,7 +754,6 @@ TEST(AlgorithmIteratorEdges, NthElementPointerAndBothCutArms)
     }
 }
 
-// CONTRACT: algorithm:61
 TEST(AlgorithmIteratorEdges, IsSortedUntilComparatorEmptyEdges)
 {
   int empty_values[] = { 0 };
@@ -844,13 +777,12 @@ TEST(AlgorithmIteratorEdges, IsSortedUntilComparatorEmptyEdges)
               == empty.end());
 }
 
-// CONTRACT: algorithm:67
 TEST(AlgorithmIteratorEdges, InplaceMergeEndpointAndBidirectional)
 {
   int first_values[] = { 1, 3, 2, 4 };
   cxx14::vector<int> first(first_values, first_values + 4);
-  cxx14::inplace_merge(first.begin(), first.begin(), first.end());  // 空左半
-  cxx14::inplace_merge(first.begin(), first.end(), first.end());    // 空右半
+  cxx14::inplace_merge(first.begin(), first.begin(), first.end());
+  cxx14::inplace_merge(first.begin(), first.end(), first.end());
   EXPECT_EQ(1, first[0]);
 
   cxx14::list<int> listed = make_list(first_values, first_values + 4);
@@ -862,7 +794,6 @@ TEST(AlgorithmIteratorEdges, InplaceMergeEndpointAndBidirectional)
   cxx14::inplace_merge(listed.begin(), listed.end(), listed.end());
   EXPECT_EQ(4u, listed.size());
 
-  // list 上 len1 < len2 与 len1 > len2。
   int longer_values[] = { 1, 2, 3, 4, 5, 6 };
   cxx14::list<int> left_short = make_list(longer_values, longer_values + 6);
   cxx14::list<int>::iterator short_middle = left_short.begin();
@@ -880,11 +811,6 @@ TEST(AlgorithmIteratorEdges, InplaceMergeEndpointAndBidirectional)
   EXPECT_EQ(6u, left_long.size());
 }
 
-// CONTRACT: algorithm:68
-// CONTRACT: algorithm:69
-// CONTRACT: algorithm:70
-// CONTRACT: algorithm:71
-// CONTRACT: algorithm:72
 TEST(AlgorithmIteratorEdges, SetOperationsComparatorEdges)
 {
   int lhs_values[] = { 6, 4, 2 };
@@ -896,7 +822,6 @@ TEST(AlgorithmIteratorEdges, SetOperationsComparatorEdges)
   EXPECT_EQ(6, output[0]);
   EXPECT_EQ(1, output[5]);
 
-  // {6,4,2} 与 {5,3,1} 无交集 → 空输出。
   EXPECT_EQ(output, cxx14::set_intersection(lhs_values, lhs_values + 3,
                                             rhs_values, rhs_values + 3,
                                             output, counting_greater()));
@@ -921,14 +846,11 @@ TEST(AlgorithmIteratorEdges, SetOperationsComparatorEdges)
                               subset_values + 2, counting_greater()));
 }
 
-// CONTRACT: algorithm:79
-// CONTRACT: algorithm:80
-// CONTRACT: algorithm:84
 TEST(AlgorithmIteratorEdges, MinMaxTernaryAndReferenceArms)
 {
   const int small = 1;
   const int large = 2;
-  EXPECT_EQ(1, (cxx14::min)(large, small));    // b < a 分支
+  EXPECT_EQ(1, (cxx14::min)(large, small));
   EXPECT_EQ(2, (cxx14::max)(large, small));
   EXPECT_EQ(1, (cxx14::min)(large, small, counting_less()));
   EXPECT_EQ(2, (cxx14::max)(large, small, counting_less()));
@@ -942,8 +864,6 @@ TEST(AlgorithmIteratorEdges, MinMaxTernaryAndReferenceArms)
   EXPECT_EQ(2, reversed_comp.second);
 }
 
-// CONTRACT: algorithm:86
-// CONTRACT: algorithm:87
 TEST(AlgorithmIteratorEdges, PermutationEmptyAndSingleVectorIterators)
 {
   cxx14::vector<int> empty;
@@ -961,21 +881,16 @@ TEST(AlgorithmIteratorEdges, PermutationEmptyAndSingleVectorIterators)
   EXPECT_EQ(7, single[0]);
 }
 
-// CONTRACT: algorithm:81
-// CONTRACT: algorithm:82
 TEST(AlgorithmIteratorEdges, MinMaxElementComparatorUpdates)
 {
   int values[] = { 2, 3, 5, 1 };
   cxx14::vector<int> sequence(values, values + 4);
-  // greater 语义下"最小" = 最大值：3>2、5>3 时更新结果。
   EXPECT_EQ(5, *cxx14::min_element(sequence.begin(), sequence.end(),
                                    counting_greater()));
-  // less 语义下"最大" = 最大值：同样在 UPDATE 分支更新。
   EXPECT_EQ(5, *cxx14::max_element(sequence.begin(), sequence.end(),
                                    counting_less()));
 }
 
-// CONTRACT: algorithm:8
 TEST(AlgorithmIteratorEdges, FindEndPredicateBidirectionalEmptyNeedle)
 {
   int haystack_values[] = { 1, 2, 1, 2 };
@@ -990,7 +905,6 @@ TEST(AlgorithmIteratorEdges, FindEndPredicateBidirectionalEmptyNeedle)
                       needle.begin(), needle.end(), same_parity())));
 }
 
-// CONTRACT: algorithm:10
 TEST(AlgorithmIteratorEdges, AdjacentFindBidirectionalEmpty)
 {
   int empty_values[] = { 0 };
@@ -1006,8 +920,6 @@ TEST(AlgorithmIteratorEdges, AdjacentFindBidirectionalEmpty)
               == forward_single.end());
 }
 
-// CONTRACT: algorithm:13
-// CONTRACT: algorithm:14
 TEST(AlgorithmIteratorEdges, MismatchPredicateBidirectional)
 {
   int lhs_values[] = { 1, 2, 3 };
@@ -1024,7 +936,6 @@ TEST(AlgorithmIteratorEdges, MismatchPredicateBidirectional)
   EXPECT_EQ(2, list_position(rhs, four.second));
 }
 
-// CONTRACT: algorithm:16
 TEST(AlgorithmIteratorEdges, EqualFourIteratorPredicateBidirectional)
 {
   int lhs_values[] = { 1, 2, 3 };
@@ -1040,10 +951,8 @@ TEST(AlgorithmIteratorEdges, EqualFourIteratorPredicateBidirectional)
                             different.end(), same_parity()));
 }
 
-// CONTRACT: algorithm:19
 TEST(AlgorithmIteratorEdges, SearchPointerAndPartialAtEnd)
 {
-  // 部分匹配直到第一区间末尾 → 谓词版以 return __last1 退出（737 行）。
   int haystack_values[] = { 9, 9, 1, 9 };
   int needle_values[] = { 1, 2 };
   int parity_haystack[] = { 1, 3, 2, 5, 7, 4 };
@@ -1055,7 +964,6 @@ TEST(AlgorithmIteratorEdges, SearchPointerAndPartialAtEnd)
   EXPECT_TRUE(cxx14::search(haystack_values, haystack_values + 4,
                             needle_values, needle_values + 2, same_parity())
               == haystack_values + 4);
-  // 同奇偶谓词下 {2,4} 需要连续两个偶数：该区间没有 → 返回 last1。
   EXPECT_TRUE(cxx14::search(parity_haystack, parity_haystack + 6,
                             parity_needle, parity_needle + 2, same_parity())
               == parity_haystack + 6);
@@ -1067,7 +975,6 @@ TEST(AlgorithmIteratorEdges, SearchPointerAndPartialAtEnd)
               == haystack_values);
 }
 
-// CONTRACT: algorithm:20
 TEST(AlgorithmIteratorEdges, SearchNPredicateForwardAndList)
 {
   int values[] = { 1, 5, 6, 2, 7, 8, 9 };
@@ -1091,8 +998,6 @@ TEST(AlgorithmIteratorEdges, SearchNPredicateForwardAndList)
                       counting_greater())));
 }
 
-// CONTRACT: algorithm:34
-// CONTRACT: algorithm:48
 TEST(AlgorithmIteratorEdges, UniquePredicatePointerInstantiation)
 {
   int values[] = { 1, 1, 2, 2, 3 };
@@ -1107,11 +1012,8 @@ TEST(AlgorithmIteratorEdges, UniquePredicatePointerInstantiation)
               == empty_values);
 }
 
-// CONTRACT: algorithm:55
-// CONTRACT: algorithm:56
 TEST(AlgorithmIteratorEdges, SortComparatorInstantiationMatrix)
 {
-  // 指针迭代器 + 计次/抛异常比较器：覆盖 __unguarded_linear_insert 调用点。
   int values[] = { 4, 3, 2, 1, 5 };
   cxx14::sort(values, values + 5, counting_less());
   EXPECT_EQ(1, values[0]);
@@ -1131,14 +1033,12 @@ TEST(AlgorithmIteratorEdges, SortComparatorInstantiationMatrix)
                                   algorithm_test_support::throwing_less()),
                algorithm_test_support::comparison_failure);
 
-  // 插入排序内部：第一次比较 false、第二次比较抛（覆盖 __unguarded_linear_insert）。
   int later_throwing[] = { 2, 3, 1 };
   EXPECT_THROW(cxx14::sort(later_throwing, later_throwing + 3,
                            throwing_after_one()),
                algorithm_test_support::comparison_failure);
 }
 
-// CONTRACT: algorithm:59
 TEST(AlgorithmIteratorEdges, NthElementComparatorInstantiation)
 {
   int values[] = { 5, 1, 4, 2, 3, 6 };
@@ -1150,7 +1050,6 @@ TEST(AlgorithmIteratorEdges, NthElementComparatorInstantiation)
   EXPECT_EQ(5, descending_values[1]);
 }
 
-// CONTRACT: algorithm:61
 TEST(AlgorithmIteratorEdges, IsSortedUntilComparatorForward)
 {
   int empty_values[] = { 0 };
@@ -1166,8 +1065,6 @@ TEST(AlgorithmIteratorEdges, IsSortedUntilComparatorForward)
                                                    counting_less()));
 }
 
-// CONTRACT: algorithm:66
-// CONTRACT: algorithm:67
 TEST(AlgorithmIteratorEdges, InplaceMergePointerEarlyReturns)
 {
   int values[] = { 1, 2, 3 };
@@ -1175,7 +1072,6 @@ TEST(AlgorithmIteratorEdges, InplaceMergePointerEarlyReturns)
   cxx14::inplace_merge(values, values + 3, values + 3);
   EXPECT_EQ(1, values[0]);
 
-  // 指针 + 谓词版。
   int merge_values[] = { 1, 3, 2, 4 };
   cxx14::inplace_merge(merge_values, merge_values + 2, merge_values + 4);
   EXPECT_EQ(1, merge_values[0]);
@@ -1187,17 +1083,12 @@ TEST(AlgorithmIteratorEdges, InplaceMergePointerEarlyReturns)
   EXPECT_EQ(5, desc_values[0]);
 }
 
-// CONTRACT: algorithm:68
-// CONTRACT: algorithm:70
-// CONTRACT: algorithm:71
-// CONTRACT: algorithm:72
 TEST(AlgorithmIteratorEdges, SetOperationsPointerAndComparatorArms)
 {
   int lhs_values[] = { 6, 4 };
   int rhs_values[] = { 5, 3, 1 };
   int output[8] = { 0, 0, 0, 0, 0, 0, 0, 0 };
 
-  // 指针迭代器 + 默认比较。
   EXPECT_EQ(output + 5, cxx14::set_union(lhs_values, lhs_values + 2,
                                          rhs_values, rhs_values + 3, output));
   EXPECT_EQ(output + 2, cxx14::set_difference(lhs_values, lhs_values + 2,
@@ -1206,7 +1097,6 @@ TEST(AlgorithmIteratorEdges, SetOperationsPointerAndComparatorArms)
   EXPECT_EQ(output + 5, cxx14::set_symmetric_difference(
       lhs_values, lhs_values + 2, rhs_values, rhs_values + 3, output));
 
-  // 谓词版：第二区间先耗尽的差集路径。
   int comp_lhs[] = { 6, 2 };
   int comp_rhs[] = { 5, 3, 1 };
   EXPECT_EQ(output + 2, cxx14::set_difference(comp_lhs, comp_lhs + 2,
@@ -1221,7 +1111,6 @@ TEST(AlgorithmIteratorEdges, SetOperationsPointerAndComparatorArms)
                               counting_greater()));
 }
 
-// CONTRACT: algorithm:84
 TEST(AlgorithmIteratorEdges, MinMaxComparatorBothArms)
 {
   const int small = 1;
@@ -1236,9 +1125,6 @@ TEST(AlgorithmIteratorEdges, MinMaxComparatorBothArms)
   EXPECT_EQ(2, descending.second);
 }
 
-// CONTRACT: algorithm:5
-// CONTRACT: algorithm:6
-// CONTRACT: algorithm:7
 TEST(AlgorithmIteratorEdges, FindIfPointerInstantiationAllSlots)
 {
   for (int length = 4; length <= 7; ++length)
@@ -1264,9 +1150,6 @@ TEST(AlgorithmIteratorEdges, FindIfPointerInstantiationAllSlots)
     }
 }
 
-// CONTRACT: algorithm:8
-// CONTRACT: algorithm:9
-// CONTRACT: algorithm:10
 TEST(AlgorithmIteratorEdges, FindFamilyPointerAndVectorEmptyPredicate)
 {
   int haystack_values[] = { 1, 2, 3 };
@@ -1296,10 +1179,6 @@ TEST(AlgorithmIteratorEdges, FindFamilyPointerAndVectorEmptyPredicate)
               == forwarded.end());
 }
 
-// CONTRACT: algorithm:13
-// CONTRACT: algorithm:14
-// CONTRACT: algorithm:15
-// CONTRACT: algorithm:16
 TEST(AlgorithmIteratorEdges, MismatchEqualPointerEmptyRanges)
 {
   int values[] = { 1, 2, 3 };
@@ -1312,8 +1191,6 @@ TEST(AlgorithmIteratorEdges, MismatchEqualPointerEmptyRanges)
   EXPECT_TRUE(cxx14::equal(values, values, other, other, same_parity()));
 }
 
-// CONTRACT: algorithm:19
-// CONTRACT: algorithm:20
 TEST(AlgorithmIteratorEdges, SearchPointerPredicateFastPaths)
 {
   int haystack_values[] = { 9, 1, 2, 3 };
@@ -1328,7 +1205,7 @@ TEST(AlgorithmIteratorEdges, SearchPointerPredicateFastPaths)
               == haystack_values);
   EXPECT_TRUE(cxx14::search(haystack_values, haystack_values + 4,
                             needle_values, needle_values + 2, same_parity())
-              != haystack_values);   // 谓词版命中（1 与 1、2 与 2 同奇偶）
+              != haystack_values);
   EXPECT_TRUE(cxx14::search_n(haystack_values, haystack_values + 4, 0, 1,
                               counting_greater())
               == haystack_values);
@@ -1344,7 +1221,6 @@ TEST(AlgorithmIteratorEdges, SearchPointerPredicateFastPaths)
                                 - runs_values));
 }
 
-// CONTRACT: algorithm:48
 TEST(AlgorithmIteratorEdges, UniquePredicateVectorEmpty)
 {
   cxx14::vector<int> empty;
@@ -1359,8 +1235,6 @@ TEST(AlgorithmIteratorEdges, UniquePredicateVectorEmpty)
                                 - values.begin()));
 }
 
-// CONTRACT: algorithm:55
-// CONTRACT: algorithm:56
 TEST(AlgorithmIteratorEdges, SortReverseAndGreaterPointerPatterns)
 {
   int values[32];
@@ -1380,7 +1254,6 @@ TEST(AlgorithmIteratorEdges, SortReverseAndGreaterPointerPatterns)
   EXPECT_EQ(1, single_values[0]);
 }
 
-// CONTRACT: algorithm:59
 TEST(AlgorithmIteratorEdges, NthElementGreaterPointer)
 {
   int values[16];
@@ -1391,8 +1264,6 @@ TEST(AlgorithmIteratorEdges, NthElementGreaterPointer)
   for (int i = 6; i < 16; ++i) EXPECT_LE(values[i], values[5]);
 }
 
-// CONTRACT: algorithm:60
-// CONTRACT: algorithm:61
 TEST(AlgorithmIteratorEdges, IsSortedUntilPointerDefaultEdges)
 {
   int empty_values[] = { 0 };
@@ -1405,8 +1276,6 @@ TEST(AlgorithmIteratorEdges, IsSortedUntilPointerDefaultEdges)
             cxx14::is_sorted_until(break_values, break_values + 2));
 }
 
-// CONTRACT: algorithm:66
-// CONTRACT: algorithm:67
 TEST(AlgorithmIteratorEdges, InplaceMergePointerComparatorEndpoints)
 {
   int values[] = { 1, 2 };
@@ -1421,14 +1290,8 @@ TEST(AlgorithmIteratorEdges, InplaceMergePointerComparatorEndpoints)
   EXPECT_EQ(1, descending[3]);
 }
 
-// CONTRACT: algorithm:68
-// CONTRACT: algorithm:69
-// CONTRACT: algorithm:70
-// CONTRACT: algorithm:71
-// CONTRACT: algorithm:72
 TEST(AlgorithmIteratorEdges, SetOperationsCompAllShapes)
 {
-  // 升序输入 + greater 比较器 → 请求降序结果；两侧长度不等覆盖三种推进。
   int lhs_values[] = { 9, 7, 5, 3 };
   int rhs_values[] = { 8, 6, 4, 2, 1 };
   int output[16] = { 0, 0, 0, 0, 0, 0, 0, 0,
@@ -1452,11 +1315,8 @@ TEST(AlgorithmIteratorEdges, SetOperationsCompAllShapes)
                               subset_values + 2, counting_greater()));
 }
 
-// CONTRACT: algorithm:2
-// CONTRACT: algorithm:3
 TEST(AlgorithmIteratorEdges, AnyOfNoneOfRandomAccessAllSlots)
 {
-  // random_access __find_if 的 4 槽展开：any_of/none_of 在每个槽命中/未命中。
   for (int length = 4; length <= 7; ++length)
     {
       int values[8];
@@ -1473,8 +1333,6 @@ TEST(AlgorithmIteratorEdges, AnyOfNoneOfRandomAccessAllSlots)
     }
 }
 
-// CONTRACT: algorithm:8
-// CONTRACT: algorithm:9
 TEST(AlgorithmIteratorEdges, FindEndAndFirstOfMixedIteratorTypes)
 {
   int haystack_values[] = { 1, 2, 1, 2 };
@@ -1502,10 +1360,6 @@ TEST(AlgorithmIteratorEdges, FindEndAndFirstOfMixedIteratorTypes)
       list_needle.begin(), list_needle.end()) - vector_haystack.begin()));
 }
 
-// CONTRACT: algorithm:13
-// CONTRACT: algorithm:14
-// CONTRACT: algorithm:15
-// CONTRACT: algorithm:16
 TEST(AlgorithmIteratorEdges, MismatchEqualMixedIteratorExhaustion)
 {
   int longer_values[] = { 1, 2, 3, 4 };
@@ -1513,7 +1367,6 @@ TEST(AlgorithmIteratorEdges, MismatchEqualMixedIteratorExhaustion)
   cxx14::list<int> longer = make_list(longer_values, longer_values + 4);
   cxx14::vector<int> shorter(shorter_values, shorter_values + 2);
 
-  // 第二区间先耗尽：4 迭代器 mismatch 两形态。
   cxx14::pair<cxx14::list<int>::iterator, cxx14::vector<int>::iterator>
       no_pred = cxx14::mismatch(longer.begin(), longer.end(), shorter.begin(),
                                 shorter.end());
@@ -1526,7 +1379,6 @@ TEST(AlgorithmIteratorEdges, MismatchEqualMixedIteratorExhaustion)
   EXPECT_EQ(2, list_position(longer, with_pred.first));
   EXPECT_TRUE(with_pred.second == shorter.end());
 
-  // 3 迭代器版本按第一区间长度推进。
   cxx14::pair<cxx14::list<int>::iterator, cxx14::vector<int>::iterator>
       three = cxx14::mismatch(longer.begin(), longer.begin(),
                               shorter.begin(), same_parity());
@@ -1537,14 +1389,12 @@ TEST(AlgorithmIteratorEdges, MismatchEqualMixedIteratorExhaustion)
   cxx14::vector<int>::iterator one_element = shorter.begin();
   ++one_element;
 
-  // equal 4 迭代器谓词版：两区间同时耗尽 = true；长度不等 = false。
   EXPECT_TRUE(cxx14::equal(longer.begin(), two_elements, shorter.begin(),
                            shorter.end(), same_parity()));
   EXPECT_FALSE(cxx14::equal(longer.begin(), longer.end(), shorter.begin(),
                             one_element, same_parity()));
 }
 
-// CONTRACT: algorithm:19
 TEST(AlgorithmIteratorEdges, SearchMixedIteratorTypes)
 {
   int haystack_values[] = { 9, 1, 2, 1, 2, 3 };
@@ -1574,7 +1424,6 @@ TEST(AlgorithmIteratorEdges, SearchMixedIteratorTypes)
       cxx14::search(forward_haystack.begin(), forward_haystack.end(),
                     list_needle.begin(), list_needle.end(), same_parity())));
 
-  // 单元素 needle 的谓词快速路径（混合类型）。
   int single_values[] = { 5 };
   cxx14::vector<int> single(single_values, single_values + 1);
   EXPECT_EQ(0, list_position(haystack,
@@ -1582,7 +1431,6 @@ TEST(AlgorithmIteratorEdges, SearchMixedIteratorTypes)
                     single.end(), same_parity())));
 }
 
-// CONTRACT: algorithm:10
 TEST(AlgorithmIteratorEdges, AdjacentFindForwardEmpty)
 {
   int empty_values[] = { 0 };
@@ -1591,11 +1439,9 @@ TEST(AlgorithmIteratorEdges, AdjacentFindForwardEmpty)
   EXPECT_TRUE(cxx14::adjacent_find(empty.begin(), empty.end()) == empty.end());
 }
 
-// CONTRACT: algorithm:20
 TEST(AlgorithmIteratorEdges, SearchNPredicatePointerPartialRunContinues)
 {
   int values[] = { 6, 7, 1, 8, 9, 10 };
-  // pred(element, 5) = element > 5：6,7 之后被 1 打断，再找到 8,9,10。
   EXPECT_EQ(3, static_cast<int>(cxx14::search_n(values, values + 6, 3, 5,
                                                 counting_greater())
                                 - values));
@@ -1607,7 +1453,6 @@ TEST(AlgorithmIteratorEdges, SearchNPredicatePointerPartialRunContinues)
               == none_values + 3);
 }
 
-// CONTRACT: algorithm:59
 TEST(AlgorithmIteratorEdges, NthElementPointerMoreCutShapes)
 {
   int values[33];
@@ -1622,7 +1467,6 @@ TEST(AlgorithmIteratorEdges, NthElementPointerMoreCutShapes)
     }
 }
 
-// CONTRACT: algorithm:9
 TEST(AlgorithmIteratorEdges, FindFirstOfMixedExtraShapes)
 {
   int haystack_values[] = { 5, 5, 7, 9 };
@@ -1650,7 +1494,6 @@ TEST(AlgorithmIteratorEdges, FindFirstOfMixedExtraShapes)
   EXPECT_EQ(2, static_cast<int>(pointer_result - haystack_values));
 }
 
-// CONTRACT: algorithm:10
 TEST(AlgorithmIteratorEdges, AdjacentFindAtLastPosition)
 {
   int values[] = { 1, 2, 3, 3 };
@@ -1664,7 +1507,6 @@ TEST(AlgorithmIteratorEdges, AdjacentFindAtLastPosition)
       cxx14::adjacent_find(forwarded.begin(), forwarded.end())));
 }
 
-// CONTRACT: algorithm:19
 TEST(AlgorithmIteratorEdges, SearchPredicateMatchAtFirstAndExhausted)
 {
   int haystack_values[] = { 1, 2, 3, 4 };
@@ -1676,14 +1518,13 @@ TEST(AlgorithmIteratorEdges, SearchPredicateMatchAtFirstAndExhausted)
                                               needle.begin(), needle.end(),
                                               same_parity())
                                 - haystack.begin()));
-  int unmatched_needle[] = { 5, 5 };   // 同奇偶谓词下 {1,2} 不匹配 (odd,odd)
+  int unmatched_needle[] = { 5, 5 };
   cxx14::list<int> unmatched = make_list(unmatched_needle,
                                          unmatched_needle + 2);
   EXPECT_TRUE(cxx14::search(haystack.begin(), haystack.end(),
                             unmatched.begin(), unmatched.end(),
                             same_parity())
               == haystack.end());
-  // 单元素且命中第一个。
   int single_values[] = { 1 };
   cxx14::list<int> single = make_list(single_values, single_values + 1);
   EXPECT_EQ(0, static_cast<int>(cxx14::search(haystack.begin(),
@@ -1692,7 +1533,6 @@ TEST(AlgorithmIteratorEdges, SearchPredicateMatchAtFirstAndExhausted)
                                 - haystack.begin()));
 }
 
-// CONTRACT: algorithm:20
 TEST(AlgorithmIteratorEdges, SearchNPredicateShortRuns)
 {
   int values[] = { 1, 6, 2, 7, 8, 9 };
@@ -1702,14 +1542,13 @@ TEST(AlgorithmIteratorEdges, SearchNPredicateShortRuns)
   int ending_values[] = { 1, 2, 6, 7 };
   EXPECT_TRUE(cxx14::search_n(ending_values, ending_values + 4, 2, 6,
                               counting_greater())
-              == ending_values + 4);   // 只有 7 一个 >6
+              == ending_values + 4);
   int run_values[] = { 1, 6, 7, 8, 2 };
   EXPECT_EQ(2, static_cast<int>(cxx14::search_n(run_values, run_values + 5,
                                                 2, 6, counting_greater())
                                 - run_values));
 }
 
-// CONTRACT: algorithm:59
 TEST(AlgorithmIteratorEdges, NthElementDuplicateHeavy)
 {
   for (int n = 17; n <= 40; n += 7)
@@ -1727,7 +1566,6 @@ TEST(AlgorithmIteratorEdges, NthElementDuplicateHeavy)
     }
 }
 
-// CONTRACT: algorithm:61
 TEST(AlgorithmIteratorEdges, IsSortedUntilMoreInstantiations)
 {
   cxx14::vector<int> empty;
@@ -1747,7 +1585,6 @@ TEST(AlgorithmIteratorEdges, IsSortedUntilMoreInstantiations)
                                 - deque_values.begin()));
 }
 
-// CONTRACT: algorithm:67
 TEST(AlgorithmIteratorEdges, InplaceMergeMoveOnlyEndpoints)
 {
   algorithm_test_support::move_only values[2];
@@ -1764,15 +1601,8 @@ TEST(AlgorithmIteratorEdges, InplaceMergeMoveOnlyEndpoints)
   EXPECT_EQ(2, values[1].value());
 }
 
-// CONTRACT: algorithm:19
-// CONTRACT: algorithm:20
-// CONTRACT: algorithm:55
-// CONTRACT: algorithm:59
-// CONTRACT: algorithm:61
 TEST(AlgorithmIteratorEdges, LateThrowingCallablesExerciseLoopArms)
 {
-  // 谓词/比较器在「若干次正常调用之后」才抛：先走完循环的两条边，再验证
-  // 异常透传（锁定谓词/比较器异常透传契约，同时覆盖循环分支臂）。
   int values[8] = { 3, 1, 4, 1, 5, 9, 2, 6 };
   EXPECT_THROW(cxx14::sort(values, values + 8, late_throwing_less()),
                algorithm_test_support::comparison_failure);
@@ -1817,7 +1647,6 @@ TEST(AlgorithmIteratorEdges, LateThrowingCallablesExerciseLoopArms)
                algorithm_test_support::comparison_failure);
 }
 
-// CONTRACT: algorithm:67
 TEST(AlgorithmIteratorEdges, InplaceMergeTotalEmptyRanges)
 {
   int values[] = { 1, 2 };

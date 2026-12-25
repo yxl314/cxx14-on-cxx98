@@ -1,26 +1,3 @@
-// Range v3 library
-//
-//  Copyright Eric Niebler 2014-present
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-//
-// The implementation of array has been adapted from libc++
-// (http://libcxx.llvm.org).
-//
-//===----------------------------------------------------------------------===//
-//
-//                     The LLVM Compiler Infrastructure
-//
-// This file is dual licensed under the MIT and the University of Illinois Open
-// Source Licenses. See LICENSE.TXT for details.
-//
-//===----------------------------------------------------------------------===//
-
 #ifndef RANGES_V3_TEST_ARRAY_HPP
 #define RANGES_V3_TEST_ARRAY_HPP
 
@@ -35,8 +12,6 @@
 
 namespace test {
 
-    /// \addtogroup group-utility
-    /// A std::array with constexpr support
     template<typename T, std::size_t N>
     struct array
     {
@@ -55,135 +30,132 @@ namespace test {
 
         value_type elems_[N > 0 ? N : 1];
 
-        constexpr /*c++14*/ void fill(const value_type& u)
+        constexpr  void fill(const value_type& u)
         {
             ranges::fill_n(elems_, N, u);
         }
-        constexpr /*c++14*/
+        constexpr
         void swap(array& a) noexcept(ranges::is_nothrow_swappable<T>::value)
         {
             ranges::swap_ranges(elems_, elems_ + N, a.elems_);
         }
-         // iterators:
-        constexpr /*c++14*/
+        constexpr
         iterator begin() noexcept
         {
             return iterator(elems_);
         }
-        constexpr /*c++14*/
+        constexpr
         const_iterator begin() const noexcept
         {
             return const_iterator(elems_);
         }
-        constexpr /*c++14*/
+        constexpr
         iterator end() noexcept
         {
             return iterator(elems_ + N);
         }
-        constexpr /*c++14*/
+        constexpr
         const_iterator end() const noexcept
         {
             return const_iterator(elems_ + N);
         }
-        constexpr /*c++14*/
+        constexpr
         reverse_iterator rbegin() noexcept
         {
             return reverse_iterator(end());
         }
-        constexpr /*c++14*/
+        constexpr
         const_reverse_iterator rbegin() const noexcept
         {
             return const_reverse_iterator(end());
         }
-        constexpr /*c++14*/
+        constexpr
         reverse_iterator rend() noexcept
         {
             return reverse_iterator(begin());
         }
-        constexpr /*c++14*/
+        constexpr
         const_reverse_iterator rend() const noexcept
         {
             return const_reverse_iterator(begin());
         }
-        constexpr /*c++14*/
+        constexpr
         const_iterator cbegin() const noexcept
         {
             return begin();
         }
-        constexpr /*c++14*/
+        constexpr
         const_iterator cend() const noexcept
         {
             return end();
         }
-        constexpr /*c++14*/
+        constexpr
         const_reverse_iterator crbegin() const noexcept
         {
             return rbegin();
         }
-        constexpr /*c++14*/
+        constexpr
         const_reverse_iterator crend() const noexcept
         {
             return rend();
         }
-        // capacity:
-        constexpr /*c++14*/
+        constexpr
         size_type size() const noexcept
         {
             return N;
         }
-        constexpr /*c++14*/
+        constexpr
         size_type max_size() const noexcept
         {
             return N;
         }
-        constexpr /*c++14*/
+        constexpr
         bool empty() const noexcept
         {
             return N == 0;
         }
-         // element access:
-        constexpr /*c++14*/ reference operator[](size_type n)
+        constexpr  reference operator[](size_type n)
         {
             return elems_[n];
         }
-        constexpr /*c++14*/ const_reference operator[](size_type n) const
+        constexpr  const_reference operator[](size_type n) const
         {
             return elems_[n];
         }
-        constexpr /*c++14*/ reference at(size_type n)
+        constexpr  reference at(size_type n)
         {
             if (n >= N)
                 throw std::out_of_range("array::at");
             return elems_[n];
         }
-        constexpr /*c++14*/ const_reference at(size_type n) const
+        constexpr  const_reference at(size_type n) const
         {
             if (n >= N)
                 throw std::out_of_range("array::at");
             return elems_[n];
         }
-        constexpr /*c++14*/ reference front()
+        constexpr  reference front()
         {
             return elems_[0];
         }
-        constexpr /*c++14*/ const_reference front() const
+        constexpr  const_reference front() const
         {
             return elems_[0];
         }
-        constexpr /*c++14*/ reference back()
+        constexpr  reference back()
         {
             return elems_[N > 0 ? N-1 : 0];
         }
-        constexpr /*c++14*/ const_reference back() const
+        constexpr  const_reference back() const
         {
             return elems_[N > 0 ? N-1 : 0];
         }
-        constexpr /*c++14*/
+        constexpr
         value_type* data() noexcept
         {
             return elems_;
         }
-        constexpr /*c++14*/
+        constexpr
         const value_type* data() const noexcept
         {
             return elems_;
@@ -191,35 +163,35 @@ namespace test {
     };
 
     template<class T, size_t N>
-    constexpr /*c++14*/
+    constexpr
     bool
     operator==(const array<T, N>& x, const array<T, N>& y)
     {
         return ranges::equal(x.elems_, x.elems_ + N, y.elems_);
     }
     template<class T, size_t N>
-    constexpr /*c++14*/
+    constexpr
     bool
     operator!=(const array<T, N>& x, const array<T, N>& y)
     {
         return !(x == y);
     }
     template<class T, size_t N>
-    constexpr /*c++14*/
+    constexpr
     bool
     operator<(const array<T, N>& x, const array<T, N>& y)
     {
         return ranges::lexicographical_compare(x.elems_, x.elems_ + N, y.elems_, y.elems_ + N);
     }
     template<class T, size_t N>
-    constexpr /*c++14*/
+    constexpr
     bool
     operator>(const array<T, N>& x, const array<T, N>& y)
     {
         return y < x;
     }
     template<class T, size_t N>
-    constexpr /*c++14*/
+    constexpr
     bool
     operator<=(const array<T, N>& x, const array<T, N>& y)
     {
@@ -227,7 +199,7 @@ namespace test {
     }
 
     template<class T, size_t N>
-    constexpr /*c++14*/
+    constexpr
     bool
     operator>=(const array<T, N>& x, const array<T, N>& y)
     {
@@ -235,7 +207,7 @@ namespace test {
     }
 
     template<class T, size_t N>
-    constexpr /*c++14*/
+    constexpr
     auto swap(array<T, N>& x, array<T, N>& y)
     noexcept(ranges::is_nothrow_swappable<T>::value)
     -> typename std::enable_if<ranges::is_swappable<T>::value, void>::type
@@ -244,7 +216,7 @@ namespace test {
     }
 
     template<size_t I, class T, size_t N>
-    constexpr /*c++14*/
+    constexpr
     T& get(array<T, N>& a) noexcept
     {
         static_assert(I < N, "Index out of bounds in ranges::get<> (ranges::array)");
@@ -252,7 +224,7 @@ namespace test {
     }
 
     template<size_t I, class T, size_t N>
-    constexpr /*c++14*/
+    constexpr
     const T& get(const array<T, N>& a) noexcept
     {
         static_assert(I < N, "Index out of bounds in ranges::get<> (const ranges::array)");
@@ -260,7 +232,7 @@ namespace test {
     }
 
     template<size_t I, class T, size_t N>
-    constexpr /*c++14*/
+    constexpr
     T && get(array<T, N>&& a) noexcept
     {
         static_assert(I < N, "Index out of bounds in ranges::get<> (ranges::array &&)");
@@ -268,14 +240,14 @@ namespace test {
     }
 
     template<class T, std::size_t N>
-    constexpr /*c++14*/ void swap(array<T, N>& a, array<T, N>& b) {
+    constexpr  void swap(array<T, N>& a, array<T, N>& b) {
         for(std::size_t i = 0; i != N; ++i) {
             auto tmp = std::move(a[i]);
             a[i] = std::move(b[i]);
             b[i] = std::move(tmp);
         }
     }
-}  // namespace test
+}
 
 RANGES_DIAGNOSTIC_PUSH
 RANGES_DIAGNOSTIC_IGNORE_MISMATCHED_TAGS
@@ -294,8 +266,8 @@ class tuple_element<I, test::array<T, N> >
     using type = T;
 };
 
-}  // namespace std
+}
 
 RANGES_DIAGNOSTIC_POP
 
-#endif // RANGES_V3_TEST_ARRAY_HPP
+#endif

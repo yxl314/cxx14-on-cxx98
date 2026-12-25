@@ -1,5 +1,3 @@
-// Copyright (C) 2010  Davis E. King (davis@dlib.net)
-// License: Boost Software License   See LICENSE.txt for the full license.
 #ifndef DLIB_CONSOLE_PROGRESS_INDiCATOR_Hh_
 #define DLIB_CONSOLE_PROGRESS_INDiCATOR_Hh_
 
@@ -11,80 +9,26 @@
 namespace dlib
 {
 
-// ----------------------------------------------------------------------------------------
-
     class console_progress_indicator
     {
-        /*!
-            WHAT THIS OBJECT REPRESENTS
-                This object is a tool for reporting how long a task will take
-                to complete.  
-
-                For example, consider the following bit of code:
-
-                    console_progress_indicator pbar(100)
-                    for (int i = 1; i <= 100; ++i)
-                    {
-                        pbar.print_status(i);
-                        long_running_operation();
-                    }
-
-                The above code will print a message to the console each iteration
-                which shows how much time is remaining until the loop terminates.
-        !*/
 
     public:
 
         inline explicit console_progress_indicator (
             double target_value 
         ); 
-        /*!
-            ensures
-                - #target() == target_value
-        !*/
 
         inline void reset (
             double target_value
         );
-        /*!
-            ensures
-                - #target() == target_value
-                - performs the equivalent of:
-                    *this = console_progress_indicator(target_value)
-                    (i.e. resets this object with a new target value)
-
-        !*/
 
         inline double target (
         ) const;
-        /*!
-            ensures
-                - This object attempts to measure how much time is
-                  left until we reach a certain targeted value.  This
-                  function returns that targeted value.
-        !*/
 
         inline bool print_status (
             double cur,
             bool always_print = false
         );
-        /*!
-            ensures
-                - print_status() assumes it is called with values which are linearly 
-                  approaching target().  It will attempt to predict how much time is 
-                  remaining until cur becomes equal to target().
-                - prints a status message to the screen which indicates how much
-                  more time is left until cur is equal to target()
-                - if (always_print) then
-                    - This function prints to the screen each time it is called.
-                - else
-                    - This function throttles the printing so that at most 1 message is
-                      printed each second.  Note that it won't print anything to the screen
-                      until about one second has elapsed.  This means that the first call
-                      to print_status() never prints to the screen.
-                - This function returns true if it prints to the screen and false
-                  otherwise. 
-        !*/
 
     private:
 
@@ -96,12 +40,6 @@ namespace dlib
         time_t last_time;
 
     };
-
-// ----------------------------------------------------------------------------------------
-// ----------------------------------------------------------------------------------------
-//                               IMPLEMENTATION DETAILS
-// ----------------------------------------------------------------------------------------
-// ----------------------------------------------------------------------------------------
 
     console_progress_indicator::
     console_progress_indicator (
@@ -115,8 +53,6 @@ namespace dlib
     {
     }
 
-// ----------------------------------------------------------------------------------------
-
     bool console_progress_indicator::
     print_status (
         double cur,
@@ -125,9 +61,6 @@ namespace dlib
     {
         const time_t cur_time = std::time(0);
 
-        // if this is the first time print_status has been called
-        // then collect some information and exit.  We will print status
-        // on the next call.
         if (!seen_first_val)
         {
             start_time = cur_time;
@@ -143,7 +76,6 @@ namespace dlib
             double delta_t = static_cast<double>(cur_time - start_time);
             double delta_val = std::abs(cur - first_val);
 
-            // don't do anything if cur is equal to first_val
             if (delta_val < std::numeric_limits<double>::epsilon())
                 return false;
 
@@ -170,7 +102,6 @@ namespace dlib
                 std::cout << "Time remaining: " << seconds/60/60 << " hours.                 \r" << std::flush;
             }
 
-            // restore previous output flags and precision settings
             std::cout.flags(oldflags); 
             std::cout.precision(ss); 
 
@@ -180,16 +111,12 @@ namespace dlib
         return false;
     }
 
-// ----------------------------------------------------------------------------------------
-
     double console_progress_indicator::
     target (
     ) const
     {
         return target_val;
     }
-
-// ----------------------------------------------------------------------------------------
 
     void console_progress_indicator::
     reset (
@@ -199,9 +126,7 @@ namespace dlib
         *this = console_progress_indicator(target_value);
     }
 
-// ----------------------------------------------------------------------------------------
-
 }
 
-#endif // DLIB_CONSOLE_PROGRESS_INDiCATOR_Hh_
+#endif
 

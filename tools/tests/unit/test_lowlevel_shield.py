@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """底层屏蔽测试：外部进程只能经 ``tools/gate/proc.py`` 访问。
 
 两部分：
@@ -118,9 +117,6 @@ def test_production_tools_go_through_gate_proc():
         "\n".join(violations)
 
 
-# ---------------------------------------------------------------------------
-# gate.proc：Popen 风格封装（start / Proc.communicate / kill）
-# ---------------------------------------------------------------------------
 def _py(script):
     return [_PY, "-c", script]
 
@@ -163,9 +159,6 @@ def test_proc_communicate_timeout_then_kill_and_reap():
     assert handle.returncode not in (0, None)
 
 
-# ---------------------------------------------------------------------------
-# gate.proc：run_capture / run_input
-# ---------------------------------------------------------------------------
 def test_run_capture_separates_stderr_and_keeps_returncode():
     result = gate_proc.run_capture(_py(
         "import sys\n"

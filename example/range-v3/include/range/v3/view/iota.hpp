@@ -1,16 +1,3 @@
-/// \file
-// Range v3 library
-//
-//  Copyright Eric Niebler 2013-present
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-//
-
 #ifndef RANGES_V3_VIEW_IOTA_HPP
 #define RANGES_V3_VIEW_IOTA_HPP
 
@@ -41,14 +28,11 @@ RANGES_DIAGNOSTIC_IGNORE_TRUNCATION
 
 namespace ranges
 {
-    /// \cond
     namespace detail
     {
         template<std::size_t N, typename = void>
         struct promote_as_signed_
         {
-            // This shouldn't cause us to LOSE precision, but maybe it doesn't
-            // net us any either.
             static_assert(sizeof(std::intmax_t) * CHAR_BIT >= N,
                           "Possible extended integral type?");
             using difference_type = diffmax_t;
@@ -78,30 +62,23 @@ namespace ranges
             promote_as_signed_<sizeof(iter_difference_t<I>) * CHAR_BIT>,
             with_difference_type_<iter_difference_t<I>>>::difference_type;
 
-        // clang-format off
-        /// \concept _decrementable_
-        /// \brief The \c _decrementable_ concept
         template<typename I>
         CPP_requires(_decrementable_,
-            requires(I i) //
+            requires(I i)
             (
                 --i,
                 i--,
                 concepts::requires_<same_as<I&, decltype(--i)>>,
                 concepts::requires_<same_as<I, decltype(i--)>>
             ));
-        /// \concept decrementable_
-        /// \brief The \c decrementable_ concept
         template<typename I>
         CPP_concept decrementable_ =
             incrementable<I> &&
             CPP_requires_ref(detail::_decrementable_, I);
 
-        /// \concept _advanceable_
-        /// \brief The \c _advanceable_ concept
         template<typename I>
         CPP_requires(_advanceable_,
-            requires(I i, I const j, iota_difference_t<I> const n) //
+            requires(I i, I const j, iota_difference_t<I> const n)
             (
                 j - j,
                 i += n,
@@ -109,30 +86,19 @@ namespace ranges
                 static_cast<I>(j - n),
                 static_cast<I>(j + n),
                 static_cast<I>(n + j),
-                // NOT TO SPEC:
-                // Unsigned integers are advanceable, but subtracting them results in
-                // an unsigned integral, which is not the same as the difference type,
-                // which is signed.
                 concepts::requires_<convertible_to<decltype(j - j), iota_difference_t<I>>>,
                 concepts::requires_<same_as<I&, decltype(i += n)>>,
-                concepts::requires_<same_as<I&, decltype(i -= n)>> //,
-                // concepts::requires_<convertible_to<decltype(i - n), I>>,
-                // concepts::requires_<convertible_to<decltype(i + n), I>>,
-                // concepts::requires_<convertible_to<decltype(n + i), I>>
+                concepts::requires_<same_as<I&, decltype(i -= n)>>
             ));
-        /// \concept advanceable_
-        /// \brief The \c advanceable_ concept
         template<typename I>
         CPP_concept advanceable_ =
             decrementable_<I> && totally_ordered<I> &&
             CPP_requires_ref(detail::_advanceable_, I);
-        // clang-format on
 
         template(typename I)(
-            requires (!unsigned_integral<I>)) //
+            requires (!unsigned_integral<I>))
         void iota_advance_(I & i, iota_difference_t<I> n)
         {
-            // TODO: bounds-check this
             i += n;
         }
 
@@ -140,7 +106,6 @@ namespace ranges
             requires unsigned_integral<Int>)
         void iota_advance_(Int & i, iota_difference_t<Int> n)
         {
-            // TODO: bounds-check this
             if(n >= 0)
                 i += static_cast<Int>(n);
             else
@@ -148,7 +113,7 @@ namespace ranges
         }
 
         template(typename I)(
-            requires advanceable_<I> AND (!integral<I>)) //
+            requires advanceable_<I> AND (!integral<I>))
         iota_difference_t<I> iota_distance_(I const & i, I const & s)
         {
             return static_cast<iota_difference_t<I>>(s - i);
@@ -158,7 +123,6 @@ namespace ranges
             requires signed_integral<Int>)
         iota_difference_t<Int> iota_distance_(Int i0, Int i1)
         {
-            // TODO: bounds-check this
             return static_cast<iota_difference_t<Int>>(
                 static_cast<iota_difference_t<Int>>(i1) -
                 static_cast<iota_difference_t<Int>>(i0));
@@ -168,19 +132,13 @@ namespace ranges
             requires unsigned_integral<Int>)
         iota_difference_t<Int> iota_distance_(Int i0, Int i1)
         {
-            // TODO: bounds-check this
             return (i0 > i1) ? static_cast<iota_difference_t<Int>>(
                                    -static_cast<iota_difference_t<Int>>(i0 - i1))
                              : static_cast<iota_difference_t<Int>>(i1 - i0);
         }
-    } // namespace detail
-    /// \endcond
+    }
 
-    /// \addtogroup group-views
-    /// @{
-
-    /// An iota view in a closed range
-    template<typename From, typename To /* = From */>
+    template<typename From, typename To >
     struct RANGES_EMPTY_BASES closed_iota_view
       : view_facade<closed_iota_view<From, To>, finite>
     {
@@ -218,14 +176,14 @@ namespace ranges
                 return done_;
             }
             CPP_member
-            auto equal(cursor const & that) const //
+            auto equal(cursor const & that) const
                 -> CPP_ret(bool)(
                     requires equality_comparable<From>)
             {
                 return that.from_ == from_ && that.done_ == done_;
             }
             CPP_member
-            auto prev() //
+            auto prev()
                 -> CPP_ret(void)(
                     requires detail::decrementable_<From>)
             {
@@ -235,7 +193,7 @@ namespace ranges
                     --from_;
             }
             CPP_member
-            auto advance(difference_type n) //
+            auto advance(difference_type n)
                 -> CPP_ret(void)(
                     requires detail::advanceable_<From>)
             {
@@ -250,7 +208,7 @@ namespace ranges
                     detail::iota_advance_(from_, n + std::exchange(done_, false));
             }
             CPP_member
-            auto distance_to(cursor const & that) const //
+            auto distance_to(cursor const & that) const
                 -> CPP_ret(difference_type)(
                     requires detail::advanceable_<From>)
             {
@@ -259,7 +217,7 @@ namespace ranges
                        ((D)that.done_ - (D)done_);
             }
             CPP_member
-            auto distance_to(default_sentinel_t) const //
+            auto distance_to(default_sentinel_t) const
                 -> CPP_ret(difference_type)(
                     requires sized_sentinel_for<To, From>)
             {
@@ -280,14 +238,14 @@ namespace ranges
             return {from_, to_};
         }
         CPP_member
-        auto end_cursor() const //
+        auto end_cursor() const
             -> CPP_ret(cursor)(
                 requires same_as<From, To>)
         {
             return {to_, to_, true};
         }
         CPP_member
-        auto end_cursor() const //
+        auto end_cursor() const
             -> CPP_ret(default_sentinel_t)(
                 requires (!same_as<From, To>))
         {
@@ -319,12 +277,12 @@ namespace ranges
     template(typename From, typename To)(
         requires weakly_incrementable<From> AND semiregular<To> AND
         (!integral<From> || !integral<To> ||
-         cxx14::is_signed<From>::value == cxx14::is_signed<To>::value)) //
+         cxx14::is_signed<From>::value == cxx14::is_signed<To>::value))
         closed_iota_view(From, To)
             ->closed_iota_view<From, To>;
 #endif
 
-    template<typename From, typename To /* = unreachable_sentinel_t*/>
+    template<typename From, typename To >
     struct RANGES_EMPTY_BASES iota_view
       : view_facade<iota_view<From, To>,
                     same_as<To, unreachable_sentinel_t>
@@ -373,39 +331,35 @@ namespace ranges
                 return from_ == that.to_;
             }
             CPP_member
-            auto equal(cursor const & that) const //
+            auto equal(cursor const & that) const
                 -> CPP_ret(bool)(
                     requires equality_comparable<From>)
             {
                 return that.from_ == from_;
             }
             CPP_member
-            auto prev() //
+            auto prev()
                 -> CPP_ret(void)(
                     requires detail::decrementable_<From>)
             {
                 --from_;
             }
             CPP_member
-            auto advance(difference_type n) //
+            auto advance(difference_type n)
                 -> CPP_ret(void)(
                     requires detail::advanceable_<From>)
             {
                 detail::iota_advance_(from_, n);
             }
-            // Not to spec: TODO the relational operators will effectively be constrained
-            // with Advanceable, but they should be constrained with totally_ordered.
-            // Reimplement iota_view without view_facade or basic_iterator.
             CPP_member
-            auto distance_to(cursor const & that) const //
+            auto distance_to(cursor const & that) const
                 -> CPP_ret(difference_type)(
                     requires detail::advanceable_<From>)
             {
                 return detail::iota_distance_(from_, that.from_);
             }
-            // Extension: see https://github.com/ericniebler/stl2/issues/613
             CPP_member
-            auto distance_to(sentinel const & that) const //
+            auto distance_to(sentinel const & that) const
                 -> CPP_ret(difference_type)(
                     requires sized_sentinel_for<To, From>)
             {
@@ -423,13 +377,13 @@ namespace ranges
             return cursor{from_};
         }
         CPP_auto_member
-        auto CPP_fun(end_cursor)()(const //
+        auto CPP_fun(end_cursor)()(const
             requires(same_as<To, unreachable_sentinel_t>))
         {
             return unreachable;
         }
         CPP_auto_member
-        auto CPP_fun(end_cursor)()(const //
+        auto CPP_fun(end_cursor)()(const
             requires(!same_as<To, unreachable_sentinel_t>))
         {
             return meta::conditional_t<same_as<From, To>, cursor, sentinel>{to_};
@@ -444,7 +398,7 @@ namespace ranges
     public:
 #ifdef RANGES_WORKAROUND_MSVC_934264
         constexpr
-#endif // RANGES_WORKAROUND_MSVC_934264
+#endif
             iota_view() = default;
         constexpr explicit iota_view(From from)
           : from_(std::move(from))
@@ -464,7 +418,7 @@ namespace ranges
     template(typename From, typename To)(
         requires weakly_incrementable<From> AND semiregular<To> AND
         (!integral<From> || !integral<To> ||
-         cxx14::is_signed<From>::value == cxx14::is_signed<To>::value)) //
+         cxx14::is_signed<From>::value == cxx14::is_signed<To>::value))
         iota_view(From, To)
             ->iota_view<From, To>;
 #endif
@@ -483,7 +437,7 @@ namespace ranges
                 requires weakly_incrementable<From> AND semiregular<To> AND
                     detail::weakly_equality_comparable_with_<From, To> AND
                 (!integral<From> || !integral<To> ||
-                 cxx14::is_signed<From>::value == cxx14::is_signed<To>::value)) //
+                 cxx14::is_signed<From>::value == cxx14::is_signed<To>::value))
             iota_view<From, To> operator()(From from, To to) const
             {
                 return {std::move(from), std::move(to)};
@@ -496,49 +450,17 @@ namespace ranges
                 requires weakly_incrementable<From> AND semiregular<To> AND
                         detail::weakly_equality_comparable_with_<From, To> AND
                     (!integral<From> || !integral<To> ||
-                     cxx14::is_signed<From>::value == cxx14::is_signed<To>::value)) //
+                     cxx14::is_signed<From>::value == cxx14::is_signed<To>::value))
             closed_iota_view<From, To> operator()(From from, To to) const
             {
                 return {std::move(from), std::move(to)};
             }
         };
 
-        /// \relates iota_fn
-        /// \ingroup group-views
         RANGES_INLINE_VARIABLE(iota_fn, iota)
 
-        /// \relates closed_iota_fn
-        /// \ingroup group-views
         RANGES_INLINE_VARIABLE(closed_iota_fn, closed_iota)
 
-        /// # ranges::views::ints
-        /// The ints view returns a range of monotonically increasing ints.
-        ///
-        /// ## Example
-        /// \snippet example/view/ints.cpp ints example
-        ///
-        /// ### Output
-        /// \include example/view/ints_golden.txt
-        ///
-        /// ## Syntax
-        /// ```cpp
-        /// auto output_range = ranges::views::ints(lower_bound, upper_bound);
-        /// ```
-        ///
-        /// ## Parameters
-        /// <pre><b>lower_bound</b></pre>
-        ///   - Optional lower bound
-        ///
-        /// <pre><b>upper_bound</b></pre>
-        ///   - Exclusive upper bound
-        ///   - Required when `lower_bound` is specified
-        ///     - To create an infinite range with a `lower_bound`, use
-        ///     `ranges::unreachable` as the `upper_bound`
-        ///
-        /// <pre><b>output_range</b></pre>
-        ///   - Range of monotonically increasing ints
-        ///   - When an `upper_bound` is not specified, the range is quasi-infinite
-        ///
         struct ints_fn : iota_view<int>
         {
             ints_fn() = default;
@@ -549,7 +471,7 @@ namespace ranges
                 "This potentially confusing API is deprecated. Prefer to "
                 "explicitly specify the upper bound as with ranges::unreachable, as in "
                 "views::ints( n, unreachable )")
-            constexpr iota_view<Val> operator()(Val value) const //
+            constexpr iota_view<Val> operator()(Val value) const
             {
                 return iota_view<Val>{value};
             }
@@ -567,10 +489,8 @@ namespace ranges
             }
         };
 
-        /// \relates ints_fn
-        /// \ingroup group-views
         RANGES_INLINE_VARIABLE(ints_fn, ints)
-    } // namespace views
+    }
 
     namespace cpp20
     {
@@ -578,9 +498,8 @@ namespace ranges
         {
             using ranges::views::iota;
         }
-    } // namespace cpp20
-    /// @}
-} // namespace ranges
+    }
+}
 
 #include <range/v3/detail/satisfy_boost_range.hpp>
 RANGES_SATISFY_BOOST_RANGE(::ranges::closed_iota_view)

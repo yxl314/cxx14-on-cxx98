@@ -1,27 +1,3 @@
-// Range v3 library
-//
-//  Copyright Eric Niebler 2014-present
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-//
-//  Copyright 2005 - 2007 Adobe Systems Incorporated
-//  Distributed under the MIT License(see accompanying file LICENSE_1_0_0.txt
-//  or a copy at http://stlab.adobe.com/licenses.html)
-
-//===----------------------------------------------------------------------===//
-//
-//                     The LLVM Compiler Infrastructure
-//
-// This file is dual licensed under the MIT and the University of Illinois Open
-// Source Licenses. See LICENSE.TXT for details.
-//
-//===----------------------------------------------------------------------===//
-
 #include <cstring>
 #include <utility>
 #include <range/v3/core.hpp>
@@ -34,7 +10,6 @@ template<class Iter, class OutIter, class Sent = Iter>
 void test()
 {
     using P = ranges::reverse_copy_result<Iter, OutIter>;
-    // iterators
     {
         const int ia[] = {0};
         const unsigned sa = sizeof(ia)/sizeof(ia[0]);
@@ -73,7 +48,6 @@ void test()
         CHECK(base(p4.out) == jd+sd);
     }
 
-    // ranges
     {
         const int ia[] = {0};
         const unsigned sa = sizeof(ia)/sizeof(ia[0]);
@@ -111,7 +85,6 @@ void test()
         CHECK(p4.in == Iter(id+sd));
         CHECK(base(p4.out) == jd+sd);
 
-        // test rvalue ranges
         std::memset(jd, 0, sizeof(jd));
         auto p5 = ranges::reverse_copy(::MakeTestRange(Iter(id), Sent(id+sd)), OutIter(jd));
         ::check_equal(jd, {3, 2, 1, 0});

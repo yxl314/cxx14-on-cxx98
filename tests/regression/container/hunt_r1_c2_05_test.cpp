@@ -1,14 +1,3 @@
-// Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
-// 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
-// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
-
-// 回归用例：HUNT-R1-C2-05 —— set/multiset（以及 map/multimap）的
-// allocator-extended tag 移动构造必须从源继承比较器（C++14 [set.cons]/
-// [multiset.cons]：比较器从源移动构造），不得默认构造 `_Compare()`。
-// 当前实现曾用 `_Compare()`：有状态比较器状态丢失，且无默认构造比较器的合法
-// C++14 代码直接编译失败。
 #include <gtest/gtest.h>
 
 #include <cxx14/container/container.hpp>
@@ -32,14 +21,12 @@ typedef cxx14::map<int, int, NoDefaultCompare, MapAlloc> NoDefaultMap;
 typedef cxx14::multimap<int, int, NoDefaultCompare, MapAlloc>
     NoDefaultMultiMap;
 
-} // namespace
+}
 
-// REGRESSION: HUNT-R1-C2-05
 TEST(ContainerRegression, HuntR1C205MoveAllocConstructionKeepsComparator)
 {
   hunt_r1_c2::Ledger::reset();
   {
-    // 分配器相等（O(1) 接管路径）：比较器状态必须保留。
     NoDefaultSet set_equal(NoDefaultCompare(1), SetAlloc(1));
     set_equal.insert(1);
     set_equal.insert(2);
@@ -48,7 +35,6 @@ TEST(ContainerRegression, HuntR1C205MoveAllocConstructionKeepsComparator)
     EXPECT_EQ(static_cast<std::size_t>(2), set_equal_dst.size());
     EXPECT_TRUE(set_equal.empty());
 
-    // 分配器不等（逐元素重建路径）：比较器状态同样必须从源继承。
     NoDefaultSet set_unequal(NoDefaultCompare(1), SetAlloc(1));
     set_unequal.insert(1);
     set_unequal.insert(2);
@@ -56,7 +42,6 @@ TEST(ContainerRegression, HuntR1C205MoveAllocConstructionKeepsComparator)
     EXPECT_EQ(1, set_unequal_dst.key_comp().state);
     EXPECT_EQ(static_cast<std::size_t>(2), set_unequal_dst.size());
     EXPECT_TRUE(set_unequal.empty());
-    // 顺序语义随比较器状态保留（state>0 为降序）。
     EXPECT_EQ(2, *set_unequal_dst.begin());
 
     NoDefaultMultiSet multiset_unequal(NoDefaultCompare(1), SetAlloc(1));
@@ -86,10 +71,8 @@ TEST(ContainerRegression, HuntR1C205MoveAllocConstructionKeepsComparator)
   EXPECT_TRUE(hunt_r1_c2::Ledger::balanced());
 }
 
-// REGRESSION: HUNT-R1-C2-05
 TEST(ContainerRegression, HuntR1C205MoveAllocConstructionKeepsStatefulComparator)
 {
-  // 有状态比较器（state=7）在两条分配器路径上都不得被默认构造覆盖。
   hunt_r1_c2::Ledger::reset();
   {
     NoDefaultSet source(NoDefaultCompare(7), SetAlloc(3));

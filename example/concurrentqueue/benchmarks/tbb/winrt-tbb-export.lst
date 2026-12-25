@@ -18,7 +18,6 @@
 
 #include "tbb/tbb_config.h"
 
-// cache_aligned_allocator.cpp
 __TBB_SYMBOL( ?NFS_Allocate@internal@tbb@@YAPAXIIPAX@Z )
 __TBB_SYMBOL( ?NFS_GetLineSize@internal@tbb@@YAIXZ )
 __TBB_SYMBOL( ?NFS_Free@internal@tbb@@YAXPAX@Z )
@@ -26,7 +25,6 @@ __TBB_SYMBOL( ?allocate_via_handler_v3@internal@tbb@@YAPAXI@Z )
 __TBB_SYMBOL( ?deallocate_via_handler_v3@internal@tbb@@YAXPAX@Z )
 __TBB_SYMBOL( ?is_malloc_used_v3@internal@tbb@@YA_NXZ )
 
-// task.cpp v3
 __TBB_SYMBOL( ?allocate@allocate_additional_child_of_proxy@internal@tbb@@QBAAAVtask@3@I@Z )
 __TBB_SYMBOL( ?allocate@allocate_child_proxy@internal@tbb@@QBAAAVtask@3@I@Z )
 __TBB_SYMBOL( ?allocate@allocate_continuation_proxy@internal@tbb@@QBAAAVtask@3@I@Z )
@@ -49,24 +47,21 @@ __TBB_SYMBOL( ?initialize@task_scheduler_init@tbb@@QAAXH@Z )
 __TBB_SYMBOL( ?terminate@task_scheduler_init@tbb@@QAAXXZ )
 #if __TBB_SCHEDULER_OBSERVER
 __TBB_SYMBOL( ?observe@task_scheduler_observer_v3@internal@tbb@@QAAX_N@Z )
-#endif /* __TBB_SCHEDULER_OBSERVER */
+#endif
 
 #if __TBB_TASK_ARENA
-/* arena.cpp */
 __TBB_SYMBOL( ?internal_current_slot@task_arena_base@internal@interface7@tbb@@KAHXZ )
 __TBB_SYMBOL( ?internal_initialize@task_arena_base@internal@interface7@tbb@@IAAXXZ )
 __TBB_SYMBOL( ?internal_terminate@task_arena_base@internal@interface7@tbb@@IAAXXZ )
 __TBB_SYMBOL( ?internal_enqueue@task_arena_base@internal@interface7@tbb@@IBAXAAVtask@4@H@Z )
 __TBB_SYMBOL( ?internal_execute@task_arena_base@internal@interface7@tbb@@IBAXAAVdelegate_base@234@@Z )
 __TBB_SYMBOL( ?internal_wait@task_arena_base@internal@interface7@tbb@@IBAXXZ )
-#endif /* __TBB_TASK_ARENA */
+#endif
 
 #if !TBB_NO_LEGACY
-// task_v2.cpp
 __TBB_SYMBOL( ?destroy@task@tbb@@QAAXAAV12@@Z )
 #endif
 
-// exception handling support
 #if __TBB_TASK_GROUP_CONTEXT
 __TBB_SYMBOL( ?allocate@allocate_root_with_context_proxy@internal@tbb@@QBAAAVtask@3@I@Z )
 __TBB_SYMBOL( ?free@allocate_root_with_context_proxy@internal@tbb@@QBAXAAVtask@3@@Z )
@@ -81,7 +76,7 @@ __TBB_SYMBOL( ??1task_group_context@tbb@@QAA@XZ )
 #if __TBB_TASK_PRIORITY
 __TBB_SYMBOL( ?set_priority@task_group_context@tbb@@QAAXW4priority_t@2@@Z )
 __TBB_SYMBOL( ?priority@task_group_context@tbb@@QBA?AW4priority_t@2@XZ )
-#endif /* __TBB_TASK_PRIORITY */
+#endif
 __TBB_SYMBOL( ?name@captured_exception@tbb@@UBAPBDXZ )
 __TBB_SYMBOL( ?what@captured_exception@tbb@@UBAPBDXZ )
 __TBB_SYMBOL( ??1captured_exception@tbb@@UAA@XZ )
@@ -89,9 +84,8 @@ __TBB_SYMBOL( ?move@captured_exception@tbb@@UAAPAV12@XZ )
 __TBB_SYMBOL( ?destroy@captured_exception@tbb@@UAAXXZ )
 __TBB_SYMBOL( ?set@captured_exception@tbb@@QAAXPBD0@Z )
 __TBB_SYMBOL( ?clear@captured_exception@tbb@@QAAXXZ )
-#endif /* __TBB_TASK_GROUP_CONTEXT */
+#endif
 
-// Symbols for exceptions thrown from TBB
 __TBB_SYMBOL( ?throw_bad_last_alloc_exception_v4@internal@tbb@@YAXXZ )
 __TBB_SYMBOL( ?throw_exception_v4@internal@tbb@@YAXW4exception_id@12@@Z )
 __TBB_SYMBOL( ?what@bad_last_alloc@tbb@@UBAPBDXZ )
@@ -100,7 +94,6 @@ __TBB_SYMBOL( ?what@invalid_multiple_scheduling@tbb@@UBAPBDXZ )
 __TBB_SYMBOL( ?what@improper_lock@tbb@@UBAPBDXZ )
 __TBB_SYMBOL( ?what@user_abort@tbb@@UBAPBDXZ )
 
-// tbb_misc.cpp
 __TBB_SYMBOL( ?assertion_failure@tbb@@YAXPBDH00@Z )
 __TBB_SYMBOL( ?get_initial_auto_partitioner_divisor@internal@tbb@@YAIXZ )
 __TBB_SYMBOL( ?handle_perror@internal@tbb@@YAXHPBD@Z )
@@ -108,14 +101,12 @@ __TBB_SYMBOL( ?set_assertion_handler@tbb@@YAP6AXPBDH00@ZP6AX0H00@Z@Z )
 __TBB_SYMBOL( ?runtime_warning@internal@tbb@@YAXPBDZZ )
 __TBB_SYMBOL( TBB_runtime_interface_version )
 
-// tbb_main.cpp
 __TBB_SYMBOL( ?itt_load_pointer_with_acquire_v3@internal@tbb@@YAPAXPBX@Z )
 __TBB_SYMBOL( ?itt_store_pointer_with_release_v3@internal@tbb@@YAXPAX0@Z )
 __TBB_SYMBOL( ?call_itt_notify_v5@internal@tbb@@YAXHPAX@Z )
 __TBB_SYMBOL( ?itt_set_sync_name_v3@internal@tbb@@YAXPAXPB_W@Z )
 __TBB_SYMBOL( ?itt_load_pointer_v3@internal@tbb@@YAPAXPBX@Z )
 
-// pipeline.cpp
 __TBB_SYMBOL( ??0pipeline@tbb@@QAA@XZ )
 __TBB_SYMBOL( ??1filter@tbb@@UAA@XZ )
 __TBB_SYMBOL( ??1pipeline@tbb@@UAA@XZ )
@@ -131,7 +122,6 @@ __TBB_SYMBOL( ?process_item@thread_bound_filter@tbb@@QAA?AW4result_type@12@XZ )
 __TBB_SYMBOL( ?try_process_item@thread_bound_filter@tbb@@QAA?AW4result_type@12@XZ )
 __TBB_SYMBOL( ?set_end_of_input@filter@tbb@@IAAXXZ )
 
-// queuing_rw_mutex.cpp
 __TBB_SYMBOL( ?internal_construct@queuing_rw_mutex@tbb@@QAAXXZ )
 __TBB_SYMBOL( ?acquire@scoped_lock@queuing_rw_mutex@tbb@@QAAXAAV23@_N@Z )
 __TBB_SYMBOL( ?downgrade_to_reader@scoped_lock@queuing_rw_mutex@tbb@@QAA_NXZ )
@@ -139,7 +129,6 @@ __TBB_SYMBOL( ?release@scoped_lock@queuing_rw_mutex@tbb@@QAAXXZ )
 __TBB_SYMBOL( ?upgrade_to_writer@scoped_lock@queuing_rw_mutex@tbb@@QAA_NXZ )
 __TBB_SYMBOL( ?try_acquire@scoped_lock@queuing_rw_mutex@tbb@@QAA_NAAV23@_N@Z )
 
-// reader_writer_lock.cpp
 __TBB_SYMBOL( ?try_lock_read@reader_writer_lock@interface5@tbb@@QAA_NXZ )
 __TBB_SYMBOL( ?try_lock@reader_writer_lock@interface5@tbb@@QAA_NXZ )
 __TBB_SYMBOL( ?unlock@reader_writer_lock@interface5@tbb@@QAAXXZ )
@@ -153,7 +142,6 @@ __TBB_SYMBOL( ?internal_construct@scoped_lock_read@reader_writer_lock@interface5
 __TBB_SYMBOL( ?internal_destroy@scoped_lock_read@reader_writer_lock@interface5@tbb@@AAAXXZ )
 
 #if !TBB_NO_LEGACY
-// spin_rw_mutex.cpp v2
 __TBB_SYMBOL( ?internal_acquire_reader@spin_rw_mutex@tbb@@CAXPAV12@@Z )
 __TBB_SYMBOL( ?internal_acquire_writer@spin_rw_mutex@tbb@@CA_NPAV12@@Z )
 __TBB_SYMBOL( ?internal_downgrade@spin_rw_mutex@tbb@@CAXPAV12@@Z )
@@ -165,7 +153,6 @@ __TBB_SYMBOL( ?internal_try_acquire_writer@spin_rw_mutex@tbb@@CA_NPAV12@@Z )
 __TBB_SYMBOL( ?internal_try_acquire_reader@spin_rw_mutex@tbb@@CA_NPAV12@@Z )
 #endif
 
-// spin_rw_mutex v3
 __TBB_SYMBOL( ?internal_construct@spin_rw_mutex_v3@tbb@@AAAXXZ )
 __TBB_SYMBOL( ?internal_upgrade@spin_rw_mutex_v3@tbb@@AAA_NXZ )
 __TBB_SYMBOL( ?internal_downgrade@spin_rw_mutex_v3@tbb@@AAAXXZ )
@@ -176,40 +163,33 @@ __TBB_SYMBOL( ?internal_release_writer@spin_rw_mutex_v3@tbb@@AAAXXZ )
 __TBB_SYMBOL( ?internal_try_acquire_reader@spin_rw_mutex_v3@tbb@@AAA_NXZ )
 __TBB_SYMBOL( ?internal_try_acquire_writer@spin_rw_mutex_v3@tbb@@AAA_NXZ )
 
-// spin_mutex.cpp
 __TBB_SYMBOL( ?internal_construct@spin_mutex@tbb@@QAAXXZ )
 __TBB_SYMBOL( ?internal_acquire@scoped_lock@spin_mutex@tbb@@AAAXAAV23@@Z )
 __TBB_SYMBOL( ?internal_release@scoped_lock@spin_mutex@tbb@@AAAXXZ )
 __TBB_SYMBOL( ?internal_try_acquire@scoped_lock@spin_mutex@tbb@@AAA_NAAV23@@Z )
 
-// mutex.cpp
 __TBB_SYMBOL( ?internal_acquire@scoped_lock@mutex@tbb@@AAAXAAV23@@Z )
 __TBB_SYMBOL( ?internal_release@scoped_lock@mutex@tbb@@AAAXXZ )
 __TBB_SYMBOL( ?internal_try_acquire@scoped_lock@mutex@tbb@@AAA_NAAV23@@Z )
 __TBB_SYMBOL( ?internal_construct@mutex@tbb@@AAAXXZ )
 __TBB_SYMBOL( ?internal_destroy@mutex@tbb@@AAAXXZ )
 
-// recursive_mutex.cpp
 __TBB_SYMBOL( ?internal_acquire@scoped_lock@recursive_mutex@tbb@@AAAXAAV23@@Z )
 __TBB_SYMBOL( ?internal_release@scoped_lock@recursive_mutex@tbb@@AAAXXZ )
 __TBB_SYMBOL( ?internal_try_acquire@scoped_lock@recursive_mutex@tbb@@AAA_NAAV23@@Z )
 __TBB_SYMBOL( ?internal_construct@recursive_mutex@tbb@@AAAXXZ )
 __TBB_SYMBOL( ?internal_destroy@recursive_mutex@tbb@@AAAXXZ )
 
-// queuing_mutex.cpp
 __TBB_SYMBOL( ?internal_construct@queuing_mutex@tbb@@QAAXXZ )
 __TBB_SYMBOL( ?acquire@scoped_lock@queuing_mutex@tbb@@QAAXAAV23@@Z )
 __TBB_SYMBOL( ?release@scoped_lock@queuing_mutex@tbb@@QAAXXZ )
 __TBB_SYMBOL( ?try_acquire@scoped_lock@queuing_mutex@tbb@@QAA_NAAV23@@Z )
 
-// critical_section.cpp
 __TBB_SYMBOL( ?internal_construct@critical_section_v4@internal@tbb@@QAAXXZ )
 
 #if !TBB_NO_LEGACY
-// concurrent_hash_map.cpp
 __TBB_SYMBOL( ?internal_grow_predicate@hash_map_segment_base@internal@tbb@@QBA_NXZ )
 
-// concurrent_queue.cpp v2
 __TBB_SYMBOL( ?advance@concurrent_queue_iterator_base@internal@tbb@@IAAXXZ )
 __TBB_SYMBOL( ?assign@concurrent_queue_iterator_base@internal@tbb@@IAAXABV123@@Z )
 __TBB_SYMBOL( ?internal_size@concurrent_queue_base@internal@tbb@@IBAHXZ )
@@ -224,7 +204,6 @@ __TBB_SYMBOL( ?internal_push_if_not_full@concurrent_queue_base@internal@tbb@@IAA
 __TBB_SYMBOL( ?internal_set_capacity@concurrent_queue_base@internal@tbb@@IAAXHI@Z )
 #endif
 
-// concurrent_queue v3
 __TBB_SYMBOL( ??1concurrent_queue_iterator_base_v3@internal@tbb@@IAA@XZ )
 __TBB_SYMBOL( ??0concurrent_queue_iterator_base_v3@internal@tbb@@IAA@ABVconcurrent_queue_base_v3@12@@Z )
 __TBB_SYMBOL( ??0concurrent_queue_iterator_base_v3@internal@tbb@@IAA@ABVconcurrent_queue_base_v3@12@I@Z )
@@ -248,7 +227,6 @@ __TBB_SYMBOL( ?assign@concurrent_queue_base_v3@internal@tbb@@IAAXABV123@@Z )
 __TBB_SYMBOL( ?move_content@concurrent_queue_base_v8@internal@tbb@@IAAXAAV123@@Z )
 
 #if !TBB_NO_LEGACY
-// concurrent_vector.cpp v2
 __TBB_SYMBOL( ?internal_assign@concurrent_vector_base@internal@tbb@@IAAXABV123@IP6AXPAXI@ZP6AX1PBXI@Z4@Z )
 __TBB_SYMBOL( ?internal_capacity@concurrent_vector_base@internal@tbb@@IBAIXZ )
 __TBB_SYMBOL( ?internal_clear@concurrent_vector_base@internal@tbb@@IAAXP6AXPAXI@Z_N@Z )
@@ -259,7 +237,6 @@ __TBB_SYMBOL( ?internal_push_back@concurrent_vector_base@internal@tbb@@IAAPAXIAA
 __TBB_SYMBOL( ?internal_reserve@concurrent_vector_base@internal@tbb@@IAAXIII@Z )
 #endif
 
-// concurrent_vector v3
 __TBB_SYMBOL( ??1concurrent_vector_base_v3@internal@tbb@@IAA@XZ )
 __TBB_SYMBOL( ?internal_assign@concurrent_vector_base_v3@internal@tbb@@IAAXABV123@IP6AXPAXI@ZP6AX1PBXI@Z4@Z )
 __TBB_SYMBOL( ?internal_capacity@concurrent_vector_base_v3@internal@tbb@@IBAIXZ )
@@ -275,7 +252,6 @@ __TBB_SYMBOL( ?internal_throw_exception@concurrent_vector_base_v3@internal@tbb@@
 __TBB_SYMBOL( ?internal_resize@concurrent_vector_base_v3@internal@tbb@@IAAXIIIPBXP6AXPAXI@ZP6AX10I@Z@Z )
 __TBB_SYMBOL( ?internal_grow_to_at_least_with_result@concurrent_vector_base_v3@internal@tbb@@IAAIIIP6AXPAXPBXI@Z1@Z )
 
-// tbb_thread
 __TBB_SYMBOL( ?join@tbb_thread_v3@internal@tbb@@QAAXXZ )
 __TBB_SYMBOL( ?detach@tbb_thread_v3@internal@tbb@@QAAXXZ )
 __TBB_SYMBOL( ?internal_start@tbb_thread_v3@internal@tbb@@AAAXP6AIPAX@Z0@Z )
@@ -287,7 +263,6 @@ __TBB_SYMBOL( ?thread_sleep_v3@internal@tbb@@YAXABVinterval_t@tick_count@2@@Z )
 __TBB_SYMBOL( ?move_v3@internal@tbb@@YAXAAVtbb_thread_v3@12@0@Z )
 __TBB_SYMBOL( ?thread_get_id_v3@internal@tbb@@YA?AVid@tbb_thread_v3@12@XZ )
 
-// condition_variable
 __TBB_SYMBOL( ?internal_initialize_condition_variable@internal@interface5@tbb@@YAXAATcondvar_impl_t@123@@Z )
 __TBB_SYMBOL( ?internal_condition_variable_wait@internal@interface5@tbb@@YA_NAATcondvar_impl_t@123@PAVmutex@3@PBVinterval_t@tick_count@3@@Z )
 __TBB_SYMBOL( ?internal_condition_variable_notify_one@internal@interface5@tbb@@YAXAATcondvar_impl_t@123@@Z )

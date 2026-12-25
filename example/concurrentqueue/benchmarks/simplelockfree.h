@@ -1,7 +1,3 @@
-// ©2013-2014 Cameron Desrochers.
-// Distributed under the simplified BSD license (see the LICENSE file that
-// should have come with this file).
-
 #pragma once
 
 #include "wrappers.h"
@@ -12,7 +8,6 @@
 #define alignas(T)
 #endif
 
-// Fairly simple, yet correct, implementation of a simple lock-free queue based on linked pointers with CAS
 template<typename T>
 class SimpleLockFreeQueue
 {
@@ -20,7 +15,6 @@ public:
 	typedef DummyToken producer_token_t;
 	typedef DummyToken consumer_token_t;
 	
-	// Total maximum capacity: 2**39 (half a terabyte's worth -- off-by-one aligned indices)
 	static const int UBER_BLOCKS = 256;
 	static const int UBER_BLOCK_SIZE = 256;
 	static const int ULTRA_BLOCK_SIZE = 256;
@@ -48,7 +42,6 @@ public:
 	SimpleLockFreeQueue()
 		: nextNodeIdx(2), freeListHead(0)
 	{
-		// Invariants: Head and tail are never null
 		auto initialNode = allocate_blank_node();
 		head.store(set_consumed_flag(initialNode), std::memory_order_relaxed);
 		tail.store(initialNode, std::memory_order_relaxed);
@@ -105,24 +98,19 @@ public:
 			auto headNode = get_node_at(head_);
 			auto next = headNode->next.load(std::memory_order_relaxed);
 			if (next == 0) {
-				// Can't move head (that would make head null), but can try to dequeue the node at head anyway
 				if (is_consumed(rawHead_)) {
 					return false;
 				}
 				
 				if (head.compare_exchange_strong(head_, set_consumed_flag(head_), std::memory_order_release, std::memory_order_relaxed)) {
-					// Whee, we own the right to dequeue this item
 					item = std::move(*headNode->item());
 					headNode->item()->~T();
 					return true;
 				}
 			}
 			else {
-				// Remove node whether it's already been consumed or not; if it hasn't been consumed, consume it!
 				
-				// head_->next can't possibly change, since once it's not null nobody writes to it (and ABA is avoided with versioning)
 				if (head.compare_exchange_weak(rawHead_, next, std::memory_order_acq_rel, std::memory_order_relaxed)) {
-					// Aha, we successfully moved the head. But does it have anything in it?
 					if (!is_consumed(rawHead_)) {
 						item = std::move(*headNode->item());
 						headNode->item()->~T();
@@ -138,7 +126,6 @@ public:
 		}
 	}
 	
-	// Dummy token methods (not used)
 	bool enqueue(producer_token_t const&, T const&) { return false; }
 	bool try_enqueue(producer_token_t, T const&) { return false; }
 	bool try_dequeue(consumer_token_t, T& item) { return false; }
@@ -239,7 +226,6 @@ private:
 		}
 		
 		if (head != 0) {
-			// Increment version
 			head = (head & ~VERSION_MASK) | ((head + VERSION_INCR) & VERSION_MASK);
 		}
 		return head;

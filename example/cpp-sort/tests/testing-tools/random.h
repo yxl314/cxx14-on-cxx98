@@ -1,13 +1,6 @@
-/*
- * Copyright (c) 2021 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #ifndef CPPSORT_TESTSUITE_RANDOM_H_
 #define CPPSORT_TESTSUITE_RANDOM_H_
 
-////////////////////////////////////////////////////////////
-// Headers
-////////////////////////////////////////////////////////////
 #include <cassert>
 #include <cstdint>
 #include <utility>
@@ -16,11 +9,8 @@
 #include <cpp-sort/utility/functional.h>
 #include <cxx14/cxx14.hpp>
 
-namespace hasard // Blame POSIX for picking the good name
+namespace hasard
 {
-    // Port adaptation: cxx14 containers (and their back_insert_iterator) only
-    // accept the tag/rvalue move spelling; C++11 prvalues would require a copy.
-    // Construct the element first, then hand it over as a tag value.
     namespace detail
     {
         template<typename OutputIterator, typename U>
@@ -54,18 +44,11 @@ namespace hasard // Blame POSIX for picking the good name
         detail::assign_out(out, static_cast<U&&>(value));
     }
 
-    ////////////////////////////////////////////////////////////
-    // xoshiro256**
-    // https://prng.di.unimi.it/xoshiro256starstar.c
-
     struct xoshiro256ss
     {
         public:
 
             using result_type = std::uint64_t;
-
-            ////////////////////////////////////////////////////////////
-            // Construction
 
             constexpr xoshiro256ss():
                 xoshiro256ss(0)
@@ -77,13 +60,7 @@ namespace hasard // Blame POSIX for picking the good name
                   splitmix64(seed),
                   splitmix64(seed)}
             {
-                // From the original link: "If you have a 64-bit seed, we
-                // suggest to seed a splitmix64 generator and use its
-                // output to fill s."
             }
-
-            ////////////////////////////////////////////////////////////
-            // Generation
 
             constexpr auto operator()()
                 -> result_type
@@ -101,9 +78,6 @@ namespace hasard // Blame POSIX for picking the good name
                 return result;
             }
 
-            ////////////////////////////////////////////////////////////
-            // Characteristics
-
             static constexpr std::size_t word_size = std::numeric_limits<result_type>::digits;
 
             static constexpr auto min()
@@ -120,7 +94,6 @@ namespace hasard // Blame POSIX for picking the good name
 
         private:
 
-            // State of the PRNG
             result_type s[4];
 
             static constexpr auto splitmix64(std::uint64_t& x)
@@ -132,12 +105,6 @@ namespace hasard // Blame POSIX for picking the good name
                 return z ^ (z >> 31);
             }
     };
-
-    ////////////////////////////////////////////////////////////
-    // rand_bit_generator
-    //
-    // Takes a standard URBG and allows to fetch random bits one
-    // by one for algorithms that use such random bits
 
     template<typename URBG>
     struct rand_bit_generator
@@ -168,13 +135,6 @@ namespace hasard // Blame POSIX for picking the good name
             int pos;
     };
 
-    ////////////////////////////////////////////////////////////
-    // randint
-    //
-    // Returns a random integer in the range [low, high].
-    // See *Optimal Discrete Uniform Generation from Coin Flips,
-    // and Applications* by Jérémie Lumbroso
-
     template<typename Integer, typename URBG>
     auto randint(Integer low, Integer high, URBG& generator)
         -> Integer
@@ -202,13 +162,6 @@ namespace hasard // Blame POSIX for picking the good name
         }
     }
 
-    ////////////////////////////////////////////////////////////
-    // fill_with_shuffle
-    //
-    // Takes an output iterator and fills the corresponding
-    // range with a shuffle of all the integers in the range
-    // [start, start + size]
-
     template<
         typename T=long long int,
         typename OutputIterator,
@@ -221,10 +174,6 @@ namespace hasard // Blame POSIX for picking the good name
     {
         assert(size >= 4);
         auto&& proj = cppsort::utility::as_function(projection);
-
-        // Generate a shuffle of all the integers in the range [start, start + size)
-        // with a linear congruential generator
-        // https://stackoverflow.com/a/44821946/1364752
 
         long long int m = cppsort::detail::hyperceil<unsigned long long int>(size);
         auto a = randint(1ll, (m >> 2) - 1, engine) * 4 + 1;
@@ -240,16 +189,11 @@ namespace hasard // Blame POSIX for picking the good name
         }
     }
 
-    ////////////////////////////////////////////////////////////
-    // Thread-local "Meyers singletons"
-
-    // Pseudo-random number generator engine
     auto engine()
         -> xoshiro256ss&;
 
-    // Utility allowing to fetch random bits from a URBG one by one
     auto bit_gen()
         -> rand_bit_generator<xoshiro256ss>&;
 }
 
-#endif // CPPSORT_TESTSUITE_RANDOM_H_
+#endif

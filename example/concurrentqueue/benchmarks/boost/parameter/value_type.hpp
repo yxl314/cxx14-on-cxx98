@@ -1,7 +1,3 @@
-// Copyright Daniel Wallin 2006. Use, modification and distribution is
-// subject to the Boost Software License, Version 1.0. (See accompanying
-// file LICENSE_1_0.txt or copy at http://www.boost.org/LICENSE_1_0.txt)
-
 #ifndef BOOST_PARAMETER_VALUE_TYPE_060921_HPP
 # define BOOST_PARAMETER_VALUE_TYPE_060921_HPP
 
@@ -13,10 +9,6 @@
 # include <boost/type_traits/is_same.hpp>
 
 namespace boost { namespace parameter { 
-
-// A metafunction that, given an argument pack, returns the type of
-// the parameter identified by the given keyword.  If no such
-// parameter has been specified, returns Default
 
 # if BOOST_WORKAROUND(__BORLANDC__, BOOST_TESTED_AT(0x564))
 template <class Parameters, class Keyword, class Default>
@@ -60,10 +52,6 @@ struct value_type
     BOOST_MPL_AUX_LAMBDA_SUPPORT(3,value_type,(Parameters,Keyword,Default))
 };
 
-// A metafunction that, given an argument pack, returns the type of
-// the parameter identified by the given keyword.  If no such
-// parameter has been specified, returns the type returned by invoking
-// DefaultFn
 template <class Parameters, class Keyword, class DefaultFn>
 struct lazy_value_type
 {
@@ -76,7 +64,7 @@ struct lazy_value_type
 };
 
 
-}} // namespace boost::parameter
+}}
 
-#endif // BOOST_PARAMETER_VALUE_TYPE_060921_HPP
+#endif
 

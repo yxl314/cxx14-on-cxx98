@@ -1,7 +1,3 @@
-/*
- * Copyright (c) 2021-2022 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #include <array>
 #include <iterator>
 #include <numeric>
@@ -14,7 +10,6 @@
 
 TEST_CASE( "sorting with index pairs", "[utility][sorting_networks]" )
 {
-    // Index pairs for a "brick" sorting network to sort 8 inputs
     constexpr cxx14::array<cppsort::utility::index_pair<int>, 28> pairs = {{
         {0, 1}, {2, 3}, {4, 5}, {6, 7},
         {1, 2}, {3, 4}, {5, 6},

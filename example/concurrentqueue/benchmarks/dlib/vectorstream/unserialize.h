@@ -1,5 +1,3 @@
-// Copyright (C) 2016  Davis E. King (davis@dlib.net)
-// License: Boost Software License   See LICENSE.txt for the full license.
 #ifndef DLIB_uNSERIALIZE_Hh_
 #define DLIB_uNSERIALIZE_Hh_
 
@@ -18,7 +16,7 @@ namespace dlib
         class mystreambuf : public std::streambuf
         {
             typedef std::vector<char>::size_type size_type;
-            size_type read_pos; // buffer[read_pos] == next byte to read from buffer
+            size_type read_pos;
         public:
             std::vector<char> buffer;
             std::istream& str;
@@ -31,13 +29,10 @@ namespace dlib
                 read_pos(0),
                 str(str_) 
             {
-                // put the item into our buffer.
                 vectorstream vstr(buffer);
                 serialize(item, vstr);
             }
 
-
-            // ------------------------ INPUT FUNCTIONS ------------------------
 
             int_type underflow( 
             )
@@ -94,5 +89,5 @@ namespace dlib
     };
 }
 
-#endif // DLIB_uNSERIALIZE_Hh_
+#endif
 

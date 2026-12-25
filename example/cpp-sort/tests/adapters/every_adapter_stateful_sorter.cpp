@@ -1,7 +1,3 @@
-/*
- * Copyright (c) 2019-2024 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #include <algorithm>
 #include <forward_list>
 #include <functional>
@@ -69,7 +65,6 @@ TEST_CASE( "test stateful sorters with every adapter",
 {
     auto distribution = dist::shuffled{};
 
-    // Collections to sort
     cxx14::vector<short int> collection; collection.reserve(15);
     distribution(cxx14::back_inserter(collection), 15, 0);
     cxx14::list<short int> li;

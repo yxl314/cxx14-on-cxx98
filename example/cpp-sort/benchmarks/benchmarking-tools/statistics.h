@@ -1,10 +1,4 @@
-/*
- * Copyright (c) 2020 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #include <cmath>
-
-// Simple statistics functions
 
 template<typename Iterable>
 auto average(const Iterable& values)

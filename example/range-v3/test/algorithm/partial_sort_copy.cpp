@@ -1,23 +1,3 @@
-// Range v3 library
-//
-//  Copyright Eric Niebler 2014-present
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-
-//===----------------------------------------------------------------------===//
-//
-//                     The LLVM Compiler Infrastructure
-//
-// This file is dual licensed under the MIT and the University of Illinois Open
-// Source Licenses. See LICENSE.TXT for details.
-//
-//===----------------------------------------------------------------------===//
-
 #include <algorithm>
 #include <memory>
 #include <random>
@@ -144,7 +124,6 @@ int main()
     test<RandomAccessIterator<const int*> >();
     test<const int*>();
 
-    // Check projections
     {
         constexpr int N = 256;
         constexpr int M = N/2-1;
@@ -161,7 +140,6 @@ int main()
             CHECK(x->i == i2);
     }
 
-    // Check rvalue ranges
     {
         constexpr int N = 256;
         constexpr int M = N/2-1;
@@ -174,7 +152,7 @@ int main()
         U* e = output + std::min(N, M);
 #ifndef RANGES_WORKAROUND_MSVC_573728
         CHECK(::is_dangling(r0));
-#endif // RANGES_WORKAROUND_MSVC_573728
+#endif
 
         int i2 = 0;
         for (U* x = output; x < e; ++x, ++i2)

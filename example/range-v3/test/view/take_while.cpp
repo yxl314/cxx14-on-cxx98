@@ -1,14 +1,3 @@
-// Range v3 library
-//
-//  Copyright Eric Niebler 2014-present
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-
 #include <vector>
 #include <range/v3/core.hpp>
 #include <range/v3/view/iota.hpp>
@@ -43,7 +32,6 @@ int main()
     CPP_assert(random_access_range<decltype(rng1)>);
     ::check_equal(rng1, {0, 1, 2, 3, 4, 5, 6, 7, 8, 9});
 
-    // Check with a mutable predicate
     int rgi[] = {0,1,2,3,4,5,6,7,8,9};
     int cnt = 0;
     auto mutable_only = views::take_while(rgi, [cnt](int) mutable { return ++cnt <= 5;});

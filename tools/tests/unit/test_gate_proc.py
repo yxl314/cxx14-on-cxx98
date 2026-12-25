@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """gate.proc：可执行文件查找、cmake 版本/configure 兼容与子进程执行。"""
 
 import subprocess
@@ -64,7 +63,6 @@ def test_cmake_version_falls_back_to_find_cmake(monkeypatch):
 
     monkeypatch.setattr(proc, "run", fake_run)
     assert proc.cmake_version() == (2, 8)
-    # 空字符串同样走 find_cmake 回退
     assert proc.cmake_version("") == (2, 8)
     assert calls == [["/opt/cmake", "--version"], ["/opt/cmake", "--version"]]
 

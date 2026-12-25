@@ -1,23 +1,3 @@
-/*
-    Copyright 2005-2014 Intel Corporation.  All Rights Reserved.
-
-    This file is part of Threading Building Blocks. Threading Building Blocks is free software;
-    you can redistribute it and/or modify it under the terms of the GNU General Public License
-    version 2  as  published  by  the  Free Software Foundation.  Threading Building Blocks is
-    distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the
-    implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
-    See  the GNU General Public License for more details.   You should have received a copy of
-    the  GNU General Public License along with Threading Building Blocks; if not, write to the
-    Free Software Foundation, Inc.,  51 Franklin St,  Fifth Floor,  Boston,  MA 02110-1301 USA
-
-    As a special exception,  you may use this file  as part of a free software library without
-    restriction.  Specifically,  if other files instantiate templates  or use macros or inline
-    functions from this file, or you compile this file and link it with other files to produce
-    an executable,  this file does not by itself cause the resulting executable to be covered
-    by the GNU General Public License. This exception does not however invalidate any other
-    reasons why the executable file might be covered by the GNU General Public License.
-*/
-
 #ifndef __TBB_concurrent_lru_cache_H
 #define __TBB_concurrent_lru_cache_H
 
@@ -133,18 +113,13 @@ private:
     private:
         void operator=(handle_object&);
 #if __SUNPRO_CC
-    // Presumably due to a compiler error, private copy constructor
-    // breaks expressions like handle h = cache[key];
     public:
 #endif
         handle_object(handle_object &);
     };
 private:
-    //TODO: looks like aggregator_operation is a perfect match for statically typed variant type
     struct aggregator_operation : tbb::internal::aggregated_operation<aggregator_operation>{
         enum e_op_type {op_retive, op_signal_end_of_usage};
-        //TODO: try to use pointer to function apply_visitor here
-        //TODO: try virtual functions and measure the difference
         e_op_type my_operation_type;
         aggregator_operation(e_op_type operation_type): my_operation_type(operation_type) {}
         void cast_and_handle(self_type& container ){
@@ -194,8 +169,6 @@ private:
             typename lru_list_type::iterator list_it = it->second.my_lru_list_iterator;
             if (list_it!=my_lru_list.end()) {
                 __TBB_ASSERT(!it->second.my_ref_counter,"item to be evicted should not have a live references");
-                //item is going to be used. Therefore it is not a subject for eviction
-                //so - remove it from LRU history.
                 my_lru_list.erase(list_it);
                 it->second.my_lru_list_iterator= my_lru_list.end();
             }
@@ -211,9 +184,7 @@ private:
         __TBB_ASSERT( my_lru_list.end()== std::find(my_lru_list.begin(),my_lru_list.end(),it),
                 "object in use should not be in list of unused objects ");
         if (! --(it->second.my_ref_counter)){
-            //it was the last reference so put it to the LRU history
             if (my_lru_list.size()>=my_number_of_lru_history_items){
-                //evict items in order to get a space
                 size_t number_of_elements_to_evict = 1 + my_lru_list.size() - my_number_of_lru_history_items;
                 for (size_t i=0; i<number_of_elements_to_evict; ++i){
                     typename map_storage_type::iterator it_to_evict = my_lru_list.back();
@@ -227,9 +198,9 @@ private:
         }
     }
 };
-} // namespace interface6
+}
 
 using interface6::concurrent_lru_cache;
 
-} // namespace tbb
-#endif //__TBB_concurrent_lru_cache_H
+}
+#endif

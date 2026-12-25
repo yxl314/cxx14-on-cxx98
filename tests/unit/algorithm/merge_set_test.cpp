@@ -1,15 +1,3 @@
-// Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
-// 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
-// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
-
-// algorithm 单元测试：归并 / 原地归并 / 集合操作（docs/test-contract/algorithm.md
-// 第 66–72 行）。
-//
-// 契约驱动：小尺寸长度矩阵（0..3）逐项对拍「多重集语义」的独立期望；
-// 归并的稳定性、inplace_merge 的双向迭代器形态（历史 BUG-ALGO-001 回归）、
-// move-only 元素的最小用例单独锁定。
 #include <gtest/gtest.h>
 
 #include "unit/algorithm/support_algorithm_fixtures.hpp"
@@ -21,7 +9,7 @@ using algorithm_test_support::counting_greater;
 using algorithm_test_support::make_list;
 using algorithm_test_support::move_only;
 
-const int kAlphabet = 4;   // 小字母表：0..3，便于逐值统计重数
+const int kAlphabet = 4;
 
 int value_count(const cxx14::vector<int>& sequence, int value)
 {
@@ -106,12 +94,10 @@ struct keyed_less
   { return lhs.key < rhs.key; }
 };
 
-} // namespace
+}
 
-// CONTRACT: algorithm:66
 TEST(AlgorithmMergeSet, MergeMatrixAndLeftFirstStability)
 {
-  // 两区间长度 0..3 矩阵：结果按升序、内容为两输入的有序合并。
   for (int lhs_size = 0; lhs_size <= 3; ++lhs_size)
     {
       for (int rhs_size = 0; rhs_size <= 3; ++rhs_size)
@@ -131,7 +117,6 @@ TEST(AlgorithmMergeSet, MergeMatrixAndLeftFirstStability)
         }
     }
 
-  // 相等元素左侧区间优先（稳定归并的可观察顺序）。
   keyed lhs_values[2] = { keyed(1, 0), keyed(1, 1) };
   keyed rhs_values[1] = { keyed(1, 2) };
   keyed output[3];
@@ -141,7 +126,6 @@ TEST(AlgorithmMergeSet, MergeMatrixAndLeftFirstStability)
   EXPECT_EQ(1, output[1].id);
   EXPECT_EQ(2, output[2].id);
 
-  // 谓词版：降序合并。
   int descending_lhs[] = { 5, 3 };
   int descending_rhs[] = { 4, 1 };
   int descending_output[4] = { 0, 0, 0, 0 };
@@ -153,10 +137,8 @@ TEST(AlgorithmMergeSet, MergeMatrixAndLeftFirstStability)
   EXPECT_EQ(1, descending_output[3]);
 }
 
-// CONTRACT: algorithm:67
 TEST(AlgorithmMergeSet, InplaceMergeVariantsAndBidirectionalIterators)
 {
-  // len1 > len2 / len2 > len1 / 相等长度 / 已排序 / 空半区。
   int first_values[] = { 1, 4, 6, 2, 3 };
   cxx14::vector<int> first(first_values, first_values + 5);
   cxx14::inplace_merge(first.begin(), first.begin() + 3, first.end());
@@ -178,7 +160,6 @@ TEST(AlgorithmMergeSet, InplaceMergeVariantsAndBidirectionalIterators)
   EXPECT_EQ(1, sorted[0]);
   EXPECT_EQ(4, sorted[3]);
 
-  // 空半区提前返回（内容不变）。
   int empty_half_values[] = { 3, 1, 2 };
   cxx14::vector<int> empty_half(empty_half_values, empty_half_values + 3);
   cxx14::inplace_merge(empty_half.begin(), empty_half.begin(),
@@ -188,14 +169,12 @@ TEST(AlgorithmMergeSet, InplaceMergeVariantsAndBidirectionalIterators)
                        empty_half.end());
   EXPECT_EQ(3, empty_half[0]);
 
-  // 1+1 界限。
   int boundary_values[] = { 2, 1 };
   cxx14::vector<int> boundary(boundary_values, boundary_values + 2);
   cxx14::inplace_merge(boundary.begin(), boundary.begin() + 1, boundary.end());
   EXPECT_EQ(1, boundary[0]);
   EXPECT_EQ(2, boundary[1]);
 
-  // 双向迭代器（cxx14::list）编译 + 运行（BUG-ALGO-001 回归）。
   cxx14::list<int> listed = make_list(first_values, first_values + 5);
   cxx14::list<int>::iterator middle = listed.begin();
   ++middle;
@@ -209,7 +188,6 @@ TEST(AlgorithmMergeSet, InplaceMergeVariantsAndBidirectionalIterators)
   ++it; EXPECT_EQ(4, *it);
   ++it; EXPECT_EQ(6, *it);
 
-  // move-only 元素：1+1 与 2+2 最小用例。
   move_only single_pair[2];
   {
     move_only value(2);
@@ -237,7 +215,6 @@ TEST(AlgorithmMergeSet, InplaceMergeVariantsAndBidirectionalIterators)
   EXPECT_EQ(4, two_pairs[3].value());
 }
 
-// CONTRACT: algorithm:68
 TEST(AlgorithmMergeSet, SetUnionMultisetSemantics)
 {
   for (int lhs_size = 0; lhs_size <= 3; ++lhs_size)
@@ -256,7 +233,6 @@ TEST(AlgorithmMergeSet, SetUnionMultisetSemantics)
         }
     }
 
-  // 谓词版：降序集合的并集（多重集取最大重数）。
   int lhs_values[] = { 5, 3, 3, 1 };
   int rhs_values[] = { 4, 3, 2 };
   int output[8] = { 0, 0, 0, 0, 0, 0, 0, 0 };
@@ -271,7 +247,6 @@ TEST(AlgorithmMergeSet, SetUnionMultisetSemantics)
   EXPECT_EQ(1, output[5]);
 }
 
-// CONTRACT: algorithm:69
 TEST(AlgorithmMergeSet, SetIntersectionMultisetSemantics)
 {
   for (int lhs_size = 0; lhs_size <= 3; ++lhs_size)
@@ -290,7 +265,6 @@ TEST(AlgorithmMergeSet, SetIntersectionMultisetSemantics)
         }
     }
 
-  // 无交集 → 空输出。
   int lhs_values[] = { 1, 3 };
   int rhs_values[] = { 2, 4 };
   int output[4] = { 0, 0, 0, 0 };
@@ -299,7 +273,6 @@ TEST(AlgorithmMergeSet, SetIntersectionMultisetSemantics)
                                             output));
 }
 
-// CONTRACT: algorithm:70
 TEST(AlgorithmMergeSet, SetDifferenceMultisetSemantics)
 {
   for (int lhs_size = 0; lhs_size <= 3; ++lhs_size)
@@ -318,7 +291,6 @@ TEST(AlgorithmMergeSet, SetDifferenceMultisetSemantics)
         }
     }
 
-  // 全包含 → 空输出。
   int lhs_values[] = { 1, 2, 2 };
   int rhs_values[] = { 1, 2, 2 };
   int output[3] = { 0, 0, 0 };
@@ -326,7 +298,6 @@ TEST(AlgorithmMergeSet, SetDifferenceMultisetSemantics)
                                           rhs_values, rhs_values + 3, output));
 }
 
-// CONTRACT: algorithm:71
 TEST(AlgorithmMergeSet, SetSymmetricDifferenceMultisetSemantics)
 {
   for (int lhs_size = 0; lhs_size <= 3; ++lhs_size)
@@ -345,7 +316,6 @@ TEST(AlgorithmMergeSet, SetSymmetricDifferenceMultisetSemantics)
         }
     }
 
-  // 相等集合 → 空输出；无交集 → 两区间拼接。
   int lhs_values[] = { 1, 2, 3 };
   int rhs_values[] = { 1, 2, 3 };
   int output[6] = { 0, 0, 0, 0, 0, 0 };
@@ -362,7 +332,6 @@ TEST(AlgorithmMergeSet, SetSymmetricDifferenceMultisetSemantics)
   EXPECT_EQ(6, merged[4]);
 }
 
-// CONTRACT: algorithm:72
 TEST(AlgorithmMergeSet, IncludesSubMultiset)
 {
   int lhs_values[] = { 0, 0, 1, 2 };
@@ -378,14 +347,12 @@ TEST(AlgorithmMergeSet, IncludesSubMultiset)
   EXPECT_TRUE(cxx14::includes(lhs.begin(), lhs.end(), duplicate_subset.begin(),
                               duplicate_subset.end()));
 
-  // 空第二区间=true；空第一区间+非空第二区间=false。
   EXPECT_TRUE(cxx14::includes(lhs.begin(), lhs.end(), lhs.begin(),
                               lhs.begin()));
   cxx14::vector<int> empty;
   EXPECT_FALSE(cxx14::includes(empty.begin(), empty.end(), subset.begin(),
                                subset.end()));
 
-  // 重数不足 / 元素缺失。
   int too_many_values[] = { 0, 0, 0 };
   cxx14::vector<int> too_many(too_many_values, too_many_values + 3);
   EXPECT_FALSE(cxx14::includes(lhs.begin(), lhs.end(), too_many.begin(),
@@ -395,7 +362,6 @@ TEST(AlgorithmMergeSet, IncludesSubMultiset)
   EXPECT_FALSE(cxx14::includes(lhs.begin(), lhs.end(), missing.begin(),
                                missing.end()));
 
-  // 谓词版：降序区间。
   int descending_lhs[] = { 5, 3, 1 };
   int descending_sub[] = { 5, 1 };
   EXPECT_TRUE(cxx14::includes(descending_lhs, descending_lhs + 3,

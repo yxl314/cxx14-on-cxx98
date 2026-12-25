@@ -1,16 +1,3 @@
-/// \file
-// Range v3 library
-//
-//  Copyright Eric Niebler 2014-present
-//  Copyright Rostislav Khlebnikov 2017
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-//
 #ifndef RANGES_V3_ALGORITHM_FOR_EACH_N_HPP
 #define RANGES_V3_ALGORITHM_FOR_EACH_N_HPP
 
@@ -32,11 +19,8 @@
 
 namespace ranges
 {
-    /// \addtogroup group-algorithms
-    /// @{
     RANGES_FUNC_BEGIN(for_each_n)
 
-        /// \brief function template \c for_each_n
         template(typename I, typename F, typename P = identity)(
             requires input_iterator<I> AND
                 indirectly_unary_invocable<F, projected<I, P>>)
@@ -50,7 +34,6 @@ namespace ranges
             return recounted(first, b, norig);
         }
 
-        /// \overload
         template(typename Rng, typename F, typename P = identity)(
             requires input_range<Rng> AND
                 indirectly_unary_invocable<F, projected<iterator_t<Rng>, P>>)
@@ -69,8 +52,7 @@ namespace ranges
     {
         using ranges::for_each_n;
     }
-    /// @}
-} // namespace ranges
+}
 
 #include <range/v3/detail/epilogue.hpp>
 

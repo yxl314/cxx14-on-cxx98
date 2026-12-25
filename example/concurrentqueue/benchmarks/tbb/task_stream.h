@@ -1,41 +1,18 @@
-/*
-    Copyright 2005-2014 Intel Corporation.  All Rights Reserved.
-
-    This file is part of Threading Building Blocks. Threading Building Blocks is free software;
-    you can redistribute it and/or modify it under the terms of the GNU General Public License
-    version 2  as  published  by  the  Free Software Foundation.  Threading Building Blocks is
-    distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the
-    implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
-    See  the GNU General Public License for more details.   You should have received a copy of
-    the  GNU General Public License along with Threading Building Blocks; if not, write to the
-    Free Software Foundation, Inc.,  51 Franklin St,  Fifth Floor,  Boston,  MA 02110-1301 USA
-
-    As a special exception,  you may use this file  as part of a free software library without
-    restriction.  Specifically,  if other files instantiate templates  or use macros or inline
-    functions from this file, or you compile this file and link it with other files to produce
-    an executable,  this file does not by itself cause the resulting executable to be covered
-    by the GNU General Public License. This exception does not however invalidate any other
-    reasons why the executable file might be covered by the GNU General Public License.
-*/
-
 #ifndef _TBB_task_stream_H
 #define _TBB_task_stream_H
 
 #include "tbb/tbb_stddef.h"
 #include <deque>
 #include <climits>
-#include "tbb/atomic.h" // for __TBB_Atomic*
+#include "tbb/atomic.h"
 #include "tbb/spin_mutex.h"
 #include "tbb/tbb_allocator.h"
 #include "scheduler_common.h"
-#include "tbb_misc.h" // for FastRandom
+#include "tbb_misc.h"
 
 namespace tbb {
 namespace internal {
 
-//! Essentially, this is just a pair of a queue and a mutex to protect the queue.
-/** The reason std::pair is not used is that the code would look less clean
-    if field names were replaced with 'first' and 'second'. **/
 template< typename T, typename mutex_t >
 struct queue_and_mutex {
     typedef std::deque< T, tbb_allocator<T> > queue_base_t;
@@ -67,7 +44,6 @@ inline bool is_bit_set( uintptr_t val, int pos ) {
     return (val & (one<<pos)) != 0;
 }
 
-//! The container for "fairness-oriented" aka "enqueued" tasks.
 class task_stream : no_copy {
     typedef queue_and_mutex <task*, spin_mutex> lane_t;
     uintptr_t population;
@@ -95,25 +71,21 @@ public:
 
     ~task_stream() { if (lanes) delete[] lanes; }
 
-    //! Push a task into a lane.
     void push( task* source, FastRandom& random ) {
-        // Lane selection is random. Each thread should keep a separate seed value.
         unsigned idx;
         for( ; ; ) {
             idx = random.get() & (N-1);
             spin_mutex::scoped_lock lock;
             if( lock.try_acquire(lanes[idx].my_mutex) ) {
                 lanes[idx].my_queue.push_back(source);
-                set_one_bit( population, idx ); //TODO: avoid atomic op if the bit is already set
+                set_one_bit( population, idx );
                 break;
             }
         }
     }
 
-    //! Try finding and popping a task.
     task* pop( unsigned& last_used_lane ) {
         task* result = NULL;
-        // Lane selection is round-robin. Each thread should keep its last used lane.
         unsigned idx = (last_used_lane+1)&(N-1);
         for( ; population; idx=(idx+1)&(N-1) ) {
             if( is_bit_set( population, idx ) ) {
@@ -132,14 +104,10 @@ public:
         return result;
     }
 
-    //! Checks existence of a task.
     bool empty() {
         return !population;
     }
 
-    //! Destroys all remaining tasks in every lane. Returns the number of destroyed tasks.
-    /** Tasks are not executed, because it would potentially create more tasks at a late stage.
-        The scheduler is really expected to execute all tasks before task_stream destruction. */
     intptr_t drain() {
         intptr_t result = 0;
         for(unsigned i=0; i<N; ++i) {
@@ -156,9 +124,9 @@ public:
         }
         return result;
     }
-}; // task_stream
+};
 
-} // namespace internal
-} // namespace tbb
+}
+}
 
-#endif /* _TBB_task_stream_H */
+#endif

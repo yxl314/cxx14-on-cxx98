@@ -1,26 +1,3 @@
-// Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
-// 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
-// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
-
-// cxx14 伞头单元测试（十）：异常规范与异常传播契约（1.1.5 第一轮）。
-//
-// 审计面（docs/验证/1.1.5/umbrella-version.md）：
-//   * 平台层 ABI 原语/分发（abi/itanium.hpp 21 处、abi/msvc.hpp 11 处、
-//     select/exception_ops.hpp 20 处、support/addressof.hpp 1 处 throw()）按
-//     「声明不抛 ⇒ 不抛，否则 terminate」收口；静态异常规范断言
-//     （C++14 `noexcept(expr)` 对拍 + C++98 函数指针 throw() 类型检查）在报告
-//     §3 探针中给出，本 TU 只锁纯 C++98 可观察行为。
-//   * 可观察行为两头：
-//     1) 声明 throw() 的公开操作（exception_ptr 构造/拷贝/赋值/swap/比较/
-//        类型查询、current_exception、thread 空构造等）正常路径不逃逸异常；
-//     2) 未声明 throw() 的可抛操作（rethrow_exception、thread::join、
-//        future::get、vector::at、空 function 调用、过期 weak_ptr 构造
-//        shared_ptr）真实抛出可捕获的异常，不被误标 throw() 而静默 terminate；
-//     3) nested_exception 族跨伞头传播内层异常且保留类型/消息。
-//
-// 只使用公开接口：伞头 + 标准头；无平台/编译器/标准分支。
 #include <gtest/gtest.h>
 
 #include <cxx14/cxx14.hpp>
@@ -33,18 +10,10 @@
 namespace
 {
 
-// 本 TU 的 4 个 TEST 都以「try/catch 捕获具体类型」或「直接执行」验证：
-//   * 若把可抛操作误标 throw()，异常逃逸会 terminate（测试进程非零退出）；
-//   * 若把声明 throw() 的操作实现成会抛，同样 terminate；
-//   * 若异常类型/错误码与 C++14 语义不符，断言失败并给出可读输出。
+}
 
-} // namespace
-
-// CONTRACT: cxx14:9 —— 只 include 伞头即可使用 exception_ptr 族；正常路径下
-// 非抛面（构造/拷贝/赋值/swap/比较/类型查询/current_exception）不逃逸异常。
 TEST(UmbrellaExceptionSpec, ExceptionPtrNonThrowingSurfaceRoundTrips)
 {
-  // 无异常上下文：current_exception 为空且不抛；空 exception_ptr 各查询安全。
   cxx14::exception_ptr empty;
   EXPECT_FALSE(empty);
   EXPECT_TRUE(empty == 0);
@@ -52,7 +21,6 @@ TEST(UmbrellaExceptionSpec, ExceptionPtrNonThrowingSurfaceRoundTrips)
   EXPECT_TRUE(empty.CXX14_EXCEPTION_TYPE_CXA() == 0);
   EXPECT_FALSE(cxx14::current_exception());
 
-  // make_exception_ptr 按值拷贝并捕获；类型查询与重抛类型一致。
   cxx14::exception_ptr failure
     = cxx14::make_exception_ptr(std::runtime_error("umbrella-spec"));
   EXPECT_TRUE(failure);
@@ -61,8 +29,6 @@ TEST(UmbrellaExceptionSpec, ExceptionPtrNonThrowingSurfaceRoundTrips)
   ASSERT_TRUE(failure_type != 0);
   EXPECT_TRUE(*failure_type == typeid(std::runtime_error));
 
-  // 拷贝构造 / 拷贝赋值 / 自赋值：引用计数语义由 error 模块测试详查，
-  // 此处锁定这些公开操作在正常路径下不逃逸异常（声明 throw()）。
   cxx14::exception_ptr copy(failure);
   EXPECT_TRUE(copy == failure);
   EXPECT_FALSE(copy != failure);
@@ -73,22 +39,20 @@ TEST(UmbrellaExceptionSpec, ExceptionPtrNonThrowingSurfaceRoundTrips)
   assigned = self;
   EXPECT_TRUE(assigned == failure);
 
-  // 成员 swap / ADL 自由 swap：交换身份、不抛。
   cxx14::exception_ptr other
     = cxx14::make_exception_ptr(std::logic_error("other-spec"));
   EXPECT_TRUE(other != failure);
   cxx14::exception_ptr swapped(failure);
   swapped.swap(other);
-  EXPECT_TRUE(swapped != failure); // swapped 取走 other 的 logic_error
-  EXPECT_TRUE(other == failure);   // other 接管原 failure
-  swap(swapped, other);            // ADL 自由 swap 换回
+  EXPECT_TRUE(swapped != failure);
+  EXPECT_TRUE(other == failure);
+  swap(swapped, other);
   EXPECT_TRUE(swapped == failure);
   EXPECT_TRUE(other != failure);
   swap(swapped, other);
   EXPECT_TRUE(swapped != failure);
   EXPECT_TRUE(other == failure);
 
-  // tag 移动构造/移动赋值：源搬空、目标接管；之后目标仍可重抛原异常。
   cxx14::exception_ptr source
     = cxx14::make_exception_ptr(std::runtime_error("move-me"));
   cxx14::tag<cxx14::exception_ptr> source_tag(source);
@@ -113,7 +77,6 @@ TEST(UmbrellaExceptionSpec, ExceptionPtrNonThrowingSurfaceRoundTrips)
     }
   EXPECT_TRUE(caught_after_move);
 
-  // catch 内 current_exception：捕获当前异常且不逃逸；catch 结束后恢复为空。
   cxx14::exception_ptr captured;
   try
     {
@@ -131,11 +94,8 @@ TEST(UmbrellaExceptionSpec, ExceptionPtrNonThrowingSurfaceRoundTrips)
   EXPECT_FALSE(cxx14::current_exception());
 }
 
-// CONTRACT: cxx14:9 —— 未声明 throw() 的可抛操作必须真实抛出可捕获异常
-// （类型/错误码可观察），不得被误标 throw() 而静默 terminate 或静默成功。
 TEST(UmbrellaExceptionSpec, ThrowingOperationsPropagateAsDeclared)
 {
-  // rethrow_exception：按存储异常的类型与消息重抛（签名无 throw()）。
   cxx14::exception_ptr failure
     = cxx14::make_exception_ptr(std::runtime_error("rethrow-me"));
   bool rethrown = false;
@@ -152,7 +112,6 @@ TEST(UmbrellaExceptionSpec, ThrowingOperationsPropagateAsDeclared)
     }
   EXPECT_TRUE(rethrown);
 
-  // thread::join：空线程不可 join → 抛 system_error(EINVAL) 而非 terminate。
   cxx14::thread t;
   EXPECT_FALSE(t.joinable());
   bool join_threw = false;
@@ -171,7 +130,6 @@ TEST(UmbrellaExceptionSpec, ThrowingOperationsPropagateAsDeclared)
   EXPECT_TRUE(join_threw);
   EXPECT_FALSE(t.joinable());
 
-  // future::get：无共享状态 → 抛 future_error(no_state) 而非静默返回。
   cxx14::future<int> f;
   EXPECT_FALSE(f.valid());
   bool future_threw = false;
@@ -192,8 +150,6 @@ TEST(UmbrellaExceptionSpec, ThrowingOperationsPropagateAsDeclared)
   EXPECT_FALSE(f.valid());
 }
 
-// CONTRACT: cxx14:1 —— nested_exception 族经伞头聚合导出；throw_with_nested /
-// rethrow_if_nested / rethrow_nested 跨伞头传播内层异常且保留类型与消息。
 TEST(UmbrellaExceptionSpec, NestedExceptionPreservesInnerException)
 {
   bool outer_caught = false;
@@ -256,9 +212,6 @@ TEST(UmbrellaExceptionSpec, NestedExceptionPreservesInnerException)
   EXPECT_TRUE(inner_via_rethrow_nested);
 }
 
-// CONTRACT: cxx14:1 —— 经伞头聚合导出的容器/函数/智能指针保留各自可抛契约：
-// vector::at 越界、空 function 调用、过期 weak_ptr 构造 shared_ptr 均抛出
-// 对应异常类型；非抛路径正常返回。
 TEST(UmbrellaExceptionSpec, AggregatedModulesKeepThrowContract)
 {
   cxx14::vector<int> values;

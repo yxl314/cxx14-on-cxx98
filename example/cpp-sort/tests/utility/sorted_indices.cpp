@@ -1,7 +1,3 @@
-/*
- * Copyright (c) 2022 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #include <cstddef>
 #include <testing-tools/cxx14_init.h>
 #include <iterator>
@@ -37,7 +33,6 @@ TEST_CASE( "basic sorted_indices test", "[utility][sorted_indices]" )
 
     SECTION( "all_equal" )
     {
-        // Use a stable algorithm to get deterministic results for equivalent elements
         auto get_sorted_indices_for = cppsort::utility::sorted_indices<cppsort::insertion_sorter>{};
         cxx14::vector<int> vec;
         auto distribution = dist::all_equal{};

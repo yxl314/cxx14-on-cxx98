@@ -1,17 +1,3 @@
-/// \file
-// Range v3 library
-//
-//  Copyright Eric Niebler 2013-present
-//  Copyright Casey Carter 2016
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-//
-
 #ifndef RANGES_V3_UTILITY_COMPRESSED_PAIR_HPP
 #define RANGES_V3_UTILITY_COMPRESSED_PAIR_HPP
 
@@ -33,11 +19,8 @@
 
 namespace ranges
 {
-    /// \cond
     namespace compressed_tuple_detail
     {
-        // tagging individual elements with the complete type list disambiguates
-        // base classes when composing compressed_tuples recursively.
         template<typename T, std::size_t I, typename... Ts>
         using storage = box<T, meta::list<meta::size_t<I>, Ts...>>;
 
@@ -98,25 +81,20 @@ namespace ranges
             "ranges::compressed_tuple is deprecated.") =
             compressed_tuple_<meta::list<Ts...>,
                               meta::make_index_sequence<sizeof...(Ts)>>;
-    } // namespace compressed_tuple_detail
-    /// \endcond
+    }
 
     using compressed_tuple_detail::compressed_tuple;
 
     struct make_compressed_tuple_fn
     {
-        // clang-format off
         template<typename... Args>
         constexpr auto CPP_auto_fun(operator())(Args &&... args) (const)
         (
             return compressed_tuple<bind_element_t<Args>...>{
                 static_cast<Args &&>(args)...}
         )
-        // clang-format on
     };
 
-    /// \ingroup group-utility
-    /// \sa `make_compressed_tuple_fn`
     RANGES_INLINE_VARIABLE(make_compressed_tuple_fn, make_compressed_tuple)
 
     template<typename First, typename Second>
@@ -131,7 +109,7 @@ namespace ranges
 
         template(typename U, typename V)(
             requires constructible_from<First, U> AND constructible_from<Second, V>)
-        constexpr compressed_pair(U && u, V && v) //
+        constexpr compressed_pair(U && u, V && v)
             noexcept(noexcept(First((U &&) u)) && noexcept(Second((V &&) v)))
           : box<First, meta::size_t<0>>{(U &&) u}
           , box<Second, meta::size_t<1>>{(V &&) v}
@@ -175,7 +153,6 @@ namespace ranges
 
     struct make_compressed_pair_fn
     {
-        // clang-format off
         template<typename First, typename Second>
         constexpr auto CPP_auto_fun(operator())(First &&f, Second &&s) (const)
         (
@@ -183,13 +160,10 @@ namespace ranges
                 static_cast<First &&>(f), static_cast<Second &&>(s)
             }
         )
-        // clang-format on
     };
 
-    /// \ingroup group-utility
-    /// \sa `make_compressed_pair_fn`
     RANGES_INLINE_VARIABLE(make_compressed_pair_fn, make_compressed_pair)
-} // namespace ranges
+}
 
 RANGES_DIAGNOSTIC_PUSH
 RANGES_DIAGNOSTIC_IGNORE_MISMATCHED_TAGS
@@ -224,7 +198,7 @@ namespace std
     {
         using type = Second;
     };
-} // namespace std
+}
 RANGES_DIAGNOSTIC_POP
 
 #include <range/v3/detail/epilogue.hpp>

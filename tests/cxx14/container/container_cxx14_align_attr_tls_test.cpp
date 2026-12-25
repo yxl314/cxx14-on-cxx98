@@ -1,36 +1,3 @@
-// Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
-// 授权，并依 GNU Runtime Library Exception v3.1 授予额外许可；
-// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
-
-// container · C++14 标准模式 标准属性 / 对齐 / TLS 审查对拍测试（1.1.8 task-191）。
-//
-// 审计范围与结论（P0 = 0；B 类边界见 tests/negative/container/ 与契约 §1.7/§1.5）：
-//   * 标准属性：容器公开头 0 处 [[noreturn]]/[[deprecated]]/[[carries_dependency]]；
-//     at() 越界经 error 模块的 CXX14_NORETURN 助手（detail/error/throw_helpers.hpp）
-//     抛出并实测抛 std::out_of_range；本文件在 -Werror 严格档调用公开面，证明无属性
-//     误用/误告警；noexcept 规格与 ::std 对拍（at 非 noexcept）；
-//   * 对齐：over-aligned 元素（16/32/64/128/256 对齐）在 vector/deque/list/
-//     forward_list/array/set/map/multiset/multimap/unordered_*/stack/queue/
-//     priority_queue 的构造、插入、扩容、erase、拷贝、tag 移动等操作后，元素地址
-//     始终按 alignof(T) 对齐（C++17 前由分配器手工对齐路径保证）；容器对象本身
-//     只取指针的自然对齐、不因元素类型变得 over-aligned；array 的对齐/大小等于
-//     元素对齐/大小（与 ::std::array 对拍）；大 sizeof 的 over-aligned 元素
-//     （sizeof > 512，deque 单节点仅 1 元素）同样保持对齐；
-//   * TLS：容器模块无公开 TLS API（C++14 [container.requirements] 无此类接口）、
-//     公开头 0 处 thread_local 载体；用户侧 thread_local 容器按线程独立，主线程
-//     对象不被工作线程污染；不新增公开 TLS API（见契约 sequences #134）；
-//   * >256 对齐桶边界（list/forward_list/unordered_* 与 vector tag 移动插入的
-//     容量富余路径）不在本文件断言，由 tests/negative/container/ 的
-//     `NEG-STD: c++14` 负向用例锁定（sequences #130/#131、associative #40）。
-//
-// 口径说明：实现定义项（容器对象默认对齐、array 布局）按本地 GCC 6.4 libstdc++
-// 基线锁定，并与宿主 ::std 同名容器对拍；不依赖具体分配地址/桶数/节点布局。
-//
-// 编译标准：-std=c++14（tests/CMakeLists.txt 源文件级）；只经公开聚合头。
-// 不含条件编译/平台探测/实现宏。
-
 #include <cxx14/container/container.hpp>
 
 #include <gtest/gtest.h>
@@ -54,9 +21,6 @@
 namespace
 {
 
-// ===========================================================================
-// 1. 测试用 over-aligned 元素类型与哈希器
-// ===========================================================================
 template <std::size_t _Align>
 struct OverAligned
 {
@@ -77,8 +41,6 @@ struct OverAlignedHash
   { return static_cast<std::size_t>(__x.value); }
 };
 
-// 大 sizeof 的 over-aligned 元素：sizeof > 512，deque 的 512 字节节点只能容纳
-// 1 个元素（`__deque_buf_size` 退化为 1），用于覆盖大尺寸对齐分配路径。
 template <std::size_t _Align>
 struct LargeOverAligned
 {
@@ -101,7 +63,6 @@ struct LargeOverAlignedHash
   { return static_cast<std::size_t>(__x.value); }
 };
 
-// 无条件下断言 helper：元素地址必须按 _Align 对齐（所有机器执行同一断言集）。
 template <std::size_t _Align>
 void expect_aligned(const void* __ptr, const char* __what)
 {
@@ -110,9 +71,6 @@ void expect_aligned(const void* __ptr, const char* __what)
       << __what << " 元素地址未按 " << _Align << " 字节对齐";
 }
 
-// ===========================================================================
-// 2. 顺序容器对齐 helper（每个 TEST 对 16/32/64/128/256 五档各执行一次）
-// ===========================================================================
 template <std::size_t _Align>
 void check_vector_alignment()
 {
@@ -295,9 +253,6 @@ void check_array_alignment()
   EXPECT_EQ(__copy[2].value, 2);
 }
 
-// ===========================================================================
-// 3. 关联容器 / 适配器 / 大尺寸元素对齐 helper
-// ===========================================================================
 template <std::size_t _Align>
 void check_ordered_assoc_alignment()
 {
@@ -504,9 +459,6 @@ void check_large_over_aligned()
   EXPECT_EQ(__us.size(), static_cast<std::size_t>(4));
 }
 
-// ===========================================================================
-// 4. TLS：用户侧 thread_local 容器（每线程独立实例）
-// ===========================================================================
 thread_local cxx14::vector<int> g_tls_vector;
 thread_local cxx14::map<int, int> g_tls_map;
 
@@ -553,13 +505,8 @@ TlsSnapshot tls_worker(int __base, int __count)
   return __s;
 }
 
-} // namespace
+}
 
-// ===========================================================================
-// 5. 对拍用例
-// ===========================================================================
-
-// CONTRACT: container-sequences:132
 TEST(ContainerCxx14AlignAttrTls, VectorKeepsOverAlignedElementAlignment)
 {
   check_vector_alignment<16>();
@@ -570,7 +517,6 @@ TEST(ContainerCxx14AlignAttrTls, VectorKeepsOverAlignedElementAlignment)
   static_assert(alignof(OverAligned<256>) == 256, "测试类型对齐");
 }
 
-// CONTRACT: container-sequences:132
 TEST(ContainerCxx14AlignAttrTls, DequeKeepsOverAlignedElementAlignment)
 {
   check_deque_alignment<16>();
@@ -581,7 +527,6 @@ TEST(ContainerCxx14AlignAttrTls, DequeKeepsOverAlignedElementAlignment)
   static_assert(alignof(OverAligned<128>) == 128, "测试类型对齐");
 }
 
-// CONTRACT: container-sequences:132
 TEST(ContainerCxx14AlignAttrTls, NodeSequenceContainersKeepOverAlignedElementAlignment)
 {
   check_list_alignment<16>();
@@ -597,7 +542,6 @@ TEST(ContainerCxx14AlignAttrTls, NodeSequenceContainersKeepOverAlignedElementAli
   static_assert(alignof(OverAligned<64>) == 64, "测试类型对齐");
 }
 
-// CONTRACT: container-sequences:132
 TEST(ContainerCxx14AlignAttrTls, ArrayKeepsOverAlignedElementAlignmentAndLayout)
 {
   check_array_alignment<16>();
@@ -607,8 +551,6 @@ TEST(ContainerCxx14AlignAttrTls, ArrayKeepsOverAlignedElementAlignmentAndLayout)
   check_array_alignment<256>();
 }
 
-// CONTRACT: container-sequences:132
-// CONTRACT: container-associative:41
 TEST(ContainerCxx14AlignAttrTls, OrderedAssociativeContainersKeepOverAlignedElementAlignment)
 {
   check_ordered_assoc_alignment<16>();
@@ -619,8 +561,6 @@ TEST(ContainerCxx14AlignAttrTls, OrderedAssociativeContainersKeepOverAlignedElem
   static_assert(alignof(OverAligned<32>) == 32, "测试类型对齐");
 }
 
-// CONTRACT: container-sequences:132
-// CONTRACT: container-associative:41
 TEST(ContainerCxx14AlignAttrTls, UnorderedContainersKeepOverAlignedElementAlignment)
 {
   check_unordered_alignment<16>();
@@ -631,8 +571,6 @@ TEST(ContainerCxx14AlignAttrTls, UnorderedContainersKeepOverAlignedElementAlignm
   static_assert(alignof(OverAligned<128>) == 128, "测试类型对齐");
 }
 
-// CONTRACT: container-sequences:132
-// CONTRACT: container-associative:41
 TEST(ContainerCxx14AlignAttrTls, AdaptorsKeepOverAlignedElementAlignment)
 {
   check_adaptors_alignment<16>();
@@ -643,8 +581,6 @@ TEST(ContainerCxx14AlignAttrTls, AdaptorsKeepOverAlignedElementAlignment)
   static_assert(alignof(OverAligned<16>) == 16, "测试类型对齐");
 }
 
-// CONTRACT: container-sequences:132
-// CONTRACT: container-associative:41
 TEST(ContainerCxx14AlignAttrTls, LargeOverAlignedElementsKeepAlignment)
 {
   check_large_over_aligned<64>();
@@ -652,8 +588,6 @@ TEST(ContainerCxx14AlignAttrTls, LargeOverAlignedElementsKeepAlignment)
   static_assert(alignof(LargeOverAligned<256>) == 256, "大尺寸测试类型对齐");
 }
 
-// CONTRACT: container-sequences:132
-// CONTRACT: container-associative:41
 TEST(ContainerCxx14AlignAttrTls, ContainerObjectAlignmentIsNatural)
 {
   static_assert(alignof(cxx14::vector<int>) == alignof(void *), "vector 对象自然对齐");
@@ -696,12 +630,8 @@ TEST(ContainerCxx14AlignAttrTls, ContainerObjectAlignmentIsNatural)
   EXPECT_EQ(__a[1].value, 2);
 }
 
-// CONTRACT: container-sequences:133
 TEST(ContainerCxx14AlignAttrTls, AtOutOfRangeThrowsAndPublicSurfaceIsAttributeClean)
 {
-  // at() 的 noexcept 规格与 ::std 对拍；容器公开头无 [[noreturn]]/[[deprecated]]/
-  // [[carries_dependency]] 消费点，本 TU 以 -Werror -Wall -Wextra -pedantic-errors
-  // 编译即"零属性误用/零告警"的严格档证据。
   static_assert(noexcept(::std::declval<cxx14::vector<int>&>().at(0)) ==
                 noexcept(::std::declval<::std::vector<int>&>().at(0)),
                 "vector::at noexcept 规格与 ::std 一致");
@@ -770,10 +700,8 @@ TEST(ContainerCxx14AlignAttrTls, AtOutOfRangeThrowsAndPublicSurfaceIsAttributeCl
   EXPECT_THROW(__cum.at(6), std::out_of_range);
 }
 
-// CONTRACT: container-sequences:134
 TEST(ContainerCxx14AlignAttrTls, UserThreadLocalContainersArePerThread)
 {
-  // 主线程先写入自己的 thread_local 容器状态。
   g_tls_vector.clear();
   g_tls_vector.push_back(7);
   g_tls_vector.push_back(11);
@@ -787,20 +715,17 @@ TEST(ContainerCxx14AlignAttrTls, UserThreadLocalContainersArePerThread)
   __t1.join();
   __t2.join();
 
-  // 工作线程 1：vec={10,11,12}，map={10:100,11:101}，arr={10,11,12}
   EXPECT_EQ(__a.vec_size, static_cast<std::size_t>(3));
   EXPECT_EQ(__a.vec_sum, 10 + 11 + 12);
   EXPECT_EQ(__a.map_size, static_cast<std::size_t>(2));
   EXPECT_EQ(__a.map_first, 100);
   EXPECT_EQ(__a.arr_sum, 10 + 11 + 12);
-  // 工作线程 2：vec={30..34}，map={30:300,31:301}，arr={30,31,32}
   EXPECT_EQ(__b.vec_size, static_cast<std::size_t>(5));
   EXPECT_EQ(__b.vec_sum, 30 + 31 + 32 + 33 + 34);
   EXPECT_EQ(__b.map_size, static_cast<std::size_t>(2));
   EXPECT_EQ(__b.map_first, 300);
   EXPECT_EQ(__b.arr_sum, 30 + 31 + 32);
 
-  // 主线程对象保持原值：既未被工作线程清空，也未插入工作线程的键。
   EXPECT_EQ(g_tls_vector.size(), static_cast<std::size_t>(2));
   EXPECT_EQ(g_tls_vector[0], 7);
   EXPECT_EQ(g_tls_vector[1], 11);

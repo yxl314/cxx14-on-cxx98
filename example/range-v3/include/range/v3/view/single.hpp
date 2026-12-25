@@ -1,16 +1,3 @@
-/// \file
-// Range v3 library
-//
-//  Copyright Eric Niebler 2013-present
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-//
-
 #ifndef RANGES_V3_VIEW_SINGLE_HPP
 #define RANGES_V3_VIEW_SINGLE_HPP
 
@@ -36,8 +23,6 @@
 
 namespace ranges
 {
-    /// \addtogroup group-views
-    /// @{
     template<typename T>
     struct single_view : view_interface<single_view<T>, (cardinality)1>
     {
@@ -102,7 +87,7 @@ namespace ranges
 
 #if RANGES_CXX_DEDUCTION_GUIDES >= RANGES_CXX_DEDUCTION_GUIDES_17
     template<class T>
-    explicit single_view(T &&) //
+    explicit single_view(T &&)
         -> single_view<detail::decay_t<T>>;
 #endif
 
@@ -118,10 +103,8 @@ namespace ranges
             }
         };
 
-        /// \relates single_fn
-        /// \ingroup group-views
         RANGES_INLINE_VARIABLE(single_fn, single)
-    } // namespace views
+    }
 
     namespace cpp20
     {
@@ -130,11 +113,10 @@ namespace ranges
             using ranges::views::single;
         }
         template(typename T)(
-            requires cxx14::is_object<T>::value) //
+            requires cxx14::is_object<T>::value)
             using single_view = ranges::single_view<T>;
-    } // namespace cpp20
-    /// @}
-} // namespace ranges
+    }
+}
 
 #include <range/v3/detail/epilogue.hpp>
 #include <range/v3/detail/satisfy_boost_range.hpp>

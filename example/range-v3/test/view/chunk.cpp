@@ -1,14 +1,3 @@
-// Range v3 library
-//
-//  Copyright Eric Niebler 2014-present
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-
 #include <iostream>
 #include <forward_list>
 #include <list>
@@ -113,7 +102,6 @@ int main()
     }
 
     {
-        // An infinite, cyclic range with cycle length == 1
         auto fives = views::repeat(5);
         CPP_assert(random_access_range<decltype(fives)>);
         auto rng = fives | views::chunk(3);
@@ -126,10 +114,8 @@ int main()
     }
 
     {
-        // An infinite, cyclic range with cycle length == 3
         int const ints[] = {0,1,2};
         auto cyc = ints | views::cycle;
-        //[0,1],[2,0],[1,2],[0,1],[2,0],[1,2],
         auto rng = cyc | views::chunk(2);
         CPP_assert(random_access_range<decltype(rng)>);
         auto it = rng.begin();
@@ -147,17 +133,14 @@ int main()
     }
 
     {
-        // An infinite, cyclic range with cycle length == 3
         int const ints[] = {0,1,2};
         auto cyc = ints | views::cycle;
-        //[0,1,2,0],[1,2,0,1],[2,0,1,2],...
         auto rng = cyc | views::chunk(4);
         CPP_assert(random_access_range<decltype(rng)>);
         auto it = rng.begin();
         auto it2 = next(it,2);
         ::check_equal(*it, {0,1,2,0});
         ::check_equal(*it2, {2,0,1,2});
-        // Strange, but not wrong necessarily:
         CHECK((it - it) == 0);
         CHECK((next(it,1) - it) == 1);
         CHECK((next(it,2) - it) == 2);
@@ -169,17 +152,14 @@ int main()
     }
 
     {
-        // An infinite, cyclic range with cycle length == 10
         int const ints[] = {0,1,2,3,4,5,6,7,8,9};
         auto cyc = ints | views::cycle;
         auto rng = cyc | views::chunk(3);
         CPP_assert(random_access_range<decltype(rng)>);
-        //[0,1,2],[3,4,5],[6,7,8],[9,0,1],[2,3,4],...
         auto it = rng.begin();
         auto it2 = next(it,2);
         ::check_equal(*it, {0,1,2});
         ::check_equal(*it2, {6,7,8});
-        // Strange, but not wrong necessarily:
         CHECK((it - it) == 0);
         CHECK((next(it,1) - it) == 1);
         CHECK((next(it,2) - it) == 2);
@@ -199,7 +179,6 @@ int main()
     test_input_ranges();
 
     {
-        // Regression test for #567
         std::vector<std::vector<int>> vec{{1, 2, 3}, {4, 5, 6}};
         auto rng = vec | views::join | views::chunk(2);
         CPP_assert(input_range<decltype(rng)>);
@@ -209,7 +188,6 @@ int main()
     }
 
     {
-        // Regression test for not-exactly #567 (https://github.com/ericniebler/range-v3/issues/567#issuecomment-315148392)
         int some_ints[] = {0,1,2,3};
         int const expected[][2] = {{0, 1}, {2, 3}};
         auto rng = views::all(some_ints);
@@ -217,7 +195,6 @@ int main()
     }
 
     {
-        // Regression test for https://stackoverflow.com/questions/49210190
         auto rng = views::closed_iota(1,25)
             | views::filter([](int item){ return item % 10 != 0; })
             | views::chunk(10);

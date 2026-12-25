@@ -1,13 +1,6 @@
-/*
- * Copyright (c) 2021-2022 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #ifndef CPPSORT_DETAIL_IMMOVABLE_VECTOR_H_
 #define CPPSORT_DETAIL_IMMOVABLE_VECTOR_H_
 
-////////////////////////////////////////////////////////////
-// Headers
-////////////////////////////////////////////////////////////
 #include <cstddef>
 #include <new>
 #include <utility>
@@ -20,31 +13,16 @@ namespace cppsort
 {
 namespace detail
 {
-    ////////////////////////////////////////////////////////////
-    // Immovable vector
-    //
-    // Lightweight class similar to cxx14::vector, but with a few
-    // key differences: it allocates a buffer sufficient to store
-    // a given number of elements during construction, and it can
-    // not be moved. While its original goal was to provide an
-    // cxx14::vector-like class for immovable types, it is also
-    // through the library as a light contiguous collection when
-    // the number of elements to allocate is already known at
-    // construction time.
 
     template<typename T>
     class immovable_vector
     {
         public:
 
-            // Make the collection immovable
             immovable_vector(const immovable_vector&) = delete;
             immovable_vector(immovable_vector&&) = delete;
             immovable_vector& operator=(const immovable_vector&) = delete;
             immovable_vector& operator=(immovable_vector&&) = delete;
-
-            ////////////////////////////////////////////////////////////
-            // Construction
 
             explicit immovable_vector(std::ptrdiff_t n):
                 capacity_(n),
@@ -54,24 +32,16 @@ namespace detail
                 end_(memory_)
             {}
 
-            ////////////////////////////////////////////////////////////
-            // Destruction
-
             ~immovable_vector()
             {
-                // Destroy the constructed elements
                 detail::destroy(memory_, end_);
 
-                // Free the allocated memory
 #ifdef __cpp_sized_deallocation
                 ::operator delete(memory_, capacity_ * sizeof(T));
 #else
                 ::operator delete(memory_);
 #endif
             }
-
-            ////////////////////////////////////////////////////////////
-            // Element access
 
             auto operator[](std::ptrdiff_t pos) noexcept
                 -> T&
@@ -94,9 +64,6 @@ namespace detail
                 return *(end_ - 1);
             }
 
-            ////////////////////////////////////////////////////////////
-            // Iterators
-
             auto begin() noexcept
                 -> T*
             {
@@ -109,16 +76,11 @@ namespace detail
                 return end_;
             }
 
-            ////////////////////////////////////////////////////////////
-            // Modifiers
-
             auto clear() noexcept
                 -> void
             {
-                // Destroy the constructed elements
                 detail::destroy(memory_, end_);
 
-                // Ensure the new size is zero
                 end_ = memory_;
             }
 
@@ -143,7 +105,6 @@ namespace detail
                         ++writer;
                     }
                 } catch (...) {
-                    // Cleanup
                     detail::destroy(end_, writer);
                     throw;
                 }
@@ -158,4 +119,4 @@ namespace detail
     };
 }}
 
-#endif // CPPSORT_DETAIL_IMMOVABLE_VECTOR_H_
+#endif

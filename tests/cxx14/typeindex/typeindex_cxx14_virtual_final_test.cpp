@@ -1,43 +1,3 @@
-// Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
-// 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
-// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
-//
-// 1.1.7 属性审查（virtual/override/final）· typeindex · C++14 标准模式测试
-//
-// 审计结论（证据化）：typeindex 模块的两个公开类都不是多态类，模块内不存在
-// 虚函数、虚析构、override/final 标注或类层次（含内部类）：
-//   1. cxx14::type_index：单指针薄封装（const std::type_info* _M_target，
-//      private 成员），无基类、无虚函数、无虚析构、无用户声明的析构/拷贝/
-//      赋值/移动，非 final（标准 [type.index] 不要求也不允许标记 final），
-//      公开成员函数均为非虚且带 CXX14_DETAIL_NOEXCEPT；
-//   2. cxx14::hash<cxx14::type_index>：空类仿函数，`operator()` 非虚、带
-//      CXX14_DETAIL_NOEXCEPT，无基类、无虚析构、非 final；
-//   3. RTTI：模块不实现 type_info，只持有宿主 const std::type_info* 并委托
-//      比较/`before`/`name`；用户 final 类型与其多态基类在 RTTI 下照常工作
-//      （`typeid` 对 final 类型合法，动态类型仍由 type_info 决定）；
-//   4. 访问控制：`_M_target` private，仅公开成员函数可访问（负向
-//      neg_typeindex_private_member_not_accessible.cpp 锁定）；
-//   5. 非多态证据：`dynamic_cast<void*>(&value)` 必须编译失败（负向
-//      neg_typeindex_not_polymorphic.cpp 锁定）；`-Wsuggest-override` 探针
-//      零告警；`sizeof` 与 `const std::type_info*` 一致（无 vptr 空间）。
-//
-// 本文件只 include 公开聚合头与标准库/gtest；不引用 CXX14_DETAIL_* 宏或
-// cxx14::detail:: 命名空间（测试纯度 R14）。
-// CONTRACT: typeindex:A1
-// CONTRACT: typeindex:A2
-// CONTRACT: typeindex:A4
-// CONTRACT: typeindex:A5
-// CONTRACT: typeindex:A6
-// CONTRACT: typeindex:A7
-// CONTRACT: typeindex:A8
-// CONTRACT: typeindex:A9
-// CONTRACT: typeindex:A10
-// CONTRACT: typeindex:A11
-// CONTRACT: typeindex:A12
-// CONTRACT: typeindex:A16
-
 #include <cxx14/typeindex/typeindex.hpp>
 
 #include <gtest/gtest.h>
@@ -55,7 +15,6 @@ namespace
 
 namespace cxx14_std_mode_selfcheck
 {
-// 纯语言 C++14 标记：C++14 起 constexpr 函数体允许循环/局部变量（1.1.5 起口径）。
 constexpr int sum_to_six()
 {
   int total = 0;
@@ -72,7 +31,6 @@ typedef ::std::type_index std_ti;
 typedef ::cxx14::hash< ::cxx14::type_index> cxx14_ti_hash;
 typedef ::std::hash< ::std::type_index> std_ti_hash;
 
-// ---- 声明层证据：两个公开类均非多态、非 final、无虚析构/抽象/虚基类 ----
 static_assert(std::is_class<cxx14_ti>::value, "type_index 是类类型");
 static_assert(!std::is_polymorphic<cxx14_ti>::value,
               "type_index 无任何虚函数（非多态类）");
@@ -100,7 +58,6 @@ static_assert(std::is_nothrow_copy_assignable<cxx14_ti>::value,
 static_assert(std::is_nothrow_destructible<cxx14_ti>::value,
               "type_index 隐式析构不抛");
 
-// 与宿主 std::type_index 对拍：类层次属性逐项一致。
 static_assert(std::is_polymorphic<cxx14_ti>::value ==
                   std::is_polymorphic<std_ti>::value,
               "多态性对拍一致（均非多态）");
@@ -126,13 +83,11 @@ static_assert(std::is_nothrow_destructible<cxx14_ti>::value ==
                   std::is_nothrow_destructible<std_ti>::value,
               "析构异常规范对拍一致");
 
-// 无 vptr 的直接证据：单指针大小且与宿主薄封装同宽。
 static_assert(sizeof(cxx14_ti) == sizeof(const ::std::type_info *),
               "type_index 只含一个 type_info 指针（无 vptr/无额外成员）");
 static_assert(sizeof(cxx14_ti) == sizeof(std_ti),
               "type_index 与 std::type_index 同宽");
 
-// 仿函数类层次属性。
 static_assert(std::is_class<cxx14_ti_hash>::value, "hash 是类类型");
 static_assert(!std::is_polymorphic<cxx14_ti_hash>::value,
               "hash<type_index> 非多态");
@@ -159,8 +114,6 @@ static_assert(std::is_empty<cxx14_ti_hash>::value ==
                   std::is_empty<std_ti_hash>::value,
               "hash 空类对拍一致");
 
-// 异常规范：隐式特殊成员不抛；公开构造/哈希不抛（其余 10 处 noexcept 逐项由
-// 1.1.5 既有 typeindex_cxx14_spec_test.cpp 复核，见 1.1.7 报告）。
 static_assert(
     noexcept(cxx14_ti(std::declval<const ::std::type_info &>())) ==
         noexcept(std_ti(std::declval<const ::std::type_info &>())),
@@ -172,7 +125,6 @@ static_assert(
             std::declval<const std_ti &>())),
     "hash<type_index>::operator() 异常规范与宿主对拍一致");
 
-// 可派生性证据：两个公开类均保持非 final（标准不禁止派生；派生对象无 vptr）。
 class derived_index : public cxx14_ti
 {
 public:
@@ -195,7 +147,6 @@ static_assert(!std::is_polymorphic<derived_index>::value,
 static_assert(std::is_nothrow_destructible<derived_index>::value,
               "派生类析构仍不抛（基类析构非虚且不抛）");
 
-// 用户侧 final 类型与多态类：RTTI 动态类型不因 final 改变。
 struct poly_base
 {
   virtual ~poly_base() {}
@@ -217,7 +168,6 @@ static_assert(std::is_polymorphic<poly_leaf>::value, "poly_leaf 多态");
 static_assert(std::is_final<plain_final>::value, "plain_final 为用户 final 普通类");
 static_assert(!std::is_polymorphic<plain_final>::value, "plain_final 非多态");
 
-// RTTI 可用性：typeid 对 final 类型/多态引用合法且与宿主同源。
 inline const ::std::type_info &final_type_info(const poly_base &base)
 {
   return typeid(base);
@@ -225,7 +175,6 @@ inline const ::std::type_info &final_type_info(const poly_base &base)
 
 TEST(TypeIndexCxx14VirtualFinal, PublicClassesAreNonPolymorphicAndNonFinal)
 {
-  // 编译期已在上面逐项锁定；运行期复核薄封装语义与可派生。
   EXPECT_EQ(sizeof(cxx14_ti), sizeof(const ::std::type_info *));
   EXPECT_EQ(sizeof(cxx14_ti), sizeof(std_ti));
 
@@ -258,7 +207,6 @@ TEST(TypeIndexCxx14VirtualFinal, RttiWorksForFinalAndPolymorphicUserTypes)
   poly_base &base_ref = leaf;
   const ::std::type_info &dynamic_info = final_type_info(base_ref);
 
-  // 动态类型是 final 派生类，而不是静态引用类型 poly_base。
   cxx14_ti dynamic_index(dynamic_info);
   cxx14_ti leaf_index(typeid(poly_leaf));
   cxx14_ti base_index(typeid(poly_base));
@@ -291,7 +239,6 @@ TEST(TypeIndexCxx14VirtualFinal, OrderingNameAndHashMatchHostForFinalTypes)
     EXPECT_EQ(indexes[i] == indexes[i], std_indexes[i] == std_indexes[i]);
   }
 
-  // 六比较与宿主 std::type_index 逐对一致；同时验证严格弱序公理。
   for (std::size_t i = 0; i < count; ++i)
   {
     for (std::size_t j = 0; j < count; ++j)
@@ -322,7 +269,6 @@ TEST(TypeIndexCxx14VirtualFinal, OrderingNameAndHashMatchHostForFinalTypes)
 
 TEST(TypeIndexCxx14VirtualFinal, HashAndAccessControlStayUsableForDerivedTypes)
 {
-  // 派生类经公开继承使用；切片后仍按 type_info 身份比较。
   derived_index derived(typeid(double));
   cxx14_ti direct(typeid(double));
   cxx14_ti copied(derived);
@@ -330,15 +276,13 @@ TEST(TypeIndexCxx14VirtualFinal, HashAndAccessControlStayUsableForDerivedTypes)
   EXPECT_EQ(direct.hash_code(), copied.hash_code());
   EXPECT_FALSE(copied.hash_code() == cxx14_ti(typeid(int)).hash_code());
 
-  // hash 仿函数可派生、可默认构造；节点/键值语义不受多态影响。
   derived_hash derived_fn;
   cxx14_ti_hash base_fn;
   EXPECT_EQ(base_fn(direct), derived_fn(direct));
   EXPECT_EQ(base_fn(direct), direct.hash_code());
 
-  // 名称与宿主一致（薄封装不改变 RTTI 字符串）。
   EXPECT_STREQ(typeid(double).name(), direct.name());
   EXPECT_STREQ(std_ti(typeid(double)).name(), direct.name());
 }
 
-} // namespace
+}

@@ -1,20 +1,8 @@
-// Range v3 library
-//
-//  Copyright Andrey Diduh 2019
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-
 #include <range/v3/utility/compressed_pair.hpp>
 #include "../simple_test.hpp"
 
 using namespace ranges;
 
-// #https://github.com/ericniebler/range-v3/issues/1093
 void test_1093()
 {
     struct Op {};

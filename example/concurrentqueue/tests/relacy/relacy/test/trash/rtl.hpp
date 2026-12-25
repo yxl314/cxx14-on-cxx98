@@ -84,8 +84,6 @@ struct trx
             (*(desc->addr($)))($).store(desc->xchg($), std::memory_order_relaxed);
         }
 
-        //std::atomic_thread_fence(std::memory_order_acq_rel);
-
         return true;
     }
 
@@ -101,32 +99,6 @@ struct trx
 		return false;
     }
 
-    /*
-	bool readset_validate()
-    {
-        for (size_t i = 0; i != rset_idx; ++i)
-        {
-            rdesc const* desc = &rset[i];
-            if (*(intptr_t const volatile*)desc->addr != desc->cmp)
-                return true;
-        }
-        return false;
-    }
-
-    bool writeset_load(intptr_t* addr, intptr_t* value)
-    {
-        for (size_t i = 0; i != wset_idx; ++i)
-        {
-            wdesc const* desc = &wset[i];
-            if (desc->addr == addr)
-            {
-                *value = desc->xchg;
-                return true;
-            }
-        }
-        return false;
-    }
-    */
 };
 
 
@@ -157,8 +129,8 @@ inline void pdr_dispose(void*)
 
 struct dlist_trx_node
 {
-    std::atomic<intptr_t> prev; // dlist_trx_node*
-    std::atomic<intptr_t> next; // dlist_trx_node*
+    std::atomic<intptr_t> prev;
+    std::atomic<intptr_t> next;
     rl::var<intptr_t> key;
     rl::var<intptr_t> value;
 
@@ -204,12 +176,10 @@ public:
 			wdesc* w1 = t.write(&prev->next)($);
 			if (0 == w1)
 				continue;
-			//dlist_trx_node* prev_next = (dlist_trx_node*)w1->cmp;
 
 			wdesc* w2 = t.write(&next->prev)($);
 			if (0 == w2)
 				continue;
-			//dlist_trx_node* next_prev = (dlist_trx_node*)w2->cmp;
 
 			w1->xchg($) = (intptr_t)next;
             w2->xchg($) = (intptr_t)prev;

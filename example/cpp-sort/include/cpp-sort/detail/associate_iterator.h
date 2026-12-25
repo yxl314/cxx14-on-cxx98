@@ -1,13 +1,6 @@
-/*
- * Copyright (c) 2016-2022 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #ifndef CPPSORT_DETAIL_ASSOCIATE_ITERATOR_H_
 #define CPPSORT_DETAIL_ASSOCIATE_ITERATOR_H_
 
-////////////////////////////////////////////////////////////
-// Headers
-////////////////////////////////////////////////////////////
 #include <iterator>
 #include <utility>
 #include <cpp-sort/utility/iter_move.h>
@@ -19,19 +12,6 @@ namespace cppsort
 {
 namespace detail
 {
-    //
-    // This header contains utility classes used when an adapter
-    // needs to associate a value to every element of a collection
-    // and uses this value to sort the collection
-    //
-    // The iterator will be associated to a value in association,
-    // and the utility class associate_iterator will make sure that
-    // the changes are propagated to the original collection
-    //
-    // The class associated_value is used when an element is moved
-    // out of the original collection, to make sure that it is still
-    // associated to the additional data
-    //
 
     template<typename Iterator, typename Data>
     struct association;
@@ -42,15 +22,12 @@ namespace detail
     template<typename Iterator, typename Data>
     struct association
     {
-        // Public types
         using iterator_type = Iterator;
         using data_type = Data;
 
-        // Public members
         Iterator it;
         Data data;
 
-        // Can't copy it, can't move-construct it either
         association(const association&) = delete;
         association(association&&) = delete;
         association& operator=(const association&) = delete;
@@ -65,7 +42,6 @@ namespace detail
             data(static_cast<typename std::remove_reference<decltype((data))>::type&&>(data))
         {}
 
-        // Port adaptation: cxx14 containers own the tag/rvalue move model.
         association(const cxx14::tag<association>& other):
             it(other.get().it),
             data(static_cast<Data&&>(other.get().data))
@@ -115,11 +91,9 @@ namespace detail
     template<typename Value, typename Data>
     struct associated_value
     {
-        // Public members
         Value value;
         Data data;
 
-        // Can't copy it, can't move-construct it either
         associated_value(const associated_value&) = delete;
         associated_value& operator=(const associated_value&) = delete;
 
@@ -133,12 +107,10 @@ namespace detail
             data(static_cast<typename std::remove_reference<decltype((other.data))>::type&&>(other.data))
         {}
 
-        // Port adaptation: cxx14 containers own the tag/rvalue move model.
         associated_value(const cxx14::tag<associated_value>& other):
             associated_value(static_cast<associated_value&&>(other.get()))
         {}
 
-        // Port adaptation: cxx14 containers own the tag/rvalue move model.
         auto operator=(const cxx14::tag<associated_value>& other)
             -> associated_value&
         {
@@ -167,20 +139,13 @@ namespace detail
             return value;
         }
 
-        // Silence GCC -Winline warning
         ~associated_value() noexcept {}
     };
-
-    ////////////////////////////////////////////////////////////
-    // Iterator used to sort groups
 
     template<typename Iterator>
     class associate_iterator
     {
         public:
-
-            ////////////////////////////////////////////////////////////
-            // Public types
 
             using iterator_category = cxx14::random_access_iterator_tag;
             using iterator_type     = Iterator;
@@ -189,17 +154,11 @@ namespace detail
             using pointer           = pointer_t<Iterator>;
             using reference         = reference_t<Iterator>;
 
-            ////////////////////////////////////////////////////////////
-            // Constructors
-
             associate_iterator() = default;
 
             explicit associate_iterator(Iterator it):
                 _it(static_cast<typename std::remove_reference<decltype((it))>::type&&>(it))
             {}
-
-            ////////////////////////////////////////////////////////////
-            // Members access
 
             CPPSORT_ATTRIBUTE_NODISCARD
             auto base() const
@@ -207,9 +166,6 @@ namespace detail
             {
                 return _it;
             }
-
-            ////////////////////////////////////////////////////////////
-            // Element access
 
             CPPSORT_ATTRIBUTE_NODISCARD
             auto operator*() const
@@ -224,9 +180,6 @@ namespace detail
             {
                 return &(operator*());
             }
-
-            ////////////////////////////////////////////////////////////
-            // Increment/decrement operators
 
             auto operator++()
                 -> associate_iterator&
@@ -256,18 +209,12 @@ namespace detail
                 return *this;
             }
 
-            ////////////////////////////////////////////////////////////
-            // Elements access operators
-
             CPPSORT_ATTRIBUTE_NODISCARD
             auto operator[](difference_type pos) const
                 -> decltype(base()[pos])
             {
                 return _it[pos];
             }
-
-            ////////////////////////////////////////////////////////////
-            // Comparison operators
 
             CPPSORT_ATTRIBUTE_NODISCARD
             friend auto operator==(const associate_iterator& lhs, const associate_iterator& rhs)
@@ -282,9 +229,6 @@ namespace detail
             {
                 return lhs.base() != rhs.base();
             }
-
-            ////////////////////////////////////////////////////////////
-            // Relational operators
 
             CPPSORT_ATTRIBUTE_NODISCARD
             friend auto operator<(const associate_iterator& lhs, const associate_iterator& rhs)
@@ -313,9 +257,6 @@ namespace detail
             {
                 return lhs.base() >= rhs.base();
             }
-
-            ////////////////////////////////////////////////////////////
-            // Arithmetic operators
 
             CPPSORT_ATTRIBUTE_NODISCARD
             friend auto operator+(associate_iterator it, difference_type size)
@@ -348,15 +289,9 @@ namespace detail
                 return lhs.base() - rhs.base();
             }
 
-            ////////////////////////////////////////////////////////////
-            // iter_move/iter_swap
-
             friend auto iter_swap(associate_iterator lhs, associate_iterator rhs)
                 -> void
             {
-                // Port adaptation: the inner call must reach association ADL swap;
-                // cxx14::iter_swap would be selected through ADL for cxx14
-                // iterators and has different (tag) semantics for proxy types.
                 using cppsort::detail::swap;
                 swap(*lhs.base(), *rhs.base());
             }
@@ -379,9 +314,6 @@ namespace detail
             Iterator _it;
     };
 
-    ////////////////////////////////////////////////////////////
-    // Construction function
-
     template<typename Iterator>
     CPPSORT_ATTRIBUTE_NODISCARD
     auto make_associate_iterator(Iterator it)
@@ -391,4 +323,4 @@ namespace detail
     }
 }}
 
-#endif // CPPSORT_DETAIL_ASSOCIATE_ITERATOR_H_
+#endif

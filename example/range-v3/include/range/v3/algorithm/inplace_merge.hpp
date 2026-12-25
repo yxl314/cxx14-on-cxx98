@@ -1,23 +1,3 @@
-/// \file
-// Range v3 library
-//
-//  Copyright Eric Niebler 2014-present
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-//
-//===----------------------------------------------------------------------===//
-//
-//                     The LLVM Compiler Infrastructure
-//
-// This file is dual licensed under the MIT and the University of Illinois Open
-// Source Licenses. See LICENSE.TXT for details.
-//
-//===----------------------------------------------------------------------===//
 #ifndef RANGES_V3_ALGORITHM_INPLACE_MERGE_HPP
 #define RANGES_V3_ALGORITHM_INPLACE_MERGE_HPP
 
@@ -55,7 +35,6 @@
 
 namespace ranges
 {
-    /// \cond
     namespace detail
     {
         struct merge_adaptive_fn
@@ -105,11 +84,8 @@ namespace ranges
                 using D = iter_difference_t<I>;
                 while(true)
                 {
-                    // if middle == last, we're done
                     if(len2 == 0)
                         return;
-                    // shrink [first, middle) as much as possible (with no moves),
-                    // returning if it shrinks to 0
                     for(; true; ++first, --len1)
                     {
                         if(len1 == 0)
@@ -129,22 +105,12 @@ namespace ranges
                                                 proj);
                         return;
                     }
-                    // first < middle < end
-                    // *first > *middle
-                    // partition [first, m1) [m1, middle) [middle, m2) [m2, last) such
-                    // that
-                    //     all elements in:
-                    //         [first, m1)  <= [middle, m2)
-                    //         [middle, m2) <  [m1, middle)
-                    //         [m1, middle) <= [m2, last)
-                    //     and m1 or m2 is in the middle of its range
-                    I m1;    // "median" of [first, middle)
-                    I m2;    // "median" of [middle, last)
-                    D len11; // distance(first, m1)
-                    D len21; // distance(middle, m2)
-                    // binary search smaller range
+                    I m1;
+                    I m2;
+                    D len11;
+                    D len21;
                     if(len1 < len2)
-                    { // len >= 1, len2 >= 2
+                    {
                         len21 = len2 / 2;
                         m2 = next(middle, len21);
                         m1 = upper_bound(first,
@@ -157,12 +123,10 @@ namespace ranges
                     else
                     {
                         if(len1 == 1)
-                        { // len1 >= len2 && len2 > 0, therefore len2 == 1
-                            // It is known *first > *middle
+                        {
                             ranges::iter_swap(first, middle);
                             return;
                         }
-                        // len1 >= 2, len2 >= 1
                         len11 = len1 / 2;
                         m1 = next(first, len11);
                         m2 = lower_bound(middle,
@@ -172,14 +136,9 @@ namespace ranges
                                          std::ref(proj));
                         len21 = distance(middle, m2);
                     }
-                    D len12 = len1 - len11; // distance(m1, middle)
-                    D len22 = len2 - len21; // distance(m2, last)
-                    // [first, m1) [m1, middle) [middle, m2) [m2, last)
-                    // swap middle two partitions
+                    D len12 = len1 - len11;
+                    D len22 = len2 - len21;
                     middle = rotate(m1, std::move(middle), m2).begin();
-                    // len12 and len21 now have swapped meanings
-                    // merge smaller range with recursive call and larger with tail
-                    // recursion elimination
                     if(len11 + len21 < len12 + len22)
                     {
                         (*this)(std::move(first),
@@ -238,16 +197,10 @@ namespace ranges
         };
 
         RANGES_INLINE_VARIABLE(inplace_merge_no_buffer_fn, inplace_merge_no_buffer)
-    } // namespace detail
-    /// \endcond
+    }
 
-    /// \addtogroup group-algorithms
-    /// @{
     RANGES_FUNC_BEGIN(inplace_merge)
 
-        // TODO reimplement to only need forward iterators
-
-        /// \brief function template \c inplace_merge
         template(typename I, typename S, typename C = less, typename P = identity)(
             requires bidirectional_iterator<I> AND sortable<I, C, P>)
         I RANGES_FUNC(inplace_merge)(
@@ -276,7 +229,6 @@ namespace ranges
             return len2_and_end.second;
         }
 
-        /// \overload
         template(typename Rng, typename C = less, typename P = identity)(
             requires bidirectional_range<Rng> AND sortable<iterator_t<Rng>, C, P>)
         borrowed_iterator_t<Rng> RANGES_FUNC(inplace_merge)(
@@ -295,8 +247,7 @@ namespace ranges
     {
         using ranges::inplace_merge;
     }
-    /// @}
-} // namespace ranges
+}
 
 #include <range/v3/detail/epilogue.hpp>
 

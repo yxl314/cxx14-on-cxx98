@@ -1,9 +1,3 @@
-// ©2013-2014 Cameron Desrochers.
-// Distributed under the simplified BSD license (see the LICENSE file that
-// should have come with this header).
-
-// Provides an extremely basic unit testing framework.
-
 #pragma once
 
 #include <cstdio>
@@ -27,7 +21,6 @@
 
 
 
-// Uses CRTP
 template<typename TSubclass>
 class TestClass
 {
@@ -110,7 +103,6 @@ private:
 	static std::string demangle_type_name(const char* name)
 	{
 #ifdef __GNUG__
-		// Adapted from http://stackoverflow.com/a/4541470/21475
 		int status = -4;
 		char* res = abi::__cxa_demangle(name, nullptr, nullptr, &status);
 

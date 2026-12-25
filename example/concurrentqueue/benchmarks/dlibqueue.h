@@ -25,7 +25,6 @@ public:
         return q.dequeue_or_timeout(item, 0);
     }
 
-    // Dummy token methods (not used)
     bool enqueue(producer_token_t const&, T const&) { return false; }
     bool try_enqueue(producer_token_t, T const&) { return false; }
     bool try_dequeue(consumer_token_t, T& item) { return false; }

@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """配置/规则 JSON 的定位、读取与字段校验。"""
 from __future__ import print_function
 

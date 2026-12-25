@@ -1,7 +1,3 @@
-/*
- * Copyright (c) 2020-2022 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #include <algorithm>
 #include <iterator>
 #include <vector>
@@ -38,9 +34,6 @@ TEMPLATE_TEST_CASE( "test extended compatibility with LWG 3031", "[sorters]",
                     cppsort::verge_sorter,
                     cppsort::wiki_sorter<cppsort::utility::fixed_buffer<0>> )
 {
-    // LWG3031 allows algorithms taking a predicate to work correctly when
-    // said predicate takes non-const references on either side as long as
-    // it doesn't modify its parameters
 
     cxx14::vector<int> collection;
     collection.reserve(50);

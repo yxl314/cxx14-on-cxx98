@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """tools/api_surface_lib/macros.py 单元测试。
 
 用 fake 预处理器输出（monkeypatch gate.proc 封装）覆盖宏激活/来源解析、
@@ -15,9 +14,6 @@ import api_inventory
 from api_surface_lib import macros
 
 
-# ---------------------------------------------------------------------------
-# clang 定位 / 参数
-# ---------------------------------------------------------------------------
 def test_clang_default(monkeypatch):
     monkeypatch.delenv("CXX", raising=False)
     assert macros._clang() == "clang++"
@@ -52,7 +48,6 @@ def test_base_args_reference(monkeypatch, tmp_path):
     assert gcc in args
     assert "-isystem/usr/include" in args
     assert "-isystem/usr/lib/clang/15/include" in args
-    # C++ 头目录被过滤
     assert not any(arg.endswith("/c++/12") for arg in args)
     assert "-isystem/usr/include/c++" not in args
 
@@ -67,9 +62,6 @@ def test_base_args_target(monkeypatch, tmp_path):
     assert "-nostdinc++" not in args
 
 
-# ---------------------------------------------------------------------------
-# 预处理执行
-# ---------------------------------------------------------------------------
 class _Proc(object):
     def __init__(self, returncode=0, stdout="", stderr=""):
         self.returncode = returncode
@@ -122,9 +114,6 @@ def test_run_timeout_raises(monkeypatch):
         macros._run("clang++", [], "src", "-dM")
 
 
-# ---------------------------------------------------------------------------
-# -dM / -dD 解析
-# ---------------------------------------------------------------------------
 def test_active_macros():
     text = "\n".join([
         "noise",
@@ -150,7 +139,6 @@ def test_unescape_path_utf8():
 
 
 def test_unescape_path_short_escape():
-    # 转义序列不完整 -> 原样保留
     assert macros._unescape_path("a\\30") == "a\\30"
     assert macros._unescape_path("a\\b") == "a\\b"
 
@@ -190,13 +178,9 @@ def test_definitions_unescapes_filename():
 
 
 def test_definitions_empty_define_body_ignored():
-    # 畸形输入（clang 不会产出空 #define）忽略，不引入空名称
     assert macros._definitions("#define \n") == {}
 
 
-# ---------------------------------------------------------------------------
-# 模块归属
-# ---------------------------------------------------------------------------
 def test_module_headers():
     inventory = {"modules": {"algorithm": {"std": ["algorithm"],
                                             "target": ["cxx14/a.hpp"]}}}
@@ -246,13 +230,11 @@ def test_target_module_variants(tmp_path):
         repo, inventory, path("cxx14", "version.hpp")) == "version"
     assert macros._target_module(
         repo, inventory, path("cxx14", "cxx14.hpp")) == "umbrella"
-    # 通过 target 头 basename 反查
     assert macros._target_module(
         repo, inventory, path("cxx14", "other", "algorithm.hpp")) == \
         "algorithm"
     assert macros._target_module(
         repo, inventory, path("cxx14", "other", "unknown.hpp")) == "unmapped"
-    # 不在 include 下
     assert macros._target_module(
         repo, inventory, os.path.join(repo, "elsewhere", "version.hpp")) == \
         "version"
@@ -281,7 +263,6 @@ def test_macro_row():
     assert row["usr"] == "macro:FOO"
     assert row["declaration"] == "#define FOO 1"
     assert row["overload_group"] == "macro|FOO"
-    # active_value 为 None
     row2 = macros._macro_row("BAR", None, {}, "algorithm", ["algorithm"],
                              {"modules": {}}, "/repo", "target")
     assert row2["macro_params"] == ""
@@ -292,12 +273,10 @@ def test_macro_row():
 def test_reference_modules(monkeypatch, tmp_path):
     repo = str(tmp_path)
     inventory = {"modules": {}}
-    # 命中 patterns
     patterns_inventory = {"modules": {"algorithm": {"files": ["bits/stl" ]}}}
     assert macros._reference_modules(
         repo, patterns_inventory, os.path.join(repo, "bits", "stl_algo.h"),
         {}, "FOO") == ["algorithm"]
-    # 系统头特判
     assert macros._reference_modules(
         repo, inventory, "/usr/include/stdint.h", {}, "FOO") == ["cstdint"]
     assert macros._reference_modules(
@@ -308,15 +287,12 @@ def test_reference_modules(monkeypatch, tmp_path):
     assert macros._reference_modules(
         repo, inventory, "/usr/include/__stddef_offsetof.h", {}, "FOO") == \
         ["cstddef"]
-    # 唯一模块
     assert macros._reference_modules(
         repo, inventory, "/usr/include/other.h", {"FOO": ["algorithm"]},
         "FOO") == ["algorithm"]
-    # 多模块 -> unmapped
     assert macros._reference_modules(
         repo, inventory, "/usr/include/other.h",
         {"FOO": ["a", "b"]}, "FOO") == ["unmapped"]
-    # extra 参数
     assert macros._reference_modules(
         repo, {"modules": {}}, os.path.join(repo, "custom", "extra.h"),
         {"FOO": ["error"]}, "FOO",
@@ -330,7 +306,6 @@ def test_reference_origin_ok_vendored(tmp_path):
     assert macros._reference_origin_ok(repo, file_name, "FOO", {})
     assert not macros._reference_origin_ok(
         repo, file_name, "_private", {})
-    # 既非 vendored 也非系统
     assert not macros._reference_origin_ok(repo, "/tmp/other.h", "FOO", {})
 
 
@@ -338,20 +313,15 @@ def test_reference_origin_ok_system(tmp_path):
     repo = str(tmp_path)
     config = {"macro_system_files": ["stdint.h"],
               "macro_system_allow": ["^INT.*_MAX$"]}
-    # 系统文件 + 白名单 + 公开
     assert macros._reference_origin_ok(repo, "/usr/include/stdint.h",
                                        "INT8_MAX", config)
-    # 白名单不匹配
     assert not macros._reference_origin_ok(repo, "/usr/include/stdint.h",
                                            "OTHER", config)
-    # 系统文件不在 macro_system_files
     assert not macros._reference_origin_ok(repo, "/usr/include/other.h",
                                            "INT8_MAX", config)
-    # 白名单匹配但宏被排除
     excluded = dict(config, macro_exclude=["^INT8_MAX$"])
     assert not macros._reference_origin_ok(repo, "/usr/include/stdint.h",
                                            "INT8_MAX", excluded)
-    # lib/clang 也算系统
     assert macros._reference_origin_ok(repo, "/lib/clang/15/include/stdint.h",
                                        "INT8_MAX", config)
 
@@ -383,14 +353,12 @@ def test_module_for_target(tmp_path):
 def test_macro_row_from_fallback_headers(tmp_path, monkeypatch):
     definition = {"file": str(tmp_path / "x.hpp"), "line": 1, "raw": ""}
     active = {"FOO": {"params": "", "value": "1"}}
-    # 模块有头
     monkeypatch.setattr(macros, "_module_headers",
                         lambda inventory, module, surface: ["cxx14/x.hpp"])
     row = macros._macro_row_from("FOO", active, definition, "algorithm",
                                  ["algorithm"], {"modules": {}},
                                  str(tmp_path), "target")
     assert row["include_headers"] == ["cxx14/x.hpp"]
-    # 模块无头 -> 伞头兜底
     monkeypatch.setattr(macros, "_module_headers",
                         lambda inventory, module, surface: [])
     row2 = macros._macro_row_from("FOO", active, definition, "algorithm",
@@ -420,27 +388,21 @@ def test_macro_modules_target(monkeypatch):
     monkeypatch.setattr(macros, "_module_for_target", lambda *args: None)
     assert macros._macro_modules("FOO", "f.hpp", "target", "/repo", {},
                                  {}, {}) is None
-    # detail 模块通过前缀映射
     monkeypatch.setattr(macros, "_module_for_target",
                         lambda *args: "detail")
     monkeypatch.setattr(macros, "_macro_module",
                         lambda name, config: "umbrella")
     assert macros._macro_modules("CXX14_FOO", "f.hpp", "target", "/repo", {},
                                  {}, {}) == ["umbrella"]
-    # detail 无前缀映射 -> 保持 detail
     monkeypatch.setattr(macros, "_macro_module", lambda name, config: "")
     assert macros._macro_modules("FOO", "f.hpp", "target", "/repo", {},
                                  {}, {}) == ["detail"]
-    # 普通模块
     monkeypatch.setattr(macros, "_module_for_target",
                         lambda *args: "algorithm")
     assert macros._macro_modules("FOO", "f.hpp", "target", "/repo", {},
                                  {}, {}) == ["algorithm"]
 
 
-# ---------------------------------------------------------------------------
-# extract 主循环
-# ---------------------------------------------------------------------------
 def test_extract_target(monkeypatch, tmp_path):
     repo = str(tmp_path)
     inventory = {"modules": {"algorithm": {
@@ -513,9 +475,6 @@ def test_extract_skips_unmapped(monkeypatch, tmp_path):
     assert macros.extract(repo, "target", inventory, {}) == []
 
 
-# ---------------------------------------------------------------------------
-# C++98 参考面头集合探测
-# ---------------------------------------------------------------------------
 def test_base_args_reference_cxx98(monkeypatch, tmp_path):
     monkeypatch.setattr(api_inventory, "_system_includes",
                         lambda stdlib=None: ["/usr/include"])

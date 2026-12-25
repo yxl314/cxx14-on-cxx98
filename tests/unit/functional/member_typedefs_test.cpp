@@ -1,22 +1,3 @@
-// Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
-// 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
-// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
-
-// tests/unit/functional/member_typedefs_test.cpp
-//
-// functional · 1.1.10「类型/成员/模板属性」C++98 载体回归（不依赖 std oracle）：
-//   * function<R(Args...)>：1 元 argument_type、2 元 first/second_argument_type、
-//     result_type；0 元/≥3 元不泄漏（契约 #61；C++98 档同样成立，避免只在
-//     C++14 变参路径修复）；
-//   * reference_wrapper<T>：type/argument_type/first/second_argument_type 与
-//     类嵌套 typedef 检测（契约 #62）；PMD 的 result_type=R& 属已登记 B（#65）；
-//   * 函数对象成员 typedef/透明缺失/identity 扩展；占位符与 bind 表达式 trait；
-//   * 运行期冒烟：别名声明与基本调用。
-//
-// 仅包含公开聚合头；C++98 严格档编译（-std=c++98 -pedantic-errors）。
-
 #include <gtest/gtest.h>
 
 #include <cxx14/functional/functional.hpp>
@@ -37,8 +18,6 @@ struct strip_ref<T&>
   typedef T type;
 };
 
-// C++98 可用的成员 typedef 探测（对 result_type 为引用的情况先剥引用，
-// 避免 typename U::result_type* 对引用类型形成非法指针）。
 template <typename T>
 struct has_result_type
 {
@@ -99,8 +78,6 @@ struct has_is_transparent
   static const bool value = sizeof(test<T>(0)) == sizeof(yes);
 };
 
-// C++98 调试构建（-O0）下 gtest 断言会 odr-use 这些 static const bool 成员，
-// 需提供类外定义；-O2 内联后不暴露该链接需求。
 template <typename T>
 const bool has_result_type<T>::value;
 template <typename T>
@@ -162,9 +139,8 @@ int add_pair(int a, long b)
   return a + static_cast<int>(b);
 }
 
-} // namespace
+}
 
-// ---- function 成员 typedef（C++98 载体） ----
 TEST(FunctionalMemberTypedefs, FunctionTypedefsInCxx98Mode)
 {
   EXPECT_TRUE((cxx14::is_same<fn0_t::result_type, void>::value));
@@ -187,7 +163,6 @@ TEST(FunctionalMemberTypedefs, FunctionTypedefsInCxx98Mode)
   EXPECT_TRUE((has_result_type<fn3_t>::value));
 }
 
-// ---- reference_wrapper 成员 typedef（C++98 载体） ----
 TEST(FunctionalMemberTypedefs, ReferenceWrapperTypedefsInCxx98Mode)
 {
   EXPECT_TRUE((cxx14::is_same<rw1_t::type, int(int)>::value));
@@ -199,7 +174,6 @@ TEST(FunctionalMemberTypedefs, ReferenceWrapperTypedefsInCxx98Mode)
   EXPECT_FALSE((has_argument_type<rw2_t>::value));
   EXPECT_FALSE((has_first_argument_type<rw1_t>::value));
   EXPECT_FALSE((has_second_argument_type<rw1_t>::value));
-  // 3 元函数类型：弱结果类型仍给 result_type，但不给 argument/first/second。
   EXPECT_TRUE((has_result_type<rw3_t>::value));
   EXPECT_TRUE((cxx14::is_same<rw3_t::result_type, int>::value));
   EXPECT_FALSE((has_argument_type<rw3_t>::value));
@@ -219,7 +193,6 @@ TEST(FunctionalMemberTypedefs, ReferenceWrapperTypedefsInCxx98Mode)
   typedef cxx14::reference_wrapper<int>::type rw_int_type_t;
   EXPECT_TRUE((cxx14::is_same<rw_int_type_t, int>::value));
 
-  // 类嵌套 typedef 检测：成对（first && second）才暴露 first/second。
   EXPECT_TRUE((cxx14::is_same<rw_nested_all_t::result_type, int>::value));
   EXPECT_TRUE((cxx14::is_same<rw_nested_all_t::argument_type, short>::value));
   EXPECT_TRUE((cxx14::is_same<rw_nested_all_t::first_argument_type, long>::value));
@@ -230,12 +203,10 @@ TEST(FunctionalMemberTypedefs, ReferenceWrapperTypedefsInCxx98Mode)
   EXPECT_FALSE((has_result_type<rw_plain_t>::value));
   EXPECT_FALSE((has_argument_type<rw_plain_t>::value));
 
-  // B-65：PMD 弱结果类型扩展（C++98 档同样暴露 result_type=int&）。
   EXPECT_TRUE((has_result_type<rwpmd_t>::value));
   EXPECT_TRUE((cxx14::is_same<rwpmd_t::result_type, int&>::value));
 }
 
-// ---- 函数对象成员 typedef / 透明属性（C++98 载体） ----
 TEST(FunctionalMemberTypedefs, FunctorTypedefsAndTransparentInCxx98Mode)
 {
   typedef cxx14::less<int> less_i_t;
@@ -275,20 +246,16 @@ TEST(FunctionalMemberTypedefs, FunctorTypedefsAndTransparentInCxx98Mode)
   EXPECT_TRUE((cxx14::is_same<identity_i_t::result_type, int>::value));
   EXPECT_FALSE((has_first_argument_type<identity_i_t>::value));
 
-  // 默认实参 `= void` 与透明特化在 C++98 档同样成立（容器单头可达由契约
-  // #1/#2/#3 与 1.1.10 容器/functional 对拍锁定）。
   EXPECT_TRUE((cxx14::is_same<cxx14::less<>, cxx14::less<void> >::value));
   EXPECT_TRUE((cxx14::is_same<cxx14::greater<>, cxx14::greater<void> >::value));
   EXPECT_TRUE((cxx14::is_same<cxx14::logical_or<>, cxx14::logical_or<void> >::value));
   EXPECT_TRUE((has_is_transparent<cxx14::greater<> >::value));
   EXPECT_TRUE((cxx14::is_same<cxx14::logical_not<int>::result_type, bool>::value));
 
-  // 基线：透明特化不带 result_type/first（只暴露 is_transparent）。
   EXPECT_FALSE((has_result_type<cxx14::greater<void> >::value));
   EXPECT_FALSE((has_first_argument_type<cxx14::logical_and<void> >::value));
 }
 
-// ---- 占位符 / is_bind_expression trait（C++98 载体） ----
 TEST(FunctionalMemberTypedefs, PlaceholderAndBindExpressionTraits)
 {
   EXPECT_EQ((cxx14::is_placeholder<cxx14::_Placeholder<1> >::value), 1);
@@ -311,7 +278,6 @@ TEST(FunctionalMemberTypedefs, PlaceholderAndBindExpressionTraits)
   EXPECT_FALSE((cxx14::is_bind_expression<cxx14::reference_wrapper<int> >::value));
 }
 
-// ---- 运行期冒烟：成员别名声明与调用 ----
 TEST(FunctionalMemberTypedefs, TypedefAliasesUsableInCxx98Mode)
 {
   typedef fn2_t::first_argument_type fn2_a1_t;

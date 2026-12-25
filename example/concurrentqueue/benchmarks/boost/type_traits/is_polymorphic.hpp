@@ -1,10 +1,3 @@
-//  (C) Copyright John Maddock 2000. 
-//  Use, modification and distribution are subject to the Boost Software License,
-//  Version 1.0. (See accompanying file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt).
-//
-//  See http://www.boost.org/libs/type_traits for most recent version including documentation.
-
 #ifndef BOOST_TT_IS_POLYMORPHIC_HPP
 #define BOOST_TT_IS_POLYMORPHIC_HPP
 
@@ -29,18 +22,17 @@ namespace detail{
 template <class T>
 struct is_polymorphic_imp1
 {
-# if BOOST_WORKAROUND(__MWERKS__, <= 0x2407) // CWPro7 should return false always.
+# if BOOST_WORKAROUND(__MWERKS__, <= 0x2407)
     typedef char d1, (&d2)[2];
 # else 
    struct d1 : public T
    {
       d1();
-#  if !defined(__GNUC__) // this raises warnings with some classes, and buys nothing with GCC
+#  if !defined(__GNUC__)
       ~d1()throw();
 #  endif 
       char padding[256];
    private:
-      // keep some picky compilers happy:
       d1(const d1&);
       d1& operator=(const d1&);
    };
@@ -49,14 +41,11 @@ struct is_polymorphic_imp1
       d2();
       virtual ~d2()throw();
 #  if !defined(BOOST_MSVC) && !defined(__ICL)
-      // for some reason this messes up VC++ when T has virtual bases,
-      // probably likewise for compilers that use the same ABI:
       struct unique{};
       virtual void unique_name_to_boost5487629(unique*);
 #  endif
       char padding[256];
    private:
-      // keep some picky compilers happy:
       d2(const d2&);
       d2& operator=(const d2&);
    };
@@ -103,17 +92,17 @@ struct is_polymorphic_imp
    BOOST_STATIC_CONSTANT(bool, value = imp_type::value);
 };
 
-} // namespace detail
+}
 
 template <class T> struct is_polymorphic : public integral_constant<bool, ::boost::detail::is_polymorphic_imp<T>::value> {};
 
-#else // BOOST_IS_POLYMORPHIC
+#else
 
 template <class T> struct is_polymorphic : public integral_constant<bool, BOOST_IS_POLYMORPHIC(T)> {};
 
 #endif
 
-} // namespace boost
+}
 
 #if defined(BOOST_MSVC) && (BOOST_MSVC >= 1700)
 #pragma warning(pop)

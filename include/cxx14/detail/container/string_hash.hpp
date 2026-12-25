@@ -4,58 +4,6 @@
 
 #include <cxx14/detail/platform/compiler/noexcept_spec.hpp>
 
-// 许可与来源（派生作品，必须随分发保留）
-//
-// 本文件改造自 GCC 6.4 libstdc++（GNU ISO C++ Library）对应实现，属
-// GCC 6.4 libstdc++ 的衍生作品。版权归 Free Software Foundation, Inc. 所有，
-// 按 GNU GPL v3（或更新版本）+ GCC Runtime Library Exception v3.1 授权发布；
-// 原文件版权行与许可声明如下（逐字保留）。
-//
-// 版权与许可 —— 本文件改造自 GCC 6.4 libstdc++ <对应 GCC 6.4 libstdc++ 头>（third_party 只读参考），
-// 属 GNU ISO C++ Library 的衍生作品，版权与许可随原文件：
-//
-// Copyright (C) 2001-2016 Free Software Foundation, Inc.
-//
-// This file is part of the GNU ISO C++ Library.  This library is free
-// software; you can redistribute it and/or modify it under the terms of the
-// GNU General Public License as published by the Free Software Foundation;
-// either version 3, or (at your option) any later version.
-//
-// This library is distributed in the hope that it will be useful,
-// but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
-// GNU General Public License for more details.
-//
-// Under Section 7 of GPL version 3, you are granted additional permissions
-// described in the GCC Runtime Library Exception, version 3.1, as published
-// by the Free Software Foundation.
-//
-// You should have received a copy of the GNU General Public License and
-// a copy of the GCC Runtime Library Exception along with this program;
-// see the files COPYING3 and COPYING.RUNTIME respectively.  If not, see
-// <http://www.gnu.org/licenses/>.
-//
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-//
-
-
-// cxx14/detail/container/string_hash.hpp —— 容器支撑层：字符串 hash 特化
-//
-// 来源：GCC 6.4 libstdc++ 的 bits/basic_string.h（std::hash<basic_string<...>>
-// 特化）。本库复用 detail/container/functional_hash.hpp 的 FNV-1a 字节哈希，
-// 跨编译器数值不承诺一致（容器只要求同进程内稳定）。
-//
-// 为什么需要：C++98 宿主没有 std::hash<basic_string>，若不给 cxx14::hash 提供
-// basic_string 特化，字符串键的无序容器会退化为 hash 主模板的 static_cast 而
-// 编译失败；本特化补齐该 C++14 公开面。
-//
-// C++98 边界（B 类）：只提供 ::std::string 与 ::std::wstring 的特化（C++98
-// 无 char16_t/char32_t，u16string/u32string 不存在——C 类：不存在的类型不伪造）；
-// 自定义 allocator 的 basic_string 同样命中（Alloc 为模板参数）；数值不承诺与
-// libstdc++ 的 std::hash 一致（GCC 用 Murmur2），只保证同进程内稳定。
-//
-// 本文件属于容器模块内部细头（detail 层），不对外承诺。
-
 #include <cstddef>
 #include <string>
 
@@ -64,7 +12,6 @@
 namespace cxx14
 {
 
-// ::std::string / ::std::wstring 的 hash 偏特化（按字节 FNV-1a）。
 template <typename _Alloc>
 struct hash< ::std::basic_string<char, ::std::char_traits<char>, _Alloc> >
 	: public detail::container::__hash_base<
@@ -107,6 +54,6 @@ struct hash< ::std::basic_string<wchar_t, ::std::char_traits<wchar_t>, _Alloc> >
 	}
 };
 
-} // namespace cxx14
+}
 
-#endif // CXX14_CONTAINER_STRING_HASH_HPP
+#endif

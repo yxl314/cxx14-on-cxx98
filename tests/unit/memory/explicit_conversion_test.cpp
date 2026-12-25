@@ -1,44 +1,3 @@
-// Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
-// 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
-// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
-//
-// memory 模块 1.1.4「explicit / safe-bool / 隐式转换 / move-only」回归测试。
-//
-// 覆盖：
-//   1. allocator_arg_t：explicit 默认构造（无 int 隐式/直构转换）、拷贝/空类/
-//      标准布局/不抛默认构造；allocator_arg 对象 const 地址可用；
-//   2. allocator / allocator<void> / new_allocator 转换边界：异型 allocator
-//      非 explicit 转换（allocator<long> = allocator<int>、allocator<int> =
-//      allocator<void>），allocator<void> 无来自 allocator<T> 的转换；值→
-//      allocator 拒绝；allocator 派生自 new_allocator（契约模型）；
-//      address/max_size/allocate/construct/destroy 成员可用；
-//   3. uses_allocator trait 矩阵（15 组：异型/void 分配器、const&/&、cv 限定 T、
-//      无/私有 allocator_type、new_allocator）；
-//   4. allocator_traits：类型族/传播 trait/is_always_equal 对拍；allocator<void>
-//      的 construct/destroy/soccc 与 allocate 拒绝；MinAlloc 回退 max_size =
-//      SIZE_MAX/sizeof(value_type)；FancyAlloc 花式指针派生；tag-move-only
-//      分配器可用；construct 不做 uses-allocator 注入（与 std 一致：UA(int)）；
-//      1.1.4 P0 回归：`allocator_traits<allocator<void>>::max_size` 在 C++14 应
-//      ill-formed，修前因非标准 sizeof(void) 扩展在默认档静默编译，修后硬错
-//      （负向证据见 docs/验证/1.1.4/memory.md §3 与桌面探针；正测试只固化非 void
-//      回退值）；
-//   5. pointer_traits / align / addressof：pointer_to 的返回与隐式转换、
-//      rebind::other、cv void；align 对齐/空间扣减/0 返回；函数指针类型；
-//   6. pointer_safety 载体边界（B）：枚举值 0/1/2、比较/switch/static_cast<int>、
-//      get_pointer_safety、4 个钩子；B 断言（向 int/bool 隐式泄漏、int→包装
-//      不可隐式/直构、默认构造 relaxed）；`static_cast<pointer_safety>(int)`
-//      在 C++98 载体下不可用（explicit int 构造与 direct-init 不可区分，见报告）；
-//      safe-bool：memory 模块无 safe-bool 类型（allocator/allocator_arg_t 向
-//      bool 不可转；integral_constant 系 trait 的 bool 转换与 std 一致）。
-//
-// 参考：C++14 [allocator.requirements]/[allocator.traits]/[pointer.traits]/
-// [util.dynamic.safety]/[ptr.align]；标准强制项与 std 对拍，标准未强制项直接
-// 断言并登记契约选择。
-//
-// 契约行：memory #1/#9/#12/#17/#26/#45 等；只包含公开聚合头。
-
 #include <gtest/gtest.h>
 
 #include <cstddef>
@@ -52,7 +11,6 @@
 namespace
 {
 
-/* uses_allocator 探测用类型。 */
 struct UsesHolder
 {
   typedef cxx14::allocator<int> allocator_type;
@@ -67,8 +25,6 @@ struct NoAllocatorType
 {
 };
 
-/* allocator_traits::construct 的 uses-allocator 探测类型（std 同：construct
-   不注入 allocator，只按传入实参选构造器）。 */
 struct UaProbe
 {
   typedef cxx14::allocator<int> allocator_type;
@@ -78,7 +34,6 @@ struct UaProbe
   UaProbe(int, allocator_type) : which(3) { }
 };
 
-/* 空构造/析构计数类型（验证 allocator_traits<allocator<void>> 的 construct/destroy）。 */
 struct DtorProbe
 {
   static int destroyed;
@@ -87,7 +42,6 @@ struct DtorProbe
 };
 int DtorProbe::destroyed = 0;
 
-/* 最小分配器：仅 value_type + allocate/deallocate，max_size 走 traits 回退。 */
 struct MinAlloc
 {
   typedef int value_type;
@@ -101,7 +55,6 @@ struct MinAlloc
   }
 };
 
-/* 花式指针分配器：pointer 族全为 FancyPtr，验证 traits 成员优先与派生。 */
 struct FancyPtr
 {
   typedef int element_type;
@@ -133,8 +86,6 @@ struct FancyAlloc
   void deallocate(pointer, size_type);
 };
 
-/* 无成员 max_size / 无数据（is_empty）的分配器；copy 私有、仅 tag 移动：
-   C++14 的 move-only 分配器在 cxx14 下用 tag 载体表达（不要求 traits 复制它）。 */
 struct MoveOnlyAlloc
 {
   typedef int value_type;
@@ -152,7 +103,6 @@ private:
   MoveOnlyAlloc(const MoveOnlyAlloc &);
 };
 
-/* 重载 operator& 的类型（addressof 需绕过）。 */
 struct OverloadedAddr
 {
   int value;
@@ -160,19 +110,16 @@ struct OverloadedAddr
   const int *operator&() const { return 0; }
 };
 
-/* 供 align 使用的缓冲区（对齐到 long double，覆盖常见最大对齐）。 */
 union AlignBuf
 {
   long double ld;
   char bytes[64];
 };
 
-} // namespace
+}
 
-// ---- allocator / allocator<void> / new_allocator 转换 ----
 TEST(MemoryExplicit, AllocatorAndNewAllocatorConversions)
 {
-  /* 异型 allocator 非 explicit 转换（std 同）。 */
   EXPECT_TRUE((bool)(cxx14::is_convertible<cxx14::allocator<int>,
                                            cxx14::allocator<long> >::value));
   EXPECT_TRUE((bool)(cxx14::is_constructible<cxx14::allocator<long>,
@@ -181,12 +128,10 @@ TEST(MemoryExplicit, AllocatorAndNewAllocatorConversions)
                                            cxx14::allocator<int> >::value));
   EXPECT_TRUE((bool)(cxx14::is_constructible<cxx14::allocator<int>,
                                              cxx14::allocator<void> >::value));
-  /* allocator<void> 无来自 allocator<T> 的转换（std 同）。 */
   EXPECT_FALSE((bool)(cxx14::is_convertible<cxx14::allocator<int>,
                                             cxx14::allocator<void> >::value));
   EXPECT_FALSE((bool)(cxx14::is_constructible<cxx14::allocator<void>,
                                               cxx14::allocator<int> >::value));
-  /* 值→allocator 无隐式/直构（copy ctor 语义使 `= 1` 拒绝；无 int 构造）。 */
   EXPECT_FALSE((bool)(cxx14::is_convertible<int, cxx14::allocator<int> >::value));
   EXPECT_FALSE((bool)(cxx14::is_constructible<cxx14::allocator<int>, int>::value));
   EXPECT_FALSE((bool)(cxx14::is_convertible<int, cxx14::allocator<void> >::value));
@@ -195,17 +140,13 @@ TEST(MemoryExplicit, AllocatorAndNewAllocatorConversions)
   EXPECT_FALSE((bool)(cxx14::is_constructible<cxx14::new_allocator<int>,
                                               int>::value));
 
-  /* new_allocator 异型转换（兼容扩展 new_allocator 模型）。 */
   EXPECT_TRUE((bool)(cxx14::is_convertible<cxx14::new_allocator<int>,
                                            cxx14::new_allocator<long> >::value));
-  /* allocator 公开派生自 new_allocator（契约模型）：派生→基类隐式转换可用，
-     反向不可。 */
   EXPECT_TRUE((bool)(cxx14::is_convertible<cxx14::allocator<int>,
                                            cxx14::new_allocator<int> >::value));
   EXPECT_FALSE((bool)(cxx14::is_convertible<cxx14::new_allocator<int>,
                                             cxx14::allocator<int> >::value));
 
-  /* 拷贝/移动可用（memory 模块无 move-only 公开类型；std 同为可拷贝）。 */
   EXPECT_TRUE((bool)(cxx14::is_copy_constructible<cxx14::allocator<int> >::value));
   EXPECT_TRUE((bool)(cxx14::is_move_constructible<cxx14::allocator<int> >::value));
   EXPECT_TRUE((bool)(cxx14::is_copy_constructible<cxx14::allocator<void> >::value));
@@ -213,7 +154,6 @@ TEST(MemoryExplicit, AllocatorAndNewAllocatorConversions)
                          cxx14::new_allocator<int> >::value));
   EXPECT_TRUE((bool)(cxx14::is_copy_assignable<cxx14::allocator<int> >::value));
 
-  /* 运行期转换与相等语义。 */
   cxx14::allocator<long> al = cxx14::allocator<int>();
   EXPECT_TRUE(al == cxx14::allocator<long>());
   cxx14::allocator<int> ai = cxx14::allocator<void>();
@@ -221,7 +161,7 @@ TEST(MemoryExplicit, AllocatorAndNewAllocatorConversions)
   cxx14::new_allocator<long> nl = cxx14::new_allocator<int>();
   EXPECT_TRUE(nl == cxx14::new_allocator<long>());
   cxx14::allocator<int> a;
-  cxx14::new_allocator<int> na = a; /* 派生→基类转换 */
+  cxx14::new_allocator<int> na = a;
   EXPECT_TRUE(na == cxx14::new_allocator<int>());
   EXPECT_TRUE(a == na);
   cxx14::allocator<int> b;
@@ -229,7 +169,6 @@ TEST(MemoryExplicit, AllocatorAndNewAllocatorConversions)
   EXPECT_TRUE(b == c);
   EXPECT_FALSE(b != c);
 
-  /* allocator 成员函数（C++14 保留 address/max_size/construct/destroy）。 */
   int x = 0;
   int *px = a.address(x);
   const int cx = 0;
@@ -251,7 +190,6 @@ TEST(MemoryExplicit, AllocatorAndNewAllocatorConversions)
   n.deallocate(np, 1);
 }
 
-// ---- uses_allocator trait 矩阵 ----
 TEST(MemoryExplicit, UsesAllocatorTraitMatrix)
 {
   EXPECT_TRUE((bool)(cxx14::uses_allocator<UsesHolder,
@@ -283,16 +221,14 @@ TEST(MemoryExplicit, UsesAllocatorTraitMatrix)
                                             cxx14::new_allocator<int> >::value));
 }
 
-// 辅助：为 UaProbe 分配一个对象（避免在 TEST 内写长类型）。
 namespace
 {
 UaProbe *at_ua_alloc(cxx14::allocator<UaProbe> &__a)
 {
   return cxx14::allocator_traits<cxx14::allocator<UaProbe> >::allocate(__a, 1);
 }
-} // namespace
+}
 
-// ---- allocator_traits：类型/传播/回退/构造 ----
 TEST(MemoryExplicit, AllocatorTraitsTypesAndConversions)
 {
   typedef cxx14::allocator_traits<cxx14::allocator<int> > at_int;
@@ -312,7 +248,7 @@ TEST(MemoryExplicit, AllocatorTraitsTypesAndConversions)
   EXPECT_TRUE((bool)(at_int::propagate_on_container_move_assignment::value));
   EXPECT_FALSE((bool)(at_int::propagate_on_container_swap::value));
   EXPECT_TRUE((bool)(at_int::is_always_equal::value));
-  EXPECT_TRUE(at_int::is_always_equal()); /* integral_constant::operator()（C++14 同） */
+  EXPECT_TRUE(at_int::is_always_equal());
   EXPECT_TRUE((bool)(cxx14::is_convertible<at_int::is_always_equal,
                                            bool>::value));
   EXPECT_TRUE((bool)(cxx14::is_convertible<
@@ -320,7 +256,6 @@ TEST(MemoryExplicit, AllocatorTraitsTypesAndConversions)
                                                cxx14::allocator<int> >,
                          bool>::value));
 
-  /* rebind_traits<U> 成员等价（C++98 载体：嵌套类继承，契约 #17 B）。 */
   EXPECT_TRUE((bool)(cxx14::is_same<
                          at_int::rebind_traits<long>::pointer, long *>::value));
   EXPECT_TRUE((bool)(cxx14::is_same<
@@ -328,7 +263,6 @@ TEST(MemoryExplicit, AllocatorTraitsTypesAndConversions)
   cxx14::allocator<int> a;
   EXPECT_EQ(a.max_size(), at_int::max_size(a));
 
-  /* allocator<void>：construct/destroy/soccc 可用；allocate 不可用（std 同）。 */
   typedef cxx14::allocator_traits<cxx14::allocator<void> > at_void;
   EXPECT_TRUE((bool)(cxx14::is_same<at_void::value_type, void>::value));
   EXPECT_TRUE((bool)(cxx14::is_same<at_void::pointer, void *>::value));
@@ -342,14 +276,12 @@ TEST(MemoryExplicit, AllocatorTraitsTypesAndConversions)
   at_void::destroy(av, dp);
   EXPECT_EQ(before + 1, DtorProbe::destroyed);
 
-  /* 最小分配器回退：max_size = numeric_limits<size_type>::max()/sizeof(value_type)；
-     pointer/difference/pocca/iae 派生与 std 一致。 */
   typedef cxx14::allocator_traits<MinAlloc> at_min;
   EXPECT_TRUE((bool)(cxx14::is_same<at_min::pointer, int *>::value));
   EXPECT_TRUE((bool)(cxx14::is_same<at_min::difference_type,
                                     std::ptrdiff_t>::value));
   EXPECT_FALSE((bool)(at_min::propagate_on_container_copy_assignment::value));
-  EXPECT_TRUE((bool)(at_min::is_always_equal::value)); /* 空类 */
+  EXPECT_TRUE((bool)(at_min::is_always_equal::value));
   MinAlloc m;
   const std::size_t expected_max =
       (std::numeric_limits<std::size_t>::max)() / sizeof(int);
@@ -360,7 +292,6 @@ TEST(MemoryExplicit, AllocatorTraitsTypesAndConversions)
   at_min::destroy(m, mp);
   at_min::deallocate(m, mp, 1);
 
-  /* 花式指针分配器：成员优先，const/void 族经 pointer_traits 派生为 FancyPtr。 */
   typedef cxx14::allocator_traits<FancyAlloc> at_fancy;
   EXPECT_TRUE((bool)(cxx14::is_same<at_fancy::pointer, FancyPtr>::value));
   EXPECT_TRUE((bool)(cxx14::is_same<at_fancy::const_pointer, FancyPtr>::value));
@@ -371,8 +302,6 @@ TEST(MemoryExplicit, AllocatorTraitsTypesAndConversions)
   EXPECT_TRUE((bool)(cxx14::is_same<at_fancy::size_type,
                                     unsigned long>::value));
 
-  /* construct 不做 uses-allocator 注入：单实参选 UA(int)（which=1）；显式传
-     allocator 选 UA(int, alloc)（which=3）；与 std 行为一致。 */
   cxx14::allocator<UaProbe> ua_alloc;
   UaProbe *up = at_ua_alloc(ua_alloc);
   cxx14::allocator_traits<cxx14::allocator<UaProbe> >::construct(
@@ -386,8 +315,6 @@ TEST(MemoryExplicit, AllocatorTraitsTypesAndConversions)
   cxx14::allocator_traits<cxx14::allocator<UaProbe> >::deallocate(
       ua_alloc, up, 1);
 
-  /* tag-move-only 分配器（copy 私有）经 traits 使用：空类 is_always_equal=true、
-     allocate/construct/destroy 回退可用。 */
   typedef cxx14::allocator_traits<MoveOnlyAlloc> at_mo;
   EXPECT_TRUE((bool)(at_mo::is_always_equal::value));
   EXPECT_TRUE((bool)(cxx14::is_same<at_mo::pointer, int *>::value));
@@ -398,15 +325,10 @@ TEST(MemoryExplicit, AllocatorTraitsTypesAndConversions)
   at_mo::destroy(mo, mop);
   at_mo::deallocate(mo, mop, 1);
 
-  /* P0 回归（负向，见报告 §3）：`allocator_traits<allocator<void>>::max_size(a)`
-     在 C++14 应 ill-formed；1.1.3 因非标准 sizeof(void) 扩展在默认档可编译，
-     1.1.4 改为对 void 硬错（本正测试不调用它；负向探针验证编译失败）。 */
 }
 
-// ---- pointer_traits / align / addressof ----
 TEST(MemoryExplicit, PointerTraitsAlignAndAddressof)
 {
-  /* pointer_traits<T*>：pointer_to 返回 T*，可隐式转 const T* 与 void*。 */
   int x = 0;
   int *p = cxx14::pointer_traits<int *>::pointer_to(x);
   const int *cp = cxx14::pointer_traits<int *>::pointer_to(x);
@@ -425,7 +347,6 @@ TEST(MemoryExplicit, PointerTraitsAlignAndAddressof)
       cxx14::pointer_traits<const volatile int *>::pointer_to(cvx);
   EXPECT_TRUE(cvvp == &cvx);
 
-  /* rebind::other / 成员类型（C++98 载体，契约 #26 B）。 */
   EXPECT_TRUE((bool)(cxx14::is_same<
                          cxx14::pointer_traits<int *>::rebind<const int>::other,
                          const int *>::value));
@@ -449,7 +370,6 @@ TEST(MemoryExplicit, PointerTraitsAlignAndAddressof)
   FancyPtr fp = cxx14::pointer_traits<FancyPtr>::pointer_to(x);
   EXPECT_TRUE(fp.p == &x);
 
-  /* align：对齐、空间扣减、非法对齐/空间不足返回 0。 */
   AlignBuf buf;
   void *base = &buf;
   std::size_t space = sizeof(buf);
@@ -458,7 +378,7 @@ TEST(MemoryExplicit, PointerTraitsAlignAndAddressof)
   EXPECT_EQ(0u, reinterpret_cast<std::size_t>(aligned) % 8u);
   EXPECT_TRUE(base == aligned);
   EXPECT_TRUE(space <= sizeof(buf));
-  void *bad = cxx14::align(3, 4, base, space); /* 非 2 的幂 → 0（UB 边界） */
+  void *bad = cxx14::align(3, 4, base, space);
   EXPECT_TRUE(bad == 0);
   std::size_t small = 1;
   void *smallp = &buf;
@@ -467,7 +387,6 @@ TEST(MemoryExplicit, PointerTraitsAlignAndAddressof)
   void *zerop = &buf;
   EXPECT_TRUE(cxx14::align(1, 0, zerop, zero) == &buf);
 
-  /* 函数指针类型（与 std 签名一致；noexcept 非 C++14 函数类型一部分）。 */
   void *(*fp_align)(std::size_t, std::size_t, void *&, std::size_t &) =
       &cxx14::align;
   int *(*fp_addr)(int &) = &cxx14::addressof<int>;
@@ -484,10 +403,9 @@ TEST(MemoryExplicit, PointerTraitsAlignAndAddressof)
       static_cast<int *(*)(int *)>(&cxx14::undeclare_reachable<int>));
   EXPECT_TRUE(fp_noptr == &cxx14::declare_no_pointers);
 
-  /* addressof：绕过重载 operator&，保持 cv 归属。 */
   OverloadedAddr oa;
   oa.value = 5;
-  EXPECT_TRUE((&oa) == 0); /* 重载 operator& 返回 0 */
+  EXPECT_TRUE((&oa) == 0);
   OverloadedAddr *ap = cxx14::addressof(oa);
   EXPECT_TRUE(ap != 0);
   EXPECT_EQ(5, ap->value);
@@ -504,10 +422,8 @@ TEST(MemoryExplicit, PointerTraitsAlignAndAddressof)
   EXPECT_TRUE(cvip == &cvi);
 }
 
-// ---- pointer_safety 载体边界 + safe-bool / move-only 收口 ----
 TEST(MemoryExplicit, PointerSafetyCarrierAndSafeBoolBoundaries)
 {
-  /* 枚举值 0/1/2、比较、switch、static_cast<int>、get_pointer_safety。 */
   cxx14::pointer_safety relaxed = cxx14::pointer_safety::relaxed;
   cxx14::pointer_safety preferred = cxx14::pointer_safety::preferred;
   cxx14::pointer_safety strict = cxx14::pointer_safety::strict;
@@ -532,12 +448,9 @@ TEST(MemoryExplicit, PointerSafetyCarrierAndSafeBoolBoundaries)
   cxx14::pointer_safety copy = strict;
   EXPECT_TRUE(copy == strict);
 
-  /* 默认构造 = relaxed（契约 #45 已登记载体差异）。 */
   cxx14::pointer_safety def;
   EXPECT_TRUE(def == cxx14::pointer_safety::relaxed);
 
-  /* 钩子：declare_reachable/declare_no_pointers 空操作；undeclare_reachable
-     返回原指针。 */
   int obj = 0;
   char region[4] = { 0, 0, 0, 0 };
   cxx14::declare_reachable(&obj);
@@ -547,17 +460,11 @@ TEST(MemoryExplicit, PointerSafetyCarrierAndSafeBoolBoundaries)
   cxx14::declare_no_pointers(region, sizeof(region));
   cxx14::undeclare_no_pointers(region, sizeof(region));
 
-  /* B 载体断言（std scoped enum 为 0；契约 #45 登记）：向 int/bool 隐式泄漏；
-     int→包装不可隐式转换也不可直构；`static_cast<pointer_safety>(int)` 在
-     C++98 载体下不可用（explicit int 构造会同时放行 std 禁止的 direct-init
-     `pointer_safety p(1)`，C++98 无法区分 → 保留 gap 并登记 B）。 */
   EXPECT_TRUE((bool)(cxx14::is_convertible<cxx14::pointer_safety, int>::value));
   EXPECT_TRUE((bool)(cxx14::is_convertible<cxx14::pointer_safety, bool>::value));
   EXPECT_FALSE((bool)(cxx14::is_convertible<int, cxx14::pointer_safety>::value));
   EXPECT_FALSE((bool)(cxx14::is_constructible<cxx14::pointer_safety, int>::value));
 
-  /* safe-bool：memory 模块无 safe-bool 类型；allocator/allocator_arg_t 向 bool
-     不可转（std 同）；integral_constant 系 trait 的 bool 转换与 std 一致。 */
   EXPECT_FALSE((bool)(cxx14::is_convertible<cxx14::allocator<int>, bool>::value));
   EXPECT_FALSE((bool)(cxx14::is_convertible<cxx14::allocator<void>, bool>::value));
   EXPECT_FALSE((bool)(cxx14::is_convertible<cxx14::allocator_arg_t, bool>::value));
@@ -568,8 +475,6 @@ TEST(MemoryExplicit, PointerSafetyCarrierAndSafeBoolBoundaries)
                          cxx14::uses_allocator<UsesHolder,
                                                cxx14::allocator<int> >,
                          bool>::value));
-  /* memory 模块公开类型均可拷贝（无 move-only 反转）：allocator 族、tag、
-     pointer_safety 的 copy trait 全 1（std 同）。 */
   EXPECT_TRUE((bool)(cxx14::is_copy_constructible<
                          cxx14::pointer_safety>::value));
   EXPECT_TRUE((bool)(cxx14::is_copy_constructible<

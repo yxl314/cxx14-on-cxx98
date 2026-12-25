@@ -1,32 +1,13 @@
-/*
- * Copyright (c) 2017-2024 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #ifndef CPPSORT_TESTSUITE_INTERNAL_COMPARE_H_
 #define CPPSORT_TESTSUITE_INTERNAL_COMPARE_H_
 
-////////////////////////////////////////////////////////////
-// Headers
-////////////////////////////////////////////////////////////
 #include <iterator>
-
-////////////////////////////////////////////////////////////
-// Class with internal comparison function
-//
-// Some classes happen to provide a Java-style compareTo
-// function to compare the current instance with another
-// instance passed as a parameter to this function. The
-// class internal_compare is such a class and is used to
-// check that the library's algorithms can handle such
-// functions passed as a pointer to member function.
-//
 
 template<typename T>
 class internal_compare
 {
     private:
 
-        // Let it be default-constructed
         T value;
 
     public:
@@ -37,7 +18,6 @@ class internal_compare
             value(value)
         {}
 
-        // Port adaptation: cxx14 tag/rvalue move entry points.
         internal_compare(const cxx14::tag<internal_compare>& other):
             value(other.get().value)
         {}
@@ -81,4 +61,4 @@ class internal_compare
         }
 };
 
-#endif // CPPSORT_TESTSUITE_INTERNAL_COMPARE_H_
+#endif

@@ -1,13 +1,6 @@
-/*
- * Copyright (c) 2021-2022 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #ifndef CPPSORT_DETAIL_CONTAINER_AWARE_MEL_SORT_H_
 #define CPPSORT_DETAIL_CONTAINER_AWARE_MEL_SORT_H_
 
-////////////////////////////////////////////////////////////
-// Headers
-////////////////////////////////////////////////////////////
 #include <forward_list>
 #include <functional>
 #include <iterator>
@@ -34,48 +27,36 @@ namespace cppsort
         auto list_mel_sort(cxx14::list<Args...>& collection, Compare compare, Projection projection)
             -> void
         {
-            // NOTE: see detail/melsort.h for detailed explanations
             auto&& comp = utility::as_function(compare);
             auto&& proj = utility::as_function(projection);
 
             if (collection.size() < 2) return;
 
-            // Encroaching lists
             cxx14::vector<cxx14::list<Args...>> lists;
             lists.emplace_back();
             lists.back().splice(lists.back().begin(), collection, collection.begin());
-
-            ////////////////////////////////////////////////////////////
-            // Create encroaching lists
 
             while (not collection.empty()) {
                 auto&& value = proj(collection.front());
 
                 auto& last_list = lists.back();
                 if (not comp(value, proj(last_list.back()))) {
-                    // Element belongs to the tails (bigger elements)
                     auto insertion_point = detail::lower_bound(
                         lists.begin(), cxx14::prev(lists.end()), value, cppsort::flip(compare),
                         [&proj](auto& list) -> decltype(auto) { return proj(list.back()); }
                     );
                     insertion_point->splice(insertion_point->end(), collection, collection.begin());
                 } else if (not comp(proj(last_list.front()), value)) {
-                    // Element belongs to the heads (smaller elements)
                     auto insertion_point = detail::lower_bound(
                         lists.begin(), cxx14::prev(lists.end()), value, compare,
                         [&proj](auto& list) -> decltype(auto) { return proj(list.front()); }
                     );
                     insertion_point->splice(insertion_point->begin(), collection, collection.begin());
                 } else {
-                    // Element does not belong to the existing encroaching lists,
-                    // create a new list for it
                     lists.emplace_back();
                     lists.back().splice(lists.back().begin(), collection, collection.begin());
                 }
             }
-
-            ////////////////////////////////////////////////////////////
-            // Merge encroaching lists
 
             while (lists.size() > 1) {
                 if (lists.size() % 2 != 0) {
@@ -96,7 +77,6 @@ namespace cppsort
                 lists.erase(lists.begin() + lists.size() / 2, lists.end());
             }
 
-            // Merge lists back into the original collection
             collection.splice(collection.begin(), lists.front());
         }
 
@@ -104,7 +84,6 @@ namespace cppsort
         auto flist_mel_sort(cxx14::forward_list<Args...>& collection, Compare compare, Projection projection)
             -> void
         {
-            // NOTE: see detail/melsort.h for detailed explanations
             auto&& comp = utility::as_function(compare);
             auto&& proj = utility::as_function(projection);
 
@@ -112,8 +91,6 @@ namespace cppsort
                 return;
             }
 
-            // A list and its last element, the latter being required
-            // to implement melsort for forward iterators
             struct flist
             {
                 flist():
@@ -121,9 +98,6 @@ namespace cppsort
                     last(list.begin())
                 {}
 
-                // Port adaptation: cxx14 containers only provide the tag move
-                // entry points; a plain copy of flist would copy the list nodes
-                // while `last` keeps pointing into the source list.
                 flist(const cxx14::tag<flist>& other):
                     list(cxx14::move(other.get().list)),
                     last(other.get().last)
@@ -141,22 +115,17 @@ namespace cppsort
                 typename cxx14::forward_list<Args...>::iterator last;
             };
 
-            // Encroaching lists
             cxx14::vector<flist> lists;
             lists.emplace_back();
             lists.back().list.splice_after(lists.back().list.before_begin(),
                                            collection, collection.before_begin());
             lists.back().last = lists.back().list.begin();
 
-            ////////////////////////////////////////////////////////////
-            // Create encroaching lists
-
             while (not collection.empty()) {
                 auto&& value = proj(collection.front());
 
                 auto& last_list = lists.back();
                 if (not comp(value, proj(*last_list.last))) {
-                    // Element belongs to the tails (bigger elements)
                     auto insertion_point = detail::lower_bound(
                         lists.begin(), cxx14::prev(lists.end()), value, cppsort::flip(compare),
                         [&proj](auto& list) -> decltype(auto) { return proj(*list.last); }
@@ -165,7 +134,6 @@ namespace cppsort
                                                        collection.before_begin());
                     insertion_point->last = cxx14::next(insertion_point->last);
                 } else if (not comp(proj(last_list.list.front()), value)) {
-                    // Element belongs to the heads (smaller elements)
                     auto insertion_point = detail::lower_bound(
                         lists.begin(), cxx14::prev(lists.end()), value, compare,
                         [&proj](auto& list) -> decltype(auto) { return proj(list.list.front()); }
@@ -173,17 +141,12 @@ namespace cppsort
                     insertion_point->list.splice_after(insertion_point->list.before_begin(),
                                                        collection, collection.before_begin());
                 } else {
-                    // Element does not belong to the existing encroaching lists,
-                    // create a new list for it
                     lists.emplace_back();
                     lists.back().list.splice_after(lists.back().list.before_begin(),
                                                    collection, collection.before_begin());
                     lists.back().last = lists.back().list.begin();
                 }
             }
-
-            ////////////////////////////////////////////////////////////
-            // Merge encroaching lists
 
             while (lists.size() > 1) {
                 if (lists.size() % 2 != 0) {
@@ -204,7 +167,6 @@ namespace cppsort
                 lists.erase(lists.begin() + lists.size() / 2, lists.end());
             }
 
-            // Merge lists back into the original collection
             collection.splice_after(collection.before_begin(), lists.front().list);
         }
     }
@@ -221,9 +183,6 @@ namespace cppsort
 
         container_aware_adapter() = default;
         constexpr explicit container_aware_adapter(mel_sorter) noexcept {}
-
-        ////////////////////////////////////////////////////////////
-        // cxx14::list
 
         template<typename... Args>
         auto operator()(cxx14::list<Args...>& iterable) const
@@ -264,9 +223,6 @@ namespace cppsort
         {
             detail::list_mel_sort(iterable, static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
         }
-
-        ////////////////////////////////////////////////////////////
-        // cxx14::forward_list
 
         template<typename... Args>
         auto operator()(cxx14::forward_list<Args...>& iterable) const
@@ -310,4 +266,4 @@ namespace cppsort
     };
 }
 
-#endif // CPPSORT_DETAIL_CONTAINER_AWARE_MEL_SORT_H_
+#endif

@@ -1,6 +1,3 @@
-% Copyright (c) 2021 Morwenn
-% SPDX-License-Identifier: MIT
-
 \documentclass{standalone}
 \usepackage{bm, pgf, tikz}
 \usetikzlibrary{arrows, automata, backgrounds, positioning}
@@ -20,12 +17,6 @@
             fill=white
         ]
 
-        % A framework for adaptive sorting
-        % by O. Pertersson and A. Moffat
-        %
-        % Max=Dis equivalence comes from:
-        % NeatSort - A practical adaptive algorithm
-        % by M. La Rocca and D. Cantone
         \node[state] (reg) {$Reg$};
         \node[state] (loc) [below of=reg] {$Loc$};
         \node[state] (hist) [left=2.2cm of loc] {$Hist$};
@@ -62,12 +53,9 @@
         \path[-] (runs) edge node {} (m01);
         \path[-] (m01) edge node {} (m0);
 
-        % Sort Race
-        % by H. Zhang, B. Meng and Y. Liang
         \node[state] (mono) [right=1.4cm of sus] {$\bm{Mono}$};
         \path[-] (mono) edge node {} (runs);
 
-        % See the Original Research page of the docs
         \path[-] (enc) edge node {} (mono);
 
     \end{tikzpicture}

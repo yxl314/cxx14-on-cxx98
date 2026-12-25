@@ -1,17 +1,3 @@
-/// \file
-// Range v3 library
-//
-//  Copyright Eric Niebler 2013-2014.
-//  Copyright Casey Carter 2017.
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-//
-
 #include <climits>
 #include <iostream>
 #include <range/v3/range/access.hpp>
@@ -145,7 +131,6 @@ void test_empty_range()
 
 void test_bug_820()
 {
-    // https://github.com/ericniebler/range-v3/issues/820
     using CT = common_tuple<int, int>;
     std::initializer_list<CT> control = {
         CT{0, 0}, CT{0, 1}, CT{0, 2},
@@ -160,7 +145,6 @@ void test_bug_820()
 
 void test_bug_823()
 {
-    // https://github.com/ericniebler/range-v3/issues/823
     auto three = ranges::views::iota(0) | ranges::views::take_exactly(3);
     CPP_assert(ranges::random_access_range<decltype(three)> && ranges::view_<decltype(three)>);
     CPP_assert(!(ranges::random_access_range<const decltype(three)> && ranges::view_<const decltype(three)>));
@@ -210,7 +194,6 @@ void test_bug_823()
 
 void test_bug_919()
 {
-    // https://github.com/ericniebler/range-v3/issues/919
     int some_ints[] = {0,1,2,3};
     char const * some_strings[] = {"John", "Paul", "George", "Ringo"};
     auto rng = views::cartesian_product(
@@ -230,7 +213,6 @@ void test_bug_919()
 
 void test_bug_978()
 {
-    // https://github.com/ericniebler/range-v3/issues/978
     int rgi[] = {1};
     ranges::views::cartesian_product(
         rgi | ranges::views::filter([](int){ return true; }),
@@ -240,7 +222,6 @@ void test_bug_978()
 
 void test_bug_1269()
 {
-    // https://github.com/ericniebler/range-v3/issues/1269
     int data0[2]{}, data1[3]{}, data2[5]{}, data3[7]{};
     constexpr std::size_t N = ranges::size(data0) * ranges::size(data1) *
         ranges::size(data2) * ranges::size(data3);
@@ -261,7 +242,6 @@ void test_bug_1269()
 
 void test_bug_1279()
 {
-    // https://github.com/ericniebler/range-v3/issues/1279
     auto const xs = ranges::views::indices(std::size_t{0}, std::size_t{10});
     auto const ys = ranges::views::indices(std::size_t{0}, std::size_t{10});
 
@@ -273,7 +253,6 @@ void test_bug_1279()
 
 void test_bug_1296()
 {
-    // https://github.com/ericniebler/range-v3/issues/1296
     auto v = ranges::views::cartesian_product(ranges::views::single(42))
         | ranges::views::transform([](std::tuple<int> a) {
             return std::get<0>(a);
@@ -283,7 +262,6 @@ void test_bug_1296()
     CHECK(*ranges::begin(v) == 42);
 }
 
-// https://github.com/ericniebler/range-v3/issues/1422
 void test_1422()
 {
     int v1[] = {1,2,3};

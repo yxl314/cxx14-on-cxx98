@@ -1,15 +1,3 @@
-/// \file
-// Range v3 library
-//
-//  Copyright Eric Niebler 2014-present
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-//
 #ifndef RANGES_V3_VIEW_INTERFACE_HPP
 #define RANGES_V3_VIEW_INTERFACE_HPP
 
@@ -40,7 +28,6 @@
 
 namespace ranges
 {
-    /// \cond
     namespace detail
     {
         template<typename From, typename To = From>
@@ -76,21 +63,15 @@ namespace ranges
         template<typename Rng>
         using from_end_of_t = from_end_<range_difference_t<Rng>>;
 
-        // clang-format off
-        /// \concept _can_empty_
-        /// \brief The \c _can_empty_ concept
         template<typename Rng>
         CPP_requires(_can_empty_,
-            requires(Rng & rng) //
+            requires(Rng & rng)
             (
                 ranges::empty(rng)
             ));
-        /// \concept can_empty_
-        /// \brief The \c can_empty_ concept
         template<typename Rng>
-        CPP_concept can_empty_ = //
+        CPP_concept can_empty_ =
             CPP_requires_ref(detail::_can_empty_, Rng);
-        // clang-format on
 
         template<cardinality C>
         RANGES_INLINE_VAR constexpr bool has_fixed_size_ = (C >= 0 || C == infinite);
@@ -121,12 +102,9 @@ namespace ranges
             sout << ']';
             return sout;
         }
-    } // namespace detail
-    /// \endcond
+    }
 
-    /// \addtogroup group-views
-    /// @{
-    template<typename Derived, cardinality Cardinality /* = finite*/>
+    template<typename Derived, cardinality Cardinality >
     struct view_interface : basic_view<Cardinality>
     {
     protected:
@@ -138,7 +116,6 @@ namespace ranges
             CPP_assert(derived_from<Derived, view_interface>);
             return static_cast<Derived &>(*this);
         }
-        /// \overload
         constexpr Derived const & derived() const noexcept
         {
             CPP_assert(derived_from<Derived, view_interface>);
@@ -151,33 +128,29 @@ namespace ranges
         view_interface(view_interface const &) = default;
         view_interface & operator=(view_interface &&) = default;
         view_interface & operator=(view_interface const &) = default;
-        /// \brief Test whether a range can be empty:
         CPP_member
-        constexpr auto empty() const noexcept //
+        constexpr auto empty() const noexcept
             -> CPP_ret(bool)(
                 requires (detail::has_fixed_size_<Cardinality>))
         {
             return Cardinality == 0;
         }
-        /// \overload
         template(bool True = true)(
             requires True AND (Cardinality < 0) AND (Cardinality != infinite) AND
                 (!forward_range<D<True>>) AND sized_range<D<True>>)
-        constexpr bool empty() //
+        constexpr bool empty()
             noexcept(noexcept(bool(ranges::size(cxx14::declval<D<True> &>()) == 0)))
         {
             return ranges::size(derived()) == 0;
         }
-        /// \overload
         template(bool True = true)(
             requires True AND (Cardinality < 0) AND (Cardinality != infinite) AND
                 (!forward_range<D<True> const>) AND sized_range<D<True> const>)
-        constexpr bool empty() const //
+        constexpr bool empty() const
             noexcept(noexcept(bool(ranges::size(cxx14::declval<D<True> const &>()) == 0)))
         {
             return ranges::size(derived()) == 0;
         }
-        /// \overload
         template(bool True = true)(
             requires True AND (!detail::has_fixed_size_<Cardinality>) AND
                 forward_range<D<True>>)
@@ -187,7 +160,6 @@ namespace ranges
         {
             return bool(ranges::begin(derived()) == ranges::end(derived()));
         }
-        /// \overload
         template(bool True = true)(
             requires True AND (!detail::has_fixed_size_<Cardinality>) AND
                 forward_range<D<True> const>)
@@ -198,33 +170,25 @@ namespace ranges
             return bool(ranges::begin(derived()) == ranges::end(derived()));
         }
         CPP_template_gcc_workaround(bool True = true)(
-            requires True && detail::can_empty_<D<True>>) // clang-format off
+            requires True && detail::can_empty_<D<True>>)
         constexpr explicit operator bool()
             noexcept(noexcept(ranges::empty(cxx14::declval<D<True> &>())))
         {
             return !ranges::empty(derived());
         }
-        // clang-format on
-        /// \overload
         CPP_template_gcc_workaround(bool True = true)(
-            requires True && detail::can_empty_<D<True> const>) // clang-format off
+            requires True && detail::can_empty_<D<True> const>)
         constexpr explicit operator bool() const
             noexcept(noexcept(ranges::empty(cxx14::declval<D<True> const &>())))
         {
             return !ranges::empty(derived());
         }
-        // clang-format on
-        /// If the size of the range is known at compile-time and finite,
-        /// return it.
         template(bool True = true, int = 42)(
-            requires True AND (Cardinality >= 0)) //
+            requires True AND (Cardinality >= 0))
         static constexpr std::size_t size() noexcept
         {
             return static_cast<std::size_t>(Cardinality);
         }
-        /// If `sized_sentinel_for<sentinel_t<Derived>, iterator_t<Derived>>` is
-        /// satisfied, and if `Derived` is a `forward_range`, then return
-        /// `end - begin` cast to an unsigned integer.
         template(bool True = true)(
             requires True AND (Cardinality < 0) AND
                 sized_sentinel_for<sentinel_t<D<True>>, iterator_t<D<True>>> AND
@@ -234,39 +198,34 @@ namespace ranges
             using size_type = detail::iter_size_t<iterator_t<D<True>>>;
             return static_cast<size_type>(derived().end() - derived().begin());
         }
-        /// \overload
         template(bool True = true)(
             requires True AND (Cardinality < 0) AND
                 sized_sentinel_for<sentinel_t<D<True> const>,
                                    iterator_t<D<True> const>> AND
                 forward_range<D<True> const>)
-        constexpr detail::iter_size_t<iterator_t<D<True>>> size() const //
+        constexpr detail::iter_size_t<iterator_t<D<True>>> size() const
         {
             using size_type = detail::iter_size_t<iterator_t<D<True>>>;
             return static_cast<size_type>(derived().end() - derived().begin());
         }
-        /// Access the first element in a range:
         template(bool True = true)(
             requires True AND forward_range<D<True>>)
         constexpr range_reference_t<D<True>> front()
         {
             return *derived().begin();
         }
-        /// \overload
         template(bool True = true)(
             requires True AND forward_range<D<True> const>)
         constexpr range_reference_t<D<True> const> front() const
         {
             return *derived().begin();
         }
-        /// Access the last element in a range:
         template(bool True = true)(
             requires True AND common_range<D<True>> AND bidirectional_range<D<True>>)
         constexpr range_reference_t<D<True>> back()
         {
             return *prev(derived().end());
         }
-        /// \overload
         template(bool True = true)(
             requires True AND common_range<D<True> const> AND
                 bidirectional_range<D<True> const>)
@@ -274,38 +233,31 @@ namespace ranges
         {
             return *prev(derived().end());
         }
-        /// Simple indexing:
         template(bool True = true)(
             requires True AND random_access_range<D<True>>)
         constexpr range_reference_t<D<True>> operator[](range_difference_t<D<True>> n)
         {
             return derived().begin()[n];
         }
-        /// \overload
         template(bool True = true)(
             requires True AND random_access_range<D<True> const>)
-        constexpr range_reference_t<D<True> const> //
+        constexpr range_reference_t<D<True> const>
         operator[](range_difference_t<D<True>> n) const
         {
             return derived().begin()[n];
         }
-        /// Returns a pointer to the block of memory
-        /// containing the elements of a contiguous range:
         template(bool True = true)(
             requires True AND contiguous_iterator<iterator_t<D<True>>>)
-        constexpr ranges::cxx14_port::add_pointer_t<range_reference_t<D<True>>> data() //
+        constexpr ranges::cxx14_port::add_pointer_t<range_reference_t<D<True>>> data()
         {
             return cxx14::addressof(*ranges::begin(derived()));
         }
-        /// \overload
         template(bool True = true)(
             requires True AND contiguous_iterator<iterator_t<D<True> const>>)
-        constexpr ranges::cxx14_port::add_pointer_t<range_reference_t<D<True> const>> data() const //
+        constexpr ranges::cxx14_port::add_pointer_t<range_reference_t<D<True> const>> data() const
         {
             return cxx14::addressof(*ranges::begin(derived()));
         }
-        /// Returns a reference to the element at specified location pos, with bounds
-        /// checking.
         template(bool True = true)(
             requires True AND random_access_range<D<True>> AND sized_range<D<True>>)
         constexpr range_reference_t<D<True>> at(range_difference_t<D<True>> n)
@@ -317,7 +269,6 @@ namespace ranges
             }
             return derived().begin()[n];
         }
-        /// \overload
         template(bool True = true)(
             requires True AND random_access_range<D<True> const> AND
                 sized_range<D<True> const>)
@@ -330,8 +281,6 @@ namespace ranges
             }
             return derived().begin()[n];
         }
-        /// Python-ic slicing:
-        //      rng[{4,6}]
         template(bool True = true, typename Slice = views::slice_fn)(
             requires True AND input_range<D<True> &>)
         constexpr auto
@@ -339,7 +288,6 @@ namespace ranges
         {
             return Slice{}(derived(), offs.from, offs.to);
         }
-        /// \overload
         template(bool True = true, typename Slice = views::slice_fn)(
             requires True AND input_range<D<True> const &>)
         constexpr auto
@@ -347,7 +295,6 @@ namespace ranges
         {
             return Slice{}(derived(), offs.from, offs.to);
         }
-        /// \overload
         template(bool True = true, typename Slice = views::slice_fn)(
             requires True AND input_range<D<True>>)
         constexpr auto
@@ -355,128 +302,111 @@ namespace ranges
         {
             return Slice{}(detail::move(derived()), offs.from, offs.to);
         }
-        //      rng[{4,end-2}]
-        /// \overload
         template(bool True = true, typename Slice = views::slice_fn)(
             requires True AND input_range<D<True> &> AND sized_range<D<True> &>)
-        constexpr auto //
+        constexpr auto
         operator[](detail::slice_bounds<range_difference_t<D<True>>,
                                         detail::from_end_of_t<D<True>>> offs) &
         {
             return Slice{}(derived(), offs.from, offs.to);
         }
-        /// \overload
         template(bool True = true, typename Slice = views::slice_fn)(
             requires True AND input_range<D<True> const &> AND
                 sized_range<D<True> const &>)
-        constexpr auto //
+        constexpr auto
         operator[](detail::slice_bounds<range_difference_t<D<True>>,
                                         detail::from_end_of_t<D<True>>> offs) const &
         {
             return Slice{}(derived(), offs.from, offs.to);
         }
-        /// \overload
         template(bool True = true, typename Slice = views::slice_fn)(
             requires True AND input_range<D<True>> AND sized_range<D<True>>)
-        constexpr auto //
+        constexpr auto
         operator[](detail::slice_bounds<range_difference_t<D<True>>,
                                         detail::from_end_of_t<D<True>>> offs) &&
         {
             return Slice{}(detail::move(derived()), offs.from, offs.to);
         }
-        //      rng[{end-4,end-2}]
-        /// \overload
         template(bool True = true, typename Slice = views::slice_fn)(
             requires True AND (forward_range<D<True> &> ||
-                              (input_range<D<True> &> && sized_range<D<True> &>))) //
-        constexpr auto //
+                              (input_range<D<True> &> && sized_range<D<True> &>)))
+        constexpr auto
         operator[](detail::slice_bounds<detail::from_end_of_t<D<True>>,
                                         detail::from_end_of_t<D<True>>> offs) &
         {
             return Slice{}(derived(), offs.from, offs.to);
         }
-        /// \overload
         template(bool True = true, typename Slice = views::slice_fn)(
             requires True AND
             (forward_range<D<True> const &> ||
-             (input_range<D<True> const &> && sized_range<D<True> const &>))) //
-        constexpr auto //
+             (input_range<D<True> const &> && sized_range<D<True> const &>)))
+        constexpr auto
         operator[](detail::slice_bounds<detail::from_end_of_t<D<True>>,
                                         detail::from_end_of_t<D<True>>> offs) const &
         {
             return Slice{}(derived(), offs.from, offs.to);
         }
-        /// \overload
         template(bool True = true, typename Slice = views::slice_fn)(
             requires True AND
                 (forward_range<D<True>> ||
-                    (input_range<D<True>> && sized_range<D<True>>))) //
-        constexpr auto //
+                    (input_range<D<True>> && sized_range<D<True>>)))
+        constexpr auto
         operator[](detail::slice_bounds<detail::from_end_of_t<D<True>>,
                                         detail::from_end_of_t<D<True>>> offs) &&
         {
             return Slice{}(detail::move(derived()), offs.from, offs.to);
         }
-        //      rng[{4,end}]
-        /// \overload
         template(bool True = true, typename Slice = views::slice_fn)(
             requires True AND input_range<D<True> &>)
-        constexpr auto //
+        constexpr auto
         operator[](detail::slice_bounds<range_difference_t<D<True>>, end_fn> offs) &
         {
             return Slice{}(derived(), offs.from, offs.to);
         }
-        /// \overload
         template(bool True = true, typename Slice = views::slice_fn)(
             requires True AND input_range<D<True> const &>)
-        constexpr auto //
+        constexpr auto
         operator[](detail::slice_bounds<range_difference_t<D<True>>, end_fn> offs) const &
         {
             return Slice{}(derived(), offs.from, offs.to);
         }
-        /// \overload
         template(bool True = true, typename Slice = views::slice_fn)(
             requires True AND input_range<D<True>>)
-        constexpr auto //
+        constexpr auto
         operator[](detail::slice_bounds<range_difference_t<D<True>>, end_fn> offs) &&
         {
             return Slice{}(detail::move(derived()), offs.from, offs.to);
         }
-        //      rng[{end-4,end}]
-        /// \overload
         template(bool True = true, typename Slice = views::slice_fn)(
             requires True AND
                 (forward_range<D<True> &> ||
-                    (input_range<D<True> &> && sized_range<D<True> &>))) //
-        constexpr auto //
+                    (input_range<D<True> &> && sized_range<D<True> &>)))
+        constexpr auto
         operator[](detail::slice_bounds<detail::from_end_of_t<D<True>>, end_fn> offs) &
         {
             return Slice{}(derived(), offs.from, offs.to);
         }
-        /// \overload
         template(bool True = true, typename Slice = views::slice_fn)(
             requires True AND
                 (forward_range<D<True> const &> ||
-                    (input_range<D<True> const &> && sized_range<D<True> const &>))) //
-        constexpr auto //
+                    (input_range<D<True> const &> && sized_range<D<True> const &>)))
+        constexpr auto
         operator[](
             detail::slice_bounds<detail::from_end_of_t<D<True>>, end_fn> offs) const &
         {
             return Slice{}(derived(), offs.from, offs.to);
         }
-        /// \overload
         template(bool True = true, typename Slice = views::slice_fn)(
             requires True AND
                 (forward_range<D<True>> ||
-                    (input_range<D<True>> && sized_range<D<True>>))) //
-        constexpr auto //
+                    (input_range<D<True>> && sized_range<D<True>>)))
+        constexpr auto
         operator[](detail::slice_bounds<detail::from_end_of_t<D<True>>, end_fn> offs) &&
         {
             return Slice{}(detail::move(derived()), offs.from, offs.to);
         }
     private:
 #ifndef RANGES_V3_DISABLE_IO
-        /// \brief Print a range to an ostream
         template<bool True = true>
         friend auto operator<<(std::ostream & sout, Derived const & rng)
             -> CPP_broken_friend_ret(std::ostream &)(
@@ -484,7 +414,6 @@ namespace ranges
         {
             return detail::print_rng_(sout, rng);
         }
-        /// \overload
         template<bool True = true>
         friend auto operator<<(std::ostream & sout, Derived & rng)
             -> CPP_broken_friend_ret(std::ostream &)(
@@ -492,7 +421,6 @@ namespace ranges
         {
             return detail::print_rng_(sout, rng);
         }
-        /// \overload
         template<bool True = true>
         friend auto operator<<(std::ostream & sout, Derived && rng)
             -> CPP_broken_friend_ret(std::ostream &)(
@@ -509,8 +437,7 @@ namespace ranges
                 same_as<Derived, meta::_t<cxx14::remove_cv<Derived>>>)
         using view_interface = ranges::view_interface<Derived, ranges::unknown>;
     }
-    /// @}
-} // namespace ranges
+}
 
 #include <range/v3/detail/epilogue.hpp>
 

@@ -1,40 +1,3 @@
-// Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
-// 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
-// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
-//
-// 1.1.8 属性审查（标准属性 / 对齐 / TLS）· atomic · C++14 标准模式测试
-//
-// 审计结论（证据化；详见 docs/验证/1.1.8/atomic.md）：
-//   1. 标准属性（B10）：atomic 公开头对 [[noreturn]] / [[deprecated]] /
-//      [[carries_dependency]] / CXX14_NORETURN 均 0 使用；atomic 操作全部
-//      平凡返回/不抛，无 noreturn 声明点；无 deprecated 公开名；单序政策
-//      不提供 memory_order_consume / kill_dependency，无依赖顺序消费点；不
-//      伪造可选设施。T0（attributes.hpp）在 C++14 把 CXX14_NORETURN /
-//      CXX14_ALIGNAS / CXX14_ALIGNOF / CXX14_ALIGNOF_DIRECT 映射为标准
-//      [[noreturn]] / alignas / alignof（本 TU 不引用内部宏，只消费公开头）。
-//      本 TU 以 -Werror 编译并完整调用公开面：若未来给公开 API 误加
-//      [[deprecated]] 或 [[noreturn]]，默认告警 / 诊断会令编译失败。
-//   2. 对齐（B11）：atomic<T> 的自然对齐 == 宿主 std::atomic<T> 且按 GCC 6.4
-//      ABI（max(sizeof(T), alignof(T))）：x86-64 8 字节整型为 8；i386 SysV 上
-//      8 字节原子由 CXX14_ATOMIC_BASE 的 alignas(sizeof(T)) _M_aligner 抬到 8
-//      （普通 long long 对齐仍 4），避免 -Watomic-alignment 与未对齐 8 字节
-//      原子；1/2/4 字节类型 no-op。全部标准原子类型 <= max_align_t（非
-//      over-aligned），普通 operator new / aligned_storage / alignas 缓冲均满足
-//      对齐；含原子成员的 alignas(64) 包装类型由编译器保证栈/静态存储对齐，
-//      C++14 无 aligned new（over-aligned 堆分配不由库保证，见 B11/报告 §2）。
-//   3. TLS（B9）：公开 API 无 thread_local 声明、模块内无 TLS 载体（锁池为
-//      进程级 static 数组）；C++11+ 用户可自建 thread_local atomic<T>（本 TU
-//      锁定每线程独立状态、地址不同、线程间互不串扰、TLS 地址仍满足原子
-//      自然对齐）；C++98 无 thread_local，不提供 TLS 公开 API（标准无此接口）。
-//
-// 本文件只 include 公开聚合头与标准库/gtest；不引用 CXX14_DETAIL_* 宏或
-// cxx14::detail:: 命名空间（测试纯度 R14）。
-// CONTRACT: atomic:B9
-// CONTRACT: atomic:B10
-// CONTRACT: atomic:B11
-
 #include <cxx14/atomic/atomic.hpp>
 #include <cxx14/cstddef.hpp>
 #include <gtest/gtest.h>
@@ -51,7 +14,7 @@ namespace {
 namespace cxx14_std_mode_selfcheck {
 constexpr int sum_to_six() { return 1 + 2 + 3; }
 static_assert(sum_to_six() == 6, "必须以 C++14 标准模式编译");
-} // namespace cxx14_std_mode_selfcheck
+}
 
 typedef ::cxx14::atomic<bool> cxx14_bool_atomic;
 typedef ::cxx14::atomic<int> cxx14_int_atomic;
@@ -86,7 +49,6 @@ bool is_aligned_to(const void *pointer, ::std::size_t alignment)
   return (reinterpret_cast<::std::uintptr_t>(pointer) % alignment) == 0;
 }
 
-// alignas(64) 包装：验证 over-aligned 用户类型内的原子成员仍按原子对齐。
 struct aligned_holder64 {
   alignas(64) cxx14_llong_atomic value;
   char tail;
@@ -102,7 +64,6 @@ static_assert(offsetof(aligned_holder64, value) % alignof(cxx14_llong_atomic) ==
 static_assert(offsetof(aligned_holder64, tail) % alignof(char) == 0,
               "char 成员偏移必须满足自然对齐");
 
-// 普通（非 over-aligned）聚合：原子成员按自然对齐排布。
 struct atomic_member_holder {
   char prefix;
   cxx14_llong_atomic value;
@@ -118,7 +79,6 @@ static_assert(offsetof(atomic_member_holder, flag) %
                   0,
               "flag 成员偏移必须满足 flag 自然对齐");
 
-// TLS 载体：每线程独立初始化；atomic<T> 平凡析构，不依赖 TLS 析构注册。
 cxx14_llong_atomic &thread_local_atomic()
 {
   static thread_local cxx14_llong_atomic value(5);
@@ -131,9 +91,8 @@ int &thread_local_counter()
   return value;
 }
 
-} // namespace
+}
 
-// 1. 自然尺寸/对齐与宿主 std::atomic 对拍（B11）。
 TEST(AtomicCxx14AttrAlignTls, NaturalSizeAndAlignmentMatchStd)
 {
   EXPECT_TRUE((same_size_and_align_llong()));
@@ -193,12 +152,9 @@ TEST(AtomicCxx14AttrAlignTls, NaturalSizeAndAlignmentMatchStd)
             sizeof(::cxx14::atomic_size_t));
   EXPECT_EQ(alignof(::std::atomic<::std::size_t>),
             alignof(::cxx14::atomic_size_t));
-  // atomic_flag：GCC 6.4 基线为 1/1（无 alignas，bits/atomic_base.h:152）；
-  // MSVC 宿主 std::atomic_flag 为 4/4，属宿主实现差异，不做跨宿主尺寸对拍。
   EXPECT_EQ(std::size_t(1), sizeof(::cxx14::atomic_flag));
   EXPECT_EQ(std::size_t(1), alignof(::cxx14::atomic_flag));
 
-  // 自然对齐下界与 max_align_t 上界。
   EXPECT_GE(alignof(cxx14_llong_atomic), alignof(long long));
   EXPECT_GE(alignof(::cxx14::atomic<int *>), alignof(int *));
   EXPECT_LE(alignof(cxx14_llong_atomic), alignof(::cxx14::max_align_t));
@@ -207,7 +163,6 @@ TEST(AtomicCxx14AttrAlignTls, NaturalSizeAndAlignmentMatchStd)
   EXPECT_LE(alignof(::cxx14::atomic_flag), alignof(::cxx14::max_align_t));
 }
 
-// 2. 数组元素、聚合成员与静态存储中的原子对象满足自然对齐。
 TEST(AtomicCxx14AttrAlignTls,
      AtomicArraysMembersAndStaticStorageAreNaturallyAligned)
 {
@@ -250,7 +205,6 @@ TEST(AtomicCxx14AttrAlignTls,
   EXPECT_EQ(59, static_atomic.load());
 }
 
-// 3. alignas 缓冲、std::aligned_storage 与普通 operator new 满足原子对齐。
 TEST(AtomicCxx14AttrAlignTls,
      AlignasBuffersAlignedStorageAndOperatorNewSatisfyAlignment)
 {
@@ -267,8 +221,6 @@ TEST(AtomicCxx14AttrAlignTls,
   EXPECT_EQ(23, alignas_object->load());
   alignas_object->~atomic();
 
-  // MSVC x86 栈帧只保证 4 字节对齐，不能把 over-aligned（8B）对象放栈上
-  // 后要求地址满足 alignof；改用静态存储验证 aligned_storage 的静态对齐。
   static ::std::aligned_storage<sizeof(cxx14_llong_atomic),
                                 alignof(cxx14_llong_atomic)>::type storage;
   cxx14_llong_atomic *storage_object =
@@ -302,7 +254,6 @@ TEST(AtomicCxx14AttrAlignTls,
   delete[] heap_array;
 }
 
-// 4. over-aligned 用户包装（alignas(32/64)）：原子值仍满足原子对齐并可操作。
 TEST(AtomicCxx14AttrAlignTls, OverAlignedAtomicHoldersPreserveAtomicAlignment)
 {
   aligned_holder64 stack_holder;
@@ -338,14 +289,12 @@ TEST(AtomicCxx14AttrAlignTls, OverAlignedAtomicHoldersPreserveAtomicAlignment)
   EXPECT_EQ(71, static_holder->value.load());
   static_holder->~aligned_holder64();
 
-  // 对原子对象本身施加更强对齐（alignas 变量）：对齐保证由编译器给出。
   alignas(32) cxx14_llong_atomic over_aligned32(73);
   EXPECT_TRUE(is_aligned_to(&over_aligned32, 32));
   EXPECT_TRUE(is_aligned_to(&over_aligned32, alignof(cxx14_llong_atomic)));
   EXPECT_EQ(73, over_aligned32.load());
 }
 
-// 5. TLS：用户自建 thread_local atomic<T> 每线程独立，地址/值互不串扰（B9）。
 TEST(AtomicCxx14AttrAlignTls, ThreadLocalAtomicCarriesIndependentPerThreadState)
 {
   thread_local_counter() = 7;
@@ -406,7 +355,6 @@ TEST(AtomicCxx14AttrAlignTls, ThreadLocalAtomicCarriesIndependentPerThreadState)
   EXPECT_EQ(7, thread_local_counter());
 }
 
-// 6. 属性编译期哨兵：-Werror 下完整调用公开面；运行期与宿主 std 对拍（B10）。
 TEST(AtomicCxx14AttrAlignTls,
      PublicSurfaceIsUsableWithoutStandardAttributeConsumption)
 {

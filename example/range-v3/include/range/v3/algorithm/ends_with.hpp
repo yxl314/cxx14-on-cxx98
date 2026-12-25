@@ -1,15 +1,3 @@
-/// \file
-// Range v3 library
-//
-//  Copyright Johel Guerrero 2019
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-//
 #ifndef RANGES_V3_ALGORITHM_ENDS_WITH_HPP
 #define RANGES_V3_ALGORITHM_ENDS_WITH_HPP
 
@@ -30,11 +18,8 @@
 
 namespace ranges
 {
-    /// \addtogroup group-algorithms
-    /// @{
     RANGES_FUNC_BEGIN(ends_with)
 
-        /// \brief function template \c ends_with
         template(typename I0,
                  typename S0,
                  typename I1,
@@ -53,7 +38,7 @@ namespace ranges
                                               S1 end1,
                                               C pred = C{},
                                               P0 proj0 = P0{},
-                                              P1 proj1 = P1{}) //
+                                              P1 proj1 = P1{})
         {
             const auto drop = distance(begin0, end0) - distance(begin1, end1);
             if(drop < 0)
@@ -67,7 +52,6 @@ namespace ranges
                          std::move(proj1));
         }
 
-        /// \overload
         template(typename Rng0,
                  typename Rng1,
                  typename C = equal_to,
@@ -77,7 +61,7 @@ namespace ranges
                 (forward_range<Rng1> || (input_range<Rng1> && sized_range<Rng1>)) AND
                 indirectly_comparable<iterator_t<Rng0>, iterator_t<Rng1>, C, P0, P1>)
         constexpr bool RANGES_FUNC(ends_with)(
-            Rng0 && rng0, Rng1 && rng1, C pred = C{}, P0 proj0 = P0{}, P1 proj1 = P1{}) //
+            Rng0 && rng0, Rng1 && rng1, C pred = C{}, P0 proj0 = P0{}, P1 proj1 = P1{})
         {
             const auto drop = distance(rng0) - distance(rng1);
             if(drop < 0)
@@ -92,8 +76,7 @@ namespace ranges
         }
 
     RANGES_FUNC_END(ends_with)
-    /// @}
-} // namespace ranges
+}
 
 #include <range/v3/detail/epilogue.hpp>
 

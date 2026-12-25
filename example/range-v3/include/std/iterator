@@ -1,22 +1,10 @@
-// Range v3 library
-//
-//  Copyright Eric Niebler 2018-present
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-//
-
 #ifndef RANGES_V3_STD_ITERATOR
 #define RANGES_V3_STD_ITERATOR
 
 #if defined(__GNUC__)
 #include_next <iterator>
 #elif defined(_MSC_VER)
-#include <../include/iterator> // HACKHACK
+#include <../include/iterator>
 #else
 #error "Cannot use range-v3 STL deep integration on this platform."
 #endif
@@ -36,7 +24,6 @@ namespace ranges
     template<typename I>
     struct indirectly_readable_traits;
 
-    /// \cond
     namespace detail
     {
         template<typename I>
@@ -61,7 +48,6 @@ namespace ranges
         {
             return std::bidirectional_iterator_tag{};
         }
-        // Satisfies Cpp17RandomAccessIterator?
         template<typename I>
         auto cpp17_iterator_category_4_(
             int,
@@ -90,7 +76,6 @@ namespace ranges
         {
             return std::forward_iterator_tag{};
         }
-        // Satisfies Cpp17BidirectionalIterator?
         template<typename I>
         auto cpp17_iterator_category_3_(
             int,
@@ -98,9 +83,8 @@ namespace ranges
             void (*fn)(I const &) = nullptr,
             always_<
                 void,
-                decltype(fn((*pi)--)), // i-- convertible to I const &
-                int[RANGES_IS_SAME(decltype(--*pi), I &)], // --i has type I &
-                // *i has the same type as *i--
+                decltype(fn((*pi)--)),
+                int[RANGES_IS_SAME(decltype(--*pi), I &)],
                 int[RANGES_IS_SAME(decltype(**pi), decltype(*(*pi)--))]
             > * = nullptr)
         {
@@ -112,7 +96,6 @@ namespace ranges
         {
             return std::input_iterator_tag{};
         }
-        // Satisfies Cpp17ForwardIterator?
         template<typename I>
         auto cpp17_iterator_category_2_(
             int,
@@ -122,22 +105,20 @@ namespace ranges
             typename indirectly_readable_traits<I>::value_type const *pcv = nullptr,
             always_<
                 void,
-                decltype(I{}), // Default constructible
-                decltype(fn((*pi)++)), // i++ convertible to I const &
-                // *i has the same type as *i++
+                decltype(I{}),
+                decltype(fn((*pi)++)),
                 int[RANGES_IS_SAME(decltype(**pi), decltype(*(*pi)++))],
-                // *i is a real reference to value_type
 #ifdef RANGES_WORKAROUND_MSVC_793042
                 enable_if_t<RANGES_IS_SAME(decltype(**pi), decltype(*pv)) ||
                             RANGES_IS_SAME(decltype(**pi), decltype(*pcv)) ||
                             RANGES_IS_SAME(decltype(**pi), typename indirectly_readable_traits<I>::value_type &&) ||
                             RANGES_IS_SAME(decltype(**pi), typename indirectly_readable_traits<I>::value_type const &&)>
-#else // ^^^ workaround / no workaround vvv
+#else
                 int[RANGES_IS_SAME(decltype(**pi), decltype(*pv)) ||
                     RANGES_IS_SAME(decltype(**pi), decltype(*pcv)) ||
                     RANGES_IS_SAME(decltype(**pi), typename indirectly_readable_traits<I>::value_type &&) ||
                     RANGES_IS_SAME(decltype(**pi), typename indirectly_readable_traits<I>::value_type const &&)]
-#endif // RANGES_WORKAROUND_MSVC_793042
+#endif
             > * = nullptr)
         {
             return cpp17_iterator_category_3_<I>(0);
@@ -152,7 +133,6 @@ namespace ranges
         {
             return cpp17_iterator_category_2_<I>(0);
         }
-        // Explicitly declares its category?
         template<typename I>
         typename I::iterator_category cpp17_iterator_category_(int)
         {
@@ -165,7 +145,6 @@ namespace ranges
             return std_output_iterator_traits<
                 decltype(detail::cpp17_difference_type_<I>(0))>{};
         }
-        // Satisfies Cpp17InputIterator?
         template<typename I>
         auto std_iterator_traits_impl_2_(
             int,
@@ -174,11 +153,11 @@ namespace ranges
             typename indirectly_readable_traits<I>::value_type const *pcv = nullptr,
             always_<
                 void,
-                int[decltype(d)(-1) < decltype(d)(0)], // signed difference type
-                decltype(decltype(*pcv)(**pi)),        // sensible reference/value type
-                decltype(decltype(*pcv)(*(*pi)++)),    // sensible post-increment result
-                decltype(*pi == *pi ? true : false),   // equality comparable
-                decltype(*pi != *pi ? true : false)    //     "        "
+                int[decltype(d)(-1) < decltype(d)(0)],
+                decltype(decltype(*pcv)(**pi)),
+                decltype(decltype(*pcv)(*(*pi)++)),
+                decltype(*pi == *pi ? true : false),
+                decltype(*pi != *pi ? true : false)
             > * = nullptr)
         {
             using D = typename incrementable_traits<I>::difference_type;
@@ -200,7 +179,6 @@ namespace ranges
         {
             return {};
         }
-        // Satisfies Cpp17Iterator?
         template<typename I>
         auto std_iterator_traits_impl_(
             int,
@@ -236,11 +214,8 @@ namespace ranges
             return false;
         }
     }
-    /// \endcond
-} // namespace ranges
+}
 
-// Hijack the primary std::iterator_traits template from each of the 3 major
-// standard library implementations
 RANGES_BEGIN_NAMESPACE_STD
 RANGES_BEGIN_NAMESPACE_VERSION
 #if defined(__GLIBCXX__)
@@ -252,7 +227,7 @@ RANGES_BEGIN_NAMESPACE_VERSION
     {};
 #elif defined(_LIBCPP_VERSION)
     template<typename I>
-    struct __iterator_traits<I, false> // doesn't have I::iterator_category
+    struct __iterator_traits<I, false>
       : decltype(::ranges::detail::std_iterator_traits_impl_<I>(0))
     {};
 #elif defined(_MSVC_STL_VERSION)
@@ -262,9 +237,9 @@ RANGES_BEGIN_NAMESPACE_VERSION
 #ifdef RANGES_WORKAROUND_MSVC_792338
         ::ranges::detail::enable_if_t<decltype(bool_constant<
             !::ranges::detail::has_iterator_typedefs_impl_<I>(0)>{})::value>>
-#else // ^^^ workaround / no workaround vvv
+#else
         ::ranges::detail::enable_if_t<!::ranges::detail::has_iterator_typedefs_impl_<I>(0)>>
-#endif // RANGES_WORKAROUND_MSVC_792338
+#endif
       : decltype(::ranges::detail::std_iterator_traits_impl_<I>(0))
     {};
 #endif
@@ -273,6 +248,6 @@ RANGES_END_NAMESPACE_STD
 
 #include <range/v3/detail/epilogue.hpp>
 
-#endif // RANGES_DEEP_STL_INTEGRATION
+#endif
 
-#endif // RANGES_V3_STD_ITERATOR
+#endif

@@ -1,13 +1,6 @@
-/*
- * Copyright (c) 2016-2021 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #ifndef CPPSORT_DETAIL_CONTAINER_AWARE_INSERTION_SORT_H_
 #define CPPSORT_DETAIL_CONTAINER_AWARE_INSERTION_SORT_H_
 
-////////////////////////////////////////////////////////////
-// Headers
-////////////////////////////////////////////////////////////
 #include <forward_list>
 #include <functional>
 #include <iterator>
@@ -39,7 +32,6 @@ namespace cppsort
             auto last = collection.end();
             if (it == last) return;
 
-            // Size of the list where a value is inserted
             typename cxx14::list<Args...>::difference_type size = 1;
 
             ++it;
@@ -69,12 +61,9 @@ namespace cppsort
             auto last = collection.end();
             if (++it == last) return;
 
-            // Size of the list where a value is inserted
             typename cxx14::forward_list<Args...>::difference_type size = 1;
 
             while (cxx14::next(it) != last) {
-                // Binary search to find where to insert the value, we can't
-                // use upper_bound because of the specificities of forward_list
                 auto&& value = proj(*cxx14::next(it));
                 auto insertion_point = collection.before_begin();
                 for (auto search_size = size ; search_size > 0 ;) {
@@ -90,8 +79,6 @@ namespace cppsort
                 if (insertion_point == it) {
                     ++it;
                 } else {
-                    // We splice the elements after it to some position before it,
-                    // so this effectively advances the iterator towards last
                     collection.splice_after(insertion_point, collection, it);
                 }
                 ++size;
@@ -109,9 +96,6 @@ namespace cppsort
     {
         container_aware_adapter() = default;
         constexpr explicit container_aware_adapter(insertion_sorter) noexcept {}
-
-        ////////////////////////////////////////////////////////////
-        // cxx14::list
 
         template<typename... Args>
         auto operator()(cxx14::list<Args...>& iterable) const
@@ -153,9 +137,6 @@ namespace cppsort
             detail::list_insertion_sort(iterable, static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
         }
 
-        ////////////////////////////////////////////////////////////
-        // cxx14::forward_list
-
         template<typename... Args>
         auto operator()(cxx14::forward_list<Args...>& iterable) const
             -> void
@@ -196,9 +177,6 @@ namespace cppsort
             detail::flist_insertion_sort(iterable, static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
         }
 
-        ////////////////////////////////////////////////////////////
-        // Generic overload
-
         template<
             typename First, typename... Args,
             typename = detail::enable_if_t<
@@ -218,4 +196,4 @@ namespace cppsort
     };
 }
 
-#endif // CPPSORT_DETAIL_CONTAINER_AWARE_INSERTION_SORT_H_
+#endif

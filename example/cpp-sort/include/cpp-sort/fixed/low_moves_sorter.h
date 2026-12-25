@@ -1,13 +1,6 @@
-/*
- * Copyright (c) 2015-2021 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #ifndef CPPSORT_FIXED_LOW_MOVES_SORTER_H_
 #define CPPSORT_FIXED_LOW_MOVES_SORTER_H_
 
-////////////////////////////////////////////////////////////
-// Headers
-////////////////////////////////////////////////////////////
 #include <cstddef>
 #include <functional>
 #include <iterator>
@@ -23,8 +16,6 @@
 
 namespace cppsort
 {
-    ////////////////////////////////////////////////////////////
-    // Adapter
 
     template<std::size_t N>
     struct low_moves_sorter;
@@ -48,8 +39,6 @@ namespace cppsort
             {
                 using utility::iter_swap;
 
-                // There are specializations for N < 5, so unchecked_minmax_element
-                // will always be passed at least 2 elements
                 RandomAccessIterator min, max;
                 cxx14::tie(min, max) = unchecked_minmax_element(first, last, compare, projection);
                 --last;
@@ -95,18 +84,11 @@ namespace cppsort
         sorter_facade<detail::low_moves_sorter_impl<N>>
     {};
 
-    ////////////////////////////////////////////////////////////
-    // Sorter traits
-
     template<std::size_t N>
     struct sorter_traits<low_moves_sorter<N>>
     {
         using iterator_category = cxx14::random_access_iterator_tag;
 
-        // Some of the algorithms are stable, some other are not,
-        // the stability *could* be documented depending on which
-        // fixed-size algorithms are used, but it would be lots of
-        // work...
         using is_always_stable = cxx14::false_type;
     };
 
@@ -118,10 +100,9 @@ namespace cppsort
     };
 }
 
-// Specializations of low_moves_sorter for some values of N
 #include "../detail/low_moves/sort2.h"
 #include "../detail/low_moves/sort3.h"
 #include "../detail/low_moves/sort4.h"
 #include <cxx14/cxx14.hpp>
 
-#endif // CPPSORT_FIXED_LOW_MOVES_SORTER_H_
+#endif

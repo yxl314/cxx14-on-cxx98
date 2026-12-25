@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """tools_audit --profile tests：测试代码 PMD/CPD 门禁入口。"""
 
 from __future__ import print_function

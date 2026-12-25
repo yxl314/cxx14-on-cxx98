@@ -1,7 +1,3 @@
-/*
- * Copyright (c) 2017-2023 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #include <algorithm>
 #include <functional>
 #include <iterator>
@@ -32,7 +28,6 @@ TEST_CASE( "test most adapters with a pointer to member function comparison",
             cppsort::selection_sorter
         >;
 
-        // Sort and check it's sorted
         std::size_t res = sorter{}(collection, &internal_compare<int>::compare_to);
         CHECK( res == 2080 );
         CHECK( cxx14::is_sorted(collection.begin(), collection.end()) );

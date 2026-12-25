@@ -1,7 +1,3 @@
-/*
- * Copyright (c) 2023 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #include <cstdint>
 #include <utility>
 #include <cpp-sort/utility/adapter_storage.h>
@@ -9,13 +5,7 @@
 #include <cpp-sort/detail/checkers.h>
 #include "rdtsc.h"
 
-////////////////////////////////////////////////////////////
-// Tag
-
 struct cpu_cycles_tag {};
-
-////////////////////////////////////////////////////////////
-// Metric
 
 template<typename Sorter>
 struct cpu_cycles:
@@ -49,9 +39,6 @@ struct cpu_cycles:
         return metric_t(stop - start);
     }
 };
-
-////////////////////////////////////////////////////////////
-// is_stable specialization
 
 namespace cppsort
 {

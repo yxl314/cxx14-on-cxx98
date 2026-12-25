@@ -1,13 +1,6 @@
-/*
- * Copyright (c) 2018-2021 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #ifndef CPPSORT_DETAIL_SCOPE_EXIT_H_
 #define CPPSORT_DETAIL_SCOPE_EXIT_H_
 
-////////////////////////////////////////////////////////////
-// Headers
-////////////////////////////////////////////////////////////
 #include <exception>
 #include <type_traits>
 #include <utility>
@@ -128,7 +121,7 @@ namespace detail
     {
         return scope_success<EF>(static_cast<EF&&>(function));
     }
-#endif // __cpp_lib_uncaught_exceptions
+#endif
 }}
 
-#endif // CPPSORT_DETAIL_SCOPE_EXIT_H_
+#endif

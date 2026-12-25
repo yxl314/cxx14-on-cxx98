@@ -1,17 +1,3 @@
-/// \file
-// Range v3 library
-//
-//  Copyright Eric Niebler 2013-present
-//  Copyright Tomislav Ivek 2015-2016
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-//
-
 #ifndef RANGES_V3_VIEW_SET_ALGORITHM_HPP
 #define RANGES_V3_VIEW_SET_ALGORITHM_HPP
 
@@ -42,10 +28,7 @@
 
 namespace ranges
 {
-    /// \addtogroup group-views
-    /// @{
 
-    /// \cond
     namespace detail
     {
         template<typename Rng1, typename Rng2, typename C, typename P1, typename P2,
@@ -76,7 +59,7 @@ namespace ranges
                         ranges::end(rng2_)};
             }
             CPP_member
-            auto begin_cursor() const //
+            auto begin_cursor() const
                 -> CPP_ret(cursor<true>)(
                     requires range<Rng1 const> && range<Rng2 const>)
             {
@@ -162,7 +145,7 @@ namespace ranges
                 satisfy();
             }
             template(bool Other)(
-                requires IsConst && CPP_NOT(Other)) //
+                requires IsConst && CPP_NOT(Other))
                 set_difference_cursor(
                     set_difference_cursor<Other, Rng1, Rng2, C, P1, P2> that)
               : pred_(std::move(that.pred_))
@@ -173,46 +156,40 @@ namespace ranges
               , it2_(std::move(that.it2_))
               , end2_(std::move(that.end2_))
             {}
-            // clang-format off
             auto CPP_auto_fun(read)()(const)
             (
                 return *it1_
             )
-            // clang-format on
             void next()
             {
                 ++it1_;
                 satisfy();
             }
             CPP_member
-            auto equal(set_difference_cursor const & that) const //
+            auto equal(set_difference_cursor const & that) const
                 -> CPP_ret(bool)(
                     requires forward_range<Rng1>)
             {
-                // does not support comparing iterators from different ranges
                 return it1_ == that.it1_;
             }
             bool equal(default_sentinel_t) const
             {
                 return it1_ == end1_;
             }
-            // clang-format off
             auto CPP_auto_fun(move)()(const)
             (
                 return iter_move(it1_)
             )
-            // clang-format on
         };
 
         constexpr cardinality set_difference_cardinality(cardinality c1, cardinality c2)
         {
             return (c1 == unknown)
                        ? unknown
-                       : (c1 >= 0) || (c1 == finite) ? finite : // else, c1 == infinite
+                       : (c1 >= 0) || (c1 == finite) ? finite :
                              (c2 >= 0) || (c2 == finite) ? infinite : unknown;
         }
-    } // namespace detail
-    /// \endcond
+    }
 
     template<typename Rng1, typename Rng2, typename C, typename P1, typename P2>
     using set_difference_view =
@@ -227,13 +204,13 @@ namespace ranges
         {
             template(typename Rng1, typename Rng2, typename C = less,
                      typename P1 = identity, typename P2 = identity)(
-                requires //
+                requires
                     viewable_range<Rng1> AND input_range<Rng1> AND
                     viewable_range<Rng2> AND input_range<Rng2> AND
                     indirect_relation<C,
                                       projected<iterator_t<Rng1>, P1>,
                                       projected<iterator_t<Rng2>, P2>>)
-            set_difference_view<all_t<Rng1>, all_t<Rng2>, C, P1, P2> //
+            set_difference_view<all_t<Rng1>, all_t<Rng2>, C, P1, P2>
             operator()(Rng1 && rng1,
                        Rng2 && rng2,
                        C pred = C{},
@@ -268,11 +245,9 @@ namespace ranges
             }
         };
 
-        /// \relates set_difference_fn
         RANGES_INLINE_VARIABLE(set_difference_fn, set_difference)
-    } // namespace views
+    }
 
-    /// \cond
     namespace detail
     {
         template<bool IsConst, typename Rng1, typename Rng2, typename C, typename P1,
@@ -335,7 +310,7 @@ namespace ranges
                 satisfy();
             }
             template(bool Other)(
-                requires IsConst && CPP_NOT(Other)) //
+                requires IsConst && CPP_NOT(Other))
                 set_intersection_cursor(
                     set_intersection_cursor<Other, Rng1, Rng2, C, P1, P2> that)
               : pred_(std::move(that.pred_))
@@ -346,12 +321,10 @@ namespace ranges
               , it2_(std::move(that.it2_))
               , end2_(std::move(that.end2_))
             {}
-            // clang-format off
             auto CPP_auto_fun(read)()(const)
             (
                 return *it1_
             )
-            // clang-format on
             void next()
             {
                 ++it1_;
@@ -359,23 +332,20 @@ namespace ranges
                 satisfy();
             }
             CPP_member
-            auto equal(set_intersection_cursor const & that) const //
+            auto equal(set_intersection_cursor const & that) const
                 -> CPP_ret(bool)(
                     requires forward_range<Rng1>)
             {
-                // does not support comparing iterators from different ranges
                 return it1_ == that.it1_;
             }
             bool equal(default_sentinel_t) const
             {
                 return (it1_ == end1_) || (it2_ == end2_);
             }
-            // clang-format off
             auto CPP_auto_fun(move)()(const)
             (
                 return iter_move(it1_)
             )
-            // clang-format on
         };
 
         constexpr cardinality set_intersection_cardinality(cardinality c1, cardinality c2)
@@ -385,8 +355,7 @@ namespace ranges
                        : (c1 >= 0 || c1 == finite) || (c2 >= 0 || c2 == finite) ? finite
                                                                                 : unknown;
         }
-    } // namespace detail
-    /// \endcond
+    }
 
     template<typename Rng1, typename Rng2, typename C, typename P1, typename P2>
     using set_intersection_view =
@@ -442,11 +411,9 @@ namespace ranges
             }
         };
 
-        /// \relates set_intersection_fn
         RANGES_INLINE_VARIABLE(set_intersection_fn, set_intersection)
-    } // namespace views
+    }
 
-    /// \cond
     namespace detail
     {
         template<bool IsConst, typename Rng1, typename Rng2, typename C, typename P1,
@@ -557,11 +524,10 @@ namespace ranges
                 satisfy();
             }
             CPP_member
-            auto equal(set_union_cursor const & that) const //
+            auto equal(set_union_cursor const & that) const
                 -> CPP_ret(bool)(
                     requires forward_range<Rng1> && forward_range<Rng2>)
             {
-                // does not support comparing iterators from different ranges
                 return (it1_ == that.it1_) && (it2_ == that.it2_);
             }
             bool equal(default_sentinel_t) const
@@ -584,8 +550,7 @@ namespace ranges
                        ? infinite
                        : (c1 == unknown) || (c2 == unknown) ? unknown : finite;
         }
-    } // namespace detail
-    /// \endcond
+    }
 
     template<typename Rng1, typename Rng2, typename C, typename P1, typename P2>
     using set_union_view =
@@ -601,7 +566,7 @@ namespace ranges
         public:
             template(typename Rng1, typename Rng2, typename C = less,
                      typename P1 = identity, typename P2 = identity)(
-                requires //
+                requires
                     viewable_range<Rng1> AND input_range<Rng1> AND
                     viewable_range<Rng2> AND input_range<Rng2> AND
                     common_with<range_value_t<Rng1>, range_value_t<Rng2>> AND
@@ -612,7 +577,7 @@ namespace ranges
                     indirect_relation<C,
                                       projected<iterator_t<Rng1>, P1>,
                                       projected<iterator_t<Rng2>, P2>>)
-            set_union_view<all_t<Rng1>, all_t<Rng2>, C, P1, P2> //
+            set_union_view<all_t<Rng1>, all_t<Rng2>, C, P1, P2>
             operator()(Rng1 && rng1,
                        Rng2 && rng2,
                        C pred = C{},
@@ -647,11 +612,9 @@ namespace ranges
             }
         };
 
-        /// \relates set_union_fn
         RANGES_INLINE_VARIABLE(set_union_fn, set_union)
-    } // namespace views
+    }
 
-    /// \cond
     namespace detail
     {
         template<bool IsConst, typename Rng1, typename Rng2, typename C, typename P1,
@@ -747,7 +710,7 @@ namespace ranges
                 satisfy();
             }
             template(bool Other)(
-                requires IsConst && CPP_NOT(Other)) //
+                requires IsConst && CPP_NOT(Other))
             set_symmetric_difference_cursor(
                     set_symmetric_difference_cursor<Other, Rng1, Rng2, C, P1, P2> that)
               : pred_(std::move(that.pred_))
@@ -791,7 +754,6 @@ namespace ranges
                 -> CPP_ret(bool)(
                     requires forward_range<R1> && forward_range<R2>)
             {
-                // does not support comparing iterators from different ranges:
                 return (it1_ == that.it1_) && (it2_ == that.it2_);
             }
             bool equal(default_sentinel_t) const
@@ -818,8 +780,7 @@ namespace ranges
                              : (c1 == infinite) && (c2 == infinite) ? unknown : finite;
         }
 
-    } // namespace detail
-    /// \endcond
+    }
 
     template<typename Rng1, typename Rng2, typename C, typename P1, typename P2>
     using set_symmetric_difference_view = detail::set_algorithm_view<
@@ -833,7 +794,7 @@ namespace ranges
         {
             template(typename Rng1, typename Rng2, typename C = less,
                      typename P1 = identity, typename P2 = identity)(
-                requires //
+                requires
                     viewable_range<Rng1> AND input_range<Rng1> AND
                     viewable_range<Rng2> AND input_range<Rng2> AND
                     common_with<range_value_t<Rng1>, range_value_t<Rng2>> AND
@@ -879,11 +840,9 @@ namespace ranges
             }
         };
 
-        /// \relates set_symmetric_difference_fn
         RANGES_INLINE_VARIABLE(set_symmetric_difference_fn, set_symmetric_difference)
-    } // namespace views
-    /// @}
-} // namespace ranges
+    }
+}
 
 #include <range/v3/detail/epilogue.hpp>
 

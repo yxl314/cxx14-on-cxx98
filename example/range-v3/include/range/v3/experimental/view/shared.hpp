@@ -1,15 +1,3 @@
-/// \file
-// Range v3 library
-//
-//  Copyright Filip Matzner 2017
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-//
 #ifndef RANGES_V3_EXPERIMENTAL_VIEW_SHARED_HPP
 #define RANGES_V3_EXPERIMENTAL_VIEW_SHARED_HPP
 
@@ -28,8 +16,6 @@
 
 namespace ranges
 {
-    /// \addtogroup group-views
-    /// @{
     namespace experimental
     {
         template<typename Rng>
@@ -37,18 +23,15 @@ namespace ranges
           : view_interface<shared_view<Rng>, range_cardinality<Rng>::value>
         {
         private:
-            // shared storage
             std::shared_ptr<Rng> rng_ptr_;
 
         public:
             shared_view() = default;
 
-            // construct from a range rvalue
             explicit shared_view(Rng rng)
               : rng_ptr_{std::make_shared<Rng>(std::move(rng))}
             {}
 
-            // use the stored range's begin and end
             iterator_t<Rng> begin() const
             {
                 return ranges::begin(*rng_ptr_);
@@ -71,7 +54,6 @@ namespace ranges
 
         struct RANGES_STRUCT_WITH_ADL_BARRIER(shared_closure_base)
         {
-            // Piping requires viewable_ranges.
             template(typename Rng, typename SharedFn)(
                 requires range<Rng> AND (!viewable_range<Rng>) AND
                     constructible_from<detail::decay_t<Rng>, Rng>)
@@ -114,17 +96,14 @@ namespace ranges
                 }
             };
 
-            /// \relates shared_fn
-            /// \ingroup group-views
             RANGES_INLINE_VARIABLE(shared_closure<shared_fn>, shared)
-        } // namespace views
-    }     // namespace experimental
+        }
+    }
 
     template<typename SharedFn>
     RANGES_INLINE_VAR constexpr bool
         is_pipeable_v<experimental::shared_closure<SharedFn>> = true;
-    /// @}
-} // namespace ranges
+}
 
 #include <range/v3/detail/epilogue.hpp>
 

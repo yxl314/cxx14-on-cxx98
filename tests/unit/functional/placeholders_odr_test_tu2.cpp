@@ -1,14 +1,3 @@
-// Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
-// 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
-// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
-
-// 1.1.9 T0 辅助 TU：返回 cxx14::placeholders::_1.._29 在本 TU 中的地址，
-// 与主测试 TU 的地址比较，证明头文件声明 + src/libs.cpp 唯一定义满足
-// 外部链接与跨 TU 同一实体（标准 [func.bind.place] / GCC 6.4 functional:687-696）。
-// 不单独注册 CTest；命名 `_test_*.cpp` 由既有测试构建规则自动链接。
-
 #include <cxx14/functional/functional.hpp>
 
 namespace
@@ -50,7 +39,7 @@ tu2_address(int index)
     default: return 0;
   }
 }
-} // namespace
+}
 
 const void*
 cxx14_placeholders_tu2_address(int index)

@@ -1,16 +1,3 @@
-/// \file
-// Range v3 library
-//
-//  Copyright Eric Niebler 2013-present
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-//
-
 #ifndef RANGES_V3_VIEW_DROP_WHILE_HPP
 #define RANGES_V3_VIEW_DROP_WHILE_HPP
 
@@ -36,8 +23,6 @@
 
 namespace ranges
 {
-    /// \addtogroup group-views
-    /// @{
     template<typename Rng, typename Pred>
     struct drop_while_view
       : view_interface<drop_while_view<Rng, Pred>,
@@ -75,8 +60,6 @@ namespace ranges
         }
     };
 
-    // unlike take_while_view, drop_while_view is transparently safe because we only
-    // need the predicate to find begin()
     template<typename Rng, typename Pred>
     RANGES_INLINE_VAR constexpr bool enable_borrowed_range<drop_while_view<Rng, Pred>> =
         enable_borrowed_range<Rng>;
@@ -118,13 +101,13 @@ namespace ranges
         struct drop_while_bind_fn
         {
             template<typename Pred>
-            constexpr auto operator()(Pred pred) const // TODO: underconstrained
+            constexpr auto operator()(Pred pred) const
             {
                 return make_view_closure(
                     bind_back(drop_while_base_fn{}, std::move(pred)));
             }
             template(typename Pred, typename Proj)(
-                requires (!range<Pred>)) // TODO: underconstrained
+                requires (!range<Pred>))
             constexpr auto operator()(Pred && pred, Proj proj) const
             {
                 return make_view_closure(bind_back(
@@ -139,10 +122,8 @@ namespace ranges
             using drop_while_bind_fn::operator();
         };
 
-        /// \relates drop_while_fn
-        /// \ingroup group-views
         RANGES_INLINE_VARIABLE(drop_while_fn, drop_while)
-    } // namespace views
+    }
 
     namespace cpp20
     {
@@ -154,9 +135,8 @@ namespace ranges
             requires viewable_range<Rng> AND input_range<Rng> AND
                 indirect_unary_predicate<Pred, iterator_t<Rng>>)
             using drop_while_view = ranges::drop_while_view<Rng, Pred>;
-    } // namespace cpp20
-    /// @}
-} // namespace ranges
+    }
+}
 
 #include <range/v3/detail/epilogue.hpp>
 #include <range/v3/detail/satisfy_boost_range.hpp>

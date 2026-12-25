@@ -1,30 +1,3 @@
-// Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
-// 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
-// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
-
-// move 单元测试：const / volatile / mutable 属性族（1.1.1 第一轮）。
-//
-// 审计对象：include/cxx14/move/** 的 const/volatile 成员与载体、const 对象的
-// move/forward/swap 属性、const 重载；对照 C++14 std::move/forward/swap/exchange/
-// move_if_noexcept 的可观察语义（C++98 无 T&&，const/volatile 左值走 ⑥/⑦ 降级入口）。
-// 覆盖：
-//   * const 对象的 move：返回 const T&（不窃取、消费端拷贝），const 平凡/指针/
-//     成员指针/枚举同样可用；
-//   * volatile 对象的 move：返回 volatile T&（no-op），不构造 tag、不拷贝；
-//   * const volatile 对象的 move：引用形态保留 const volatile（不丢 cv）；
-//   * const 数组四 cv 形态的绑定；
-//   * move_if_noexcept(const T&)：const 实参走拷贝回退分支、不构造 tag；
-//   * fwd/forward(const P&)：const 左值转发为 const P&（不标记、不窃取）；
-//   * const tag<T>& / tag<const T> / tag<const T&> 等 cv 引用标签语义；
-//   * const rvalue<T> 载体的 empty/get/移交（复制即转移，const 源经 mutable 置空）；
-//   * exchange 接受 const 新值；const tag 新值可作 tag 入口实参；
-//   * is_tag/is_rvalue 忽略顶层 cv（载体形态判定）。
-//
-// 只使用公开接口：<cxx14/move/move.hpp> 与 "unit/move/support_move_types.hpp"；
-// 无平台/编译器/标准分支。负向边界（swap(const/volatile) 无匹配、const 结果不能
-// 绑定非 const 引用等）由探针矩阵与 tests/negative/move 锁定。
 #include <gtest/gtest.h>
 
 #include <cxx14/move/move.hpp>
@@ -45,9 +18,8 @@ struct member_holder
 
 enum const_enum { const_enum_one = 1, const_enum_two = 2 };
 
-} // namespace
+}
 
-// CONTRACT: move:10 —— 平凡类型的 const 对象：move 即拷贝（走 ⑥ 降级），源不变。
 TEST(ConstVolatileMove, TrivialConstObjectMoveCopies)
 {
 	const int constant_int = 7;
@@ -74,7 +46,6 @@ TEST(ConstVolatileMove, TrivialConstObjectMoveCopies)
 	EXPECT_TRUE(copied_member_pointer == &member_holder::member);
 }
 
-// CONTRACT: move:15 —— const 类对象：move 返回 const T&（不窃取），消费端只能拷贝。
 TEST(ConstVolatileMove, ConstClassObjectDegradesToConstReference)
 {
 	movable::reset();
@@ -95,7 +66,6 @@ TEST(ConstVolatileMove, ConstClassObjectDegradesToConstReference)
 	EXPECT_TRUE(all_constructions_destroyed(movable::count()));
 }
 
-// CONTRACT: move:16 —— volatile 对象：move 返回 volatile T&（no-op），不构造 tag/不拷贝。
 TEST(ConstVolatileMove, VolatileObjectDegradesToVolatileReference)
 {
 	volatile int volatile_int = 5;
@@ -116,7 +86,6 @@ TEST(ConstVolatileMove, VolatileObjectDegradesToVolatileReference)
 	}
 }
 
-// CONTRACT: move:16 —— const volatile 对象：降级引用保留 const volatile（不丢 cv）。
 TEST(ConstVolatileMove, ConstVolatileObjectKeepsCv)
 {
 	const volatile int source = 8;
@@ -136,8 +105,6 @@ TEST(ConstVolatileMove, ConstVolatileObjectKeepsCv)
 	}
 }
 
-// CONTRACT: move:14 —— 数组四 cv 形态：const/volatile 数组返回原引用（no-op），
-// 绑定类型保留 cv，元素访问/写穿语义正确。
 TEST(ConstVolatileMove, ConstVolatileArrayBindingForms)
 {
 	const int constant_array[2] = { 1, 2 };
@@ -158,8 +125,6 @@ TEST(ConstVolatileMove, ConstVolatileArrayBindingForms)
 	EXPECT_EQ(6, const_volatile_reference[1]);
 }
 
-// CONTRACT: move:18 —— move_if_noexcept(const T&)：const 实参走拷贝回退分支
-// （move_traits<const T>::nothrow_move == 0），返回 const T&、不构造 tag。
 TEST(ConstVolatileMove, MoveIfNoexceptConstObjectUsesCopyFallback)
 {
 	EXPECT_EQ(0, static_cast<int>(cxx14::move_traits<const movable>::nothrow_move));
@@ -184,8 +149,6 @@ TEST(ConstVolatileMove, MoveIfNoexceptConstObjectUsesCopyFallback)
 	EXPECT_EQ(12, copied_int);
 }
 
-// CONTRACT: move:19 —— fwd/forward(const P&)：const 左值转发为 const P&
-// （不标记、不窃取、不拷贝）。
 TEST(ConstVolatileMove, ForwardConstObjectAsConstReference)
 {
 	const int constant_int = 13;
@@ -207,9 +170,6 @@ TEST(ConstVolatileMove, ForwardConstObjectAsConstReference)
 	EXPECT_EQ(0, movable::count().live);
 }
 
-// CONTRACT: move:1 —— tag 的 const 语义：const tag<T>& 上 get() 仍返回可写 T&
-// （契约规定被标记对象必须允许被搬空）；tag<const T> 返回 const T&；tag<cv T&>
-// 引用标签保留 cv；move(const tag<T>&) 幂等。
 TEST(ConstVolatileMove, ConstTagSemanticsAndReferenceNormalization)
 {
 	int value = 21;
@@ -237,14 +197,11 @@ TEST(ConstVolatileMove, ConstTagSemanticsAndReferenceNormalization)
 	EXPECT_EQ(250, observed_volatile);
 	EXPECT_EQ(26, const_volatile_reference_tag.get());
 
-	// move(const tag<T>&) 幂等：const tag 也可再次标记（不移动对象）。
 	cxx14::tag<int> idempotent = cxx14::move(read_only_view);
 	EXPECT_EQ(22, idempotent.get());
 	EXPECT_EQ(22, value);
 }
 
-// CONTRACT: move:4 —— const rvalue<T> 载体：empty/get 在 const 对象上可用；
-// 复制即转移（const 源经 mutable 成员置空）；move(const rvalue<T>&) 转 tag 延迟转移。
 TEST(ConstVolatileMove, ConstRvalueCarrierSemantics)
 {
 	movable::reset();
@@ -255,12 +212,10 @@ TEST(ConstVolatileMove, ConstRvalueCarrierSemantics)
 		EXPECT_FALSE(const_carrier.empty());
 		EXPECT_EQ(31, const_carrier.get().value);
 
-		// 复制即转移：从 const 载体复制 → 源载体被 mutable 状态置空。
 		cxx14::rvalue<movable> transferred(const_carrier);
 		EXPECT_TRUE(carrier.empty());
 		EXPECT_FALSE(transferred.empty());
 
-		// move(const rvalue<T>&) 转 tag：零副作用，转移推迟到消费点。
 		cxx14::tag<movable> deferred = cxx14::move(transferred);
 		EXPECT_EQ(31, deferred.get().value);
 		EXPECT_FALSE(transferred.empty());
@@ -272,8 +227,6 @@ TEST(ConstVolatileMove, ConstRvalueCarrierSemantics)
 	EXPECT_TRUE(all_constructions_destroyed(movable::count()));
 }
 
-// CONTRACT: move:22 —— exchange(T&, const T&)：const 新值可作拷贝版入口实参；
-// tag 入口接受 const tag<T> 新值（const 重载绑定）。
 TEST(ConstVolatileMove, ExchangeAcceptsConstNewValue)
 {
 	int value = 41;
@@ -306,7 +259,6 @@ TEST(ConstVolatileMove, ExchangeAcceptsConstNewValue)
 	EXPECT_EQ(0, movable::count().live);
 }
 
-// CONTRACT: move:9 —— is_tag / is_rvalue 忽略顶层 cv；引用形态不判入。
 TEST(ConstVolatileMove, CvQualifiedCarrierTraits)
 {
 	EXPECT_TRUE((cxx14::is_tag<const cxx14::tag<int> >::value));

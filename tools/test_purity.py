@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# -*- coding: utf-8 -*-
 """测试纯净度门禁（test purity guard）——铁面规则（docs/铁面测试规范.md）。
 
 口径：测试源码 = 测试内容；不得含平台/编译器/语言标准条件分支或探测宏、
@@ -103,18 +102,17 @@ _HERE = os.path.dirname(os.path.abspath(__file__))
 if _HERE not in sys.path:
     sys.path.insert(0, _HERE)
 
-from gate.console import configure_stdio  # noqa: E402
-from gate import profile                                    # noqa: E402
-from gate.layout import (EXIT_FAIL, EXIT_OK, EXIT_USAGE,    # noqa: E402
+from gate.console import configure_stdio
+from gate import profile
+from gate.layout import (EXIT_FAIL, EXIT_OK, EXIT_USAGE,
                          resolve_repo)
-from gate.results import Results                            # noqa: E402
-from gate.selftest import SelfChecks                        # noqa: E402
-from gate.source import (iter_files, line_of, parse_includes,  # noqa: E402
+from gate.results import Results
+from gate.selftest import SelfChecks
+from gate.source import (iter_files, line_of, parse_includes,
                          read_text, rel_posix, strip_code, write_text)
 
 PROF = profile.load()
 
-# -- 项目事实（项目档案；铁面规则的测试体系约定在此集中声明） ------------------
 PKG = PROF.package
 UNIT_DIR = PROF.test("unit_dir", "tests/unit")
 INTEGRATION_DIR = PROF.test("integration_dir", "tests/integration")
@@ -130,7 +128,6 @@ PROFILE_FILE = "tools/gate/profiles/%s.json" % PROF.name
 MODULES = PROF.modules + [PKG]
 GTEST_SUFFIX = "_test.cpp"
 
-# 规则编号 → 标题（顺序即输出顺序；FAIL 明细按此分组）。
 RULES = (
     ("R1", "include 白名单：公开聚合头/标准头/gtest/本地 helper（support 白名单）"),
     ("R2", "禁条件编译分支（仅 include guard 与固定分配替换兼容头）/#pragma/平台编译器标准标识符"),
@@ -151,14 +148,12 @@ RULES = (
 )
 RULE_IDS = tuple(rid for rid, _title in RULES)
 
-# R1：伞头、顶层基础公开头与模块聚合头的合法形态。
 UMBRELLA = PROF.umbrella or "%s/%s.hpp" % (PKG, PKG)
 TOP_PUBLIC_HEADERS = frozenset(
     "%s/%s" % (PKG, name) for name in PROF.top_allowed_files)
 AGGREGATE_RE = re.compile(
     r"^%s/([^/]+)/\1\.hpp$" % re.escape(PKG))
 
-# R1：标准 C++ 头（通用语言/库头；oracle 头另由 R11 在非 tests/cxx14 禁用）。
 STANDARD_HEADERS = frozenset((
     "algorithm", "any", "array", "atomic", "barrier", "bit", "bitset",
     "cassert", "ccomplex", "cctype", "cerrno", "cfenv", "cfloat", "charconv",
@@ -176,7 +171,6 @@ STANDARD_HEADERS = frozenset((
     "streambuf", "string", "string_view", "strstream", "syncstream", "system_error",
     "thread", "tuple", "type_traits", "typeindex", "typeinfo", "unordered_map",
     "unordered_set", "utility", "valarray", "variant", "vector", "version",
-    # C 库头（标准库 C 适配头之外的传统头）
     "assert.h", "complex.h", "ctype.h", "errno.h", "fenv.h", "float.h",
     "inttypes.h", "iso646.h", "limits.h", "locale.h", "math.h", "setjmp.h",
     "signal.h", "stdarg.h", "stdbool.h", "stddef.h", "stdint.h", "stdio.h",
@@ -185,18 +179,15 @@ STANDARD_HEADERS = frozenset((
 ))
 GTEST_PREFIX = "gtest/"
 
-# R1：support 白名单（只许 timing_handshake.hpp；其余本地 helper 走 tests 内 .hpp）。
 SUPPORT_ALLOWED = frozenset(
     PROF.test("support_allowed_headers", ("support/timing_handshake.hpp",)))
 
-# R11/R10/R12：非 tests/cxx14 文件的 oracle 头与断言 std 标识符白名单（数据/异常）。
 ORACLE_HEADERS = frozenset(PROF.test("oracle_headers", (
     "algorithm", "functional", "type_traits", "numeric", "chrono", "thread",
     "mutex", "atomic", "future", "condition_variable", "shared_mutex", "tuple",
     "bitset", "memory",
 )))
 STD_ORACLE_ALLOWLIST = frozenset(PROF.test("std_oracle_allowlist", (
-    # 数据/容器/迭代器标签/流/时间/类型信息
     "size_t", "ptrdiff_t", "nullptr_t", "initializer_list",
     "string", "wstring", "u16string", "u32string", "string_view",
     "vector", "list", "deque", "map", "set", "multimap", "multiset",
@@ -210,7 +201,6 @@ STD_ORACLE_ALLOWLIST = frozenset(PROF.test("std_oracle_allowlist", (
     "streambuf", "filebuf", "istream_iterator", "ostream_iterator",
     "istreambuf_iterator", "ostreambuf_iterator",
     "time_t", "clock_t", "tm", "type_info", "type_index",
-    # 异常/错误类型与句柄（数据/异常白名单）
     "exception", "bad_exception", "bad_alloc", "bad_array_new_length",
     "bad_cast", "bad_typeid", "runtime_error", "logic_error", "domain_error",
     "invalid_argument", "length_error", "out_of_range", "overflow_error",
@@ -231,11 +221,6 @@ STALE_DOC_TOKENS = tuple(PROF.test("stale_doc_tokens", (
     "purity_capability_guards", "-Wno-", "-fno-", "/wd4290",
 )))
 
-# R2：预处理分支 / pragma / 编译器与平台探测标识符。
-# 唯一兼容层：全局 operator new 替换的异常规范在 Clang/GCC 与 MSVC 间无法统一
-# 书写（Clang 缺 throw(std::bad_alloc) 报 -Wmissing-exception-spec；MSVC /W4 对显式
-# 动态异常规范报 C4290），故仅此 support 头允许固定的 3 条分支；其余任何分支/探测
-# 仍判红。文件缺失时本豁免不生效。
 R2_COMPAT_ALLOC_HEADER = "tests/support/allocator_replacement_spec.hpp"
 R2_COMPAT_BRANCHES = ("#if defined(_MSC_VER)", "#else", "#endif")
 BRANCH_RE = re.compile(
@@ -250,7 +235,6 @@ PLATFORM_IDENT_RE = re.compile(
     r"__x86_64__|__aarch64__|__i386__|__arm__|__SIZEOF_[A-Z0-9_]+|"
     r"__has_[A-Za-z0-9_]+)\b")
 
-# R3：系统/平台头（显式集合 + 目录前缀；不把标准无后缀头误判为平台头）。
 PLATFORM_HEADERS = frozenset((
     "pthread.h", "windows.h", "unistd.h", "dlfcn.h", "fcntl.h", "io.h",
     "process.h", "direct.h", "conio.h", "tchar.h", "crtdbg.h", "intrin.h",
@@ -261,10 +245,8 @@ PLATFORM_PREFIXES = ("sys/", "mach/", "linux/", "asm/", "pthread/",
                      "windows/", "bits/", "winnt", "winsock",
                      "cxx14/detail/platform/")
 
-# R4：quoted include 的相对/绝对路径。
 WINDOWS_ABS_RE = re.compile(r"^[A-Za-z]:[\\/]")
 
-# R5：gtest TU 自带 main / 运行时跳过 / 恒真恒假断言。
 MAIN_RE = re.compile(r"^\s*int\s+main\s*\(", re.M)
 SKIP_PATTERNS = (
     (re.compile(r"\bGTEST_SKIP\s*\("), "运行时 GTEST_SKIP()"),
@@ -289,14 +271,12 @@ TAUTOLOGY_PATTERNS = (
     (re.compile(r"\bstatic_assert\s*\(\s*(?:true|1)\s*,"),
      "恒真 static_assert(true, ...)"),
 )
-# R5/R6：TEST 与断言宏（去注释/字符串后匹配；TEST_F/TEST_P 同列）。
 TEST_MACRO_RE = re.compile(r"\bTEST(?:_F|_P)?\s*\(")
 ASSERT_CALL_RE = re.compile(
     r"\b(?:EXPECT|ASSERT)_[A-Z0-9_]+\s*\(|\b(?:ADD_FAILURE|FAIL)\s*\(")
 _STATIC_ASSERT_RE = re.compile(r"\bstatic_assert\s*\(")
 _CALL_RE = re.compile(
     r"(?<![A-Za-z0-9_])([A-Za-z_]\w*)\s*(?:<[^;{}()]*>\s*)?\(")
-# R6 helper 分析：函数定义头（返回类型/限定符可在左，参数表不含 ;{}）+ 函数体。
 _FUNC_HEAD_RE = re.compile(
     r"(?<![A-Za-z0-9_])([A-Za-z_]\w*)\s*\([^;{}]*\)\s*"
     r"(?:(?:const|volatile|mutable|noexcept(?:\s*\([^)]*\))?|override|final|"
@@ -307,7 +287,6 @@ _CTRL_WORDS = frozenset((
     "EXPECT",
 ))
 
-# R7：负向用例 NEG-EXPECT / NEG-LINE 与措辞无关守卫。
 NEG_EXPECT_RE = re.compile(r"^[ \t]*//[ \t]*NEG-EXPECT:[ \t]*(.+?)[ \t]*$", re.M)
 NEG_LINE_RE = re.compile(r"//[ \t]*NEG-LINE\b")
 NEG_WORDING_BANNED = re.compile(
@@ -315,7 +294,6 @@ NEG_WORDING_BANNED = re.compile(
     r"\bnote\s*:|\bwarning\s*:|\berror\s*:|<source>|in expansion of",
     re.IGNORECASE)
 
-# R8：已删除的旧测试资产（新架构不再使用）+ 已删支持头不得复活。
 DELETED_ASSETS = (
     (re.compile(r"api_probe", re.IGNORECASE),
      "引用已删除的 tests/api_probe 资产"),
@@ -339,7 +317,6 @@ DELETED_SUPPORT_FILES = (
     "tests/support/cxx14_std14_checks.hpp",
 )
 
-# R9：测试侧分档/能力/配置宏（测试不得引用；库内部宏 CXX14_DETAIL_* 见 R14）。
 BANNED_TEST_MACRO_RE = re.compile(
     r"\b(?:CXX14_TEST_[A-Za-z0-9_]*|CXX14_TT_[A-Za-z0-9_]*|"
     r"CXX14_EXPECT_TRAIT_[A-Za-z0-9_]*|CXX14_STD14_[A-Za-z0-9_]*|"
@@ -348,8 +325,6 @@ BANNED_TEST_MACRO_RE = re.compile(
     r"CXX14_HAS_[A-Za-z0-9_]*|CXX14_GTHREAD_[A-Za-z0-9_]*)\b")
 CONST_IF_RE = re.compile(
     r"\bif\s*\(\s*!?\s*(?:false|true|[01])\s*\)")
-# `do { ... } while (0)` 是标准宏/语句惯用法：由 `_const_while_matches` 排除；
-# 其余 `while (常量)`（真实跳过循环/块）判违规。
 CONST_WHILE_RE = re.compile(
     r"\bwhile\s*\(\s*!?\s*(?:false|true|[01])\s*\)")
 WEAK_BOOL_RE = re.compile(
@@ -367,22 +342,18 @@ NOOP_BODIES = frozenset((
     "do { } while(0)", "do{} while(0)", "do { } while ( 0 )",
 ))
 
-# R10：断言语句与 std:: 标识符。
 ASSERT_START_RE = re.compile(
     r"\b(?P<mac>(?:EXPECT|ASSERT)_[A-Z0-9_]+|ADD_FAILURE|FAIL|SUCCEED|"
     r"static_assert)\s*\(")
 STD_TOKEN_RE = re.compile(r"(?<![A-Za-z0-9_])(?:::)?std\s*::\s*([A-Za-z_]\w*)")
 
-# R12：using namespace std / using std::X。
 USING_NS_STD_RE = re.compile(r"\busing\s+namespace\s+(?:::)?std\s*;")
 USING_STD_RE = re.compile(r"\busing\s+(?:::)?std\s*::\s*([A-Za-z_]\w*)")
 
-# R14：内部实现引用（CXX14_DETAIL_* 宏与 cxx14::detail::）。
 DETAIL_MACRO_RE = re.compile(r"\bCXX14_DETAIL_[A-Za-z0-9_]*\b")
 DETAIL_NS_RE = re.compile(
     r"(?<![A-Za-z0-9_])(?:::)?cxx14\s*::\s*detail\b")
 
-# R15：tests/CMakeLists.txt 禁项；profile 旧键/旧资产键。
 CMAKE_FORBIDDEN = (
     (re.compile(r"\bMSVC\b"), "tests/CMakeLists.txt 禁 MSVC 平台分支"),
     (re.compile(r"CMAKE_CXX_COMPILER_ID|CMAKE_CXX_COMPILER_VERSION"),
@@ -436,12 +407,12 @@ class ScanResult(object):
 
     def __init__(self):
         self.violations = dict((rid, []) for rid in RULE_IDS)
-        self.gtest = []                 # gtest TU（单元 + 集成 + 回归 + C++14）
-        self.aux = []                   # 辅助 TU（非 _test.cpp）
-        self.negative = []              # 负向用例
-        self.headers = []               # tests/**/*.hpp（helper/support/局部头）
-        self.regression = []            # 回归目录下的 .cpp（gtest + 辅助）
-        self.std14 = []                 # C++14 标准模式目录下的 .cpp
+        self.gtest = []
+        self.aux = []
+        self.negative = []
+        self.headers = []
+        self.regression = []
+        self.std14 = []
 
     def add(self, rule, rel, lineno, why):
         loc = rel if lineno is None else "%s:%d" % (rel, lineno)
@@ -451,16 +422,12 @@ class ScanResult(object):
         return sum(len(items) for items in self.violations.values())
 
     def files_checked(self):
-        # regression/std14 的 .cpp 已分别计入 gtest/aux（不重复计数）。
         return len(self.gtest) + len(self.aux) + len(self.negative)
 
     def headers_checked(self):
         return len(self.headers)
 
 
-# ---------------------------------------------------------------------------
-# 逐文件规则
-# ---------------------------------------------------------------------------
 def _is_platform_header(header):
     h = header.lower().replace("\\", "/")
     return h in PLATFORM_HEADERS or any(h.startswith(p) for p in PLATFORM_PREFIXES)
@@ -516,7 +483,6 @@ def _check_include_item(res, rel, lineno, h, quote):
 
 def check_includes(res, rel, raw):
     """R1 白名单、R3 平台头、R4 相对/绝对 quoted include。"""
-    # HUNT-R3：续行合并后解析，`#include \\` + 头名不得绕过 R1/R3/R4。
     for lineno, header, quote in parse_includes(raw):
         _check_include_item(res, rel, lineno, header.replace("\\", "/"),
                             quote)
@@ -553,8 +519,7 @@ def _include_guard_ok(stripped):
     m_end = re.match(r"^[ \t]*#[ \t]*endif\b", dirs[1][1])
     if not m_if or not m_end:
         return False
-    # #define 必须紧跟在 #ifndef 之后的下一条非空去注释行
-    nxt = dirs[0][0]  # 1-based line index of #ifndef
+    nxt = dirs[0][0]
     define_ln = None
     for i in range(nxt, len(lines)):
         if lines[i].strip():
@@ -564,7 +529,6 @@ def _include_guard_ok(stripped):
             break
     if define_ln is None or define_ln[1] != m_if.group(1):
         return False
-    # 最后一个非空行必须是该 #endif
     last_nonempty = 0
     for i, l in enumerate(lines, 1):
         if l.strip():
@@ -702,8 +666,6 @@ def _const_while_matches(text):
 def _check_weakening_patterns(res, rel, stripped):
     guard = _include_guard_name(stripped)
     for m in BANNED_TEST_MACRO_RE.finditer(stripped):
-        # include guard 合法：文件自身 guard 名允许出现在 #ifndef/#define/#endif
-        # 预处理行上（不得作为测试代码里的宏使用）。
         if guard and m.group(0) == guard:
             ls = stripped.rfind("\n", 0, m.start()) + 1
             le = stripped.find("\n", m.start())
@@ -768,7 +730,6 @@ def _check_define_weakening(res, rel, stripped):
         if not parsed:
             continue
         name, is_func, body = parsed
-        # include guard 形态：#define X 无 body
         if not body and not is_func:
             continue
         if is_func and body in NOOP_BODIES:
@@ -777,8 +738,6 @@ def _check_define_weakening(res, rel, stripped):
             continue
         if not HIDDEN_ASSERT_RE.search(body):
             continue
-        # 无条件断言 helper 宏允许（如 STRICT_VALUE_EQ：所有机器执行同一断言集）；
-        # 但宏内按常量条件执行/弱化/跳过/提前 return 一律禁止（= 隐藏裁剪）。
         bad = _define_weakening_reasons(body)
         if bad:
             res.add("R9", rel, start + 1,
@@ -1178,9 +1137,6 @@ def check_cmake_profile(res, root):
     _check_compat_forbidden(res, root)
 
 
-# ---------------------------------------------------------------------------
-# 扫描
-# ---------------------------------------------------------------------------
 def _walk_cpp(root):
     return iter_files(root, (".cpp",)) if os.path.isdir(root) else []
 
@@ -1194,11 +1150,9 @@ def _in_scope(rel, modules):
     if not modules:
         return True
     parts = rel.split("/")
-    # tests/<kind>/<module>/...
     if len(parts) >= 4 and parts[1] in ("unit", "regression", "negative",
                                         "cxx14") and parts[2] in modules:
         return True
-    # tests/support 共享 helper 始终纳入规则检查
     return len(parts) >= 3 and parts[1] == "support"
 
 
@@ -1283,7 +1237,6 @@ def scan(root, modules=None):
         check_deleted_assets(res, rel, raw)
         if kind == "negative":
             check_negative(res, rel, raw)
-    # R8：已删支持头不得重新出现
     for rel in DELETED_SUPPORT_FILES:
         if os.path.exists(os.path.join(root, rel)):
             res.add("R8", rel, None, "已删除的支持头重新出现（须删除）")
@@ -1292,9 +1245,6 @@ def scan(root, modules=None):
     return res
 
 
-# ---------------------------------------------------------------------------
-# 报告
-# ---------------------------------------------------------------------------
 def report(root, res, gate_mode=True, verbose=False):
     """打印检查报告并返回进程退出码（违规 1 / 全绿 0）。"""
     total = res.total()
@@ -1336,9 +1286,6 @@ def report(root, res, gate_mode=True, verbose=False):
     return EXIT_OK if rc == 0 else EXIT_FAIL
 
 
-# ---------------------------------------------------------------------------
-# 自检：合成树正例/反例（每类违规都必须被判 FAIL；干净树必须 PASS）
-# ---------------------------------------------------------------------------
 _CLEAN_GTEST = """\
 #include <cxx14/move/move.hpp>
 #include <gtest/gtest.h>
@@ -1540,9 +1487,7 @@ def _build_clean_tree(root):
     ))
 
 
-# (相对路径, 内容)；每条规则至少一个反例文件。
 _BAD_FIXTURES = (
-    # R1：detail 细头 / 模块内细头 / support 非白名单 / 未知系统头
     ("tests/unit/move/detail_include_test.cpp", """\
 #include <cxx14/move/detail/impl.hpp>
 #include <gtest/gtest.h>
@@ -1552,7 +1497,6 @@ TEST(MoveDetailInclude, Bad)
     EXPECT_EQ(2, 1 + 1);
 }
 """),
-    # R2：条件编译分支 + 编译器探测宏
     ("tests/unit/move/platform_branch_test.cpp", """\
 #include <cxx14/move/move.hpp>
 #include <gtest/gtest.h>
@@ -1566,7 +1510,6 @@ TEST(MovePlatformBranch, Bad)
     EXPECT_EQ(2, 1 + 1);
 }
 """),
-    # R2+R9：能力宏守卫形态（#ifdef / #if defined(M)&&M 均已废除，一律 R2/R9）
     ("tests/unit/move/bad_guard_test.cpp", """\
 #include <cxx14/chrono/chrono.hpp>
 #include <gtest/gtest.h>
@@ -1578,7 +1521,6 @@ TEST(ChronoBadGuard, Ifdef)
 }
 #endif
 """),
-    # R2：pragma 编译器抑制
     ("tests/unit/move/pragma_test.cpp", """\
 #pragma GCC diagnostic ignored "-Wunused"
 #include <cxx14/move/move.hpp>
@@ -1589,7 +1531,6 @@ TEST(MovePragma, Bad)
     EXPECT_EQ(2, 1 + 1);
 }
 """),
-    # R3：系统/平台头
     ("tests/unit/move/sys_header_test.cpp", """\
 #include <pthread.h>
 #include <cxx14/move/move.hpp>
@@ -1600,7 +1541,6 @@ TEST(MoveSysHeader, Bad)
     EXPECT_EQ(2, 1 + 1);
 }
 """),
-    # R4：相对路径 quoted include
     ("tests/unit/move/relative_include_test.cpp", """\
 #include "../move/impl.hpp"
 #include <gtest/gtest.h>
@@ -1610,7 +1550,6 @@ TEST(MoveRelativeInclude, Bad)
     EXPECT_EQ(2, 1 + 1);
 }
 """),
-    # R5：自带 main / GTEST_SKIP / DISABLED_ / 恒真断言
     ("tests/unit/move/own_main_test.cpp", """\
 #include <cxx14/move/move.hpp>
 #include <gtest/gtest.h>
@@ -1653,7 +1592,6 @@ TEST(MoveTautology, Bad)
     EXPECT_TRUE(true);
 }
 """),
-    # R6：空测试（无 TEST/断言）与 TEST 内无断言
     ("tests/unit/move/empty_test.cpp", """\
 /* 空测试：既无 TEST() 也无断言。 */
 int move_empty_probe = 0;
@@ -1685,13 +1623,11 @@ TEST(MoveHelperNoAssert, Bad)
     move_helper_no_assert(1);
 }
 """),
-    # 辅助 TU：只受 R1–R4/R8–R12/R14 约束，不要求 TEST/断言。
     ("tests/unit/move/aux_detail_tu1.cpp", """\
 #include <cxx14/move/detail/impl.hpp>
 
 int move_aux_bad = 0;
 """),
-    # R7：负向规格缺失 / 措辞绑定
     ("tests/negative/move/neg_bad_spec.cpp", """\
 #include <cxx14/move/move.hpp>
 """),
@@ -1700,7 +1636,6 @@ int move_aux_bad = 0;
 // NEG-LINE
 #include <cxx14/move/move.hpp>
 """),
-    # 回归目录同样纳入全部规则（不是扫描盲区）。
     ("tests/regression/move/hunt_r1_c1_02_test.cpp", """\
 #include <cxx14/move/detail/impl.hpp>
 #include <gtest/gtest.h>
@@ -1711,7 +1646,6 @@ TEST(MoveRegressionDetailInclude, Bad)
     EXPECT_EQ(2, 1 + 1);
 }
 """),
-    # R8：已删资产引用 + 已删支持头复活
     ("tests/unit/move/deleted_asset_test.cpp", """\
 /* 旧 assets：api_probe/conformance.hpp + CONFORMANCE-ROW 已删除。 */
 #include <cxx14/move/move.hpp>
@@ -1728,7 +1662,6 @@ TEST(MoveDeletedAsset, Bad)
 
 #endif
 """),
-    # R9：测试侧分档/能力宏 + 静默弱化（常量 if、||true、宏藏断言、提前 return、空宏）
     ("tests/unit/move/weakening_test.cpp", """\
 #include <cxx14/move/move.hpp>
 #include <gtest/gtest.h>
@@ -1754,7 +1687,6 @@ TEST(MoveWeakening, Bad)
     EXPECT_TRUE(CXX14_CHRONO_HAS_STEADY_CLOCK);
 }
 """),
-    # R10：非 C++14 断言 std oracle（含续行），同时用数据白名单做正例对照
     ("tests/unit/move/std_oracle_test.cpp", """\
 #include <cxx14/move/move.hpp>
 #include <gtest/gtest.h>
@@ -1773,7 +1705,6 @@ TEST(MoveStdOracle, Bad)
     EXPECT_TRUE(std::less<int>()(1, 2));
 }
 """),
-    # R11：非 C++14 测试 include oracle 标准头
     ("tests/unit/move/oracle_header_test.cpp", """\
 #include <cxx14/move/move.hpp>
 #include <gtest/gtest.h>
@@ -1784,7 +1715,6 @@ TEST(MoveOracleHeader, Bad)
     EXPECT_EQ(2, 1 + 1);
 }
 """),
-    # R12：using namespace std / 非 C++14 using std::swap
     ("tests/unit/move/using_std_test.cpp", """\
 #include <cxx14/move/move.hpp>
 #include <gtest/gtest.h>
@@ -1807,7 +1737,6 @@ TEST(MoveUsingNsStd, Bad)
     EXPECT_EQ(2, 1 + 1);
 }
 """),
-    # R14：内部实现引用（宏 / 命名空间）
     ("tests/unit/move/internal_ref_test.cpp", """\
 #include <cxx14/move/move.hpp>
 #include <gtest/gtest.h>
@@ -1819,8 +1748,6 @@ TEST(MoveInternalRef, Bad)
     EXPECT_EQ(a + b, 0);
 }
 """),
-    # R2+R6+R10+R13/R15 由独立文档/CMake/profile 夹具覆盖（见 _BAD_DOC_FILES）。
-    # R2：C++14 目录同样禁分支/探测宏；R1：C++14 目录同禁 detail
     ("tests/cxx14/type_traits/type_traits_cxx14_branch_test.cpp", _CLEAN_BAD_STD14),
     ("tests/cxx14/type_traits/detail_include_test.cpp", """\
 #include <cxx14/type_traits/detail/impl.hpp>
@@ -1951,7 +1878,6 @@ def _selftest_clean_tree(tmp, checks):
 def _selftest_bad_scan(bad, checks):
     """违规合成树：R1–R16 全类命中，核对 R1/R5/R6/R9/R10 细项。"""
     _build_bad_tree(bad)
-    # HUNT-R3 回归：续行 include 细头必须命中 R1。
     write_text(os.path.join(bad, "tests/unit/demo/bad_cont_include_test.cpp"),
                "#include \\\n<cxx14/demo/extra.hpp>\n"
                "TEST(DemoCont, X) { EXPECT_EQ(1, 1); }\n")

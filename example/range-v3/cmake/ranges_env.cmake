@@ -1,8 +1,3 @@
-# Copyright Gonzalo Brito Gadeschi 2015
-# Distributed under the Boost Software License, Version 1.0.
-# (See accompanying file LICENSE.md or copy at http://boost.org/LICENSE_1_0.txt)
-#
-# Detects the C++ compiler, system, build-type, etc.
 include(CheckCXXCompilerFlag)
 
 if("x${CMAKE_CXX_COMPILER_ID}" MATCHES "x.*Clang")
@@ -57,14 +52,12 @@ endif()
 
 if(RANGES_CXX_STD MATCHES "^[0-9]+$")
   if(RANGES_CXX_COMPILER_MSVC AND RANGES_CXX_STD LESS 17)
-    # MSVC is currently supported only in 17+ mode
     set(RANGES_CXX_STD 17)
   elseif(RANGES_CXX_STD LESS 14)
     set(RANGES_CXX_STD 14)
   endif()
 endif()
 
-# Build type
 set(RANGES_DEBUG_BUILD FALSE)
 set(RANGES_RELEASE_BUILD FALSE)
 

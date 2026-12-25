@@ -1,94 +1,12 @@
-//  (C) Copyright John Maddock 2003.
-//  Use, modification and distribution are subject to the
-//  Boost Software License, Version 1.0. (See accompanying file
-//  LICENSE_1_0.txt or copy at http://www.boost.org/LICENSE_1_0.txt)
-
- /*
-  *   LOCATION:    see http://www.boost.org for most recent version.
-  *   FILE         auto_link.hpp
-  *   VERSION      see <boost/version.hpp>
-  *   DESCRIPTION: Automatic library inclusion for Borland/Microsoft compilers.
-  */
-
-/*************************************************************************
-
-USAGE:
-~~~~~~
-
-Before including this header you must define one or more of define the following macros:
-
-BOOST_LIB_NAME:           Required: A string containing the basename of the library,
-                          for example boost_regex.
-BOOST_LIB_TOOLSET:        Optional: the base name of the toolset.
-BOOST_DYN_LINK:           Optional: when set link to dll rather than static library.
-BOOST_LIB_DIAGNOSTIC:     Optional: when set the header will print out the name
-                          of the library selected (useful for debugging).
-BOOST_AUTO_LINK_NOMANGLE: Specifies that we should link to BOOST_LIB_NAME.lib,
-                          rather than a mangled-name version.
-BOOST_AUTO_LINK_TAGGED:   Specifies that we link to libraries built with the --layout=tagged option.
-                          This is essentially the same as the default name-mangled version, but without
-                          the compiler name and version, or the Boost version.  Just the build options.
-
-These macros will be undef'ed at the end of the header, further this header
-has no include guards - so be sure to include it only once from your library!
-
-Algorithm:
-~~~~~~~~~~
-
-Libraries for Borland and Microsoft compilers are automatically
-selected here, the name of the lib is selected according to the following
-formula:
-
-BOOST_LIB_PREFIX
-   + BOOST_LIB_NAME
-   + "_"
-   + BOOST_LIB_TOOLSET
-   + BOOST_LIB_THREAD_OPT
-   + BOOST_LIB_RT_OPT
-   "-"
-   + BOOST_LIB_VERSION
-
-These are defined as:
-
-BOOST_LIB_PREFIX:     "lib" for static libraries otherwise "".
-
-BOOST_LIB_NAME:       The base name of the lib ( for example boost_regex).
-
-BOOST_LIB_TOOLSET:    The compiler toolset name (vc6, vc7, bcb5 etc).
-
-BOOST_LIB_THREAD_OPT: "-mt" for multithread builds, otherwise nothing.
-
-BOOST_LIB_RT_OPT:     A suffix that indicates the runtime library used,
-                      contains one or more of the following letters after
-                      a hyphen:
-
-                      s      static runtime (dynamic if not present).
-                      g      debug/diagnostic runtime (release if not present).
-                      y      Python debug/diagnostic runtime (release if not present).
-                      d      debug build (release if not present).
-                      p      STLport build.
-                      n      STLport build without its IOStreams.
-
-BOOST_LIB_VERSION:    The Boost version, in the form x_y, for Boost version x.y.
-
-
-***************************************************************************/
-
 #ifdef __cplusplus
 #  ifndef BOOST_CONFIG_HPP
 #     include <boost/config.hpp>
 #  endif
 #elif defined(_MSC_VER) && !defined(__MWERKS__) && !defined(__EDG_VERSION__)
-//
-// C language compatability (no, honestly)
-//
 #  define BOOST_MSVC _MSC_VER
 #  define BOOST_STRINGIZE(X) BOOST_DO_STRINGIZE(X)
 #  define BOOST_DO_STRINGIZE(X) #X
 #endif
-//
-// Only include what follows for known and supported compilers:
-//
 #if defined(BOOST_MSVC) \
     || defined(__BORLANDC__) \
     || (defined(__MWERKS__) && defined(_WIN32) && (__MWERKS__ >= 0x3000)) \
@@ -102,96 +20,72 @@ BOOST_LIB_VERSION:    The Boost version, in the form x_y, for Boost version x.y.
 #  error "Macro BOOST_LIB_NAME not set (internal error)"
 #endif
 
-//
-// error check:
-//
 #if defined(__MSVC_RUNTIME_CHECKS) && !defined(_DEBUG)
 #  pragma message("Using the /RTC option without specifying a debug runtime will lead to linker errors")
 #  pragma message("Hint: go to the code generation options and switch to one of the debugging runtimes")
 #  error "Incompatible build options"
 #endif
-//
-// select toolset if not defined already:
-//
 #ifndef BOOST_LIB_TOOLSET
 #  if defined(BOOST_MSVC) && (BOOST_MSVC < 1200)
-    // Note: no compilers before 1200 are supported
 #  elif defined(BOOST_MSVC) && (BOOST_MSVC < 1300)
 
 #    ifdef UNDER_CE
-       // eVC4:
 #      define BOOST_LIB_TOOLSET "evc4"
 #    else
-       // vc6:
 #      define BOOST_LIB_TOOLSET "vc6"
 #    endif
 
 #  elif defined(BOOST_MSVC) && (BOOST_MSVC < 1310)
 
-     // vc7:
 #    define BOOST_LIB_TOOLSET "vc7"
 
 #  elif defined(BOOST_MSVC) && (BOOST_MSVC < 1400)
 
-     // vc71:
 #    define BOOST_LIB_TOOLSET "vc71"
 
 #  elif defined(BOOST_MSVC) && (BOOST_MSVC < 1500)
 
-     // vc80:
 #    define BOOST_LIB_TOOLSET "vc80"
 
 #  elif defined(BOOST_MSVC) && (BOOST_MSVC < 1600)
 
-     // vc90:
 #    define BOOST_LIB_TOOLSET "vc90"
 
 #  elif defined(BOOST_MSVC) && (BOOST_MSVC < 1700)
 
-     // vc10:
 #    define BOOST_LIB_TOOLSET "vc100"
 
 #  elif defined(BOOST_MSVC) && (BOOST_MSVC < 1800)
 
-     // vc11:
 #    define BOOST_LIB_TOOLSET "vc110"
 
 #  elif defined(BOOST_MSVC) && (BOOST_MSVC < 1900)
 
-     // vc12:
 #    define BOOST_LIB_TOOLSET "vc120"
 
 # elif defined(BOOST_MSVC)
 
-   // vc14:
 #  define BOOST_LIB_TOOLSET "vc140"
 
 #  elif defined(__BORLANDC__)
 
-     // CBuilder 6:
 #    define BOOST_LIB_TOOLSET "bcb"
 
 #  elif defined(__ICL)
 
-     // Intel C++, no version number:
 #    define BOOST_LIB_TOOLSET "iw"
 
 #  elif defined(__MWERKS__) && (__MWERKS__ <= 0x31FF )
 
-     // Metrowerks CodeWarrior 8.x
 #    define BOOST_LIB_TOOLSET "cw8"
 
 #  elif defined(__MWERKS__) && (__MWERKS__ <= 0x32FF )
 
-     // Metrowerks CodeWarrior 9.x
 #    define BOOST_LIB_TOOLSET "cw9"
 
 #  endif
-#endif // BOOST_LIB_TOOLSET
+#endif
 
-//
-// select thread opt:
-//
 #if defined(_MT) || defined(__MT__)
 #  define BOOST_LIB_THREAD_OPT "-mt"
 #else
@@ -313,15 +207,9 @@ BOOST_LIB_VERSION:    The Boost version, in the form x_y, for Boost version x.y.
 
 #elif defined(__BORLANDC__)
 
-//
-// figure out whether we want the debug builds or not:
-//
 #if __BORLANDC__ > 0x561
 #pragma defineonoption BOOST_BORLAND_DEBUG -v
 #endif
-//
-// sanity check:
-//
 #if defined(__STL_DEBUG) || defined(_STLP_DEBUG)
 #error "Pre-built versions of the Boost libraries are not provided in STLport-debug form"
 #endif
@@ -356,9 +244,6 @@ BOOST_LIB_VERSION:    The Boost version, in the form x_y, for Boost version x.y.
 
 #endif
 
-//
-// select linkage opt:
-//
 #if (defined(_DLL) || defined(_RTLDLL)) && defined(BOOST_DYN_LINK)
 #  define BOOST_LIB_PREFIX
 #elif defined(BOOST_DYN_LINK)
@@ -367,9 +252,6 @@ BOOST_LIB_VERSION:    The Boost version, in the form x_y, for Boost version x.y.
 #  define BOOST_LIB_PREFIX "lib"
 #endif
 
-//
-// now include the lib:
-//
 #if defined(BOOST_LIB_NAME) \
       && defined(BOOST_LIB_PREFIX) \
       && defined(BOOST_LIB_TOOLSET) \
@@ -404,22 +286,14 @@ BOOST_LIB_VERSION:    The Boost version, in the form x_y, for Boost version x.y.
 #endif
 
 
-#endif // _MSC_VER || __BORLANDC__
+#endif
 
-//
-// finally undef any macros we may have set:
-//
 #ifdef BOOST_LIB_PREFIX
 #  undef BOOST_LIB_PREFIX
 #endif
 #if defined(BOOST_LIB_NAME)
 #  undef BOOST_LIB_NAME
 #endif
-// Don't undef this one: it can be set by the user and should be the 
-// same for all libraries:
-//#if defined(BOOST_LIB_TOOLSET)
-//#  undef BOOST_LIB_TOOLSET
-//#endif
 #if defined(BOOST_LIB_THREAD_OPT)
 #  undef BOOST_LIB_THREAD_OPT
 #endif

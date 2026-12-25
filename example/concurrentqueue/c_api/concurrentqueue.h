@@ -8,7 +8,7 @@ extern "C" {
 
 #ifndef MOODYCAMEL_EXPORT
 #ifdef _WIN32
-#if defined(MOODYCAMEL_STATIC) //preferred way
+#if defined(MOODYCAMEL_STATIC)
 #define MOODYCAMEL_EXPORT
 #elif defined(DLL_EXPORT)
 #define MOODYCAMEL_EXPORT __declspec(dllexport)

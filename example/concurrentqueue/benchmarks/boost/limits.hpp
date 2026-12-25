@@ -1,13 +1,4 @@
 
-//  (C) Copyright John maddock 1999. 
-//  (C) David Abrahams 2002.  Distributed under the Boost
-//  Software License, Version 1.0. (See accompanying file
-//  LICENSE_1_0.txt or copy at http://www.boost.org/LICENSE_1_0.txt)
-//
-// use this header as a workaround for missing <limits>
-
-//  See http://www.boost.org/libs/compatibility/index.html for documentation.
-
 #ifndef BOOST_LIMITS
 #define BOOST_LIMITS
 
@@ -21,7 +12,6 @@
 
 #if (defined(BOOST_HAS_LONG_LONG) && defined(BOOST_NO_LONG_LONG_NUMERIC_LIMITS)) \
       || (defined(BOOST_HAS_MS_INT64) && defined(BOOST_NO_MS_INT64_NUMERIC_LIMITS))
-// Add missing specializations for numeric_limits:
 #ifdef BOOST_HAS_MS_INT64
 #  define BOOST_LLT __int64
 #  define BOOST_ULLT unsigned __int64
@@ -30,7 +20,7 @@
 #  define BOOST_ULLT  ::boost::ulong_long_type
 #endif
 
-#include <climits>  // for CHAR_BIT
+#include <climits>
 
 namespace std
 {

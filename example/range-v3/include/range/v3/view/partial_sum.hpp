@@ -1,16 +1,3 @@
-/// \file
-// Range v3 library
-//
-//  Copyright Eric Niebler 2013-present
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-//
-
 #ifndef RANGES_V3_VIEW_PARTIAL_SUM_HPP
 #define RANGES_V3_VIEW_PARTIAL_SUM_HPP
 
@@ -41,12 +28,8 @@
 
 namespace ranges
 {
-    /// \cond
     namespace detail
     {
-        // clang-format off
-        /// \concept partial_sum_view_constraints_
-        /// \brief The \c partial_sum_view_constraints_ concept
         template(typename Rng, typename Fun)(
         concept (partial_sum_view_constraints_)(Rng, Fun),
             copy_constructible<range_value_t<Rng>> AND
@@ -57,19 +40,13 @@ namespace ranges
                 range_value_t<Rng> &,
                 indirect_result_t<Fun &, iterator_t<Rng>, iterator_t<Rng>>>
         );
-        /// \concept partial_sum_view_constraints
-        /// \brief The \c partial_sum_view_constraints concept
         template<typename Rng, typename Fun>
         CPP_concept partial_sum_view_constraints =
             input_range<Rng> &&
             copy_constructible<Fun> &&
             CPP_concept_ref(detail::partial_sum_view_constraints_, Rng, Fun);
-        // clang-format on
-    } // namespace detail
-    /// \endcond
+    }
 
-    /// \addtogroup group-views
-    /// @{
     template<typename Rng, typename Fun>
     struct partial_sum_view
       : view_facade<partial_sum_view<Rng, Fun>, range_cardinality<Rng>::value>
@@ -137,7 +114,7 @@ namespace ranges
                 return current_ == ranges::end(parent_->base_);
             }
             CPP_auto_member
-            constexpr bool CPP_fun(equal)(cursor const & that)(const //
+            constexpr bool CPP_fun(equal)(cursor const & that)(const
                 requires equality_comparable<iterator_t<Base>>)
             {
                 RANGES_EXPECT(parent_ == that.parent_);
@@ -171,7 +148,7 @@ namespace ranges
             return ranges::size(base_);
         }
         CPP_auto_member
-        constexpr auto CPP_fun(size)()(const //
+        constexpr auto CPP_fun(size)()(const
             requires sized_range<Rng const>)
         {
             return ranges::size(base_);
@@ -191,7 +168,7 @@ namespace ranges
         {
             template(typename Rng, typename Fun = plus)(
                 requires detail::partial_sum_view_constraints<all_t<Rng>, Fun>)
-            constexpr partial_sum_view<all_t<Rng>, Fun> //
+            constexpr partial_sum_view<all_t<Rng>, Fun>
             operator()(Rng && rng, Fun fun = {}) const
             {
                 return {all(static_cast<Rng &&>(rng)), std::move(fun)};
@@ -220,12 +197,9 @@ namespace ranges
             }
         };
 
-        /// \relates partial_sum_fn
-        /// \ingroup group-views
         RANGES_INLINE_VARIABLE(view_closure<partial_sum_fn>, partial_sum)
-    } // namespace views
-    /// @}
-} // namespace ranges
+    }
+}
 
 #include <range/v3/detail/epilogue.hpp>
 

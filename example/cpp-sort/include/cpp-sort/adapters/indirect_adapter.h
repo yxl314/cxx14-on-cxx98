@@ -1,13 +1,6 @@
-/*
- * Copyright (c) 2015-2025 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #ifndef CPPSORT_ADAPTERS_INDIRECT_ADAPTER_H_
 #define CPPSORT_ADAPTERS_INDIRECT_ADAPTER_H_
 
-////////////////////////////////////////////////////////////
-// Headers
-////////////////////////////////////////////////////////////
 #include <functional>
 #include <iterator>
 #include <type_traits>
@@ -28,8 +21,6 @@
 
 namespace cppsort
 {
-    ////////////////////////////////////////////////////////////
-    // Adapter
 
     namespace detail
     {
@@ -70,40 +61,28 @@ namespace cppsort
         {
             using utility::iter_move;
 
-            ////////////////////////////////////////////////////////////
-            // Indirectly sort the iterators
-
             immovable_vector<RandomAccessIterator> iterators(size);
             for (auto it = first; it != last; ++it) {
                 iterators.emplace_back(it);
             }
 
 #ifndef __cpp_lib_uncaught_exceptions
-            // Sort the iterators on pointed values
             static_cast<Sorter&&>(sorter)(
                 iterators.begin(), iterators.end(),
                 static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare),
                 utility::indirect{} | static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection)
             );
 #else
-            // Work around the sorters that return void
             auto exit_function = make_scope_success([&] {
 #endif
-                ////////////////////////////////////////////////////////////
-                // Move the values according the iterator's positions
 
-                // Element where the current cycle starts
                 auto start = first;
 
                 while (start != last) {
-                    // Find the element to put in current's place
                     auto current = start;
                     auto next_pos = current - first;
-                    // We replace all "sorted" iterators with last to make it
-                    // possible to find unsorted iterators between cycles
                     auto next = cxx14::exchange(iterators[next_pos], last);
 
-                    // Process the current cycle
                     if (next != current) {
                         auto tmp = iter_move(current);
                         while (next != start) {
@@ -115,7 +94,6 @@ namespace cppsort
                         *current = static_cast<typename std::remove_reference<decltype((tmp))>::type&&>(tmp);
                     }
 
-                    // Find the next cycle
                     do {
                         ++start;
                     } while (start != last && iterators[start - first] == last);
@@ -191,9 +169,6 @@ namespace cppsort
                                        static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
             }
 
-            ////////////////////////////////////////////////////////////
-            // Sorter traits
-
             using iterator_category = cxx14::forward_iterator_tag;
         };
     }
@@ -209,13 +184,10 @@ namespace cppsort
         {}
     };
 
-    ////////////////////////////////////////////////////////////
-    // is_stable specialization
-
     template<typename Sorter, typename... Args>
     struct is_stable<indirect_adapter<Sorter>(Args...)>:
         is_stable<Sorter(Args...)>
     {};
 }
 
-#endif // CPPSORT_ADAPTERS_INDIRECT_ADAPTER_H_
+#endif

@@ -1,29 +1,3 @@
-// Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
-// 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
-// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
-
-// cstdint 单元测试 · 1.1.4 属性轮：explicit / safe-bool / 隐式转换 / move-only
-//
-// 契约行：cxx14:18（`<cxx14/cstdint.hpp>` 定宽整型公开面）。
-//
-// 覆盖维度（接口属性审查范围 §2.1 / §2.6 / §2.12）：
-//   1. explicit：cstdint 无类/构造/转换运算符（结构面 N/A）；28 别名与宿主
-//      typedef 同型 → 标准隐式转换（整型提升/算术/浮点/枚举/指针）与宿主一致；
-//   2. safe-bool：无用户 bool 转换对象；整型→bool 为语言标准隐式转换（零假/非零真）；
-//   3. 隐式转换：28 别名重载决议与宿主同；is_convertible 边界（指针↔整数仅显式、
-//      nullptr/有作用域枚举不可隐式转整数、类无转换运算符）；值/浮点/枚举/char/bool
-//      隐式转换与宿主同值；
-//   4. move-only：28 别名均为可拷贝可移动标量（trivially copyable / standard layout），
-//      无 move-only 类型、无用户析构；
-//   5. 宏：INT*_C/UINT*_C/INTMAX_C/UINTMAX_C 宽度与目标类型一致；INT32/64/MAX 与
-//      UINT32/64/MAX 的符号性；MIN/MAX/SIZE_MAX/PTRDIFF_* 宽度与符号。
-//
-// 本测试只含公开头 <cxx14/cstdint.hpp>、<cxx14/cstddef.hpp>、<cxx14/type_traits/type_traits.hpp>
-// 与宿主 <stdint.h>（作同型参照）；纯 C++98，无平台/编译器分支；平台无关断言
-// （不写死 LP64/LLP64 的 long 宽度与 fast 族类型）。
-
 #include <gtest/gtest.h>
 
 #include <cstddef>
@@ -36,7 +10,6 @@
 namespace
 {
 
-/* 重载决议探针：每个内建整型/浮点/布尔一个重载，返回唯一编号 */
 int pick(bool) { return 1; }
 int pick(char) { return 2; }
 int pick(signed char) { return 3; }
@@ -45,23 +18,15 @@ int pick(short) { return 5; }
 int pick(unsigned short) { return 6; }
 int pick(int) { return 7; }
 int pick(unsigned) { return 8; }
-/* 64 位重载用 cxx14 定宽类型拼写：LP64 下即 long/unsigned long，LLP64
-   （MSVC）下即 long long/unsigned long long；覆盖两种数据模型且 C++98 无
-   `long long` 词法。 */
 int pick(cxx14::int64_t) { return 11; }
 int pick(cxx14::uint64_t) { return 12; }
 int pick(float) { return 13; }
 int pick(double) { return 14; }
 int pick(long double) { return 15; }
 
-/* 未被上面显式列出的整型（不同数据模型下的 long / long long 及其别名）
-   由函数模板精确匹配兜底：避免 64 位类型经转换落入 int/long/... 多重候选
-   产生歧义；两侧同型必选中同一重载或同一模板实例。 */
 template <typename T>
 int pick(T) { return 16; }
 
-/* 有/无符号探针：以表达式自身类型比较 -1 与 1（避免 sizeof/平台分支与
-   unsigned 常量比较告警；unsigned char/short 亦不因整型提升误判为有符号） */
 template <typename T>
 bool type_is_signed(T)
 {
@@ -73,8 +38,6 @@ bool type_is_signed(T)
 enum unscoped_enum { ENUM_A = 1 };
 struct no_conversion { };
 
-/* 逐别名检查放在匿名命名空间模板函数中（断言以 EXPECT_* 直接写出），
-   由各 TEST 显式展开；不使用含断言的测试宏。 */
 template <typename C, typename H>
 void check_same_alias()
 {
@@ -138,12 +101,10 @@ void check_scalar_alias()
   EXPECT_FALSE(((bool)cxx14::is_enum<C>::value));
 }
 
-} // namespace
+}
 
-// CONTRACT: cxx14:18
 TEST(CstdintConversion, AliasesAreHostTypesAndOverloadResolutionMatches)
 {
-  /* 28 别名与宿主 <stdint.h> typedef 同型（宿主即 std 定宽类型来源） */
   check_same_alias<cxx14::int8_t, ::int8_t>();
   check_same_alias<cxx14::int16_t, ::int16_t>();
   check_same_alias<cxx14::int32_t, ::int32_t>();
@@ -173,7 +134,6 @@ TEST(CstdintConversion, AliasesAreHostTypesAndOverloadResolutionMatches)
   check_same_alias<cxx14::intmax_t, ::intmax_t>();
   check_same_alias<cxx14::uintmax_t, ::uintmax_t>();
 
-  /* 重载决议：cxx14 别名与宿主同名 typedef 选中同一重载（隐式转换等级一致） */
   check_pick_alias<cxx14::int8_t, ::int8_t>();
   check_pick_alias<cxx14::int16_t, ::int16_t>();
   check_pick_alias<cxx14::int32_t, ::int32_t>();
@@ -203,7 +163,6 @@ TEST(CstdintConversion, AliasesAreHostTypesAndOverloadResolutionMatches)
   check_pick_alias<cxx14::intmax_t, ::intmax_t>();
   check_pick_alias<cxx14::uintmax_t, ::uintmax_t>();
 
-  /* 整型提升：cxx14 别名提升结果与宿主同名类型一致（uint8_t/int16_t → int 等） */
   EXPECT_EQ(pick(+cxx14::int8_t(0)), pick(+(::int8_t)0));
   EXPECT_EQ(pick(+cxx14::uint8_t(0)), pick(+(::uint8_t)0));
   EXPECT_EQ(pick(+cxx14::int16_t(0)), pick(+(::int16_t)0));
@@ -215,7 +174,6 @@ TEST(CstdintConversion, AliasesAreHostTypesAndOverloadResolutionMatches)
   EXPECT_EQ(pick(+cxx14::int_fast16_t(0)), pick(+(::int_fast16_t)0));
   EXPECT_EQ(pick(+cxx14::uint_fast32_t(0)), pick(+(::uint_fast32_t)0));
 
-  /* 探针表自检（含 bool/char/浮点与 64 位重载） */
   EXPECT_EQ(1, pick(true));
   EXPECT_EQ(2, pick('a'));
   EXPECT_EQ(11, pick(cxx14::int64_t(1)));
@@ -225,10 +183,8 @@ TEST(CstdintConversion, AliasesAreHostTypesAndOverloadResolutionMatches)
   EXPECT_EQ(15, pick(1.5L));
 }
 
-// CONTRACT: cxx14:18
 TEST(CstdintConversion, ImplicitConversionBoundaries)
 {
-  /* 整型↔整型/浮点/布尔/字符：标准隐式转换均允许 */
   EXPECT_TRUE(((bool)cxx14::is_convertible<int, cxx14::int8_t>::value));
   EXPECT_TRUE(((bool)cxx14::is_convertible<int, cxx14::uint64_t>::value));
   EXPECT_TRUE(((bool)cxx14::is_convertible<double, cxx14::int64_t>::value));
@@ -243,18 +199,15 @@ TEST(CstdintConversion, ImplicitConversionBoundaries)
   EXPECT_TRUE(((bool)cxx14::is_convertible<unscoped_enum,
                                           cxx14::int32_t>::value));
 
-  /* 指针↔整数：仅显式（reinterpret_cast/C 风格）；隐式转换均不允许 */
   EXPECT_FALSE(((bool)cxx14::is_convertible<void*, cxx14::intptr_t>::value));
   EXPECT_FALSE(((bool)cxx14::is_convertible<void*, cxx14::uintptr_t>::value));
   EXPECT_FALSE(((bool)cxx14::is_convertible<cxx14::intptr_t, void*>::value));
   EXPECT_FALSE(((bool)cxx14::is_convertible<cxx14::uintptr_t, void*>::value));
   EXPECT_TRUE(((bool)cxx14::is_convertible<cxx14::intptr_t,
                                           cxx14::uintptr_t>::value));
-  /* 指针→bool 是标准隐式转换；整数→指针不是 */
   EXPECT_TRUE(((bool)cxx14::is_convertible<void*, bool>::value));
   EXPECT_FALSE(((bool)cxx14::is_convertible<cxx14::intptr_t, int*>::value));
   EXPECT_FALSE(((bool)cxx14::is_convertible<int, int*>::value));
-  /* 无转换运算符的类、非零整数变量、nullptr 均不可隐式转整数 */
   EXPECT_FALSE(((bool)cxx14::is_convertible<no_conversion,
                                            cxx14::int32_t>::value));
   EXPECT_FALSE(((bool)cxx14::is_convertible<cxx14::int32_t,
@@ -262,7 +215,6 @@ TEST(CstdintConversion, ImplicitConversionBoundaries)
   EXPECT_FALSE(((bool)cxx14::is_convertible<cxx14::int32_t,
                                            unscoped_enum>::value));
 
-  /* 与宿主同名类型逐项对拍（选代表源/目标） */
   check_conv_from_host_alias<cxx14::int8_t, ::int8_t>();
   check_conv_from_host_alias<cxx14::int16_t, ::int16_t>();
   check_conv_from_host_alias<cxx14::int32_t, ::int32_t>();
@@ -293,15 +245,11 @@ TEST(CstdintConversion, ImplicitConversionBoundaries)
   check_conv_from_host_alias<cxx14::uintmax_t, ::uintmax_t>();
 }
 
-// CONTRACT: cxx14:18
 TEST(CstdintConversion, ImplicitValuesMatchHost)
 {
-  /* 隐式标准转换的值语义与宿主同型同值（无库级 explicit 限制） */
   const double one_point_nine = 1.9;
-  /* 隐式可转换性由 check_conv_from_host_alias 的 is_convertible 断言覆盖；
-     运行期值用显式 cast，避免 MSVC /W4 对有意截断报 C4244（不关告警）。 */
   const cxx14::int32_t i_from_double =
-      static_cast<cxx14::int32_t>(one_point_nine);  /* 浮点→整型截断 */
+      static_cast<cxx14::int32_t>(one_point_nine);
   const ::int32_t host_i = static_cast< ::int32_t>(one_point_nine);
   EXPECT_EQ(host_i, i_from_double);
   EXPECT_EQ(1, i_from_double);
@@ -317,7 +265,6 @@ TEST(CstdintConversion, ImplicitValuesMatchHost)
   const double d_from_i64 = cxx14::int64_t(5);
   EXPECT_EQ(5.0, d_from_i64);
 
-  /* 有符号/无符号混合算术：结果类型与宿主一致（按值比较） */
   const cxx14::int8_t a8 = -5;
   const cxx14::uint8_t b8 = 250;
   const ::int8_t host_a8 = -5;
@@ -326,11 +273,9 @@ TEST(CstdintConversion, ImplicitValuesMatchHost)
             static_cast<int>(a8 + b8));
   EXPECT_EQ(245, static_cast<int>(a8 + b8));
 
-  /* 枚举→整数隐式转换 */
   const cxx14::int32_t e = ENUM_A;
   EXPECT_EQ(1, e);
 
-  /* 显式（指针↔整数）：reinterpret_cast 往返 */
   int object = 42;
   const cxx14::intptr_t ip = reinterpret_cast<cxx14::intptr_t>(&object);
   const cxx14::uintptr_t up = reinterpret_cast<cxx14::uintptr_t>(&object);
@@ -342,10 +287,8 @@ TEST(CstdintConversion, ImplicitValuesMatchHost)
   EXPECT_EQ(static_cast<cxx14::uintptr_t>(ip), up);
 }
 
-// CONTRACT: cxx14:18
 TEST(CstdintConversion, BoolConversionsAreStandardImplicit)
 {
-  /* 整型→bool：零为假、非零为真（语言标准隐式转换；cstdint 无 safe-bool 对象） */
   check_bool_alias<cxx14::int8_t, ::int8_t>();
   check_bool_alias<cxx14::int16_t, ::int16_t>();
   check_bool_alias<cxx14::int32_t, ::int32_t>();
@@ -375,7 +318,6 @@ TEST(CstdintConversion, BoolConversionsAreStandardImplicit)
   check_bool_alias<cxx14::intmax_t, ::intmax_t>();
   check_bool_alias<cxx14::uintmax_t, ::uintmax_t>();
 
-  /* 指针→bool：空指针假、非空真；无用户 safe-bool 类型 */
   int object = 1;
   int* non_null = &object;
   int* null_ptr = 0;
@@ -385,21 +327,16 @@ TEST(CstdintConversion, BoolConversionsAreStandardImplicit)
   EXPECT_FALSE(bn);
 }
 
-// CONTRACT: cxx14:18
 TEST(CstdintConversion, PointerIntegerAndMacroWidths)
 {
-  /* 指针/最大宽度类型的宿主宽度；对应 64 位宏语义由 C++14 测试覆盖。 */
   EXPECT_EQ(sizeof(void*), sizeof(cxx14::intptr_t));
   EXPECT_EQ(sizeof(void*), sizeof(cxx14::uintptr_t));
   EXPECT_TRUE(sizeof(cxx14::intmax_t) >= 8);
   EXPECT_TRUE(sizeof(cxx14::uintmax_t) >= 8);
 }
 
-// CONTRACT: cxx14:18
 TEST(CstdintConversion, ConstantMacroTypesAndValues)
 {
-  /* 8/16/32 位常量构造宏：值、宽度与符号性；64 位/最大宽度变体由
-     tests/cxx14/cstdint/cstdint_macro_cxx14_test.cpp 在 C++14 模式覆盖。 */
   EXPECT_EQ(1, static_cast<int>(INT8_C(1)));
   EXPECT_EQ(1, static_cast<int>(INT16_C(1)));
   EXPECT_EQ(1, static_cast<int>(INT32_C(1)));
@@ -426,10 +363,8 @@ TEST(CstdintConversion, ConstantMacroTypesAndValues)
   EXPECT_EQ(4294967295u, UINT32_MAX);
 }
 
-// CONTRACT: cxx14:18
 TEST(CstdintConversion, MoveOnlyNotApplicableToScalarAliases)
 {
-  /* 28 别名均为可拷贝可移动标量：trivially copyable / standard layout / 非类 */
   check_scalar_alias<cxx14::int8_t>();
   check_scalar_alias<cxx14::int16_t>();
   check_scalar_alias<cxx14::int32_t>();
@@ -459,7 +394,6 @@ TEST(CstdintConversion, MoveOnlyNotApplicableToScalarAliases)
   check_scalar_alias<cxx14::intmax_t>();
   check_scalar_alias<cxx14::uintmax_t>();
 
-  /* 标量拷贝独立；数组可拷贝；无用户析构/移动语义需求 */
   cxx14::int64_t original = 123;
   cxx14::int64_t copied(original);
   cxx14::int64_t assigned = 0;

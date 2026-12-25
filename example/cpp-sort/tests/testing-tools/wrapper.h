@@ -1,22 +1,8 @@
-/*
- * Copyright (c) 2020 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #ifndef CPPSORT_TESTSUITE_WRAPPER_H_
 #define CPPSORT_TESTSUITE_WRAPPER_H_
 
-////////////////////////////////////////////////////////////
-// Headers
-////////////////////////////////////////////////////////////
 #include <utility>
 #include <cxx14/cxx14.hpp>
-
-////////////////////////////////////////////////////////////
-// Wrapper around a simple type
-//
-// This wrapper with a public value is mostly used to test
-// pointer to data members used a projections throughout
-// the test suite
 
 template<typename T>
 struct generic_wrapper
@@ -38,7 +24,6 @@ struct generic_wrapper
     generic_wrapper& operator=(const generic_wrapper&) = default;
     generic_wrapper& operator=(generic_wrapper&&) = default;
 
-        // Port adaptation: cxx14 tag/rvalue move entry points.
         generic_wrapper(const cxx14::tag<generic_wrapper>& other):
             generic_wrapper(static_cast<generic_wrapper&&>(other.get()))
         {}
@@ -66,14 +51,6 @@ struct generic_wrapper
     }
 };
 
-////////////////////////////////////////////////////////////
-// Wrapper with an "order"
-//
-// This wrapper has an additional integral field meant to
-// attach more information to it than the value it wraps,
-// information which can be used to try to detect issues in
-// stable sorting algorithms
-
 template<typename T>
 struct generic_stable_wrapper
 {
@@ -95,7 +72,6 @@ struct generic_stable_wrapper
     generic_stable_wrapper& operator=(const generic_stable_wrapper&) = default;
     generic_stable_wrapper& operator=(generic_stable_wrapper&&) = default;
 
-        // Port adaptation: cxx14 tag/rvalue move entry points.
         generic_stable_wrapper(const cxx14::tag<generic_stable_wrapper>& other):
             generic_stable_wrapper(static_cast<generic_stable_wrapper&&>(other.get()))
         {}
@@ -143,4 +119,4 @@ struct generic_stable_wrapper
 };
 
 
-#endif // CPPSORT_TESTSUITE_WRAPPER_H_
+#endif

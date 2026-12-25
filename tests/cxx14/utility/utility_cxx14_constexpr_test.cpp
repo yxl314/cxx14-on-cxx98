@@ -1,35 +1,3 @@
-// Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
-// 授权，并依 GCC Runtime Exception v3.1 授予额外许可；
-// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
-
-// utility · C++14 标准模式测试（1.1.6 constexpr / auto / 返回类型审计）
-//
-// 1.1.6 审计结论（证据见 docs/验证/1.1.6/utility.md）：
-//   * constexpr（P0 已修）：C++14 [pairs.pair] 规定 pair 默认/二参/拷贝/转换
-//     构造与 make_pair 为 constexpr，[pairs.spec] 规定 ==/!=/</<=/>/>= 六比较
-//     为 constexpr，[pair.piecewise] 规定 piecewise_construct_t 与
-//     piecewise_construct 为 constexpr；本库 1.1.5 前全部缺标（静默不可常量
-//     求值），1.1.6 用 CXX14_DETAIL_CONSTEXPR 补齐（C++14+ 落成 constexpr，
-//     C++98/11 展开为空）。`pair::swap`/`operator=` 与 `swap(pair&,pair&)` 在
-//     C++14 标准中不是 constexpr，保持不标。
-//   * get 返回类型：索引 get 3 形态 + 按类型 get 6 形态与 std 逐项同型
-//     （左值 T& / 常左值 const T& / 引用元素折叠；非引用元素右值返回 tag<T>
-//     载体，对应 C++14 T&& 的 C++98 等价，不引入顶层 const）。
-//   * auto / 尾置返回：utility.hpp 无 auto / decltype(auto) / 尾置返回；piecewise
-//     常量类型为 `const piecewise_construct_t`、make_pair 返回 pair<decay...>。
-//   * integer_sequence：size 为静态数据成员（非 size() 函数，契约 #32 要求可
-//     ODR），seq_at::value 为静态常量成员；两者在 C++14 即常量表达式，保持
-//     不改（B 类：访问器形态与 GCC 6.4 的 constexpr size() 函数不同，能力等价）。
-//   * exchange/swap/forward/move 属 move 模块（task-117），本 TU 只做运行期
-//     对照，不把其 constexpr 列为 utility 的验收面。
-//
-// 对拍口径：same-expression / same-argument 与 std 逐值对拍；类型断言与
-// `decltype(std::get<...>)` 逐项同型（std::get 的 const& 返回类型在两标准库
-// 一致）；右值载体 tag<T> 不与 std 的 T&& 做类型同型断言，只断言映射形态并
-// 运行期取值对拍。分类行来源：docs/test-contract/utility.md（A 类 + 1.1.6 补行）。
-
 #include <gtest/gtest.h>
 
 #include <cxx14/utility/utility.hpp>
@@ -46,8 +14,6 @@ namespace cx = cxx14;
 
 typedef cx::pair<int, long> pair_il;
 typedef std::pair<int, long> std_pair_il;
-
-// ---- 编译期：构造 / get / make_pair / 比较 / 引用元素 / piecewise ----
 
 constexpr pair_il default_pair;
 constexpr std_pair_il std_default_pair;
@@ -107,14 +73,12 @@ static_assert((ord_lo < ord_first_lt) == (std_ord_lo < std_ord_first_lt),
               "首元素定序比较与 std 对拍");
 static_assert(!(ord_lo < ord_eq), "相等对不满足 <");
 
-// 引用元素：const 引用可绑定常量对象子对象；get 返回 const T& 且地址可常量取得。
 constexpr cx::pair<const int &, const long &> cref_pair(p_il.first, p_il.second);
 static_assert(cx::get<0>(cref_pair) == 1, "引用元素 get<0> 常量求值");
 static_assert(cx::get<1>(cref_pair) == 2L, "引用元素 get<1> 常量求值");
 static_assert(&cx::get<0>(cref_pair) == &p_il.first, "引用元素 get<0> 返回同一 referent");
 static_assert(&cx::get<1>(cref_pair) == &p_il.second, "引用元素 get<1> 返回同一 referent");
 
-// get 返回类型与 std 逐项同型（左值 / 常左值 / 按类型）。
 static_assert(std::is_same<decltype(cx::get<0>(std::declval<pair_il &>())),
                            decltype(std::get<0>(std::declval<std_pair_il &>()))>::value,
               "get<0>(pair&) 返回类型与 std 同型（T&）");
@@ -136,7 +100,6 @@ static_assert(std::is_same<
                   decltype(std::get<0>(std::declval<std::pair<int &, long &> &&>()))>::value,
               "引用元素右值 get<0> 返回原引用，与 std 同型");
 
-// piecewise_construct_t / piecewise_construct 的 constexpr 与 cv 形态。
 constexpr cx::piecewise_construct_t pw_flag = cx::piecewise_construct_t();
 constexpr cx::piecewise_construct_t pw_default;
 constexpr const cx::piecewise_construct_t &pw_ref = cx::piecewise_construct;
@@ -159,7 +122,6 @@ static_assert(std::is_same<decltype(pw_flag), const cx::piecewise_construct_t>::
 static_assert(&pw_ref == &cx::piecewise_construct,
               "piecewise_construct 单例地址可常量取得");
 
-// 序列常量：在 C++14 常量表达式中可直接使用（与 std 的 size() 访问器对拍）。
 typedef cx::make_integer_sequence<int, 3>::type int_enc3;
 typedef cx::make_index_sequence<4>::type index_enc4;
 typedef cx::index_sequence<index_enc4> index_seq4;
@@ -178,7 +140,6 @@ static_assert(std::is_same<cx::tuple_element<2, index_enc4>::type,
 static_assert(cx::tuple_element<2, index_enc4>::type::value == 2,
               "序列编码 tuple_element 的值常量表达式可读");
 
-// pair 的 tuple 协议。
 static_assert(cx::tuple_size<pair_il>::value == std::tuple_size<std_pair_il>::value,
               "tuple_size<pair> 与 std 一致");
 static_assert(std::is_same<cx::tuple_element<0, pair_il>::type,
@@ -187,8 +148,6 @@ static_assert(std::is_same<cx::tuple_element<0, pair_il>::type,
 static_assert(std::is_same<cx::tuple_element<1, pair_il>::type,
                            std::tuple_element<1, std_pair_il>::type>::value,
               "tuple_element<1, pair> 与 std 同型");
-
-// ---- 运行期：非 const 左值 / 引用元素 / 右值载体 / 边界值 ----
 
 TEST(UtilityConstexpr, PairRuntimeAndGets)
 {
@@ -202,7 +161,6 @@ TEST(UtilityConstexpr, PairRuntimeAndGets)
   EXPECT_EQ(&p.first, &first);
   EXPECT_EQ(&p.second, &second);
 
-  // 非 const 左值 get 可写穿（与 std 的 T& 语义一致）。
   first = 11;
   EXPECT_EQ(std::get<0>(sp) + 1, p.first);
   p.second = 21L;
@@ -237,7 +195,6 @@ TEST(UtilityConstexpr, PairRuntimeAndGets)
   EXPECT_EQ(std::get<0>(std_mk), mk.first);
   EXPECT_EQ(std::get<1>(std_mk), mk.second);
 
-  // 比较与 swap 运行期对拍（swap 在 C++14 不是 constexpr，仅运行期语义）。
   pair_il a(1, 2L);
   pair_il b(3, 4L);
   pair_il sa(1, 2L);
@@ -265,7 +222,6 @@ TEST(UtilityConstexpr, RvalueCarrierRuntime)
   EXPECT_EQ(11, tag_moved.first);
   EXPECT_EQ(12L, tag_moved.second);
 
-  // 引用元素右值 get：返回原 referent 引用（引用折叠），可写穿。
   int x = 7;
   long y = 8L;
   cx::pair<int &, long &> r(x, y);
@@ -329,4 +285,4 @@ TEST(UtilityConstexpr, BoundaryExtremeValues)
   EXPECT_EQ((std_zero > std_hi), (zero > ext_hi));
 }
 
-} // namespace
+}

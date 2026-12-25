@@ -1,11 +1,3 @@
-// Boost result_of library
-
-//  Copyright Douglas Gregor 2004. Use, modification and
-//  distribution is subject to the Boost Software License, Version
-//  1.0. (See accompanying file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-
-// For more information, see http://www.boost.org/libs/utility
 #ifndef BOOST_RESULT_OF_HPP
 #define BOOST_RESULT_OF_HPP
 
@@ -36,10 +28,6 @@
 #  define BOOST_RESULT_OF_NUM_ARGS 16
 #endif
 
-// Use the decltype-based version of result_of by default if the compiler
-// supports N3276 <http://www.open-std.org/JTC1/SC22/WG21/docs/papers/2011/n3276.pdf>.
-// The user can force the choice by defining BOOST_RESULT_OF_USE_DECLTYPE,
-// BOOST_RESULT_OF_USE_TR1, or BOOST_RESULT_OF_USE_TR1_WITH_DECLTYPE_FALLBACK but not more than one!
 #if (defined(BOOST_RESULT_OF_USE_DECLTYPE) && defined(BOOST_RESULT_OF_USE_TR1)) || \
     (defined(BOOST_RESULT_OF_USE_DECLTYPE) && defined(BOOST_RESULT_OF_USE_TR1_WITH_DECLTYPE_FALLBACK)) || \
     (defined(BOOST_RESULT_OF_USE_TR1) && defined(BOOST_RESULT_OF_USE_TR1_WITH_DECLTYPE_FALLBACK))
@@ -54,7 +42,7 @@
 #ifndef BOOST_RESULT_OF_USE_TR1
 #  ifndef BOOST_RESULT_OF_USE_DECLTYPE
 #    ifndef BOOST_RESULT_OF_USE_TR1_WITH_DECLTYPE_FALLBACK
-#      ifndef BOOST_NO_CXX11_DECLTYPE_N3276 // this implies !defined(BOOST_NO_CXX11_DECLTYPE)
+#      ifndef BOOST_NO_CXX11_DECLTYPE_N3276
 #        define BOOST_RESULT_OF_USE_DECLTYPE
 #      else
 #        define BOOST_RESULT_OF_USE_TR1
@@ -66,14 +54,13 @@
 namespace boost {
 
 template<typename F> struct result_of;
-template<typename F> struct tr1_result_of; // a TR1-style implementation of result_of
+template<typename F> struct tr1_result_of;
 
 #if !defined(BOOST_NO_SFINAE)
 namespace detail {
 
 BOOST_MPL_HAS_XXX_TRAIT_DEF(result_type)
 
-// Work around a nvcc bug by only defining has_result when it's needed.
 #ifdef BOOST_RESULT_OF_USE_TR1_WITH_DECLTYPE_FALLBACK
 BOOST_MPL_HAS_XXX_TEMPLATE_DEF(result)
 #endif
@@ -84,11 +71,8 @@ template<typename F> struct cpp0x_result_of;
 
 #ifdef BOOST_NO_SFINAE_EXPR
 
-// There doesn't seem to be any other way to turn this off such that the presence of
-// the user-defined operator,() below doesn't cause spurious warning all over the place,
-// so unconditionally turn it off.
 #if BOOST_MSVC
-#  pragma warning(disable: 4913) // user defined binary operator ',' exists but no overload could convert all operands, default built-in binary operator ',' used
+#  pragma warning(disable: 4913)
 #endif
 
 struct result_of_private_type {};
@@ -97,8 +81,8 @@ struct result_of_weird_type {
   friend result_of_private_type operator,(result_of_private_type, result_of_weird_type);
 };
 
-typedef char result_of_yes_type;      // sizeof(result_of_yes_type) == 1
-typedef char (&result_of_no_type)[2]; // sizeof(result_of_no_type)  == 2
+typedef char result_of_yes_type;
+typedef char (&result_of_no_type)[2];
 
 template<typename T>
 result_of_no_type result_of_is_private_type(T const &);
@@ -138,7 +122,7 @@ struct result_of_wrap_callable_class<C &> {
 
 template<typename F, bool TestCallability = true> struct cpp0x_result_of_impl;
 
-#else // BOOST_NO_SFINAE_EXPR
+#else
 
 template<typename T>
 struct result_of_always_void
@@ -148,7 +132,7 @@ struct result_of_always_void
 
 template<typename F, typename Enable = void> struct cpp0x_result_of_impl {};
 
-#endif // BOOST_NO_SFINAE_EXPR
+#endif
 
 template<typename F>
 struct result_of_void_impl
@@ -168,7 +152,6 @@ struct result_of_void_impl<R (&)(void)>
   typedef R type;
 };
 
-// Determine the return type of a function pointer or pointer to member.
 template<typename F, typename FArgs>
 struct result_of_pointer
   : tr1_result_of_impl<typename remove_cv<F>::type, FArgs, false> { };
@@ -196,7 +179,7 @@ struct tr1_result_of_impl<F, FArgs, false>
              result_of_nested_result<F, FArgs> >::type
 {};
 
-} // end namespace detail
+}
 
 #define BOOST_PP_ITERATION_PARAMS_1 (3,(0,BOOST_RESULT_OF_NUM_ARGS,<boost/utility/detail/result_of_iterate.hpp>))
 #include BOOST_PP_ITERATE()
@@ -207,4 +190,4 @@ struct tr1_result_of_impl<F, FArgs, false>
 
 }
 
-#endif // BOOST_RESULT_OF_HPP
+#endif

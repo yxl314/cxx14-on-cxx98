@@ -1,16 +1,3 @@
-/// \file
-// Range v3 library
-//
-//  Copyright Andrey Diduh 2019
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-//
-
 #ifndef RANGES_V3_VIEW_DROP_LAST_HPP
 #define RANGES_V3_VIEW_DROP_LAST_HPP
 
@@ -38,10 +25,7 @@
 
 namespace ranges
 {
-    /// \addtogroup group-views
-    /// @{
 
-    /// \cond
     namespace detail
     {
         namespace drop_last_view
@@ -88,34 +72,22 @@ namespace ranges
             template<typename Rng>
             constexpr mode_enum get_mode() noexcept
             {
-                // keep range bound
-                // Sized Bidi O(N)
                 return (random_access_range<Rng> && view_<Rng> && sized_range<Rng>) ||
                                (bidirectional_range<Rng> && view_<Rng> &&
                                 common_range<Rng>)
-                           ? mode_enum::bidi                        //
-                           : sized_range<Rng> && view_<Rng>         //
-                                 ? mode_enum::sized                 //
-                                 : forward_range<Rng> && view_<Rng> //
-                                       ? mode_enum::forward         //
-                                       : mode_enum::invalid;        //
+                           ? mode_enum::bidi
+                           : sized_range<Rng> && view_<Rng>
+                                 ? mode_enum::sized
+                                 : forward_range<Rng> && view_<Rng>
+                                       ? mode_enum::forward
+                                       : mode_enum::invalid;
 
-                // max performance
-                // Sized Bidi O(1)
-                // Sized Bidi use mode::sized instead of mode::bidi - thus become unbound.
-                /*return (random_access_range<Rng> && view_<Rng> && sized_range<Rng> &&
-                   view_<Rng>) || (bidirectional_range<Rng> && view_<Rng> &&
-                   common_range<Rng> && view_<Rng>) ? mode::bidi : sized_range<Rng> &&
-                   view_<Rng> ? mode::sized : bidirectional_range<Rng> && view_<Rng> &&
-                   common_range<Rng> && view_<Rng> ? mode::bidi : forward_range<Rng> &&
-                   view_<Rng> ? mode::forward : mode::invalid;*/
             }
 
             template<typename Rng>
             using mode_of = mode_t<drop_last_view::get_mode<Rng>()>;
-        } // namespace drop_last_view
-    }     // namespace detail
-    /// \endcond
+        }
+    }
 
     template<typename Rng, typename = detail::drop_last_view::mode_of<Rng>>
     struct drop_last_view
@@ -126,7 +98,7 @@ namespace ranges
       : view_interface<drop_last_view<Rng, detail::drop_last_view::mode_bidi>,
                        is_finite<Rng>::value
                            ? finite
-                           : range_cardinality<Rng>::value> // finite at best
+                           : range_cardinality<Rng>::value>
     {
         CPP_assert(
             (random_access_range<Rng> && view_<Rng> && sized_range<Rng>) ||
@@ -179,7 +151,7 @@ namespace ranges
             return detail::drop_last_view::get_size(rng_, n_);
         }
         CPP_auto_member
-        auto CPP_fun(size)()(const //
+        auto CPP_fun(size)()(const
             requires sized_range<Rng const>)
         {
             return detail::drop_last_view::get_size(rng_, n_);
@@ -200,8 +172,7 @@ namespace ranges
       : view_adaptor<drop_last_view<Rng, detail::drop_last_view::mode_forward>, Rng,
                      is_finite<Rng>::value
                          ? finite
-                         : range_cardinality<Rng>::value> // finite at best (but
-                                                          // unknown is expected)
+                         : range_cardinality<Rng>::value>
     {
         CPP_assert(forward_range<Rng> && view_<Rng>);
 
@@ -263,7 +234,7 @@ namespace ranges
             return detail::drop_last_view::get_size(this->base(), n_);
         }
         CPP_auto_member
-        auto CPP_fun(size)()(const //
+        auto CPP_fun(size)()(const
             requires sized_range<Rng const>)
         {
             return detail::drop_last_view::get_size(this->base(), n_);
@@ -311,7 +282,7 @@ namespace ranges
             return detail::drop_last_view::get_size(this->base(), n_);
         }
         CPP_auto_member
-        auto CPP_fun(size)()(const //
+        auto CPP_fun(size)()(const
             requires sized_range<Rng const>)
         {
             return detail::drop_last_view::get_size(this->base(), n_);
@@ -328,7 +299,7 @@ namespace ranges
     };
 
     template<typename Rng, typename T>
-    RANGES_INLINE_VAR constexpr bool enable_borrowed_range<drop_last_view<Rng, T>> = //
+    RANGES_INLINE_VAR constexpr bool enable_borrowed_range<drop_last_view<Rng, T>> =
         enable_borrowed_range<Rng>;
 
 #if RANGES_CXX_DEDUCTION_GUIDES >= RANGES_CXX_DEDUCTION_GUIDES_17
@@ -363,10 +334,9 @@ namespace ranges
         };
 
         RANGES_INLINE_VARIABLE(drop_last_fn, drop_last)
-    } // namespace views
+    }
 
-    /// @}
-} // namespace ranges
+}
 
 #include <range/v3/detail/epilogue.hpp>
 #include <range/v3/detail/satisfy_boost_range.hpp>

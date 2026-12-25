@@ -1,16 +1,3 @@
-/*
- * Distributed under the Boost Software License, Version 1.0.
- * (See accompanying file LICENSE_1_0.txt or copy at
- * http://www.boost.org/LICENSE_1_0.txt)
- *
- * Copyright (c) 2014 Andrey Semashev
- */
-/*!
- * \file   atomic/capabilities.hpp
- *
- * This header defines feature capabilities macros.
- */
-
 #ifndef BOOST_ATOMIC_CAPABILITIES_HPP_INCLUDED_
 #define BOOST_ATOMIC_CAPABILITIES_HPP_INCLUDED_
 
@@ -142,7 +129,6 @@
 #define BOOST_ATOMIC_ADDRESS_LOCK_FREE BOOST_ATOMIC_POINTER_LOCK_FREE
 
 #ifndef BOOST_ATOMIC_BOOL_LOCK_FREE
-// We store bools in 1-byte storage in all backends
 #define BOOST_ATOMIC_BOOL_LOCK_FREE BOOST_ATOMIC_INT8_LOCK_FREE
 #endif
 
@@ -158,4 +144,4 @@
 #define BOOST_ATOMIC_SIGNAL_FENCE 0
 #endif
 
-#endif // BOOST_ATOMIC_CAPABILITIES_HPP_INCLUDED_
+#endif

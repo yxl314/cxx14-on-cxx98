@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# -*- coding: utf-8 -*-
 """API 清单提取（libclang AST → JSON）：本库 cxx14 公开面 vs C++14 标准库参考面。
 
 背景
@@ -38,7 +37,7 @@ from gate import proc as proc_mod
 
 try:
     import clang.cindex as _ci
-except ImportError:  # pragma: no cover - 环境缺失
+except ImportError:
     _ci = None
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
@@ -76,7 +75,7 @@ _TEMPLATE_RE = re.compile(r"<.*>$")
 def _kind_name(cursor):
     try:
         return cursor.kind.name
-    except Exception:  # pragma: no cover - 新 libclang 新增 kind 与 Python 绑定不匹配
+    except Exception:
         return None
 
 
@@ -86,8 +85,6 @@ def _load_json(path):
 
 
 _LIBCLANG_ENV = "CXX14_LIBCLANG"
-# 报告基线固定为 libclang 18.1.1（见 tools/README.md）；优先 18，避免新版
-# clang_getTypeSpelling 的模板参数拼写差异造成 report check 假陈旧。
 _LIBCLANG_CANDIDATES = (
     "/usr/lib/x86_64-linux-gnu/libclang-18.so.18",
     "/usr/lib/x86_64-linux-gnu/libclang-21.so.21",
@@ -145,9 +142,6 @@ def _system_includes(stdlib=None):
     return paths
 
 
-# 非 Linux 宿主（如 macOS 门禁机）解析 vendored GCC 6.4 参考面时，libstdc++ 头
-# 依赖 Linux glibc/内核头；通过环境变量注入额外的 -isystem 目录（os.pathsep
-# 分隔，首项可为 features.h shim）。仅作用于 gcc64 参考面；目标面仍用宿主头。
 _REF_INCLUDES_ENV = "CXX14_API_REF_INCLUDES"
 
 
@@ -164,9 +158,6 @@ def _parse(repo, includes, std, tag, stdlib=None):
     if stdlib == "gcc64":
         for key in ("gcc64_include", "gcc64_arch_include"):
             args += ["-isystem", os.path.join(repo, _GCC64[key])]
-        # 额外参考头（glibc/内核头）必须排在 vendored C++ 头之后：libstdc++ 的
-        # <cstdlib>/<cstring>/<cstdint> 等用 #include_next 取 C 头，只有排在其后
-        # 才能被 include_next 命中；同时仍排在宿主系统头之前。
         for path in _ref_extra_includes():
             args.append("-isystem" + path)
         args.append("-nostdinc++")
@@ -198,9 +189,6 @@ def _parent_parts(cursor):
     class_kinds = [_ci.CursorKind.NAMESPACE, _ci.CursorKind.CLASS_DECL,
                    _ci.CursorKind.CLASS_TEMPLATE, _ci.CursorKind.STRUCT_DECL,
                    _ci.CursorKind.UNION_DECL, _ci.CursorKind.ENUM_DECL]
-    # 类模板偏特化里的构造函数/Lambda 等 cursor 的 semantic_parent 是
-    # CLASS_TEMPLATE_PARTIAL_SPECIALIZATION；不把它算进父链会把构造/成员
-    # 误报成命名空间级函数（例如 std::promise<_Res&>、std::tuple<...>）。
     partial = getattr(_ci.CursorKind,
                       "CLASS_TEMPLATE_PARTIAL_SPECIALIZATION", None)
     if partial is not None:
@@ -209,7 +197,7 @@ def _parent_parts(cursor):
     while parent is not None:
         try:
             parent_kind = parent.kind
-        except Exception:  # pragma: no cover
+        except Exception:
             break
         if parent_kind == _ci.CursorKind.TRANSLATION_UNIT:
             break
@@ -245,7 +233,7 @@ def _signature(cursor, kind):
     try:
         params = ",".join(arg.type.spelling for arg in cursor.get_arguments())
         result = cursor.result_type.spelling
-    except Exception:  # pragma: no cover - 个别 cursor 无参数信息
+    except Exception:
         return ""
     return "%s(%s)" % (result, params)
 
@@ -253,7 +241,7 @@ def _signature(cursor, kind):
 def _is_public(cursor):
     try:
         access = cursor.access_specifier
-    except Exception:  # pragma: no cover
+    except Exception:
         return True
     return access in (_ci.AccessSpecifier.PUBLIC, _ci.AccessSpecifier.INVALID)
 
@@ -268,7 +256,7 @@ def _base_names(cursor):
         if _kind_name(child) == "CXX_BASE_SPECIFIER":
             try:
                 bases.append(child.type.spelling)
-            except Exception:  # pragma: no cover
+            except Exception:
                 pass
     return bases
 
@@ -479,8 +467,6 @@ def _target_patterns(module, includes):
             patterns.append("include/cxx14/" + module + "/")
         else:
             patterns.append("include/cxx14/" + os.path.basename(header) + "$")
-    # 公开实体可能声明在 detail 头内（namespace cxx14 直接可见，如算法实现）；
-    # 允许 detail 文件参与目标面收集，避免把「实现放在 detail」误报为漏 API。
     patterns.append("include/cxx14/detail/")
     return patterns
 

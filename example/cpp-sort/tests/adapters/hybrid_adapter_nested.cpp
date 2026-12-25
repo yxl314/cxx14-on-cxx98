@@ -1,7 +1,3 @@
-/*
- * Copyright (c) 2015-2022 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #include <iterator>
 #include <list>
 #include <vector>
@@ -13,7 +9,6 @@
 
 namespace
 {
-    // Type of sorter used for checks
     enum class sorter_type
     {
         forward,
@@ -89,11 +84,7 @@ namespace
 
 TEST_CASE( "nested hybrid_adapter types", "[hybrid_adapter]" )
 {
-    // Make sure that the nesting of hybrid_adapter
-    // does not hide more suitable sorters because
-    // of the iterator category merging
 
-    // Collections to sort
     cxx14::vector<int> vec(3);
     cxx14::list<int> list(3);
 

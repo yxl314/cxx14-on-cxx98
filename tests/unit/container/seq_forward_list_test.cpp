@@ -1,13 +1,3 @@
-// Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
-// 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
-// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
-
-// container 序列容器半区：`forward_list` 单元测试。
-//
-// 契约来源：docs/test-contract/container-sequences.md §1.5（行 92–114，A/B 类）。
-// 只使用公开聚合头；纯 C++98 + gtest。
 #include <gtest/gtest.h>
 
 #include <cxx14/container/container.hpp>
@@ -50,10 +40,8 @@ struct SameParity
 {
   bool operator()(int lhs, int rhs) const { return lhs % 2 == rhs % 2; }
 };
-} // namespace
+}
 
-// CONTRACT: container-sequences:92
-// 类型别名（前向迭代器）与 iterator -> const_iterator 单向转换。
 TEST(SeqForwardList, TypeAliases)
 {
   EXPECT_TRUE((cxx14::is_same<IntForwardList::value_type, int>::value));
@@ -72,8 +60,6 @@ TEST(SeqForwardList, TypeAliases)
   EXPECT_TRUE(it == values.end());
 }
 
-// CONTRACT: container-sequences:93
-// 构造族：默认/alloc/n/(n,v)/区间/拷贝/拷贝+alloc/tag 移动 + alloc 变体。
 TEST(SeqForwardList, Construction)
 {
   IntForwardList empty;
@@ -120,8 +106,6 @@ TEST(SeqForwardList, Construction)
   EXPECT_TRUE(move_source.empty());
 }
 
-// CONTRACT: container-sequences:94
-// operator=(const forward_list&) / operator=(tag)：拷贝 / 移动赋值，源清空。
 TEST(SeqForwardList, Assignment)
 {
   IntForwardList target;
@@ -143,13 +127,11 @@ TEST(SeqForwardList, Assignment)
   EXPECT_EQ(3, target.front());
   EXPECT_TRUE(moved_source.empty());
 
-  target = cxx14::move(target); // 自 tag 赋值安全
+  target = cxx14::move(target);
   EXPECT_EQ(static_cast<std::size_t>(1), forward_length(target));
   EXPECT_EQ(3, target.front());
 }
 
-// CONTRACT: container-sequences:95
-// assign(n, v) / assign(first, last)：替换内容（区间长/短分派）。
 TEST(SeqForwardList, Assign)
 {
   IntForwardList values;
@@ -175,8 +157,6 @@ TEST(SeqForwardList, Assign)
   EXPECT_EQ(3, values.front());
 }
 
-// CONTRACT: container-sequences:96
-// get_allocator()：返回构造用分配器。
 TEST(SeqForwardList, GetAllocator)
 {
   IntForwardList default_allocated;
@@ -192,8 +172,6 @@ TEST(SeqForwardList, GetAllocator)
   EXPECT_EQ(32, filled_alloc.get_allocator().id());
 }
 
-// CONTRACT: container-sequences:97
-// before_begin() / cbefore_begin()：首前迭代器（可参与 insert_after/erase_after）。
 TEST(SeqForwardList, BeforeBegin)
 {
   IntForwardList values;
@@ -208,8 +186,6 @@ TEST(SeqForwardList, BeforeBegin)
   EXPECT_EQ(static_cast<std::size_t>(3), forward_length(values));
 }
 
-// CONTRACT: container-sequences:98
-// begin/end/cbegin/cend（前向迭代器；无 rbegin/rend —— 负向用例证明不提供）。
 TEST(SeqForwardList, Iterators)
 {
   IntForwardList values;
@@ -235,8 +211,6 @@ TEST(SeqForwardList, Iterators)
   EXPECT_EQ(1, *const_values.begin());
 }
 
-// CONTRACT: container-sequences:99
-// empty / max_size（C++14 无 size() —— 负向用例证明不提供）。
 TEST(SeqForwardList, CapacityQueries)
 {
   IntForwardList values;
@@ -249,13 +223,11 @@ TEST(SeqForwardList, CapacityQueries)
   EXPECT_TRUE(values.max_size() >= forward_length(values));
 }
 
-// CONTRACT: container-sequences:100
-// front() / const front()：首元素引用。
 TEST(SeqForwardList, Front)
 {
   IntForwardList values;
   values.push_front(10);
-  values.push_front(20); // 20 在首
+  values.push_front(20);
   EXPECT_EQ(20, values.front());
   values.front() = 21;
   EXPECT_EQ(21, values.front());
@@ -264,8 +236,6 @@ TEST(SeqForwardList, Front)
   EXPECT_EQ(21, const_values.front());
 }
 
-// CONTRACT: container-sequences:101
-// insert_after(pos, v/tag/n,v/first,last)：返回末插入元素（n==0 返回 pos）。
 TEST(SeqForwardList, InsertAfterVariants)
 {
   IntForwardList values;
@@ -275,27 +245,24 @@ TEST(SeqForwardList, InsertAfterVariants)
   EXPECT_EQ(0, *last);
   EXPECT_EQ(0, values.front());
 
-  last = values.insert_after(values.begin(), 2, 5); // 填充
+  last = values.insert_after(values.begin(), 2, 5);
   EXPECT_EQ(5, *last);
   EXPECT_EQ(static_cast<std::size_t>(4), forward_length(values));
 
   const int extra[] = {7, 8};
-  last = values.insert_after(values.before_begin(), extra, extra + 2); // 区间
+  last = values.insert_after(values.before_begin(), extra, extra + 2);
   EXPECT_EQ(8, *last);
   EXPECT_EQ(static_cast<std::size_t>(6), forward_length(values));
   EXPECT_EQ(7, values.front());
 
-  // n==0：返回 pos。
   IntForwardList::iterator position = values.before_begin();
   last = values.insert_after(position, 0, 4);
   EXPECT_TRUE(last == position);
   EXPECT_EQ(static_cast<std::size_t>(6), forward_length(values));
 
-  // 空区间：返回 pos。
   last = values.insert_after(position, extra, extra);
   EXPECT_TRUE(last == position);
 
-  // tag 载体：Tracked 走移动入口。
   seq_support::Tracked::reset();
   TrackedForwardList tracked;
   tracked.push_front(seq_support::Tracked(1));
@@ -307,12 +274,10 @@ TEST(SeqForwardList, InsertAfterVariants)
   EXPECT_TRUE(seq_support::Tracked::moves() > moves_before);
   EXPECT_EQ(seq_support::Tracked::moved_from, carrier.value);
   tracked.clear();
-  EXPECT_EQ(1, seq_support::Tracked::alive()); // carrier 仍存活
+  EXPECT_EQ(1, seq_support::Tracked::alive());
   seq_support::Tracked::reset();
 }
 
-// CONTRACT: container-sequences:102
-// emplace_after(pos, 0~8 元) / emplace_front：原位构造。
 TEST(SeqForwardList, EmplaceArityMatrix)
 {
   MultiForwardList values;
@@ -334,29 +299,26 @@ TEST(SeqForwardList, EmplaceArityMatrix)
   EXPECT_EQ(8, values.front().v7);
 }
 
-// CONTRACT: container-sequences:103
-// erase_after(pos) / erase_after(first, last)：删除 pos 之后元素/区间。
 TEST(SeqForwardList, EraseAfter)
 {
   IntForwardList values;
   for (int i = 1; i <= 5; ++i)
-    values.push_front(i); // 5 4 3 2 1
+    values.push_front(i);
 
   IntForwardList::iterator next = values.erase_after(values.before_begin());
-  EXPECT_EQ(4, *next); // 删 5
+  EXPECT_EQ(4, *next);
   EXPECT_EQ(static_cast<std::size_t>(4), forward_length(values));
 
   next = values.erase_after(values.before_begin());
-  EXPECT_EQ(3, *next); // 删 4
+  EXPECT_EQ(3, *next);
   EXPECT_EQ(static_cast<std::size_t>(3), forward_length(values));
 
   IntForwardList::iterator before = values.before_begin();
   IntForwardList::iterator last = values.end();
-  next = values.erase_after(before, last); // 删 (before,end) = 剩余全部
+  next = values.erase_after(before, last);
   EXPECT_TRUE(next == values.end());
   EXPECT_TRUE(values.empty());
 
-  // 空区间：no-op。
   IntForwardList kept;
   kept.push_front(1);
   next = kept.erase_after(kept.before_begin(), kept.begin());
@@ -364,8 +326,6 @@ TEST(SeqForwardList, EraseAfter)
   EXPECT_EQ(static_cast<std::size_t>(1), forward_length(kept));
 }
 
-// CONTRACT: container-sequences:104
-// push_front（拷贝 + tag）/ pop_front（无 push_back/pop_back —— 负向证明）。
 TEST(SeqForwardList, PushPopFront)
 {
   IntForwardList values;
@@ -392,8 +352,6 @@ TEST(SeqForwardList, PushPopFront)
   EXPECT_EQ(0, seq_support::Tracked::alive());
 }
 
-// CONTRACT: container-sequences:105
-// resize(n) / resize(n, v)：增删；默认构造抛出时回滚已建节点。
 TEST(SeqForwardList, Resize)
 {
   IntForwardList values;
@@ -407,7 +365,7 @@ TEST(SeqForwardList, Resize)
   EXPECT_EQ(static_cast<std::size_t>(1), forward_length(values));
   EXPECT_EQ(1, values.front());
 
-  values.resize(static_cast<std::size_t>(1)); // 等长
+  values.resize(static_cast<std::size_t>(1));
   EXPECT_EQ(static_cast<std::size_t>(1), forward_length(values));
 
   values.resize(static_cast<std::size_t>(3), 7);
@@ -421,8 +379,6 @@ TEST(SeqForwardList, Resize)
   EXPECT_EQ(static_cast<std::size_t>(1), forward_length(tracked));
 }
 
-// CONTRACT: container-sequences:106
-// clear()：清空释放节点。
 TEST(SeqForwardList, Clear)
 {
   seq_support::Tracked::reset();
@@ -439,8 +395,6 @@ TEST(SeqForwardList, Clear)
   EXPECT_TRUE(values.empty());
 }
 
-// CONTRACT: container-sequences:107
-// splice_after 三种形态 + tag 形态：O(1) 节点转移，返回 void。
 TEST(SeqForwardList, SpliceAfterVariants)
 {
   IntForwardList target;
@@ -451,7 +405,7 @@ TEST(SeqForwardList, SpliceAfterVariants)
   source.push_front(2);
   source.push_front(1);
 
-  target.splice_after(target.before_begin(), source); // 整表
+  target.splice_after(target.before_begin(), source);
   EXPECT_TRUE(source.empty());
   EXPECT_EQ(static_cast<std::size_t>(5), forward_length(target));
   EXPECT_EQ(1, target.front());
@@ -459,7 +413,7 @@ TEST(SeqForwardList, SpliceAfterVariants)
   IntForwardList single_source;
   single_source.push_front(9);
   target.splice_after(target.before_begin(), single_source,
-                      single_source.before_begin()); // 单元素
+                      single_source.before_begin());
   EXPECT_TRUE(single_source.empty());
   EXPECT_EQ(9, target.front());
 
@@ -469,25 +423,22 @@ TEST(SeqForwardList, SpliceAfterVariants)
   range_source.push_front(6);
   IntForwardList::iterator before_first = range_source.before_begin();
   IntForwardList::iterator last = range_source.begin();
-  ++last; // (before_begin, 第二个元素) = 只移动 7
+  ++last;
   target.splice_after(target.before_begin(), range_source, before_first, last);
   EXPECT_EQ(static_cast<std::size_t>(2), forward_length(range_source));
-  EXPECT_EQ(6, target.front()); // (before_begin, 指向 7) 只移动 6
+  EXPECT_EQ(6, target.front());
 
-  // tag 形态：源被清空（整表）。
   IntForwardList tag_source;
   tag_source.push_front(5);
   target.splice_after(target.before_begin(), cxx14::move(tag_source));
   EXPECT_TRUE(tag_source.empty());
   EXPECT_EQ(5, target.front());
 
-  // 空源 splice_after：no-op。
   IntForwardList empty_source;
   const std::size_t before = forward_length(target);
   target.splice_after(target.before_begin(), empty_source);
   EXPECT_EQ(before, forward_length(target));
 
-  // 自 splice_after：pos == i / pos == j 的 no-op 守卫。
   IntForwardList self_list;
   self_list.push_front(3);
   self_list.push_front(2);
@@ -496,8 +447,6 @@ TEST(SeqForwardList, SpliceAfterVariants)
   EXPECT_EQ(static_cast<std::size_t>(3), forward_length(self_list));
 }
 
-// CONTRACT: container-sequences:108
-// remove / remove_if：删除相等元素；实参为自身元素路径。
 TEST(SeqForwardList, Remove)
 {
   IntForwardList values;
@@ -526,8 +475,6 @@ TEST(SeqForwardList, Remove)
   EXPECT_EQ(static_cast<std::size_t>(1), forward_length(none_removed));
 }
 
-// CONTRACT: container-sequences:109
-// unique() / unique(pred)：删除相邻重复。
 TEST(SeqForwardList, Unique)
 {
   IntForwardList values;
@@ -552,8 +499,6 @@ TEST(SeqForwardList, Unique)
   EXPECT_TRUE(empty.empty());
 }
 
-// CONTRACT: container-sequences:110
-// merge(other) / merge(other, comp)：归并有序链表；源清空。
 TEST(SeqForwardList, Merge)
 {
   IntForwardList lhs;
@@ -587,8 +532,6 @@ TEST(SeqForwardList, Merge)
   EXPECT_EQ(2, *(++(++(++desc_lhs.begin()))));
 }
 
-// CONTRACT: container-sequences:111
-// sort() / sort(comp)：稳定排序 O(N log N)。
 TEST(SeqForwardList, Sort)
 {
   IntForwardList values;
@@ -616,13 +559,11 @@ TEST(SeqForwardList, Sort)
   EXPECT_TRUE(empty.empty());
 }
 
-// CONTRACT: container-sequences:112
-// reverse()：O(n) 反转。
 TEST(SeqForwardList, Reverse)
 {
   IntForwardList values;
   for (int i = 4; i >= 1; --i)
-    values.push_front(i); // 1 2 3 4
+    values.push_front(i);
 
   values.reverse();
   int expected = 4;
@@ -638,8 +579,6 @@ TEST(SeqForwardList, Reverse)
   EXPECT_TRUE(empty.empty());
 }
 
-// CONTRACT: container-sequences:113
-// swap(forward_list&) / 自由 swap：O(1) 交换。
 TEST(SeqForwardList, Swap)
 {
   IntForwardList lhs;
@@ -664,8 +603,6 @@ TEST(SeqForwardList, Swap)
   EXPECT_EQ(static_cast<std::size_t>(2), forward_length(empty));
 }
 
-// CONTRACT: container-sequences:114
-// 比较运算：逐元素字典序；长度不同短路。
 TEST(SeqForwardList, Comparisons)
 {
   IntForwardList abc;
@@ -690,10 +627,6 @@ TEST(SeqForwardList, Comparisons)
   EXPECT_FALSE(abc <= prefix);
 }
 
-// ===========================================================================
-// 覆盖率补充：tag 构造回滚、resize/remove_if/comparison 决策点。
-// ===========================================================================
-
 TEST(SeqForwardListCoverage, TagNodeConstructionRollback)
 {
   cxx14::forward_list<seq_support::TagThrower> values;
@@ -702,7 +635,7 @@ TEST(SeqForwardListCoverage, TagNodeConstructionRollback)
   values.push_front(cxx14::move(first));
   EXPECT_EQ(static_cast<std::size_t>(1), forward_length(values));
 
-  seq_support::TagThrower::reset(0); // 下一个节点构造抛出
+  seq_support::TagThrower::reset(0);
   seq_support::TagThrower second(2);
   EXPECT_THROW(values.push_front(cxx14::move(second)), std::runtime_error);
   EXPECT_EQ(static_cast<std::size_t>(1), forward_length(values));
@@ -732,7 +665,7 @@ TEST(SeqForwardListCoverage, ResizeWithValueGrowAndShrink)
   EXPECT_EQ(static_cast<std::size_t>(4), forward_length(values));
   EXPECT_EQ(1, values.front());
 
-  values.resize(static_cast<std::size_t>(2), 7); // 收缩：erase_after 尾部
+  values.resize(static_cast<std::size_t>(2), 7);
   EXPECT_EQ(static_cast<std::size_t>(2), forward_length(values));
   EXPECT_EQ(1, values.front());
 }
@@ -741,14 +674,14 @@ TEST(SeqForwardListCoverage, RemoveIfErasesMatches)
 {
   IntForwardList values;
   for (int i = 6; i >= 1; --i)
-    values.push_front(i); // 1..6
-  values.remove_if(IsNegative()); // 全部保留（谓词 false 臂）
+    values.push_front(i);
+  values.remove_if(IsNegative());
   EXPECT_EQ(static_cast<std::size_t>(6), forward_length(values));
 
   IntForwardList mixed;
   for (int i = 6; i >= 1; --i)
     mixed.push_front(i);
-  mixed.remove_if(IsNegative()); // 仍全部保留
+  mixed.remove_if(IsNegative());
   mixed.remove(4);
   mixed.remove(2);
   EXPECT_EQ(static_cast<std::size_t>(4), forward_length(mixed));
@@ -764,7 +697,7 @@ TEST(SeqForwardListCoverage, EqualityLengthShortCircuit)
   prefix.push_front(2);
   prefix.push_front(1);
 
-  EXPECT_FALSE(abc == prefix); // 一方耗尽：长度不同 -> false
+  EXPECT_FALSE(abc == prefix);
   EXPECT_TRUE(abc != prefix);
   EXPECT_TRUE(prefix < abc);
 }
@@ -776,25 +709,20 @@ TEST(SeqForwardListCoverage, SpliceAfterSelfAndPositionGuards)
   values.push_front(2);
   values.push_front(1);
 
-  // pos == i 的自 splice 守卫（no-op）。
   values.splice_after(values.begin(), values, values.begin());
   EXPECT_EQ(static_cast<std::size_t>(3), forward_length(values));
 }
-
-// ===========================================================================
-// 覆盖率补充：assign 填充收缩 / remove_if 真实删除路径。
-// ===========================================================================
 
 TEST(SeqForwardListCoverage2, AssignFillShrink)
 {
   IntForwardList values;
   for (int i = 0; i < 6; ++i)
-    values.push_front(i + 1); // 6..1
-  values.assign(static_cast<std::size_t>(2), 9); // 收缩：erase_after 尾部
+    values.push_front(i + 1);
+  values.assign(static_cast<std::size_t>(2), 9);
   EXPECT_EQ(static_cast<std::size_t>(2), forward_length(values));
   EXPECT_EQ(9, values.front());
 
-  values.assign(static_cast<std::size_t>(5), 8); // 增长
+  values.assign(static_cast<std::size_t>(5), 8);
   EXPECT_EQ(static_cast<std::size_t>(5), forward_length(values));
   EXPECT_EQ(8, values.front());
 }
@@ -803,14 +731,14 @@ TEST(SeqForwardListCoverage2, RemoveIfActuallyErases)
 {
   IntForwardList values;
   for (int i = 6; i >= 1; --i)
-    values.push_front(i); // 1..6
-  values.remove_if(IsNegative()); // 全部非负：不删除
+    values.push_front(i);
+  values.remove_if(IsNegative());
   EXPECT_EQ(static_cast<std::size_t>(6), forward_length(values));
 
   IntForwardList mixed;
   for (int i = 3; i >= -3; --i)
-    mixed.push_front(i); // -3..3
-  mixed.remove_if(IsNegative()); // 删除负值（走 _M_erase_after 路径）
+    mixed.push_front(i);
+  mixed.remove_if(IsNegative());
   EXPECT_EQ(static_cast<std::size_t>(4), forward_length(mixed));
   EXPECT_EQ(0, mixed.front());
   EXPECT_EQ(3, *(++(++(++mixed.begin()))));

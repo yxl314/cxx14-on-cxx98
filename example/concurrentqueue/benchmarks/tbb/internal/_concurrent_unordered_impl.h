@@ -1,26 +1,3 @@
-/*
-    Copyright 2005-2014 Intel Corporation.  All Rights Reserved.
-
-    This file is part of Threading Building Blocks. Threading Building Blocks is free software;
-    you can redistribute it and/or modify it under the terms of the GNU General Public License
-    version 2  as  published  by  the  Free Software Foundation.  Threading Building Blocks is
-    distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the
-    implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
-    See  the GNU General Public License for more details.   You should have received a copy of
-    the  GNU General Public License along with Threading Building Blocks; if not, write to the
-    Free Software Foundation, Inc.,  51 Franklin St,  Fifth Floor,  Boston,  MA 02110-1301 USA
-
-    As a special exception,  you may use this file  as part of a free software library without
-    restriction.  Specifically,  if other files instantiate templates  or use macros or inline
-    functions from this file, or you compile this file and link it with other files to produce
-    an executable,  this file does not by itself cause the resulting executable to be covered
-    by the GNU General Public License. This exception does not however invalidate any other
-    reasons why the executable file might be covered by the GNU General Public License.
-*/
-
-/* Container implementations in this header are based on PPL implementations 
-   provided by Microsoft. */
-
 #ifndef __TBB__concurrent_unordered_impl_H
 #define __TBB__concurrent_unordered_impl_H
 #if !defined(__TBB_concurrent_unordered_map_H) && !defined(__TBB_concurrent_unordered_set_H) && !defined(__TBB_concurrent_hash_map_H)
@@ -30,16 +7,15 @@
 #include "../tbb_stddef.h"
 
 #if !TBB_USE_EXCEPTIONS && _MSC_VER
-    // Suppress "C++ exception handler used, but unwind semantics are not enabled" warning in STL headers
     #pragma warning (push)
     #pragma warning (disable: 4530)
 #endif
 
 #include <iterator>
-#include <utility>      // Need std::pair
-#include <functional>   // Need std::equal_to (in ../concurrent_unordered_*.h)
-#include <string>       // For tbb_hasher
-#include <cstring>      // Need std::memset
+#include <utility>
+#include <functional>
+#include <string>
+#include <cstring>
 
 #if !TBB_USE_EXCEPTIONS && _MSC_VER
     #pragma warning (pop)
@@ -55,7 +31,6 @@
 
 namespace tbb {
 namespace interface5 {
-//! @cond INTERNAL
 namespace internal {
 
 template <typename T, typename Allocator>
@@ -63,7 +38,6 @@ class split_ordered_list;
 template <typename Traits>
 class concurrent_unordered_base;
 
-// Forward list iterators (without skipping dummy elements)
 template<class Solist, typename Value>
 class flist_iterator : public std::iterator<std::forward_iterator_tag, Value>
 {
@@ -120,7 +94,6 @@ bool operator!=( const flist_iterator<Solist,T>& i, const flist_iterator<Solist,
     return i.my_node_ptr != j.my_node_ptr;
 }
 
-// Split-order list iterators, needed to skip dummy elements
 template<class Solist, typename Value>
 class solist_iterator : public flist_iterator<Solist, Value>
 {
@@ -182,11 +155,9 @@ bool operator!=( const solist_iterator<Solist,T>& i, const solist_iterator<Solis
     return i.my_node_ptr != j.my_node_ptr || i.my_list_ptr != j.my_list_ptr;
 }
 
-// Forward type and class definitions
 typedef size_t sokey_t;
 
 
-// Forward list in which elements are sorted in a split-order
 template <typename T, typename Allocator>
 class split_ordered_list
 {
@@ -209,55 +180,44 @@ public:
     typedef flist_iterator<self_type, const value_type> raw_const_iterator;
     typedef flist_iterator<self_type, value_type> raw_iterator;
 
-    // Node that holds the element in a split-ordered list
     struct node : tbb::internal::no_assign
     {
     private:
-        // for compilers that try to generate default constructors though they are not needed.
-        node();  // VS 2008, 2010, 2012
+        node();
     public:
-        // Initialize the node with the given order key
         void init(sokey_t order_key) {
             my_order_key = order_key;
             my_next = NULL;
         }
 
-        // Return the order key (needed for hashing)
-        sokey_t get_order_key() const { // TODO: remove
+        sokey_t get_order_key() const {
             return my_order_key;
         }
 
-        // Inserts the new element in the list in an atomic fashion
         nodeptr_t atomic_set_next(nodeptr_t new_node, nodeptr_t current_node)
         {
-            // Try to change the next pointer on the current element to a new element, only if it still points to the cached next
             nodeptr_t exchange_node = tbb::internal::as_atomic(my_next).compare_and_swap(new_node, current_node);
 
-            if (exchange_node == current_node) // TODO: why this branch?
+            if (exchange_node == current_node)
             {
-                // Operation succeeded, return the new node
                 return new_node;
             }
             else
             {
-                // Operation failed, return the "interfering" node
                 return exchange_node;
             }
         }
 
-        // Checks if this element in the list is a dummy, order enforcing node. Dummy nodes are used by buckets
-        // in the hash table to quickly index into the right subsection of the split-ordered list.
         bool is_dummy() const {
             return (my_order_key & 0x1) == 0;
         }
 
 
-        nodeptr_t  my_next;      // Next element in the list
-        value_type my_element;   // Element storage
-        sokey_t    my_order_key; // Order key for this element
+        nodeptr_t  my_next;
+        value_type my_element;
+        sokey_t    my_order_key;
     };
 
-    // Allocate a new node with the given order key and value
     nodeptr_t create_node(sokey_t order_key, const T &value) {
         nodeptr_t pnode = my_node_allocator.allocate(1);
 
@@ -273,9 +233,6 @@ public:
     }
 
 #if __TBB_CPP11_RVALUE_REF_PRESENT
-    //TODO: try to combine both implementations using poor man forward
-    //TODO: use RAII scoped guard instead of explicit catch
-    // Allocate a new node with the given order key and value
     nodeptr_t create_node(sokey_t order_key, T &&value) {
         nodeptr_t pnode = my_node_allocator.allocate(1);
 
@@ -289,9 +246,8 @@ public:
 
         return (pnode);
     }
-#endif //__TBB_CPP11_RVALUE_REF_PRESENT
+#endif
 
-    // Allocate a new node with the given order key; used to allocate dummy nodes
     nodeptr_t create_node(sokey_t order_key) {
         nodeptr_t pnode = my_node_allocator.allocate(1);
         pnode->init(order_key);
@@ -301,17 +257,13 @@ public:
    split_ordered_list(allocator_type a = allocator_type())
        : my_node_allocator(a), my_element_count(0)
     {
-        // Immediately allocate a dummy node with order key of 0. This node
-        // will always be the head of the list.
         my_head = create_node(0);
     }
 
     ~split_ordered_list()
     {
-        // Clear the list
         clear();
 
-        // Remove the head element which is not cleared by clear()
         nodeptr_t pnode = my_head;
         my_head = NULL;
 
@@ -319,8 +271,6 @@ public:
 
         destroy_node(pnode);
     }
-
-    // Common forward list functions
 
     allocator_type get_allocator() const {
         return (my_node_allocator);
@@ -345,12 +295,10 @@ public:
         my_element_count = 0;
     }
 
-    // Returns a first non-dummy element in the SOL
     iterator begin() {
         return first_real_iterator(raw_begin());
     }
 
-    // Returns a first non-dummy element in the SOL
     const_iterator begin() const {
         return first_real_iterator(raw_begin());
     }
@@ -371,27 +319,22 @@ public:
         return (((const self_type *)this)->end());
     }
 
-    // Checks if the number of elements (non-dummy) is 0
     bool empty() const {
         return (my_element_count == 0);
     }
 
-    // Returns the number of non-dummy elements in the list
     size_type size() const {
         return my_element_count;
     }
 
-    // Returns the maximum size of the list, determined by the allocator
     size_type max_size() const {
         return my_node_allocator.max_size();
     }
 
-    // Swaps 'this' list with the passed in one
     void swap(self_type& other)
     {
         if (this == &other)
         {
-            // Nothing to do
             return;
         }
 
@@ -399,14 +342,10 @@ public:
             std::swap(my_head, other.my_head);
     }
 
-    // Split-order list functions
-
-    // Returns a first element in the SOL, which is always a dummy
     raw_iterator raw_begin() {
         return raw_iterator(my_head);
     }
 
-    // Returns a first element in the SOL, which is always a dummy
     raw_const_iterator raw_begin() const {
         return raw_const_iterator(my_head);
     }
@@ -428,66 +367,50 @@ public:
         return it.get_node_ptr()->get_order_key();
     }
 
-    // Returns a public iterator version of the internal iterator. Public iterator must not
-    // be a dummy private iterator.
     iterator get_iterator(raw_iterator it) {
         __TBB_ASSERT(it.get_node_ptr() == NULL || !it.get_node_ptr()->is_dummy(), "Invalid user node (dummy)");
         return iterator(it.get_node_ptr(), this);
     }
 
-    // Returns a public iterator version of the internal iterator. Public iterator must not
-    // be a dummy private iterator.
     const_iterator get_iterator(raw_const_iterator it) const {
         __TBB_ASSERT(it.get_node_ptr() == NULL || !it.get_node_ptr()->is_dummy(), "Invalid user node (dummy)");
         return const_iterator(it.get_node_ptr(), this);
     }
 
-    // Returns a non-const version of the raw_iterator
     raw_iterator get_iterator(raw_const_iterator it) {
         return raw_iterator(it.get_node_ptr());
     }
 
-    // Returns a non-const version of the iterator
     static iterator get_iterator(const_iterator it) {
         return iterator(it.my_node_ptr, it.my_list_ptr);
     }
 
-    // Returns a public iterator version of a first non-dummy internal iterator at or after
-    // the passed in internal iterator.
     iterator first_real_iterator(raw_iterator it)
     {
-        // Skip all dummy, internal only iterators
         while (it != raw_end() && it.get_node_ptr()->is_dummy())
             ++it;
 
         return iterator(it.get_node_ptr(), this);
     }
 
-    // Returns a public iterator version of a first non-dummy internal iterator at or after
-    // the passed in internal iterator.
     const_iterator first_real_iterator(raw_const_iterator it) const
     {
-        // Skip all dummy, internal only iterators
         while (it != raw_end() && it.get_node_ptr()->is_dummy())
             ++it;
 
         return const_iterator(it.get_node_ptr(), this);
     }
 
-    // Erase an element using the allocator
     void destroy_node(nodeptr_t pnode) {
         if (!pnode->is_dummy()) my_node_allocator.destroy(pnode);
         my_node_allocator.deallocate(pnode, 1);
     }
 
-    // Try to insert a new element in the list. If insert fails, return the node that
-    // was inserted instead.
     nodeptr_t try_insert(nodeptr_t previous, nodeptr_t new_node, nodeptr_t current_node) {
         new_node->my_next = current_node;
         return previous->atomic_set_next(new_node, current_node);
     }
 
-    // Insert a new element between passed in iterators
     std::pair<iterator, bool> try_insert(raw_iterator it, raw_iterator next, const value_type &value, sokey_t order_key, size_type *new_count)
     {
         nodeptr_t pnode = create_node(order_key, value);
@@ -495,20 +418,17 @@ public:
 
         if (inserted_node == pnode)
         {
-            // If the insert succeeded, check that the order is correct and increment the element count
             check_range();
             *new_count = __TBB_FetchAndAddW((uintptr_t*)&my_element_count, uintptr_t(1));
             return std::pair<iterator, bool>(iterator(pnode, this), true);
         }
         else
         {
-            // If the insert failed (element already there), then delete the new one
             destroy_node(pnode);
             return std::pair<iterator, bool>(end(), false);
         }
     }
 
-    // Insert a new dummy element, starting search at a parent dummy element
     raw_iterator insert_dummy(raw_iterator it, sokey_t order_key)
     {
         raw_iterator last = raw_end();
@@ -518,35 +438,25 @@ public:
 
         ++where;
 
-        // Create a dummy element up front, even though it may be discarded (due to concurrent insertion)
         nodeptr_t dummy_node = create_node(order_key);
 
         for (;;)
         {
             __TBB_ASSERT(it != last, "Invalid head list node");
 
-            // If the head iterator is at the end of the list, or past the point where this dummy
-            // node needs to be inserted, then try to insert it.
             if (where == last || get_order_key(where) > order_key)
             {
                 __TBB_ASSERT(get_order_key(it) < order_key, "Invalid node order in the list");
 
-                // Try to insert it in the right place
                 nodeptr_t inserted_node = try_insert(it.get_node_ptr(), dummy_node, where.get_node_ptr());
 
                 if (inserted_node == dummy_node)
                 {
-                    // Insertion succeeded, check the list for order violations
                     check_range();
                     return raw_iterator(dummy_node);
                 }
                 else
                 {
-                    // Insertion failed: either dummy node was inserted by another thread, or
-                    // a real element was inserted at exactly the same place as dummy node.
-                    // Proceed with the search from the previous location where order key was
-                    // known to be larger (note: this is legal only because there is no safe
-                    // concurrent erase operation supported).
                     where = it;
                     ++where;
                     continue;
@@ -554,19 +464,16 @@ public:
             }
             else if (get_order_key(where) == order_key)
             {
-                // Another dummy node with the same value found, discard the new one.
                 destroy_node(dummy_node);
                 return where;
             }
 
-            // Move the iterator forward
             it = where;
             ++where;
         }
 
     }
 
-    // This erase function can handle both real and dummy nodes
     void erase_node(raw_iterator previous, raw_const_iterator& where)
     {
         nodeptr_t pnode = (where++).get_node_ptr();
@@ -577,7 +484,6 @@ public:
         destroy_node(pnode);
     }
 
-    // Erase the element (previous node needs to be passed because this is a forward only list)
     iterator erase_node(raw_iterator previous, const_iterator where)
     {
         raw_const_iterator it = where;
@@ -587,7 +493,6 @@ public:
         return get_iterator(first_real_iterator(it));
     }
 
-    // Move all elements from the passed in split-ordered list to this one
     void move_all(self_type& source)
     {
         raw_const_iterator first = source.raw_begin();
@@ -599,7 +504,6 @@ public:
         nodeptr_t previous_node = my_head;
         raw_const_iterator begin_iterator = first++;
 
-        // Move all elements one by one, including dummy ones
         for (raw_const_iterator it = first; it != last;)
         {
             nodeptr_t pnode = it.get_node_ptr();
@@ -615,11 +519,9 @@ public:
 
 
 private:
-    //Need to setup private fields of split_ordered_list in move constructor and assignment of concurrent_unordered_base
     template <typename Traits>
     friend class concurrent_unordered_base;
 
-    // Check the list for order violations
     void check_range()
     {
 #if TBB_USE_ASSERT
@@ -633,12 +535,11 @@ private:
 #endif
     }
 
-    typename allocator_type::template rebind<node>::other my_node_allocator;  // allocator object for nodes
-    size_type                                             my_element_count;   // Total item count, not counting dummy nodes
-    nodeptr_t                                             my_head;            // pointer to head node
+    typename allocator_type::template rebind<node>::other my_node_allocator;
+    size_type                                             my_element_count;
+    nodeptr_t                                             my_head;
 };
 
-// Template class for hash compare
 template<typename Key, typename Hasher, typename Key_equality>
 class hash_compare
 {
@@ -660,20 +561,19 @@ public:
         return (!my_key_compare_object(key1, key2));
     }
 
-    Hasher       my_hash_object;        // The hash object
-    Key_equality my_key_compare_object; // The equality comparator object
+    Hasher       my_hash_object;
+    Key_equality my_key_compare_object;
 };
 
 #if defined(_MSC_VER) && !defined(__INTEL_COMPILER)
 #pragma warning(push)
-#pragma warning(disable: 4127) // warning C4127: conditional expression is constant
+#pragma warning(disable: 4127)
 #endif
 
 template <typename Traits>
 class concurrent_unordered_base : public Traits
 {
 protected:
-    // Type definitions
     typedef concurrent_unordered_base<Traits> self_type;
     typedef typename Traits::value_type value_type;
     typedef typename Traits::key_type key_type;
@@ -690,10 +590,9 @@ protected:
     typedef typename allocator_type::difference_type difference_type;
     typedef split_ordered_list<value_type, typename Traits::allocator_type> solist_t;
     typedef typename solist_t::nodeptr_t nodeptr_t;
-    // Iterators that walk the entire split-order list, including dummy nodes
     typedef typename solist_t::raw_iterator raw_iterator;
     typedef typename solist_t::raw_const_iterator raw_const_iterator;
-    typedef typename solist_t::iterator iterator; // TODO: restore const iterator for unordered_sets
+    typedef typename solist_t::iterator iterator;
     typedef typename solist_t::const_iterator const_iterator;
     typedef iterator local_iterator;
     typedef const_iterator const_local_iterator;
@@ -701,13 +600,13 @@ protected:
     using Traits::get_key;
     using Traits::allow_multimapping;
 
-    static const size_type initial_bucket_number = 8;                               // Initial number of buckets
+    static const size_type initial_bucket_number = 8;
 private:
     typedef std::pair<iterator, iterator> pairii_t;
     typedef std::pair<const_iterator, const_iterator> paircc_t;
 
-    static size_type const pointers_per_table = sizeof(size_type) * 8;              // One bucket segment per bit
-    static const size_type initial_bucket_load = 4;                                // Initial maximum number of elements per bucket
+    static size_type const pointers_per_table = sizeof(size_type) * 8;
+    static const size_type initial_bucket_load = 4;
 
     struct call_internal_clear_on_exit{
         concurrent_unordered_base* my_instance;
@@ -720,14 +619,13 @@ private:
         }
     };
 protected:
-    // Constructors/Destructors
     concurrent_unordered_base(size_type n_of_buckets = initial_bucket_number,
         const hash_compare& hc = hash_compare(), const allocator_type& a = allocator_type())
         : Traits(hc), my_solist(a),
           my_allocator(a), my_maximum_bucket_size((float) initial_bucket_load)
     {
         if( n_of_buckets == 0) ++n_of_buckets;
-        my_number_of_buckets = 1<<__TBB_Log2((uintptr_t)n_of_buckets*2-1); // round up to power of 2
+        my_number_of_buckets = 1<<__TBB_Log2((uintptr_t)n_of_buckets*2-1);
         internal_init();
     }
 
@@ -741,7 +639,6 @@ protected:
     concurrent_unordered_base(const concurrent_unordered_base& right)
         : Traits(right.my_hash_compare), my_solist(right.get_allocator()), my_allocator(right.get_allocator())
     {
-        //FIXME:exception safety seems to be broken here
         internal_init();
         internal_copy(right);
     }
@@ -770,7 +667,6 @@ protected:
             if (! right.my_solist.empty()){
                 nodeptr_t previous_node = my_solist.my_head;
 
-                // Move all elements one by one, including dummy ones
                 for (raw_const_iterator it = ++(right.my_solist.raw_begin()), last = right.my_solist.raw_end(); it != last; ++it)
                 {
                     const nodeptr_t pnode = it.get_node_ptr();
@@ -793,7 +689,7 @@ protected:
         clear_buckets_on_exception.dismiss();
     }
 
-#endif //__TBB_CPP11_RVALUE_REF_PRESENT
+#endif
 
     concurrent_unordered_base& operator=(const concurrent_unordered_base& right) {
         if (this != &right)
@@ -811,7 +707,6 @@ protected:
                 swap(other);
                 if (pocma_t::value) {
                     using std::swap;
-                    //TODO: swapping allocators here may be a problem, replace with single direction moving
                     swap(this->my_solist.my_node_allocator, other.my_solist.my_node_allocator);
                     swap(this->my_allocator, other.my_allocator);
                 }
@@ -823,21 +718,19 @@ protected:
         return *this;
     }
 
-#endif //__TBB_CPP11_RVALUE_REF_PRESENT
+#endif
 
 #if __TBB_INITIALIZER_LISTS_PRESENT
-    //! assignment operator from initializer_list
     concurrent_unordered_base& operator=(std::initializer_list<value_type> il)
     {
         this->clear();
         this->insert(il.begin(),il.end());
         return (*this);
     }
-#endif //# __TBB_INITIALIZER_LISTS_PRESENT
+#endif
 
 
     ~concurrent_unordered_base() {
-        // Delete all node segments
         internal_clear();
     }
 
@@ -846,7 +739,6 @@ public:
         return my_solist.get_allocator();
     }
 
-    // Size and capacity function
     bool empty() const {
         return my_solist.empty();
     }
@@ -859,7 +751,6 @@ public:
         return my_solist.max_size();
     }
 
-    // Iterators 
     iterator begin() {
         return my_solist.begin();
     }
@@ -884,28 +775,23 @@ public:
         return my_solist.cend();
     }
 
-    // Parallel traversal support
     class const_range_type : tbb::internal::no_assign {
         const concurrent_unordered_base &my_table;
         raw_const_iterator my_begin_node;
         raw_const_iterator my_end_node;
         mutable raw_const_iterator my_midpoint_node;
     public:
-        //! Type for size of a range
         typedef typename concurrent_unordered_base::size_type size_type;
         typedef typename concurrent_unordered_base::value_type value_type;
         typedef typename concurrent_unordered_base::reference reference;
         typedef typename concurrent_unordered_base::difference_type difference_type;
         typedef typename concurrent_unordered_base::const_iterator iterator;
 
-        //! True if range is empty.
         bool empty() const {return my_begin_node == my_end_node;}
 
-        //! True if range can be partitioned into two subranges.
         bool is_divisible() const {
             return my_midpoint_node != my_end_node;
         }
-        //! Split range.
         const_range_type( const_range_type &r, split ) : 
             my_table(r.my_table), my_end_node(r.my_end_node)
         {
@@ -915,7 +801,6 @@ public:
             set_midpoint();
             r.set_midpoint();
         }
-        //! Init range with container and grainsize specified
         const_range_type( const concurrent_unordered_base &a_table ) : 
             my_table(a_table), my_begin_node(a_table.my_solist.begin()),
             my_end_node(a_table.my_solist.end())
@@ -924,12 +809,10 @@ public:
         }
         iterator begin() const { return my_table.my_solist.get_iterator(my_begin_node); }
         iterator end() const { return my_table.my_solist.get_iterator(my_end_node); }
-        //! The grain size for this range.
         size_type grainsize() const { return 1; }
 
-        //! Set my_midpoint_node to point approximately half way between my_begin_node and my_end_node.
         void set_midpoint() const {
-            if( my_begin_node == my_end_node ) // not divisible
+            if( my_begin_node == my_end_node )
                 my_midpoint_node = my_end_node;
             else {
                 sokey_t begin_key = solist_t::get_safe_order_key(my_begin_node);
@@ -937,11 +820,9 @@ public:
                 size_t mid_bucket = __TBB_ReverseBits( begin_key + (end_key-begin_key)/2 ) % my_table.my_number_of_buckets;
                 while ( !my_table.is_initialized(mid_bucket) ) mid_bucket = my_table.get_parent(mid_bucket);
                 if(__TBB_ReverseBits(mid_bucket) > begin_key) {
-                    // found a dummy_node between begin and end
                     my_midpoint_node = my_table.my_solist.first_real_iterator(my_table.get_bucket( mid_bucket ));
                 }
                 else {
-                    // didn't find a dummy node between begin and end.
                     my_midpoint_node = my_end_node;
                 }
 #if TBB_USE_ASSERT
@@ -950,7 +831,7 @@ public:
                     __TBB_ASSERT( begin_key < mid_key, "my_begin_node is after my_midpoint_node" );
                     __TBB_ASSERT( mid_key <= end_key, "my_midpoint_node is after my_end_node" );
                 }
-#endif // TBB_USE_ASSERT
+#endif
             }
         }
     };
@@ -958,9 +839,7 @@ public:
     class range_type : public const_range_type {
     public:
         typedef typename concurrent_unordered_base::iterator iterator;
-        //! Split range.
         range_type( range_type &r, split ) : const_range_type( r, split() ) {}
-        //! Init range with container and grainsize specified
         range_type( const concurrent_unordered_base &a_table ) : const_range_type(a_table) {}
 
         iterator begin() const { return solist_t::get_iterator( const_range_type::begin() ); }
@@ -975,13 +854,11 @@ public:
         return const_range_type( *this );
     }
 
-    // Modifiers
     std::pair<iterator, bool> insert(const value_type& value) {
         return internal_insert(value);
     }
 
     iterator insert(const_iterator, const value_type& value) {
-        // Ignore hint
         return insert(value).first;
     }
 
@@ -992,7 +869,6 @@ public:
     }
 
 #if __TBB_INITIALIZER_LISTS_PRESENT
-    //! Insert initializer list
     void insert(std::initializer_list<value_type> il) {
         insert(il.begin(), il.end());
     }
@@ -1017,7 +893,7 @@ public:
 
     void swap(concurrent_unordered_base& right) {
         if (this != &right) {
-            std::swap(my_hash_compare, right.my_hash_compare); // TODO: check what ADL meant here
+            std::swap(my_hash_compare, right.my_hash_compare);
             my_solist.swap(right.my_solist);
             internal_swap_buckets(right);
             std::swap(my_number_of_buckets, right.my_number_of_buckets);
@@ -1025,7 +901,6 @@ public:
         }
     }
 
-    // Observers
     hasher hash_function() const {
         return my_hash_compare.my_hash_object;
     }
@@ -1035,19 +910,15 @@ public:
     }
 
     void clear() {
-        // Clear list
         my_solist.clear();
 
-        // Clear buckets
         internal_clear();
 
-        // Initialize bucket 0
         __TBB_ASSERT(my_buckets[0] == NULL, NULL);
         raw_iterator dummy_node = my_solist.raw_begin();
         set_bucket(0, dummy_node);
     }
 
-    // Lookup
     iterator find(const key_type& key) {
         return internal_find(key);
     }
@@ -1074,7 +945,6 @@ public:
         return const_cast<self_type*>(this)->internal_equal_range(key);
     }
 
-    // Bucket interface - for debugging 
     size_type unsafe_bucket_count() const {
         return my_number_of_buckets;
     }
@@ -1100,7 +970,6 @@ public:
         return bucket;
     }
 
-    // If the bucket is initialized, return a first non-dummy element in it
     local_iterator unsafe_begin(size_type bucket) {
         if (!is_initialized(bucket))
             return end();
@@ -1109,7 +978,6 @@ public:
         return my_solist.first_real_iterator(it);
     }
 
-    // If the bucket is initialized, return a first non-dummy element in it
     const_local_iterator unsafe_begin(size_type bucket) const
     {
         if (!is_initialized(bucket))
@@ -1119,8 +987,6 @@ public:
         return my_solist.first_real_iterator(it);
     }
 
-    // @REVIEW: Takes O(n)
-    // Returns the iterator after the last non-dummy element in the bucket
     local_iterator unsafe_end(size_type bucket)
     {
         if (!is_initialized(bucket))
@@ -1128,16 +994,12 @@ public:
 
         raw_iterator it = get_bucket(bucket);
     
-        // Find the end of the bucket, denoted by the dummy element
         do ++it;
         while(it != my_solist.raw_end() && !it.get_node_ptr()->is_dummy());
 
-        // Return the first real element past the end of the bucket
         return my_solist.first_real_iterator(it);
     }
 
-    // @REVIEW: Takes O(n)
-    // Returns the iterator after the last non-dummy element in the bucket
     const_local_iterator unsafe_end(size_type bucket) const
     {
         if (!is_initialized(bucket))
@@ -1145,11 +1007,9 @@ public:
 
         raw_const_iterator it = get_bucket(bucket);
     
-        // Find the end of the bucket, denoted by the dummy element
         do ++it;
         while(it != my_solist.raw_end() && !it.get_node_ptr()->is_dummy());
 
-        // Return the first real element past the end of the bucket
         return my_solist.first_real_iterator(it);
     }
 
@@ -1161,7 +1021,6 @@ public:
         return ((const self_type *) this)->unsafe_end(bucket);
     }
 
-    // Hash policy
     float load_factor() const {
         return (float) size() / (float) unsafe_bucket_count();
     }
@@ -1176,24 +1035,18 @@ public:
         my_maximum_bucket_size = newmax;
     }
 
-    // This function is a noop, because the underlying split-ordered list
-    // is already sorted, so an increase in the bucket number will be
-    // reflected next time this bucket is touched.
     void rehash(size_type buckets) {
         size_type current_buckets = my_number_of_buckets;
         if (current_buckets >= buckets)
             return;
-        my_number_of_buckets = 1<<__TBB_Log2((uintptr_t)buckets*2-1); // round up to power of 2
+        my_number_of_buckets = 1<<__TBB_Log2((uintptr_t)buckets*2-1);
     }
 
 private:
 
-    // Initialize the hash and keep the first bucket open
     void internal_init() {
-        // Allocate an array of segment pointers
         memset(my_buckets, 0, pointers_per_table * sizeof(void *));
 
-        // Initialize bucket 0
         raw_iterator dummy_node = my_solist.raw_begin();
         set_bucket(0, dummy_node);
     }
@@ -1227,7 +1080,6 @@ private:
 
     void internal_swap_buckets(concurrent_unordered_base& right)
     {
-        // Swap all node segments
         for (size_type index = 0; index < pointers_per_table; ++index)
         {
             raw_iterator * iterator_pointer = my_buckets[index];
@@ -1236,8 +1088,6 @@ private:
         }
     }
 
-    //TODO: why not use std::distance?
-    // Hash APIs
     size_type internal_distance(const_iterator first, const_iterator last) const
     {
         size_type num = 0;
@@ -1248,13 +1098,11 @@ private:
         return num;
     }
 
-    // Insert an element in the hash given its value
     std::pair<iterator, bool> internal_insert(const value_type& value)
     {
         sokey_t order_key = (sokey_t) my_hash_compare(get_key(value));
         size_type bucket = order_key % my_number_of_buckets;
 
-        // If bucket is empty, initialize it first
         if (!is_initialized(bucket))
             init_bucket(bucket);
 
@@ -1266,29 +1114,21 @@ private:
 
         __TBB_ASSERT(where != last, "Invalid head node");
 
-        // First node is a dummy node
         ++where;
 
         for (;;)
         {
             if (where == last || solist_t::get_order_key(where) > order_key)
             {
-                // Try to insert it in the right place
                 std::pair<iterator, bool> result = my_solist.try_insert(it, where, value, order_key, &new_count);
                 
                 if (result.second)
                 {
-                    // Insertion succeeded, adjust the table size, if needed
                     adjust_table_size(new_count, my_number_of_buckets);
                     return result;
                 }
                 else
                 {
-                    // Insertion failed: either the same node was inserted by another thread, or
-                    // another element was inserted at exactly the same place as this node.
-                    // Proceed with the search from the previous location where order key was
-                    // known to be larger (note: this is legal only because there is no safe
-                    // concurrent erase operation supported).
                     where = it;
                     ++where;
                     continue;
@@ -1296,23 +1136,19 @@ private:
             }
             else if (!allow_multimapping && solist_t::get_order_key(where) == order_key && my_hash_compare(get_key(*where), get_key(value)) == 0)
             {
-                // Element already in the list, return it
                 return std::pair<iterator, bool>(my_solist.get_iterator(where), false);
             }
 
-            // Move the iterator forward
             it = where;
             ++where;
         }
     }
 
-    // Find the element in the split-ordered list
     iterator internal_find(const key_type& key)
     {
         sokey_t order_key = (sokey_t) my_hash_compare(key);
         size_type bucket = order_key % my_number_of_buckets;
 
-        // If bucket is empty, initialize it first
         if (!is_initialized(bucket))
             init_bucket(bucket);
 
@@ -1323,15 +1159,10 @@ private:
         {
             if (solist_t::get_order_key(it) > order_key)
             {
-                // If the order key is smaller than the current order key, the element
-                // is not in the hash.
                 return end();
             }
             else if (solist_t::get_order_key(it) == order_key)
             {
-                // The fact that order keys match does not mean that the element is found.
-                // Key function comparison has to be performed to check whether this is the
-                // right element. If not, keep searching while order key is the same.
                 if (!my_hash_compare(get_key(*it), key))
                     return my_solist.get_iterator(it);
             }
@@ -1340,14 +1171,12 @@ private:
         return end();
     }
 
-    // Erase an element from the list. This is not a concurrency safe function.
     iterator internal_erase(const_iterator it)
     {
         key_type key = get_key(*it);
         sokey_t order_key = (sokey_t) my_hash_compare(key);
         size_type bucket = order_key % my_number_of_buckets;
 
-        // If bucket is empty, initialize it first
         if (!is_initialized(bucket))
             init_bucket(bucket);
 
@@ -1359,7 +1188,6 @@ private:
 
         __TBB_ASSERT(where != last, "Invalid head node");
 
-        // First node is a dummy node
         ++where;
 
         for (;;) {
@@ -1368,20 +1196,16 @@ private:
             else if (my_solist.get_iterator(where) == it)
                 return my_solist.erase_node(previous, it);
 
-            // Move the iterator forward
             previous = where;
             ++where;
         }
     }
 
-    // Return the [begin, end) pair of iterators with the same key values.
-    // This operation makes sense only if mapping is many-to-one.
     pairii_t internal_equal_range(const key_type& key)
     {
         sokey_t order_key = (sokey_t) my_hash_compare(key);
         size_type bucket = order_key % my_number_of_buckets;
 
-        // If bucket is empty, initialize it first
         if (!is_initialized(bucket))
             init_bucket(bucket);
 
@@ -1392,7 +1216,6 @@ private:
         {
             if (solist_t::get_order_key(it) > order_key)
             {
-                // There is no element with the given key
                 return pairii_t(end(), end());
             }
             else if (solist_t::get_order_key(it) == order_key && !my_hash_compare(get_key(*it), key))
@@ -1407,57 +1230,44 @@ private:
         return pairii_t(end(), end());
     }
 
-    // Bucket APIs
     void init_bucket(size_type bucket)
     {
-        // Bucket 0 has no parent.
         __TBB_ASSERT( bucket != 0, "The first bucket must always be initialized");
 
         size_type parent_bucket = get_parent(bucket);
 
-        // All parent_bucket buckets have to be initialized before this bucket is
         if (!is_initialized(parent_bucket))
             init_bucket(parent_bucket);
 
         raw_iterator parent = get_bucket(parent_bucket);
 
-        // Create a dummy first node in this bucket
         raw_iterator dummy_node = my_solist.insert_dummy(parent, split_order_key_dummy(bucket));
         set_bucket(bucket, dummy_node);
     }
 
     void adjust_table_size(size_type total_elements, size_type current_size)
     {
-        // Grow the table by a factor of 2 if possible and needed
         if ( ((float) total_elements / (float) current_size) > my_maximum_bucket_size )
         {
-            // Double the size of the hash only if size has not changed in between loads
             my_number_of_buckets.compare_and_swap(2u*current_size, current_size);
-            //Simple "my_number_of_buckets.compare_and_swap( current_size<<1, current_size );" does not work for VC8
-            //due to overzealous compiler warnings in /Wp64 mode
         }
     }
 
     size_type get_parent(size_type bucket) const
     {
-        // Unsets bucket's most significant turned-on bit
         size_type msb = __TBB_Log2((uintptr_t)bucket);
         return bucket & ~(size_type(1) << msb);
     }
 
 
-    // Dynamic sized array (segments)
-    //! @return segment index of given index in the array
     static size_type segment_index_of( size_type index ) {
         return size_type( __TBB_Log2( uintptr_t(index|1) ) );
     }
 
-    //! @return the first array index of given segment
     static size_type segment_base( size_type k ) {
         return (size_type(1)<<k & ~size_type(1));
     }
 
-    //! @return segment size
     static size_type segment_size( size_type k ) {
         return k? size_type(1)<<k : 2;
     }
@@ -1496,34 +1306,26 @@ private:
         return (it.get_node_ptr() != NULL);
     }
 
-    // Utilities for keys
-
-    // A regular order key has its original hash value reversed and the last bit set
     sokey_t split_order_key_regular(sokey_t order_key) const {
         return __TBB_ReverseBits(order_key) | 0x1;
     }
 
-    // A dummy order key has its original hash value reversed and the last bit unset
     sokey_t split_order_key_dummy(sokey_t order_key) const {
         return __TBB_ReverseBits(order_key) & ~sokey_t(0x1);
     }
 
-    // Shared variables
-    atomic<size_type>                                             my_number_of_buckets;       // Current table size
-    solist_t                                                      my_solist;                  // List where all the elements are kept
-    typename allocator_type::template rebind<raw_iterator>::other my_allocator;               // Allocator object for segments
-    float                                                         my_maximum_bucket_size;     // Maximum size of the bucket
-    atomic<raw_iterator*>                                         my_buckets[pointers_per_table]; // The segment table
+    atomic<size_type>                                             my_number_of_buckets;
+    solist_t                                                      my_solist;
+    typename allocator_type::template rebind<raw_iterator>::other my_allocator;
+    float                                                         my_maximum_bucket_size;
+    atomic<raw_iterator*>                                         my_buckets[pointers_per_table];
 };
 #if defined(_MSC_VER) && !defined(__INTEL_COMPILER)
-#pragma warning(pop) // warning 4127 is back
+#pragma warning(pop)
 #endif
 
-//! Hash multiplier
 static const size_t hash_multiplier = tbb::internal::select_size_t_constant<2654435769U, 11400714819323198485ULL>::value;
-} // namespace internal
-//! @endcond
-//! Hasher functions
+}
 template<typename T>
 inline size_t tbb_hasher( const T& t ) {
     return static_cast<size_t>( t ) * internal::hash_multiplier;
@@ -1544,11 +1346,10 @@ template<typename F, typename S>
 inline size_t tbb_hasher( const std::pair<F,S>& p ) {
     return tbb_hasher(p.first) ^ tbb_hasher(p.second);
 }
-} // namespace interface5
+}
 using interface5::tbb_hasher;
 
 
-// Template class for hash compare
 template<typename Key>
 class tbb_hash
 {
@@ -1561,5 +1362,5 @@ public:
     }
 };
 
-} // namespace tbb
-#endif// __TBB__concurrent_unordered_impl_H
+}
+#endif

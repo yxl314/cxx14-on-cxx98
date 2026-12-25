@@ -1,21 +1,7 @@
-// Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
-// 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
-// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
-
-// atomic 模块 1.1.1 const/volatile 回归测试：
-//   * const 对象只读 API（load / operator T / is_lock_free）；
-//   * C++14 volatile / const volatile 重载：atomic<T>、atomic<bool>、
-//     atomic<T*>、atomic_flag 的完整操作族（C++20 移除，本库按 C++14 提供）；
-//   * 非成员 atomic_* 函数的 volatile 指针重载。
-// 只包含公开聚合头 <cxx14/atomic/atomic.hpp>；无平台/编译器分支。
-
 #include <gtest/gtest.h>
 
 #include <cxx14/atomic/atomic.hpp>
 
-// const atomic<T>：C++14 的只读 API（load/operator T/is_lock_free）为 const。
 TEST(AtomicConstVolatile, ConstObjectReadApis)
 {
   const cxx14::atomic<int> ci(5);
@@ -33,8 +19,6 @@ TEST(AtomicConstVolatile, ConstObjectReadApis)
   EXPECT_TRUE(static_cast<int *>(cp) == &value);
 }
 
-// volatile atomic<int>：C++14 volatile 重载完整操作族。
-// CONTRACT: atomic:A32
 TEST(AtomicConstVolatile, VolatileIntegralOperations)
 {
   volatile cxx14::atomic<int> a(1);
@@ -66,7 +50,7 @@ TEST(AtomicConstVolatile, VolatileIntegralOperations)
   a &= 3;
   a |= 8;
   a ^= 1;
-  EXPECT_EQ(11, a.load()); /* ((6 & 3) | 8) ^ 1 = 11 */
+  EXPECT_EQ(11, a.load());
 
   ++a;
   EXPECT_EQ(12, a.load());
@@ -81,7 +65,6 @@ TEST(AtomicConstVolatile, VolatileIntegralOperations)
   EXPECT_EQ(14, a.load());
 }
 
-// const volatile atomic<T>：const 只读 API 在 volatile 对象上同样可用。
 TEST(AtomicConstVolatile, ConstVolatileObjectReadApis)
 {
   const volatile cxx14::atomic<int> a(9);
@@ -94,7 +77,6 @@ TEST(AtomicConstVolatile, ConstVolatileObjectReadApis)
   EXPECT_TRUE(p.load() == &value);
 }
 
-// volatile atomic<bool>：C++14 volatile 重载。
 TEST(AtomicConstVolatile, VolatileBoolOperations)
 {
   volatile cxx14::atomic<bool> b(false);
@@ -116,7 +98,6 @@ TEST(AtomicConstVolatile, VolatileBoolOperations)
   (void)b.is_lock_free();
 }
 
-// volatile atomic<T*>：C++14 volatile 重载（含指针算术族）。
 TEST(AtomicConstVolatile, VolatilePointerOperations)
 {
   int values[8] = {0, 0, 0, 0, 0, 0, 0, 0};
@@ -158,7 +139,6 @@ TEST(AtomicConstVolatile, VolatilePointerOperations)
   EXPECT_TRUE(p.load() == &values[3]);
 }
 
-// volatile atomic_flag：test_and_set / clear 的 C++14 volatile 重载。
 TEST(AtomicConstVolatile, VolatileAtomicFlagOperations)
 {
   volatile cxx14::atomic_flag flag;
@@ -168,7 +148,6 @@ TEST(AtomicConstVolatile, VolatileAtomicFlagOperations)
   EXPECT_FALSE(flag.test_and_set());
 }
 
-// 非成员 atomic_* 函数的 volatile 指针重载（C++14 [atomics.types.operations]）。
 TEST(AtomicConstVolatile, VolatileFreeFunctionOverloads)
 {
   volatile cxx14::atomic_flag flag;

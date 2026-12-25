@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """检查结果登记与报告（两种形态，供各门禁复用）。
 
 ``Results``  —— 逐项 PASS/FAIL 行 + A/B/C 分类小结（probe_std_deps 口径）；

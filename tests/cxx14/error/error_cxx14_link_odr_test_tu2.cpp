@@ -1,20 +1,3 @@
-// Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
-// 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
-// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
-
-// cxx14 error 模块 1.1.9 声明与链接（2-TU ODR）C++14 测试：辅助翻译单元。
-//
-// 与 error_cxx14_link_odr_test.cpp 由 tests/CMakeLists.txt 的
-// `<stem>_test_*.cpp` 自动链接（不改 CMake）。只包含公开聚合头
-// <cxx14/error/error.hpp>、标准头与（仅本文件/主文件共有的）用户枚举探针；
-// 不引用 detail/、不写平台/编译器/标准宏。
-//
-// 跨 TU 验证：类别单例、模板静态成员地址、默认实参、make 辅助、异常层级、
-// exception_ptr 的构造/比较/swap/重抛、throw_with_nested/rethrow_if_nested、
-// 用户枚举 is_error_code_enum 特化后的单参模板构造。
-
 #include <cxx14/error/error.hpp>
 
 #include <algorithm>
@@ -34,7 +17,7 @@ inline cxx14::error_code
 make_error_code(probe_errc __e) noexcept
 { return cxx14::error_code(static_cast<int>(__e), cxx14::generic_category()); }
 
-} // namespace cxx14_test_user_enum
+}
 
 namespace cxx14
 {
@@ -44,7 +27,7 @@ struct is_error_code_enum<cxx14_test_user_enum::probe_errc>
   : public true_type
 { };
 
-} // namespace cxx14
+}
 
 namespace cxx14_test_error_cxx14_link
 {
@@ -91,8 +74,6 @@ bool tu2_exception_ptr_has_value(const cxx14::exception_ptr &__a);
 
 int tu2_nested_flow();
 void tu2_throw_runtime_error(const char *__what);
-
-// ---------------------------------------------------------------------------
 
 const cxx14::error_category *tu2_generic_category()
 { return &cxx14::generic_category(); }
@@ -150,13 +131,11 @@ bool tu2_user_enum_trait()
 
 cxx14::error_code tu2_user_enum_code()
 {
-  // 单参模板构造 + ADL make_error_code（用户枚举特化）。
   return cxx14::error_code(cxx14_test_user_enum::probe_errc::fail);
 }
 
 cxx14::error_code tu2_user_enum_make_code()
 {
-  // 用户命名空间的 ADL make_error_code（与模板构造内 __e 的 ADL 同入口）。
   return cxx14_test_user_enum::make_error_code(
     cxx14_test_user_enum::probe_errc::fail);
 }
@@ -172,7 +151,6 @@ void tu2_rethrow_exception_ptr(cxx14::exception_ptr __p)
 
 void tu2_swap_exception_ptr(cxx14::exception_ptr &__a, cxx14::exception_ptr &__b)
 {
-  // 非限定调用经 ADL 命中 cxx14::__exception_ptr::swap（非 std::swap 泛型）。
   swap(__a, __b);
 }
 
@@ -193,7 +171,6 @@ int tu2_nested_flow()
 	}
       catch (...)
 	{
-	  // 在 catch 内调用：nested_exception() 的 current_exception() 捕获 7。
 	  cxx14::throw_with_nested(
 	    cxx14::system_error(9, cxx14::generic_category(), "outer"));
 	}
@@ -217,4 +194,4 @@ int tu2_nested_flow()
 void tu2_throw_runtime_error(const char *__what)
 { throw cxx14::runtime_error(__what); }
 
-} // namespace cxx14_test_error_cxx14_link
+}

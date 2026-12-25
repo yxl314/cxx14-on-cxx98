@@ -1,26 +1,11 @@
-/*
- * Copyright (c) 2016-2023 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #ifndef CPPSORT_FWD_H_
 #define CPPSORT_FWD_H_
 
-////////////////////////////////////////////////////////////
-// Headers
-////////////////////////////////////////////////////////////
 #include <chrono>
 #include <cstddef>
 
 namespace cppsort
 {
-    // This header contains forward declarations for every
-    // sorter and sorter adapter in the library, which helps
-    // to specialize some of the adapters or to provide
-    // information about some sorters without actually having
-    // to include the whole thing
-
-    ////////////////////////////////////////////////////////////
-    // Sorters
 
     struct adaptive_shivers_sorter;
     template<typename BufferProvider>
@@ -59,9 +44,6 @@ namespace cppsort
     template<typename BufferProvider>
     struct wiki_sorter;
 
-    ////////////////////////////////////////////////////////////
-    // Fixed-size sorters
-
     template<std::size_t N>
     struct low_comparisons_sorter;
     template<std::size_t N>
@@ -72,9 +54,6 @@ namespace cppsort
     struct odd_even_merge_network_sorter;
     template<std::size_t N>
     struct sorting_network_sorter;
-
-    ////////////////////////////////////////////////////////////
-    // Sorter adapters
 
     template<typename Sorter>
     struct container_aware_adapter;
@@ -101,9 +80,6 @@ namespace cppsort
     template<typename Sorter>
     struct verge_adapter;
 
-    ////////////////////////////////////////////////////////////
-    // Metrics
-
     namespace metrics
     {
         template<typename Sorter, typename CountType=std::size_t>
@@ -120,4 +96,4 @@ namespace cppsort
     }
 }
 
-#endif // CPPSORT_FWD_H_
+#endif

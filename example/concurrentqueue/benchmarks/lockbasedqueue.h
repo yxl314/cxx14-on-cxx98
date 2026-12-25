@@ -1,15 +1,8 @@
-// ©2013-2014 Cameron Desrochers.
-// Distributed under the simplified BSD license (see the LICENSE file that
-// should have come with this file).
-
 #pragma once
 
 #include "wrappers.h"
 #include <mutex>
 
-// Naïve implementation of a simple lock-based queue. A std::mutex is obtained for every
-// method. Note that while the queue size is not fixed, each enqueue operation allocates
-// memory, and each dequeue frees memory.
 template<typename T>
 class LockBasedQueue
 {
@@ -68,7 +61,6 @@ public:
 		}
 	}
 	
-	// Dummy token methods (not used)
 	bool enqueue(producer_token_t const&, T const&) { return false; }
 	bool try_enqueue(producer_token_t, T const&) { return false; }
 	bool try_dequeue(consumer_token_t, T& item) { return false; }

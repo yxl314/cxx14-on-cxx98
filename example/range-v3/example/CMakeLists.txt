@@ -2,7 +2,6 @@ set(CMAKE_FOLDER "example")
 
 add_subdirectory(view)
 
-# examples use a less draconian set of compiler warnings
 ranges_append_flag(RANGES_HAS_WNO_MISSING_BRACES -Wno-missing-braces)
 ranges_append_flag(RANGES_HAS_WNO_SHORTEN_64_TO_32 -Wno-shorten-64-to-32)
 ranges_append_flag(RANGES_HAS_WNO_GLOBAL_CONSTRUCTORS -Wno-global-constructors)
@@ -21,7 +20,6 @@ rv3_add_test(example.accumulate_ints accumulate_ints accumulate_ints.cpp)
 rv3_add_test(example.comprehension_conversion comprehension_conversion comprehension_conversion.cpp)
 rv3_add_test(example.sort_unique sort_unique sort_unique.cpp)
 
-# Guarded with a variable because the calendar example causes gcc to puke.
 if(RANGES_BUILD_CALENDAR_EXAMPLE)
     set(Boost_USE_STATIC_LIBS        ON)
     set(Boost_USE_MULTITHREADED     OFF)

@@ -1,15 +1,3 @@
-/// \file
-// Concepts library
-//
-//  Copyright Eric Niebler 2013-present
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-
 #ifndef CPP_TYPE_TRAITS_HPP
 #define CPP_TYPE_TRAITS_HPP
 
@@ -27,7 +15,6 @@ namespace concepts
         typename cxx14::remove_cv<
             typename ranges::cxx14_port::remove_reference<T>::type>::type;
 
-    /// \cond
     namespace detail
     {
         template<typename From, typename To>
@@ -83,7 +70,6 @@ namespace concepts
         template<typename From, typename To>
         using _copy_cv = meta::_t<_copy_cv_<From, To>>;
 
-        ////////////////////////////////////////////////////////////////////////////////////////
         template<typename T, typename U, typename = void>
         struct _builtin_common;
 
@@ -148,7 +134,7 @@ namespace concepts
         struct _builtin_common_2<T, U, meta::void_<_cond_res<T, U>>>
             : ranges::cxx14_port::decay<_cond_res<T, U>>
         {};
-        template<typename T, typename U, typename /* = void */>
+        template<typename T, typename U, typename >
         struct _builtin_common
             : _builtin_common_2<T, U>
         {};
@@ -188,7 +174,7 @@ namespace concepts
         struct _builtin_common_2<T, U, meta::void_<_cond_res<T, U>>>
             : ranges::cxx14_port::decay<_cond_res<T, U>>
         {};
-        template<typename T, typename U, typename /* = void */>
+        template<typename T, typename U, typename >
         struct _builtin_common
             : _builtin_common_2<T, U>
         {};
@@ -230,15 +216,7 @@ namespace concepts
         {};
     #endif
     }
-    /// \endcond
 
-    /// \addtogroup group-utility Utility
-    /// @{
-    ///
-
-    /// Users should specialize this to hook the \c common_with concept
-    /// until \c std gets a SFINAE-friendly \c cxx14::common_type and there's
-    /// some sane way to deal with cv and ref qualifiers.
     template<typename ...Ts>
     struct common_type
     {};
@@ -265,14 +243,6 @@ namespace concepts
         : meta::lazy::fold<meta::list<U, Vs...>, T, meta::quote<common_type_t>>
     {};
 
-    /// @}
-
-    /// \addtogroup group-utility Utility
-    /// @{
-    ///
-
-    /// Users can specialize this to hook the \c common_reference_with concept.
-    /// \sa `common_reference`
     template<
         typename T,
         typename U,
@@ -281,7 +251,6 @@ namespace concepts
     struct basic_common_reference
     {};
 
-    /// \cond
     namespace detail
     {
         using _rref =
@@ -349,10 +318,7 @@ namespace concepts
             : _builtin_common<T, U>
         {};
     }
-    /// \endcond
 
-    /// Users can specialize this to hook the \c common_reference_with concept.
-    /// \sa `basic_common_reference`
     template<typename ...Ts>
     struct common_reference
     {};
@@ -375,7 +341,6 @@ namespace concepts
     struct common_reference<T, U, Vs...>
         : meta::lazy::fold<meta::list<U, Vs...>, T, meta::quote<common_reference_t>>
     {};
-    /// @}
-} // namespace concepts
+}
 
 #endif

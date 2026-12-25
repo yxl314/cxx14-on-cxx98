@@ -15,7 +15,6 @@ OUT = os.path.join(ROOT, 'docs', '许可审计-1.1.0.md')
 
 STRICT = re.compile(r'(改造自|拷贝改造自|移植|派生|来源|源)[:：]?[^。\n]{0,120}'
                     r'(GCC 6\.4|libstdc\+\+|bits/|stl_|third_party/gcc|gthr)')
-# 明显与「来源」无关的说法，避免把「移植性」「源码依赖」当成自述派生
 FALSE = re.compile(r'(移植性|源码依赖|派生一次|不再按)')
 
 
@@ -38,7 +37,6 @@ def toks(lines):
     return s
 
 
-# --- GCC 参考树（排除 testsuite 与 java JNI 头） --------------------------------
 gcc = {}
 for r, d, fs in os.walk(GCC):
     rel = os.path.relpath(r, GCC)

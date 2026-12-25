@@ -1,14 +1,3 @@
-// Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
-// 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
-// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
-
-// container 序列半区：容器适配器 stack / queue / priority_queue 单元测试。
-//
-// 契约来源：docs/test-contract/container-associative.md §1.3（行 27–30；适配器
-// 并入本任务序列半区）。A 类（B：tag 载体 / 0~8 元 emplace / 比较器口径）。
-// 只使用公开聚合头；纯 C++98 + gtest。
 #include <gtest/gtest.h>
 
 #include <cxx14/container/container.hpp>
@@ -34,11 +23,8 @@ struct MultiLess
     return lhs.v0 < rhs.v0;
   }
 };
-} // namespace
+}
 
-// CONTRACT: container-associative:27
-// queue 基础面：类型别名、默认/底层容器构造、front/back、empty/size、push/emplace/
-// pop、tag 移动构造与赋值。
 TEST(SeqAdapters, QueueBasics)
 {
   typedef cxx14::queue<int> IntQueue;
@@ -57,14 +43,13 @@ TEST(SeqAdapters, QueueBasics)
   empty.push(3);
   EXPECT_FALSE(empty.empty());
   EXPECT_EQ(static_cast<IntQueue::size_type>(3), empty.size());
-  EXPECT_EQ(1, empty.front()); // FIFO
+  EXPECT_EQ(1, empty.front());
   EXPECT_EQ(3, empty.back());
 
   empty.pop();
   EXPECT_EQ(2, empty.front());
   EXPECT_EQ(static_cast<IntQueue::size_type>(2), empty.size());
 
-  // 底层容器可替换：list 也提供 front/back/push_back/pop_front。
   cxx14::list<int> storage;
   storage.push_back(7);
   storage.push_back(8);
@@ -73,7 +58,6 @@ TEST(SeqAdapters, QueueBasics)
   EXPECT_EQ(7, from_container.front());
   EXPECT_EQ(8, from_container.back());
 
-  // tag 移动构造 / 赋值：源被搬空（底层容器 tag 移动）。
   IntQueue source;
   source.push(4);
   source.push(5);
@@ -89,7 +73,6 @@ TEST(SeqAdapters, QueueBasics)
   EXPECT_EQ(4, assigned.front());
   EXPECT_TRUE(moved.empty());
 
-  // emplace 0~8 元。
   cxx14::queue<seq_support::Multi> emplace_queue;
   emplace_queue.emplace();
   emplace_queue.emplace(1);
@@ -105,9 +88,6 @@ TEST(SeqAdapters, QueueBasics)
   EXPECT_EQ(0, emplace_queue.front().argc);
 }
 
-// CONTRACT: container-associative:27
-// CONTRACT: container-associative:30
-// queue 六个比较运算符（== != < <= > >=）：按底层序列字典序。
 TEST(SeqAdapters, QueueComparisons)
 {
   typedef cxx14::queue<int> IntQueue;
@@ -118,7 +98,7 @@ TEST(SeqAdapters, QueueComparisons)
   IntQueue abc_again(abc);
   IntQueue abd(abc);
   abd.pop();
-  abd.push(4); // 1 2 4
+  abd.push(4);
 
   EXPECT_TRUE(abc == abc_again);
   EXPECT_FALSE(abc != abc_again);
@@ -134,9 +114,6 @@ TEST(SeqAdapters, QueueComparisons)
   EXPECT_FALSE(abc >= abd);
 }
 
-// CONTRACT: container-associative:28
-// stack 基础面：类型别名、默认/底层容器构造、top、empty/size、push/emplace/pop、
-// tag 移动构造与赋值。
 TEST(SeqAdapters, StackBasics)
 {
   typedef cxx14::stack<int> IntStack;
@@ -155,13 +132,12 @@ TEST(SeqAdapters, StackBasics)
   empty.push(3);
   EXPECT_FALSE(empty.empty());
   EXPECT_EQ(static_cast<IntStack::size_type>(3), empty.size());
-  EXPECT_EQ(3, empty.top()); // LIFO
+  EXPECT_EQ(3, empty.top());
 
   empty.pop();
   EXPECT_EQ(2, empty.top());
   EXPECT_EQ(static_cast<IntStack::size_type>(2), empty.size());
 
-  // 底层容器可替换：vector / list 都提供 back/push_back/pop_back。
   cxx14::vector<int> storage;
   storage.push_back(7);
   storage.push_back(8);
@@ -169,7 +145,6 @@ TEST(SeqAdapters, StackBasics)
   EXPECT_EQ(static_cast<std::size_t>(2), from_vector.size());
   EXPECT_EQ(8, from_vector.top());
 
-  // tag 移动构造 / 赋值。
   IntStack source;
   source.push(4);
   source.push(5);
@@ -184,7 +159,6 @@ TEST(SeqAdapters, StackBasics)
   EXPECT_EQ(5, assigned.top());
   EXPECT_TRUE(moved.empty());
 
-  // emplace 0~8 元。
   cxx14::stack<seq_support::Multi> emplace_stack;
   emplace_stack.emplace();
   emplace_stack.emplace(1);
@@ -199,9 +173,6 @@ TEST(SeqAdapters, StackBasics)
   EXPECT_EQ(8, emplace_stack.top().argc);
 }
 
-// CONTRACT: container-associative:28
-// CONTRACT: container-associative:30
-// stack 六个比较运算符：按底层序列字典序。
 TEST(SeqAdapters, StackComparisons)
 {
   typedef cxx14::stack<int> IntStack;
@@ -227,16 +198,12 @@ TEST(SeqAdapters, StackComparisons)
   EXPECT_FALSE(abc >= abd);
 }
 
-// CONTRACT: container-associative:29
-// priority_queue：默认大顶堆、比较器/比较器+容器/区间构造、top/empty/size、
-// push/emplace/pop、tag 移动构造与赋值。
 TEST(SeqAdapters, PriorityQueueBasics)
 {
   typedef cxx14::priority_queue<int> IntPriorityQueue;
   EXPECT_TRUE((cxx14::is_same<IntPriorityQueue::value_type, int>::value));
   EXPECT_TRUE((cxx14::is_same<IntPriorityQueue::container_type,
                               cxx14::vector<int> >::value));
-  // value_compare 是公开类型别名：默认比较器可用（B：具体类型属实现口径）。
   IntPriorityQueue::value_compare default_compare;
   EXPECT_TRUE(default_compare(1, 2));
   EXPECT_FALSE(default_compare(2, 1));
@@ -250,7 +217,7 @@ TEST(SeqAdapters, PriorityQueueBasics)
   max_heap.push(4);
   max_heap.push(2);
   EXPECT_EQ(static_cast<IntPriorityQueue::size_type>(4), max_heap.size());
-  EXPECT_EQ(4, max_heap.top()); // 默认大顶堆
+  EXPECT_EQ(4, max_heap.top());
 
   IntPriorityQueue::size_type popped = 0;
   int previous = max_heap.top();
@@ -263,7 +230,6 @@ TEST(SeqAdapters, PriorityQueueBasics)
     }
   EXPECT_EQ(static_cast<IntPriorityQueue::size_type>(4), popped);
 
-  // 定制比较器：greater -> 小顶堆（Compare 是模板实参）。
   typedef cxx14::priority_queue<int, cxx14::vector<int>, GreaterInt> MinQueue;
   GreaterInt greater;
   MinQueue min_heap(greater);
@@ -275,7 +241,6 @@ TEST(SeqAdapters, PriorityQueueBasics)
   min_heap.pop();
   EXPECT_EQ(2, min_heap.top());
 
-  // 比较器 + 底层容器构造。
   cxx14::vector<int> storage;
   storage.push_back(5);
   storage.push_back(1);
@@ -284,14 +249,12 @@ TEST(SeqAdapters, PriorityQueueBasics)
   EXPECT_EQ(static_cast<std::size_t>(3), from_container.size());
   EXPECT_EQ(1, from_container.top());
 
-  // 区间构造 / 区间 + 比较器。
   const int raw[] = {6, 2, 8, 4};
   IntPriorityQueue from_range(raw, raw + 4);
   EXPECT_EQ(8, from_range.top());
   MinQueue from_range_comp(raw, raw + 4, greater);
   EXPECT_EQ(2, from_range_comp.top());
 
-  // tag 移动构造 / 赋值。
   IntPriorityQueue source;
   source.push(10);
   source.push(7);
@@ -305,7 +268,6 @@ TEST(SeqAdapters, PriorityQueueBasics)
   EXPECT_EQ(10, assigned.top());
   EXPECT_TRUE(moved.empty());
 
-  // emplace 0~8 元（按 v0 比较）。
   cxx14::priority_queue<seq_support::Multi, cxx14::vector<seq_support::Multi>,
                         MultiLess>
       multi_heap;
@@ -323,8 +285,6 @@ TEST(SeqAdapters, PriorityQueueBasics)
   EXPECT_EQ(8, multi_heap.top().v0);
 }
 
-// CONTRACT: container-associative:29
-// priority_queue 的 swap（成员/非成员）与底层容器可替换（deque）。
 TEST(SeqAdapters, PriorityQueueSwapAndContainerReplacement)
 {
   typedef cxx14::priority_queue<int> IntPriorityQueue;
@@ -345,7 +305,6 @@ TEST(SeqAdapters, PriorityQueueSwapAndContainerReplacement)
   EXPECT_EQ(3, lhs.top());
   EXPECT_EQ(static_cast<std::size_t>(1), rhs.size());
 
-  // 底层容器替换：deque。
   cxx14::priority_queue<int, cxx14::deque<int> > deque_backed;
   deque_backed.push(2);
   deque_backed.push(5);
@@ -353,7 +312,6 @@ TEST(SeqAdapters, PriorityQueueSwapAndContainerReplacement)
   EXPECT_EQ(5, deque_backed.top());
   EXPECT_EQ(static_cast<std::size_t>(3), deque_backed.size());
 
-  // queue / stack 的 swap 也走成员与非成员两条入口。
   cxx14::queue<int> queue_lhs;
   queue_lhs.push(1);
   cxx14::queue<int> queue_rhs;

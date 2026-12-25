@@ -1,16 +1,3 @@
-/// \file
-// Range v3 library
-//
-//  Copyright Hui Xie 2021
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-//
-
 #ifndef RANGES_V3_VIEW_CHUNK_BY_HPP
 #define RANGES_V3_VIEW_CHUNK_BY_HPP
 
@@ -41,8 +28,6 @@
 namespace ranges
 {
 
-    /// \addtogroup group-views
-    /// @{
     template<typename Rng, typename Fun>
     struct chunk_by_view
       : view_facade<chunk_by_view<Rng, Fun>,
@@ -51,7 +36,6 @@ namespace ranges
     private:
         friend range_access;
         Rng rng_;
-        // cached version of the end of the first subrange / start of the second subrange
         detail::non_propagating_cache<iterator_t<Rng>> second_;
         semiregular_box_t<Fun> fun_;
 
@@ -136,8 +120,8 @@ namespace ranges
         struct chunk_by_base_fn
         {
             template(typename Rng, typename Fun)(
-                requires viewable_range<Rng> AND forward_range<Rng> AND //
-                    indirect_relation<Fun, iterator_t<Rng>>)            //
+                requires viewable_range<Rng> AND forward_range<Rng> AND
+                    indirect_relation<Fun, iterator_t<Rng>>)
             constexpr chunk_by_view<all_t<Rng>, Fun>
             operator()(Rng && rng, Fun fun) const
             {
@@ -156,12 +140,9 @@ namespace ranges
             }
         };
 
-        /// \relates chunk_by_fn
-        /// \ingroup group-views
         RANGES_INLINE_VARIABLE(chunk_by_fn, chunk_by)
-    } // namespace views
-    /// @}
-} // namespace ranges
+    }
+}
 
 #include <range/v3/detail/epilogue.hpp>
 #include <range/v3/detail/satisfy_boost_range.hpp>

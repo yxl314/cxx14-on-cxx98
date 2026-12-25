@@ -1,23 +1,3 @@
-// Range v3 library
-//
-//  Copyright Eric Niebler 2014-present
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-
-//===----------------------------------------------------------------------===//
-//
-//                     The LLVM Compiler Infrastructure
-//
-// This file is dual licensed under the MIT and the University of Illinois Open
-// Source Licenses. See LICENSE.TXT for details.
-//
-//===----------------------------------------------------------------------===//
-
 #include <memory>
 #include <algorithm>
 #include <range/v3/core.hpp>
@@ -123,7 +103,6 @@ int main()
     test_range<BidirectionalIterator<const int*>, Sentinel<const int*>>();
     test_range<RandomAccessIterator<const int*>, Sentinel<const int*>>();
 
-    // Works with projections?
     S s1[] = {S{1},S{2},S{3},S{4},S{-4},S{5},S{6},S{40},S{7},S{8},S{9}};
     int const i1[] = {1,2,3,4,5,6,7,8,9};
     ranges::mismatch_result<S const *, int const *> ps1

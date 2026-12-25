@@ -1,17 +1,3 @@
-/// \file
-// Range v3 library
-//
-//  Copyright Eric Niebler 2013-present
-//  Copyright Casey Carter 2016
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-//
-
 #ifndef RANGES_V3_ITERATOR_ACCESS_HPP
 #define RANGES_V3_ITERATOR_ACCESS_HPP
 
@@ -37,10 +23,7 @@
 
 namespace ranges
 {
-    /// \addtogroup group-iterator
-    /// @{
 
-    /// \cond
     namespace detail
     {
         template<typename I,
@@ -68,8 +51,7 @@ namespace ranges
         template<typename T>
         using iter_value_t_ = typename indirectly_readable_traits<T>::value_type;
 #endif
-    } // namespace detail
-    /// \endcond
+    }
 
     template<typename R>
     using iter_reference_t = detail::iter_reference_t_<R>;
@@ -77,11 +59,10 @@ namespace ranges
     template<typename R>
     using iter_value_t = detail::iter_value_t_<uncvref_t<R>>;
 
-    /// \cond
     namespace _iter_move_
     {
 #if RANGES_BROKEN_CPO_LOOKUP
-        void iter_move(); // unqualified name lookup block
+        void iter_move();
 #endif
 
         template<typename T>
@@ -96,12 +77,11 @@ namespace ranges
 
         struct fn
         {
-            // clang-format off
             template<typename I,
                      typename = detail::enable_if_t<is_adl_indirectly_movable_v<I &>>>
 #ifndef RANGES_WORKAROUND_CLANG_23135
             constexpr
-#endif // RANGES_WORKAROUND_CLANG_23135
+#endif
             auto CPP_auto_fun(operator())(I &&i)(const)
             (
                 return iter_move(i)
@@ -113,19 +93,16 @@ namespace ranges
                 typename R = iter_reference_t<I>>
 #ifndef RANGES_WORKAROUND_CLANG_23135
             constexpr
-#endif // RANGES_WORKAROUND_CLANG_23135
+#endif
             auto CPP_auto_fun(operator())(I &&i)(const)
             (
                 return static_cast<aux::move_t<R>>(aux::move(*i))
             )
-            // clang-format on
         };
-    } // namespace _iter_move_
-    /// \endcond
+    }
 
     RANGES_DEFINE_CPO(_iter_move_::fn, iter_move)
 
-    /// \cond
     namespace detail
     {
         template<typename I, typename O>
@@ -146,8 +123,7 @@ namespace ranges
             noexcept(*cxx14::declval<O &>() = iter_move(cxx14::declval<I &>()))>;
         template<typename I, typename O>
         auto is_nothrow_indirectly_movable_(...) -> ranges::cxx14_port::false_type;
-    } // namespace detail
-    /// \endcond
+    }
 
     template<typename I, typename O>
     RANGES_INLINE_VAR constexpr bool is_indirectly_movable_v =
@@ -166,30 +142,11 @@ namespace ranges
       : meta::bool_<is_nothrow_indirectly_movable_v<I, O>>
     {};
 
-    /// \cond
     namespace _iter_swap_
     {
         struct nope
         {};
 
-        // Q: Should std::reference_wrapper be considered a proxy wrt swapping rvalues?
-        // A: No. Its operator= is currently defined to reseat the references, so
-        //    std::swap(ra, rb) already means something when ra and rb are (lvalue)
-        //    reference_wrappers. That reseats the reference wrappers but leaves the
-        //    referents unmodified. Treating rvalue reference_wrappers differently would
-        //    be confusing.
-
-        // Q: Then why is it OK to "re"-define swap for pairs and tuples of references?
-        // A: Because as defined above, swapping an rvalue tuple of references has the
-        //    same semantics as swapping an lvalue tuple of references. Rather than
-        //    reseat the references, assignment happens *through* the references.
-
-        // Q: But I have an iterator whose operator* returns an rvalue
-        //    std::reference_wrapper<T>. How do I make it model indirectly_swappable?
-        // A: With an overload of iter_swap.
-
-        // Intentionally create an ambiguity with std::iter_swap, which is
-        // unconstrained.
         template<typename T, typename U>
         nope iter_swap(T, U) = delete;
 
@@ -203,17 +160,12 @@ namespace ranges
         template<typename T, typename U>
         nope try_adl_iter_swap_(long);
 
-        // Test whether an overload of iter_swap for a T and a U can be found
-        // via ADL with the iter_swap overload above participating in the
-        // overload set. This depends on user-defined iter_swap overloads
-        // being a better match than the overload in namespace std.
         template<typename T, typename U>
         RANGES_INLINE_VAR constexpr bool is_adl_indirectly_swappable_v =
             !RANGES_IS_SAME(nope, decltype(_iter_swap_::try_adl_iter_swap_<T, U>(42)));
 
         struct fn
         {
-            // *If* a user-defined iter_swap is found via ADL, call that:
             template<typename T, typename U>
             constexpr detail::enable_if_t<is_adl_indirectly_swappable_v<T, U>> operator()(
                 T && t, U && u) const noexcept(noexcept(iter_swap((T &&) t, (U &&) u)))
@@ -221,8 +173,6 @@ namespace ranges
                 (void)iter_swap((T &&) t, (U &&) u);
             }
 
-            // *Otherwise*, for readable types with swappable reference
-            // types, call ranges::swap(*a, *b)
             template<typename I0, typename I1>
             constexpr detail::enable_if_t<
                 !is_adl_indirectly_swappable_v<I0, I1> &&
@@ -232,11 +182,6 @@ namespace ranges
                 ranges::swap(*a, *b);
             }
 
-            // *Otherwise*, for readable types that are mutually
-            // indirectly_movable_storable, implement as:
-            //      iter_value_t<T0> tmp = iter_move(a);
-            //      *a = iter_move(b);
-            //      *b = std::move(tmp);
             template<typename I0, typename I1>
             constexpr detail::enable_if_t<
                 !is_adl_indirectly_swappable_v<I0, I1> &&
@@ -251,13 +196,10 @@ namespace ranges
                 *b = detail::move(v0);
             }
         };
-    } // namespace _iter_swap_
-    /// \endcond
+    }
 
-    /// \relates _iter_swap_::fn
     RANGES_DEFINE_CPO(_iter_swap_::fn, iter_swap)
 
-    /// \cond
     namespace detail
     {
         template<typename T, typename U>
@@ -271,8 +213,7 @@ namespace ranges
             -> meta::bool_<noexcept(iter_swap(cxx14::declval<T &>(), cxx14::declval<U &>()))>;
         template<typename T, typename U>
         auto is_nothrow_indirectly_swappable_(long) -> ranges::cxx14_port::false_type;
-    } // namespace detail
-    /// \endcond
+    }
 
     template<typename T, typename U>
     RANGES_INLINE_VAR constexpr bool is_indirectly_swappable_v =
@@ -297,10 +238,9 @@ namespace ranges
         using ranges::iter_reference_t;
         using ranges::iter_swap;
         using ranges::iter_value_t;
-    } // namespace cpp20
-    /// @}
-} // namespace ranges
+    }
+}
 
 #include <range/v3/detail/epilogue.hpp>
 
-#endif // RANGES_V3_ITERATOR_ACCESS_HPP
+#endif

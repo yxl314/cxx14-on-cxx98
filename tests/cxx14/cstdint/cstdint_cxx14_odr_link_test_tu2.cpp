@@ -1,20 +1,3 @@
-// Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
-// 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
-// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
-
-// 1.1.9 声明与链接 ODR 跨 TU 辅助 TU：链接进
-// tests/cxx14/cstdint/cstdint_cxx14_odr_link_test.cpp 目标，不单独注册 CTest。
-//
-// C++14 标准模式公开面：只经 `<cxx14/cstdint.hpp>`、宿主 `<cstdint>` 与标准头
-// 使用 28 个定宽整型别名与 55 个 MIN/MAX/常量构造宏（契约 #18）；不引用任何
-// 实现细节名（铁面测试规范 R14），不做条件编译分支。
-//
-// include 顺序与主 TU 相反：本 TU 先宿主 `<cstdint>` 后 `<cxx14/cstdint.hpp>`，
-// 与主 TU（库头在前）混链，验证跨 TU 不同 include 顺序的一致性：类型同型
-// （本 TU 侧 static_assert）、宏取值与字面量类型一致（跨 TU 对拍）。
-
 #include <cstdint>
 
 #include <cxx14/cstdint.hpp>
@@ -25,7 +8,6 @@
 namespace cstdint_odr14
 {
 
-// ── 28 别名与宿主 <cstdint> 逐一同一（本 TU 侧编译期证据）──
 static_assert(std::is_same<cxx14::int8_t, std::int8_t>::value,
               "cxx14::int8_t must be std::int8_t");
 static_assert(std::is_same<cxx14::int16_t, std::int16_t>::value,
@@ -83,7 +65,6 @@ static_assert(std::is_same<cxx14::intmax_t, std::intmax_t>::value,
 static_assert(std::is_same<cxx14::uintmax_t, std::uintmax_t>::value,
               "cxx14::uintmax_t must be std::uintmax_t");
 
-// ── `*_C` 常量构造宏字面量类型（C++14 [cstdint.syn]；本 TU 侧编译期证据）──
 static_assert(std::is_same<decltype(INT32_C(1)), std::int_least32_t>::value,
               "INT32_C literal type must be int_least32_t");
 static_assert(std::is_same<decltype(INT64_C(1)), std::int_least64_t>::value,
@@ -107,7 +88,6 @@ bool constant_macro_types_match_tu2()
   return true;
 }
 
-// ── 指针身份往返（cxx14:: 类型参数，主 TU 以 std:: 类型取址传入）──
 cxx14::int8_t *int8_identity_tu2(cxx14::int8_t *p)
 {
   return p;
@@ -168,7 +148,6 @@ cxx14::uintmax_t *uintmax_identity_tu2(cxx14::uintmax_t *p)
   return p;
 }
 
-// ── `*_C` 常量构造宏取值（本 TU 侧宏展开）──
 int int8_c_value_tu2()
 {
   return INT8_C(42);
@@ -209,7 +188,6 @@ cxx14::uintmax_t uintmax_c_value_tu2()
   return UINTMAX_C(12345678901234);
 }
 
-// ── MIN/MAX 宏取值（本 TU 侧宏展开，返回 cxx14:: 定宽类型）──
 cxx14::int8_t int8_min_tu2()
 {
   return INT8_MIN;
@@ -365,7 +343,6 @@ std::ptrdiff_t ptrdiff_max_tu2()
   return PTRDIFF_MAX;
 }
 
-// ── 尺寸与对齐读数（宿主头先 include 的 TU 侧）──
 std::size_t size_of_int_fast16_tu2()
 {
   return sizeof(cxx14::int_fast16_t);
@@ -406,4 +383,4 @@ std::size_t align_of_int_fast16_tu2()
   return alignof(cxx14::int_fast16_t);
 }
 
-} // namespace cstdint_odr14
+}

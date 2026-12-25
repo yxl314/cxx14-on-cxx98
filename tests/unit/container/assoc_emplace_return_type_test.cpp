@@ -1,22 +1,3 @@
-// Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
-// 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
-// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
-
-// container 关联/无序容器半区：emplace/emplace_hint 0~8 元返回类型与转发语义
-// 全族审计（HUNT-EX-EM-01 修复配套）。
-//
-// 背景：`unordered_multiset::emplace` 的 const& 8 元重载历史上把 multi 容器的
-// iterator 返回值误存为 `pair<iterator,bool>`（实例化即编译失败，HUNT-EX-EM-01）。
-// 本用例把 set/multiset/map/multimap 与四个 unordered_* 的 const& / 非 const&
-// emplace + emplace_hint 1~8 元 **全部实例化并运行**：
-//   * unique 容器（set/unordered_set/map/unordered_map）返回 pair<iterator,bool>，
-//     首插 second=true、重复插入 second=false；
-//   * multi 容器（multiset/unordered_multiset/map 系 multi）返回 iterator，指向
-//     新插入元素；
-//   * 非 const 左值与 const 左值分别命中非 const 引用档 / const& 档，值转发正确。
-// 只使用公开聚合头；纯 C++98 + gtest。
 #include <gtest/gtest.h>
 
 #include <cxx14/container/container.hpp>
@@ -26,7 +7,6 @@
 namespace
 {
 
-// 0~8 元定长构造载体：value = 各实参之和，便于校验转发值。
 struct E
 {
   E(int a) : v(a) { }
@@ -53,9 +33,8 @@ typedef cxx14::unordered_set<E, EHash, EEq> EUSet;
 typedef cxx14::unordered_multiset<E, EHash, EEq> EUMultiSet;
 typedef cxx14::unordered_map<int, E> EUMap;
 typedef cxx14::unordered_multimap<int, E> EUMultiMap;
-} // namespace
+}
 
-// CONTRACT: container-associative:6
 TEST(AssocEmplaceReturnType, SetUniqueAllArities)
 {
   int a10 = 10;
@@ -133,7 +112,6 @@ TEST(AssocEmplaceReturnType, SetUniqueAllArities)
   typedef ESet C;
   {
     C c;
-    // const& 1 元：返回 pair<iterator,bool>，首插 true、重复 false。
     cxx14::pair<C::iterator, bool> r = c.emplace(c10);
     EXPECT_TRUE(r.second);
     EXPECT_EQ(10, r.first->v);
@@ -141,23 +119,19 @@ TEST(AssocEmplaceReturnType, SetUniqueAllArities)
     r = c.emplace(c10);
     EXPECT_FALSE(r.second);
     EXPECT_EQ(10, r.first->v);
-    // 非 const 左值同元数：命中非 const 引用档，语义一致。
     C c2;
     cxx14::pair<C::iterator, bool> r2 = c2.emplace(a10);
     EXPECT_TRUE(r2.second);
     EXPECT_EQ(10, r2.first->v);
     EXPECT_TRUE(c2.size() == 1);
-    // emplace_hint const&/非 const 同元数：返回 iterator 且指向元素。
     C::iterator h = c2.emplace_hint(c2.begin(), c10);
     EXPECT_EQ(10, h->v);
     C::iterator h2 = c2.emplace_hint(c2.begin(), a10);
     EXPECT_EQ(10, h2->v);
-    // unique：同值重复插入被拒绝，size 仍为 1。
     EXPECT_EQ(static_cast<std::size_t>(1), c2.size());
   }
   {
     C c;
-    // const& 2 元：返回 pair<iterator,bool>，首插 true、重复 false。
     cxx14::pair<C::iterator, bool> r = c.emplace(c20, c21);
     EXPECT_TRUE(r.second);
     EXPECT_EQ(41, r.first->v);
@@ -165,23 +139,19 @@ TEST(AssocEmplaceReturnType, SetUniqueAllArities)
     r = c.emplace(c20, c21);
     EXPECT_FALSE(r.second);
     EXPECT_EQ(41, r.first->v);
-    // 非 const 左值同元数：命中非 const 引用档，语义一致。
     C c2;
     cxx14::pair<C::iterator, bool> r2 = c2.emplace(a20, a21);
     EXPECT_TRUE(r2.second);
     EXPECT_EQ(41, r2.first->v);
     EXPECT_TRUE(c2.size() == 1);
-    // emplace_hint const&/非 const 同元数：返回 iterator 且指向元素。
     C::iterator h = c2.emplace_hint(c2.begin(), c20, c21);
     EXPECT_EQ(41, h->v);
     C::iterator h2 = c2.emplace_hint(c2.begin(), a20, a21);
     EXPECT_EQ(41, h2->v);
-    // unique：同值重复插入被拒绝，size 仍为 1。
     EXPECT_EQ(static_cast<std::size_t>(1), c2.size());
   }
   {
     C c;
-    // const& 3 元：返回 pair<iterator,bool>，首插 true、重复 false。
     cxx14::pair<C::iterator, bool> r = c.emplace(c30, c31, c32);
     EXPECT_TRUE(r.second);
     EXPECT_EQ(93, r.first->v);
@@ -189,23 +159,19 @@ TEST(AssocEmplaceReturnType, SetUniqueAllArities)
     r = c.emplace(c30, c31, c32);
     EXPECT_FALSE(r.second);
     EXPECT_EQ(93, r.first->v);
-    // 非 const 左值同元数：命中非 const 引用档，语义一致。
     C c2;
     cxx14::pair<C::iterator, bool> r2 = c2.emplace(a30, a31, a32);
     EXPECT_TRUE(r2.second);
     EXPECT_EQ(93, r2.first->v);
     EXPECT_TRUE(c2.size() == 1);
-    // emplace_hint const&/非 const 同元数：返回 iterator 且指向元素。
     C::iterator h = c2.emplace_hint(c2.begin(), c30, c31, c32);
     EXPECT_EQ(93, h->v);
     C::iterator h2 = c2.emplace_hint(c2.begin(), a30, a31, a32);
     EXPECT_EQ(93, h2->v);
-    // unique：同值重复插入被拒绝，size 仍为 1。
     EXPECT_EQ(static_cast<std::size_t>(1), c2.size());
   }
   {
     C c;
-    // const& 4 元：返回 pair<iterator,bool>，首插 true、重复 false。
     cxx14::pair<C::iterator, bool> r = c.emplace(c40, c41, c42, c43);
     EXPECT_TRUE(r.second);
     EXPECT_EQ(166, r.first->v);
@@ -213,23 +179,19 @@ TEST(AssocEmplaceReturnType, SetUniqueAllArities)
     r = c.emplace(c40, c41, c42, c43);
     EXPECT_FALSE(r.second);
     EXPECT_EQ(166, r.first->v);
-    // 非 const 左值同元数：命中非 const 引用档，语义一致。
     C c2;
     cxx14::pair<C::iterator, bool> r2 = c2.emplace(a40, a41, a42, a43);
     EXPECT_TRUE(r2.second);
     EXPECT_EQ(166, r2.first->v);
     EXPECT_TRUE(c2.size() == 1);
-    // emplace_hint const&/非 const 同元数：返回 iterator 且指向元素。
     C::iterator h = c2.emplace_hint(c2.begin(), c40, c41, c42, c43);
     EXPECT_EQ(166, h->v);
     C::iterator h2 = c2.emplace_hint(c2.begin(), a40, a41, a42, a43);
     EXPECT_EQ(166, h2->v);
-    // unique：同值重复插入被拒绝，size 仍为 1。
     EXPECT_EQ(static_cast<std::size_t>(1), c2.size());
   }
   {
     C c;
-    // const& 5 元：返回 pair<iterator,bool>，首插 true、重复 false。
     cxx14::pair<C::iterator, bool> r = c.emplace(c50, c51, c52, c53, c54);
     EXPECT_TRUE(r.second);
     EXPECT_EQ(260, r.first->v);
@@ -237,23 +199,19 @@ TEST(AssocEmplaceReturnType, SetUniqueAllArities)
     r = c.emplace(c50, c51, c52, c53, c54);
     EXPECT_FALSE(r.second);
     EXPECT_EQ(260, r.first->v);
-    // 非 const 左值同元数：命中非 const 引用档，语义一致。
     C c2;
     cxx14::pair<C::iterator, bool> r2 = c2.emplace(a50, a51, a52, a53, a54);
     EXPECT_TRUE(r2.second);
     EXPECT_EQ(260, r2.first->v);
     EXPECT_TRUE(c2.size() == 1);
-    // emplace_hint const&/非 const 同元数：返回 iterator 且指向元素。
     C::iterator h = c2.emplace_hint(c2.begin(), c50, c51, c52, c53, c54);
     EXPECT_EQ(260, h->v);
     C::iterator h2 = c2.emplace_hint(c2.begin(), a50, a51, a52, a53, a54);
     EXPECT_EQ(260, h2->v);
-    // unique：同值重复插入被拒绝，size 仍为 1。
     EXPECT_EQ(static_cast<std::size_t>(1), c2.size());
   }
   {
     C c;
-    // const& 6 元：返回 pair<iterator,bool>，首插 true、重复 false。
     cxx14::pair<C::iterator, bool> r = c.emplace(c60, c61, c62, c63, c64, c65);
     EXPECT_TRUE(r.second);
     EXPECT_EQ(375, r.first->v);
@@ -261,23 +219,19 @@ TEST(AssocEmplaceReturnType, SetUniqueAllArities)
     r = c.emplace(c60, c61, c62, c63, c64, c65);
     EXPECT_FALSE(r.second);
     EXPECT_EQ(375, r.first->v);
-    // 非 const 左值同元数：命中非 const 引用档，语义一致。
     C c2;
     cxx14::pair<C::iterator, bool> r2 = c2.emplace(a60, a61, a62, a63, a64, a65);
     EXPECT_TRUE(r2.second);
     EXPECT_EQ(375, r2.first->v);
     EXPECT_TRUE(c2.size() == 1);
-    // emplace_hint const&/非 const 同元数：返回 iterator 且指向元素。
     C::iterator h = c2.emplace_hint(c2.begin(), c60, c61, c62, c63, c64, c65);
     EXPECT_EQ(375, h->v);
     C::iterator h2 = c2.emplace_hint(c2.begin(), a60, a61, a62, a63, a64, a65);
     EXPECT_EQ(375, h2->v);
-    // unique：同值重复插入被拒绝，size 仍为 1。
     EXPECT_EQ(static_cast<std::size_t>(1), c2.size());
   }
   {
     C c;
-    // const& 7 元：返回 pair<iterator,bool>，首插 true、重复 false。
     cxx14::pair<C::iterator, bool> r = c.emplace(c70, c71, c72, c73, c74, c75, c76);
     EXPECT_TRUE(r.second);
     EXPECT_EQ(511, r.first->v);
@@ -285,23 +239,19 @@ TEST(AssocEmplaceReturnType, SetUniqueAllArities)
     r = c.emplace(c70, c71, c72, c73, c74, c75, c76);
     EXPECT_FALSE(r.second);
     EXPECT_EQ(511, r.first->v);
-    // 非 const 左值同元数：命中非 const 引用档，语义一致。
     C c2;
     cxx14::pair<C::iterator, bool> r2 = c2.emplace(a70, a71, a72, a73, a74, a75, a76);
     EXPECT_TRUE(r2.second);
     EXPECT_EQ(511, r2.first->v);
     EXPECT_TRUE(c2.size() == 1);
-    // emplace_hint const&/非 const 同元数：返回 iterator 且指向元素。
     C::iterator h = c2.emplace_hint(c2.begin(), c70, c71, c72, c73, c74, c75, c76);
     EXPECT_EQ(511, h->v);
     C::iterator h2 = c2.emplace_hint(c2.begin(), a70, a71, a72, a73, a74, a75, a76);
     EXPECT_EQ(511, h2->v);
-    // unique：同值重复插入被拒绝，size 仍为 1。
     EXPECT_EQ(static_cast<std::size_t>(1), c2.size());
   }
   {
     C c;
-    // const& 8 元：返回 pair<iterator,bool>，首插 true、重复 false。
     cxx14::pair<C::iterator, bool> r = c.emplace(c80, c81, c82, c83, c84, c85, c86, c87);
     EXPECT_TRUE(r.second);
     EXPECT_EQ(668, r.first->v);
@@ -309,23 +259,19 @@ TEST(AssocEmplaceReturnType, SetUniqueAllArities)
     r = c.emplace(c80, c81, c82, c83, c84, c85, c86, c87);
     EXPECT_FALSE(r.second);
     EXPECT_EQ(668, r.first->v);
-    // 非 const 左值同元数：命中非 const 引用档，语义一致。
     C c2;
     cxx14::pair<C::iterator, bool> r2 = c2.emplace(a80, a81, a82, a83, a84, a85, a86, a87);
     EXPECT_TRUE(r2.second);
     EXPECT_EQ(668, r2.first->v);
     EXPECT_TRUE(c2.size() == 1);
-    // emplace_hint const&/非 const 同元数：返回 iterator 且指向元素。
     C::iterator h = c2.emplace_hint(c2.begin(), c80, c81, c82, c83, c84, c85, c86, c87);
     EXPECT_EQ(668, h->v);
     C::iterator h2 = c2.emplace_hint(c2.begin(), a80, a81, a82, a83, a84, a85, a86, a87);
     EXPECT_EQ(668, h2->v);
-    // unique：同值重复插入被拒绝，size 仍为 1。
     EXPECT_EQ(static_cast<std::size_t>(1), c2.size());
   }
 }
 
-// CONTRACT: container-associative:6
 TEST(AssocEmplaceReturnType, UnorderedSetUniqueAllArities)
 {
   int a10 = 10;
@@ -403,7 +349,6 @@ TEST(AssocEmplaceReturnType, UnorderedSetUniqueAllArities)
   typedef EUSet C;
   {
     C c;
-    // const& 1 元：返回 pair<iterator,bool>，首插 true、重复 false。
     cxx14::pair<C::iterator, bool> r = c.emplace(c10);
     EXPECT_TRUE(r.second);
     EXPECT_EQ(10, r.first->v);
@@ -411,23 +356,19 @@ TEST(AssocEmplaceReturnType, UnorderedSetUniqueAllArities)
     r = c.emplace(c10);
     EXPECT_FALSE(r.second);
     EXPECT_EQ(10, r.first->v);
-    // 非 const 左值同元数：命中非 const 引用档，语义一致。
     C c2;
     cxx14::pair<C::iterator, bool> r2 = c2.emplace(a10);
     EXPECT_TRUE(r2.second);
     EXPECT_EQ(10, r2.first->v);
     EXPECT_TRUE(c2.size() == 1);
-    // emplace_hint const&/非 const 同元数：返回 iterator 且指向元素。
     C::iterator h = c2.emplace_hint(c2.begin(), c10);
     EXPECT_EQ(10, h->v);
     C::iterator h2 = c2.emplace_hint(c2.begin(), a10);
     EXPECT_EQ(10, h2->v);
-    // unique：同值重复插入被拒绝，size 仍为 1。
     EXPECT_EQ(static_cast<std::size_t>(1), c2.size());
   }
   {
     C c;
-    // const& 2 元：返回 pair<iterator,bool>，首插 true、重复 false。
     cxx14::pair<C::iterator, bool> r = c.emplace(c20, c21);
     EXPECT_TRUE(r.second);
     EXPECT_EQ(41, r.first->v);
@@ -435,23 +376,19 @@ TEST(AssocEmplaceReturnType, UnorderedSetUniqueAllArities)
     r = c.emplace(c20, c21);
     EXPECT_FALSE(r.second);
     EXPECT_EQ(41, r.first->v);
-    // 非 const 左值同元数：命中非 const 引用档，语义一致。
     C c2;
     cxx14::pair<C::iterator, bool> r2 = c2.emplace(a20, a21);
     EXPECT_TRUE(r2.second);
     EXPECT_EQ(41, r2.first->v);
     EXPECT_TRUE(c2.size() == 1);
-    // emplace_hint const&/非 const 同元数：返回 iterator 且指向元素。
     C::iterator h = c2.emplace_hint(c2.begin(), c20, c21);
     EXPECT_EQ(41, h->v);
     C::iterator h2 = c2.emplace_hint(c2.begin(), a20, a21);
     EXPECT_EQ(41, h2->v);
-    // unique：同值重复插入被拒绝，size 仍为 1。
     EXPECT_EQ(static_cast<std::size_t>(1), c2.size());
   }
   {
     C c;
-    // const& 3 元：返回 pair<iterator,bool>，首插 true、重复 false。
     cxx14::pair<C::iterator, bool> r = c.emplace(c30, c31, c32);
     EXPECT_TRUE(r.second);
     EXPECT_EQ(93, r.first->v);
@@ -459,23 +396,19 @@ TEST(AssocEmplaceReturnType, UnorderedSetUniqueAllArities)
     r = c.emplace(c30, c31, c32);
     EXPECT_FALSE(r.second);
     EXPECT_EQ(93, r.first->v);
-    // 非 const 左值同元数：命中非 const 引用档，语义一致。
     C c2;
     cxx14::pair<C::iterator, bool> r2 = c2.emplace(a30, a31, a32);
     EXPECT_TRUE(r2.second);
     EXPECT_EQ(93, r2.first->v);
     EXPECT_TRUE(c2.size() == 1);
-    // emplace_hint const&/非 const 同元数：返回 iterator 且指向元素。
     C::iterator h = c2.emplace_hint(c2.begin(), c30, c31, c32);
     EXPECT_EQ(93, h->v);
     C::iterator h2 = c2.emplace_hint(c2.begin(), a30, a31, a32);
     EXPECT_EQ(93, h2->v);
-    // unique：同值重复插入被拒绝，size 仍为 1。
     EXPECT_EQ(static_cast<std::size_t>(1), c2.size());
   }
   {
     C c;
-    // const& 4 元：返回 pair<iterator,bool>，首插 true、重复 false。
     cxx14::pair<C::iterator, bool> r = c.emplace(c40, c41, c42, c43);
     EXPECT_TRUE(r.second);
     EXPECT_EQ(166, r.first->v);
@@ -483,23 +416,19 @@ TEST(AssocEmplaceReturnType, UnorderedSetUniqueAllArities)
     r = c.emplace(c40, c41, c42, c43);
     EXPECT_FALSE(r.second);
     EXPECT_EQ(166, r.first->v);
-    // 非 const 左值同元数：命中非 const 引用档，语义一致。
     C c2;
     cxx14::pair<C::iterator, bool> r2 = c2.emplace(a40, a41, a42, a43);
     EXPECT_TRUE(r2.second);
     EXPECT_EQ(166, r2.first->v);
     EXPECT_TRUE(c2.size() == 1);
-    // emplace_hint const&/非 const 同元数：返回 iterator 且指向元素。
     C::iterator h = c2.emplace_hint(c2.begin(), c40, c41, c42, c43);
     EXPECT_EQ(166, h->v);
     C::iterator h2 = c2.emplace_hint(c2.begin(), a40, a41, a42, a43);
     EXPECT_EQ(166, h2->v);
-    // unique：同值重复插入被拒绝，size 仍为 1。
     EXPECT_EQ(static_cast<std::size_t>(1), c2.size());
   }
   {
     C c;
-    // const& 5 元：返回 pair<iterator,bool>，首插 true、重复 false。
     cxx14::pair<C::iterator, bool> r = c.emplace(c50, c51, c52, c53, c54);
     EXPECT_TRUE(r.second);
     EXPECT_EQ(260, r.first->v);
@@ -507,23 +436,19 @@ TEST(AssocEmplaceReturnType, UnorderedSetUniqueAllArities)
     r = c.emplace(c50, c51, c52, c53, c54);
     EXPECT_FALSE(r.second);
     EXPECT_EQ(260, r.first->v);
-    // 非 const 左值同元数：命中非 const 引用档，语义一致。
     C c2;
     cxx14::pair<C::iterator, bool> r2 = c2.emplace(a50, a51, a52, a53, a54);
     EXPECT_TRUE(r2.second);
     EXPECT_EQ(260, r2.first->v);
     EXPECT_TRUE(c2.size() == 1);
-    // emplace_hint const&/非 const 同元数：返回 iterator 且指向元素。
     C::iterator h = c2.emplace_hint(c2.begin(), c50, c51, c52, c53, c54);
     EXPECT_EQ(260, h->v);
     C::iterator h2 = c2.emplace_hint(c2.begin(), a50, a51, a52, a53, a54);
     EXPECT_EQ(260, h2->v);
-    // unique：同值重复插入被拒绝，size 仍为 1。
     EXPECT_EQ(static_cast<std::size_t>(1), c2.size());
   }
   {
     C c;
-    // const& 6 元：返回 pair<iterator,bool>，首插 true、重复 false。
     cxx14::pair<C::iterator, bool> r = c.emplace(c60, c61, c62, c63, c64, c65);
     EXPECT_TRUE(r.second);
     EXPECT_EQ(375, r.first->v);
@@ -531,23 +456,19 @@ TEST(AssocEmplaceReturnType, UnorderedSetUniqueAllArities)
     r = c.emplace(c60, c61, c62, c63, c64, c65);
     EXPECT_FALSE(r.second);
     EXPECT_EQ(375, r.first->v);
-    // 非 const 左值同元数：命中非 const 引用档，语义一致。
     C c2;
     cxx14::pair<C::iterator, bool> r2 = c2.emplace(a60, a61, a62, a63, a64, a65);
     EXPECT_TRUE(r2.second);
     EXPECT_EQ(375, r2.first->v);
     EXPECT_TRUE(c2.size() == 1);
-    // emplace_hint const&/非 const 同元数：返回 iterator 且指向元素。
     C::iterator h = c2.emplace_hint(c2.begin(), c60, c61, c62, c63, c64, c65);
     EXPECT_EQ(375, h->v);
     C::iterator h2 = c2.emplace_hint(c2.begin(), a60, a61, a62, a63, a64, a65);
     EXPECT_EQ(375, h2->v);
-    // unique：同值重复插入被拒绝，size 仍为 1。
     EXPECT_EQ(static_cast<std::size_t>(1), c2.size());
   }
   {
     C c;
-    // const& 7 元：返回 pair<iterator,bool>，首插 true、重复 false。
     cxx14::pair<C::iterator, bool> r = c.emplace(c70, c71, c72, c73, c74, c75, c76);
     EXPECT_TRUE(r.second);
     EXPECT_EQ(511, r.first->v);
@@ -555,23 +476,19 @@ TEST(AssocEmplaceReturnType, UnorderedSetUniqueAllArities)
     r = c.emplace(c70, c71, c72, c73, c74, c75, c76);
     EXPECT_FALSE(r.second);
     EXPECT_EQ(511, r.first->v);
-    // 非 const 左值同元数：命中非 const 引用档，语义一致。
     C c2;
     cxx14::pair<C::iterator, bool> r2 = c2.emplace(a70, a71, a72, a73, a74, a75, a76);
     EXPECT_TRUE(r2.second);
     EXPECT_EQ(511, r2.first->v);
     EXPECT_TRUE(c2.size() == 1);
-    // emplace_hint const&/非 const 同元数：返回 iterator 且指向元素。
     C::iterator h = c2.emplace_hint(c2.begin(), c70, c71, c72, c73, c74, c75, c76);
     EXPECT_EQ(511, h->v);
     C::iterator h2 = c2.emplace_hint(c2.begin(), a70, a71, a72, a73, a74, a75, a76);
     EXPECT_EQ(511, h2->v);
-    // unique：同值重复插入被拒绝，size 仍为 1。
     EXPECT_EQ(static_cast<std::size_t>(1), c2.size());
   }
   {
     C c;
-    // const& 8 元：返回 pair<iterator,bool>，首插 true、重复 false。
     cxx14::pair<C::iterator, bool> r = c.emplace(c80, c81, c82, c83, c84, c85, c86, c87);
     EXPECT_TRUE(r.second);
     EXPECT_EQ(668, r.first->v);
@@ -579,23 +496,19 @@ TEST(AssocEmplaceReturnType, UnorderedSetUniqueAllArities)
     r = c.emplace(c80, c81, c82, c83, c84, c85, c86, c87);
     EXPECT_FALSE(r.second);
     EXPECT_EQ(668, r.first->v);
-    // 非 const 左值同元数：命中非 const 引用档，语义一致。
     C c2;
     cxx14::pair<C::iterator, bool> r2 = c2.emplace(a80, a81, a82, a83, a84, a85, a86, a87);
     EXPECT_TRUE(r2.second);
     EXPECT_EQ(668, r2.first->v);
     EXPECT_TRUE(c2.size() == 1);
-    // emplace_hint const&/非 const 同元数：返回 iterator 且指向元素。
     C::iterator h = c2.emplace_hint(c2.begin(), c80, c81, c82, c83, c84, c85, c86, c87);
     EXPECT_EQ(668, h->v);
     C::iterator h2 = c2.emplace_hint(c2.begin(), a80, a81, a82, a83, a84, a85, a86, a87);
     EXPECT_EQ(668, h2->v);
-    // unique：同值重复插入被拒绝，size 仍为 1。
     EXPECT_EQ(static_cast<std::size_t>(1), c2.size());
   }
 }
 
-// CONTRACT: container-associative:6
 TEST(AssocEmplaceReturnType, MultisetMultiAllArities)
 {
   int a10 = 10;
@@ -673,7 +586,6 @@ TEST(AssocEmplaceReturnType, MultisetMultiAllArities)
   typedef EMultiSet C;
   {
     C c;
-    // const& 1 元：返回 iterator（multi 语义），可直接迭代/取值。
     C::iterator it = c.emplace(c10);
     EXPECT_EQ(10, it->v);
     EXPECT_EQ(static_cast<std::size_t>(1), c.size());
@@ -691,7 +603,6 @@ TEST(AssocEmplaceReturnType, MultisetMultiAllArities)
   }
   {
     C c;
-    // const& 2 元：返回 iterator（multi 语义），可直接迭代/取值。
     C::iterator it = c.emplace(c20, c21);
     EXPECT_EQ(41, it->v);
     EXPECT_EQ(static_cast<std::size_t>(1), c.size());
@@ -709,7 +620,6 @@ TEST(AssocEmplaceReturnType, MultisetMultiAllArities)
   }
   {
     C c;
-    // const& 3 元：返回 iterator（multi 语义），可直接迭代/取值。
     C::iterator it = c.emplace(c30, c31, c32);
     EXPECT_EQ(93, it->v);
     EXPECT_EQ(static_cast<std::size_t>(1), c.size());
@@ -727,7 +637,6 @@ TEST(AssocEmplaceReturnType, MultisetMultiAllArities)
   }
   {
     C c;
-    // const& 4 元：返回 iterator（multi 语义），可直接迭代/取值。
     C::iterator it = c.emplace(c40, c41, c42, c43);
     EXPECT_EQ(166, it->v);
     EXPECT_EQ(static_cast<std::size_t>(1), c.size());
@@ -745,7 +654,6 @@ TEST(AssocEmplaceReturnType, MultisetMultiAllArities)
   }
   {
     C c;
-    // const& 5 元：返回 iterator（multi 语义），可直接迭代/取值。
     C::iterator it = c.emplace(c50, c51, c52, c53, c54);
     EXPECT_EQ(260, it->v);
     EXPECT_EQ(static_cast<std::size_t>(1), c.size());
@@ -763,7 +671,6 @@ TEST(AssocEmplaceReturnType, MultisetMultiAllArities)
   }
   {
     C c;
-    // const& 6 元：返回 iterator（multi 语义），可直接迭代/取值。
     C::iterator it = c.emplace(c60, c61, c62, c63, c64, c65);
     EXPECT_EQ(375, it->v);
     EXPECT_EQ(static_cast<std::size_t>(1), c.size());
@@ -781,7 +688,6 @@ TEST(AssocEmplaceReturnType, MultisetMultiAllArities)
   }
   {
     C c;
-    // const& 7 元：返回 iterator（multi 语义），可直接迭代/取值。
     C::iterator it = c.emplace(c70, c71, c72, c73, c74, c75, c76);
     EXPECT_EQ(511, it->v);
     EXPECT_EQ(static_cast<std::size_t>(1), c.size());
@@ -799,7 +705,6 @@ TEST(AssocEmplaceReturnType, MultisetMultiAllArities)
   }
   {
     C c;
-    // const& 8 元：返回 iterator（multi 语义），可直接迭代/取值。
     C::iterator it = c.emplace(c80, c81, c82, c83, c84, c85, c86, c87);
     EXPECT_EQ(668, it->v);
     EXPECT_EQ(static_cast<std::size_t>(1), c.size());
@@ -817,7 +722,6 @@ TEST(AssocEmplaceReturnType, MultisetMultiAllArities)
   }
 }
 
-// CONTRACT: container-associative:6
 TEST(AssocEmplaceReturnType, UnorderedMultisetMultiAllArities)
 {
   int a10 = 10;
@@ -895,7 +799,6 @@ TEST(AssocEmplaceReturnType, UnorderedMultisetMultiAllArities)
   typedef EUMultiSet C;
   {
     C c;
-    // const& 1 元：返回 iterator（multi 语义），可直接迭代/取值。
     C::iterator it = c.emplace(c10);
     EXPECT_EQ(10, it->v);
     EXPECT_EQ(static_cast<std::size_t>(1), c.size());
@@ -913,7 +816,6 @@ TEST(AssocEmplaceReturnType, UnorderedMultisetMultiAllArities)
   }
   {
     C c;
-    // const& 2 元：返回 iterator（multi 语义），可直接迭代/取值。
     C::iterator it = c.emplace(c20, c21);
     EXPECT_EQ(41, it->v);
     EXPECT_EQ(static_cast<std::size_t>(1), c.size());
@@ -931,7 +833,6 @@ TEST(AssocEmplaceReturnType, UnorderedMultisetMultiAllArities)
   }
   {
     C c;
-    // const& 3 元：返回 iterator（multi 语义），可直接迭代/取值。
     C::iterator it = c.emplace(c30, c31, c32);
     EXPECT_EQ(93, it->v);
     EXPECT_EQ(static_cast<std::size_t>(1), c.size());
@@ -949,7 +850,6 @@ TEST(AssocEmplaceReturnType, UnorderedMultisetMultiAllArities)
   }
   {
     C c;
-    // const& 4 元：返回 iterator（multi 语义），可直接迭代/取值。
     C::iterator it = c.emplace(c40, c41, c42, c43);
     EXPECT_EQ(166, it->v);
     EXPECT_EQ(static_cast<std::size_t>(1), c.size());
@@ -967,7 +867,6 @@ TEST(AssocEmplaceReturnType, UnorderedMultisetMultiAllArities)
   }
   {
     C c;
-    // const& 5 元：返回 iterator（multi 语义），可直接迭代/取值。
     C::iterator it = c.emplace(c50, c51, c52, c53, c54);
     EXPECT_EQ(260, it->v);
     EXPECT_EQ(static_cast<std::size_t>(1), c.size());
@@ -985,7 +884,6 @@ TEST(AssocEmplaceReturnType, UnorderedMultisetMultiAllArities)
   }
   {
     C c;
-    // const& 6 元：返回 iterator（multi 语义），可直接迭代/取值。
     C::iterator it = c.emplace(c60, c61, c62, c63, c64, c65);
     EXPECT_EQ(375, it->v);
     EXPECT_EQ(static_cast<std::size_t>(1), c.size());
@@ -1003,7 +901,6 @@ TEST(AssocEmplaceReturnType, UnorderedMultisetMultiAllArities)
   }
   {
     C c;
-    // const& 7 元：返回 iterator（multi 语义），可直接迭代/取值。
     C::iterator it = c.emplace(c70, c71, c72, c73, c74, c75, c76);
     EXPECT_EQ(511, it->v);
     EXPECT_EQ(static_cast<std::size_t>(1), c.size());
@@ -1021,7 +918,6 @@ TEST(AssocEmplaceReturnType, UnorderedMultisetMultiAllArities)
   }
   {
     C c;
-    // const& 8 元：返回 iterator（multi 语义），可直接迭代/取值。
     C::iterator it = c.emplace(c80, c81, c82, c83, c84, c85, c86, c87);
     EXPECT_EQ(668, it->v);
     EXPECT_EQ(static_cast<std::size_t>(1), c.size());
@@ -1039,7 +935,6 @@ TEST(AssocEmplaceReturnType, UnorderedMultisetMultiAllArities)
   }
 }
 
-// CONTRACT: container-associative:6
 TEST(AssocEmplaceReturnType, MapUniqueAllArities)
 {
   int a21 = 21;
@@ -1226,7 +1121,6 @@ TEST(AssocEmplaceReturnType, MapUniqueAllArities)
   }
 }
 
-// CONTRACT: container-associative:6
 TEST(AssocEmplaceReturnType, UnorderedMapUniqueAllArities)
 {
   int a21 = 21;
@@ -1413,7 +1307,6 @@ TEST(AssocEmplaceReturnType, UnorderedMapUniqueAllArities)
   }
 }
 
-// CONTRACT: container-associative:6
 TEST(AssocEmplaceReturnType, MultimapMultiAllArities)
 {
   int a21 = 21;
@@ -1579,7 +1472,6 @@ TEST(AssocEmplaceReturnType, MultimapMultiAllArities)
   }
 }
 
-// CONTRACT: container-associative:6
 TEST(AssocEmplaceReturnType, UnorderedMultimapMultiAllArities)
 {
   int a21 = 21;

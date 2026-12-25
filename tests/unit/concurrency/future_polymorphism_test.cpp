@@ -1,25 +1,3 @@
-// Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
-// 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
-// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
-
-// concurrency · C++98 档公开多态面与虚派发测试（1.1.7 virtual/override/final 审查配套）
-//
-// 用途：
-//   * 锁定 C++98 模式下 future_error 的虚析构与多态删除语义（delete 基类指针
-//     触发派生析构）、what() 覆写经 future_error&/logic_error&/exception& 的
-//     虚派发；
-//   * 锁定 error_category 的虚删与 future_category() 虚派发（name/message/
-//     default_error_condition/equivalent），以及用户派生类别经 error_code/
-//     future_error 的可用性；
-//   * 锁定 broken_promise 路径仍按 future_error 抛出并可按逻辑基类捕获。
-//
-// 说明：C++98 无 override/final 关键字，本文件按 C++98 虚覆写语法编写；C++14 档
-// 的 override/final 编译期语义面由 tests/cxx14/concurrency/
-// concurrency_cxx14_override_final_test.cpp 锁定。本文件只经公开聚合头，不引用
-// 内部名（CXX14_DETAIL_* / cxx14::detail::）。
-
 #include <cxx14/concurrency/concurrency.hpp>
 #include <cxx14/error/error.hpp>
 
@@ -78,10 +56,8 @@ class user_error_category : public cxx14::error_category
   int *_dtors;
 };
 
-} // namespace
+}
 
-// future_error 的可观察多态面：what() 经三档基类引用一致派发，code/category 保真。
-// CONTRACT: concurrency:20
 TEST(FuturePolymorphism, FutureErrorBaseReferenceDispatch)
 {
   cxx14::future_error __err(
@@ -115,8 +91,6 @@ TEST(FuturePolymorphism, FutureErrorBaseReferenceDispatch)
   EXPECT_TRUE(__caught);
 }
 
-// broken_promise：promise 未 set 即销毁，future::get() 抛 future_error。
-// CONTRACT: concurrency:20
 TEST(FuturePolymorphism, BrokenPromiseThrowsFutureError)
 {
   cxx14::promise<int> *__p = new cxx14::promise<int>();
@@ -143,8 +117,6 @@ TEST(FuturePolymorphism, BrokenPromiseThrowsFutureError)
   EXPECT_TRUE(__caught);
 }
 
-// 用户派生 future_error：what() 覆写经各基类引用派发；经基类指针删除命中派生析构。
-// CONTRACT: concurrency:20
 TEST(FuturePolymorphism, UserDerivedFutureErrorVirtualDispatchAndDeletion)
 {
   int __dtors = 0;
@@ -194,9 +166,6 @@ TEST(FuturePolymorphism, UserDerivedFutureErrorVirtualDispatchAndDeletion)
   EXPECT_TRUE(__caught);
 }
 
-// 用户派生 error_category：name/message/default_error_condition 经基类引用虚派发；
-// 经基类指针删除命中派生析构；error_code/future_error 携带用户类别自洽。
-// CONTRACT: concurrency:20
 TEST(FuturePolymorphism, UserErrorCategoryVirtualDispatchAndDeletion)
 {
   int __dtors = 0;
@@ -226,8 +195,6 @@ TEST(FuturePolymorphism, UserErrorCategoryVirtualDispatchAndDeletion)
   EXPECT_EQ(__dtors, 2);
 }
 
-// future_category() 提供的虚派发面：单例、name/message、error_code/error_condition 自洽。
-// CONTRACT: concurrency:20
 TEST(FuturePolymorphism, FutureCategoryVirtualDispatch)
 {
   const cxx14::error_category &__cat = cxx14::future_category();

@@ -1,13 +1,6 @@
-/*
- * Copyright (c) 2016-2022 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #ifndef CPPSORT_PROBES_MAX_H_
 #define CPPSORT_PROBES_MAX_H_
 
-////////////////////////////////////////////////////////////
-// Headers
-////////////////////////////////////////////////////////////
 #include <algorithm>
 #include <functional>
 #include <iterator>
@@ -44,29 +37,19 @@ namespace probe
                 return 0;
             }
 
-            ////////////////////////////////////////////////////////////
-            // Indirectly sort the iterators
-
-            // Copy the iterators in a vector
             cppsort::detail::immovable_vector<ForwardIterator> iterators(size);
             for (auto it = first; it != last; ++it) {
                 iterators.emplace_back(it);
             }
 
-            // Sort the iterators on pointed values
             cppsort::detail::pdqsort(
                 iterators.begin(), iterators.end(),
                 compare, utility::indirect{} | projection
             );
 
-            ////////////////////////////////////////////////////////////
-            // Maximum distance an element has to travel in order to
-            // reach its sorted position
-
             difference_type max_dist = 0;
             difference_type it_pos = 0;
             for (auto it = first; it != last; ++it) {
-                // Find the range where *first belongs once sorted
                 auto rng = cppsort::detail::equal_range(
                     iterators.begin(), iterators.end(), proj(*it),
                     compare, utility::indirect{} | projection
@@ -74,7 +57,6 @@ namespace probe
                 auto pos_min = rng.first - iterators.begin();
                 auto pos_max = rng.second - iterators.begin();
 
-                // If *first isn't into one of its sorted positions, computed the closest
                 if (it_pos < pos_min) {
                     max_dist = (cxx14::max)(pos_min - it_pos, max_dist);
                 } else if (it_pos >= pos_max) {
@@ -139,4 +121,4 @@ namespace probe
     }
 }}
 
-#endif // CPPSORT_PROBES_MAX_H_
+#endif

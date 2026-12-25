@@ -1,17 +1,3 @@
-// Range v3 library
-//
-//  Copyright Eric Niebler 2014-present
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-
-// HACKHACKHACK silence false positive:
-//   error: ‘<anonymous>.ranges::istream_view<int>::cursor::rng_’ may be used uninitialized in this function
-// triggered on line 39.
 #if defined(__GNUC__) && !defined(__clang__) && __GNUC__ >= 7
 #include <range/v3/detail/config.hpp>
 RANGES_DIAGNOSTIC_IGNORE("-Wmaybe-uninitialized")
@@ -95,7 +81,6 @@ int main()
     }
 
     {
-        // Check with a mutable predicate
         int rgi[] = {0,1,2,3,4,5,6,7,8,9};
         bool flag = false;
         auto mutable_only = views::replace_if(rgi, [flag](int) mutable { return flag = !flag;}, 42);

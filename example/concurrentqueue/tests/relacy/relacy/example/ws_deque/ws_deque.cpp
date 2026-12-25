@@ -57,7 +57,6 @@ public:
                 size_t mask = VAR(m_mask);
                 atomic<T>* newArray = new atomic<T> [arraySize * 2];
                 atomic<T>* arr = m_array($);
-                //!!! for (size_t i = 0; i != arraySize; ++i)
                 for (size_t i = 0; i != count; ++i)
                     newArray[i].store(arr[(i + head) & mask].load(memory_order_seq_cst), memory_order_relaxed);
                 delete [] VAR(m_array);

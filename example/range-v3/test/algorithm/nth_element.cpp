@@ -1,23 +1,3 @@
-// Range v3 library
-//
-//  Copyright Eric Niebler 2014-present
-//
-//  Use, modification and distribution is subject to the
-//  Boost Software License, Version 1.0. (See accompanying
-//  file LICENSE_1_0.txt or copy at
-//  http://www.boost.org/LICENSE_1_0.txt)
-//
-// Project home: https://github.com/ericniebler/range-v3
-
-//===----------------------------------------------------------------------===//
-//
-//                     The LLVM Compiler Infrastructure
-//
-// This file is dual licensed under the MIT and the University of Illinois Open
-// Source Licenses. See LICENSE.TXT for details.
-//
-//===----------------------------------------------------------------------===//
-
 #include <memory>
 #include <random>
 #include <algorithm>
@@ -51,7 +31,7 @@ namespace
         std::shuffle(array.get(), array.get()+N, gen);
         CHECK(ranges::nth_element(ranges::make_subrange(array.get(), array.get()+N), array.get()+M) == array.get()+N);
         CHECK((unsigned)array[M] == M);
-        ranges::nth_element(array.get(), array.get()+N, array.get()+N); // first, last, end
+        ranges::nth_element(array.get(), array.get()+N, array.get()+N);
     }
 
     void
@@ -88,7 +68,6 @@ int main()
     test(1000);
     test(1009);
 
-    // Works with projections?
     const int N = 257;
     const int M = 56;
     S ia[N];

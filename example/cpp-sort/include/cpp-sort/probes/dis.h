@@ -1,13 +1,6 @@
-/*
- * Copyright (c) 2016-2026 Morwenn
- * SPDX-License-Identifier: MIT
- */
 #ifndef CPPSORT_PROBES_DIS_H_
 #define CPPSORT_PROBES_DIS_H_
 
-////////////////////////////////////////////////////////////
-// Headers
-////////////////////////////////////////////////////////////
 #include <algorithm>
 #include <functional>
 #include <iterator>
@@ -37,7 +30,6 @@ namespace probe
                                     Compare compare, Projection projection)
             -> ::cppsort::detail::difference_type_t<ForwardIterator>
         {
-            // Simple algorithm in O(n log n) time and O(1) space
 
             auto res = 0;
             auto res_it = first;
@@ -67,14 +59,10 @@ namespace probe
             auto&& comp = utility::as_function(compare);
             auto&& proj = utility::as_function(projection);
 
-            // Space-optimized version of the algorithm described in *Roughly Sorting:
-            // Sequential and Parallel Approach* by T. Altman and Y. Igarashi
-
             if (size < 2) {
                 return 0;
             }
 
-            // Algorithm LR: cumulative max from left to right
             cppsort::detail::immovable_vector<BidirectionalIterator> lr_cummax(size);
             lr_cummax.emplace_back(first);
             for (auto it = cxx14::next(first); it != last; ++it) {
@@ -85,19 +73,14 @@ namespace probe
                 }
             }
 
-            // Merged algorithms without extra storage:
-            // - RL: cumulative min from right to left
-            // - DM: max distance of an inversion
             difference_type res = 0;
             difference_type i = size;
-            auto rl_it = cxx14::prev(last); // Iterator to the current RL element
-            auto rl_min_it = rl_it; // Iterator to the current minimum of RL
+            auto rl_it = cxx14::prev(last);
+            auto rl_min_it = rl_it;
             for (auto j = i; j > 0; --j) {
                 while (j <= i && not comp(proj(*lr_cummax[j - 1]), proj(*rl_min_it))
                        && (j == 1 || not comp(proj(*rl_min_it), proj(*lr_cummax[j - 2])))) {
-                    // Compute the next value of DM
                     res = (cxx14::max)(res, i - j);
-                    // Compute the next value of RL
                     if (--i <= res) {
                         return res;
                     }
@@ -195,4 +178,4 @@ namespace probe
     }
 }}
 
-#endif // CPPSORT_PROBES_DIS_H_
+#endif
