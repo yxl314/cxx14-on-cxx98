@@ -1,8 +1,0 @@
-#ifndef BOOST_VERSION_HPP
-#define BOOST_VERSION_HPP
-
-#define BOOST_VERSION 106000
-
-#define BOOST_LIB_VERSION "1_60"
-
-#endif

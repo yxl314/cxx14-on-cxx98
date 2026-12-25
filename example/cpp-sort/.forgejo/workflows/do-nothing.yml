@@ -1,4 +1,0 @@
-name: Do Nothing
-
-on:
-  workflow_dispatch:

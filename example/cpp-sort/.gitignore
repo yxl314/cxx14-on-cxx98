@@ -1,7 +1,0 @@
-build*
-
-results
-
-*.csv
-tools/*.pdf
-tools/*.txt

@@ -1,3 +1,0 @@
-#define __TBB_SYMBOL( sym ) _##sym
-#include "mac64-tbb-export.lst"
-

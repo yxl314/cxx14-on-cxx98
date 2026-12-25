@@ -1,5 +1,0 @@
-coverage:
-  ignore:
-    - "tests"
-    - "include/cpp-sort/detail/low_comparisons/sort9.h"
-    - "include/cpp-sort/detail/sorting_network/*"

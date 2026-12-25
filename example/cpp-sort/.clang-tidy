@@ -1,8 +1,0 @@
-Checks: >
-  -*,
-  bugprone-*,
-  clang-analyzer-*,
-  modernize-*,
-  performance-*,
-  portability-*,
-  -modernize-avoid-c-arrays

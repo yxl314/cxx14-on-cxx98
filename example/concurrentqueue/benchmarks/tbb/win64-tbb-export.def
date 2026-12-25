@@ -1,5 +1,0 @@
-EXPORTS
-
-#define __TBB_SYMBOL( sym ) sym
-#include "win64-tbb-export.lst"
-

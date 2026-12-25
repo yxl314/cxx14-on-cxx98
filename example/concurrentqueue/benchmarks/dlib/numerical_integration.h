@@ -1,6 +1,0 @@
-#ifndef DLIB_INTEGRATE_FUNCTION_ADAPT_SIMPSON_HEADER
-#define DLIB_INTEGRATE_FUNCTION_ADAPT_SIMPSON_HEADER
-
-#include "numerical_integration/integrate_function_adapt_simpson.h"
-
-#endif
