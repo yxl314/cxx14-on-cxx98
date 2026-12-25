@@ -54,7 +54,9 @@ target_link_libraries(app PRIVATE cxx14::cxx14)     # 整库；或按模块 cxx1
 include/cxx14/       伞头 cxx14.hpp、version.hpp、17 个公开模块、detail/ 内部实现层
 src/                 唯一 TU libs.cpp（版本标识 + placeholders 外部定义；库目标 cxx14_smart_ptr，导出名 cxx14::cxx14）
 tests/               全部测试与门禁：unit/<module>/、integration/、negative/、oracle 差分资产
-tools/               Python 门禁/探针（无编译依赖）：layout、层叠、平台、API、覆盖率、反假绿…
+gates/               Python 门禁/探针（按模块分目录，无编译依赖）：
+                     source_cross_platform/ test_cross_platform/ header_invocation/
+                     anti_fake_green/ license_and_legal/ coverage/ common/
 example/             三个开源项目的移植验证基线（不参与本仓构建）
 cmake/               模块/安装/包配置助手（兼容 CMake 2.8.12）
 third_party/         vendored：GCC 6.4 基线参考、googletest 1.8.1
@@ -72,7 +74,7 @@ docs/                API 差分/模拟分析、测试规范与逐模块契约
 ```
 
 **不要**直接包含细头（如 `<cxx14/container/vector.hpp>`）或 `detail/` 实现头：它们不承诺兼容。
-该纪律由 `tools/check_layout.py` 机器校验。
+该纪律由 `gates/header_invocation/check_layout.py` 机器校验。
 
 ## 模块
 
@@ -105,14 +107,14 @@ docs/                API 差分/模拟分析、测试规范与逐模块契约
 - **C++14 标准模式测试**：`tests/cxx14/`（源文件级 `-std=c++14`；精确类类型 trait 矩阵、右值/移动、异常规范、constexpr/auto/返回类型、virtual/override/final、标准属性/对齐/TLS 与 std 对拍；
   旧编译器按语言能力自动不注册）；
 - **契约覆盖对账**：`docs/test-contract/<module>.md` §1 的 A/B 契约行由测试中的
-  `// CONTRACT: <契约文件 stem>:<行号>` 标记覆盖（`tools/check_contract_refs.py`）。
+  `// CONTRACT: <契约文件 stem>:<行号>` 标记覆盖（`gates/test_cross_platform/check_contract_refs.py`）。
 
 测试由 `BUILD_TESTING` 控制（默认开）；`-DCXX14_ENABLE_INFRA_TESTS=ON` 追加 14 项 INFRA 门禁
 （**门禁要求 Python >= 3.11**，且只在现代机器上运行；老旧工具链只要求 ctest 通过，不注册门禁、
 不做兼容垫片；Python < 3.11 时 configure 会打印明确 STATUS 并不注册门禁）
-（布局/包含粒度/纯净度/契约/反假绿/平台/layer/标准库依赖/安装包/负向/tools 审计/API 清单；
+（布局/包含粒度/纯净度/契约/反假绿/平台/layer/标准库依赖/安装包/负向/门禁审计/API 清单；
 **1.1.10 发布口径**：ctest 509（292 unit + 17 integration + 41 regression + 159 C++14 标准模式）+ 14 infra = 523（本机 `cxx14-1110-final` 实测 523/523 项、55.39 s；三机 8 配置合计 3754 项次，0 failed），coverage 独立配置本轮未执行；旧编译器 350 = 509 − 159 个 C++14 TU；**1.1.9 历史口径**：ctest 477（283 unit + 17 integration + 41 regression + 136 C++14 标准模式）+ 14 infra = 491（本机实测 491/491 全部通过，50.86 s；三机 8 配置合计 3544 项次，0 failed），coverage 独立配置本轮未执行；旧编译器 341 = 477 − 136 个 C++14 TU；**1.1.8 历史口径**：ctest 447（273 unit + 17 integration + 41 regression + 116 C++14）+ 13 infra = 460（本机 459 通过 + 1 skipped；三机 3344 项次）；**1.1.7 历史口径**：ctest 427（273 unit + 17 integration + 41 regression + 96 C++14）+ 13 infra = 440（三机 3224 项次）；**1.1.6 历史口径**：ctest 403（269 unit + 17 integration + 41 regression + 76 C++14）+ 13 infra = 416；**1.1.5 历史口径**：ctest 382（含 55 项 C++14）+ 13 infra = 395），`-DCXX14_ENABLE_COVERAGE=ON` 追加覆盖率门禁。门禁脚本用法见
-`tools/README.md` 与各脚本 `--help`。
+`gates/README.md` 与各脚本 `--help`。
 
 ## 平台与编译器
 
@@ -165,7 +167,7 @@ docs/                API 差分/模拟分析、测试规范与逐模块契约
 | [docs/验证/1.1.6-three-machine.md](docs/验证/1.1.6-three-machine.md) | 1.1.6 三机严格验证报告（历史快照） |
 | [example/README.md](example/README.md) | 三个开源项目的 1.1.0 移植验证快照 |
 | [九机验证报告.md](九机验证报告.md) | 1.1.0 快照：九机 64 位 / 五机 32 位严格档、Sanitizer、门禁与覆盖率 |
-| [tools/README.md](tools/README.md) | 门禁/探针脚本文档 |
+| [gates/README.md](gates/README.md) | 门禁/探针脚本文档 |
 
 ## 许可与溯源
 
@@ -174,4 +176,4 @@ docs/                API 差分/模拟分析、测试规范与逐模块契约
 GPL-3.0-or-later WITH GCC-exception-3.1` 行；派生文件保留 GCC 版权行与 RLE 声明，
 自研文件署名 `yxl <yxl3.14@qq.com>`。再分发必须随附 [COPYING3](COPYING3)（GPLv3 全文）
 与 [COPYING.RUNTIME](COPYING.RUNTIME)（GCC RLE v3.1）。派生/自研清单与下游使用条件见
-[LICENSE](LICENSE)。逐文件许可声明由 `tools/check_license_headers.py` 校验。版本号单一事实源为 `include/cxx14/version.hpp`。
+[LICENSE](LICENSE)。逐文件许可声明由 `gates/license_and_legal/check_license_headers.py` 校验。版本号单一事实源为 `include/cxx14/version.hpp`。

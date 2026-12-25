@@ -52,10 +52,10 @@ TEST(ContainerRegression, HuntR1C101VectorPushBackInvalidatesIterators)
   example 移植复验的回归用 `// REGRESSION: HUNT-EX-<编号>`（如 `HUNT-EX-B8` ↔
   `hunt_ex_b8_test.cpp`）。一个 TEST 可写多条标记（同一缺陷多面），但每条独占一行、不得合并。
 - 回归用例**不使用** `// CONTRACT:` 标记：契约覆盖对账
-  （`tools/check_contract_refs.py`）只扫 `tests/unit/**`、`tests/integration/**`；
+  （`gates/test_cross_platform/check_contract_refs.py`）只扫 `tests/unit/**`、`tests/integration/**`；
   回归标记不参与契约行覆盖统计，也不得用来冒充契约覆盖。
 
-## 硬约束（与单元/集成完全一致，机器门禁 `tools/test_purity.py` 校验）
+## 硬约束（与单元/集成完全一致，机器门禁 `gates/test_cross_platform/test_purity.py` 校验）
 
 1. **gtest 1.8.1 + 纯 C++98**：不使用 C++11 及以后语法；入口由 `gtest_main` 提供，
    **不得自带 `main()`**。
@@ -92,7 +92,7 @@ cmake --build build -j3
 ctest --test-dir build -L cxx14_regression          # 只跑回归用例
 ctest --test-dir build -L cxx14_public              # 单元 + 回归（公开面）
 ctest --test-dir build                              # 全量（226 = 218 C++98 + 8 C++14 标准模式）
-python3 tools/test_purity.py --repo . --module <module> --gate   # 规范自查
+python3 gates/test_cross_platform/test_purity.py --repo . --module <module> --gate   # 规范自查
 ```
 
 回归用例默认参与 `ctest` 全量与 `-L cxx14_public`（当前默认构建 **226 项** =
@@ -107,5 +107,5 @@ infra 构建（`-DCXX14_ENABLE_INFRA_TESTS=ON`）为 **237 项** = 226 + 11 个�
 2. 在触发缺陷的最小输入上写断言（修复前失败、修复后通过），失败信息能直接指向
    回退点；
 3. 标记 `// REGRESSION: HUNT-...`（一行一个）；
-4. 重新 `cmake` 后跑 `ctest -L cxx14_regression`、`tools/test_purity.py --gate`、
-   `tools/check_test_includes.py`、`tools/fake_green_guard.py --build-dir <build> --gate`。
+4. 重新 `cmake` 后跑 `ctest -L cxx14_regression`、`gates/test_cross_platform/test_purity.py --gate`、
+   `gates/header_invocation/check_test_includes.py`、`gates/anti_fake_green/fake_green_guard.py --build-dir <build> --gate`。

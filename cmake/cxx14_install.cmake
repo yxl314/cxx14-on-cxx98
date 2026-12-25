@@ -64,7 +64,7 @@ else()
     message(FATAL_ERROR
       "${_cxx14_bad_n} 个头文件缺逐文件许可声明（首批：${_cxx14_bad_first}）："
       "按 GPLv3 §5a 必须在每个源文件内署名与声明许可；"
-      "先跑 python3 tools/check_license_headers.py 检查，补齐逐文件声明后再 configure")
+      "先跑 python3 gates/license_and_legal/check_license_headers.py 检查，补齐逐文件声明后再 configure")
   endif()
   unset(_cxx14_hdrs)
   install(FILES

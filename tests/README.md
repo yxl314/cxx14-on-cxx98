@@ -2,7 +2,7 @@
 
 本目录是 cxx14_on_cxx98 的唯一测试树：**测试只描述公开接口契约，不因编译器、
 平台、语言模式或运行时能力差异而改写、裁剪或跳过断言**。测试源码、CMake 与
-README 一律遵守 `docs/铁面测试规范.md`；机器门禁为 `tools/test_purity.py`
+README 一律遵守 `docs/铁面测试规范.md`；机器门禁为 `gates/test_cross_platform/test_purity.py`
 （`--gate` / `--selftest`）。
 
 ## 1. 铁面规则（R1–R16，逐条对应门禁）
@@ -39,7 +39,7 @@ README 一律遵守 `docs/铁面测试规范.md`；机器门禁为 `tools/test_p
   旧资产；已删支持头不得复活。
 - **R9 禁测试侧宏与弱化**：不得引用测试侧注入/能力/配置宏（统一前缀为
   `CXX14_` 且非公开 API，完整清单见 `docs/铁面测试规范.md` §2（R9）与
-  `tools/test_purity.py` R9）；
+  `gates/test_cross_platform/test_purity.py` R9）；
   禁常量条件 `if (false/0/true/1)`、`|| true`/`&& false`/`&& true`、`!(...) ||`、
   空断言、空操作宏、在宏内按常量条件/跳过/提前 `return` 弱化断言、TEST 内提前
   `return`。**无条件断言 helper 宏合法**：所有机器展开同一断言集、含真实断言
@@ -75,7 +75,7 @@ README 一律遵守 `docs/铁面测试规范.md`；机器门禁为 `tools/test_p
 | `tests/integration/<topic>_test.cpp` | 跨模块集成（gtest，C++98） | 自动 GLOB；`cxx14_integration` |
 | `tests/regression/<module>/hunt_r*_<bugid>_test.cpp` | 已修缺陷回归 | 自动 GLOB；`cxx14_public;cxx14_regression;cxx14_module_<module>` |
 | `tests/cxx14/<module>/<topic>_test.cpp` | C++14 标准模式对拍 | 自动 GLOB；`cxx14_public;cxx14_std14;cxx14_module_<module>` |
-| `tests/negative/<module>/*.cpp` | 必须编译失败的负向用例 | `tools/run_negative_tests.py` 驱动 |
+| `tests/negative/<module>/*.cpp` | 必须编译失败的负向用例 | `gates/test_cross_platform/run_negative_tests.py` 驱动 |
 | `tests/support/` | 共享 helper 头（白名单） | `timing_handshake.hpp`、`allocator_replacement_spec.hpp` |
 
 - 辅助 TU：`<stem>_<xxx>.cpp`（不匹配 `*_test.cpp`）自动链接进同目录
@@ -141,7 +141,7 @@ ctest --test-dir build -j1 --output-on-failure -L cxx14_timing
 | 门禁 | 作用 |
 | --- | --- |
 | `negative_tests` | `tests/negative/**` 必须编译失败 + NEG-EXPECT/NEG-LINE |
-| `test_purity_guard` | 本 README 的铁面规则 R1–R16（`tools/test_purity.py --gate`） |
+| `test_purity_guard` | 本 README 的铁面规则 R1–R16（`gates/test_cross_platform/test_purity.py --gate`） |
 | `contract_refs` | `docs/test-contract/*.md` A/B 行 ↔ `// CONTRACT:` 标记（unit/integration/cxx14；回归/负向/辅助 TU 不纳入覆盖） |
 | `fake_green_guard` | CTest 登记 ↔ 测试源对账；源全归属；无测试侧注入变量 |
 | `test_include_guard` | 只许公开聚合头 |
@@ -150,18 +150,18 @@ ctest --test-dir build -j1 --output-on-failure -L cxx14_timing
 | `install_export_guard` | 安装包下游 `find_package` 端到端 |
 | `tools_audit_guard` / `tools_tests_audit_guard` | 工具与工具测试质量审计 |
 
-工具自检：`pytest tools/tests -q`（含 `test_test_purity.py`、
+工具自检：`pytest gates/common/tests -q`（含 `test_test_purity.py`、
 `test_fake_green_guard.py`、`test_check_contract_refs.py` 的 `--selftest` 正反例）。
 
 ## 6. 契约驱动与新增用例
 
 - 契约来源：`docs/test-contract/<module>.md` 的 §1 A/B 契约行；测试文件在
-  `TEST` 上方写 `// CONTRACT: <stem>:<row>`，`tools/check_contract_refs.py`
+  `TEST` 上方写 `// CONTRACT: <stem>:<row>`，`gates/test_cross_platform/check_contract_refs.py`
   校验覆盖与幽灵标记（回归/负向文件不承接契约覆盖）。C++14 对拍标记可放
   `tests/cxx14/**`（须贴在含 `TEST()` 的文件上）。
 - 零 allowlist：违规只能改测试/文档，不得在门禁里加豁免；数据/异常类型
-  白名单与旧规则词表集中在 `tools/gate/profiles/cxx14.json`（变更需评审）。
+  白名单与旧规则词表集中在 `gates/common/gate/profiles/cxx14.json`（变更需评审）。
 - 负向用例：只验证标准/契约明确禁止的用法编译失败；诊断措辞用语义正则
-  （`NEG-EXPECT`/`NEG-STD` 语义见 `tools/README.md` 与 `docs/铁面测试规范.md` §4）。
+  （`NEG-EXPECT`/`NEG-STD` 语义见 `gates/README.md` 与 `docs/铁面测试规范.md` §4）。
 - 回归用例：针对真实修复的 P0（`hunt_r*_<bugid>_test.cpp`）或契约锁定；
   独立运行 `ctest -L cxx14_regression`。

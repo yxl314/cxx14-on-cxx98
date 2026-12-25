@@ -2,7 +2,7 @@
 
 本目录是「平台/编译器差异」的唯一收口：原始平台宏 → 归一化能力宏/单值 ID →
 业务头派生使用。业务头不出现原始宏、系统头、裸属性/汇编，也不做编译器身份/后端
-选择分支；`tools/platform_guard.py` 把纪律变成门禁（R1–R8 FAIL，R9 建议级）。
+选择分支；`gates/source_cross_platform/platform_guard.py` 把纪律变成门禁（R1–R8 FAIL，R9 建议级）。
 
 ## 分层与职责
 
@@ -153,14 +153,14 @@ ctest --test-dir build-infra --output-on-failure -j6          # 含门禁 416 �
 门禁（infra 组，也可手工跑）：
 
 ```bash
-python3 tools/platform_guard.py --repo . --gate && python3 tools/platform_guard.py --selftest
-python3 tools/layer_guard.py --repo . --gate
-python3 tools/probe_std_deps.py --repo . --gate
-python3 tools/install_export_guard.py --repo . --gate
-python3 tools/fake_green_guard.py --repo . --build-dir build-infra --cxx g++ --gate
-python3 tools/check_layout.py --repo . && python3 tools/check_test_includes.py --repo .
-python3 tools/check_contract_refs.py --repo . && python3 tools/test_purity.py --repo . --gate
-python3 tools/run_negative_tests.py --repo . --cxx g++ --jobs 4
+python3 gates/source_cross_platform/platform_guard.py --repo . --gate && python3 gates/source_cross_platform/platform_guard.py --selftest
+python3 gates/header_invocation/layer_guard.py --repo . --gate
+python3 gates/source_cross_platform/probe_std_deps.py --repo . --gate
+python3 gates/license_and_legal/install_export_guard.py --repo . --gate
+python3 gates/anti_fake_green/fake_green_guard.py --repo . --build-dir build-infra --cxx g++ --gate
+python3 gates/header_invocation/check_layout.py --repo . && python3 gates/header_invocation/check_test_includes.py --repo .
+python3 gates/test_cross_platform/check_contract_refs.py --repo . && python3 gates/test_cross_platform/test_purity.py --repo . --gate
+python3 gates/test_cross_platform/run_negative_tests.py --repo . --cxx g++ --jobs 4
 ```
 
 平台/特性退化编译（`probe_std_deps` 的 S8/S9 自动覆盖，也可手工复现）：

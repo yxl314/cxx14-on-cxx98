@@ -21,7 +21,7 @@ trait、标准版本行为差异等），在 `-std=c++14` 下同时编译被测�
   三机（centos6 GCC 4.4/Clang 3.4、win11 MSVC/GCC/Clang、macOS AppleClang）
   可移植编译，跨平台差异靠锁 GCC 6.4 常量/标准保证语义消除，而不是条件分支。
 
-## 1. 铁面规则（与 `tests/README.md` 相同；`tools/test_purity.py` 全量扫描）
+## 1. 铁面规则（与 `tests/README.md` 相同；`gates/test_cross_platform/test_purity.py` 全量扫描）
 
 - 只 include 公开聚合头（`cxx14/<module>/<module>.hpp` 等）、标准 C++ 头、
   gtest 头、`tests` 内本地 helper（`tests/support` 仅 profile 白名单）。
@@ -81,7 +81,7 @@ trait、标准版本行为差异等），在 `-std=c++14` 下同时编译被测�
    定义/未指定行为）。
 4. 重新 `cmake` 后自动注册（GLOB）；`// CONTRACT: <stem>:<row>` 可贴在含
    `TEST()` 的文件上覆盖 A/B 契约行（`check_contract_refs` 已扫描本目录）。
-5. 运行 `python3 tools/test_purity.py --repo . --module <module> --gate` 与本
+5. 运行 `python3 gates/test_cross_platform/test_purity.py --repo . --module <module> --gate` 与本
    目录用例目标，确认 R1–R16 全 PASS。
 
 ## 4. 与其它目录的分工

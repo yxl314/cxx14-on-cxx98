@@ -189,9 +189,9 @@ message(STATUS "cxx14 tests：单元 ${_unit_n} 个 TU，集成 ${_integ_n} 个 
                "回归 ${_regr_n} 个 TU，C++14 标准模式 ${_std14_n} 个 TU")
 
 if(CXX14_ENABLE_COVERAGE AND Python3_Interpreter_FOUND
-   AND EXISTS "${CXX14_TOOLS_DIR}/coverage_report.py")
+   AND EXISTS "${CXX14_GATES_DIR}/coverage/coverage_report.py")
   cxx14_add_test_command(coverage_gate
-    ${Python3_EXECUTABLE} "${CXX14_TOOLS_DIR}/coverage_report.py"
+    ${Python3_EXECUTABLE} "${CXX14_GATES_DIR}/coverage/coverage_report.py"
     --repo "${CXX14_REPO_ROOT}" --build-dir "${CMAKE_BINARY_DIR}" --gate)
   set_tests_properties(coverage_gate PROPERTIES TIMEOUT 900)
   cxx14_set_test_labels(coverage_gate "cxx14_coverage")
@@ -201,63 +201,63 @@ cxx14_python_gate_env(CXX14_PY_GATE_ENV)
 
 if(CXX14_ENABLE_INFRA_TESTS)
 
-  if(CXX14_PY_GUARDS_OK AND EXISTS "${CXX14_TOOLS_DIR}/run_negative_tests.py")
+  if(CXX14_PY_GUARDS_OK AND EXISTS "${CXX14_GATES_DIR}/test_cross_platform/run_negative_tests.py")
     cxx14_add_test_command(negative_tests ${Python3_EXECUTABLE}
-      "${CXX14_TOOLS_DIR}/run_negative_tests.py" --repo "${CXX14_REPO_ROOT}"
+      "${CXX14_GATES_DIR}/test_cross_platform/run_negative_tests.py" --repo "${CXX14_REPO_ROOT}"
       --cxx ${CMAKE_CXX_COMPILER} --jobs 3 --gate)
     set_tests_properties(negative_tests PROPERTIES TIMEOUT 900
                          ENVIRONMENT "${CXX14_PY_GATE_ENV}")
     cxx14_set_test_labels(negative_tests "cxx14_infra")
   endif()
 
-  if(CXX14_PY_GUARDS_OK AND EXISTS "${CXX14_TOOLS_DIR}/check_layout.py")
+  if(CXX14_PY_GUARDS_OK AND EXISTS "${CXX14_GATES_DIR}/header_invocation/check_layout.py")
     cxx14_add_test_command(layout_guard ${Python3_EXECUTABLE}
-      "${CXX14_TOOLS_DIR}/check_layout.py" --repo "${CXX14_REPO_ROOT}")
+      "${CXX14_GATES_DIR}/header_invocation/check_layout.py" --repo "${CXX14_REPO_ROOT}")
     cxx14_set_test_labels(layout_guard "cxx14_infra")
   endif()
 
-  if(CXX14_PY_GUARDS_OK AND EXISTS "${CXX14_TOOLS_DIR}/check_test_includes.py")
+  if(CXX14_PY_GUARDS_OK AND EXISTS "${CXX14_GATES_DIR}/header_invocation/check_test_includes.py")
     cxx14_add_test_command(test_include_guard ${Python3_EXECUTABLE}
-      "${CXX14_TOOLS_DIR}/check_test_includes.py" --repo "${CXX14_REPO_ROOT}")
+      "${CXX14_GATES_DIR}/header_invocation/check_test_includes.py" --repo "${CXX14_REPO_ROOT}")
     cxx14_set_test_labels(test_include_guard "cxx14_infra")
   endif()
 
-  if(CXX14_PY_GUARDS_OK AND EXISTS "${CXX14_TOOLS_DIR}/test_purity.py")
+  if(CXX14_PY_GUARDS_OK AND EXISTS "${CXX14_GATES_DIR}/test_cross_platform/test_purity.py")
     cxx14_add_test_command(test_purity_guard ${Python3_EXECUTABLE}
-      "${CXX14_TOOLS_DIR}/test_purity.py" --repo "${CXX14_REPO_ROOT}" --gate)
+      "${CXX14_GATES_DIR}/test_cross_platform/test_purity.py" --repo "${CXX14_REPO_ROOT}" --gate)
     cxx14_set_test_labels(test_purity_guard "cxx14_infra")
   endif()
 
-  if(CXX14_PY_GUARDS_OK AND EXISTS "${CXX14_TOOLS_DIR}/check_contract_refs.py")
+  if(CXX14_PY_GUARDS_OK AND EXISTS "${CXX14_GATES_DIR}/test_cross_platform/check_contract_refs.py")
     cxx14_add_test_command(contract_refs ${Python3_EXECUTABLE}
-      "${CXX14_TOOLS_DIR}/check_contract_refs.py" --repo "${CXX14_REPO_ROOT}")
+      "${CXX14_GATES_DIR}/test_cross_platform/check_contract_refs.py" --repo "${CXX14_REPO_ROOT}")
     set_tests_properties(contract_refs PROPERTIES TIMEOUT 600)
     cxx14_set_test_labels(contract_refs "cxx14_infra")
   endif()
 
-  if(CXX14_PY_GUARDS_OK AND EXISTS "${CXX14_TOOLS_DIR}/fake_green_guard.py")
+  if(CXX14_PY_GUARDS_OK AND EXISTS "${CXX14_GATES_DIR}/anti_fake_green/fake_green_guard.py")
     cxx14_add_test_command(fake_green_guard ${Python3_EXECUTABLE}
-      "${CXX14_TOOLS_DIR}/fake_green_guard.py" --repo "${CXX14_REPO_ROOT}"
+      "${CXX14_GATES_DIR}/anti_fake_green/fake_green_guard.py" --repo "${CXX14_REPO_ROOT}"
       --build-dir "${CMAKE_BINARY_DIR}" --cxx ${CMAKE_CXX_COMPILER} --gate)
     set_tests_properties(fake_green_guard PROPERTIES TIMEOUT 1800)
     cxx14_set_test_labels(fake_green_guard "cxx14_infra")
   endif()
 
-  if(CXX14_PY_GUARDS_OK AND EXISTS "${CXX14_TOOLS_DIR}/platform_guard.py")
+  if(CXX14_PY_GUARDS_OK AND EXISTS "${CXX14_GATES_DIR}/source_cross_platform/platform_guard.py")
     cxx14_add_test_command(platform_guard ${Python3_EXECUTABLE}
-      "${CXX14_TOOLS_DIR}/platform_guard.py" --repo "${CXX14_REPO_ROOT}" --gate)
+      "${CXX14_GATES_DIR}/source_cross_platform/platform_guard.py" --repo "${CXX14_REPO_ROOT}" --gate)
     cxx14_set_test_labels(platform_guard "cxx14_infra")
   endif()
 
-  if(CXX14_PY_GUARDS_OK AND EXISTS "${CXX14_TOOLS_DIR}/layer_guard.py")
+  if(CXX14_PY_GUARDS_OK AND EXISTS "${CXX14_GATES_DIR}/header_invocation/layer_guard.py")
     cxx14_add_test_command(layer_guard ${Python3_EXECUTABLE}
-      "${CXX14_TOOLS_DIR}/layer_guard.py" --repo "${CXX14_REPO_ROOT}" --gate)
+      "${CXX14_GATES_DIR}/header_invocation/layer_guard.py" --repo "${CXX14_REPO_ROOT}" --gate)
     cxx14_set_test_labels(layer_guard "cxx14_infra")
   endif()
 
-  if(CXX14_PY_GUARDS_OK AND EXISTS "${CXX14_TOOLS_DIR}/probe_std_deps.py")
+  if(CXX14_PY_GUARDS_OK AND EXISTS "${CXX14_GATES_DIR}/source_cross_platform/probe_std_deps.py")
     cxx14_add_test_command(std_deps_guard ${Python3_EXECUTABLE}
-      "${CXX14_TOOLS_DIR}/probe_std_deps.py" --repo "${CXX14_REPO_ROOT}"
+      "${CXX14_GATES_DIR}/source_cross_platform/probe_std_deps.py" --repo "${CXX14_REPO_ROOT}"
       --cxx ${CMAKE_CXX_COMPILER} --link-check --hostile --gate)
     set_tests_properties(std_deps_guard PROPERTIES TIMEOUT 3600
                          ENVIRONMENT "${CXX14_PY_GATE_ENV}")
@@ -265,21 +265,21 @@ if(CXX14_ENABLE_INFRA_TESTS)
   endif()
 
   if(NOT CXX14_OLD_CMAKE AND CXX14_PY_GUARDS_OK
-     AND EXISTS "${CXX14_TOOLS_DIR}/install_export_guard.py")
+     AND EXISTS "${CXX14_GATES_DIR}/license_and_legal/install_export_guard.py")
     cxx14_add_test_command(install_export_guard ${Python3_EXECUTABLE}
-      "${CXX14_TOOLS_DIR}/install_export_guard.py" --repo "${CXX14_REPO_ROOT}"
+      "${CXX14_GATES_DIR}/license_and_legal/install_export_guard.py" --repo "${CXX14_REPO_ROOT}"
       --build-dir "${CMAKE_BINARY_DIR}" --cxx ${CMAKE_CXX_COMPILER} --gate)
     set_tests_properties(install_export_guard PROPERTIES TIMEOUT 900)
     cxx14_set_test_labels(install_export_guard "cxx14_infra")
   endif()
 
-  if(CXX14_PY_GUARDS_OK AND EXISTS "${CXX14_TOOLS_DIR}/tools_audit.py")
+  if(CXX14_PY_GUARDS_OK AND EXISTS "${CXX14_GATES_DIR}/common/tools_audit.py")
     set(_cxx14_tools_audit_args --repo "${CXX14_REPO_ROOT}" --gate)
     if(CMAKE_VERSION VERSION_LESS "3.9")
       list(APPEND _cxx14_tools_audit_args --cpd-missing-ok)
     endif()
     cxx14_add_test_command(tools_audit_guard ${Python3_EXECUTABLE}
-      "${CXX14_TOOLS_DIR}/tools_audit.py" ${_cxx14_tools_audit_args})
+      "${CXX14_GATES_DIR}/common/tools_audit.py" ${_cxx14_tools_audit_args})
     set_tests_properties(tools_audit_guard PROPERTIES TIMEOUT 600)
     if(NOT CMAKE_VERSION VERSION_LESS "3.9")
       set_tests_properties(tools_audit_guard PROPERTIES SKIP_RETURN_CODE 77)
@@ -287,14 +287,14 @@ if(CXX14_ENABLE_INFRA_TESTS)
     cxx14_set_test_labels(tools_audit_guard "cxx14_infra")
   endif()
 
-  if(CXX14_PY_GUARDS_OK AND EXISTS "${CXX14_TOOLS_DIR}/tools_audit.py")
+  if(CXX14_PY_GUARDS_OK AND EXISTS "${CXX14_GATES_DIR}/common/tools_audit.py")
     set(_cxx14_tools_tests_audit_args --repo "${CXX14_REPO_ROOT}"
       --profile tests --gate)
     if(CMAKE_VERSION VERSION_LESS "3.9")
       list(APPEND _cxx14_tools_tests_audit_args --cpd-missing-ok)
     endif()
     cxx14_add_test_command(tools_tests_audit_guard ${Python3_EXECUTABLE}
-      "${CXX14_TOOLS_DIR}/tools_audit.py" ${_cxx14_tools_tests_audit_args})
+      "${CXX14_GATES_DIR}/common/tools_audit.py" ${_cxx14_tools_tests_audit_args})
     set_tests_properties(tools_tests_audit_guard PROPERTIES TIMEOUT 600)
     if(NOT CMAKE_VERSION VERSION_LESS "3.9")
       set_tests_properties(tools_tests_audit_guard PROPERTIES SKIP_RETURN_CODE 77)
@@ -302,9 +302,9 @@ if(CXX14_ENABLE_INFRA_TESTS)
     cxx14_set_test_labels(tools_tests_audit_guard "cxx14_infra")
   endif()
 
-  if(CXX14_PY_GUARDS_OK AND EXISTS "${CXX14_TOOLS_DIR}/api_inventory_gate.py")
+  if(CXX14_PY_GUARDS_OK AND EXISTS "${CXX14_GATES_DIR}/header_invocation/api_inventory_gate.py")
     cxx14_add_test_command(api_inventory_guard ${Python3_EXECUTABLE}
-      "${CXX14_TOOLS_DIR}/api_inventory_gate.py" --repo "${CXX14_REPO_ROOT}"
+      "${CXX14_GATES_DIR}/header_invocation/api_inventory_gate.py" --repo "${CXX14_REPO_ROOT}"
       --out-dir "${CMAKE_BINARY_DIR}/api-inventory")
     set_tests_properties(api_inventory_guard PROPERTIES TIMEOUT 1800
                          ENVIRONMENT "${CXX14_PY_GATE_ENV}")
@@ -317,14 +317,14 @@ if(CXX14_ENABLE_INFRA_TESTS)
 endif()
 
 if(CXX14_ENABLE_API_GUARD)
-  if(CXX14_PY_GUARDS_OK AND EXISTS "${CXX14_TOOLS_DIR}/api_guard.py")
+  if(CXX14_PY_GUARDS_OK AND EXISTS "${CXX14_GATES_DIR}/header_invocation/api_guard.py")
     cxx14_add_test_command(api_guard ${Python3_EXECUTABLE}
-      "${CXX14_TOOLS_DIR}/api_guard.py" --repo "${CXX14_REPO_ROOT}" --gate)
+      "${CXX14_GATES_DIR}/header_invocation/api_guard.py" --repo "${CXX14_REPO_ROOT}" --gate)
     set_tests_properties(api_guard PROPERTIES TIMEOUT 1200
                          ENVIRONMENT "${CXX14_PY_GATE_ENV}")
     cxx14_set_test_labels(api_guard "cxx14_infra")
   else()
     message(STATUS "cxx14 api_guard：开启但未注册（需要 Python >= 3.11 且 "
-                   "tools/api_guard.py 存在）")
+                   "gates/header_invocation/api_guard.py 存在）")
   endif()
 endif()
