@@ -2,12 +2,11 @@
 
 公开契约口径
     仓库对外的唯一契约是 ``gates/*.py`` 入口脚本的 CLI（参数、输出、退出
-    码）。``gates/gate``（门禁共享框架）与 ``gates/header_invocation/api_surface_lib``
-    （api_surface 的实现包）都是内部实现包，不对外承诺任何 Python API。
+    码）。``gates/gate``（门禁共享框架）是内部实现包，不对外承诺任何 Python API。
 
 本模块把该口径固化成可执行断言：
 
-    1. 两个包都必须声明字面量 ``__all__``，且内容与 ``PUBLIC_EXPORTS``
+    1. 每个内部包都必须声明字面量 ``__all__``，且内容与 ``PUBLIC_EXPORTS``
        精确一致：新增/删除公开导出都会失败，边界变化必须显式修改本文件
        的登记表并评审；
     2. 包初始化源码不得出现任何 import：因此无法 re-export 子模块/内部
@@ -31,13 +30,11 @@ import pytest
 
 PUBLIC_EXPORTS = {
     "gate": ("__version__",),
-    "api_surface_lib": (),
 }
 
 PACKAGE_NAMES = tuple(sorted(PUBLIC_EXPORTS))
 PACKAGE_DIRS = {
     "gate": os.path.join("common", "gate"),
-    "api_surface_lib": os.path.join("header_invocation", "api_surface_lib"),
 }
 
 ALLOWED_METADATA = frozenset(("__all__", "__version__"))

@@ -24,12 +24,7 @@ COMMON_DIR = os.path.dirname(TESTS_DIR)
 TOOLS_DIR = os.path.dirname(COMMON_DIR)
 REPO_ROOT = os.path.dirname(TOOLS_DIR)
 SCRIPT_MODULES = {
-    "api_diff.py": "header_invocation",
     "api_guard.py": "header_invocation",
-    "api_inventory.py": "header_invocation",
-    "api_inventory_gate.py": "header_invocation",
-    "api_surface.py": "header_invocation",
-    "api_surface_diff.py": "header_invocation",
     "check_layout.py": "header_invocation",
     "check_test_includes.py": "header_invocation",
     "layer_guard.py": "header_invocation",
@@ -155,22 +150,6 @@ def load_profile(repo_root):
     path = os.path.join(repo_root, "gates", "common", "gate", "profiles", "cxx14.json")
     with open(path, encoding="utf-8") as handle:
         return json.load(handle)
-
-
-def symbol(qualname, kind="function", signature=""):
-    """合成清单里的一个符号条目。"""
-    return {"qualname": qualname, "kind": kind, "signature": signature}
-
-
-def surface_payload(module, surface, symbols):
-    """合成一份带 module/surface/count 的清单 payload。"""
-    return {"module": module, "surface": surface, "count": len(symbols),
-            "symbols": symbols}
-
-
-def symbol_payload(*symbols):
-    """api_diff 单元测试使用的 m/target 清单 payload。"""
-    return surface_payload("m", "target", list(symbols))
 
 
 def assert_selftest_passes(proc):

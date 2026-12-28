@@ -8,7 +8,7 @@
   gate.source    源码文本处理（去注释/字符串、include 正则、文件遍历、读写文件）
   gate.configio  配置/规则 JSON 的定位、读取、字段校验
   gate.results   检查结果登记（PASS/FAIL 行 + A/B/C 分类小结；违规收集器 Checker）
-  gate.markdown  markdown 表格解析（单元格切分、表格分组），供契约类门禁共用
+  gate.markdown  markdown 表格解析（单元格切分、表格分组），供表格类文档处理共用
   gate.proc      子进程执行（超时/输出捕获）、可执行文件与 cmake 版本、configure 兼容
   gate.cli       Guard 型门禁工具的共享 main 骨架（公共参数/selftest/仓库定位）
   gate.selftest  --selftest 公共断言收集器（SelfChecks：PASS/FAIL + 退出码）
