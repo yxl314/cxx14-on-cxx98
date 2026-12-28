@@ -477,8 +477,16 @@ using std::size_t;
       release() throw()
       { return _Ops::release(_M_t); }
 
+      // 2.0.0 P5（v12，win11 clang×MSVC-ABI 实测）：reset 在 deleter 抛出时
+      // 【非】异常安全。C++98 源的 throw() 规范在 C++11 语义宿主上被解释为
+      // noexcept，行为随宿主分裂：gcc 强制(→terminate)、msvc 忽略(→逃逸)、
+      // clang-MSVC-ABI 坏(THREW/fastfail 不稳)——终止形态成了编译器轮盘。
+      // 去规范=统一为异常逃逸；「deleter 抛出不静默、旧对象先删」承诺不变，
+      // 单测谓词双通道(51/53、55/57)兼容仍强制 noexcept 族的宿主。dtor 维持
+      // throw()：C++11 宿主析构隐式 noexcept 即标准形，且库面不测 deleter 于
+      // 析构抛出。
       void
-      reset(pointer __p = pointer()) throw()
+      reset(pointer __p = pointer())
       { _Ops::reset(_M_t, __p); }
 
       void
@@ -706,10 +714,10 @@ using std::size_t;
 
       template <typename _Up>
       void
-      reset(_Up __p, typename _Reset_enable<_Up>::type* = 0) throw()
+      reset(_Up __p, typename _Reset_enable<_Up>::type* = 0)
       { _Ops::reset(_M_t, pointer(__p)); }
 
-      void reset(detail::smart_ptr::nullptr_t = 0) throw()
+      void reset(detail::smart_ptr::nullptr_t = 0)
       {
         reset(pointer());
       }

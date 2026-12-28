@@ -46,9 +46,10 @@ void reset_throwing_deleter_body()
   }
   catch (...)
   {
-    // 无隐式 noexcept 的编译器（MSVC 的 C++98 模式）：异常从 reset 逃逸。
-    // 与 terminate 路径等价地证明「deleter 抛出不静默成功」；count==1 仍
-    // 校验旧对象先被删除的语义断言。53=逃逸且语义成立，54=逃逸但语义坏。
+    // 2.0.0 v12：reset 已去 throw() 规范 → 全编译器统一走本逃逸通道
+    // （此前 gcc 强制 throw()→terminate、msvc 忽略→逃逸、clang-MSVC-ABI 坏，
+    // 终止形态随宿主分裂）。53=逃逸且语义成立，54=逃逸但语义坏；51/52=保留
+    // 通道，兼容任何仍将本路径视作受异常规范约束的宿主（语义等价，见谓词）。
     std::exit(g_reset_deleter_calls == 1 ? 53 : 54);
   }
   std::exit(0); // 异常被吞 = 违反「reset 不得静默成功」；红信号
