@@ -53,13 +53,6 @@
 #include <cxx14/concurrency/detail/callable_store_include.hpp>
 #include <cxx14/concurrency/detail/callable_invoke_include.hpp>
 
-# if CXX14_COMPILER_HAS_PUSH_MACRO_PRAGMA
-#  pragma push_macro("noexcept")
-#  define CXX14_THREAD_NOEXCEPT_MACRO_PUSHED 1
-#  undef noexcept
-# endif
-# define noexcept throw()
-
 namespace cxx14
 {
 
@@ -79,7 +72,7 @@ namespace cxx14
       native_handle_type	_M_thread;
 
     public:
-      id() noexcept : _M_thread() { }
+      id() throw() : _M_thread() { }
 
       explicit
       id(native_handle_type __id) : _M_thread(__id) { }
@@ -89,13 +82,13 @@ namespace cxx14
       friend struct hash<thread::id>;
 
       friend bool
-      operator==(thread::id __x, thread::id __y) noexcept
+      operator==(thread::id __x, thread::id __y) throw()
       {
 	return __x._M_thread == __y._M_thread;
       }
 
       friend bool
-      operator<(thread::id __x, thread::id __y) noexcept
+      operator<(thread::id __x, thread::id __y) throw()
       {
 	return __x._M_thread < __y._M_thread;
       }
@@ -109,7 +102,7 @@ namespace cxx14
     thread& operator=(const thread&);
 
   public:
-    thread() noexcept : _M_id() { }
+    thread() throw() : _M_id() { }
 
     template<typename _Callable>
       explicit
@@ -183,7 +176,7 @@ namespace cxx14
 	_M_start_thread(new _State_impl<_Bound>(__t, __a0, __a1, __a2, __a3, __a4, __a5, __a6, __a7));
       }
 
-    thread(const cxx14::tag<thread>& __t) noexcept
+    thread(const cxx14::tag<thread>& __t) throw()
     { swap(__t.get()); }
 
     template<typename _Callable>
@@ -245,7 +238,7 @@ namespace cxx14
 	::std::terminate();
     }
 
-    thread& operator=(const cxx14::tag<thread>& __t) noexcept
+    thread& operator=(const cxx14::tag<thread>& __t) throw()
     {
       if (joinable())
 	::std::terminate();
@@ -254,11 +247,11 @@ namespace cxx14
     }
 
     void
-    swap(thread& __t) noexcept
+    swap(thread& __t) throw()
     { ::std::swap(_M_id, __t._M_id); }
 
     bool
-    joinable() const noexcept
+    joinable() const throw()
     { return !(_M_id == id()); }
 
     void
@@ -268,7 +261,7 @@ namespace cxx14
     detach();
 
     thread::id
-    get_id() const noexcept
+    get_id() const throw()
     { return _M_id; }
 
     native_handle_type
@@ -276,7 +269,7 @@ namespace cxx14
     { return _M_id._M_thread; }
 
     static unsigned int
-    hardware_concurrency() noexcept;
+    hardware_concurrency() throw();
 
   private:
     template<typename _Bound>
@@ -362,23 +355,23 @@ namespace cxx14
   };
 
   inline void
-  swap(thread& __x, thread& __y) noexcept
+  swap(thread& __x, thread& __y) throw()
   { __x.swap(__y); }
 
   inline bool
-  operator!=(thread::id __x, thread::id __y) noexcept
+  operator!=(thread::id __x, thread::id __y) throw()
   { return !(__x == __y); }
 
   inline bool
-  operator<=(thread::id __x, thread::id __y) noexcept
+  operator<=(thread::id __x, thread::id __y) throw()
   { return !(__y < __x); }
 
   inline bool
-  operator>(thread::id __x, thread::id __y) noexcept
+  operator>(thread::id __x, thread::id __y) throw()
   { return __y < __x; }
 
   inline bool
-  operator>=(thread::id __x, thread::id __y) noexcept
+  operator>=(thread::id __x, thread::id __y) throw()
   { return !(__x < __y); }
 
   template<>
@@ -386,7 +379,7 @@ namespace cxx14
     : public ::cxx14::container::__hash_base< ::std::size_t, thread::id>
     {
       ::std::size_t
-      operator()(const thread::id& __id) const noexcept
+      operator()(const thread::id& __id) const throw()
       {
 	return detail::concurrency::thread_ops::hash_id(__id._M_thread);
       }
@@ -396,13 +389,13 @@ namespace cxx14
   {
 
     inline thread::id
-    get_id() noexcept
+    get_id() throw()
     {
       return thread::id(detail::concurrency::thread_ops::this_id());
     }
 
     inline void
-    yield() noexcept
+    yield() throw()
     {
       detail::concurrency::native_yield();
     }
@@ -505,7 +498,7 @@ namespace cxx14
   }
 
   inline unsigned int
-  thread::hardware_concurrency() noexcept
+  thread::hardware_concurrency() throw()
   {
     return detail::concurrency::thread_ops::hardware_concurrency();
   }
@@ -535,11 +528,5 @@ namespace cxx14
   }
 
 }
-
-# undef noexcept
-# ifdef CXX14_THREAD_NOEXCEPT_MACRO_PUSHED
-#  pragma pop_macro("noexcept")
-#  undef CXX14_THREAD_NOEXCEPT_MACRO_PUSHED
-# endif
 
 #endif
