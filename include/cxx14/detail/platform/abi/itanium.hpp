@@ -62,10 +62,10 @@ extern "C"
   void
   __cxa_free_exception(void *) throw();
 
-  void
-  __cxa_throw(void *, ::std::type_info *,
-              void (CXX14_DETAIL_ABI_CDTOR_CALL *) (void *))
-    __attribute__ ((__noreturn__));
+  // 注意：此处刻意不声明 __cxa_throw —— 全库零调用点（纯派生头遗留），且
+  // 声明带 __attribute__((noreturn)) 会与 libc++ <cxxabi.h>（gtest 等第三方
+  // 常拉入）的 [[__noreturn__]] 首声明规则冲突：clang 21+/22 报
+  // "'noreturn' attribute does not appear on the first declaration"（mac 实测）。
 
   __cxa_eh_globals *
   __cxa_get_globals() throw() __attribute__ ((__const__));
