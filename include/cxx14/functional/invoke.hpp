@@ -41,19 +41,6 @@ namespace detail
 namespace functional
 {
 
-struct __invoke_memfun_ref
-{
-};
-struct __invoke_memfun_deref
-{
-};
-struct __invoke_memobj_ref
-{
-};
-struct __invoke_memobj_deref
-{
-};
-
 template <typename _Tp>
 struct __inv_unwrap
 {

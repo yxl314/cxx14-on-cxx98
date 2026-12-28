@@ -2566,40 +2566,6 @@ public:
     }
   };
 
-  template <typename _Functor>
-  class _Ref_manager : public _Base_manager<_Functor*>
-  {
-    typedef _Function_base::_Base_manager<_Functor*> _Base;
-
-  public:
-    static bool
-    _M_manager(_Any_data& __dest, const _Any_data& __source,
-               _Manager_operation __op)
-    {
-      switch (__op)
-        {
-#if CXX14_HAS_RTTI
-        case __get_type_info:
-          __dest._M_access<const ::std::type_info*>() = &typeid(_Functor);
-          break;
-#endif
-        case __get_functor_ptr:
-          __dest._M_access<_Functor*>() = *_Base::_M_get_pointer(__source);
-          return is_const<_Functor>::value;
-
-        default:
-          _Base::_M_manager(__dest, __source, __op);
-        }
-      return false;
-    }
-
-    static void
-    _M_init_functor(_Any_data& __functor, reference_wrapper<_Functor> __f)
-    {
-      _Base::_M_init_functor(__functor, &__f.get());
-    }
-  };
-
   _Function_base() : _M_functor(), _M_manager(0) { }
 
   ~_Function_base()
