@@ -34,7 +34,6 @@
     "tests",
     "src"
   ],
-  "contract_dir": "docs/test-contract",
   "version_macro_prefix": "CXX14_VERSION_",
   "test": {
     "unit_dir": "tests/unit",

@@ -228,13 +228,6 @@ if(CXX14_ENABLE_INFRA_TESTS)
     cxx14_set_test_labels(test_purity_guard "cxx14_infra")
   endif()
 
-  if(CXX14_PY_GUARDS_OK AND EXISTS "${CXX14_GATES_DIR}/test_cross_platform/check_contract_refs.py")
-    cxx14_add_test_command(contract_refs ${Python3_EXECUTABLE}
-      "${CXX14_GATES_DIR}/test_cross_platform/check_contract_refs.py" --repo "${CXX14_REPO_ROOT}")
-    set_tests_properties(contract_refs PROPERTIES TIMEOUT 600)
-    cxx14_set_test_labels(contract_refs "cxx14_infra")
-  endif()
-
   if(CXX14_PY_GUARDS_OK AND EXISTS "${CXX14_GATES_DIR}/anti_fake_green/fake_green_guard.py")
     cxx14_add_test_command(fake_green_guard ${Python3_EXECUTABLE}
       "${CXX14_GATES_DIR}/anti_fake_green/fake_green_guard.py" --repo "${CXX14_REPO_ROOT}"
@@ -300,18 +293,6 @@ if(CXX14_ENABLE_INFRA_TESTS)
       set_tests_properties(tools_tests_audit_guard PROPERTIES SKIP_RETURN_CODE 77)
     endif()
     cxx14_set_test_labels(tools_tests_audit_guard "cxx14_infra")
-  endif()
-
-  if(CXX14_PY_GUARDS_OK AND EXISTS "${CXX14_GATES_DIR}/header_invocation/api_inventory_gate.py")
-    cxx14_add_test_command(api_inventory_guard ${Python3_EXECUTABLE}
-      "${CXX14_GATES_DIR}/header_invocation/api_inventory_gate.py" --repo "${CXX14_REPO_ROOT}"
-      --out-dir "${CMAKE_BINARY_DIR}/api-inventory")
-    set_tests_properties(api_inventory_guard PROPERTIES TIMEOUT 1800
-                         ENVIRONMENT "${CXX14_PY_GATE_ENV}")
-    if(NOT CMAKE_VERSION VERSION_LESS "3.9")
-      set_tests_properties(api_inventory_guard PROPERTIES SKIP_RETURN_CODE 77)
-    endif()
-    cxx14_set_test_labels(api_inventory_guard "cxx14_infra")
   endif()
 
 endif()

@@ -76,6 +76,14 @@ if "-c" in args:
     if "invalid conversion" in expect or "cannot convert" in expect:
         _fail("%s:%d:5: error: invalid conversion from 'const char*' to "
               "'int'\n" % (src, negline))
+    if "nullptr" in expect:
+        # 负向编译恒定 -std=c++98（2.0.0 起无 NEG-STD 分档）：nullptr 必须
+        # 报 not declared；非 c++98 档位则编过（→ COMPILED → selftest FAIL），
+        # 反向锁死「恒定 C++98」。
+        if "-std=c++98" in args:
+            _fail("%s:%d:14: error: 'nullptr' was not declared in this "
+                  "scope\n" % (src, negline))
+        sys.exit(0)
     # 默认「静默编过」：用于构造 COMPILED 反例
     sys.exit(0)
 

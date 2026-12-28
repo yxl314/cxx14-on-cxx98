@@ -548,6 +548,15 @@ def _fake_selftest_spawn(cmd, ctx, timeout=None):
         line = _line_with(path, "NEG-LINE")
         return (1, "%s:%d:5: error: '__no_such_name' was not declared in "
                    "this scope\n" % (path, line))
+    if name == "cxx98_default.cpp":
+        # 负向编译恒定 -std=c++98（2.0.0 起无 NEG-STD 分档）：nullptr 必须
+        # 报 not declared；若哪天调用串不再是 c++98，这里让它编过 → 判
+        # COMPILED → selftest FAIL，反向锁死「恒定 C++98」。
+        if "-std=c++98" not in cmd:
+            return (0, "")
+        line = _line_with(path, "NEG-LINE")
+        return (1, "%s:%d:14: error: 'nullptr' was not declared in this "
+                   "scope\n" % (path, line))
     return (1, "unexpected compiler invocation: %r\n" % (cmd,))
 
 
