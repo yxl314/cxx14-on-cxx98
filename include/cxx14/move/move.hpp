@@ -869,7 +869,6 @@ struct exchange_tag_apply<false>
 	}
 };
 
-
 }
 
 template<typename T>
@@ -884,9 +883,7 @@ inline rvalue<T> exchange(T& obj, const tag<T>& new_value)
 	return old;
 }
 
-
 }
-
 
 CXX14_DIAGNOSTIC_POP_MSVC()
 #endif
