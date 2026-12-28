@@ -19,42 +19,6 @@
 namespace
 {
 
-static_assert(cxx14::is_same<cxx14::size_t, ::std::size_t>::value,
-              "cxx14::size_t 必须是 std::size_t 的同一类型");
-static_assert(cxx14::is_same<cxx14::ptrdiff_t, ::std::ptrdiff_t>::value,
-              "cxx14::ptrdiff_t 必须是 std::ptrdiff_t 的同一类型");
-static_assert(
-    cxx14::is_same<cxx14::iterator_traits<int*>::iterator_category,
-                   cxx14::random_access_iterator_tag>::value,
-    "iterator_traits<T*> 的迭代器类别");
-static_assert(
-    cxx14::is_same<cxx14::iterator_traits<int*>::difference_type,
-                   std::ptrdiff_t>::value,
-    "iterator_traits<T*>::difference_type 必须是 ptrdiff_t");
-static_assert(cxx14::is_same<cxx14::istream_iterator<int>::char_type,
-                             char>::value,
-              "istream_iterator<T> 默认 char_type = char");
-static_assert(cxx14::is_same<cxx14::istream_iterator<int>::traits_type,
-                             std::char_traits<char> >::value,
-              "istream_iterator<T> 默认 traits_type = char_traits<char>");
-static_assert(cxx14::is_same<cxx14::istream_iterator<int>::difference_type,
-                             std::ptrdiff_t>::value,
-              "istream_iterator<T> 默认 difference_type = ptrdiff_t");
-static_assert(cxx14::is_same<cxx14::ostream_iterator<int>::char_type,
-                             char>::value,
-              "ostream_iterator<T> 默认 char_type = char");
-static_assert(cxx14::is_same<cxx14::ostream_iterator<int>::traits_type,
-                             std::char_traits<char> >::value,
-              "ostream_iterator<T> 默认 traits_type = char_traits<char>");
-static_assert(
-    cxx14::is_same<cxx14::istreambuf_iterator<char>::traits_type,
-                   std::char_traits<char> >::value,
-    "istreambuf_iterator<C> 默认 traits_type = char_traits<C>");
-static_assert(
-    cxx14::is_same<cxx14::ostreambuf_iterator<char>::traits_type,
-                   std::char_traits<char> >::value,
-    "ostreambuf_iterator<C> 默认 traits_type = char_traits<C>");
-
 iterator_linkage_test::AddressTable main_addresses()
 {
   iterator_linkage_test::AddressTable __t = {

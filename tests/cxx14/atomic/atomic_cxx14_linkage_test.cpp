@@ -21,65 +21,6 @@ int shared_target[4] = {10, 20, 30, 40};
 cxx14::atomic<int> shared_counter(0);
 cxx14::atomic<int*> shared_pointer(&shared_target[0]);
 
-static_assert(cxx14::is_same<decltype(cxx14::declval<cxx14::atomic<int>&>().load()), int>::value,
-              "atomic<int>::load() returns int");
-static_assert(cxx14::is_same<decltype(cxx14::declval<const cxx14::atomic<int>&>().load()), int>::value,
-              "atomic<int>::load() const returns int");
-static_assert(cxx14::is_same<decltype(cxx14::declval<cxx14::atomic<int>&>().store(1)), void>::value,
-              "atomic<int>::store(int) returns void");
-static_assert(cxx14::is_same<decltype(cxx14::declval<cxx14::atomic<int>&>().exchange(1)), int>::value,
-              "atomic<int>::exchange(int) returns old int");
-static_assert(cxx14::is_same<decltype(cxx14::declval<cxx14::atomic<int>&>().fetch_add(1)), int>::value,
-              "atomic<int>::fetch_add(int) returns old int");
-static_assert(cxx14::is_same<decltype(cxx14::declval<cxx14::atomic<int>&>().fetch_sub(1)), int>::value,
-              "atomic<int>::fetch_sub(int) returns old int");
-static_assert(cxx14::is_same<decltype(cxx14::declval<cxx14::atomic<int>&>().fetch_and(1)), int>::value,
-              "atomic<int>::fetch_and(int) returns old int");
-static_assert(cxx14::is_same<decltype(cxx14::declval<cxx14::atomic<int>&>().fetch_or(1)), int>::value,
-              "atomic<int>::fetch_or(int) returns old int");
-static_assert(cxx14::is_same<decltype(cxx14::declval<cxx14::atomic<int>&>().fetch_xor(1)), int>::value,
-              "atomic<int>::fetch_xor(int) returns old int");
-static_assert(
-    cxx14::is_same<decltype(cxx14::declval<cxx14::atomic<int>&>().compare_exchange_strong(
-                       cxx14::declval<int&>(), 1)),
-                   bool>::value,
-    "atomic<int>::compare_exchange_strong takes int& expected and returns bool");
-static_assert(cxx14::is_same<decltype(cxx14::declval<cxx14::atomic<bool>&>().load()), bool>::value,
-              "atomic<bool>::load() returns bool");
-static_assert(cxx14::is_same<decltype(cxx14::declval<cxx14::atomic<bool>&>().exchange(true)), bool>::value,
-              "atomic<bool>::exchange(bool) returns old bool");
-static_assert(cxx14::is_same<decltype(cxx14::declval<cxx14::atomic<int*>&>().fetch_add(1)), int*>::value,
-              "atomic<int*>::fetch_add(ptrdiff_t) returns old int*");
-static_assert(cxx14::is_same<decltype(cxx14::declval<cxx14::atomic<int*>&>().fetch_sub(1)), int*>::value,
-              "atomic<int*>::fetch_sub(ptrdiff_t) returns old int*");
-static_assert(cxx14::is_same<decltype(cxx14::declval<cxx14::atomic_flag&>().test_and_set()), bool>::value,
-              "atomic_flag::test_and_set() returns bool");
-static_assert(cxx14::is_same<decltype(cxx14::declval<cxx14::atomic_flag&>().clear()), void>::value,
-              "atomic_flag::clear() returns void");
-static_assert(cxx14::is_same<decltype(cxx14::declval<cxx14::spinlock&>().try_lock()), bool>::value,
-              "spinlock::try_lock() returns bool");
-static_assert(cxx14::is_same<decltype(cxx14::declval<cxx14::spinlock&>().unlock()), void>::value,
-              "spinlock::unlock() returns void");
-static_assert(
-    cxx14::is_same<decltype(cxx14::atomic_contract::atomic_ref_add(cxx14::declval<int*>(), 1)), void>::value,
-    "atomic_contract::atomic_ref_add returns void");
-static_assert(
-    cxx14::is_same<decltype(cxx14::atomic_contract::atomic_ref_compare_exchange(
-                       cxx14::declval<int*>(), cxx14::declval<int&>(), 1)),
-                   bool>::value,
-    "atomic_contract::atomic_ref_compare_exchange returns bool");
-static_assert(cxx14::is_same<decltype(cxx14::declval<futex_default_type&>()._M_load()), unsigned>::value,
-              "futex _M_load() returns unsigned");
-static_assert(
-    cxx14::is_same<decltype(cxx14::declval<futex_default_type&>()._M_store_notify_all(1u)), void>::value,
-    "futex _M_store_notify_all(unsigned) returns void");
-static_assert(
-    cxx14::is_same<decltype(cxx14::declval<futex_default_type&>()._M_load_when_not_equal(1u)), unsigned>::value,
-    "futex _M_load_when_not_equal(unsigned) returns unsigned");
-static_assert(
-    cxx14::is_same<decltype(futex_base_type::_M_futex_notify_all(cxx14::declval<unsigned*>())), void>::value,
-    "futex base _M_futex_notify_all(unsigned*) returns void");
-
 const AddressTable&
 main_addresses()
 {

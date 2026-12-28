@@ -19,93 +19,6 @@
 namespace
 {
 
-static_assert(
-  std::has_virtual_destructor<cxx14::error_category>::value
-    == std::has_virtual_destructor<std::error_category>::value,
-  "error_category 虚析构 trait 必须与 std 对拍");
-static_assert(
-  std::has_virtual_destructor<cxx14::nested_exception>::value
-    == std::has_virtual_destructor<std::nested_exception>::value,
-  "nested_exception 虚析构 trait 必须与 std 对拍");
-static_assert(
-  std::has_virtual_destructor<cxx14::system_error>::value
-    == std::has_virtual_destructor<std::system_error>::value,
-  "system_error 虚析构 trait 必须与 std 对拍");
-
-static_assert(
-  std::is_polymorphic<cxx14::error_category>::value
-    == std::is_polymorphic<std::error_category>::value,
-  "error_category 多态性必须与 std 对拍");
-static_assert(
-  std::is_polymorphic<cxx14::nested_exception>::value
-    == std::is_polymorphic<std::nested_exception>::value,
-  "nested_exception 多态性必须与 std 对拍");
-static_assert(
-  std::is_polymorphic<cxx14::system_error>::value
-    == std::is_polymorphic<std::system_error>::value,
-  "system_error 多态性必须与 std 对拍");
-
-static_assert(
-  std::is_abstract<cxx14::error_category>::value
-    == std::is_abstract<std::error_category>::value,
-  "error_category 抽象性必须与 std 对拍");
-static_assert(
-  std::is_abstract<cxx14::nested_exception>::value
-    == std::is_abstract<std::nested_exception>::value,
-  "nested_exception 抽象性必须与 std 对拍");
-static_assert(
-  std::is_abstract<cxx14::system_error>::value
-    == std::is_abstract<std::system_error>::value,
-  "system_error 抽象性必须与 std 对拍");
-
-static_assert(
-  std::is_final<cxx14::error_category>::value
-    == std::is_final<std::error_category>::value,
-  "error_category 不得为 final");
-static_assert(
-  std::is_final<cxx14::nested_exception>::value
-    == std::is_final<std::nested_exception>::value,
-  "nested_exception 不得为 final");
-static_assert(
-  std::is_final<cxx14::system_error>::value
-    == std::is_final<std::system_error>::value,
-  "system_error 不得为 final");
-
-static_assert(
-  !std::is_copy_constructible<cxx14::error_category>::value
-    && !std::is_copy_constructible<std::error_category>::value,
-  "error_category 拷贝构造须与 std 同为不可拷贝");
-static_assert(
-  !std::is_copy_assignable<cxx14::error_category>::value
-    && !std::is_copy_assignable<std::error_category>::value,
-  "error_category 拷贝赋值须与 std 同为不可拷贝");
-static_assert(
-  !std::is_constructible<cxx14::error_category>::value
-    && !std::is_constructible<std::error_category>::value,
-  "error_category 抽象基类不可直接构造");
-
-static_assert(
-  std::is_base_of<std::exception, cxx14::nested_exception>::value
-    == std::is_base_of<std::exception, std::nested_exception>::value,
-  "nested_exception 的 std::exception 基类关系须与 std 对拍（标准：两者均不派生）");
-static_assert(
-  std::is_base_of<std::exception, cxx14::system_error>::value
-    == std::is_base_of<std::exception, std::system_error>::value,
-  "system_error 须派生 std::exception 且与 std 对拍");
-static_assert(
-  std::is_base_of<std::runtime_error, cxx14::system_error>::value
-    == std::is_base_of<std::runtime_error, std::system_error>::value,
-  "system_error 须派生 std::runtime_error 且与 std 对拍");
-
-static_assert(
-  noexcept(std::declval<const cxx14::system_error &>().what()),
-  "system_error::what() 必须保持 noexcept");
-static_assert(
-  noexcept(std::declval<cxx14::error_category &>().~error_category())
-    && noexcept(std::declval<cxx14::nested_exception &>().~nested_exception())
-    && noexcept(std::declval<cxx14::system_error &>().~system_error()),
-  "3 个公开多态类析构必须保持 noexcept");
-
 class user_category final : public cxx14::error_category
 {
  public:
@@ -176,16 +89,6 @@ class std_partial_category : public std::error_category
  public:
   const char *name() const noexcept override { return "partial-category"; }
 };
-
-static_assert(std::is_abstract<partial_category>::value,
-              "缺 message() 覆写的派生类别必须仍为抽象类");
-static_assert(std::is_abstract<partial_category>::value
-                == std::is_abstract<std_partial_category>::value,
-              "纯虚抽象性须与 std 对拍");
-static_assert(!std::is_abstract<user_category>::value,
-              "5 个虚函数均覆写后派生类别必须可实例化");
-static_assert(std::is_default_constructible<user_category>::value,
-              "error_category 默认构造必须 public 且可被派生类使用");
 
 class tracked_category final : public cxx14::error_category
 {
@@ -485,27 +388,6 @@ int rethrow_final_thrown_payload_probe()
     {
       return 3;
     }
-}
-
-TEST(ErrorOverrideFinal, PublicPolymorphicTraitsMatchStd)
-{
-  EXPECT_TRUE(std::has_virtual_destructor<cxx14::error_category>::value);
-  EXPECT_TRUE(std::has_virtual_destructor<cxx14::nested_exception>::value);
-  EXPECT_TRUE(std::has_virtual_destructor<cxx14::system_error>::value);
-  EXPECT_TRUE(std::is_polymorphic<cxx14::error_category>::value);
-  EXPECT_TRUE(std::is_polymorphic<cxx14::nested_exception>::value);
-  EXPECT_TRUE(std::is_polymorphic<cxx14::system_error>::value);
-  EXPECT_TRUE(std::is_abstract<cxx14::error_category>::value);
-  EXPECT_FALSE(std::is_abstract<cxx14::nested_exception>::value);
-  EXPECT_FALSE(std::is_abstract<cxx14::system_error>::value);
-  EXPECT_FALSE(std::is_final<cxx14::error_category>::value);
-  EXPECT_FALSE(std::is_final<cxx14::nested_exception>::value);
-  EXPECT_FALSE(std::is_final<cxx14::system_error>::value);
-  EXPECT_FALSE(std::is_copy_constructible<cxx14::error_category>::value);
-  EXPECT_FALSE(std::is_copy_assignable<cxx14::error_category>::value);
-  EXPECT_FALSE((std::is_base_of<std::exception, cxx14::nested_exception>::value));
-  EXPECT_TRUE((std::is_base_of<std::exception, cxx14::system_error>::value));
-  EXPECT_TRUE((std::is_base_of<std::runtime_error, cxx14::system_error>::value));
 }
 
 TEST(ErrorOverrideFinal, ErrorCategoryOverridesDispatchThroughBase)

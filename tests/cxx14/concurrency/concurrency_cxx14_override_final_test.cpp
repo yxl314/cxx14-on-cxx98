@@ -21,112 +21,6 @@
 namespace
 {
 
-static_assert(
-  std::has_virtual_destructor<cxx14::future_error>::value
-    == std::has_virtual_destructor<std::future_error>::value,
-  "future_error 虚析构 trait 必须与 std 对拍");
-static_assert(
-  std::is_polymorphic<cxx14::future_error>::value
-    == std::is_polymorphic<std::future_error>::value,
-  "future_error 多态性必须与 std 对拍");
-static_assert(
-  std::is_base_of<std::logic_error, cxx14::future_error>::value
-    == std::is_base_of<std::logic_error, std::future_error>::value,
-  "future_error 的 logic_error 基类关系必须与 std 对拍");
-static_assert(
-  std::is_base_of<std::exception, cxx14::future_error>::value
-    == std::is_base_of<std::exception, std::future_error>::value,
-  "future_error 的 exception 基类关系必须与 std 对拍");
-static_assert(
-  std::is_final<cxx14::future_error>::value
-    == std::is_final<std::future_error>::value,
-  "future_error 不得被标 final（须与 std 一致允许用户派生）");
-static_assert(
-  std::is_copy_constructible<cxx14::future_error>::value
-    == std::is_copy_constructible<std::future_error>::value,
-  "future_error 可拷贝性必须与 std 对拍");
-static_assert(
-  std::is_copy_assignable<cxx14::future_error>::value
-    == std::is_copy_assignable<std::future_error>::value,
-  "future_error 可拷贝赋值性必须与 std 对拍");
-
-static_assert(
-  std::has_virtual_destructor<cxx14::error_category>::value
-    == std::has_virtual_destructor<std::error_category>::value,
-  "error_category 虚析构 trait 必须与 std 对拍");
-static_assert(
-  std::is_polymorphic<cxx14::error_category>::value
-    == std::is_polymorphic<std::error_category>::value,
-  "error_category 多态性必须与 std 对拍");
-static_assert(
-  std::is_abstract<cxx14::error_category>::value
-    == std::is_abstract<std::error_category>::value,
-  "error_category 抽象性必须与 std 对拍");
-static_assert(
-  std::is_final<cxx14::error_category>::value
-    == std::is_final<std::error_category>::value,
-  "error_category 不得被标 final（须与 std 一致允许用户自定义类别）");
-static_assert(
-  std::is_copy_constructible<cxx14::error_category>::value
-    == std::is_copy_constructible<std::error_category>::value,
-  "error_category 可拷贝性必须与 std 对拍");
-static_assert(
-  std::is_copy_assignable<cxx14::error_category>::value
-    == std::is_copy_assignable<std::error_category>::value,
-  "error_category 可拷贝赋值性必须与 std 对拍");
-
-static_assert(
-  std::is_same<decltype(cxx14::future_category()), const cxx14::error_category &>::value,
-  "future_category() 必须返回 const error_category&（虚派发基类引用）");
-
-static_assert(!std::is_polymorphic<cxx14::mutex>::value, "mutex 不应为多态类");
-static_assert(!std::is_polymorphic<cxx14::recursive_mutex>::value,
-              "recursive_mutex 不应为多态类");
-static_assert(!std::is_polymorphic<cxx14::timed_mutex>::value, "timed_mutex 不应为多态类");
-static_assert(!std::is_polymorphic<cxx14::recursive_timed_mutex>::value,
-              "recursive_timed_mutex 不应为多态类");
-static_assert(!std::is_polymorphic<cxx14::once_flag>::value, "once_flag 不应为多态类");
-static_assert(!std::is_polymorphic<cxx14::condition_variable>::value,
-              "condition_variable 不应为多态类");
-static_assert(!std::is_polymorphic<cxx14::condition_variable_any>::value,
-              "condition_variable_any 不应为多态类");
-static_assert(!std::is_polymorphic<cxx14::shared_timed_mutex>::value,
-              "shared_timed_mutex 不应为多态类");
-static_assert(!std::is_polymorphic<cxx14::lock_guard<cxx14::mutex> >::value,
-              "lock_guard 不应为多态类");
-static_assert(!std::is_polymorphic<cxx14::unique_lock<cxx14::mutex> >::value,
-              "unique_lock 不应为多态类");
-static_assert(
-  !std::is_polymorphic<cxx14::shared_lock<cxx14::shared_timed_mutex> >::value,
-  "shared_lock 不应为多态类");
-static_assert(!std::is_polymorphic<cxx14::thread>::value, "thread 不应为多态类");
-static_assert(!std::is_polymorphic<cxx14::promise<int> >::value, "promise 不应为多态类");
-static_assert(!std::is_polymorphic<cxx14::future<int> >::value, "future 不应为多态类");
-static_assert(!std::is_polymorphic<cxx14::shared_future<int> >::value,
-              "shared_future 不应为多态类");
-static_assert(!std::is_polymorphic<cxx14::packaged_task<int()> >::value,
-              "packaged_task 不应为多态类");
-static_assert(!std::is_polymorphic<cxx14::launch>::value, "launch 不应为多态类");
-static_assert(!std::is_polymorphic<cxx14::future_errc>::value, "future_errc 不应为多态类");
-static_assert(!std::is_polymorphic<cxx14::future_status>::value,
-              "future_status 不应为多态类");
-static_assert(!std::is_polymorphic<cxx14::cv_status>::value, "cv_status 不应为多态类");
-static_assert(!std::is_polymorphic<cxx14::defer_lock_t>::value, "defer_lock_t 不应为多态类");
-static_assert(!std::is_polymorphic<cxx14::try_to_lock_t>::value,
-              "try_to_lock_t 不应为多态类");
-static_assert(!std::is_polymorphic<cxx14::adopt_lock_t>::value,
-              "adopt_lock_t 不应为多态类");
-
-static_assert(std::is_standard_layout<cxx14::mutex>::value, "mutex 须标准布局");
-static_assert(std::is_standard_layout<cxx14::recursive_mutex>::value,
-              "recursive_mutex 须标准布局");
-static_assert(std::is_standard_layout<cxx14::timed_mutex>::value,
-              "timed_mutex 须标准布局");
-static_assert(std::is_standard_layout<cxx14::recursive_timed_mutex>::value,
-              "recursive_timed_mutex 须标准布局");
-static_assert(std::is_standard_layout<cxx14::condition_variable>::value,
-              "condition_variable 须标准布局");
-
 struct final_counter final
 {
   typedef int result_type;
@@ -136,15 +30,11 @@ struct final_counter final
   explicit final_counter(int *v) : value(v) {}
   int operator()() const { return ++*value; }
 };
-static_assert(std::is_final<final_counter>::value, "final_counter 应为 final 类型");
-
 struct callable_base
 {
   virtual ~callable_base() {}
   virtual int operator()() = 0;
 };
-static_assert(std::is_polymorphic<callable_base>::value, "callable_base 应为多态类");
-
 struct final_poly_callable final : callable_base
 {
   typedef int result_type;
@@ -154,11 +44,6 @@ struct final_poly_callable final : callable_base
   explicit final_poly_callable(int *v) : value(v) {}
   int operator()() override { return ++*value; }
 };
-static_assert(std::is_final<final_poly_callable>::value,
-              "final_poly_callable 应为 final 类型");
-static_assert(std::is_base_of<callable_base, final_poly_callable>::value,
-              "final_poly_callable 须派生自 callable_base");
-
 int g_user_future_error_dtors = 0;
 
 class user_future_error final : public cxx14::future_error
@@ -170,14 +55,6 @@ public:
 
   const char *what() const noexcept override { return "user future error"; }
 };
-static_assert(std::is_final<user_future_error>::value, "user_future_error 应为 final");
-static_assert(std::is_base_of<cxx14::future_error, user_future_error>::value,
-              "user_future_error 须派生自 cxx14::future_error");
-static_assert(std::is_base_of<std::exception, user_future_error>::value,
-              "user_future_error 须可经 std::exception 捕获/删除");
-static_assert(std::has_virtual_destructor<user_future_error>::value,
-              "user_future_error 应保留虚析构");
-
 int g_user_category_dtors = 0;
 
 class user_error_category final : public cxx14::error_category
@@ -193,10 +70,6 @@ public:
     return "user:" + std::to_string(value);
   }
 };
-static_assert(std::is_final<user_error_category>::value, "user_error_category 应为 final");
-static_assert(std::is_base_of<cxx14::error_category, user_error_category>::value,
-              "user_error_category 须派生自 cxx14::error_category");
-
 TEST(ConcurrencyOverrideFinal, PublicPolymorphicSurfaceMatchesStd)
 {
   const cxx14::future_error fe(

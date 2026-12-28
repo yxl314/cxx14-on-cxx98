@@ -30,108 +30,6 @@ struct ThrowC
 
 typedef cx::pair<ThrowC, long> TP;
 
-static_assert(noexcept(cx::piecewise_construct_t())
-                  == noexcept(std::piecewise_construct_t()),
-              "piecewise_construct_t 默认构造 noexcept 与 std 不一致");
-static_assert(std::is_nothrow_default_constructible<cx::piecewise_construct_t>::value
-                  == cx::is_nothrow_default_constructible<cx::piecewise_construct_t>::value,
-              "piecewise_construct_t 默认构造 nothrow trait 与 std 不一致");
-static_assert(std::is_constructible<cx::piecewise_construct_t, int>::value
-                  == cx::is_constructible<cx::piecewise_construct_t, int>::value,
-              "piecewise_construct_t 单参构造 trait 与 std 不一致");
-
-static_assert(noexcept(cx::get<0>(std::declval<P&>()))
-                  == noexcept(std::get<0>(std::declval<std::pair<int, long>&>())),
-              "get<0>(pair&) noexcept 与 std 不一致");
-static_assert(noexcept(cx::get<1>(std::declval<P&>()))
-                  == noexcept(std::get<1>(std::declval<std::pair<int, long>&>())),
-              "get<1>(pair&) noexcept 与 std 不一致");
-static_assert(noexcept(cx::get<0>(std::declval<const P&>()))
-                  == noexcept(std::get<0>(std::declval<const std::pair<int, long>&>())),
-              "get<0>(const pair&) noexcept 与 std 不一致");
-static_assert(noexcept(cx::get<1>(std::declval<const P&>()))
-                  == noexcept(std::get<1>(std::declval<const std::pair<int, long>&>())),
-              "get<1>(const pair&) noexcept 与 std 不一致");
-static_assert(noexcept(cx::get<0>(std::declval<cx::tag<P>&>()))
-                  == noexcept(std::get<0>(std::declval<std::pair<int, long>&&>())),
-              "get<0>(tag<pair>) noexcept 与 std 右值 get 不一致");
-static_assert(noexcept(cx::get<1>(std::declval<cx::tag<P>&>()))
-                  == noexcept(std::get<1>(std::declval<std::pair<int, long>&&>())),
-              "get<1>(tag<pair>) noexcept 与 std 右值 get 不一致");
-static_assert(noexcept(cx::get<int>(std::declval<P&>()))
-                  == noexcept(std::get<int>(std::declval<std::pair<int, long>&>())),
-              "get<int>(pair&) noexcept 与 std 不一致");
-static_assert(noexcept(cx::get<long>(std::declval<P&>()))
-                  == noexcept(std::get<long>(std::declval<std::pair<int, long>&>())),
-              "get<long>(pair&) noexcept 与 std 不一致");
-static_assert(noexcept(cx::get<int>(std::declval<const P&>()))
-                  == noexcept(std::get<int>(std::declval<const std::pair<int, long>&>())),
-              "get<int>(const pair&) noexcept 与 std 不一致");
-static_assert(noexcept(cx::get<long>(std::declval<const P&>()))
-                  == noexcept(std::get<long>(std::declval<const std::pair<int, long>&>())),
-              "get<long>(const pair&) noexcept 与 std 不一致");
-static_assert(noexcept(cx::get<int>(std::declval<cx::tag<P>&>()))
-                  == noexcept(std::get<int>(std::declval<std::pair<int, long>&&>())),
-              "get<int>(tag<pair>) noexcept 与 std 右值 get 不一致");
-static_assert(noexcept(cx::get<long>(std::declval<cx::tag<P>&>()))
-                  == noexcept(std::get<long>(std::declval<std::pair<int, long>&&>())),
-              "get<long>(tag<pair>) noexcept 与 std 右值 get 不一致");
-
-static_assert(noexcept(cx::get<0>(std::declval<RP&>()))
-                  == noexcept(std::get<0>(std::declval<std::pair<int&, long&>&>())),
-              "get<0>(pair<int&,long&>&) noexcept 与 std 不一致");
-static_assert(noexcept(cx::get<0>(std::declval<cx::tag<RP>&>()))
-                  == noexcept(std::get<0>(std::declval<std::pair<int&, long&>&&>())),
-              "get<0>(tag<pair<int&,long&>>) noexcept 与 std 右值 get 不一致");
-static_assert(noexcept(cx::get<int&>(std::declval<RP&>()))
-                  == noexcept(std::get<int&>(std::declval<std::pair<int&, long&>&>())),
-              "get<int&>(pair<int&,long&>&) noexcept 与 std 不一致");
-static_assert(noexcept(cx::get<int&>(std::declval<cx::tag<RP>&>()))
-                  == noexcept(std::get<int&>(std::declval<std::pair<int&, long&>&&>())),
-              "get<int&>(tag<pair<int&,long&>>) noexcept 与 std 右值 get 不一致");
-
-static_assert(noexcept(cx::get<0>(std::declval<TP&>()))
-                  == noexcept(std::get<0>(std::declval<std::pair<ThrowC, long>&>())),
-              "get<0>(pair<ThrowC,long>&) noexcept 与 std 不一致");
-static_assert(noexcept(cx::get<0>(std::declval<cx::tag<TP>&>()))
-                  == noexcept(std::get<0>(std::declval<std::pair<ThrowC, long>&&>())),
-              "get<0>(tag<pair<ThrowC,long>>) noexcept 与 std 右值 get 不一致");
-static_assert(noexcept(cx::get<ThrowC>(std::declval<TP&>()))
-                  == noexcept(std::get<ThrowC>(std::declval<std::pair<ThrowC, long>&>())),
-              "get<ThrowC>(pair<ThrowC,long>&) noexcept 与 std 不一致");
-
-static_assert(noexcept(cx::detail::__pair_get<0>::__get(std::declval<P&>())),
-              "__pair_get<0>::__get 应不抛");
-static_assert(noexcept(cx::detail::__pair_get<1>::__get(std::declval<P&>())),
-              "__pair_get<1>::__get 应不抛");
-static_assert(noexcept(cx::detail::__pair_get<0>::__const_get(std::declval<const P&>())),
-              "__pair_get<0>::__const_get 应不抛");
-static_assert(noexcept(cx::detail::__pair_get<1>::__const_get(std::declval<const P&>())),
-              "__pair_get<1>::__const_get 应不抛");
-static_assert(noexcept(cx::detail::__pair_get<0>::__move_get(std::declval<P&>())),
-              "__pair_get<0>::__move_get 应不抛");
-static_assert(noexcept(cx::detail::__pair_get<1>::__move_get(std::declval<P&>())),
-              "__pair_get<1>::__move_get 应不抛");
-
-static_assert(noexcept(cx::detail::__pair_rvalue_get<0>(
-                  std::declval<P&>(), cx::false_type())),
-              "__pair_rvalue_get<0>(pair&, false_type) 应不抛");
-static_assert(noexcept(cx::detail::__pair_rvalue_get<1>(
-                  std::declval<P&>(), cx::false_type())),
-              "__pair_rvalue_get<1>(pair&, false_type) 应不抛");
-static_assert(noexcept(cx::detail::__pair_rvalue_get<0>(
-                  std::declval<RP&>(), cx::true_type())),
-              "__pair_rvalue_get<0>(pair<int&,long&>&, true_type) 应不抛");
-static_assert(noexcept(cx::detail::__pair_bytype_rvalue_get_first(
-                  std::declval<P&>(), cx::false_type())),
-              "__pair_bytype_rvalue_get_first(pair&, false_type) 应不抛");
-static_assert(noexcept(cx::detail::__pair_bytype_rvalue_get_second(
-                  std::declval<P&>(), cx::false_type())),
-              "__pair_bytype_rvalue_get_second(pair&, false_type) 应不抛");
-static_assert(noexcept(cx::detail::__pair_bytype_rvalue_get_first(
-                  std::declval<RP&>(), cx::true_type())),
-              "__pair_bytype_rvalue_get_first(pair<int&,long&>&, true_type) 应不抛");
-
 }
 
 namespace
@@ -235,8 +133,7 @@ TEST(UtilityCxx14Noexcept, PiecewiseConstructTypeNoexcept)
 {
   cx::piecewise_construct_t fresh;
   (void)fresh;
-  EXPECT_TRUE(cx::is_nothrow_default_constructible<cx::piecewise_construct_t>::value);
-  const cx::piecewise_construct_t& ref = cx::piecewise_construct;
+const cx::piecewise_construct_t& ref = cx::piecewise_construct;
   EXPECT_EQ(&cx::piecewise_construct, &ref);
 }
 

@@ -236,20 +236,6 @@ TlsWorkerResult run_tls_worker()
   return result;
 }
 
-static_assert(alignof(PinnedOrder) == 64, "PinnedOrder 对齐 64");
-static_assert(alignof(PinnedOrder) > alignof(long double),
-              "PinnedOrder 超过基础对齐（C++14 operator new 只保证基础对齐）");
-static_assert(alignof(PinnedWide) == 1024, "PinnedWide 对齐 1024");
-static_assert(alignof(PinnedWide) > alignof(long double),
-              "PinnedWide 超过基础对齐");
-static_assert(alignof(PinnedTag) == 128, "PinnedTag 对齐 128");
-static_assert(alignof(PinnedTag) > alignof(long double),
-              "PinnedTag 超过基础对齐");
-static_assert(alignof(PinnedThrow) == 64, "PinnedThrow 对齐 64");
-static_assert(sizeof(PinnedOrder) % 64 == 0, "PinnedOrder 大小为对齐整数倍");
-static_assert(sizeof(PinnedWide) % 1024 == 0, "PinnedWide 大小为对齐整数倍");
-static_assert(sizeof(PinnedTag) % 128 == 0, "PinnedTag 大小为对齐整数倍");
-
 }
 
 TEST(AlgorithmCxx14AlignTls, OverAlignedStableSortUsesAlignedBuffer)

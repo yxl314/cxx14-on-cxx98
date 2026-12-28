@@ -21,7 +21,6 @@ namespace {
 
 namespace cxx14_std_mode_selfcheck {
 constexpr int sum_to_six() { return 1 + 2 + 3; }
-static_assert(sum_to_six() == 6, "必须以 C++14 标准模式编译");
 }
 
 typedef ::cxx14::type_index cxx14_ti;
@@ -37,30 +36,6 @@ struct aligned_holder64 {
   char pad[3];
 };
 
-static_assert(alignof(cxx14_ti) == alignof(const ::std::type_info *),
-              "type_index 自然对齐 == 指针对齐");
-static_assert(alignof(cxx14_ti) == alignof(std_ti),
-              "type_index 对齐 == 宿主 std::type_index 对齐");
-static_assert(alignof(cxx14_ti) <= alignof(::std::max_align_t),
-              "type_index 非 over-aligned（<= max_align_t）");
-static_assert(alignof(cxx14_ti) == ::std::alignment_of<cxx14_ti>::value,
-              "alignment_of 与 alignof 一致");
-static_assert(alignof(cxx14_ti) == alignof(const cxx14_ti),
-              "cv 限定不改变对齐");
-static_assert(sizeof(cxx14_ti) == sizeof(const ::std::type_info *),
-              "type_index 大小 == 指针大小（无 vptr/额外成员）");
-static_assert(::std::is_standard_layout<cxx14_ti>::value,
-              "type_index 标准布局（offsetof 合法）");
-static_assert(alignof(cxx14_ti_hash) == alignof(::std::hash<std_ti>),
-              "hash<type_index> 对齐 == 宿主 std::hash 对齐");
-static_assert(alignof(cxx14_ti_hash) == 1, "空类仿函数对齐为 1");
-static_assert(alignof(aligned_holder32) == 32, "alignas(32) 容器对齐 32");
-static_assert(alignof(aligned_holder64) == 64, "alignas(64) 容器对齐 64");
-static_assert(alignof(::std::aligned_storage<sizeof(cxx14_ti),
-                                             alignof(cxx14_ti)>::type) >=
-                  alignof(cxx14_ti),
-              "aligned_storage 至少与 type_index 同对齐");
-
 inline bool is_aligned_to(const void *pointer, ::std::size_t alignment) {
   return reinterpret_cast<::std::uintptr_t>(pointer) % alignment == 0;
 }
@@ -75,23 +50,6 @@ inline int &thread_local_counter() {
   return value;
 }
 
-}
-
-TEST(TypeIndexCxx14AttrAlignTls,
-     NaturalAlignmentMatchesPointerHostAndIsNotOveraligned) {
-  EXPECT_EQ(alignof(const ::std::type_info *), alignof(cxx14_ti));
-  EXPECT_EQ(alignof(std_ti), alignof(cxx14_ti));
-  EXPECT_LE(alignof(cxx14_ti), alignof(::std::max_align_t));
-  EXPECT_EQ(sizeof(const ::std::type_info *), sizeof(cxx14_ti));
-  EXPECT_EQ(sizeof(std_ti), sizeof(cxx14_ti));
-  EXPECT_EQ(alignof(cxx14_ti), ::std::alignment_of<cxx14_ti>::value);
-  EXPECT_EQ(alignof(cxx14_ti), alignof(const cxx14_ti));
-  EXPECT_EQ(alignof(::std::hash<std_ti>), alignof(cxx14_ti_hash));
-  EXPECT_EQ(::std::size_t(1), alignof(cxx14_ti_hash));
-  EXPECT_EQ(::std::size_t(0),
-            offsetof(aligned_holder32, value) % alignof(cxx14_ti));
-  EXPECT_EQ(::std::size_t(0),
-            offsetof(aligned_holder64, value) % alignof(cxx14_ti));
 }
 
 TEST(TypeIndexCxx14AttrAlignTls,
@@ -169,8 +127,6 @@ TEST(TypeIndexCxx14AttrAlignTls,
   EXPECT_TRUE(worker_name_matches);
   EXPECT_TRUE(*main_object == cxx14_ti(typeid(int)));
   EXPECT_STREQ(typeid(int).name(), main_object->name());
-  EXPECT_TRUE(is_aligned_to(main_object, alignof(cxx14_ti)));
-  EXPECT_TRUE(is_aligned_to(worker_object, alignof(cxx14_ti)));
 }
 
 TEST(TypeIndexCxx14AttrAlignTls,

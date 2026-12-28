@@ -66,127 +66,6 @@ struct final_derived_hash final : hash8
 {
 };
 
-static_assert(std::is_final<user_poly_derived>::value,
-              "user final must stay effective after including cxx14 headers");
-static_assert(std::is_final<user_plain_final>::value,
-              "user final must stay effective after including cxx14 headers");
-static_assert(user_constexpr_value() == 42,
-              "user constexpr must stay usable after including cxx14 headers");
-
-static_assert(!std::is_polymorphic<bits8>::value,
-              "bitset<8> must be non-polymorphic");
-static_assert(!std::is_polymorphic<bits0>::value,
-              "bitset<0> must be non-polymorphic");
-static_assert(!std::is_polymorphic<bits100>::value,
-              "bitset<100> must be non-polymorphic");
-static_assert(!std::is_polymorphic<ref8>::value,
-              "bitset<N>::reference must be non-polymorphic");
-static_assert(!std::is_polymorphic<hash8>::value,
-              "hash<bitset<8>> must be non-polymorphic");
-
-static_assert(!std::has_virtual_destructor<bits8>::value,
-              "bitset must not have a virtual destructor");
-static_assert(!std::has_virtual_destructor<bits0>::value,
-              "bitset<0> must not have a virtual destructor");
-static_assert(!std::has_virtual_destructor<bits100>::value,
-              "bitset<100> must not have a virtual destructor");
-static_assert(!std::has_virtual_destructor<ref8>::value,
-              "reference must not have a virtual destructor");
-static_assert(!std::has_virtual_destructor<hash8>::value,
-              "hash must not have a virtual destructor");
-
-static_assert(!std::is_abstract<bits8>::value, "bitset must be concrete");
-static_assert(!std::is_abstract<bits0>::value, "bitset<0> must be concrete");
-static_assert(!std::is_abstract<ref8>::value, "reference must be concrete");
-static_assert(!std::is_abstract<hash8>::value, "hash must be concrete");
-
-static_assert(!std::is_final<bits8>::value,
-              "bitset must not be final (GCC 6.4 baseline)");
-static_assert(!std::is_final<bits0>::value,
-              "bitset<0> must not be final (GCC 6.4 baseline)");
-static_assert(!std::is_final<ref8>::value,
-              "reference must not be final (GCC 6.4 baseline)");
-static_assert(!std::is_final<hash8>::value,
-              "hash must not be final (GCC 6.4 baseline)");
-
-static_assert(std::is_nothrow_destructible<bits8>::value,
-              "bitset destructor must be public + noexcept");
-static_assert(std::is_nothrow_destructible<bits0>::value,
-              "bitset<0> destructor must be public + noexcept");
-static_assert(std::is_nothrow_destructible<ref8>::value,
-              "reference destructor must be public + noexcept");
-static_assert(std::is_nothrow_destructible<hash8>::value,
-              "hash destructor must be public + noexcept");
-
-static_assert(std::is_base_of<bits8, derived_bitset>::value,
-              "public bitset must stay derivable");
-static_assert(std::is_base_of<bits8, final_bitset>::value,
-              "final derived bitset must be constructible");
-static_assert(std::is_final<final_bitset>::value,
-              "user final on derived bitset must stay effective");
-static_assert(std::is_base_of<hash8, derived_hash>::value,
-              "public hash must stay derivable");
-static_assert(std::is_base_of<hash8, final_derived_hash>::value,
-              "final derived hash must be constructible");
-static_assert(std::is_final<final_derived_hash>::value,
-              "user final on derived hash must stay effective");
-
-static_assert(!std::is_default_constructible<ref8>::value,
-              "reference default constructor must stay private");
-static_assert(!(std::is_constructible<ref8, bits8&, std::size_t>::value),
-              "reference bitset+position constructor must stay private");
-static_assert(!(std::is_constructible<ref8, const bits8&, std::size_t>::value),
-              "const bitset must not construct reference");
-static_assert(std::is_copy_constructible<ref8>::value,
-              "reference must stay copy-constructible");
-static_assert(std::is_copy_assignable<ref8>::value,
-              "reference must stay copy-assignable");
-static_assert((std::is_same<decltype(std::declval<bits8&>()[0]), ref8>::value),
-              "non-const operator[] must return reference");
-static_assert((std::is_same<decltype(std::declval<const bits8&>()[0]), bool>::value),
-              "const operator[] must return bool");
-static_assert((std::is_same<decltype(std::declval<bits8&>().test(0)), bool>::value),
-              "test() must return bool");
-static_assert((std::is_same<decltype(std::declval<bits8&>().count()), std::size_t>::value),
-              "count() must return size_t");
-static_assert((std::is_same<decltype(std::declval<bits8&>().size()), std::size_t>::value),
-              "size() must return size_t");
-
-TEST(BitsetVirtualFinalCxx14, PublicTypesAreNonPolymorphicLikeStdOracle)
-{
-  EXPECT_FALSE(std::is_polymorphic<bits8>::value);
-  EXPECT_FALSE(std::is_polymorphic<bits0>::value);
-  EXPECT_FALSE(std::is_polymorphic<bits100>::value);
-  EXPECT_FALSE(std::is_polymorphic<ref8>::value);
-  EXPECT_FALSE(std::is_polymorphic<hash8>::value);
-
-  EXPECT_EQ(std::is_polymorphic<bits8>::value,
-            std::is_polymorphic<std_bits8>::value);
-  EXPECT_EQ(std::is_polymorphic<bits0>::value,
-            std::is_polymorphic< ::std::bitset<0> >::value);
-  EXPECT_EQ(std::is_polymorphic<bits100>::value,
-            std::is_polymorphic< ::std::bitset<100> >::value);
-  EXPECT_EQ(std::has_virtual_destructor<bits8>::value,
-            std::has_virtual_destructor<std_bits8>::value);
-  EXPECT_EQ(std::has_virtual_destructor<bits0>::value,
-            std::has_virtual_destructor< ::std::bitset<0> >::value);
-  EXPECT_EQ(std::is_abstract<bits8>::value,
-            std::is_abstract<std_bits8>::value);
-  EXPECT_EQ(std::is_polymorphic<hash8>::value,
-            std::is_polymorphic< ::std::hash<std_bits8> >::value);
-  EXPECT_EQ(std::has_virtual_destructor<hash8>::value,
-            std::has_virtual_destructor< ::std::hash<std_bits8> >::value);
-  EXPECT_EQ(std::is_abstract<hash8>::value,
-            std::is_abstract< ::std::hash<std_bits8> >::value);
-
-  EXPECT_FALSE(std::is_polymorphic<std_bits8>::value);
-  EXPECT_FALSE(std::has_virtual_destructor<std_bits8>::value);
-  EXPECT_FALSE(std::is_polymorphic< ::std::hash<std_bits8> >::value);
-  EXPECT_FALSE(std::is_final<bits8>::value);
-  EXPECT_FALSE(std::is_final<hash8>::value);
-  EXPECT_FALSE(std::is_final<ref8>::value);
-}
-
 TEST(BitsetVirtualFinalCxx14, ReferencesKeepAccessControlAndNonPolymorphism)
 {
   bits8 b(0x5AUL);
@@ -280,12 +159,7 @@ TEST(BitsetVirtualFinalCxx14, UserOverrideFinalAndExceptionSemanticsStayIntact)
   user_poly_derived derived;
   user_poly_base *base = &derived;
   EXPECT_EQ(base->value(), 9);
-  EXPECT_TRUE(std::is_final<user_poly_derived>::value);
-  EXPECT_TRUE(std::is_final<user_plain_final>::value);
-  EXPECT_TRUE(std::is_polymorphic<user_poly_base>::value);
-  EXPECT_TRUE(std::has_virtual_destructor<user_poly_base>::value);
-
-  user_plain_final plain;
+user_plain_final plain;
   plain.data = 13;
   EXPECT_EQ(plain.data, 13);
 

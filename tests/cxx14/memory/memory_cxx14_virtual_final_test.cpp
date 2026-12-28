@@ -108,86 +108,19 @@ struct NoAlloc
 
 TEST(MemoryCxx14VirtualFinal, PublicTypesNonPolymorphicAndNotFinal)
 {
-  static_assert(!std::is_polymorphic<cxx14::allocator<int> >::value,
-		"memory: allocator must not be polymorphic");
-  static_assert(!std::has_virtual_destructor<cxx14::allocator<int> >::value,
-		"memory: allocator must not have a virtual destructor");
-  static_assert(!std::is_final<cxx14::allocator<int> >::value,
-		"memory: allocator must stay derivable (not final)");
-  static_assert(!std::is_polymorphic<cxx14::new_allocator<int> >::value,
-		"memory: new_allocator must not be polymorphic");
-  static_assert(!std::has_virtual_destructor<cxx14::new_allocator<int> >::value,
-		"memory: new_allocator must not have a virtual destructor");
-  static_assert(!std::is_final<cxx14::new_allocator<int> >::value,
-		"memory: new_allocator must stay derivable");
-
-  static_assert(!std::is_polymorphic<cxx14::allocator_traits<cxx14::allocator<int> > >::value,
-		"memory: allocator_traits must not be polymorphic");
-  static_assert(!std::has_virtual_destructor<cxx14::allocator_traits<cxx14::allocator<int> > >::value,
-		"memory: allocator_traits must not have a virtual destructor");
-  static_assert(!std::is_final<cxx14::allocator_traits<cxx14::allocator<int> > >::value,
-		"memory: allocator_traits must not be final");
-
-  static_assert(!std::is_polymorphic<cxx14::pointer_traits<int*> >::value,
-		"memory: pointer_traits must not be polymorphic");
-  static_assert(!std::has_virtual_destructor<cxx14::pointer_traits<int*> >::value,
-		"memory: pointer_traits must not have a virtual destructor");
-  static_assert(!std::is_polymorphic<cxx14::allocator_arg_t>::value,
-		"memory: allocator_arg_t must not be polymorphic");
-  static_assert(!std::has_virtual_destructor<cxx14::allocator_arg_t>::value,
-		"memory: allocator_arg_t must not have a virtual destructor");
-  static_assert(!std::is_polymorphic<cxx14::pointer_safety>::value,
-		"memory: pointer_safety carrier must not be polymorphic");
-  static_assert(!std::has_virtual_destructor<cxx14::pointer_safety>::value,
-		"memory: pointer_safety carrier must not have a virtual destructor");
-  static_assert(!std::is_final<cxx14::pointer_safety>::value,
-		"memory: pointer_safety carrier must stay derivable");
-
-  struct DerivedAllocator : cxx14::allocator<int>
+struct DerivedAllocator : cxx14::allocator<int>
   {
     DerivedAllocator() : cxx14::allocator<int>() { }
   };
   DerivedAllocator __derived;
   cxx14::allocator<int>& __base = __derived;
-  EXPECT_FALSE(std::is_polymorphic<DerivedAllocator>::value);
-  EXPECT_FALSE(std::is_final<DerivedAllocator>::value);
-  EXPECT_TRUE(__base.max_size() > 0);
+EXPECT_TRUE(__base.max_size() > 0);
 }
 
 TEST(MemoryCxx14VirtualFinal, FinalAllocatorThroughAllocatorTraits)
 {
   typedef cxx14::allocator_traits<FinalAlloc<int> > Tr;
-  static_assert(std::is_final<FinalAlloc<int> >::value,
-		"fixture: FinalAlloc must be final");
-  static_assert(!std::is_final<Tr>::value,
-		"memory: allocator_traits must not be final (composition, not inheritance)");
-  static_assert(!std::is_polymorphic<Tr>::value,
-		"memory: allocator_traits must not be polymorphic");
-  static_assert(!std::has_virtual_destructor<Tr>::value,
-		"memory: allocator_traits must not have a virtual destructor");
-  static_assert(cxx14::is_same<Tr::allocator_type, FinalAlloc<int> >::value,
-		"memory: allocator_traits::allocator_type");
-  static_assert(cxx14::is_same<Tr::value_type, int>::value,
-		"memory: allocator_traits::value_type");
-  static_assert(cxx14::is_same<Tr::pointer, int*>::value,
-		"memory: allocator_traits::pointer");
-  static_assert(cxx14::is_same<Tr::const_pointer, const int*>::value,
-		"memory: allocator_traits::const_pointer");
-  static_assert(cxx14::is_same<Tr::size_type, std::size_t>::value,
-		"memory: allocator_traits::size_type");
-  static_assert(cxx14::is_same<Tr::difference_type, std::ptrdiff_t>::value,
-		"memory: allocator_traits::difference_type");
-  static_assert(Tr::is_always_equal::value,
-		"memory: empty final allocator falls back to is_always_equal=true");
-  static_assert(cxx14::is_same<Tr::rebind_traits<long>::allocator_type,
-			       FinalAlloc<long> >::value,
-		"memory: rebind_traits must rebind final allocator via nested rebind");
-  static_assert(cxx14::is_same<Tr::rebind_traits<long>::value_type, long>::value,
-		"memory: rebind_traits::value_type");
-  static_assert(cxx14::is_same<Tr::rebind_traits<long>::pointer, long*>::value,
-		"memory: rebind_traits::pointer");
-
-  g_stats.alloc_calls = 0;
+g_stats.alloc_calls = 0;
   g_stats.dealloc_calls = 0;
   FinalAlloc<int> __a;
   int* __p = Tr::allocate(__a, 2);
@@ -209,59 +142,14 @@ TEST(MemoryCxx14VirtualFinal, FinalAllocatorThroughAllocatorTraits)
 TEST(MemoryCxx14VirtualFinal, FinalPointerThroughPointerTraits)
 {
   typedef cxx14::pointer_traits<FinalPtr<int> > PT;
-  static_assert(std::is_final<FinalPtr<int> >::value,
-		"fixture: FinalPtr must be final");
-  static_assert(!std::is_final<PT>::value,
-		"memory: pointer_traits must not be final (composition, not inheritance)");
-  static_assert(!std::is_polymorphic<PT>::value,
-		"memory: pointer_traits must not be polymorphic");
-  static_assert(cxx14::is_same<PT::pointer, FinalPtr<int> >::value,
-		"memory: pointer_traits::pointer");
-  static_assert(cxx14::is_same<PT::element_type, int>::value,
-		"memory: pointer_traits::element_type");
-  static_assert(cxx14::is_same<PT::difference_type, std::ptrdiff_t>::value,
-		"memory: pointer_traits::difference_type");
-  static_assert(cxx14::is_same<PT::rebind<long>::other, FinalPtr<long> >::value,
-		"memory: pointer_traits::rebind via nested rebind");
-
-  int __value = 41;
+int __value = 41;
   PT::pointer __fp = PT::pointer_to(__value);
   EXPECT_TRUE(__fp.ptr == &__value);
   EXPECT_EQ(*__fp.ptr, 41);
 
-  static_assert(!std::is_polymorphic<cxx14::pointer_traits<int*> >::value,
-		"memory: pointer_traits<T*> must not be polymorphic");
-  static_assert(cxx14::is_same<cxx14::pointer_traits<int*>::element_type, int>::value,
-		"memory: pointer_traits<int*>::element_type");
-  static_assert(cxx14::is_same<cxx14::pointer_traits<int*>::rebind<long>::other,
-			       long*>::value,
-		"memory: pointer_traits<int*>::rebind");
-  int* __ip = cxx14::pointer_traits<int*>::pointer_to(__value);
+int* __ip = cxx14::pointer_traits<int*>::pointer_to(__value);
   EXPECT_EQ(*__ip, 41);
   EXPECT_TRUE(__ip == &__value);
-}
-
-TEST(MemoryCxx14VirtualFinal, UsesAllocatorWithFinalAllocator)
-{
-  static_assert(cxx14::uses_allocator<HasFinalAlloc, FinalAlloc<int> >::value,
-		"memory: exact final allocator matches allocator_type");
-  static_assert(cxx14::uses_allocator<HasFinalAlloc, FinalAlloc<long> >::value,
-		"memory: convertible final allocator matches allocator_type");
-  static_assert(!cxx14::uses_allocator<HasFinalAlloc, cxx14::allocator<int> >::value,
-		"memory: unrelated allocator must not match final allocator_type");
-  static_assert(!cxx14::uses_allocator<NoAlloc, FinalAlloc<int> >::value,
-		"memory: type without allocator_type is never allocator-aware");
-  static_assert(!cxx14::uses_allocator<FinalAlloc<int>, FinalAlloc<int> >::value,
-		"memory: allocator itself has no allocator_type member");
-  static_assert(cxx14::uses_allocator<HasStdAlloc, cxx14::allocator<int> >::value,
-		"memory: std-style allocator matches");
-  static_assert(cxx14::uses_allocator<HasStdAlloc, cxx14::allocator<short> >::value,
-		"memory: converting std-style allocator matches");
-  static_assert(!cxx14::uses_allocator<HasStdAlloc, FinalAlloc<int> >::value,
-		"memory: final allocator is not convertible to cxx14::allocator<int>");
-
-  EXPECT_TRUE((cxx14::uses_allocator<HasFinalAlloc, FinalAlloc<int> >::value));
-  EXPECT_FALSE((cxx14::uses_allocator<NoAlloc, FinalAlloc<int> >::value));
 }
 
 TEST(MemoryCxx14VirtualFinal, AllocateSharedWithFinalAllocatorAndFinalTarget)

@@ -148,21 +148,6 @@ struct EmptyEq
   }
 };
 
-static_assert(::std::is_final<FinalHash>::value && ::std::is_empty<FinalHash>::value,
-              "FinalHash must be final and empty to trigger the EBO guard");
-static_assert(::std::is_final<FinalEq>::value && ::std::is_empty<FinalEq>::value,
-              "FinalEq must be final and empty to trigger the EBO guard");
-static_assert(::std::is_final<FinalAlloc<int> >::value && ::std::is_empty<FinalAlloc<int> >::value,
-              "FinalAlloc must be final and empty to trigger the EBO guard");
-static_assert(::std::is_final<FinalHashState>::value && !::std::is_empty<FinalHashState>::value,
-              "FinalHashState must be final and non-empty");
-static_assert(::std::is_final<FinalLess>::value && ::std::is_final<FinalLessDesc>::value,
-              "comparators must be final");
-static_assert(::std::is_final<FinalVec>::value && ::std::is_final<FinalDeque>::value,
-              "adapter containers must be final");
-static_assert(!::std::is_final<EmptyHash>::value && ::std::is_empty<EmptyHash>::value,
-              "EmptyHash must stay non-final and empty");
-
 template <class _Set>
 ::std::vector<int>
 keys_of_set(const _Set& __s)

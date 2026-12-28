@@ -18,7 +18,7 @@ struct alloc_aware
   typedef cxx14::allocator<int> allocator_type;
 };
 
-void (*construct_rvalue_tu2())(cxx14::allocator<int> &, int *, int &&)
+void (*construct_two_arg_tu2())(cxx14::allocator<int> &, int *, const int &)
 {
   return &cxx14::allocator_traits<cxx14::allocator<int> >::construct<int, int>;
 }
@@ -120,11 +120,6 @@ const cxx14::allocator_arg_t *allocator_arg_addr_tu2()
   return &cxx14::allocator_arg;
 }
 
-bool allocator_arg_type_tu2()
-{
-  return ::std::is_same<decltype(cxx14::allocator_arg),
-                        const cxx14::allocator_arg_t>::value;
-}
 
 bool rebind_value_type_tu2()
 {

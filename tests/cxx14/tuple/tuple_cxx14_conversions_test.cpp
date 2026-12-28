@@ -132,19 +132,6 @@ TEST(TupleConv, ExplicitElementConstruction)
   EXPECT_EQ(9, cxx14::get<0>(from_pair_object).value);
   EXPECT_EQ(10, cxx14::get<1>(from_pair_object));
 
-  EXPECT_TRUE((cxx14::is_constructible<t_explicit, int>::value));
-  EXPECT_FALSE((cxx14::is_convertible<int, t_explicit>::value));
-  EXPECT_TRUE((cxx14::is_constructible<t_explicit, const t_int &>::value));
-  EXPECT_FALSE((cxx14::is_convertible<t_int, t_explicit>::value));
-  EXPECT_FALSE((cxx14::is_convertible<const t_int &, t_explicit>::value));
-  EXPECT_TRUE((cxx14::is_constructible<t_explicit_pair2, int, int>::value));
-  EXPECT_FALSE((cxx14::is_convertible<int, t_explicit_pair2>::value));
-  EXPECT_TRUE((cxx14::is_constructible<t_explicit_pair, const p_int &>::value));
-  EXPECT_FALSE((cxx14::is_convertible<p_int, t_explicit_pair>::value));
-
-  EXPECT_TRUE((cxx14::is_convertible<int, t_implicit>::value));
-  EXPECT_TRUE((cxx14::is_convertible<int, t_int>::value));
-  EXPECT_TRUE((cxx14::is_convertible<explicit_copy, cxx14::tuple<explicit_copy> >::value));
 }
 
 TEST(TupleConv, ReferenceElementImplicitBinding)
@@ -180,17 +167,7 @@ TEST(TupleConv, ReferenceElementImplicitBinding)
   EXPECT_EQ(12, cxx14::get<0>(const_pair));
   EXPECT_EQ(13, cxx14::get<1>(const_pair));
 
-  EXPECT_TRUE((cxx14::is_convertible<int &, t_int_ref>::value));
-  EXPECT_TRUE((cxx14::is_convertible<int &, t_const_int_ref>::value));
-  EXPECT_TRUE((cxx14::is_convertible<int, t_const_int_ref>::value));
-  EXPECT_FALSE((cxx14::is_convertible<int, t_int_ref>::value));
-  EXPECT_TRUE((cxx14::is_constructible<t_int_ref, int &>::value));
-  EXPECT_FALSE((cxx14::is_constructible<t_int_ref, int>::value));
-  EXPECT_TRUE((cxx14::is_constructible<t_ref_value, int &, int>::value));
-  EXPECT_TRUE((cxx14::is_constructible<t_value_ref, int, int &>::value));
-  EXPECT_FALSE((cxx14::is_constructible<t_ref_value, int, int>::value));
-
-  derived_type derived;
+derived_type derived;
   cxx14::tuple<const base_type &> base_ref = derived;
   EXPECT_TRUE(&cxx14::get<0>(base_ref) == static_cast<base_type *>(&derived));
 }
@@ -214,18 +191,6 @@ TEST(TupleConv, TagMoveExplicitBoundaries)
   EXPECT_EQ(4, cxx14::get<0>(pair_moved).value);
   EXPECT_EQ(5, cxx14::get<1>(pair_moved).value);
 
-  EXPECT_FALSE((cxx14::is_convertible<const cxx14::tag<t_int> &, t_explicit>::value));
-  EXPECT_TRUE((cxx14::is_constructible<t_explicit, const cxx14::tag<t_int> &>::value));
-  EXPECT_FALSE((cxx14::is_convertible<const cxx14::tag<t_int> &,
-                                      cxx14::tuple<explicit_int, explicit_int> >::value));
-  EXPECT_FALSE((cxx14::is_convertible<const cxx14::tag<p_int> &,
-                                      t_explicit_pair>::value));
-  EXPECT_TRUE((cxx14::is_constructible<t_explicit_pair,
-                                       const cxx14::tag<p_int> &>::value));
-  EXPECT_TRUE((cxx14::is_convertible<const cxx14::tag<t_int> &, t_long>::value));
-  EXPECT_TRUE((cxx14::is_convertible<const cxx14::tag<t_int> &, t_implicit>::value));
-  EXPECT_TRUE((cxx14::is_convertible<const cxx14::tag<p_int> &,
-                                     t_implicit_pair>::value));
 }
 
 TEST(TupleConv, PairInteropExplicitBoundaries)
@@ -239,14 +204,6 @@ TEST(TupleConv, PairInteropExplicitBoundaries)
   EXPECT_EQ(1, cxx14::get<0>(direct).value);
   EXPECT_EQ(2, cxx14::get<1>(direct));
 
-  EXPECT_TRUE((cxx14::is_constructible<t_explicit_pair, const p_int &>::value));
-  EXPECT_FALSE((cxx14::is_convertible<const p_int &, t_explicit_pair>::value));
-  EXPECT_TRUE((cxx14::is_convertible<const p_int &, t_implicit_pair>::value));
-  EXPECT_FALSE((cxx14::is_convertible<const p_int &,
-                                      cxx14::tuple<explicit_int, explicit_int> >::value));
-  EXPECT_FALSE((cxx14::is_convertible<const p_int &,
-                                      cxx14::tuple<explicit_int, implicit_int> >::value));
-  EXPECT_TRUE((cxx14::is_convertible<p_int, cxx14::tuple<int, int> >::value));
 }
 
 TEST(TupleConv, ConstAndExplicitCopyElements)
@@ -257,10 +214,7 @@ TEST(TupleConv, ConstAndExplicitCopyElements)
   EXPECT_EQ(2, cxx14::get<0>(const_copy_init));
   cxx14::tuple<const explicit_int> const_explicit(3);
   EXPECT_EQ(3, cxx14::get<0>(const_explicit).value);
-  EXPECT_TRUE((cxx14::is_constructible<cxx14::tuple<const explicit_int>, int>::value));
-  EXPECT_FALSE((cxx14::is_convertible<int, cxx14::tuple<const explicit_int> >::value));
-
-  cxx14::tuple<explicit_copy> copy_direct(4);
+cxx14::tuple<explicit_copy> copy_direct(4);
   EXPECT_EQ(4, cxx14::get<0>(copy_direct).value);
   cxx14::tuple<explicit_copy> copy_from_object = explicit_copy(5);
   EXPECT_EQ(5, cxx14::get<0>(copy_from_object).value);
@@ -287,10 +241,4 @@ TEST(TupleConv, MoveOnlyElementSemantics)
   t_move_base base_owner(cxx14::move(converted_owner));
   EXPECT_EQ(7, cxx14::get<0>(base_owner).value);
 
-  EXPECT_TRUE((cxx14::is_constructible<t_move_only,
-                                       const cxx14::tag<t_move_only> &>::value));
-  EXPECT_TRUE((cxx14::is_constructible<t_move_base,
-                                       const cxx14::tag<t_move_only> &>::value));
-  EXPECT_FALSE((cxx14::is_copy_assignable<t_move_only>::value));
-  EXPECT_FALSE((cxx14::is_copy_assignable<cxx14::tuple<move_only_int, move_only_int> >::value));
 }

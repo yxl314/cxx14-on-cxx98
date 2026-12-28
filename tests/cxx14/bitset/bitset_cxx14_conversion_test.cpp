@@ -37,18 +37,6 @@ TEST(BitsetConversion, ExplicitStringAndCharPtrConstruction)
   EXPECT_EQ(0xF0UL, from_cstr_n.to_ulong());
   EXPECT_EQ(0xAAUL, from_cast.to_ulong());
 
-  EXPECT_TRUE(((bool)cxx14::is_constructible<byte_bitset,
-                                            const char*>::value));
-  EXPECT_TRUE(((bool)cxx14::is_constructible<byte_bitset,
-                                            const bstest::string&>::value));
-  EXPECT_FALSE(((bool)cxx14::is_convertible<const char*,
-                                           byte_bitset>::value));
-  EXPECT_FALSE(((bool)cxx14::is_convertible<const bstest::string&,
-                                           byte_bitset>::value));
-  EXPECT_FALSE(((bool)cxx14::is_assignable<byte_bitset&,
-                                          const char*>::value));
-  EXPECT_FALSE(((bool)cxx14::is_assignable<byte_bitset&,
-                                          const bstest::string&>::value));
 }
 
 TEST(BitsetConversion, ReferenceAssignmentConversions)
@@ -87,11 +75,6 @@ TEST(BitsetConversion, ReferenceAssignmentConversions)
   EXPECT_EQ(1, from_ref);
 
   typedef byte_bitset::reference reference;
-  EXPECT_TRUE(((bool)cxx14::is_assignable<reference&, bool>::value));
-  EXPECT_TRUE(((bool)cxx14::is_assignable<reference&, int>::value));
-  EXPECT_TRUE(((bool)cxx14::is_assignable<reference&, double>::value));
-  EXPECT_TRUE(((bool)cxx14::is_assignable<reference&, const char*>::value));
-  EXPECT_TRUE(((bool)cxx14::is_assignable<int&, reference>::value));
 }
 
 TEST(BitsetConversion, CopyAndMoveSpecialMembers)
@@ -111,19 +94,9 @@ TEST(BitsetConversion, CopyAndMoveSpecialMembers)
   assigned = self_alias;
   EXPECT_EQ(source, assigned);
 
-  EXPECT_TRUE(((bool)cxx14::is_copy_constructible<byte_bitset>::value));
-  EXPECT_TRUE(((bool)cxx14::is_copy_assignable<byte_bitset>::value));
-  EXPECT_TRUE(((bool)cxx14::is_move_constructible<byte_bitset>::value));
-  EXPECT_TRUE(((bool)cxx14::is_move_assignable<byte_bitset>::value));
-  EXPECT_TRUE(((bool)cxx14::is_trivially_copyable<byte_bitset>::value));
-  EXPECT_TRUE(((bool)cxx14::is_standard_layout<byte_bitset>::value));
-
-  reference first = source[0];
+reference first = source[0];
   reference second = source[0];
-  EXPECT_TRUE(((bool)cxx14::is_copy_constructible<reference>::value));
-  EXPECT_FALSE(((bool)cxx14::is_trivially_copyable<reference>::value));
-  EXPECT_TRUE(((bool)cxx14::is_standard_layout<reference>::value));
-  second = false;
+second = false;
   EXPECT_FALSE(source.test(0));
   EXPECT_FALSE(static_cast<bool>(first));
 

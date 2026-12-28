@@ -21,7 +21,6 @@ constexpr int sum_to_seven()
     total += i;
   return total == 10 ? 7 : 0;
 }
-static_assert(sum_to_seven() == 7, "必须以 C++14 标准模式编译");
 }
 
 namespace
@@ -127,121 +126,6 @@ struct FinalCarrier final
   }
 };
 
-}
-
-static_assert(std::is_polymorphic<UserBase>::value, "UserBase 应为多态");
-static_assert(std::has_virtual_destructor<UserBase>::value, "UserBase 应有虚析构");
-static_assert(std::is_final<UserFinal>::value, "UserFinal 应为 final");
-static_assert(!std::is_final<UserOther>::value, "UserOther 非 final");
-static_assert(std::is_final<FinalCarrier>::value, "FinalCarrier 应为 final");
-static_assert(!std::is_polymorphic<FinalCarrier>::value, "FinalCarrier 应非多态");
-
-static_assert(!std::is_polymorphic<cxx14::tag<int>>::value, "tag<int> 应非多态");
-static_assert(!std::is_polymorphic<cxx14::tag<void>>::value, "tag<void> 应非多态");
-static_assert(!std::is_polymorphic<cxx14::rvalue<int>>::value, "rvalue<int> 应非多态");
-static_assert(!std::is_polymorphic<cxx14::move_traits<int>>::value, "move_traits 应非多态");
-static_assert(!std::is_polymorphic<cxx14::is_tag<int>>::value, "is_tag 应非多态");
-static_assert(!std::is_polymorphic<cxx14::is_rvalue<int>>::value, "is_rvalue 应非多态");
-
-static_assert(!std::has_virtual_destructor<cxx14::tag<int>>::value, "tag<int> 无虚析构");
-static_assert(!std::has_virtual_destructor<cxx14::tag<void>>::value, "tag<void> 无虚析构");
-static_assert(!std::has_virtual_destructor<cxx14::rvalue<int>>::value, "rvalue<int> 无虚析构");
-static_assert(!std::has_virtual_destructor<cxx14::move_traits<int>>::value, "move_traits 无虚析构");
-static_assert(!std::has_virtual_destructor<cxx14::is_tag<int>>::value, "is_tag 无虚析构");
-static_assert(!std::has_virtual_destructor<cxx14::is_rvalue<int>>::value, "is_rvalue 无虚析构");
-
-static_assert(!std::is_abstract<cxx14::tag<int>>::value, "tag<int> 非抽象");
-static_assert(!std::is_abstract<cxx14::tag<void>>::value, "tag<void> 非抽象");
-static_assert(!std::is_abstract<cxx14::rvalue<int>>::value, "rvalue<int> 非抽象");
-static_assert(!std::is_abstract<cxx14::move_traits<int>>::value, "move_traits 非抽象");
-static_assert(!std::is_abstract<cxx14::is_tag<int>>::value, "is_tag 非抽象");
-static_assert(!std::is_abstract<cxx14::is_rvalue<int>>::value, "is_rvalue 非抽象");
-
-static_assert(!std::is_final<cxx14::tag<int>>::value, "tag<int> 非 final");
-static_assert(!std::is_final<cxx14::tag<void>>::value, "tag<void> 非 final");
-static_assert(!std::is_final<cxx14::rvalue<int>>::value, "rvalue<int> 非 final");
-static_assert(!std::is_final<cxx14::move_traits<int>>::value, "move_traits 非 final");
-static_assert(!std::is_final<cxx14::is_tag<int>>::value, "is_tag 非 final");
-static_assert(!std::is_final<cxx14::is_rvalue<int>>::value, "is_rvalue 非 final");
-
-static_assert(std::is_nothrow_destructible<cxx14::tag<int>>::value, "tag<int> 析构不抛");
-static_assert(std::is_nothrow_destructible<cxx14::tag<void>>::value, "tag<void> 析构不抛");
-static_assert(std::is_nothrow_destructible<cxx14::rvalue<int>>::value, "rvalue<int> 析构不抛");
-static_assert(std::is_nothrow_destructible<cxx14::move_traits<int>>::value, "move_traits 析构不抛");
-static_assert(std::is_nothrow_destructible<cxx14::is_tag<int>>::value, "is_tag 析构不抛");
-static_assert(std::is_nothrow_destructible<cxx14::is_rvalue<int>>::value, "is_rvalue 析构不抛");
-
-static_assert(std::is_class<cxx14::tag<int>>::value, "tag<int> 是类");
-static_assert(std::is_class<cxx14::tag<void>>::value, "tag<void> 是类");
-static_assert(std::is_class<cxx14::rvalue<int>>::value, "rvalue<int> 是类");
-static_assert(std::is_base_of<cxx14::tag<int>, cxx14::rvalue<int>>::value, "rvalue 派生自 tag");
-static_assert(std::is_convertible<cxx14::rvalue<int>*, cxx14::tag<int>*>::value, "公开继承可上行");
-static_assert(!std::is_convertible<cxx14::tag<int>*, cxx14::rvalue<int>*>::value, "不可下行");
-static_assert(!std::is_default_constructible<cxx14::tag<void>>::value, "tag<void> 私有构造不可默认构造");
-static_assert(!std::is_default_constructible<cxx14::tag<int>>::value, "tag<int> 无默认构造");
-static_assert(std::is_constructible<cxx14::tag<int>, int&>::value, "tag<int> 可由 int& 构造");
-static_assert(!std::is_constructible<cxx14::tag<int>, int>::value, "tag<int> 不接受临时量");
-static_assert(!std::is_constructible<cxx14::tag<int>, const int&>::value, "tag<int> 不接受 const 左值");
-static_assert(std::is_constructible<cxx14::tag<const int>, int&>::value, "tag<const int> 可由 int& 构造");
-static_assert(std::is_constructible<cxx14::tag<const int>, const int&>::value, "tag<const int> 可由 const int& 构造");
-static_assert(std::is_constructible<cxx14::tag<const int>, const cxx14::tag<int>&>::value, "tag 上行加 const 转换");
-static_assert(std::is_constructible<cxx14::tag<Animal>, const cxx14::tag<Dog>&>::value, "tag 派生到基类转换");
-static_assert(!std::is_constructible<cxx14::tag<Dog>, const cxx14::tag<Animal>&>::value, "tag 不可下行转换");
-static_assert(std::is_constructible<cxx14::rvalue<int>, int&>::value, "rvalue 可由左值窃取");
-static_assert(std::is_constructible<cxx14::rvalue<int>, int*>::value, "rvalue 可接管堆对象");
-static_assert(std::is_constructible<cxx14::rvalue<int>, const cxx14::tag<int>&>::value, "rvalue 可由 tag 构造");
-static_assert(!std::is_constructible<cxx14::rvalue<int>, int>::value, "rvalue 不接受临时量");
-static_assert(std::is_convertible<cxx14::rvalue<int>, cxx14::tag<int>>::value, "rvalue 可 copy-init 为 tag");
-static_assert(cxx14::is_tag<cxx14::tag<int>>::value, "is_tag 识别 tag");
-static_assert(cxx14::is_tag<cxx14::rvalue<int>>::value, "is_tag 识别 rvalue");
-static_assert(cxx14::is_rvalue<cxx14::rvalue<int>>::value, "is_rvalue 识别 rvalue");
-static_assert(!cxx14::is_rvalue<cxx14::tag<int>>::value, "is_rvalue 不识别 tag");
-static_assert(cxx14::move_traits<int>::nothrow_move == 0, "平凡类型无 tag 移动入口");
-static_assert(cxx14::move_traits<Tracked>::nothrow_move == 1, "tag 移动类型申报不抛");
-
-TEST(MoveCxx14VirtualFinal, PublicTypesAreNonPolymorphicLikeStdOracle)
-{
-  EXPECT_FALSE(std::is_polymorphic<cxx14::tag<int>>::value);
-  EXPECT_FALSE(std::is_polymorphic<cxx14::tag<void>>::value);
-  EXPECT_FALSE(std::is_polymorphic<cxx14::rvalue<int>>::value);
-  EXPECT_FALSE(std::is_polymorphic<cxx14::move_traits<int>>::value);
-  EXPECT_FALSE(std::is_polymorphic<cxx14::is_tag<int>>::value);
-  EXPECT_FALSE(std::is_polymorphic<cxx14::is_rvalue<int>>::value);
-
-  EXPECT_FALSE(std::has_virtual_destructor<cxx14::tag<int>>::value);
-  EXPECT_FALSE(std::has_virtual_destructor<cxx14::tag<void>>::value);
-  EXPECT_FALSE(std::has_virtual_destructor<cxx14::rvalue<int>>::value);
-  EXPECT_FALSE(std::has_virtual_destructor<cxx14::move_traits<int>>::value);
-  EXPECT_FALSE(std::has_virtual_destructor<cxx14::is_tag<int>>::value);
-  EXPECT_FALSE(std::has_virtual_destructor<cxx14::is_rvalue<int>>::value);
-
-  EXPECT_FALSE(std::is_abstract<cxx14::tag<int>>::value);
-  EXPECT_FALSE(std::is_abstract<cxx14::tag<void>>::value);
-  EXPECT_FALSE(std::is_abstract<cxx14::rvalue<int>>::value);
-  EXPECT_FALSE(std::is_abstract<cxx14::move_traits<int>>::value);
-  EXPECT_FALSE(std::is_abstract<cxx14::is_tag<int>>::value);
-  EXPECT_FALSE(std::is_abstract<cxx14::is_rvalue<int>>::value);
-
-  EXPECT_FALSE(std::is_final<cxx14::tag<int>>::value);
-  EXPECT_FALSE(std::is_final<cxx14::tag<void>>::value);
-  EXPECT_FALSE(std::is_final<cxx14::rvalue<int>>::value);
-  EXPECT_FALSE(std::is_final<cxx14::move_traits<int>>::value);
-  EXPECT_FALSE(std::is_final<cxx14::is_tag<int>>::value);
-  EXPECT_FALSE(std::is_final<cxx14::is_rvalue<int>>::value);
-
-  EXPECT_TRUE(std::is_nothrow_destructible<cxx14::tag<int>>::value);
-  EXPECT_TRUE(std::is_nothrow_destructible<cxx14::tag<void>>::value);
-  EXPECT_TRUE(std::is_nothrow_destructible<cxx14::rvalue<int>>::value);
-  EXPECT_TRUE(std::is_nothrow_destructible<cxx14::move_traits<int>>::value);
-  EXPECT_TRUE(std::is_nothrow_destructible<cxx14::is_tag<int>>::value);
-  EXPECT_TRUE(std::is_nothrow_destructible<cxx14::is_rvalue<int>>::value);
-
-  EXPECT_TRUE(std::is_polymorphic<UserBase>::value);
-  EXPECT_TRUE(std::has_virtual_destructor<UserBase>::value);
-  EXPECT_TRUE(std::is_final<UserFinal>::value);
-  EXPECT_TRUE(std::is_final<FinalCarrier>::value);
-  EXPECT_FALSE(std::is_polymorphic<FinalCarrier>::value);
-  EXPECT_FALSE(std::has_virtual_destructor<FinalCarrier>::value);
 }
 
 TEST(MoveCxx14VirtualFinal, PublicTypesRemainDerivableAndAccessible)

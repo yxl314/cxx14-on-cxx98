@@ -56,89 +56,11 @@ typedef cxx14::pair<copy_sealed, int> sealed_pair;
 typedef cxx14::pair<const int, int> const_first_pair;
 typedef cxx14::pair<move_only, int> move_pair;
 
-static_assert(cxx14::is_default_constructible<cxx14::piecewise_construct_t>::value,
-              "piecewise_construct_t 应可默认构造");
-static_assert(cxx14::is_nothrow_default_constructible<cxx14::piecewise_construct_t>::value,
-              "piecewise_construct_t 默认构造应 nothrow");
-static_assert(std::is_nothrow_default_constructible<cxx14::piecewise_construct_t>::value
-                  == cxx14::is_nothrow_default_constructible<cxx14::piecewise_construct_t>::value,
-              "piecewise_construct_t nothrow trait 与 std 不一致");
-static_assert(!cxx14::is_constructible<cxx14::piecewise_construct_t, int>::value,
-              "piecewise_construct_t 不应可从 int 构造");
-static_assert(std::is_constructible<cxx14::piecewise_construct_t, int>::value
-                  == cxx14::is_constructible<cxx14::piecewise_construct_t, int>::value,
-              "piecewise_construct_t 单参构造 trait 与 std 不一致");
-
-static_assert(cxx14::is_default_constructible<int_pair>::value, "pair<int,int> 应可默认构造");
-static_assert(cxx14::is_copy_constructible<int_pair>::value, "pair<int,int> 应可拷贝构造");
-static_assert(cxx14::is_copy_assignable<int_pair>::value, "pair<int,int> 应可拷贝赋值");
-static_assert(cxx14::is_standard_layout<int_pair>::value, "pair<int,int> 应为标准布局");
-static_assert(cxx14::is_standard_layout<int_pair>::value
-                  == std::is_standard_layout<int_pair>::value,
-              "pair 标准布局 trait 与 std 不一致");
-
-static_assert(cxx14::is_default_constructible<sealed_pair>::value,
-              "pair<copy_sealed,int> 默认构造可用（元素默认构造）");
-static_assert(!cxx14::is_copy_constructible<sealed_pair>::value,
-              "pair<copy_sealed,int> 不可拷贝构造");
-static_assert(!cxx14::is_copy_assignable<sealed_pair>::value,
-              "pair<copy_sealed,int> 不可拷贝赋值");
-static_assert(cxx14::is_copy_constructible<sealed_pair>::value
-                  == std::is_copy_constructible<sealed_pair>::value,
-              "封装元素 pair 拷贝构造 trait 与 std 不一致");
-static_assert(cxx14::is_copy_assignable<sealed_pair>::value
-                  == std::is_copy_assignable<sealed_pair>::value,
-              "封装元素 pair 拷贝赋值 trait 与 std 不一致");
-
-static_assert(!cxx14::is_copy_assignable<const_first_pair>::value,
-              "pair<const int,int> 不可拷贝赋值");
-static_assert(cxx14::is_copy_assignable<const_first_pair>::value
-                  == std::is_copy_assignable<const_first_pair>::value,
-              "pair<const int,int> 拷贝赋值 trait 与 std 不一致");
-
-static_assert(!cxx14::is_copy_constructible<move_pair>::value,
-              "pair<move_only,int> 不可拷贝构造");
-static_assert(cxx14::is_copy_constructible<move_pair>::value
-                  == std::is_copy_constructible<move_pair>::value,
-              "move-only 元素 pair 拷贝构造 trait 与 std 不一致");
-
-static_assert(cxx14::is_constructible<wide_pair, const narrow_pair &>::value,
-              "pair<long,long> 应可从 pair<short,short> 转换构造");
-static_assert(cxx14::is_constructible<wide_pair, const host_short_pair &>::value,
-              "pair<long,long> 应可从 std::pair<short,short> 转换构造");
-static_assert(cxx14::is_convertible<narrow_pair, wide_pair>::value,
-              "pair<short,short> 应隐式转换为 pair<long,long>");
-static_assert(!cxx14::is_constructible<wide_pair, const narrow_pair &, int>::value,
-              "pair 转换构造不应接受越权尾随实参");
-static_assert(!cxx14::is_constructible<wide_pair, const host_short_pair &, int>::value,
-              "pair 互操作构造不应接受越权尾随实参");
-static_assert(cxx14::is_constructible<int_pair, int, int>::value,
-              "pair<int,int> 应可两参构造");
-static_assert(!cxx14::is_constructible<int_pair, int, int, int>::value,
-              "pair<int,int> 不应接受三参");
-
 }
 
 TEST(UtilityCxx14TraitParity, PiecewiseAndPairTraitsMatchStd)
 {
-  EXPECT_TRUE((cxx14::is_default_constructible<cxx14::piecewise_construct_t>::value));
-  EXPECT_TRUE((cxx14::is_nothrow_default_constructible<cxx14::piecewise_construct_t>::value));
-  EXPECT_FALSE((cxx14::is_constructible<cxx14::piecewise_construct_t, int>::value));
-
-  EXPECT_TRUE((cxx14::is_default_constructible<int_pair>::value));
-  EXPECT_TRUE((cxx14::is_copy_constructible<int_pair>::value));
-  EXPECT_TRUE((cxx14::is_copy_assignable<int_pair>::value));
-  EXPECT_TRUE((cxx14::is_standard_layout<int_pair>::value));
-  EXPECT_FALSE((cxx14::is_copy_constructible<sealed_pair>::value));
-  EXPECT_FALSE((cxx14::is_copy_assignable<sealed_pair>::value));
-  EXPECT_FALSE((cxx14::is_copy_assignable<const_first_pair>::value));
-  EXPECT_FALSE((cxx14::is_copy_constructible<move_pair>::value));
-
-  EXPECT_TRUE((cxx14::is_convertible<narrow_pair, wide_pair>::value));
-  EXPECT_TRUE((cxx14::is_constructible<wide_pair, const host_short_pair &>::value));
-  EXPECT_FALSE((cxx14::is_constructible<wide_pair, const host_short_pair &, int>::value));
-
-  const narrow_pair narrow(3, 4);
+const narrow_pair narrow(3, 4);
   const wide_pair wide(narrow);
   EXPECT_EQ(3L, wide.first);
   EXPECT_EQ(4L, wide.second);

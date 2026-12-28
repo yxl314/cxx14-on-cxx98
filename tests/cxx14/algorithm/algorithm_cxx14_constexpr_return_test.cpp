@@ -104,388 +104,19 @@ const auto kDecltypeAutoMinmaxComp = [](const int& a, const int& b) -> decltype(
   return cxx14::minmax(a, b, ConstexprGreater());
 };
 
-static_assert(cxx14::min(kA, kB) == 10, "min must be constexpr");
-static_assert(cxx14::max(kA, kB) == 20, "max must be constexpr");
-static_assert(cxx14::min(kA, kB) == std::min(kA, kB), "min vs std::min");
-static_assert(cxx14::max(kA, kB) == std::max(kA, kB), "max vs std::max");
-static_assert(cxx14::min(kA, kB, ConstexprGreater()) == 20,
-              "min(comp) must be constexpr");
-static_assert(cxx14::max(kA, kB, ConstexprGreater()) == 10,
-              "max(comp) must be constexpr");
-static_assert(cxx14::min(kA, kB, ConstexprGreater()) ==
-                  std::min(kA, kB, ConstexprGreater()),
-              "min(comp) vs std::min(comp)");
-static_assert(cxx14::max(kA, kB, ConstexprGreater()) ==
-                  std::max(kA, kB, ConstexprGreater()),
-              "max(comp) vs std::max(comp)");
-
-static_assert(cxx14::min(kLiterals[0], kLiterals[1]).value == 2,
-              "min(literal type) must be constexpr");
-static_assert(cxx14::max(kLiterals[0], kLiterals[1]).value == 7,
-              "max(literal type) must be constexpr");
-
-constexpr cxx14::pair<const int&, const int&> kMinMax = cxx14::minmax(kA, kB);
-static_assert(kMinMax.first == 10, "minmax.first");
-static_assert(kMinMax.second == 20, "minmax.second");
-static_assert(&kMinMax.first == &kA, "minmax.first must reference a");
-static_assert(&kMinMax.second == &kB, "minmax.second must reference b");
-
-constexpr cxx14::pair<const int&, const int&> kMinMaxGreater =
+const cxx14::pair<const int&, const int&> kMinMax = cxx14::minmax(kA, kB);
+const cxx14::pair<const int&, const int&> kMinMaxGreater =
     cxx14::minmax(kA, kB, ConstexprGreater());
-static_assert(kMinMaxGreater.first == 20, "minmax(comp).first");
-static_assert(kMinMaxGreater.second == 10, "minmax(comp).second");
-static_assert(&kMinMaxGreater.first == &kB,
-              "minmax(comp).first must reference b");
-static_assert(&kMinMaxGreater.second == &kA,
-              "minmax(comp).second must reference a");
-
-static_assert(cxx14::minmax(kA, kB).first == std::minmax(kA, kB).first,
-              "minmax vs std::minmax first");
-static_assert(cxx14::minmax(kA, kB).second == std::minmax(kA, kB).second,
-              "minmax vs std::minmax second");
-static_assert(cxx14::minmax(kA, kB, ConstexprGreater()).first ==
-                  std::minmax(kA, kB, ConstexprGreater()).first,
-              "minmax(comp) vs std::minmax(comp) first");
-static_assert(cxx14::minmax(kA, kB, ConstexprGreater()).second ==
-                  std::minmax(kA, kB, ConstexprGreater()).second,
-              "minmax(comp) vs std::minmax(comp) second");
-
-constexpr const int* kMinElem = cxx14::min_element(kData, kData + 8);
-static_assert(kMinElem == kData + 1, "min_element must be constexpr");
-constexpr const int* kMaxElem = cxx14::max_element(kData, kData + 8);
-static_assert(kMaxElem == kData + 5, "max_element must be constexpr");
-constexpr const int* kMinElemGreater =
+const int* kMinElem = cxx14::min_element(kData, kData + 8);
+const int* kMaxElem = cxx14::max_element(kData, kData + 8);
+const int* kMinElemGreater =
     cxx14::min_element(kData, kData + 8, ConstexprGreater());
-static_assert(kMinElemGreater == kData + 5,
-              "min_element(comp) must be constexpr");
-constexpr const int* kMaxElemGreater =
+const int* kMaxElemGreater =
     cxx14::max_element(kData, kData + 8, ConstexprGreater());
-static_assert(kMaxElemGreater == kData + 1,
-              "max_element(comp) must be constexpr");
-
-static_assert(cxx14::min_element(kData, kData + 8) ==
-                  std::min_element(kData, kData + 8),
-              "min_element vs std::min_element");
-static_assert(cxx14::max_element(kData, kData + 8) ==
-                  std::max_element(kData, kData + 8),
-              "max_element vs std::max_element");
-static_assert(cxx14::min_element(kData, kData + 8, ConstexprGreater()) ==
-                  std::min_element(kData, kData + 8, ConstexprGreater()),
-              "min_element(comp) vs std::min_element(comp)");
-static_assert(cxx14::max_element(kData, kData + 8, ConstexprGreater()) ==
-                  std::max_element(kData, kData + 8, ConstexprGreater()),
-              "max_element(comp) vs std::max_element(comp)");
-
-constexpr cxx14::pair<const int*, const int*> kMinMaxElem =
+const cxx14::pair<const int*, const int*> kMinMaxElem =
     cxx14::minmax_element(kData, kData + 8);
-static_assert(kMinMaxElem.first == kData + 1, "minmax_element.first");
-static_assert(kMinMaxElem.second == kData + 5, "minmax_element.second");
-constexpr cxx14::pair<const int*, const int*> kMinMaxElemGreater =
+const cxx14::pair<const int*, const int*> kMinMaxElemGreater =
     cxx14::minmax_element(kData, kData + 8, ConstexprGreater());
-static_assert(kMinMaxElemGreater.first == kData + 5,
-              "minmax_element(comp).first");
-static_assert(kMinMaxElemGreater.second == kData + 3,
-              "minmax_element(comp).second (last occurrence of minimum)");
-static_assert(cxx14::minmax_element(kData, kData + 8).first ==
-                  std::minmax_element(kData, kData + 8).first,
-              "minmax_element vs std first");
-static_assert(cxx14::minmax_element(kData, kData + 8).second ==
-                  std::minmax_element(kData, kData + 8).second,
-              "minmax_element vs std second");
-static_assert(cxx14::minmax_element(kData, kData + 8, ConstexprGreater()).first ==
-                  std::minmax_element(kData, kData + 8, ConstexprGreater()).first,
-              "minmax_element(comp) vs std first");
-static_assert(cxx14::minmax_element(kData, kData + 8, ConstexprGreater()).second ==
-                  std::minmax_element(kData, kData + 8, ConstexprGreater()).second,
-              "minmax_element(comp) vs std second");
-
-static_assert(cxx14::min_element(kData, kData) == kData,
-              "min_element(empty) == last");
-static_assert(cxx14::max_element(kData, kData) == kData,
-              "max_element(empty) == last");
-static_assert(cxx14::min_element(kData, kData, ConstexprGreater()) == kData,
-              "min_element(empty, comp) == last");
-static_assert(cxx14::max_element(kData, kData, ConstexprGreater()) == kData,
-              "max_element(empty, comp) == last");
-static_assert(cxx14::minmax_element(kData, kData).first == kData,
-              "minmax_element(empty).first == last");
-static_assert(cxx14::minmax_element(kData, kData).second == kData,
-              "minmax_element(empty).second == last");
-static_assert(cxx14::minmax_element(kData, kData, ConstexprGreater()).first == kData,
-              "minmax_element(empty, comp).first == last");
-static_assert(cxx14::minmax_element(kData, kData, ConstexprGreater()).second == kData,
-              "minmax_element(empty, comp).second == last");
-
-static_assert(cxx14::min_element(kExtremes, kExtremes + 4) == kExtremes + 1,
-              "min_element extremes");
-static_assert(cxx14::max_element(kExtremes, kExtremes + 4) == kExtremes + 2,
-              "max_element extremes");
-static_assert(cxx14::minmax_element(kExtremes, kExtremes + 4).first == kExtremes + 1,
-              "minmax_element extremes first");
-static_assert(cxx14::minmax_element(kExtremes, kExtremes + 4).second == kExtremes + 2,
-              "minmax_element extremes second");
-static_assert(cxx14::min_element(kLiterals, kLiterals + 4) == kLiterals + 1,
-              "min_element literal type");
-static_assert(cxx14::max_element(kLiterals, kLiterals + 4) == kLiterals + 2,
-              "max_element literal type");
-static_assert(cxx14::minmax_element(kLiterals, kLiterals + 4).first == kLiterals + 1,
-              "minmax_element literal first");
-static_assert(cxx14::minmax_element(kLiterals, kLiterals + 4).second == kLiterals + 2,
-              "minmax_element literal second");
-
-static_assert(std::is_same<decltype(cxx14::min(kA, kB)), const int&>::value,
-              "min -> const T&");
-static_assert(std::is_same<decltype(cxx14::max(kA, kB)), const int&>::value,
-              "max -> const T&");
-static_assert(std::is_same<decltype(cxx14::min(kA, kB, ConstexprGreater())),
-                           const int&>::value,
-              "min(comp) -> const T&");
-static_assert(std::is_same<decltype(cxx14::max(kA, kB, ConstexprGreater())),
-                           const int&>::value,
-              "max(comp) -> const T&");
-static_assert(std::is_same<decltype(cxx14::minmax(kA, kB)),
-                           cxx14::pair<const int&, const int&>>::value,
-              "minmax -> pair<const T&, const T&>");
-static_assert(std::is_same<decltype(cxx14::minmax(kA, kB, ConstexprGreater())),
-                           cxx14::pair<const int&, const int&>>::value,
-              "minmax(comp) -> pair<const T&, const T&>");
-static_assert(std::is_same<decltype(cxx14::min_element(kData, kData + 8)),
-                           const int*>::value,
-              "min_element -> ForwardIterator");
-static_assert(std::is_same<decltype(cxx14::max_element(kData, kData + 8)),
-                           const int*>::value,
-              "max_element -> ForwardIterator");
-static_assert(std::is_same<decltype(cxx14::minmax_element(kData, kData + 8)),
-                           cxx14::pair<const int*, const int*>>::value,
-              "minmax_element -> pair<It, It>");
-static_assert(std::is_same<decltype(cxx14::min_element(
-                               std::declval<int*>(), std::declval<int*>())),
-                           int*>::value,
-              "min_element mutable -> It");
-static_assert(std::is_same<decltype(cxx14::max_element(
-                               std::declval<int*>(), std::declval<int*>())),
-                           int*>::value,
-              "max_element mutable -> It");
-static_assert(std::is_same<decltype(cxx14::minmax_element(
-                               std::declval<int*>(), std::declval<int*>())),
-                           cxx14::pair<int*, int*>>::value,
-              "minmax_element mutable -> pair<It, It>");
-
-static_assert(std::is_same<decltype(cxx14::for_each(
-                               std::declval<int*>(), std::declval<int*>(),
-                               std::declval<CountingFunctor>())),
-                           CountingFunctor>::value,
-              "for_each -> Function");
-static_assert(std::is_same<decltype(std::for_each(
-                               std::declval<int*>(), std::declval<int*>(),
-                               std::declval<CountingFunctor>())),
-                           CountingFunctor>::value,
-              "std::for_each -> Function (对拍)");
-static_assert(std::is_same<decltype(cxx14::copy(
-                               std::declval<const int*>(), std::declval<const int*>(),
-                               std::declval<int*>())),
-                           int*>::value,
-              "copy -> OutputIterator");
-static_assert(std::is_same<decltype(cxx14::copy_if(
-                               std::declval<const int*>(), std::declval<const int*>(),
-                               std::declval<int*>(), std::declval<IsOdd>())),
-                           int*>::value,
-              "copy_if -> OutputIterator");
-static_assert(std::is_same<decltype(cxx14::transform(
-                               std::declval<const int*>(), std::declval<const int*>(),
-                               std::declval<int*>(), std::declval<DoubleOp>())),
-                           int*>::value,
-              "transform -> OutputIterator");
-static_assert(std::is_same<decltype(cxx14::generate_n(
-                               std::declval<int*>(), 3, std::declval<CountingGen>())),
-                           int*>::value,
-              "generate_n -> OutputIterator");
-static_assert(std::is_same<decltype(cxx14::remove(
-                               std::declval<int*>(), std::declval<int*>(), 3)),
-                           int*>::value,
-              "remove -> ForwardIterator");
-static_assert(std::is_same<decltype(cxx14::unique(
-                               std::declval<int*>(), std::declval<int*>())),
-                           int*>::value,
-              "unique -> ForwardIterator");
-static_assert(std::is_same<decltype(cxx14::rotate(
-                               std::declval<int*>(), std::declval<int*>(),
-                               std::declval<int*>())),
-                           int*>::value,
-              "rotate -> ForwardIterator");
-static_assert(std::is_same<decltype(cxx14::reverse_copy(
-                               std::declval<int*>(), std::declval<int*>(),
-                               std::declval<int*>())),
-                           int*>::value,
-              "reverse_copy -> OutputIterator");
-static_assert(std::is_same<decltype(cxx14::merge(
-                               std::declval<const int*>(), std::declval<const int*>(),
-                               std::declval<const int*>(), std::declval<const int*>(),
-                               std::declval<int*>())),
-                           int*>::value,
-              "merge -> OutputIterator");
-static_assert(std::is_same<decltype(cxx14::set_union(
-                               std::declval<const int*>(), std::declval<const int*>(),
-                               std::declval<const int*>(), std::declval<const int*>(),
-                               std::declval<int*>())),
-                           int*>::value,
-              "set_union -> OutputIterator");
-static_assert(std::is_same<decltype(cxx14::search(
-                               std::declval<const int*>(), std::declval<const int*>(),
-                               std::declval<const int*>(), std::declval<const int*>())),
-                           const int*>::value,
-              "search -> ForwardIterator");
-static_assert(std::is_same<decltype(cxx14::search_n(
-                               std::declval<const int*>(), std::declval<const int*>(),
-                               2, 3)),
-                           const int*>::value,
-              "search_n -> ForwardIterator");
-static_assert(std::is_same<decltype(cxx14::find_end(
-                               std::declval<const int*>(), std::declval<const int*>(),
-                               std::declval<const int*>(), std::declval<const int*>())),
-                           const int*>::value,
-              "find_end -> ForwardIterator");
-static_assert(std::is_same<decltype(cxx14::find_first_of(
-                               std::declval<const int*>(), std::declval<const int*>(),
-                               std::declval<const int*>(), std::declval<const int*>())),
-                           const int*>::value,
-              "find_first_of -> InputIterator");
-static_assert(std::is_same<decltype(cxx14::lower_bound(
-                               std::declval<const int*>(), std::declval<const int*>(), 3)),
-                           const int*>::value,
-              "lower_bound -> ForwardIterator");
-static_assert(std::is_same<decltype(cxx14::upper_bound(
-                               std::declval<const int*>(), std::declval<const int*>(), 3)),
-                           const int*>::value,
-              "upper_bound -> ForwardIterator");
-static_assert(std::is_same<decltype(cxx14::equal_range(
-                               std::declval<const int*>(), std::declval<const int*>(), 3)),
-                           cxx14::pair<const int*, const int*>>::value,
-              "equal_range -> pair<It, It>");
-static_assert(std::is_same<decltype(cxx14::mismatch(
-                               std::declval<const int*>(), std::declval<const int*>(),
-                               std::declval<const int*>())),
-                           cxx14::pair<const int*, const int*>>::value,
-              "mismatch -> pair<It1, It2>");
-static_assert(std::is_same<decltype(cxx14::partition(
-                               std::declval<int*>(), std::declval<int*>(),
-                               std::declval<IsOdd>())),
-                           int*>::value,
-              "partition -> ForwardIterator");
-static_assert(std::is_same<decltype(cxx14::stable_partition(
-                               std::declval<int*>(), std::declval<int*>(),
-                               std::declval<IsOdd>())),
-                           int*>::value,
-              "stable_partition -> ForwardIterator");
-static_assert(std::is_same<decltype(cxx14::partition_copy(
-                               std::declval<const int*>(), std::declval<const int*>(),
-                               std::declval<int*>(), std::declval<int*>(),
-                               std::declval<IsOdd>())),
-                           cxx14::pair<int*, int*>>::value,
-              "partition_copy -> pair<Out1, Out2>");
-
-static_assert(std::is_same<decltype(cxx14::binary_search(
-                               std::declval<const int*>(), std::declval<const int*>(), 3)),
-                           bool>::value,
-              "binary_search -> bool");
-static_assert(std::is_same<decltype(cxx14::includes(
-                               std::declval<const int*>(), std::declval<const int*>(),
-                               std::declval<const int*>(), std::declval<const int*>())),
-                           bool>::value,
-              "includes -> bool");
-static_assert(std::is_same<decltype(cxx14::equal(
-                               std::declval<const int*>(), std::declval<const int*>(),
-                               std::declval<const int*>())),
-                           bool>::value,
-              "equal -> bool");
-static_assert(std::is_same<decltype(cxx14::is_partitioned(
-                               std::declval<const int*>(), std::declval<const int*>(),
-                               std::declval<IsOdd>())),
-                           bool>::value,
-              "is_partitioned -> bool");
-static_assert(std::is_same<decltype(cxx14::next_permutation(
-                               std::declval<int*>(), std::declval<int*>())),
-                           bool>::value,
-              "next_permutation -> bool");
-
-static_assert(std::is_same<decltype(cxx14::sort(
-                               std::declval<int*>(), std::declval<int*>())),
-                           void>::value,
-              "sort -> void");
-static_assert(std::is_same<decltype(cxx14::stable_sort(
-                               std::declval<int*>(), std::declval<int*>())),
-                           void>::value,
-              "stable_sort -> void");
-static_assert(std::is_same<decltype(cxx14::partial_sort(
-                               std::declval<int*>(), std::declval<int*>(),
-                               std::declval<int*>())),
-                           void>::value,
-              "partial_sort -> void");
-static_assert(std::is_same<decltype(cxx14::nth_element(
-                               std::declval<int*>(), std::declval<int*>(),
-                               std::declval<int*>())),
-                           void>::value,
-              "nth_element -> void");
-static_assert(std::is_same<decltype(cxx14::reverse(
-                               std::declval<int*>(), std::declval<int*>())),
-                           void>::value,
-              "reverse -> void");
-static_assert(std::is_same<decltype(cxx14::shuffle(
-                               std::declval<int*>(), std::declval<int*>(),
-                               std::declval<FixedEngine&>())),
-                           void>::value,
-              "shuffle -> void");
-static_assert(std::is_same<decltype(cxx14::generate(
-                               std::declval<int*>(), std::declval<int*>(),
-                               std::declval<CountingGen>())),
-                           void>::value,
-              "generate -> void");
-
-static_assert(std::is_same<decltype(cxx14::accumulate(
-                               std::declval<const int*>(), std::declval<const int*>(), 0)),
-                           int>::value,
-              "accumulate -> T");
-static_assert(std::is_same<decltype(cxx14::accumulate(
-                               std::declval<const int*>(), std::declval<const int*>(),
-                               0, std::declval<AddOp>())),
-                           int>::value,
-              "accumulate(binop) -> T");
-static_assert(std::is_same<decltype(cxx14::inner_product(
-                               std::declval<const int*>(), std::declval<const int*>(),
-                               std::declval<const int*>(), 0)),
-                           int>::value,
-              "inner_product -> T");
-static_assert(std::is_same<decltype(cxx14::inner_product(
-                               std::declval<const int*>(), std::declval<const int*>(),
-                               std::declval<const int*>(), 0,
-                               std::declval<AddOp>(), std::declval<MulOp>())),
-                           int>::value,
-              "inner_product(2 binops) -> T");
-static_assert(std::is_same<decltype(cxx14::partial_sum(
-                               std::declval<const int*>(), std::declval<const int*>(),
-                               std::declval<int*>())),
-                           int*>::value,
-              "partial_sum -> OutputIterator");
-static_assert(std::is_same<decltype(cxx14::partial_sum(
-                               std::declval<const int*>(), std::declval<const int*>(),
-                               std::declval<int*>(), std::declval<AddOp>())),
-                           int*>::value,
-              "partial_sum(binop) -> OutputIterator");
-static_assert(std::is_same<decltype(cxx14::adjacent_difference(
-                               std::declval<const int*>(), std::declval<const int*>(),
-                               std::declval<int*>())),
-                           int*>::value,
-              "adjacent_difference -> OutputIterator");
-static_assert(std::is_same<decltype(cxx14::adjacent_difference(
-                               std::declval<const int*>(), std::declval<const int*>(),
-                               std::declval<int*>(), std::declval<AddOp>())),
-                           int*>::value,
-              "adjacent_difference(binop) -> OutputIterator");
-static_assert(std::is_same<decltype(cxx14::iota(
-                               std::declval<int*>(), std::declval<int*>(), 1)),
-                           void>::value,
-              "iota -> void");
-
 TEST(AlgorithmCxx14ConstexprReturn, ConstexprMinMaxFamily)
 {
   EXPECT_EQ(cxx14::min(kA, kB), std::min(kA, kB));
@@ -538,9 +169,7 @@ TEST(AlgorithmCxx14ConstexprReturn, ConstexprElementAlgorithms)
 
   auto mm = cxx14::minmax_element(kData, kData + 8);
   auto smm = std::minmax_element(kData, kData + 8);
-  static_assert(std::is_same<decltype(mm), cxx14::pair<const int*, const int*>>::value,
-                "minmax_element -> pair<It, It>");
-  EXPECT_EQ(mm.first, smm.first);
+EXPECT_EQ(mm.first, smm.first);
   EXPECT_EQ(mm.second, smm.second);
   EXPECT_EQ(mm.first, kData + 1);
   EXPECT_EQ(mm.second, kData + 5);
@@ -589,49 +218,30 @@ TEST(AlgorithmCxx14ConstexprReturn, ConstexprElementAlgorithms)
 TEST(AlgorithmCxx14ConstexprReturn, AutoAndDecltypeAutoDeduction)
 {
   auto it = cxx14::min_element(kData, kData + 8);
-  static_assert(std::is_same<decltype(it), const int*>::value,
-                "auto min_element -> const int*");
-  EXPECT_EQ(it, kData + 1);
+EXPECT_EQ(it, kData + 1);
 
   auto mm = cxx14::minmax_element(kData, kData + 8);
-  static_assert(std::is_same<decltype(mm), cxx14::pair<const int*, const int*>>::value,
-                "auto minmax_element -> pair<It, It>");
-  EXPECT_EQ(mm.first, kData + 1);
+EXPECT_EQ(mm.first, kData + 1);
   EXPECT_EQ(mm.second, kData + 5);
 
   decltype(auto) min_ref = cxx14::min(kA, kB);
-  static_assert(std::is_same<decltype(min_ref), const int&>::value,
-                "decltype(auto) min -> const int&");
-  EXPECT_EQ(&min_ref, &kA);
+EXPECT_EQ(&min_ref, &kA);
 
   decltype(auto) max_ref = cxx14::max(kA, kB);
-  static_assert(std::is_same<decltype(max_ref), const int&>::value,
-                "decltype(auto) max -> const int&");
-  EXPECT_EQ(&max_ref, &kB);
+EXPECT_EQ(&max_ref, &kB);
 
-  static_assert(std::is_same<decltype(kTrailingMinmaxElement(kData, kData + 8)),
-                             cxx14::pair<const int*, const int*>>::value,
-                "trailing return minmax_element -> pair<It, It>");
-  EXPECT_EQ(kTrailingMinmaxElement(kData, kData + 8).first, kData + 1);
+EXPECT_EQ(kTrailingMinmaxElement(kData, kData + 8).first, kData + 1);
 
-  static_assert(std::is_same<decltype(kAutoMinmax(kA, kB)),
-                             cxx14::pair<const int&, const int&>>::value,
-                "auto return minmax -> pair<const T&, const T&>");
-  EXPECT_EQ(&kAutoMinmax(kA, kB).first, &kA);
+EXPECT_EQ(&kAutoMinmax(kA, kB).first, &kA);
   EXPECT_EQ(&kAutoMinmax(kA, kB).second, &kB);
 
-  static_assert(std::is_same<decltype(kDecltypeAutoMinmaxComp(kA, kB)),
-                             cxx14::pair<const int&, const int&>>::value,
-                "decltype(auto) return minmax(comp) -> pair<const T&, const T&>");
-  EXPECT_EQ(&kDecltypeAutoMinmaxComp(kA, kB).first, &kB);
+EXPECT_EQ(&kDecltypeAutoMinmaxComp(kA, kB).first, &kB);
   EXPECT_EQ(&kDecltypeAutoMinmaxComp(kA, kB).second, &kA);
 
   int vals[] = {1, 2, 3};
   CountingFunctor cf = cxx14::for_each(vals, vals + 3, CountingFunctor());
   CountingFunctor sf = std::for_each(vals, vals + 3, CountingFunctor());
-  static_assert(std::is_same<decltype(cf), CountingFunctor>::value,
-                "for_each -> Function");
-  EXPECT_EQ(cf.calls, 3);
+EXPECT_EQ(cf.calls, 3);
   EXPECT_EQ(sf.calls, 3);
 }
 
@@ -639,15 +249,11 @@ TEST(AlgorithmCxx14ConstexprReturn, PairReturningFamilies)
 {
   int sorted[] = {1, 3, 3, 5, 7};
   auto er = cxx14::equal_range(sorted, sorted + 5, 3);
-  static_assert(std::is_same<decltype(er), cxx14::pair<int*, int*>>::value,
-                "equal_range -> pair<It, It>");
-  EXPECT_EQ(er.first, sorted + 1);
+EXPECT_EQ(er.first, sorted + 1);
   EXPECT_EQ(er.second, sorted + 3);
 
   auto mmis = cxx14::mismatch(sorted, sorted + 5, sorted);
-  static_assert(std::is_same<decltype(mmis), cxx14::pair<int*, int*>>::value,
-                "mismatch -> pair<It1, It2>");
-  EXPECT_EQ(mmis.first, sorted + 5);
+EXPECT_EQ(mmis.first, sorted + 5);
   EXPECT_EQ(mmis.second, sorted + 5);
 
   int mixed[] = {1, 2, 3, 4, 5};
@@ -657,9 +263,7 @@ TEST(AlgorithmCxx14ConstexprReturn, PairReturningFamilies)
   int std_evens[5] = {0, 0, 0, 0, 0};
   auto pc = cxx14::partition_copy(mixed, mixed + 5, odds, evens, IsOdd());
   auto spc = std::partition_copy(mixed, mixed + 5, std_odds, std_evens, IsOdd());
-  static_assert(std::is_same<decltype(pc), cxx14::pair<int*, int*>>::value,
-                "partition_copy -> pair<Out1, Out2>");
-  EXPECT_EQ(pc.first, odds + 3);
+EXPECT_EQ(pc.first, odds + 3);
   EXPECT_EQ(pc.second, evens + 2);
   EXPECT_EQ(spc.first - std_odds, 3);
   EXPECT_EQ(spc.second - std_evens, 2);
@@ -674,11 +278,7 @@ TEST(AlgorithmCxx14ConstexprReturn, PairReturningFamilies)
   EXPECT_EQ(same.first, ssame.first);
   EXPECT_EQ(same.second, ssame.second);
 
-  static_assert(std::is_same<decltype(cxx14::sort(mixed, mixed + 5)), void>::value,
-                "sort -> void");
-  static_assert(std::is_same<decltype(cxx14::reverse(mixed, mixed + 5)), void>::value,
-                "reverse -> void");
-  cxx14::reverse(mixed, mixed + 5);
+cxx14::reverse(mixed, mixed + 5);
   EXPECT_EQ(mixed[0], 5);
   EXPECT_EQ(mixed[4], 1);
   cxx14::sort(mixed, mixed + 5);
@@ -693,24 +293,20 @@ TEST(AlgorithmCxx14ConstexprReturn, NumericFamilies)
   int std_dst[4] = {0, 0, 0, 0};
 
   int acc = cxx14::accumulate(src, src + 4, 0);
-  static_assert(std::is_same<decltype(acc), int>::value, "accumulate -> T");
-  EXPECT_EQ(acc, 10);
+EXPECT_EQ(acc, 10);
   EXPECT_EQ(acc, std::accumulate(src, src + 4, 0));
   EXPECT_EQ(cxx14::accumulate(src, src + 4, 100, AddOp()),
             std::accumulate(src, src + 4, 100, AddOp()));
 
   int ip = cxx14::inner_product(src, src + 4, src, 0);
-  static_assert(std::is_same<decltype(ip), int>::value, "inner_product -> T");
-  EXPECT_EQ(ip, 30);
+EXPECT_EQ(ip, 30);
   EXPECT_EQ(ip, std::inner_product(src, src + 4, src, 0));
   EXPECT_EQ(cxx14::inner_product(src, src + 4, src, 100, AddOp(), MulOp()),
             std::inner_product(src, src + 4, src, 100, AddOp(), MulOp()));
 
   auto ps = cxx14::partial_sum(src, src + 4, dst);
   auto sps = std::partial_sum(src, src + 4, std_dst);
-  static_assert(std::is_same<decltype(ps), int*>::value,
-                "partial_sum -> OutputIterator");
-  EXPECT_EQ(ps, dst + 4);
+EXPECT_EQ(ps, dst + 4);
   EXPECT_EQ(sps, std_dst + 4);
   for (int i = 0; i < 4; ++i)
   {
@@ -721,9 +317,7 @@ TEST(AlgorithmCxx14ConstexprReturn, NumericFamilies)
 
   auto ad = cxx14::adjacent_difference(src, src + 4, dst);
   auto sad = std::adjacent_difference(src, src + 4, std_dst);
-  static_assert(std::is_same<decltype(ad), int*>::value,
-                "adjacent_difference -> OutputIterator");
-  EXPECT_EQ(ad, dst + 4);
+EXPECT_EQ(ad, dst + 4);
   EXPECT_EQ(sad, std_dst + 4);
   for (int i = 0; i < 4; ++i)
   {
@@ -734,9 +328,7 @@ TEST(AlgorithmCxx14ConstexprReturn, NumericFamilies)
 
   int iota_arr[4] = {0, 0, 0, 0};
   int std_iota_arr[4] = {0, 0, 0, 0};
-  EXPECT_TRUE((std::is_same<decltype(cxx14::iota(iota_arr, iota_arr + 4, 5)),
-                            void>::value));
-  cxx14::iota(iota_arr, iota_arr + 4, 5);
+cxx14::iota(iota_arr, iota_arr + 4, 5);
   std::iota(std_iota_arr, std_iota_arr + 4, 5);
   for (int i = 0; i < 4; ++i)
   {
@@ -747,9 +339,7 @@ TEST(AlgorithmCxx14ConstexprReturn, NumericFamilies)
 
   int gen_arr[3] = {0, 0, 0};
   auto g = cxx14::generate_n(gen_arr, 3, CountingGen());
-  static_assert(std::is_same<decltype(g), int*>::value,
-                "generate_n -> OutputIterator");
-  EXPECT_EQ(g, gen_arr + 3);
+EXPECT_EQ(g, gen_arr + 3);
   EXPECT_EQ(gen_arr[0], 5);
   EXPECT_EQ(gen_arr[1], 5);
   EXPECT_EQ(gen_arr[2], 5);

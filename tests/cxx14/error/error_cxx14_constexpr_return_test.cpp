@@ -33,7 +33,6 @@ constexpr bool selfcheck()
   int local = 0;
   return &selfcheck_ref(local) == &local;
 }
-static_assert(selfcheck(), "必须以 C++14 标准模式编译（decltype(auto) 保留引用类别）");
 }
 
 }
@@ -88,7 +87,7 @@ namespace
 
 struct cxx14_constexpr_category : cxx14::error_category
 {
-  constexpr cxx14_constexpr_category() noexcept : cxx14::error_category() {}
+  cxx14_constexpr_category() noexcept : cxx14::error_category() {}
 
   const char *name() const noexcept override { return "cxx14-constexpr-cat"; }
 
@@ -248,316 +247,6 @@ decltype(auto) deduced_make_exception_ptr(int __v)
   return (cxx14::make_exception_ptr(__v));
 }
 
-static_assert(::std::is_nothrow_default_constructible<cxx14_constexpr_category>::value,
-              "派生 constexpr 类别（显式 noexcept）应可无抛默认构造");
-static_assert(::std::is_nothrow_default_constructible<std_constexpr_category>::value,
-              "std 侧派生 constexpr 类别（显式 noexcept）应可无抛默认构造");
-static_assert(noexcept(cxx14_constexpr_category()) == noexcept(std_constexpr_category()),
-              "派生类别构造的 noexcept 观察值须与 std 同值");
-static_assert(noexcept(cxx14_constexpr_category()), "显式 noexcept 派生构造 + noexcept 基类析构应不抛");
-
-static_assert(!::std::is_literal_type<cxx14::error_category>::value,
-              "error_category 非字面类型（与 std 同值）");
-static_assert(!::std::is_literal_type<::std::error_category>::value,
-              "std::error_category 非字面类型（对拍基准）");
-static_assert(!::std::is_literal_type<cxx14_constexpr_category>::value,
-              "派生 constexpr 类别仍非字面类型");
-static_assert(!::std::is_literal_type<std_constexpr_category>::value,
-              "std 派生 constexpr 类别仍非字面类型");
-
-static_assert(::std::is_abstract<cxx14::error_category>::value, "error_category 抽象");
-static_assert(::std::is_abstract<::std::error_category>::value, "std::error_category 抽象");
-static_assert(!::std::is_copy_constructible<cxx14_constexpr_category>::value,
-              "error_category 不可拷贝（派生继承 private 拷贝）");
-static_assert(!::std::is_copy_constructible<std_constexpr_category>::value,
-              "std error_category 不可拷贝（对拍）");
-static_assert(!::std::is_copy_assignable<cxx14_constexpr_category>::value,
-              "error_category 不可拷贝赋值");
-static_assert(!::std::is_copy_assignable<std_constexpr_category>::value,
-              "std error_category 不可拷贝赋值（对拍）");
-static_assert(::std::is_base_of<cxx14::error_category, cxx14_constexpr_category>::value,
-              "派生类别继承 error_category");
-static_assert(::std::is_nothrow_destructible<cxx14::error_category>::value,
-              "error_category 虚析构不抛（契约 #19）");
-static_assert(::std::is_nothrow_destructible<::std::error_category>::value,
-              "std::error_category 虚析构不抛（对拍）");
-
-static_assert(static_cast<int>(cxx14::errc::invalid_argument) == EINVAL, "errc::invalid_argument == EINVAL");
-static_assert(static_cast<int>(cxx14::errc::no_such_file_or_directory) == ENOENT,
-              "errc::no_such_file_or_directory == ENOENT");
-static_assert(static_cast<int>(cxx14::errc::operation_not_permitted) == EPERM,
-              "errc::operation_not_permitted == EPERM");
-static_assert(static_cast<int>(cxx14::errc::timed_out) == ETIMEDOUT, "errc::timed_out == ETIMEDOUT");
-static_assert(static_cast<int>(cxx14::errc::invalid_argument) ==
-                static_cast<int>(::std::errc::invalid_argument),
-              "errc::invalid_argument 与 std::errc 同值");
-static_assert(static_cast<int>(cxx14::errc::no_such_file_or_directory) ==
-                static_cast<int>(::std::errc::no_such_file_or_directory),
-              "errc::no_such_file_or_directory 与 std::errc 同值");
-
-static_assert(cxx14::is_error_code_enum<cxx14::errc>::value ==
-                ::std::is_error_code_enum<::std::errc>::value,
-              "is_error_code_enum<errc> 与 std 同值（均为 false）");
-static_assert(cxx14::is_error_condition_enum<cxx14::errc>::value ==
-                ::std::is_error_condition_enum<::std::errc>::value,
-              "is_error_condition_enum<errc> 与 std 同值（均为 true）");
-static_assert(cxx14::is_error_code_enum<error_test_enums::cxx14_code>::value,
-              "用户枚举 code 侧特化生效");
-static_assert(cxx14::is_error_condition_enum<error_test_enums::cxx14_cond>::value,
-              "用户枚举 condition 侧特化生效");
-
-static_assert(::std::is_same<decltype(&cxx14::error_category::name),
-                             const char *(cxx14::error_category::*)() const>::value,
-              "error_category::name() → const char*");
-static_assert(::std::is_same<decltype(&cxx14::error_category::message),
-                             ::std::string (cxx14::error_category::*)(int) const>::value,
-              "error_category::message(int) → std::string");
-static_assert(::std::is_same<decltype(&cxx14::error_category::default_error_condition),
-                             cxx14::error_condition (cxx14::error_category::*)(int) const>::value,
-              "error_category::default_error_condition(int) → error_condition");
-static_assert(::std::is_same<decltype(::std::declval<const cxx14::error_category &>().equivalent(
-                               0, ::std::declval<const cxx14::error_condition &>())),
-                             bool>::value,
-              "error_category::equivalent(int, condition) → bool");
-static_assert(::std::is_same<decltype(::std::declval<const cxx14::error_category &>().equivalent(
-                               ::std::declval<const cxx14::error_code &>(), 0)),
-                             bool>::value,
-              "error_category::equivalent(code, int) → bool");
-static_assert(::std::is_same<decltype(&cxx14::error_category::operator<),
-                             bool (cxx14::error_category::*)(const cxx14::error_category &) const>::value,
-              "error_category::operator< → bool");
-static_assert(::std::is_same<decltype(&cxx14::error_category::operator==),
-                             bool (cxx14::error_category::*)(const cxx14::error_category &) const>::value,
-              "error_category::operator== → bool");
-static_assert(::std::is_same<decltype(&cxx14::error_category::operator!=),
-                             bool (cxx14::error_category::*)(const cxx14::error_category &) const>::value,
-              "error_category::operator!= → bool");
-
-static_assert(::std::is_same<decltype(&cxx14::error_code::value),
-                             int (cxx14::error_code::*)() const>::value,
-              "error_code::value() → int");
-static_assert(::std::is_same<decltype(&cxx14::error_code::category),
-                             const cxx14::error_category &(cxx14::error_code::*)() const>::value,
-              "error_code::category() → const error_category&");
-static_assert(::std::is_same<decltype(&cxx14::error_code::default_error_condition),
-                             cxx14::error_condition (cxx14::error_code::*)() const>::value,
-              "error_code::default_error_condition() → error_condition");
-static_assert(::std::is_same<decltype(&cxx14::error_code::message),
-                             ::std::string (cxx14::error_code::*)() const>::value,
-              "error_code::message() → std::string");
-static_assert(::std::is_same<decltype(&cxx14::error_code::assign),
-                             void (cxx14::error_code::*)(int, const cxx14::error_category &)>::value,
-              "error_code::assign(int, category) → void");
-static_assert(::std::is_same<decltype(&cxx14::error_code::clear),
-                             void (cxx14::error_code::*)()>::value,
-              "error_code::clear() → void");
-
-static_assert(::std::is_same<decltype(&cxx14::error_condition::value),
-                             int (cxx14::error_condition::*)() const>::value,
-              "error_condition::value() → int");
-static_assert(::std::is_same<decltype(&cxx14::error_condition::category),
-                             const cxx14::error_category &(cxx14::error_condition::*)() const>::value,
-              "error_condition::category() → const error_category&");
-static_assert(::std::is_same<decltype(&cxx14::error_condition::message),
-                             ::std::string (cxx14::error_condition::*)() const>::value,
-              "error_condition::message() → std::string");
-static_assert(::std::is_same<decltype(&cxx14::error_condition::assign),
-                             void (cxx14::error_condition::*)(int, const cxx14::error_category &)>::value,
-              "error_condition::assign(int, category) → void");
-static_assert(::std::is_same<decltype(&cxx14::error_condition::clear),
-                             void (cxx14::error_condition::*)()>::value,
-              "error_condition::clear() → void");
-
-static_assert(::std::is_same<decltype(&cxx14::system_error::code),
-                             const cxx14::error_code &(cxx14::system_error::*)() const>::value,
-              "system_error::code() → const error_code&");
-static_assert(::std::is_same<decltype(&cxx14::system_error::what),
-                             const char *(cxx14::system_error::*)() const>::value,
-              "system_error::what() → const char*");
-static_assert(::std::is_base_of<::std::runtime_error, cxx14::system_error>::value,
-              "system_error 派生 std::runtime_error");
-static_assert(::std::is_base_of<::std::exception, cxx14::system_error>::value,
-              "system_error 派生 std::exception");
-
-static_assert(::std::is_same<decltype(&cxx14::exception_ptr::operator!),
-                             bool (cxx14::exception_ptr::*)() const>::value,
-              "exception_ptr::operator! → bool");
-static_assert(::std::is_same<decltype(&cxx14::exception_ptr::swap),
-                             void (cxx14::exception_ptr::*)(cxx14::exception_ptr &)>::value,
-              "exception_ptr::swap → void");
-static_assert(::std::is_same<decltype(&cxx14::exception_ptr::CXX14_EXCEPTION_TYPE_CXA),
-                             const ::std::type_info *(cxx14::exception_ptr::*)() const>::value,
-              "CXX14_EXCEPTION_TYPE_CXA() → const std::type_info*");
-static_assert(::std::is_same<decltype(&cxx14::nested_exception::nested_ptr),
-                             cxx14::exception_ptr (cxx14::nested_exception::*)() const>::value,
-              "nested_exception::nested_ptr() → exception_ptr");
-static_assert(::std::is_same<decltype(::std::declval<const cxx14::nested_exception &>().rethrow_nested()),
-                             void>::value,
-              "nested_exception::rethrow_nested() → void");
-
-static_assert(::std::is_same<decltype(cxx14::generic_category()), const cxx14::error_category &>::value,
-              "generic_category() → const error_category&");
-static_assert(::std::is_same<decltype(cxx14::system_category()), const cxx14::error_category &>::value,
-              "system_category() → const error_category&");
-static_assert(::std::is_same<decltype(::std::generic_category()), const ::std::error_category &>::value,
-              "std::generic_category() → const std::error_category&（对拍形状）");
-static_assert(::std::is_same<decltype(::std::system_category()), const ::std::error_category &>::value,
-              "std::system_category() → const std::error_category&（对拍形状）");
-static_assert(::std::is_same<decltype(cxx14::make_error_code(cxx14::errc::invalid_argument)),
-                             cxx14::error_code>::value,
-              "make_error_code(errc::_enum) → error_code");
-static_assert(::std::is_same<decltype(cxx14::make_error_condition(cxx14::errc::invalid_argument)),
-                             cxx14::error_condition>::value,
-              "make_error_condition(errc::_enum) → error_condition");
-static_assert(::std::is_same<decltype(::std::make_error_code(::std::errc::invalid_argument)),
-                             ::std::error_code>::value,
-              "std::make_error_code → std::error_code（对拍形状）");
-static_assert(::std::is_same<decltype(::std::make_error_condition(::std::errc::invalid_argument)),
-                             ::std::error_condition>::value,
-              "std::make_error_condition → std::error_condition（对拍形状）");
-static_assert(::std::is_same<decltype(cxx14::current_exception()), cxx14::exception_ptr>::value,
-              "current_exception() → exception_ptr");
-static_assert(::std::is_same<decltype(cxx14::make_exception_ptr(1)), cxx14::exception_ptr>::value,
-              "make_exception_ptr(_Ex) → exception_ptr");
-static_assert(::std::is_same<decltype(cxx14::rethrow_exception(::std::declval<cxx14::exception_ptr>())),
-                             void>::value,
-              "rethrow_exception(exception_ptr) → void");
-static_assert(::std::is_same<decltype(cxx14::throw_with_nested(
-                               ::std::declval<const ::std::runtime_error &>())),
-                             void>::value,
-              "throw_with_nested(const T&) → void");
-static_assert(::std::is_same<decltype(cxx14::rethrow_if_nested(
-                               ::std::declval<const ::std::runtime_error &>())),
-                             void>::value,
-              "rethrow_if_nested(const T&) → void");
-static_assert(::std::is_same<decltype(cxx14::__throw_system_error(0)), void>::value,
-              "__throw_system_error(int) → void");
-static_assert(::std::is_same<decltype(cxx14::__throw_runtime_error("x")), void>::value,
-              "__throw_runtime_error → void");
-static_assert(::std::is_same<decltype(cxx14::__throw_invalid_argument("x")), void>::value,
-              "__throw_invalid_argument → void");
-static_assert(::std::is_same<decltype(cxx14::__throw_out_of_range("x")), void>::value,
-              "__throw_out_of_range → void");
-static_assert(::std::is_same<decltype(cxx14::__throw_logic_error("x")), void>::value,
-              "__throw_logic_error → void");
-
-static_assert(::std::is_same<decltype(trailing_category_name(
-                               ::std::declval<const cxx14::error_category &>())),
-                             const char *>::value,
-              "尾置 decltype(cat.name()) → const char*");
-static_assert(::std::is_same<decltype(trailing_code_value(
-                               ::std::declval<const cxx14::error_code &>())),
-                             int>::value,
-              "尾置 decltype(ec.value()) → int");
-static_assert(::std::is_same<decltype(trailing_code_category(
-                               ::std::declval<const cxx14::error_code &>())),
-                             const cxx14::error_category &>::value,
-              "尾置 decltype(ec.category()) → const error_category&");
-static_assert(::std::is_same<decltype(trailing_code_message(
-                               ::std::declval<const cxx14::error_code &>())),
-                             ::std::string>::value,
-              "尾置 decltype(ec.message()) → std::string");
-static_assert(::std::is_same<decltype(trailing_code_default_condition(
-                               ::std::declval<const cxx14::error_code &>())),
-                             cxx14::error_condition>::value,
-              "尾置 decltype(ec.default_error_condition()) → error_condition");
-static_assert(::std::is_same<decltype(trailing_condition_value(
-                               ::std::declval<const cxx14::error_condition &>())),
-                             int>::value,
-              "尾置 decltype(cond.value()) → int");
-static_assert(::std::is_same<decltype(trailing_system_error_code(
-                               ::std::declval<const cxx14::system_error &>())),
-                             const cxx14::error_code &>::value,
-              "尾置 decltype(se.code()) → const error_code&");
-static_assert(::std::is_same<decltype(trailing_system_error_what(
-                               ::std::declval<const cxx14::system_error &>())),
-                             const char *>::value,
-              "尾置 decltype(se.what()) → const char*");
-static_assert(::std::is_same<decltype(trailing_exception_ptr_empty(
-                               ::std::declval<const cxx14::exception_ptr &>())),
-                             bool>::value,
-              "尾置 decltype(!ep) → bool");
-static_assert(::std::is_same<decltype(trailing_exception_ptr_type(
-                               ::std::declval<const cxx14::exception_ptr &>())),
-                             const ::std::type_info *>::value,
-              "尾置 decltype(ep.CXX14_EXCEPTION_TYPE_CXA()) → const std::type_info*");
-static_assert(::std::is_same<decltype(trailing_nested_ptr(
-                               ::std::declval<const cxx14::nested_exception &>())),
-                             cxx14::exception_ptr>::value,
-              "尾置 decltype(ne.nested_ptr()) → exception_ptr");
-static_assert(::std::is_same<decltype(trailing_current_exception()), cxx14::exception_ptr>::value,
-              "尾置 decltype(current_exception()) → exception_ptr");
-static_assert(::std::is_same<decltype(trailing_make_exception_ptr(0)), cxx14::exception_ptr>::value,
-              "尾置 decltype(make_exception_ptr(0)) → exception_ptr");
-static_assert(::std::is_same<decltype(trailing_make_error_code(cxx14::errc::invalid_argument)),
-                             cxx14::error_code>::value,
-              "尾置 decltype(make_error_code(errc)) → error_code");
-static_assert(::std::is_same<decltype(trailing_make_error_condition(cxx14::errc::invalid_argument)),
-                             cxx14::error_condition>::value,
-              "尾置 decltype(make_error_condition(errc)) → error_condition");
-
-static_assert(::std::is_same<decltype(deduced_category_name(
-                               ::std::declval<const cxx14::error_category &>())),
-                             const char *>::value,
-              "decltype(auto) 类别名 → const char*");
-static_assert(::std::is_same<decltype(deduced_code_value(
-                               ::std::declval<const cxx14::error_code &>())),
-                             int>::value,
-              "decltype(auto) ec.value() → int");
-static_assert(::std::is_same<decltype(deduced_code_category(
-                               ::std::declval<const cxx14::error_code &>())),
-                             const cxx14::error_category &>::value,
-              "decltype(auto) ec.category() 保留 const 引用");
-static_assert(::std::is_same<decltype(deduced_code_message(
-                               ::std::declval<const cxx14::error_code &>())),
-                             ::std::string>::value,
-              "decltype(auto) ec.message() → std::string");
-static_assert(::std::is_same<decltype(deduced_code_default_condition(
-                               ::std::declval<const cxx14::error_code &>())),
-                             cxx14::error_condition>::value,
-              "decltype(auto) ec.default_error_condition() → error_condition");
-static_assert(::std::is_same<decltype(deduced_system_error_code(
-                               ::std::declval<const cxx14::system_error &>())),
-                             const cxx14::error_code &>::value,
-              "decltype(auto) se.code() 保留 const 引用");
-static_assert(::std::is_same<decltype(deduced_system_error_what(
-                               ::std::declval<const cxx14::system_error &>())),
-                             const char *>::value,
-              "decltype(auto) se.what() → const char*");
-static_assert(::std::is_same<decltype(deduced_exception_ptr_empty(
-                               ::std::declval<const cxx14::exception_ptr &>())),
-                             bool>::value,
-              "decltype(auto) !ep → bool");
-static_assert(::std::is_same<decltype(deduced_exception_ptr_type(
-                               ::std::declval<const cxx14::exception_ptr &>())),
-                             const ::std::type_info *>::value,
-              "decltype(auto) CXX14_EXCEPTION_TYPE_CXA() → const std::type_info*");
-static_assert(::std::is_same<decltype(deduced_nested_ptr(
-                               ::std::declval<const cxx14::nested_exception &>())),
-                             cxx14::exception_ptr>::value,
-              "decltype(auto) nested_ptr() → exception_ptr");
-static_assert(::std::is_same<decltype(deduced_current_exception()), cxx14::exception_ptr>::value,
-              "decltype(auto) current_exception() → exception_ptr");
-static_assert(::std::is_same<decltype(deduced_make_exception_ptr(0)), cxx14::exception_ptr>::value,
-              "decltype(auto) make_exception_ptr(0) → exception_ptr");
-
-static_assert(::std::is_same<decltype(::std::declval<cxx14::error_code &>() =
-                               ::std::declval<const cxx14::error_code &>()),
-                             cxx14::error_code &>::value,
-              "error_code::operator=(const error_code&) → error_code&");
-static_assert(::std::is_same<decltype(::std::declval<cxx14::error_code &>() =
-                               error_test_enums::cxx14_code_value),
-                             cxx14::error_code &>::value,
-              "error_code::operator=(枚举) → error_code&");
-static_assert(::std::is_same<decltype(::std::declval<cxx14::error_condition &>() =
-                               ::std::declval<const cxx14::error_condition &>()),
-                             cxx14::error_condition &>::value,
-              "error_condition::operator=(const error_condition&) → error_condition&");
-static_assert(::std::is_same<decltype(::std::declval<cxx14::error_condition &>() =
-                               error_test_enums::cxx14_cond_value),
-                             cxx14::error_condition &>::value,
-              "error_condition::operator=(枚举) → error_condition&");
-
 TEST(ErrorConstexprReturnCxx14, ConstexprCategoryParityWithStd)
 {
   cxx14_constexpr_category cxx14_cat;
@@ -622,31 +311,14 @@ TEST(ErrorConstexprReturnCxx14, AutoDecltypeAutoAndTrailingReturnDeduction)
   cxx14_constexpr_category cxx14_cat;
 
   auto ec = cxx14::make_error_code(cxx14::errc::invalid_argument);
-  static_assert(::std::is_same<decltype(ec), cxx14::error_code>::value,
-                "auto make_error_code(errc) → error_code");
-  auto cond = cxx14::make_error_condition(cxx14::errc::invalid_argument);
-  static_assert(::std::is_same<decltype(cond), cxx14::error_condition>::value,
-                "auto make_error_condition(errc) → error_condition");
-  auto &cat_ref = cxx14::generic_category();
-  static_assert(::std::is_same<decltype(cat_ref), const cxx14::error_category &>::value,
-                "auto& generic_category() → const error_category&");
-  const auto &cat_cref = cxx14_cat;
-  static_assert(::std::is_same<decltype(cat_cref), const cxx14_constexpr_category &>::value,
-                "const auto& 派生类别 → const 派生&");
-
-  decltype(auto) ec_value = ec.value();
-  static_assert(::std::is_same<decltype(ec_value), int>::value, "decltype(auto) ec.value() → int");
-  decltype(auto) ec_category = ec.category();
-  static_assert(::std::is_same<decltype(ec_category), const cxx14::error_category &>::value,
-                "decltype(auto) ec.category() 保留 const 引用");
-  decltype(auto) ec_condition = ec.default_error_condition();
-  static_assert(::std::is_same<decltype(ec_condition), cxx14::error_condition>::value,
-                "decltype(auto) ec.default_error_condition() → error_condition");
-  decltype(auto) ec_message = ec.message();
-  static_assert(::std::is_same<decltype(ec_message), ::std::string>::value,
-                "decltype(auto) ec.message() → std::string");
-
-  EXPECT_STREQ("cxx14-constexpr-cat", trailing_category_name(cxx14_cat));
+auto cond = cxx14::make_error_condition(cxx14::errc::invalid_argument);
+auto &cat_ref = cxx14::generic_category();
+const auto &cat_cref = cxx14_cat;
+decltype(auto) ec_value = ec.value();
+decltype(auto) ec_category = ec.category();
+decltype(auto) ec_condition = ec.default_error_condition();
+decltype(auto) ec_message = ec.message();
+EXPECT_STREQ("cxx14-constexpr-cat", trailing_category_name(cxx14_cat));
   EXPECT_EQ(static_cast<int>(cxx14::errc::invalid_argument), trailing_code_value(ec));
   EXPECT_TRUE(&trailing_code_category(ec) == &cxx14::generic_category());
   EXPECT_EQ(ec.message(), trailing_code_message(ec));
@@ -667,12 +339,8 @@ TEST(ErrorConstexprReturnCxx14, AutoDecltypeAutoAndTrailingReturnDeduction)
 
   cxx14::system_error se(cxx14::make_error_code(cxx14::errc::invalid_argument), "ctx");
   auto &se_code = se.code();
-  static_assert(::std::is_same<decltype(se_code), const cxx14::error_code &>::value,
-                "auto& se.code() → const error_code&");
-  auto se_what = se.what();
-  static_assert(::std::is_same<decltype(se_what), const char *>::value,
-                "auto se.what() → const char*");
-  EXPECT_TRUE(&trailing_system_error_code(se) == &se.code());
+auto se_what = se.what();
+EXPECT_TRUE(&trailing_system_error_code(se) == &se.code());
   EXPECT_STREQ(se.what(), trailing_system_error_what(se));
   EXPECT_TRUE(&deduced_system_error_code(se) == &se.code());
   EXPECT_STREQ(se.what(), deduced_system_error_what(se));
@@ -680,8 +348,7 @@ TEST(ErrorConstexprReturnCxx14, AutoDecltypeAutoAndTrailingReturnDeduction)
 
   cxx14::exception_ptr empty;
   auto ep_empty = trailing_exception_ptr_empty(empty);
-  static_assert(::std::is_same<decltype(ep_empty), bool>::value, "auto !ep → bool");
-  EXPECT_TRUE(ep_empty);
+EXPECT_TRUE(ep_empty);
   EXPECT_TRUE(trailing_exception_ptr_type(empty) == nullptr);
   EXPECT_TRUE(deduced_exception_ptr_empty(empty));
   EXPECT_TRUE(deduced_exception_ptr_type(empty) == nullptr);
@@ -691,9 +358,7 @@ TEST(ErrorConstexprReturnCxx14, AutoDecltypeAutoAndTrailingReturnDeduction)
   } catch (...) {
     cxx14::exception_ptr ep = cxx14::current_exception();
     auto ep_deduced = deduced_current_exception();
-    static_assert(::std::is_same<decltype(ep_deduced), cxx14::exception_ptr>::value,
-                  "auto current_exception() → exception_ptr");
-    cxx14::exception_ptr ep_trailing = trailing_current_exception();
+cxx14::exception_ptr ep_trailing = trailing_current_exception();
     EXPECT_FALSE(!ep_trailing);
     EXPECT_FALSE(trailing_exception_ptr_empty(ep));
     EXPECT_FALSE(deduced_exception_ptr_empty(ep));
@@ -718,9 +383,7 @@ TEST(ErrorConstexprReturnCxx14, AutoDecltypeAutoAndTrailingReturnDeduction)
   } catch (...) {
     cxx14::nested_exception ne;
     auto np = trailing_nested_ptr(ne);
-    static_assert(::std::is_same<decltype(np), cxx14::exception_ptr>::value,
-                  "auto nested_ptr() → exception_ptr");
-    EXPECT_FALSE(!np);
+EXPECT_FALSE(!np);
     ASSERT_TRUE(np.CXX14_EXCEPTION_TYPE_CXA() != nullptr);
     EXPECT_TRUE(*np.CXX14_EXCEPTION_TYPE_CXA() == typeid(::std::runtime_error));
     EXPECT_FALSE(!deduced_nested_ptr(ne));

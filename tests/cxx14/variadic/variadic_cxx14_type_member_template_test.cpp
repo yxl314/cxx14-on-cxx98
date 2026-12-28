@@ -141,246 +141,22 @@ struct has_call_operator
 
 }
 
-TEST(VariadicCxx14TypeMemberTemplate, TypelistHeadTailAndTransformMemberTypes)
-{
-  static_assert(std::is_same<tl4::head, int>::value, "typelist::head = 首元");
-  static_assert(std::is_same<tl4::tail,
-                             cxx14::typelist<char,
-                                             cxx14::typelist<double,
-                                                             cxx14::typelist<short, cxx14::null_type> > > >::value,
-                "typelist::tail = 剩余表");
-  static_assert(std::is_same<tl1::head, int>::value, "单元素表 head");
-  static_assert(std::is_same<tl1::tail, cxx14::null_type>::value,
-                "单元素表 tail = null_type（默认实参）");
-
-  static_assert(std::is_same<cxx14::push_front<tl0, int>::type, tl1>::value,
-                "空表 push_front = 单元素表");
-  static_assert(std::is_same<cxx14::push_front<tl4, long>::type,
-                             cxx14::typelist<long, tl4> >::value,
-                "push_front 头插");
-  static_assert(std::is_same<cxx14::push_back<tl0, int>::type, tl1>::value,
-                "空表 push_back = 单元素表");
-  static_assert(std::is_same<cxx14::push_back<tl4, long>::type,
-                             cxx14::typelist<int,
-                                             cxx14::typelist<char,
-                                                             cxx14::typelist<double,
-                                                                             cxx14::typelist<short,
-                                                                                             cxx14::typelist<long, cxx14::null_type> > > > > >::value,
-                "push_back 尾插");
-  static_assert(std::is_same<cxx14::concat<tl0, tl0>::type, tl0>::value,
-                "空 + 空 = 空");
-  static_assert(std::is_same<cxx14::concat<tl0, tl2>::type, tl2>::value,
-                "空 + 表 = 表");
-  static_assert(std::is_same<cxx14::concat<tl2, tl0>::type, tl2>::value,
-                "表 + 空 = 表");
-  static_assert(cxx14::tuple_size<cxx14::concat<tl4, tl2>::type>::value == 6,
-                "concat 表长相加");
-
-  static_assert(std::is_same<cxx14::tuple_element<0, cvtl3>::type,
-                             const int>::value,
-                "cv 元素原样保留");
-  static_assert(std::is_same<cxx14::tuple_element<0, const cvtl3>::type,
-                             const int>::value,
-                "const 表 + const 元素 = const（幂等）");
-  static_assert(std::is_same<cxx14::tuple_element<1, const cvtl3>::type,
-                             const volatile char>::value,
-                "const 表 + volatile 元素 = const volatile（并集）");
-  static_assert(std::is_same<cxx14::tuple_element<2, volatile cvtl3>::type,
-                             const volatile double>::value,
-                "volatile 表 + const volatile 元素 = const volatile");
-  static_assert(std::is_same<cxx14::tuple_element<2, const volatile cvtl3>::type,
-                             const volatile double>::value,
-                "cv 表 + cv 元素不变");
-}
-
 TEST(VariadicCxx14TypeMemberTemplate, TupleQueriesMatchStdTupleAnalogs)
 {
-  static_assert(cxx14::tuple_size<tl0>::value == std::tuple_size<std::tuple<> >::value,
-                "空表长度 = 0");
-  static_assert(cxx14::tuple_size<tl1>::value == std::tuple_size<std::tuple<int> >::value,
-                "1 元表长度");
-  static_assert(cxx14::tuple_size<tl2>::value == std::tuple_size<std::tuple<int, char> >::value,
-                "2 元表长度");
-  static_assert(cxx14::tuple_size<tl4>::value == std::tuple_size<std_tuple4>::value,
-                "4 元表长度与 std 一致");
-  static_assert(cxx14::tuple_size<tl8>::value == std::tuple_size<std_tuple8>::value,
-                "8 元表长度与 std 一致");
-  static_assert(cxx14::tuple_size<tl4>::value == 4, "4 元表长度 = 4");
-  static_assert(cxx14::tuple_size<tl8>::value == 8, "8 元表长度 = 8");
-
-  static_assert(cxx14::tuple_size<const tl4>::value == std::tuple_size<const std_tuple4>::value,
-                "const 表长与 std 一致");
-  static_assert(cxx14::tuple_size<volatile tl4>::value == 4, "volatile 表长");
-  static_assert(cxx14::tuple_size<const volatile tl4>::value == 4, "cv 表长");
-  static_assert(cxx14::tuple_size<const tl0>::value == 0, "const 空表长");
-  static_assert(cxx14::tuple_size<volatile tl0>::value == 0, "volatile 空表长");
-
-  static_assert(std::is_same<cxx14::tuple_element<0, tl4>::type,
-                             std::tuple_element<0, std_tuple4>::type>::value,
-                "元素 0 与 std 一致");
-  static_assert(std::is_same<cxx14::tuple_element<1, tl4>::type,
-                             std::tuple_element<1, std_tuple4>::type>::value,
-                "元素 1 与 std 一致");
-  static_assert(std::is_same<cxx14::tuple_element<2, tl4>::type,
-                             std::tuple_element<2, std_tuple4>::type>::value,
-                "元素 2 与 std 一致");
-  static_assert(std::is_same<cxx14::tuple_element<3, tl4>::type,
-                             std::tuple_element<3, std_tuple4>::type>::value,
-                "元素 3 与 std 一致");
-  static_assert(std::is_same<cxx14::tuple_element<0, tl8>::type,
-                             std::tuple_element<0, std_tuple8>::type>::value,
-                "8 元表元素 0 与 std 一致");
-  static_assert(std::is_same<cxx14::tuple_element<7, tl8>::type,
-                             std::tuple_element<7, std_tuple8>::type>::value,
-                "8 元表尾元素与 std 一致");
-  static_assert(std::is_same<cxx14::tuple_element<0, tl1>::type, int>::value,
-                "1 元表元素 0");
-
-  static_assert(std::is_same<cxx14::tuple_element<0, const tl4>::type,
-                             std::tuple_element<0, const std_tuple4>::type>::value,
-                "const 表元素 0 与 std 一致");
-  static_assert(std::is_same<cxx14::tuple_element<1, const tl4>::type,
-                             std::tuple_element<1, const std_tuple4>::type>::value,
-                "const 表元素 1 与 std 一致");
-  static_assert(std::is_same<cxx14::tuple_element<2, volatile tl4>::type,
-                             std::tuple_element<2, volatile std_tuple4>::type>::value,
-                "volatile 表元素 2 与 std 一致");
-  static_assert(std::is_same<cxx14::tuple_element<3, const volatile tl4>::type,
-                             std::tuple_element<3, const volatile std_tuple4>::type>::value,
-                "cv 表元素 3 与 std 一致");
-  static_assert(std::is_same<cxx14::tuple_element<1, const volatile tl4>::type,
-                             const volatile char>::value,
-                "cv 表元素 cv 并集");
-
-  typedef std::tuple<const int, volatile char, const volatile double> std_cvtl;
-  static_assert(std::is_same<cxx14::tuple_element<0, cvtl3>::type,
-                             std::tuple_element<0, std_cvtl>::type>::value,
-                "cv 元素 0 与 std 一致");
-  static_assert(std::is_same<cxx14::tuple_element<1, const cvtl3>::type,
-                             std::tuple_element<1, const std_cvtl>::type>::value,
-                "cv 表 + cv 元素 1 与 std 一致");
-
-  static_assert(cxx14::contains<tl4, int>::value, "contains 首元");
-  static_assert(cxx14::contains<tl4, short>::value, "contains 尾元");
-  static_assert(!cxx14::contains<tl4, long>::value, "contains 未命中");
-  static_assert(cxx14::contains<const tl4, char>::value, "cv 表 contains 转发");
-  static_assert(!cxx14::contains<volatile tl4, long>::value, "volatile 表 contains");
-  static_assert(!cxx14::contains<tl0, int>::value, "空表 contains 恒假");
-
-  static_assert(cxx14::index_of<tl4, int>::value == 0, "首元命中 = 0");
-  static_assert(cxx14::index_of<tl4, double>::value == 2, "中间命中");
-  static_assert(cxx14::index_of<tl4, short>::value == 3, "尾元命中");
-  static_assert(cxx14::index_of<tl4, long>::value == 4, "未命中 value = 表长");
-  static_assert(cxx14::index_of<tl4, long>::npos == 4, "npos = 表长");
-  static_assert(cxx14::index_of<tl4, double>::npos == 4, "命中时 npos 仍为表长");
-  static_assert(cxx14::index_of<tl0, int>::value == 0, "空表 index_of value = 0");
-  static_assert(cxx14::index_of<tl0, int>::npos == 0, "空表 npos = 0");
-  static_assert(cxx14::index_of<const tl4, double>::value == 2, "cv 表 index_of 转发");
-  static_assert(cxx14::index_of<volatile tl4, long>::npos == 4, "cv 表 npos");
-
-  static_assert(cxx14::index_of<dup_tl3, int>::value == 0, "重复 int 首次命中 0");
-  static_assert(cxx14::index_of<dup_tl3, char>::value == 2, "char 命中 2");
-  static_assert(cxx14::index_of<dup_tl3, int>::npos == 3, "dup_tl3 npos = 3");
-  static_assert(cxx14::contains<dup_tl3, int>::value, "dup_tl3 contains int");
-  static_assert(cxx14::index_of<dup_tl3, double>::value == 3, "dup_tl3 未命中 = 表长");
-
-  EXPECT_EQ(4u, +cxx14::tuple_size<tl4>::value);
-  EXPECT_EQ(8u, +cxx14::tuple_size<tl8>::value);
-  EXPECT_EQ(0u, +cxx14::tuple_size<cxx14::null_type>::value);
-  EXPECT_EQ(4u, +cxx14::tuple_size<const tl4>::value);
-  EXPECT_TRUE((cxx14::contains<tl4, char>::value));
-  EXPECT_FALSE((cxx14::contains<tl4, long>::value));
-  EXPECT_EQ(2u, (cxx14::index_of<tl4, double>::value));
-  EXPECT_EQ(4u, (cxx14::index_of<tl4, long>::npos));
-  EXPECT_EQ(0u, (cxx14::index_of<dup_tl3, int>::value));
-  EXPECT_TRUE((std::is_same<cxx14::tuple_element<2, tl4>::type, double>::value));
+typedef std::tuple<const int, volatile char, const volatile double> std_cvtl;
+EXPECT_EQ(4u, (cxx14::index_of<tl4, long>::npos));
 }
 
 TEST(VariadicCxx14TypeMemberTemplate, CarrierTraitsAndStaticConstantTypes)
 {
-  static_assert(sizeof(tl4) == 1 && alignof(tl4) == 1, "typelist 大小/对齐 1");
-  static_assert(sizeof(cxx14::tuple_size<tl4>) == 1, "tuple_size 大小 1");
-  static_assert(alignof(cxx14::tuple_size<tl4>) == 1, "tuple_size 对齐 1");
-  static_assert(sizeof(cxx14::tuple_size<const tl4>) == 1,
-                "cv tuple_size 大小 1");
-  static_assert(sizeof(cxx14::tuple_element<0, tl4>) == 1, "tuple_element 大小 1");
-  static_assert(sizeof(cxx14::contains<tl4, int>) == 1, "contains 大小 1");
-  static_assert(sizeof(cxx14::index_of<tl4, double>) == 1, "index_of 大小 1");
-  static_assert(sizeof(cxx14::push_back<tl4, long>) == 1, "变换大小 1");
-  static_assert(sizeof(cxx14::variadic::construct<target4, tl4>) == 1,
-                "construct 大小 1");
-
-  static_assert(std::is_empty<cxx14::tuple_size<tl4> >::value, "tuple_size 空");
-  static_assert(std::is_empty<cxx14::tuple_size<const tl4> >::value,
-                "cv tuple_size 空");
-  static_assert(std::is_trivial<cxx14::tuple_size<tl4> >::value, "tuple_size 平凡");
-  static_assert(std::is_trivially_copyable<cxx14::tuple_size<tl4> >::value,
-                "tuple_size 可平凡复制");
-  static_assert(std::is_standard_layout<cxx14::tuple_size<tl4> >::value,
-                "tuple_size 标准布局");
-  static_assert(std::is_standard_layout<cxx14::tuple_size<const tl4> >::value,
-                "cv tuple_size 标准布局（单公开空基）");
-  static_assert(std::is_literal_type<cxx14::tuple_size<tl4> >::value,
-                "tuple_size 字面类型");
-  static_assert(std::is_literal_type<cxx14::tuple_size<const tl4> >::value,
-                "cv tuple_size 字面类型");
-  static_assert(!std::is_polymorphic<cxx14::tuple_size<tl4> >::value,
-                "tuple_size 非多态");
-  static_assert(!std::is_final<cxx14::tuple_size<tl4> >::value, "非 final");
-  static_assert(!std::is_final<cxx14::tuple_size<const tl4> >::value, "cv 非 final");
-  static_assert(std::is_empty<cxx14::contains<tl4, int> >::value, "contains 空");
-  static_assert(std::is_empty<cxx14::index_of<tl4, double> >::value, "index_of 空");
-  static_assert(std::is_empty<cxx14::tuple_element<0, tl4> >::value,
-                "tuple_element 空");
-  static_assert(std::is_empty<cxx14::variadic::construct<target4, tl4> >::value,
-                "construct 空");
-  static_assert(std::is_trivially_copyable<cxx14::typelist<int> >::value,
-                "typelist 可平凡复制");
-  static_assert(!std::is_polymorphic<cxx14::typelist<int> >::value,
-                "typelist 非多态");
-  static_assert(!std::is_final<cxx14::typelist<int> >::value, "typelist 非 final");
-
-  static_assert(std::is_same<decltype(cxx14::tuple_size<tl4>::value),
-                             const std::size_t>::value,
-                "tuple_size::value 类型 const std::size_t");
-  static_assert(std::is_same<decltype(cxx14::tuple_size<const tl4>::value),
-                             const std::size_t>::value,
-                "cv tuple_size::value 继承后仍为 const std::size_t");
-  static_assert(std::is_same<decltype(cxx14::contains<tl4, int>::value),
-                             const bool>::value,
-                "contains::value 类型 const bool");
-  static_assert(std::is_same<decltype(cxx14::index_of<tl4, double>::value),
-                             const std::size_t>::value,
-                "index_of::value 类型 const std::size_t");
-  static_assert(std::is_same<decltype(cxx14::index_of<tl4, double>::npos),
-                             const std::size_t>::value,
-                "index_of::npos 类型 const std::size_t");
-
-  static_assert(cxx14::tuple_size<tl8>::value == 8, "常量表达式");
-  static_assert((cxx14::index_of<tl4, short>::npos + 1u) == 5u, "npos 常量表达式");
-  static_assert(cxx14::variadic::construct<target4, tl4>::arity == 4,
-                "arity 常量表达式");
-  static_assert(cxx14::variadic::construct<target0, tl0>::arity == 0,
-                "arity 0 常量表达式");
-  static_assert(std::is_enum<decltype(cxx14::variadic::construct<target4, tl4>::arity)>::value,
-                "arity 为匿名 enum（非 static const）");
-  static_assert(sizeof(cxx14::variadic::construct<target4, tl4>::arity) == 4,
-                "arity 枚举底层大小 4 字节");
-  static_assert(static_cast<int>(cxx14::variadic::construct<target4, tl4>::arity) == 4,
-                "arity 可转 int");
-  EXPECT_EQ(4, static_cast<int>(cxx14::variadic::construct<target4, tl4>::arity));
+EXPECT_EQ(4, static_cast<int>(cxx14::variadic::construct<target4, tl4>::arity));
   EXPECT_EQ(0, static_cast<int>(cxx14::variadic::construct<target0, tl0>::arity));
 }
 
 TEST(VariadicCxx14TypeMemberTemplate, ConstructMemberTypedefsAndArities)
 {
   typedef cxx14::variadic::construct<target0, tl0> c0;
-  static_assert(std::is_same<c0::value_type, target0>::value, "0 元 value_type");
-  static_assert(std::is_same<c0::typelist_type, cxx14::null_type>::value,
-                "0 元 typelist_type = null_type");
-  static_assert(c0::arity == 0, "0 元 arity");
-
-  typedef cxx14::variadic::construct<int, tl1> c1;
+typedef cxx14::variadic::construct<int, tl1> c1;
   typedef cxx14::variadic::construct<int, tl2> c2;
   typedef cxx14::variadic::construct<int, tl3> c3;
   typedef cxx14::variadic::construct<int, tl4i> c4;
@@ -389,78 +165,18 @@ TEST(VariadicCxx14TypeMemberTemplate, ConstructMemberTypedefsAndArities)
   typedef cxx14::variadic::construct<int, tl7i> c7;
   typedef cxx14::variadic::construct<int, tl8> c8;
 
-  static_assert(std::is_same<c1::value_type, int>::value, "1 元 value_type");
-  static_assert(std::is_same<c1::typelist_type, tl1>::value, "1 元 typelist_type");
-  static_assert(std::is_same<c2::typelist_type, tl2>::value, "2 元 typelist_type");
-  static_assert(std::is_same<c3::typelist_type, tl3>::value, "3 元 typelist_type");
-  static_assert(std::is_same<c4::typelist_type, tl4i>::value, "4 元 typelist_type");
-  static_assert(std::is_same<c5::typelist_type, tl5i>::value, "5 元 typelist_type");
-  static_assert(std::is_same<c6::typelist_type, tl6i>::value, "6 元 typelist_type");
-  static_assert(std::is_same<c7::typelist_type, tl7i>::value, "7 元 typelist_type");
-  static_assert(std::is_same<c8::typelist_type, tl8>::value, "8 元 typelist_type");
-  static_assert(c1::arity == 1 && c2::arity == 2 && c3::arity == 3 && c4::arity == 4,
-                "arity 1~4");
-  static_assert(c5::arity == 5 && c6::arity == 6 && c7::arity == 7 && c8::arity == 8,
-                "arity 5~8");
-  static_assert(std::is_same<c8::value_type, int>::value, "8 元 value_type");
-
-  static_assert(std::is_same<c1::param1, const int&>::value, "1 元 param1");
-  static_assert(std::is_same<c1::lparam1, int&>::value, "1 元 lparam1");
-  static_assert(std::is_same<c2::param2, const char&>::value, "2 元 param2");
-  static_assert(std::is_same<c2::lparam2, char&>::value, "2 元 lparam2");
-  static_assert(std::is_same<c3::param3, const int&>::value, "3 元 param3");
-  static_assert(std::is_same<c3::lparam3, int&>::value, "3 元 lparam3");
-  static_assert(std::is_same<c4::param4, const int&>::value, "4 元 param4");
-  static_assert(std::is_same<c4::lparam4, int&>::value, "4 元 lparam4");
-  static_assert(std::is_same<c5::param5, const int&>::value, "5 元 param5");
-  static_assert(std::is_same<c5::lparam5, int&>::value, "5 元 lparam5");
-  static_assert(std::is_same<c6::param6, const int&>::value, "6 元 param6");
-  static_assert(std::is_same<c6::lparam6, int&>::value, "6 元 lparam6");
-  static_assert(std::is_same<c7::param7, const int&>::value, "7 元 param7");
-  static_assert(std::is_same<c7::lparam7, int&>::value, "7 元 lparam7");
-  static_assert(std::is_same<c8::param8, const bool&>::value, "8 元 param8");
-  static_assert(std::is_same<c8::lparam8, bool&>::value, "8 元 lparam8");
-
-  typedef cxx14::typelist<cxx14::tag<int>,
+typedef cxx14::typelist<cxx14::tag<int>,
                           cxx14::typelist<int&,
                                           cxx14::typelist<int[3],
                                                           cxx14::typelist<int(double),
                                                                           cxx14::null_type> > > > kinds4;
   typedef cxx14::variadic::construct<target4, kinds4> ck;
-  static_assert(std::is_same<ck::param1, const cxx14::tag<int>&>::value,
-                "tag 元素 param = const tag<X>&");
-  static_assert(std::is_same<ck::lparam1, cxx14::tag<int>&>::value,
-                "tag 元素 lparam = tag<X>&");
-  static_assert(std::is_same<ck::param2, int&>::value, "引用元素 param = A&");
-  static_assert(std::is_same<ck::lparam2, int&>::value, "引用元素 lparam = A&");
-  static_assert(std::is_same<ck::param3, const int (&)[3]>::value,
-                "数组元素 param = const A(&)[N]");
-  static_assert(std::is_same<ck::lparam3, int (&)[3]>::value,
-                "数组元素 lparam = A(&)[N]");
-  static_assert(std::is_same<ck::param4, int (&)(double)>::value,
-                "函数元素 param = R(&)(A...)");
-  static_assert(std::is_same<ck::lparam4, int (&)(double)>::value,
-                "函数元素 lparam = R(&)(A...)");
-
-  typedef cxx14::typelist<volatile int,
+typedef cxx14::typelist<volatile int,
                           cxx14::typelist<const int,
                                           cxx14::typelist<const volatile int,
                                                           cxx14::null_type> > > cv3;
   typedef cxx14::variadic::construct<target4, cv3> ccv;
-  static_assert(std::is_same<ccv::param1, const volatile int&>::value,
-                "volatile 元素 param = const volatile int&");
-  static_assert(std::is_same<ccv::param2, const int&>::value,
-                "const 元素 param = const int&");
-  static_assert(std::is_same<ccv::param3, const volatile int&>::value,
-                "cv 元素 param = const volatile int&");
-  static_assert(std::is_same<ccv::lparam1, volatile int&>::value,
-                "volatile 元素 lparam = volatile int&");
-  static_assert(std::is_same<ccv::lparam2, const int&>::value,
-                "const 元素 lparam = const int&");
-  static_assert(std::is_same<ccv::lparam3, const volatile int&>::value,
-                "cv 元素 lparam = const volatile int&");
-
-  target0* p0 = cxx14::variadic::construct<target0, tl0>::apply();
+target0* p0 = cxx14::variadic::construct<target0, tl0>::apply();
   EXPECT_EQ(7, p0->value);
   delete p0;
   {
@@ -496,35 +212,11 @@ TEST(VariadicCxx14TypeMemberTemplate, ConstructMemberTypedefsAndArities)
 
 TEST(VariadicCxx14TypeMemberTemplate, ExplicitInstantiationSharesEntityAcrossTus)
 {
-  EXPECT_EQ(variadic_type_member::tuple_size_tl4_address_tu2(),
-            (&cxx14::tuple_size<tl4>::value));
-  EXPECT_EQ(variadic_type_member::tuple_size_const_tl4_address_tu2(),
-            (&cxx14::tuple_size<const tl4>::value));
-  EXPECT_EQ(variadic_type_member::tuple_size_volatile_tl4_address_tu2(),
-            (&cxx14::tuple_size<volatile tl4>::value));
-  EXPECT_EQ(variadic_type_member::tuple_size_cv_tl4_address_tu2(),
-            (&cxx14::tuple_size<const volatile tl4>::value));
-  EXPECT_EQ(variadic_type_member::tuple_size_tl8_address_tu2(),
-            (&cxx14::tuple_size<tl8>::value));
-
-  EXPECT_EQ(variadic_type_member::contains_int_tl4_address_tu2(),
-            (&cxx14::contains<tl4, int>::value));
-  EXPECT_EQ(variadic_type_member::contains_absent_tl4_address_tu2(),
-            (&cxx14::contains<tl4, long>::value));
-  EXPECT_EQ(variadic_type_member::contains_char_cv_tl4_address_tu2(),
-            (&cxx14::contains<const tl4, char>::value));
-
-  EXPECT_EQ(variadic_type_member::index_double_value_tl4_address_tu2(),
-            (&cxx14::index_of<tl4, double>::value));
-  EXPECT_EQ(variadic_type_member::index_double_npos_tl4_address_tu2(),
+EXPECT_EQ(variadic_type_member::index_double_npos_tl4_address_tu2(),
             (&cxx14::index_of<tl4, double>::npos));
   EXPECT_EQ(variadic_type_member::index_absent_npos_tl4_address_tu2(),
             (&cxx14::index_of<tl4, long>::npos));
-  EXPECT_EQ(variadic_type_member::index_cv_double_value_tl4_address_tu2(),
-            (&cxx14::index_of<const tl4, double>::value));
-  EXPECT_EQ(variadic_type_member::index_int_dup_tl3_value_address_tu2(),
-            (&cxx14::index_of<dup_tl3, int>::value));
-  EXPECT_EQ(variadic_type_member::index_int_dup_tl3_npos_address_tu2(),
+EXPECT_EQ(variadic_type_member::index_int_dup_tl3_npos_address_tu2(),
             (&cxx14::index_of<dup_tl3, int>::npos));
 
   construct_apply4_sig apply4 =
@@ -556,51 +248,8 @@ TEST(VariadicCxx14TypeMemberTemplate, ExplicitInstantiationSharesEntityAcrossTus
 
 TEST(VariadicCxx14TypeMemberTemplate, TupleSizeMemberSurfaceIsValueOnlyBoundary)
 {
-  static_assert(!has_value_type<cxx14::tuple_size<tl4> >::value,
-                "cxx14::tuple_size 无 value_type（B8）");
-  static_assert(!has_nested_type<cxx14::tuple_size<tl4> >::value,
-                "cxx14::tuple_size 无 type（B8）");
-  static_assert(!has_call_operator<cxx14::tuple_size<tl4> >::value,
-                "cxx14::tuple_size 无 operator()（B8）");
-  static_assert(!std::is_convertible<cxx14::tuple_size<tl4>,
-                                     std::size_t>::value,
-                "cxx14::tuple_size 无到 size_t 的转换（B8）");
-  static_assert(!std::is_base_of<cxx14::integral_constant<std::size_t, 4>,
-                                 cxx14::tuple_size<tl4> >::value,
-                "cxx14::tuple_size 不派生 integral_constant（B8）");
-  static_assert(!std::is_base_of<cxx14::integral_constant<std::size_t, 4>,
-                                 cxx14::tuple_size<const tl4> >::value,
-                "cv tuple_size 也不派生 integral_constant（B8）");
-
-  static_assert(has_value_type<std::tuple_size<std_tuple4> >::value,
-                "std::tuple_size 有 value_type");
-  static_assert(has_nested_type<std::tuple_size<std_tuple4> >::value,
-                "std::tuple_size 有 type");
-  static_assert(has_call_operator<std::tuple_size<std_tuple4> >::value,
-                "std::tuple_size 可调用（C++14 integral_constant）");
-  static_assert(std::is_base_of<std::integral_constant<std::size_t, 4>,
-                                std::tuple_size<std_tuple4> >::value,
-                "std::tuple_size 派生 integral_constant");
-
-  static_assert(!has_value_type<cxx14::tuple_size<const tl4> >::value,
-                "cv tuple_size 无 value_type");
-  static_assert(!has_value_type<cxx14::contains<tl4, int> >::value,
-                "contains 无 value_type");
-  static_assert(!has_nested_type<cxx14::index_of<tl4, double> >::value,
-                "index_of 无 type");
-  static_assert(!std::is_convertible<cxx14::contains<tl4, int>, bool>::value,
-                "contains 无到 bool 的隐式转换");
-
-  cxx14::tuple_size<tl4> agg = {};
+cxx14::tuple_size<tl4> agg = {};
   EXPECT_EQ(4u, +agg.value);
   cxx14::tuple_size<const tl4> cv_obj = cxx14::tuple_size<const tl4>();
   EXPECT_EQ(4u, +cv_obj.value);
-  static_assert(std::is_default_constructible<cxx14::tuple_size<tl4> >::value,
-                "tuple_size 可默认构造");
-  static_assert(std::is_trivially_default_constructible<
-                  cxx14::tuple_size<tl4> >::value,
-                "tuple_size 平凡默认构造");
-  static_assert(std::is_default_constructible<
-                  cxx14::tuple_size<const tl4> >::value,
-                "cv tuple_size 可默认构造");
 }

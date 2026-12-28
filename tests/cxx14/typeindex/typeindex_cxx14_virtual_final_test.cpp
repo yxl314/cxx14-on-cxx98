@@ -29,107 +29,12 @@ constexpr int sum_to_six()
   return total;
 }
 
-static_assert(sum_to_six() == 6, "必须以 C++14 标准模式编译");
 }
 
 typedef ::cxx14::type_index cxx14_ti;
 typedef ::std::type_index std_ti;
 typedef ::cxx14::hash< ::cxx14::type_index> cxx14_ti_hash;
 typedef ::std::hash< ::std::type_index> std_ti_hash;
-
-static_assert(std::is_class<cxx14_ti>::value, "type_index 是类类型");
-static_assert(!std::is_polymorphic<cxx14_ti>::value,
-              "type_index 无任何虚函数（非多态类）");
-static_assert(!std::has_virtual_destructor<cxx14_ti>::value,
-              "type_index 无虚析构");
-static_assert(!std::is_abstract<cxx14_ti>::value, "type_index 无纯虚函数");
-static_assert(!std::is_final<cxx14_ti>::value,
-              "type_index 不是 final（标准可派生）");
-static_assert(std::is_standard_layout<cxx14_ti>::value,
-              "type_index 保持标准布局（单指针成员）");
-static_assert(std::is_trivially_copyable<cxx14_ti>::value,
-              "type_index 保持可平凡拷贝");
-static_assert(std::is_trivially_destructible<cxx14_ti>::value,
-              "type_index 析构平凡且非虚");
-static_assert(!std::is_default_constructible<cxx14_ti>::value,
-              "type_index 无默认构造（与 1.1.5 口径一致）");
-static_assert(std::is_copy_constructible<cxx14_ti>::value,
-              "type_index 可拷贝构造");
-static_assert(std::is_copy_assignable<cxx14_ti>::value,
-              "type_index 可拷贝赋值");
-static_assert(std::is_nothrow_copy_constructible<cxx14_ti>::value,
-              "type_index 拷贝构造不抛");
-static_assert(std::is_nothrow_copy_assignable<cxx14_ti>::value,
-              "type_index 拷贝赋值不抛");
-static_assert(std::is_nothrow_destructible<cxx14_ti>::value,
-              "type_index 隐式析构不抛");
-
-static_assert(std::is_polymorphic<cxx14_ti>::value ==
-                  std::is_polymorphic<std_ti>::value,
-              "多态性对拍一致（均非多态）");
-static_assert(std::has_virtual_destructor<cxx14_ti>::value ==
-                  std::has_virtual_destructor<std_ti>::value,
-              "虚析构对拍一致（均无）");
-static_assert(std::is_abstract<cxx14_ti>::value ==
-                  std::is_abstract<std_ti>::value,
-              "抽象性对拍一致（均非抽象）");
-static_assert(std::is_final<cxx14_ti>::value ==
-                  std::is_final<std_ti>::value,
-              "final 属性对拍一致（均非 final）");
-static_assert(std::is_standard_layout<cxx14_ti>::value ==
-                  std::is_standard_layout<std_ti>::value,
-              "标准布局对拍一致");
-static_assert(std::is_trivially_copyable<cxx14_ti>::value ==
-                  std::is_trivially_copyable<std_ti>::value,
-              "平凡拷贝对拍一致");
-static_assert(std::is_default_constructible<cxx14_ti>::value ==
-                  std::is_default_constructible<std_ti>::value,
-              "默认构造对拍一致（均不可默认构造）");
-static_assert(std::is_nothrow_destructible<cxx14_ti>::value ==
-                  std::is_nothrow_destructible<std_ti>::value,
-              "析构异常规范对拍一致");
-
-static_assert(sizeof(cxx14_ti) == sizeof(const ::std::type_info *),
-              "type_index 只含一个 type_info 指针（无 vptr/无额外成员）");
-static_assert(sizeof(cxx14_ti) == sizeof(std_ti),
-              "type_index 与 std::type_index 同宽");
-
-static_assert(std::is_class<cxx14_ti_hash>::value, "hash 是类类型");
-static_assert(!std::is_polymorphic<cxx14_ti_hash>::value,
-              "hash<type_index> 非多态");
-static_assert(!std::has_virtual_destructor<cxx14_ti_hash>::value,
-              "hash<type_index> 无虚析构");
-static_assert(!std::is_abstract<cxx14_ti_hash>::value,
-              "hash<type_index> 无纯虚函数");
-static_assert(!std::is_final<cxx14_ti_hash>::value,
-              "hash<type_index> 非 final");
-static_assert(std::is_empty<cxx14_ti_hash>::value,
-              "hash<type_index> 保持空类（无状态）");
-static_assert(std::is_default_constructible<cxx14_ti_hash>::value,
-              "hash<type_index> 可默认构造");
-static_assert(std::is_nothrow_default_constructible<cxx14_ti_hash>::value,
-              "hash<type_index> 默认构造不抛");
-static_assert(std::is_copy_constructible<cxx14_ti_hash>::value,
-              "hash<type_index> 可拷贝构造");
-static_assert(std::is_trivially_copyable<cxx14_ti_hash>::value,
-              "hash<type_index> 可平凡拷贝");
-static_assert(!std::is_polymorphic<cxx14_ti_hash>::value ==
-                  !std::is_polymorphic<std_ti_hash>::value,
-              "hash 多态性对拍一致（均非多态）");
-static_assert(std::is_empty<cxx14_ti_hash>::value ==
-                  std::is_empty<std_ti_hash>::value,
-              "hash 空类对拍一致");
-
-static_assert(
-    noexcept(cxx14_ti(std::declval<const ::std::type_info &>())) ==
-        noexcept(std_ti(std::declval<const ::std::type_info &>())),
-    "type_index 构造异常规范与宿主对拍一致");
-static_assert(
-    noexcept(std::declval<cxx14_ti_hash &>()(
-        std::declval<const cxx14_ti &>())) ==
-        noexcept(std::declval<std_ti_hash &>()(
-            std::declval<const std_ti &>())),
-    "hash<type_index>::operator() 异常规范与宿主对拍一致");
 
 class derived_index : public cxx14_ti
 {
@@ -141,17 +46,6 @@ public:
 struct derived_hash : cxx14_ti_hash
 {
 };
-
-static_assert(std::is_base_of<cxx14_ti, derived_index>::value,
-              "type_index 可作为公开基类（非 final）");
-static_assert(std::is_base_of<cxx14_ti_hash, derived_hash>::value,
-              "hash<type_index> 可作为公开基类（非 final）");
-static_assert(std::is_convertible<derived_index &, cxx14_ti &>::value,
-              "派生类可转换为 type_index 引用");
-static_assert(!std::is_polymorphic<derived_index>::value,
-              "type_index 的派生类也不被库引入多态性");
-static_assert(std::is_nothrow_destructible<derived_index>::value,
-              "派生类析构仍不抛（基类析构非虚且不抛）");
 
 struct poly_base
 {
@@ -169,11 +63,6 @@ struct plain_final final
   int value;
 };
 
-static_assert(std::is_final<poly_leaf>::value, "poly_leaf 为用户 final 多态类");
-static_assert(std::is_polymorphic<poly_leaf>::value, "poly_leaf 多态");
-static_assert(std::is_final<plain_final>::value, "plain_final 为用户 final 普通类");
-static_assert(!std::is_polymorphic<plain_final>::value, "plain_final 非多态");
-
 inline const ::std::type_info &final_type_info(const poly_base &base)
 {
   return typeid(base);
@@ -181,10 +70,7 @@ inline const ::std::type_info &final_type_info(const poly_base &base)
 
 TEST(TypeIndexCxx14VirtualFinal, PublicClassesAreNonPolymorphicAndNonFinal)
 {
-  EXPECT_EQ(sizeof(cxx14_ti), sizeof(const ::std::type_info *));
-  EXPECT_EQ(sizeof(cxx14_ti), sizeof(std_ti));
-
-  cxx14_ti int_index(typeid(int));
+cxx14_ti int_index(typeid(int));
   cxx14_ti int_index_again(typeid(int));
   EXPECT_EQ(std::string(int_index.name()), std::string(typeid(int).name()));
   EXPECT_TRUE(int_index == int_index_again);

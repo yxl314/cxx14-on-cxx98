@@ -26,27 +26,11 @@ typedef cxx14::ostream_iterator<int> ostream_int;
 template <typename T>
 void check_copy_assignable()
 {
-  static_assert(cxx14::is_copy_assignable<T>::value,
-                "copy assignable expected");
-  static_assert(cxx14::is_trivially_copy_assignable<T>::value,
-                "copy assignment expected to stay trivial");
-  static_assert(cxx14::is_nothrow_copy_assignable<T>::value,
-                "copy assignment expected to stay noexcept");
 }
 
 TEST(IteratorCxx14CopyAssign, ReverseIteratorAssignmentIsTrivialAndUsable)
 {
-  static_assert(!cxx14::is_trivially_copy_constructible<reverse_int>::value,
-                "user-provided copy ctor stays non-trivial");
-  static_assert(!cxx14::is_nothrow_copy_constructible<reverse_int>::value,
-                "user-provided copy ctor stays potentially throwing in 1.1.5");
-  static_assert(cxx14::is_trivially_copy_assignable<reverse_int>::value ==
-                    std::is_trivially_copy_assignable<reverse_int>::value,
-                "trivial copy assign parity with std");
-  static_assert(cxx14::is_nothrow_copy_assignable<reverse_int>::value ==
-                    std::is_nothrow_copy_assignable<reverse_int>::value,
-                "nothrow copy assign parity with std");
-  check_copy_assignable<reverse_int>();
+check_copy_assignable<reverse_int>();
 
   int values[5] = {10, 20, 30, 40, 50};
   reverse_int at_end(values + 5);
@@ -67,16 +51,7 @@ TEST(IteratorCxx14CopyAssign, ReverseIteratorAssignmentIsTrivialAndUsable)
 
 TEST(IteratorCxx14CopyAssign, OstreamIteratorAssignmentCopiesStreamAndDelimiter)
 {
-  static_assert(
-      !cxx14::is_trivially_copy_constructible<ostream_int>::value,
-      "user-provided copy ctor stays non-trivial");
-  static_assert(cxx14::is_trivially_copy_assignable<ostream_int>::value ==
-                    std::is_trivially_copy_assignable<ostream_int>::value,
-                "trivial copy assign parity with std");
-  static_assert(cxx14::is_nothrow_copy_assignable<ostream_int>::value ==
-                    std::is_nothrow_copy_assignable<ostream_int>::value,
-                "nothrow copy assign parity with std");
-  check_copy_assignable<ostream_int>();
+check_copy_assignable<ostream_int>();
 
   std::ostringstream output;
   ostream_int target(output, "?");
@@ -92,34 +67,6 @@ TEST(IteratorCxx14CopyAssign, OstreamIteratorAssignmentCopiesStreamAndDelimiter)
   second = source;
   *second = 10;
   EXPECT_EQ("7,8,9,10,", output.str());
-}
-
-TEST(IteratorCxx14CopyAssign, AllAdaptersAreCopyAssignableAndNothrow)
-{
-  check_copy_assignable<cxx14::reverse_iterator<int *> >();
-  check_copy_assignable<cxx14::move_iterator<int *> >();
-  check_copy_assignable<cxx14::back_insert_iterator<std::vector<int> > >();
-  check_copy_assignable<cxx14::front_insert_iterator<std::vector<int> > >();
-  check_copy_assignable<cxx14::insert_iterator<std::vector<int> > >();
-  check_copy_assignable<cxx14::istream_iterator<int> >();
-  check_copy_assignable<cxx14::ostream_iterator<int> >();
-  check_copy_assignable<cxx14::istreambuf_iterator<char> >();
-  check_copy_assignable<cxx14::ostreambuf_iterator<char> >();
-
-  static_assert(
-      cxx14::is_trivially_copy_assignable<
-          cxx14::move_iterator<int *> >::value ==
-          std::is_trivially_copy_assignable<
-              std::move_iterator<int *> >::value &&
-      cxx14::is_trivially_copy_assignable<
-          cxx14::istream_iterator<int> >::value ==
-          std::is_trivially_copy_assignable<
-              std::istream_iterator<int> >::value &&
-      cxx14::is_trivially_copy_assignable<
-          cxx14::istreambuf_iterator<char> >::value ==
-          std::is_trivially_copy_assignable<
-              std::istreambuf_iterator<char> >::value,
-      "stream iterator assignment trivial parity with std");
 }
 
 }

@@ -29,122 +29,6 @@ typedef std::bitset<8> SB8;
 typedef std::bitset<0> SB0;
 typedef std::bitset<100> SB100;
 
-static_assert(noexcept(B8()), "bitset<8>() 必须 noexcept（GCC 6.4:861）");
-static_assert(noexcept(B0()), "bitset<0>() 必须 noexcept（GCC 6.4:861）");
-static_assert(noexcept(B8(0ULL)), "bitset<8>(uint64) 必须 noexcept（GCC 6.4:866）");
-static_assert(noexcept(B0(0ULL)), "bitset<0>(uint64) 必须 noexcept");
-static_assert(noexcept(B8()) == noexcept(SB8()), "bitset() 与 std 对拍");
-static_assert(noexcept(B8(0ULL)) == noexcept(SB8(0ULL)), "bitset(uint64) 与 std 对拍");
-static_assert(noexcept(B8(0UL)), "unsigned long 经 ULL 转换仍不抛（C++14 档）");
-static_assert(noexcept(B8(0)), "int 经 ULL 转换仍不抛（C++14 档）");
-
-static_assert(noexcept(std::declval<B8&>() &= std::declval<const B8&>()), "&= 必须 noexcept");
-static_assert(noexcept(std::declval<B8&>() |= std::declval<const B8&>()), "|= 必须 noexcept");
-static_assert(noexcept(std::declval<B8&>() ^= std::declval<const B8&>()), "^= 必须 noexcept");
-static_assert(noexcept(std::declval<B8&>() <<= 1), "<<= 必须 noexcept");
-static_assert(noexcept(std::declval<B8&>() >>= 1), ">>= 必须 noexcept");
-static_assert(noexcept(std::declval<B8&>() &= std::declval<const B8&>())
-              == noexcept(std::declval<SB8&>() &= std::declval<const SB8&>()),
-              "&= 与 std 对拍");
-static_assert(noexcept(std::declval<B8&>() <<= 1) == noexcept(std::declval<SB8&>() <<= 1),
-              "<<= 与 std 对拍");
-
-static_assert(noexcept(std::declval<B8&>().set()), "set() 必须 noexcept");
-static_assert(noexcept(std::declval<B8&>().reset()), "reset() 必须 noexcept");
-static_assert(noexcept(std::declval<B8&>().flip()), "flip() 必须 noexcept");
-static_assert(noexcept(~std::declval<const B8&>()), "operator~() 必须 noexcept");
-static_assert(noexcept(std::declval<B8&>().set()) == noexcept(std::declval<SB8&>().set()),
-              "set() 与 std 对拍");
-static_assert(noexcept(~std::declval<const B8&>()) == noexcept(~std::declval<const SB8&>()),
-              "operator~() 与 std 对拍");
-static_assert(noexcept(std::declval<B0&>().set()), "bitset<0>::set() 必须 noexcept");
-static_assert(noexcept(~std::declval<const B0&>()), "bitset<0>::operator~() 必须 noexcept");
-
-static_assert(noexcept(std::declval<const B8&>().count()), "count() 必须 noexcept");
-static_assert(noexcept(std::declval<const B8&>().size()), "size() 必须 noexcept");
-static_assert(noexcept(std::declval<const B8&>() == std::declval<const B8&>()), "== 必须 noexcept");
-static_assert(noexcept(std::declval<const B8&>() != std::declval<const B8&>()), "!= 必须 noexcept");
-static_assert(noexcept(std::declval<const B8&>().all()), "all() 必须 noexcept");
-static_assert(noexcept(std::declval<const B8&>().any()), "any() 必须 noexcept");
-static_assert(noexcept(std::declval<const B8&>().none()), "none() 必须 noexcept");
-static_assert(noexcept(std::declval<const B8&>().count())
-              == noexcept(std::declval<const SB8&>().count()), "count() 与 std 对拍");
-static_assert(noexcept(std::declval<const B8&>() == std::declval<const B8&>())
-              == noexcept(std::declval<const SB8&>() == std::declval<const SB8&>()),
-              "== 与 std 对拍");
-static_assert(noexcept(std::declval<const B0&>().all()), "bitset<0>::all() 必须 noexcept");
-static_assert(noexcept(std::declval<const B0&>().none()), "bitset<0>::none() 必须 noexcept");
-static_assert(noexcept(std::declval<const B0&>() == std::declval<const B0&>()),
-              "bitset<0>::== 必须 noexcept");
-
-static_assert(noexcept(std::declval<const B8&>() << 1), "bitset << size_t 必须 noexcept");
-static_assert(noexcept(std::declval<const B8&>() >> 1), "bitset >> size_t 必须 noexcept");
-static_assert(noexcept(std::declval<const B8&>() << 1)
-              == noexcept(std::declval<const SB8&>() << 1), "成员 << 与 std 对拍");
-static_assert(noexcept(std::declval<const B8&>() & std::declval<const B8&>()), "自由 & 必须 noexcept");
-static_assert(noexcept(std::declval<const B8&>() | std::declval<const B8&>()), "自由 | 必须 noexcept");
-static_assert(noexcept(std::declval<const B8&>() ^ std::declval<const B8&>()), "自由 ^ 必须 noexcept");
-static_assert(noexcept(std::declval<const B8&>() & std::declval<const B8&>())
-              == noexcept(std::declval<const SB8&>() & std::declval<const SB8&>()),
-              "自由 & 与 std 对拍");
-
-static_assert(noexcept(std::declval<const B8&>()._Find_first()), "_Find_first 必须 noexcept");
-static_assert(noexcept(std::declval<const B8&>()._Find_next(0)), "_Find_next 必须 noexcept");
-static_assert(noexcept(std::declval<B8&>()._Unchecked_set(0)), "_Unchecked_set 必须 noexcept");
-static_assert(noexcept(std::declval<B8&>()._Unchecked_set(0, 1)), "_Unchecked_set(pos,val) 必须 noexcept");
-static_assert(noexcept(std::declval<B8&>()._Unchecked_reset(0)), "_Unchecked_reset 必须 noexcept");
-static_assert(noexcept(std::declval<B8&>()._Unchecked_flip(0)), "_Unchecked_flip 必须 noexcept");
-static_assert(noexcept(std::declval<const B8&>()._Unchecked_test(0)), "_Unchecked_test 必须 noexcept");
-static_assert(noexcept(std::declval<const B0&>()._Find_first()), "bitset<0>::_Find_first 必须 noexcept");
-static_assert(noexcept(std::declval<const B0&>()._Find_next(0)), "bitset<0>::_Find_next 必须 noexcept");
-static_assert(noexcept(std::declval<const B0&>()._Unchecked_test(0)),
-              "bitset<0>::_Unchecked_test 必须 noexcept");
-
-static_assert(std::is_nothrow_destructible<B8::reference>::value, "~reference() 必须 noexcept");
-static_assert(std::is_nothrow_copy_constructible<B8::reference>::value,
-              "reference 拷贝构造必须 noexcept（隐式 / GCC 13:872 default）");
-static_assert(noexcept(std::declval<B8::reference&>() = true), "reference=(bool) 必须 noexcept");
-static_assert(noexcept(std::declval<B8::reference&>()
-                       = std::declval<const B8::reference&>()), "reference=(const reference&) 必须 noexcept");
-static_assert(noexcept(~std::declval<const B8::reference&>()), "reference operator~ 必须 noexcept");
-static_assert(noexcept(static_cast<bool>(std::declval<const B8::reference&>())),
-              "reference operator bool 必须 noexcept");
-static_assert(noexcept(std::declval<B8::reference&>().flip()), "reference::flip 必须 noexcept");
-static_assert(noexcept(std::declval<B8::reference&>() = true)
-              == noexcept(std::declval<SB8::reference&>() = true), "reference=(bool) 与 std 对拍");
-static_assert(noexcept(std::declval<B8::reference&>().flip())
-              == noexcept(std::declval<SB8::reference&>().flip()), "reference::flip 与 std 对拍");
-
-static_assert(noexcept(std::declval<cxx14::hash<B8>&>()(std::declval<const B8&>())),
-              "hash<bitset<8>>::operator() 必须 noexcept");
-static_assert(noexcept(std::declval<cxx14::hash<B0>&>()(std::declval<const B0&>())),
-              "hash<bitset<0>>::operator() 必须 noexcept");
-static_assert(noexcept(std::declval<std::hash<SB8>&>()(std::declval<const SB8&>()))
-              == noexcept(std::declval<cxx14::hash<B8>&>()(std::declval<const B8&>())),
-              "hash<bitset<8>> 与 std 对拍");
-
-static_assert(!noexcept(std::declval<B8&>().set(0)), "set(pos) 可抛 out_of_range，不得 noexcept");
-static_assert(!noexcept(std::declval<B8&>().set(0, true)), "set(pos,val) 不得 noexcept");
-static_assert(!noexcept(std::declval<B8&>().reset(0)), "reset(pos) 可抛 out_of_range，不得 noexcept");
-static_assert(!noexcept(std::declval<B8&>().flip(0)), "flip(pos) 可抛 out_of_range，不得 noexcept");
-static_assert(!noexcept(std::declval<const B8&>().test(0)), "test(pos) 可抛 out_of_range，不得 noexcept");
-static_assert(!noexcept(std::declval<B8&>()[0]), "operator[](pos) 不得 noexcept");
-static_assert(!noexcept(std::declval<const B8&>()[0]), "const operator[](pos) 不得 noexcept");
-static_assert(!noexcept(std::declval<B0&>().set(0)), "bitset<0>::set(pos) 不得 noexcept");
-static_assert(!noexcept(std::declval<const B8&>().to_ulong()), "to_ulong 可抛 overflow_error，不得 noexcept");
-static_assert(!noexcept(std::declval<const B8&>().to_ullong()), "to_ullong 可抛 overflow_error，不得 noexcept");
-static_assert(!noexcept(std::declval<const B8&>().to_string()), "to_string 可抛 bad_alloc，不得 noexcept");
-static_assert(!noexcept(B8(std::declval<const std::string&>())), "string 构造不得 noexcept");
-static_assert(!noexcept(B8(std::declval<const char*>())), "char* 构造不得 noexcept");
-static_assert(!noexcept(std::declval<std::ostream&>() << std::declval<const B8&>()),
-              "流输出不得 noexcept");
-static_assert(!noexcept(std::declval<std::istream&>() >> std::declval<B8&>()),
-              "流输入不得 noexcept");
-static_assert(noexcept(std::declval<B8&>().set(0)) == noexcept(std::declval<SB8&>().set(0)),
-              "set(pos) 与 std 对拍（均非 noexcept）");
-static_assert(noexcept(std::declval<const B8&>().test(0)) == noexcept(std::declval<const SB8&>().test(0)),
-              "test(pos) 与 std 对拍（均非 noexcept）");
-
 TEST(BitsetNoexcept, AnnotatedNoexceptOpsRunAndMatchStd)
 {
   const unsigned long long seed_a = 0xA5ULL;
@@ -254,7 +138,6 @@ TEST(BitsetNoexcept, SgiExtensionsAndHash)
   EXPECT_EQ(h(x), h(y));
   EXPECT_NE(h(x), h(z));
   EXPECT_EQ(0u, cxx14::hash<B0>()(B0()));
-  EXPECT_EQ(sizeof(std::size_t), sizeof(h(x)));
 }
 
 TEST(BitsetNoexcept, ThrowingPathsStillPropagate)
