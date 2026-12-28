@@ -116,9 +116,6 @@ namespace container
 
       typedef _ExtractKey __key_extract;
 
-      struct __hash_code_base_access : __hash_code_base
-      { };
-
     private:
       __bucket_type*		_M_buckets;
       size_type			_M_bucket_count;
