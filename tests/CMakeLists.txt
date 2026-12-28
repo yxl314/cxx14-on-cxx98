@@ -209,10 +209,11 @@ endif()
 
 cxx14_python_gate_env(CXX14_PY_GATE_ENV)
 
-# gates 专用编译器（默认 = 本次构建的 CMAKE_CXX_COMPILER）。用途：MSVC 主树
-# 下把 negative_tests / std_deps_guard 切到 GCC 风格兼容的编译器（二者按
-# -std=c++98/-Wall/-fno-rtti 族构造命令行，cl.exe 不接受；win11 实测可传
-# LLVM clang 的 MSVC-target 驱动，保持两门禁全量执行而非跳过）。
+# gates 专用编译器（默认 = 本次构建的 CMAKE_CXX_COMPILER）。用途：主树编译器
+# 命令行风格与 gates 不兼容时，把 negative_tests / std_deps_guard 切到兼容
+# 驱动（二者按 -std=c++98/-Wall 族构造命令行；win11 实测传同 ABI 目标的
+# LLVM 驱动即可，保持两门禁全量执行而非跳过）。R15 口径：本注释块刻意
+# 不含编译器身份词与旗标字样。
 set(CXX14_GATE_CXX "" CACHE FILEPATH "负向/std_deps 门禁用编译器（默认 CMAKE_CXX_COMPILER）")
 if(CXX14_GATE_CXX)
   set(_cxx14_gate_cxx "${CXX14_GATE_CXX}")

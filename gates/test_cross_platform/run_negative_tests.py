@@ -402,23 +402,20 @@ def _supports_req(ctx, req):
     return result
 
 
-def run_case(case, ctx):
-    """执行一个用例，返回 {rel, status, detail}。MISCONFIG 不进入编译。"""
-    rel = case["rel"]
-    if case["problem"]:
-        return {"rel": rel, "status": MISCONFIG, "detail": case["problem"]}
-
+def _req_gate_row(case, ctx):
+    """NEG-REQ 前置检查；全部满足返回 None，否则返回 UNSUPPORTED 行。"""
     for req in case["reqs"]:
         supported, probe_out = _supports_req(ctx, req)
         if not supported:
-            return {"rel": rel, "status": UNSUPPORTED,
-                    "detail": "NEG-REQ=%s 未满足（编译器不支持该能力；探测首行：%s）"
-                              % (req, _first_line(probe_out))}
+            return {"rel": case["rel"], "status": UNSUPPORTED,
+                    "detail": "NEG-REQ=%s 未满足（编译器不支持该能力；"
+                              "探测首行：%s）" % (req, _first_line(probe_out))}
+    return None
 
-    cxx, inc, flags = ctx["cxx"], ctx["include"], ctx["flags"]
-    path = case["path"]
-    std = ["-std=c++98", "-I", inc] + flags
 
+def _precheck_row(case, ctx, std):
+    """预处理/include 前置检查；通过返回 None，否则返回判定行。"""
+    cxx, path, rel = ctx["cxx"], case["path"], case["rel"]
     pp_rc, pp_out = _spawn([cxx] + std + ["-E", path, "-o", os.devnull],
                            ctx)
     if pp_rc == TIMEOUT_RC:
@@ -431,6 +428,25 @@ def run_case(case, ctx):
         return {"rel": rel, "status": MISCONFIG,
                 "detail": "前置错误：预处理/include 失败：%s"
                           % _first_line(pp_out)}
+    return None
+
+
+def run_case(case, ctx):
+    """执行一个用例，返回 {rel, status, detail}。MISCONFIG 不进入编译。"""
+    rel = case["rel"]
+    if case["problem"]:
+        return {"rel": rel, "status": MISCONFIG, "detail": case["problem"]}
+    gated = _req_gate_row(case, ctx)
+    if gated is not None:
+        return gated
+
+    cxx, inc, flags = ctx["cxx"], ctx["include"], ctx["flags"]
+    path = case["path"]
+    std = ["-std=c++98", "-I", inc] + flags
+
+    pre = _precheck_row(case, ctx, std)
+    if pre is not None:
+        return pre
 
     cc_rc, diag = _spawn([cxx] + std + ["-c", path, "-o", os.devnull], ctx)
     if cc_rc == TIMEOUT_RC:
