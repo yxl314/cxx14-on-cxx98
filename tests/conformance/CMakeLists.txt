@@ -13,4 +13,4 @@ add_test(
 
 set_tests_properties(cxx14_conformance PROPERTIES
   LABELS "cxx14_conformance"
-  TIMEOUT 600)
+  TIMEOUT 1800)

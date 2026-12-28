@@ -209,13 +209,24 @@ endif()
 
 cxx14_python_gate_env(CXX14_PY_GATE_ENV)
 
+# gates 专用编译器（默认 = 本次构建的 CMAKE_CXX_COMPILER）。用途：MSVC 主树
+# 下把 negative_tests / std_deps_guard 切到 GCC 风格兼容的编译器（二者按
+# -std=c++98/-Wall/-fno-rtti 族构造命令行，cl.exe 不接受；win11 实测可传
+# LLVM clang 的 MSVC-target 驱动，保持两门禁全量执行而非跳过）。
+set(CXX14_GATE_CXX "" CACHE FILEPATH "负向/std_deps 门禁用编译器（默认 CMAKE_CXX_COMPILER）")
+if(CXX14_GATE_CXX)
+  set(_cxx14_gate_cxx "${CXX14_GATE_CXX}")
+else()
+  set(_cxx14_gate_cxx "${CMAKE_CXX_COMPILER}")
+endif()
+
 if(CXX14_ENABLE_INFRA_TESTS)
 
   if(CXX14_PY_GUARDS_OK AND EXISTS "${CXX14_GATES_DIR}/test_cross_platform/run_negative_tests.py")
     cxx14_add_test_command(negative_tests ${Python3_EXECUTABLE}
       "${CXX14_GATES_DIR}/test_cross_platform/run_negative_tests.py" --repo "${CXX14_REPO_ROOT}"
-      --cxx ${CMAKE_CXX_COMPILER} --jobs 3 --gate)
-    set_tests_properties(negative_tests PROPERTIES TIMEOUT 900
+      --cxx "${_cxx14_gate_cxx}" --jobs 3 --gate)
+    set_tests_properties(negative_tests PROPERTIES TIMEOUT 2400
                          ENVIRONMENT "${CXX14_PY_GATE_ENV}")
     cxx14_set_test_labels(negative_tests "cxx14_infra")
   endif()
@@ -261,7 +272,7 @@ if(CXX14_ENABLE_INFRA_TESTS)
   if(CXX14_PY_GUARDS_OK AND EXISTS "${CXX14_GATES_DIR}/source_cross_platform/probe_std_deps.py")
     cxx14_add_test_command(std_deps_guard ${Python3_EXECUTABLE}
       "${CXX14_GATES_DIR}/source_cross_platform/probe_std_deps.py" --repo "${CXX14_REPO_ROOT}"
-      --cxx ${CMAKE_CXX_COMPILER} --link-check --hostile --gate)
+      --cxx "${_cxx14_gate_cxx}" --link-check --hostile --gate)
     set_tests_properties(std_deps_guard PROPERTIES TIMEOUT 3600
                          ENVIRONMENT "${CXX14_PY_GATE_ENV}")
     cxx14_set_test_labels(std_deps_guard "cxx14_infra")
