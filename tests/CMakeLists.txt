@@ -1,5 +1,11 @@
 enable_testing()
 
+set(_cxx14_glob_deps "")
+if(NOT CMAKE_VERSION VERSION_LESS "3.12")
+  # 增删用例源文件后无需手动重跑 configure（CMake ≥ 3.12 自动重扫 GLOB）。
+  set(_cxx14_glob_deps CONFIGURE_DEPENDS)
+endif()
+
 set(CXX14_GTEST_DIR "${CXX14_THIRD_PARTY_DIR}/googletest")
 if(NOT EXISTS "${CXX14_GTEST_DIR}/src/gtest-all.cc")
   message(FATAL_ERROR "缺少 C++98 版 GoogleTest：${CXX14_GTEST_DIR}")
@@ -49,7 +55,7 @@ function(cxx14_add_test_exe src)
 
   get_filename_component(_dir "${src}" DIRECTORY)
   get_filename_component(_stem "${src}" NAME_WE)
-  file(GLOB _helpers "${_dir}/${_stem}_*.cpp")
+  file(GLOB _helpers ${_cxx14_glob_deps} "${_dir}/${_stem}_*.cpp")
   set(_extra "")
   foreach(_h ${_helpers})
     if(NOT _h MATCHES "_test\\.cpp$")
@@ -107,6 +113,7 @@ function(cxx14_add_test_exe src)
 endfunction()
 
 file(GLOB_RECURSE CXX14_UNIT_SOURCES
+     ${_cxx14_glob_deps}
      "${CXX14_TESTS_DIR}/unit/*/*_test.cpp")
 list(SORT CXX14_UNIT_SOURCES)
 foreach(src ${CXX14_UNIT_SOURCES})
@@ -114,6 +121,7 @@ foreach(src ${CXX14_UNIT_SOURCES})
 endforeach()
 
 file(GLOB_RECURSE CXX14_INTEGRATION_SOURCES
+     ${_cxx14_glob_deps}
      "${CXX14_TESTS_DIR}/integration/*_test.cpp")
 list(SORT CXX14_INTEGRATION_SOURCES)
 foreach(src ${CXX14_INTEGRATION_SOURCES})
@@ -121,6 +129,7 @@ foreach(src ${CXX14_INTEGRATION_SOURCES})
 endforeach()
 
 file(GLOB_RECURSE CXX14_REGRESSION_SOURCES
+     ${_cxx14_glob_deps}
      "${CXX14_TESTS_DIR}/regression/*/*_test.cpp")
 list(SORT CXX14_REGRESSION_SOURCES)
 foreach(src ${CXX14_REGRESSION_SOURCES})
@@ -155,6 +164,7 @@ elseif(_cxx14_std14_mode STREQUAL "AUTO")
 endif()
 if(CXX14_STD14_ENABLED)
   file(GLOB_RECURSE CXX14_STD14_SOURCES
+       ${_cxx14_glob_deps}
        "${CXX14_TESTS_DIR}/cxx14/*/*_test.cpp")
   list(SORT CXX14_STD14_SOURCES)
   foreach(src ${CXX14_STD14_SOURCES})

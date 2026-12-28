@@ -1,15 +1,15 @@
 # cxx14_on_cxx98 —— 纯 C++98 的 C++14 标准库子集
 
-[![Version](https://img.shields.io/badge/version-1.1.12-blue.svg)](include/cxx14/version.hpp)
+[![Version](https://img.shields.io/badge/version-2.0.0-blue.svg)](include/cxx14/version.hpp)
 [![C++98](https://img.shields.io/badge/C%2B%2B-98-lightgrey.svg)](tests/README.md)
 ![Platforms](https://img.shields.io/badge/platforms-linux%20%7C%20macOS%20%7C%20Windows-brightgreen.svg)
 
 把 GCC 6.4 libstdc++ 的 C++14 设施逐条改造成**纯 C++98**：构建与运行只需要支持 C++98 的编译器，
 不依赖 `<bits/*>`、`_GLIBCXX_*`、`__gnu_cxx::*` 等 libstdc++ 内部头与符号。
 
-> **当前发布：1.1.12（2026-12-25）** —— std ↔ cxx14 对照版本，覆盖全部 20 个模块：新增 `tests/conformance/`（50 个 case；同一 case 源分别用 C++14 std oracle 与 C++98 + cxx14 编译/运行对拍，case 内无 `#if` 两套实现）；版本 `1.1.12` / `10112`，库/正测/负向/CMake 除版本号与 conformance 注册外无改动。三机（`centos6` / `win11` / `macos`）八配置严格验证全部通过、3760 项次全过，报告见 [docs/验证/1.1.12-three-machine.md](docs/验证/1.1.12-three-machine.md)；本机 `1096` targets、`523/523` 通过（+1 skipped（清单对账门禁，2.0.0 已删），`41.58` s）、conformance 50/50（`cxx14_conformance` PASS）、负向 `473/473`（g++）/`473/473`（clang++）。20 模块报告索引见 [docs/验证/1.1.12/README.md](docs/验证/1.1.12/README.md)，迁移清单见 [tests/conformance/MIGRATION.md](tests/conformance/MIGRATION.md)，变更见 [CHANGELOG.md](CHANGELOG.md)。1.1.11 及更早的严格复验见 `docs/验证/1.1.11-three-machine.md`、`docs/验证/1.1.10-three-machine.md`、`docs/验证/1.1.9-three-machine.md`、`docs/验证/1.1.8-three-machine.md`、`docs/验证/1.1.7-three-machine.md`、`docs/验证/1.1.6-three-machine.md`、`docs/验证/1.1.5-five-machine.md`，九机快照见根目录 `九机验证报告.md`。
+> **当前发布：2.0.0（2026-12-28）** —— 纯 C++98 收敛版本：全库非 C++98 语言模式分支清零（`__cplusplus` / `_MSVC_LANG` 探测、constexpr/noexcept 声明修饰宏层、标准档位宏全部移除），库只承诺 **`-std=c++98`** 编译面；`tests/cxx14/`（159→142 TU）与 `tests/negative/`（473→446）收窄为**运行时效果一致性对拍**，不再对拍 constexpr / noexcept / `=delete` / override / final / alignas 等编译期属性；API 声明形态工具族与契约门禁删除。版本 `2.0.0` / `20000`。本机终验：构建 FAILED=0、ctest **493/493**（含 conformance 50 case）、负向门禁 **446 项 0 FAIL**、门禁 pytest **749 passed**；变更与破坏性清单见 [CHANGELOG.md](CHANGELOG.md)。
 >
-> **下一版（计划）：1.2.0（总收口）** —— 九机/全量复验；`九机验证报告.md` 仅 1.2.0 更新。当前版本号单一事实源为 `include/cxx14/version.hpp`（`1.1.12` / `10112`）。
+> **下一步（P5）** —— 三机（`centos6` / `win11` / `macos`）复验 2.0.0（含负向诊断措辞跨编译器矩阵）；`docs/九机验证报告.md` 仅总收口时更新。当前版本号单一事实源为 `include/cxx14/version.hpp`（`2.0.0` / `20000`）。
 
 能力判定分四类，逐条登记、**不提供假实现**：
 
@@ -141,30 +141,14 @@ docs/                验证报告与计划文档
 
 | 文档 | 内容 |
 |---|---|
-| [docs/API分析/](docs/API分析/) | 逐模块 API 差分、清单与 A/B/C/D 分析 |
-| [docs/API分析/api-comparison/README.md](docs/API分析/api-comparison/README.md) | 逐模块 API 对照表（A/B/C/D） |
-| [docs/接口属性版本路线图.md](docs/接口属性版本路线图.md) | 1.1.1–1.2.0 属性审查路线、任务队列流程与验证口径 |
-| [接口属性审查范围.md](接口属性审查范围.md) | 审查清单与模块写域（1.1.10 已发布：类型 / 成员 / 模板属性，见 §7；1.1.11 负向测试修订已发布，专章见 §8；1.1.12 std ↔ cxx14 对照已发布，专章见 §9；1.1.9 已发布：声明与链接 / ODR，见 §6） |
-| [docs/验证/README.md](docs/验证/README.md) | 验证报告索引（按版本） |
-| [docs/验证/1.1.12/README.md](docs/验证/1.1.12/README.md) | 1.1.12 std ↔ cxx14 对照报告索引（已发布；20 模块 50 case） |
-| [docs/验证/1.1.12-three-machine.md](docs/验证/1.1.12-three-machine.md) | 1.1.12 三机严格验证报告（`centos6` 全量 SKIP conformance / `win11` / `macos`） |
+| [CHANGELOG.md](CHANGELOG.md) | 版本变更史（2.0.0 条目含破坏性变更与验证口径） |
+| [docs/2.0.0任务计划书.md](docs/2.0.0任务计划书.md) | 2.0.0 纯 C++98 收敛计划书（背景、决策 D1–D5、验收判据） |
+| [tests/README.md](tests/README.md) | 测试树总览：unit / integration / regression / negative / 对拍口径 |
+| [tests/cxx14/README.md](tests/cxx14/README.md) | tests/cxx14/ 运行时对拍口径与允许/禁止调用形态表 |
 | [tests/conformance/README.md](tests/conformance/README.md) | conformance 目录、case 元数据、runner 与 CMake 用法 |
-| [tests/conformance/MIGRATION.md](tests/conformance/MIGRATION.md) | 1.1.12 与既有对拍测试的迁移/保留清单 |
-| [docs/验证/1.1.11/README.md](docs/验证/1.1.11/README.md) | 1.1.11 负向测试修订报告索引（已发布；20 模块分类/负向计数/契约与未执行声明） |
-| [docs/验证/1.1.10/README.md](docs/验证/1.1.10/README.md) | 1.1.10 模块审查报告索引（20 模块结论/P0/未执行声明） |
-| [docs/验证/1.1.10-three-machine.md](docs/验证/1.1.10-three-machine.md) | 1.1.10 三机严格验证报告（`centos6` / `win11` / `macos`，8 配置） |
-| [docs/验证/1.1.9/README.md](docs/验证/1.1.9/README.md) | 1.1.9 模块审查报告索引（历史快照；20 模块结论/P0/未执行声明） |
-| [docs/验证/1.1.9-three-machine.md](docs/验证/1.1.9-three-machine.md) | 1.1.9 三机严格验证报告（`centos6` / `win11` / `macos`，8 配置） |
-| [docs/验证/1.1.8/README.md](docs/验证/1.1.8/README.md) | 1.1.8 模块审查报告索引（历史快照） |
-| [docs/验证/1.1.8-three-machine.md](docs/验证/1.1.8-three-machine.md) | 1.1.8 三机严格验证报告（历史快照） |
-| [docs/验证/1.1.8/README.md](docs/验证/1.1.8/README.md) | 1.1.8 模块审查报告索引（20 模块结论/P0/未执行声明） |
-| [docs/验证/1.1.8-three-machine.md](docs/验证/1.1.8-three-machine.md) | 1.1.8 三机严格验证报告（`centos6` / `win11` / `macos`，8 配置） |
-| [docs/验证/1.1.7/README.md](docs/验证/1.1.7/README.md) | 1.1.7 模块审查报告索引（历史快照） |
-| [docs/验证/1.1.7-three-machine.md](docs/验证/1.1.7-three-machine.md) | 1.1.7 三机严格验证报告（历史快照） |
-| [docs/验证/1.1.6/README.md](docs/验证/1.1.6/README.md) | 1.1.6 模块审查报告索引（历史快照） |
-| [docs/验证/1.1.6-three-machine.md](docs/验证/1.1.6-three-machine.md) | 1.1.6 三机严格验证报告（历史快照） |
-| [example/README.md](example/README.md) | 三个开源项目的 1.1.0 移植验证快照 |
-| [九机验证报告.md](九机验证报告.md) | 1.1.0 快照：九机 64 位 / 五机 32 位严格档、Sanitizer、门禁与覆盖率 |
+| [tests/conformance/MIGRATION.md](tests/conformance/MIGRATION.md) | 1.1.12 与既有对拍测试的迁移/保留清单（历史） |
+| [docs/九机验证报告.md](docs/九机验证报告.md) | 1.1.0 快照：九机 64 位 / 五机 32 位严格档、Sanitizer、门禁与覆盖率（历史） |
+| [docs/未来计划.md](docs/未来计划.md) | 未来计划记录（历史） |
 | [gates/README.md](gates/README.md) | 门禁/探针脚本文档 |
 
 ## 许可与溯源

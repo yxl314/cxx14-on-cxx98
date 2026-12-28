@@ -1,3 +1,30 @@
+## 2.0.0（2026-12-28）
+
+> 状态：**源码收口定稿（本机终验全绿）**；三机（`centos6` / `win11` / `macos`）复验未执行，登记为后续事项。`include/cxx14/version.hpp` = `2.0.0` / `20000`。计划书 `docs/2.0.0任务计划书.md`。
+
+纯 C++98 收敛版本：删除全库一切非 C++98 语言模式编译分支，测试口径收窄为**运行时效果一致性对拍**（唯一对 std 负责的行为面），放弃编译期属性面（constexpr / noexcept / `=delete` / override / final / alignas）对拍。
+
+### 破坏性变更
+
+- **库只承诺 `-std=c++98` 编译面**：语言模式宏层整体退役——`__cplusplus` / `_MSVC_LANG` 探测、`constexpr_spec` / `noexcept_spec` 声明修饰宏、`CXX14_TT_CXX11` / `CXX14_TT_CXX14` 标准档位宏全部删除；保留的编译器能力探测宏改名 `CXX14_DETAIL_*`（能力语义，与标准档位无关）。`-std=c++14` 下的编译不再属承诺面：`integral_constant<int*, &g>` 类非整型 NTTP、range-access 返回值引用、variadic `allocator::construct`、异型双参 `exchange`、`unique_ptr` 的 `nullptr_t` 构造等形态**按设计收缩**；C++98 近似形态全部保留（27 调用形态 × 1.1.12/当前双树 × `-std=c++98` 矩阵两列全同，零 C++98 面回归，另加 2604 个 trait 值折叠前后逐项一致）。
+- **`tests/cxx14/` 收窄**（159→142 TU，−30074/+1159）：按内容判据删 17 个纯属性对拍 TU + 孤儿 helper 头；`static_assert` 全清；6 个疑似回归红实证为测试写法贴 C++11 层，已改写为 C++98 面。文件名不改名（约 30 个 `*_constexpr_*` / `*_noexcept_*` 等保留），语义以 `tests/cxx14/README.md` §0 为准。
+- **`tests/negative/` 收窄**（473→446，0 FAIL）：删 27 条 C++11/14 属性面用例（noexcept 规范 / 超对齐触发 / final / alignas 直用 / cref 右值 / 花括号-explicit 糖 / allocator_arg_t 平凡性）；43 条改写为纯 C++98 载体（负数组 tripwire、私有声明封闭拷贝/构造、`__alignof__`、`__typeof__`）；修 2 条假绿（期望措辞命中文件名 token）。
+- **门禁收缩**（31 文件 −13075）：删 API 声明形态工具族（`api_inventory` / `api_diff` / `api_surface` / `api_surface_lib`）与契约门禁 `check_contract_refs.py`；`docs/test-contract/` 与 `// CONTRACT:` 标记退役；`api_guard.py`（平台 API 归属核对，与语言档位无关）保留；ctest infra 注册 11 项。
+
+### 关键改动
+
+- **type_traits**：探针层折叠纯 C++98（−845 行）；`CXX14_TT_*` 宏全库清零；删 `type_traits_language.hpp`（语言档探测）与折叠不可达死 helper 11 个。
+- **技巧块清除**：thread / chrono / ratio 的 `push_macro("constexpr"/"noexcept")` + `#define noexcept throw()` 全局宏污染技巧删除，noexcept 规范直写 `throw()`。
+- **死代码删除**：`_Ref_manager`、`__invoke_mem{fun,obj}_{ref,deref}`、`__hash_code_base_access`、`__pointer_rebind`、`__uses_alloc1`、`__is_derived_Tp` + `__rm_cv`、`mutex_init_value` / `cond_init_value`，以及随之零引用的 `CXX14_GTHREAD_MUTEX_INIT` / `CXX14_GTHREAD_COND_INIT`（posix / win32 / single 三平台）。
+- **构建**：tests 源文件 GLOB 加 `CONFIGURE_DEPENDS`（CMake ≥ 3.12；增删用例不再需要手动重跑 configure）。
+- **工具修复**：负向 selftest 假编译器补 `cxx98_default.cpp` 分支（D4 遗留 2 个基线红）。
+- **conformance**：50 case 零改动全绿；`umbrella-version/version.cpp` 元数据同步 `output=2.0.0 20000`；口径句改「运行时效果一致性对拍」。
+
+### 验证（本机 g++ 15.2 / CMake 4.2.3）
+
+- 全量构建 FAILED=0；ctest **493/493**（含 `cxx14_conformance` 50 case）；负向门禁 **446 项 0 FAIL**（selftest 8/8）；门禁 pytest **749 passed**；许可头 1315 文件 bad=0；红线 grep（`__cplusplus` / `_MSVC_LANG` / `CXX14_TT_` / `= delete` 于 include/src）全零；公开头 `-std=c++98 -pedantic-errors -Wall -Wextra -Werror` 烟测全绿。
+- **未执行**：三机复验；老编译器（GCC 4.x/5.x、MSVC、clang）负向诊断措辞矩阵与 `__alignof__`/`__typeof__` 载体回扫 → P5。
+
 ## 1.1.12（2026-12-25）
 
 > 状态：**已发布（2026-12-25）**。`include/cxx14/version.hpp` = `1.1.12` / `10112`；发布源码提交 `f3d11942`；20/20 模块报告归档 `docs/验证/1.1.12/`；三机（`centos6` / `win11` / `macos`）八配置全部通过、3760 项次全过（`docs/验证/1.1.12-three-machine.md`）；本机 ctest `523/523`、conformance 50/50、负向 `473/473`（g++/clang++）。

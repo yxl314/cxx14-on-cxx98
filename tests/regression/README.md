@@ -51,9 +51,9 @@ TEST(ContainerRegression, HuntR1C101VectorPushBackInvalidatesIterators)
   一致（`HUNT-R1` ↔ `hunt_r1`），`<类>/<编号>` 与 `<bugid>` 对应（`C1-01` ↔ `c1_01`）。
   example 移植复验的回归用 `// REGRESSION: HUNT-EX-<编号>`（如 `HUNT-EX-B8` ↔
   `hunt_ex_b8_test.cpp`）。一个 TEST 可写多条标记（同一缺陷多面），但每条独占一行、不得合并。
-- 回归用例**不使用** `// CONTRACT:` 标记：契约覆盖对账
-  （`gates/test_cross_platform/check_contract_refs.py`）只扫 `tests/unit/**`、`tests/integration/**`；
-  回归标记不参与契约行覆盖统计，也不得用来冒充契约覆盖。
+- 回归用例**不使用** `// CONTRACT:` 标记：该标记与其契约覆盖对账门禁
+  （`check_contract_refs.py`）已随 `docs/test-contract/` 在 2.0.0 一并移除；
+  `REGRESSION` 标记只服务回归追溯，不参与任何覆盖率门禁口径。
 
 ## 硬约束（与单元/集成完全一致，机器门禁 `gates/test_cross_platform/test_purity.py` 校验）
 
@@ -76,13 +76,13 @@ TEST(ContainerRegression, HuntR1C101VectorPushBackInvalidatesIterators)
 
 | 目录 | 驱动来源 | 目的 | 标记 |
 |---|---|---|---|
-| `tests/unit/<module>/` | `docs/test-contract/<module>.md` 的 A/B 契约行 | 证明公开承诺成立 | `// CONTRACT: <stem>:<行>` |
-| `tests/integration/` | 契约的跨模块组合面 | 证明模块协同成立 | `// CONTRACT: <stem>:<行>` |
-| `tests/negative/` | 契约的 C/D「不提供」项 | 证明必须编译失败 | `NEG-EXPECT`/`NEG-LINE` |
+| `tests/unit/<module>/` | 公开接口行为面 | 证明公开承诺成立 | — |
+| `tests/integration/` | 跨模块组合面 | 证明模块协同成立 | — |
+| `tests/negative/` | 标准/契约明确「禁止」的用法 | 证明必须编译失败 | `NEG-EXPECT`/`NEG-LINE` |
 | `tests/regression/<module>/` | **已修复 bug 的缺陷行为** | **防止修复回退** | `// REGRESSION: HUNT-R<轮>-<类>-<号>` |
 
-回归用例不改变覆盖率门禁口径：它不要求新增契约覆盖，也不为凑行覆盖而写；若某条
-回归用例恰好覆盖了库的公开行则更好，但**不得**为覆盖率拆改契约用例。
+回归用例不改变覆盖率门禁口径：它不要求新增覆盖，也不为凑行覆盖而写；若某条
+回归用例恰好覆盖了库的公开行则更好，但**不得**为覆盖率拆改单元/集成用例。
 
 ## 运行方式
 
