@@ -15,11 +15,12 @@ namespace cxx14
 namespace detail
 {
 
-#if CXX14_COMPILER_MSVC
+// 口径 = glibc max_align_t（{long long, long double}）：对齐由成员自然导出
+// （i386=8 与该平台 operator new/malloc 保证一致；x86_64/aarch64=16）。
+// 2.0.0 修正：去掉裸 __attribute__((aligned))——其取值随编译器/目标而不可控
+// （clang 3.4 -m32 给 16，超出该平台分配器 8 字节保证，centos6 实测
+//  new max_align_t[] 的地址断言必红）；MSVC 分支本无该属性，不变。
 struct max_align_t
-#else
-struct __attribute__((aligned)) max_align_t
-#endif
 {
 	long double __cxx14_max_align_long_double;
 	::cxx14::detail::platform::compiler::long_long __cxx14_max_align_long_long;
