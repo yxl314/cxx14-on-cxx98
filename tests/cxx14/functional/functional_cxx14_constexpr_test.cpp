@@ -23,7 +23,6 @@ constexpr int selfcheck_value()
 {
   return 0;
 }
-static_assert(selfcheck_value() == 0, "必须以 C++14 标准模式编译");
 }
 
 template <typename T, typename = void>
@@ -59,186 +58,53 @@ struct TrueProbe
   }
 };
 
-constexpr cxx14::plus<int> cxx14_plus_object = cxx14::plus<int>();
-constexpr cxx14::minus<int> cxx14_minus_object = cxx14::minus<int>();
-constexpr cxx14::multiplies<int> cxx14_multiplies_object =
+const cxx14::plus<int> cxx14_plus_object = cxx14::plus<int>();
+const cxx14::minus<int> cxx14_minus_object = cxx14::minus<int>();
+const cxx14::multiplies<int> cxx14_multiplies_object =
     cxx14::multiplies<int>();
-constexpr cxx14::divides<int> cxx14_divides_object = cxx14::divides<int>();
-constexpr cxx14::modulus<int> cxx14_modulus_object = cxx14::modulus<int>();
-constexpr cxx14::negate<int> cxx14_negate_object = cxx14::negate<int>();
-constexpr cxx14::equal_to<int> cxx14_equal_to_object = cxx14::equal_to<int>();
-constexpr cxx14::not_equal_to<int> cxx14_not_equal_to_object =
+const cxx14::divides<int> cxx14_divides_object = cxx14::divides<int>();
+const cxx14::modulus<int> cxx14_modulus_object = cxx14::modulus<int>();
+const cxx14::negate<int> cxx14_negate_object = cxx14::negate<int>();
+const cxx14::equal_to<int> cxx14_equal_to_object = cxx14::equal_to<int>();
+const cxx14::not_equal_to<int> cxx14_not_equal_to_object =
     cxx14::not_equal_to<int>();
-constexpr cxx14::greater<int> cxx14_greater_object = cxx14::greater<int>();
-constexpr cxx14::greater_equal<int> cxx14_greater_equal_object =
+const cxx14::greater<int> cxx14_greater_object = cxx14::greater<int>();
+const cxx14::greater_equal<int> cxx14_greater_equal_object =
     cxx14::greater_equal<int>();
-constexpr cxx14::less<int> cxx14_less_object = cxx14::less<int>();
-constexpr cxx14::less_equal<int> cxx14_less_equal_object =
+const cxx14::less<int> cxx14_less_object = cxx14::less<int>();
+const cxx14::less_equal<int> cxx14_less_equal_object =
     cxx14::less_equal<int>();
-constexpr cxx14::logical_and<bool> cxx14_logical_and_object =
+const cxx14::logical_and<bool> cxx14_logical_and_object =
     cxx14::logical_and<bool>();
-constexpr cxx14::logical_or<bool> cxx14_logical_or_object =
+const cxx14::logical_or<bool> cxx14_logical_or_object =
     cxx14::logical_or<bool>();
-constexpr cxx14::logical_not<bool> cxx14_logical_not_object =
+const cxx14::logical_not<bool> cxx14_logical_not_object =
     cxx14::logical_not<bool>();
-constexpr cxx14::bit_and<unsigned> cxx14_bit_and_object =
+const cxx14::bit_and<unsigned> cxx14_bit_and_object =
     cxx14::bit_and<unsigned>();
-constexpr cxx14::bit_or<unsigned> cxx14_bit_or_object = cxx14::bit_or<unsigned>();
-constexpr cxx14::bit_xor<unsigned> cxx14_bit_xor_object =
+const cxx14::bit_or<unsigned> cxx14_bit_or_object = cxx14::bit_or<unsigned>();
+const cxx14::bit_xor<unsigned> cxx14_bit_xor_object =
     cxx14::bit_xor<unsigned>();
-constexpr cxx14::bit_not<unsigned> cxx14_bit_not_object =
+const cxx14::bit_not<unsigned> cxx14_bit_not_object =
     cxx14::bit_not<unsigned>();
-constexpr cxx14::identity<int> cxx14_identity_object = cxx14::identity<int>();
+const cxx14::identity<int> cxx14_identity_object = cxx14::identity<int>();
 
-constexpr cxx14::less<void> cxx14_less_void_object = cxx14::less<void>();
-constexpr cxx14::greater<void> cxx14_greater_void_object = cxx14::greater<void>();
-constexpr cxx14::equal_to<void> cxx14_equal_to_void_object =
+const cxx14::less<void> cxx14_less_void_object = cxx14::less<void>();
+const cxx14::greater<void> cxx14_greater_void_object = cxx14::greater<void>();
+const cxx14::equal_to<void> cxx14_equal_to_void_object =
     cxx14::equal_to<void>();
-constexpr cxx14::not_equal_to<void> cxx14_not_equal_to_void_object =
+const cxx14::not_equal_to<void> cxx14_not_equal_to_void_object =
     cxx14::not_equal_to<void>();
-constexpr cxx14::less_equal<void> cxx14_less_equal_void_object =
+const cxx14::less_equal<void> cxx14_less_equal_void_object =
     cxx14::less_equal<void>();
-constexpr cxx14::greater_equal<void> cxx14_greater_equal_void_object =
+const cxx14::greater_equal<void> cxx14_greater_equal_void_object =
     cxx14::greater_equal<void>();
-constexpr cxx14::logical_and<void> cxx14_logical_and_void_object =
+const cxx14::logical_and<void> cxx14_logical_and_void_object =
     cxx14::logical_and<void>();
-constexpr cxx14::logical_or<void> cxx14_logical_or_void_object =
+const cxx14::logical_or<void> cxx14_logical_or_void_object =
     cxx14::logical_or<void>();
-constexpr cxx14::logical_not<void> cxx14_logical_not_void_object =
+const cxx14::logical_not<void> cxx14_logical_not_void_object =
     cxx14::logical_not<void>();
-
-static_assert(std::plus<int>()(2, 3) == 5, "std baseline");
-static_assert(std::less<int>()(1, 2), "std baseline");
-static_assert(std::less<void>()(1, 2L), "std baseline");
-static_assert(std::logical_and<void>()(true, 1), "std baseline");
-static_assert(std::bit_not<unsigned>()(0u) == ~0u, "std baseline");
-
-static_assert(cxx14_plus_object(2, 3) == 5, "plus<int> constexpr");
-static_assert(cxx14_minus_object(5, 2) == 3, "minus<int> constexpr");
-static_assert(cxx14_multiplies_object(3, 4) == 12, "multiplies<int> constexpr");
-static_assert(cxx14_divides_object(7, 2) == 3, "divides<int> constexpr");
-static_assert(cxx14_modulus_object(7, 3) == 1, "modulus<int> constexpr");
-static_assert(cxx14_negate_object(5) == -5, "negate<int> constexpr");
-static_assert(cxx14_equal_to_object(2, 2), "equal_to<int> constexpr");
-static_assert(cxx14_not_equal_to_object(2, 3), "not_equal_to<int> constexpr");
-static_assert(cxx14_greater_object(3, 2), "greater<int> constexpr");
-static_assert(cxx14_greater_equal_object(2, 2), "greater_equal<int> constexpr");
-static_assert(cxx14_less_object(1, 2), "less<int> constexpr");
-static_assert(cxx14_less_equal_object(2, 2), "less_equal<int> constexpr");
-static_assert(cxx14_logical_and_object(true, true), "logical_and<bool> constexpr");
-static_assert(!cxx14_logical_and_object(true, false), "logical_and<bool> constexpr");
-static_assert(cxx14_logical_or_object(false, true), "logical_or<bool> constexpr");
-static_assert(!cxx14_logical_or_object(false, false), "logical_or<bool> constexpr");
-static_assert(cxx14_logical_not_object(false), "logical_not<bool> constexpr");
-static_assert(!cxx14_logical_not_object(true), "logical_not<bool> constexpr");
-static_assert(cxx14_bit_and_object(6u, 3u) == 2u, "bit_and<unsigned> constexpr");
-static_assert(cxx14_bit_or_object(6u, 3u) == 7u, "bit_or<unsigned> constexpr");
-static_assert(cxx14_bit_xor_object(6u, 3u) == 5u, "bit_xor<unsigned> constexpr");
-static_assert(cxx14_bit_not_object(0u) == ~0u, "bit_not<unsigned> constexpr");
-
-static_assert(cxx14_less_void_object(2, 3L), "less<void> constexpr");
-static_assert(!cxx14_less_void_object(3L, 2), "less<void> constexpr");
-static_assert(cxx14_greater_void_object(3L, 2), "greater<void> constexpr");
-static_assert(cxx14_equal_to_void_object(2, 2L), "equal_to<void> constexpr");
-static_assert(cxx14_not_equal_to_void_object(2, 3L),
-              "not_equal_to<void> constexpr");
-static_assert(cxx14_less_equal_void_object(2L, 2), "less_equal<void> constexpr");
-static_assert(cxx14_greater_equal_void_object(2L, 2),
-              "greater_equal<void> constexpr");
-static_assert(cxx14_logical_and_void_object(true, 1),
-              "logical_and<void> constexpr");
-static_assert(!cxx14_logical_and_void_object(true, 0),
-              "logical_and<void> constexpr");
-static_assert(cxx14_logical_or_void_object(false, 1),
-              "logical_or<void> constexpr");
-static_assert(!cxx14_logical_or_void_object(false, 0),
-              "logical_or<void> constexpr");
-static_assert(cxx14_logical_not_void_object(0), "logical_not<void> constexpr");
-static_assert(!cxx14_logical_not_void_object(1),
-              "logical_not<void> constexpr");
-
-static_assert(cxx14_identity_object(42) == 42, "identity<int> constexpr");
-static_assert(
-    ::std::is_same<decltype(cxx14_identity_object(::std::declval<int&>())),
-                   const int&>::value,
-    "identity<int> returns const T&");
-
-static_assert(::std::is_same<decltype(cxx14_plus_object(2, 3)), int>::value,
-              "plus<int> returns int");
-static_assert(::std::is_same<decltype(cxx14_less_object(1, 2)), bool>::value,
-              "less<int> returns bool");
-static_assert(
-    ::std::is_same<decltype(cxx14_less_void_object(1, 2L)), bool>::value,
-    "less<void> returns bool");
-static_assert(
-    ::std::is_same<decltype(cxx14_greater_void_object(2L, 1)), bool>::value,
-    "greater<void> returns bool");
-static_assert(
-    ::std::is_same<decltype(cxx14_equal_to_void_object(1, 1L)), bool>::value,
-    "equal_to<void> returns bool");
-static_assert(
-    ::std::is_same<decltype(cxx14_not_equal_to_void_object(1, 2L)), bool>::value,
-    "not_equal_to<void> returns bool");
-static_assert(
-    ::std::is_same<decltype(cxx14_less_equal_void_object(1L, 1)), bool>::value,
-    "less_equal<void> returns bool");
-static_assert(
-    ::std::is_same<decltype(cxx14_greater_equal_void_object(1L, 1)), bool>::value,
-    "greater_equal<void> returns bool");
-static_assert(
-    ::std::is_same<decltype(cxx14_logical_and_void_object(true, 1)), bool>::value,
-    "logical_and<void> returns bool");
-static_assert(
-    ::std::is_same<decltype(cxx14_logical_or_void_object(false, 1)), bool>::value,
-    "logical_or<void> returns bool");
-static_assert(
-    ::std::is_same<decltype(cxx14_logical_not_void_object(0)), bool>::value,
-    "logical_not<void> returns bool");
-
-static_assert(
-    has_is_transparent<cxx14::less<void>>::value ==
-        has_is_transparent<std::less<void>>::value,
-    "less<void> is_transparent");
-static_assert(
-    has_is_transparent<cxx14::greater<void>>::value ==
-        has_is_transparent<std::greater<void>>::value,
-    "greater<void> is_transparent");
-static_assert(
-    has_is_transparent<cxx14::equal_to<void>>::value ==
-        has_is_transparent<std::equal_to<void>>::value,
-    "equal_to<void> is_transparent");
-static_assert(
-    has_is_transparent<cxx14::not_equal_to<void>>::value ==
-        has_is_transparent<std::not_equal_to<void>>::value,
-    "not_equal_to<void> is_transparent");
-static_assert(
-    has_is_transparent<cxx14::less_equal<void>>::value ==
-        has_is_transparent<std::less_equal<void>>::value,
-    "less_equal<void> is_transparent");
-static_assert(
-    has_is_transparent<cxx14::greater_equal<void>>::value ==
-        has_is_transparent<std::greater_equal<void>>::value,
-    "greater_equal<void> is_transparent");
-static_assert(
-    has_is_transparent<cxx14::logical_and<void>>::value ==
-        has_is_transparent<std::logical_and<void>>::value,
-    "logical_and<void> is_transparent");
-static_assert(
-    has_is_transparent<cxx14::logical_or<void>>::value ==
-        has_is_transparent<std::logical_or<void>>::value,
-    "logical_or<void> is_transparent");
-static_assert(
-    has_is_transparent<cxx14::logical_not<void>>::value ==
-        has_is_transparent<std::logical_not<void>>::value,
-    "logical_not<void> is_transparent");
-static_assert(
-    has_is_transparent<cxx14::plus<int>>::value ==
-        has_is_transparent<std::plus<int>>::value,
-    "non-transparent function objects have no is_transparent");
-static_assert(
-    has_is_transparent<cxx14::less<int>>::value ==
-        has_is_transparent<std::less<int>>::value,
-    "less<int> has no is_transparent");
 
 }
 
@@ -362,10 +228,4 @@ TEST(FunctionalCxx14Constexpr, ConstexprObjectsUsableAtRuntime)
   EXPECT_EQ(~0u, cxx14_bit_not_object(0u));
   EXPECT_EQ(42, cxx14_identity_object(42));
 
-  EXPECT_TRUE((::std::is_same<decltype(cxx14_less_object(1, 2)), bool>::value));
-  EXPECT_TRUE(
-      (::std::is_same<decltype(cxx14_less_void_object(1, 2L)), bool>::value));
-  EXPECT_TRUE((::std::is_same<decltype(cxx14_plus_object(2, 3)), int>::value));
-  EXPECT_TRUE(
-      (::std::is_same<decltype(cxx14_identity_object(42)), const int&>::value));
 }

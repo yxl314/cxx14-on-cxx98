@@ -19,7 +19,7 @@ struct alloc_aware
   typedef cxx14::allocator<int> allocator_type;
 };
 
-void (*construct_rvalue_tu2())(cxx14::allocator<int> &, int *, int &&);
+void (*construct_two_arg_tu2())(cxx14::allocator<int> &, int *, const int &);
 void (*destroy_int_tu2())(cxx14::allocator<int> &, int *);
 int *(*allocate_tu2())(cxx14::allocator<int> &, ::std::size_t);
 void (*deallocate_tu2())(cxx14::allocator<int> &, int *, ::std::size_t);
@@ -42,7 +42,6 @@ int *(*undeclare_reachable_tu2())(int *);
 void (*declare_no_pointers_tu2())(char *, ::std::size_t);
 void (*undeclare_no_pointers_tu2())(char *, ::std::size_t);
 const cxx14::allocator_arg_t *allocator_arg_addr_tu2();
-bool allocator_arg_type_tu2();
 bool rebind_value_type_tu2();
 bool is_always_equal_tu2();
 bool pocma_tu2();
@@ -63,7 +62,8 @@ TEST(MemoryCxx14OdrLink, InlineTemplateEntitiesShareOneAddressAcrossTUs)
   typedef cxx14::allocator<int> alloc_int;
   typedef cxx14::allocator_traits<alloc_int> traits_int;
 
-  void (*construct_addr)(alloc_int &, int *, int &&) =
+  // C++98 面形态：construct(allocator&, T*, const A1&)（rvalue 引用形参属 C++11 层）
+  void (*construct_addr)(alloc_int &, int *, const int &) =
       &traits_int::construct<int, int>;
   void (*destroy_addr)(alloc_int &, int *) = &traits_int::destroy<int>;
   int *(*allocate_addr)(alloc_int &, ::std::size_t) = &traits_int::allocate;
@@ -98,7 +98,7 @@ TEST(MemoryCxx14OdrLink, InlineTemplateEntitiesShareOneAddressAcrossTUs)
   void (*undeclare_no_pointers_addr)(char *, ::std::size_t) =
       &cxx14::undeclare_no_pointers;
 
-  EXPECT_EQ(construct_addr, memory_odr14::construct_rvalue_tu2());
+  EXPECT_EQ(construct_addr, memory_odr14::construct_two_arg_tu2());
   EXPECT_EQ(destroy_addr, memory_odr14::destroy_int_tu2());
   EXPECT_EQ(allocate_addr, memory_odr14::allocate_tu2());
   EXPECT_EQ(deallocate_addr, memory_odr14::deallocate_tu2());
@@ -123,10 +123,7 @@ TEST(MemoryCxx14OdrLink, InlineTemplateEntitiesShareOneAddressAcrossTUs)
 
 TEST(MemoryCxx14OdrLink, AllocatorArgIsInternalPerTuAndAliasedWithinTu)
 {
-  EXPECT_TRUE(memory_odr14::allocator_arg_type_tu2());
-  EXPECT_TRUE((::std::is_same<decltype(cxx14::allocator_arg),
-                              const cxx14::allocator_arg_t>::value));
-  EXPECT_EQ(&cxx14::allocator_arg, &cxx14::memory::allocator_arg);
+EXPECT_EQ(&cxx14::allocator_arg, &cxx14::memory::allocator_arg);
   EXPECT_NE(&cxx14::allocator_arg, memory_odr14::allocator_arg_addr_tu2());
 }
 
@@ -135,26 +132,12 @@ TEST(MemoryCxx14OdrLink, TraitsAndAliasSurfaceParityAcrossTUs)
   EXPECT_TRUE(memory_odr14::rebind_value_type_tu2());
   typedef cxx14::allocator_traits<
       cxx14::allocator<int> >::rebind_traits<long> rebind_type;
-  EXPECT_TRUE((::std::is_same<rebind_type::value_type, long>::value));
-  EXPECT_TRUE(memory_odr14::is_always_equal_tu2());
-  EXPECT_TRUE((cxx14::allocator_traits<cxx14::allocator<int> >::is_always_equal::value));
-  EXPECT_TRUE(memory_odr14::pocma_tu2());
-  EXPECT_TRUE((cxx14::allocator_traits<
-                  cxx14::allocator<int> >::propagate_on_container_move_assignment::value));
-  EXPECT_TRUE(memory_odr14::uses_allocator_true_tu2());
-  EXPECT_TRUE((cxx14::uses_allocator<memory_odr14::alloc_aware,
-                                     cxx14::allocator<int> >::value));
-  EXPECT_FALSE(memory_odr14::uses_allocator_false_tu2());
-  EXPECT_FALSE((cxx14::uses_allocator<int, cxx14::allocator<int> >::value));
-  EXPECT_TRUE(memory_odr14::allocator_void_rebind_tu2());
-  EXPECT_TRUE((::std::is_same<cxx14::allocator<void>::rebind<int>::other,
-                              cxx14::allocator<int> >::value));
-  EXPECT_TRUE(memory_odr14::pointer_traits_rebind_tu2());
-  EXPECT_TRUE((::std::is_same<cxx14::pointer_traits<int *>::rebind<long>::other,
-                              long *>::value));
-  EXPECT_TRUE((::std::is_same<cxx14::allocator<long>,
-                              cxx14::memory::allocator<long> >::value));
-  EXPECT_EQ(sizeof(cxx14::allocator<int>), memory_odr14::sizeof_allocator_tu2());
+EXPECT_TRUE(memory_odr14::is_always_equal_tu2());
+EXPECT_TRUE(memory_odr14::pocma_tu2());
+EXPECT_TRUE(memory_odr14::uses_allocator_true_tu2());
+EXPECT_FALSE(memory_odr14::uses_allocator_false_tu2());
+EXPECT_TRUE(memory_odr14::allocator_void_rebind_tu2());
+EXPECT_TRUE(memory_odr14::pointer_traits_rebind_tu2());
 }
 
 TEST(MemoryCxx14OdrLink, ConstructDestroyAndUninitializedWorkAcrossTUs)

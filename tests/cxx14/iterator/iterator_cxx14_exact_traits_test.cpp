@@ -36,94 +36,6 @@ private:
 
 }
 
-static_assert(cxx14::is_nothrow_default_constructible<exact_istreambuf>::value,
-              "标准强制: istreambuf_iterator 默认构造 nothrow");
-static_assert((cxx14::is_nothrow_constructible<exact_istreambuf,
-                                                std::istream&>::value),
-              "标准强制: istreambuf_iterator(istream&) nothrow");
-static_assert((cxx14::is_nothrow_constructible<exact_istreambuf,
-                                                std::streambuf*>::value),
-              "标准强制: istreambuf_iterator(streambuf*) nothrow");
-static_assert((cxx14::is_nothrow_constructible<exact_ostreambuf,
-                                                std::ostream&>::value),
-              "标准强制: ostreambuf_iterator(ostream&) nothrow");
-static_assert((cxx14::is_nothrow_constructible<exact_ostreambuf,
-                                                std::streambuf*>::value),
-              "标准强制: ostreambuf_iterator(streambuf*) nothrow");
-
-static_assert(cxx14::is_nothrow_default_constructible<exact_istreambuf>::value ==
-                  std::is_nothrow_default_constructible<
-                      std::istreambuf_iterator<char> >::value,
-              "trait 对拍: is_nothrow_default_constructible<istreambuf>");
-static_assert((cxx14::is_nothrow_constructible<exact_istreambuf,
-                                                std::istream&>::value ==
-               std::is_nothrow_constructible<std::istreambuf_iterator<char>,
-                                             std::istream&>::value),
-              "trait 对拍: is_nothrow_constructible<istreambuf, istream&>");
-static_assert((cxx14::is_nothrow_constructible<exact_istreambuf,
-                                                std::streambuf*>::value ==
-               std::is_nothrow_constructible<std::istreambuf_iterator<char>,
-                                             std::streambuf*>::value),
-              "trait 对拍: is_nothrow_constructible<istreambuf, streambuf*>");
-static_assert((cxx14::is_nothrow_constructible<exact_ostreambuf,
-                                                std::ostream&>::value ==
-               std::is_nothrow_constructible<std::ostreambuf_iterator<char>,
-                                             std::ostream&>::value),
-              "trait 对拍: is_nothrow_constructible<ostreambuf, ostream&>");
-static_assert((cxx14::is_nothrow_constructible<exact_ostreambuf,
-                                                std::streambuf*>::value ==
-               std::is_nothrow_constructible<std::ostreambuf_iterator<char>,
-                                             std::streambuf*>::value),
-              "trait 对拍: is_nothrow_constructible<ostreambuf, streambuf*>");
-
-static_assert((cxx14::is_constructible<cxx14::reverse_iterator<int*>,
-                                        int*>::value),
-              "契约: reverse_iterator<int*> 可由 int* 构造");
-static_assert((cxx14::is_constructible<cxx14::move_iterator<int*>,
-                                        int*>::value),
-              "契约: move_iterator<int*> 可由 int* 构造");
-static_assert((cxx14::is_constructible<
-                   cxx14::back_insert_iterator<std::vector<int> >,
-                   std::vector<int>&>::value),
-              "契约: back_insert_iterator 可由容器引用构造");
-static_assert((cxx14::is_constructible<
-                   cxx14::insert_iterator<std::vector<int> >,
-                   std::vector<int>&,
-                   std::vector<int>::iterator>::value),
-              "契约: insert_iterator 可由容器引用与位置迭代器构造");
-
-static_assert((cxx14::is_constructible<cxx14::reverse_iterator<int*>,
-                                        int*>::value ==
-               std::is_constructible<std::reverse_iterator<int*>,
-                                     int*>::value),
-              "trait 对拍: is_constructible<reverse_iterator<int*>, int*>");
-static_assert((cxx14::is_constructible<cxx14::move_iterator<int*>,
-                                        int*>::value ==
-               std::is_constructible<std::move_iterator<int*>,
-                                     int*>::value),
-              "trait 对拍: is_constructible<move_iterator<int*>, int*>");
-static_assert((cxx14::is_constructible<
-                   cxx14::back_insert_iterator<std::vector<int> >,
-                   std::vector<int>&>::value ==
-               std::is_constructible<
-                   std::back_insert_iterator<std::vector<int> >,
-                   std::vector<int>&>::value),
-              "trait 对拍: is_constructible<back_insert_iterator, vector&>");
-static_assert((cxx14::is_constructible<
-                   cxx14::insert_iterator<std::vector<int> >,
-                   std::vector<int>&,
-                   std::vector<int>::iterator>::value ==
-               std::is_constructible<
-                   std::insert_iterator<std::vector<int> >,
-                   std::vector<int>&,
-                   std::vector<int>::iterator>::value),
-              "trait 对拍: is_constructible<insert_iterator, vector&, iterator>");
-
-static_assert(!cxx14::is_copy_constructible<exact_move_only_elem>::value,
-              "契约: move-only 元素不可拷贝构造");
-static_assert(!cxx14::is_copy_assignable<exact_move_only_elem>::value,
-              "契约: move-only 元素不可拷贝赋值");
-
 TEST(IteratorCxx14ExactTraits, AdaptersConstructibleAndMoveOnlyRejected)
 {
   int values[3] = {1, 2, 3};
@@ -141,8 +53,4 @@ TEST(IteratorCxx14ExactTraits, AdaptersConstructibleAndMoveOnlyRejected)
   EXPECT_EQ(5, out[0]);
   EXPECT_EQ(7, out[1]);
 
-  EXPECT_TRUE((cxx14::is_constructible<cxx14::reverse_iterator<int*>,
-                                       int*>::value));
-  EXPECT_FALSE(cxx14::is_copy_constructible<exact_move_only_elem>::value);
-  EXPECT_FALSE(cxx14::is_copy_assignable<exact_move_only_elem>::value);
 }

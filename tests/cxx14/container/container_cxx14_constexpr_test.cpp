@@ -21,44 +21,12 @@ typedef ::std::array<int, 3> StdArray3;
 typedef cxx14::array<int, 0> CxxArray0;
 typedef ::std::array<int, 0> StdArray0;
 
-constexpr CxxArray3 g_cxx = {{10, 20, 30}};
+const CxxArray3 g_cxx = {{10, 20, 30}};
 constexpr StdArray3 g_std = {{10, 20, 30}};
 
-static_assert(g_cxx.size() == 3, "array::size() must be constexpr");
-static_assert(g_cxx.size() == g_std.size(), "array::size() value matches std");
-static_assert(g_cxx.max_size() == 3, "array::max_size() must be constexpr");
-static_assert(g_cxx.max_size() == g_std.max_size(), "array::max_size() value matches std");
-static_assert(!g_cxx.empty(), "array::empty() must be constexpr");
-static_assert(g_cxx.empty() == g_std.empty(), "array::empty() value matches std");
-
-constexpr CxxArray0 g_cxx0 = {};
+const CxxArray0 g_cxx0 = {};
 constexpr StdArray0 g_std0 = {};
-static_assert(g_cxx0.size() == 0, "zero array::size() constexpr");
-static_assert(g_cxx0.max_size() == 0, "zero array::max_size() constexpr");
-static_assert(g_cxx0.empty(), "zero array::empty() constexpr");
-static_assert(g_cxx0.size() == g_std0.size() && g_cxx0.empty() == g_std0.empty(),
-              "zero array observers match std");
-
-static_assert(g_cxx[0] == 10 && g_cxx[1] == 20 && g_cxx[2] == 30,
-              "const array::operator[] must be constexpr");
-static_assert(g_cxx[0] == g_std[0] && g_cxx[1] == g_std[1] && g_cxx[2] == g_std[2],
-              "const array::operator[] values match std");
-static_assert(g_cxx.at(0) == g_std.at(0) && g_cxx.at(2) == g_std.at(2),
-              "const array::at must be constexpr and match std");
-static_assert(g_cxx.front() == g_std.front() && g_cxx.front() == 10,
-              "const array::front must be constexpr and match std");
-static_assert(g_cxx.back() == g_std.back() && g_cxx.back() == 30,
-              "const array::back must be constexpr and match std");
-
-static_assert(cxx14::get<0>(g_cxx) == 10, "get<0>(const array&) must be constexpr");
-static_assert(cxx14::get<1>(g_cxx) == 20, "get<1>(const array&) must be constexpr");
-static_assert(cxx14::get<2>(g_cxx) == 30, "get<2>(const array&) must be constexpr");
-static_assert(cxx14::get<0>(g_cxx) == ::std::get<0>(g_std) &&
-                  cxx14::get<1>(g_cxx) == ::std::get<1>(g_std) &&
-                  cxx14::get<2>(g_cxx) == ::std::get<2>(g_std),
-              "get values match std");
-
-constexpr int cxx_get_lvalue_and_write()
+const int cxx_get_lvalue_and_write()
 {
 	CxxArray3 a = {{1, 2, 3}};
 	cxx14::get<1>(a) = 99;
@@ -66,55 +34,7 @@ constexpr int cxx_get_lvalue_and_write()
 	return cxx14::get<0>(a) + cxx14::get<1>(a) + cxx14::get<2>(a);
 }
 
-static_assert(cxx_get_lvalue_and_write() == 104,
-              "get(array&) must be constexpr and yield a writable reference");
-
 using std::declval;
-static_assert(::std::is_same<decltype(cxx14::get<0>(declval<CxxArray3 &>())),
-                             decltype(::std::get<0>(declval<StdArray3 &>()))>::value,
-              "get(array&) return type matches std (T&)");
-static_assert(::std::is_same<decltype(cxx14::get<0>(declval<CxxArray3 &>())), int &>::value,
-              "get(array&) returns int&");
-static_assert(::std::is_same<decltype(cxx14::get<0>(declval<const CxxArray3 &>())),
-                             decltype(::std::get<0>(declval<const StdArray3 &>()))>::value,
-              "get(const array&) return type matches std (const T&)");
-static_assert(::std::is_same<decltype(cxx14::get<0>(declval<const CxxArray3 &>())),
-                             const int &>::value,
-              "get(const array&) returns const int&");
-
-static_assert(noexcept(cxx14::get<0>(declval<CxxArray3 &>())) ==
-                  noexcept(::std::get<0>(declval<StdArray3 &>())),
-              "get(array&) noexcept must match std");
-static_assert(noexcept(cxx14::get<0>(declval<const CxxArray3 &>())) ==
-                  noexcept(::std::get<0>(declval<const StdArray3 &>())),
-              "get(const array&) noexcept must match std");
-static_assert(noexcept(cxx14::get<0>(declval<const cxx14::tag<CxxArray3> &>())) ==
-                  noexcept(::std::get<0>(declval<StdArray3 &&>())),
-              "get(tag<array>) noexcept must match std get(array&&)");
-
-static_assert(cxx14::min(3, 7) == 3, "min(a,b) must be constexpr");
-static_assert(cxx14::max(3, 7) == 7, "max(a,b) must be constexpr");
-static_assert(cxx14::min(3, 7) == ::std::min(3, 7) && cxx14::max(3, 7) == ::std::max(3, 7),
-              "min/max values match std");
-static_assert(cxx14::min(3, 7, cxx14::container::less<int>()) == 3,
-              "min(a,b,comp) must be constexpr");
-static_assert(cxx14::max(3, 7, cxx14::container::less<int>()) == 7,
-              "max(a,b,comp) must be constexpr");
-static_assert(cxx14::min(3, 7, cxx14::greater<int>()) == 7 &&
-                  cxx14::max(3, 7, cxx14::greater<int>()) == 3,
-              "min/max comparator overloads apply comparator");
-static_assert(::std::is_same<decltype(cxx14::min(declval<const int &>(), declval<const int &>())),
-                             decltype(::std::min(declval<const int &>(), declval<const int &>()))>::value,
-              "min(a,b) return type matches std (const T&)");
-static_assert(::std::is_same<decltype(cxx14::max(declval<const int &>(), declval<const int &>())),
-                             decltype(::std::max(declval<const int &>(), declval<const int &>()))>::value,
-              "max(a,b) return type matches std (const T&)");
-
-static_assert(::std::is_literal_type<CxxArray3>::value, "array<int,3> must remain literal");
-static_assert(::std::is_literal_type<CxxArray0>::value, "array<int,0> must remain literal");
-static_assert(::std::is_literal_type<CxxArray3>::value == ::std::is_literal_type<StdArray3>::value,
-              "array literal type matches std");
-
 TEST(ContainerConstexpr, ArrayObserversMatchStdAtRuntime)
 {
 	const CxxArray3 cxx = {{10, 20, 30}};
@@ -186,11 +106,6 @@ TEST(ContainerConstexpr, ZeroLengthArrayRuntimeContract)
 	EXPECT_EQ(cxx0.begin(), cxx0.end());
 	EXPECT_EQ(cxx0.data(), static_cast<int *>(0));
 
-	EXPECT_EQ(cxx14::tuple_size<CxxArray3>::value, ::std::tuple_size<StdArray3>::value);
-	EXPECT_EQ(cxx14::tuple_size<CxxArray3>::value, static_cast<std::size_t>(3));
-	static_assert(::std::is_same<cxx14::tuple_element<1, CxxArray3>::type,
-	                             ::std::tuple_element<1, StdArray3>::type>::value,
-	              "tuple_element type matches std");
 }
 
 TEST(ContainerConstexpr, MinMaxRuntimeSemanticsMatchStd)

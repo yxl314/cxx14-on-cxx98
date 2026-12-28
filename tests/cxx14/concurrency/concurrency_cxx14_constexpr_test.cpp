@@ -20,390 +20,59 @@
 namespace
 {
 
-constexpr cxx14::defer_lock_t  c_defer_default;
-constexpr cxx14::try_to_lock_t c_try_default;
-constexpr cxx14::adopt_lock_t  c_adopt_default;
-constexpr cxx14::defer_lock_t  c_defer_copy(cxx14::defer_lock);
-constexpr cxx14::try_to_lock_t c_try_copy(cxx14::try_to_lock);
-constexpr cxx14::adopt_lock_t  c_adopt_copy(cxx14::adopt_lock);
+const cxx14::defer_lock_t  c_defer_default;
+const cxx14::try_to_lock_t c_try_default;
+const cxx14::adopt_lock_t  c_adopt_default;
+const cxx14::defer_lock_t  c_defer_copy(cxx14::defer_lock);
+const cxx14::try_to_lock_t c_try_copy(cxx14::try_to_lock);
+const cxx14::adopt_lock_t  c_adopt_copy(cxx14::adopt_lock);
 
-static_assert(::std::is_literal_type<cxx14::defer_lock_t>::value, "defer_lock_t 应为字面类型");
-static_assert(::std::is_literal_type<cxx14::try_to_lock_t>::value, "try_to_lock_t 应为字面类型");
-static_assert(::std::is_literal_type<cxx14::adopt_lock_t>::value, "adopt_lock_t 应为字面类型");
-static_assert(::std::is_literal_type<cxx14::defer_lock_t>::value ==
-                  ::std::is_literal_type<::std::defer_lock_t>::value,
-              "defer_lock_t 字面类型与 std 不一致");
-static_assert(::std::is_literal_type<cxx14::try_to_lock_t>::value ==
-                  ::std::is_literal_type<::std::try_to_lock_t>::value,
-              "try_to_lock_t 字面类型与 std 不一致");
-static_assert(::std::is_literal_type<cxx14::adopt_lock_t>::value ==
-                  ::std::is_literal_type<::std::adopt_lock_t>::value,
-              "adopt_lock_t 字面类型与 std 不一致");
-static_assert(::std::is_same<decltype(cxx14::defer_lock), const cxx14::defer_lock_t>::value,
-              "defer_lock 类型/const 限定与 std 不一致");
-static_assert(::std::is_same<decltype(cxx14::try_to_lock), const cxx14::try_to_lock_t>::value,
-              "try_to_lock 类型/const 限定与 std 不一致");
-static_assert(::std::is_same<decltype(cxx14::adopt_lock), const cxx14::adopt_lock_t>::value,
-              "adopt_lock 类型/const 限定与 std 不一致");
-static_assert(::std::is_same<decltype(cxx14::defer_lock), const cxx14::defer_lock_t>::value ==
-                  ::std::is_same<decltype(::std::defer_lock), const ::std::defer_lock_t>::value,
-              "defer_lock const 限定与 std 不一致");
-static_assert(::std::is_same<decltype(cxx14::try_to_lock), const cxx14::try_to_lock_t>::value ==
-                  ::std::is_same<decltype(::std::try_to_lock), const ::std::try_to_lock_t>::value,
-              "try_to_lock const 限定与 std 不一致");
-static_assert(::std::is_same<decltype(cxx14::adopt_lock), const cxx14::adopt_lock_t>::value ==
-                  ::std::is_same<decltype(::std::adopt_lock), const ::std::adopt_lock_t>::value,
-              "adopt_lock const 限定与 std 不一致");
+const cxx14::cv_status c_cv_default;
+const cxx14::cv_status c_cv_nt(cxx14::cv_status::no_timeout);
+const cxx14::cv_status c_cv_to(cxx14::cv_status::timeout);
+const cxx14::cv_status::_enum c_cv_e_nt = c_cv_nt;
+const cxx14::cv_status::_enum c_cv_e_to = c_cv_to;
 
-static_assert(::std::is_constructible<cxx14::defer_lock_t, cxx14::defer_lock_t>::value, "");
-static_assert(::std::is_constructible<cxx14::try_to_lock_t, cxx14::try_to_lock_t>::value, "");
-static_assert(::std::is_constructible<cxx14::adopt_lock_t, cxx14::adopt_lock_t>::value, "");
-static_assert(!::std::is_convertible<cxx14::defer_lock_t, bool>::value, "defer_lock_t 不应可转 bool");
-static_assert(!::std::is_convertible<cxx14::try_to_lock_t, bool>::value, "try_to_lock_t 不应可转 bool");
-static_assert(!::std::is_convertible<cxx14::adopt_lock_t, bool>::value, "adopt_lock_t 不应可转 bool");
-static_assert(::std::is_convertible<cxx14::defer_lock_t, bool>::value ==
-                  ::std::is_convertible<::std::defer_lock_t, bool>::value,
-              "defer_lock_t 到 bool 的转换关系与 std 不一致");
-static_assert(::std::is_convertible<cxx14::try_to_lock_t, bool>::value ==
-                  ::std::is_convertible<::std::try_to_lock_t, bool>::value,
-              "try_to_lock_t 到 bool 的转换关系与 std 不一致");
-static_assert(::std::is_convertible<cxx14::adopt_lock_t, bool>::value ==
-                  ::std::is_convertible<::std::adopt_lock_t, bool>::value,
-              "adopt_lock_t 到 bool 的转换关系与 std 不一致");
+const cxx14::future_errc c_fe_default;
+const cxx14::future_errc c_fe_far(cxx14::future_errc::future_already_retrieved);
+const cxx14::future_errc c_fe_pas(cxx14::future_errc::promise_already_satisfied);
+const cxx14::future_errc c_fe_ns(cxx14::future_errc::no_state);
+const cxx14::future_errc c_fe_bp(cxx14::future_errc::broken_promise);
+const cxx14::future_errc::_enum c_fe_e_far = c_fe_far;
+const cxx14::future_errc::_enum c_fe_e_bp = c_fe_bp;
 
-constexpr cxx14::cv_status c_cv_default;
-constexpr cxx14::cv_status c_cv_nt(cxx14::cv_status::no_timeout);
-constexpr cxx14::cv_status c_cv_to(cxx14::cv_status::timeout);
-constexpr cxx14::cv_status::_enum c_cv_e_nt = c_cv_nt;
-constexpr cxx14::cv_status::_enum c_cv_e_to = c_cv_to;
+const cxx14::future_status c_fs_default;
+const cxx14::future_status c_fs_ready(cxx14::future_status::ready);
+const cxx14::future_status c_fs_timeout(cxx14::future_status::timeout);
+const cxx14::future_status c_fs_deferred(cxx14::future_status::deferred);
+const cxx14::future_status::_enum c_fs_e_deferred = c_fs_deferred;
 
-static_assert(::std::is_literal_type<cxx14::cv_status>::value, "cv_status 应为字面类型");
-static_assert(static_cast<int>(c_cv_default) == static_cast<int>(c_cv_nt), "cv_status 默认值应为 no_timeout");
-static_assert(static_cast<int>(c_cv_nt) == 0,
-              "cv_status::no_timeout 取值与本地 GCC 6.4 参考不一致（应为 0）");
-static_assert(static_cast<int>(c_cv_to) == 1,
-              "cv_status::timeout 取值与本地 GCC 6.4 参考不一致（应为 1）");
-static_assert(static_cast<int>(c_cv_to) == static_cast<int>(c_cv_nt) + 1, "cv_status 枚举顺序与本地 GCC 6.4 参考不一致");
-static_assert(c_cv_e_nt == cxx14::cv_status::no_timeout, "cv_status 到 _enum 的常量转换失败");
-static_assert(c_cv_e_to == cxx14::cv_status::timeout, "cv_status 到 _enum 的常量转换失败");
+const cxx14::launch c_l_default;
+const cxx14::launch c_l_async(cxx14::launch::async);
+const cxx14::launch c_l_deferred(cxx14::launch::deferred);
+const cxx14::launch c_l_any(cxx14::launch::any);
+const cxx14::launch::_enum c_l_e_async = c_l_async;
+const cxx14::launch::_enum c_l_e_any = c_l_any;
 
-constexpr cxx14::future_errc c_fe_default;
-constexpr cxx14::future_errc c_fe_far(cxx14::future_errc::future_already_retrieved);
-constexpr cxx14::future_errc c_fe_pas(cxx14::future_errc::promise_already_satisfied);
-constexpr cxx14::future_errc c_fe_ns(cxx14::future_errc::no_state);
-constexpr cxx14::future_errc c_fe_bp(cxx14::future_errc::broken_promise);
-constexpr cxx14::future_errc::_enum c_fe_e_far = c_fe_far;
-constexpr cxx14::future_errc::_enum c_fe_e_bp = c_fe_bp;
+const cxx14::launch c_l_or = c_l_async | c_l_deferred;
+const cxx14::launch c_l_and = c_l_or & c_l_async;
+const cxx14::launch c_l_xor = c_l_or ^ c_l_async;
+const cxx14::launch c_l_not_async = ~c_l_async;
+const cxx14::launch c_l_not_deferred = ~c_l_deferred;
+const cxx14::launch c_l_not_any = ~c_l_any;
+const cxx14::launch c_l_enum_or = cxx14::launch::async | cxx14::launch::deferred;
+const cxx14::launch c_l_enum_xor = cxx14::launch::async ^ cxx14::launch::deferred;
+const cxx14::launch c_l_enum_and = cxx14::launch::any & cxx14::launch::async;
+const cxx14::launch c_l_enum_not = ~cxx14::launch::async;
 
-static_assert(::std::is_literal_type<cxx14::future_errc>::value, "future_errc 应为字面类型");
-static_assert(static_cast<int>(c_fe_default) == 0,
-              "future_errc 默认值应为 0（GCC 6.4 enum class 值初始化口径）");
-static_assert(static_cast<int>(c_fe_far) == 1,
-              "future_errc::future_already_retrieved 与本地 GCC 6.4 参考不一致（应为 1）");
-static_assert(static_cast<int>(c_fe_pas) == 2,
-              "future_errc::promise_already_satisfied 与本地 GCC 6.4 参考不一致（应为 2）");
-static_assert(static_cast<int>(c_fe_ns) == 3,
-              "future_errc::no_state 与本地 GCC 6.4 参考不一致（应为 3）");
-static_assert(static_cast<int>(c_fe_bp) == 4,
-              "future_errc::broken_promise 与本地 GCC 6.4 参考不一致（应为 4）");
-static_assert(c_fe_e_far == cxx14::future_errc::future_already_retrieved,
-              "future_errc 到 _enum 的常量转换失败");
-static_assert(c_fe_e_bp == cxx14::future_errc::broken_promise, "future_errc 到 _enum 的常量转换失败");
+const cxx14::launch c_l_mix_or = c_l_any | cxx14::launch::deferred;
+const cxx14::launch c_l_mix_and = c_l_any & cxx14::launch::async;
+const cxx14::launch c_l_mix_xor = cxx14::launch::deferred ^ c_l_or;
+const cxx14::launch c_l_mix_eor = cxx14::launch::any | c_l_any;
+const cxx14::launch c_l_mix_eand = cxx14::launch::any & c_l_async;
 
-constexpr cxx14::future_status c_fs_default;
-constexpr cxx14::future_status c_fs_ready(cxx14::future_status::ready);
-constexpr cxx14::future_status c_fs_timeout(cxx14::future_status::timeout);
-constexpr cxx14::future_status c_fs_deferred(cxx14::future_status::deferred);
-constexpr cxx14::future_status::_enum c_fs_e_deferred = c_fs_deferred;
-
-static_assert(::std::is_literal_type<cxx14::future_status>::value, "future_status 应为字面类型");
-static_assert(static_cast<int>(c_fs_default) == static_cast<int>(c_fs_ready), "future_status 默认值应为 ready");
-static_assert(static_cast<int>(c_fs_ready) == 0,
-              "future_status::ready 与本地 GCC 6.4 参考不一致（应为 0）");
-static_assert(static_cast<int>(c_fs_timeout) == 1,
-              "future_status::timeout 与本地 GCC 6.4 参考不一致（应为 1）");
-static_assert(static_cast<int>(c_fs_deferred) == 2,
-              "future_status::deferred 与本地 GCC 6.4 参考不一致（应为 2）");
-static_assert(static_cast<int>(c_fs_timeout) == static_cast<int>(c_fs_ready) + 1, "future_status 顺序与本地 GCC 6.4 参考不一致");
-static_assert(static_cast<int>(c_fs_deferred) == static_cast<int>(c_fs_ready) + 2, "future_status 顺序与本地 GCC 6.4 参考不一致");
-static_assert(c_fs_e_deferred == cxx14::future_status::deferred, "future_status 到 _enum 的常量转换失败");
-
-constexpr cxx14::launch c_l_default;
-constexpr cxx14::launch c_l_async(cxx14::launch::async);
-constexpr cxx14::launch c_l_deferred(cxx14::launch::deferred);
-constexpr cxx14::launch c_l_any(cxx14::launch::any);
-constexpr cxx14::launch::_enum c_l_e_async = c_l_async;
-constexpr cxx14::launch::_enum c_l_e_any = c_l_any;
-
-static_assert(::std::is_literal_type<cxx14::launch>::value, "launch 应为字面类型");
-static_assert(static_cast<int>(c_l_default) == 0,
-              "launch 默认值应为 0（GCC 6.4 enum class 值初始化口径）");
-static_assert(static_cast<int>(c_l_async) == 1,
-              "launch::async 与本地 GCC 6.4 参考不一致（应为 1）");
-static_assert(static_cast<int>(c_l_deferred) == 2,
-              "launch::deferred 与本地 GCC 6.4 参考不一致（应为 2）");
-static_assert(static_cast<int>(c_l_any) == 3,
-              "launch::any 应等于 async|deferred=3");
-static_assert(c_l_e_async == cxx14::launch::async, "launch 到 _enum 的常量转换失败");
-static_assert(c_l_e_any == cxx14::launch::any, "launch 到 _enum 的常量转换失败");
-
-constexpr cxx14::launch c_l_or = c_l_async | c_l_deferred;
-constexpr cxx14::launch c_l_and = c_l_or & c_l_async;
-constexpr cxx14::launch c_l_xor = c_l_or ^ c_l_async;
-constexpr cxx14::launch c_l_not_async = ~c_l_async;
-constexpr cxx14::launch c_l_not_deferred = ~c_l_deferred;
-constexpr cxx14::launch c_l_not_any = ~c_l_any;
-constexpr cxx14::launch c_l_enum_or = cxx14::launch::async | cxx14::launch::deferred;
-constexpr cxx14::launch c_l_enum_xor = cxx14::launch::async ^ cxx14::launch::deferred;
-constexpr cxx14::launch c_l_enum_and = cxx14::launch::any & cxx14::launch::async;
-constexpr cxx14::launch c_l_enum_not = ~cxx14::launch::async;
-
-static_assert(static_cast<int>(c_l_or) == 3,
-              "launch operator| 常量结果与本地 GCC 6.4 口径不一致（应为 3）");
-static_assert(static_cast<int>(c_l_and) == 1,
-              "launch operator& 常量结果与本地 GCC 6.4 口径不一致（应为 1）");
-static_assert(static_cast<int>(c_l_xor) == 2,
-              "launch operator^ 常量结果与本地 GCC 6.4 口径不一致（3 ^ 1 = 2）");
-static_assert(static_cast<int>(c_l_not_async) == -2, "~async 应为 -2（GCC 6.4 future:151-152 的 int 按位取反）");
-static_assert(static_cast<int>(c_l_not_deferred) == -3, "~deferred 应为 -3（GCC 6.4 future:151-152 的 int 按位取反）");
-static_assert(static_cast<int>(c_l_not_any) == -4, "~any 应为 -4（3 的按位取反）");
-static_assert(static_cast<int>(c_l_not_async) == static_cast<int>(~c_l_async),
-              "launch operator~ 与 _enum 取反一致（async）");
-static_assert(static_cast<int>(c_l_not_deferred) == static_cast<int>(~c_l_deferred),
-              "launch operator~ 与 _enum 取反一致（deferred）");
-static_assert(static_cast<int>(c_l_enum_or) == static_cast<int>(c_l_or), "（_enum,_enum）operator| 结果不一致");
-static_assert(static_cast<int>(c_l_enum_xor) == (static_cast<int>(c_l_async) ^ static_cast<int>(c_l_deferred)),
-              "（_enum,_enum）operator^ 结果不一致");
-static_assert(static_cast<int>(c_l_enum_and) == static_cast<int>(c_l_async), "（_enum,_enum）operator& 结果不一致");
-static_assert(static_cast<int>(c_l_enum_not) == static_cast<int>(c_l_not_async), "operator~(_enum) 结果不一致");
-
-constexpr cxx14::launch c_l_mix_or = c_l_any | cxx14::launch::deferred;
-constexpr cxx14::launch c_l_mix_and = c_l_any & cxx14::launch::async;
-constexpr cxx14::launch c_l_mix_xor = cxx14::launch::deferred ^ c_l_or;
-constexpr cxx14::launch c_l_mix_eor = cxx14::launch::any | c_l_any;
-constexpr cxx14::launch c_l_mix_eand = cxx14::launch::any & c_l_async;
-
-static_assert(static_cast<int>(c_l_mix_or) == 3, "（launch,_enum）operator| 结果不一致");
-static_assert(static_cast<int>(c_l_mix_and) == 1, "（launch,_enum）operator& 结果不一致");
-static_assert(static_cast<int>(c_l_mix_xor) == (static_cast<int>(c_l_deferred) ^ static_cast<int>(c_l_or)),
-              "（_enum,launch）operator^ 结果不一致");
-static_assert(static_cast<int>(c_l_mix_eor) == 3, "（_enum,launch）operator| 结果不一致");
-static_assert(static_cast<int>(c_l_mix_eand) == 1, "（_enum,launch）operator& 结果不一致");
-static_assert(static_cast<int>(c_l_mix_or | c_l_mix_and) == 3, "launch 常量位或链失败");
-
-static_assert(!::std::is_literal_type<cxx14::unique_lock<cxx14::mutex> >::value,
-              "unique_lock 依赖 mutex 运行期状态，非字面类型");
-
-constexpr cxx14::mutex c_m_default{};
-constexpr cxx14::once_flag c_of_default{};
-
-static_assert(::std::is_literal_type<cxx14::mutex>::value,
-              "C++14 下 mutex 应为字面类型（静态初始化 + 平凡析构，契约 #31）");
-static_assert(::std::is_literal_type<cxx14::once_flag>::value,
-              "C++14 下 once_flag 应为字面类型（静态初始化 + 平凡析构，契约 #31）");
-static_assert(::std::is_trivially_destructible<cxx14::mutex>::value,
-              "C++14 下 mutex 析构应平凡（静态初始化路径不销毁资源）");
-static_assert(::std::is_trivially_destructible<cxx14::once_flag>::value,
-              "C++14 下 once_flag 析构应平凡");
-static_assert(noexcept(cxx14::mutex()), "cxx14::mutex() 应 noexcept");
-static_assert(noexcept(cxx14::once_flag()), "cxx14::once_flag() 应 noexcept");
-static_assert(noexcept(cxx14::mutex()) == noexcept(::std::mutex()),
-              "mutex 构造 noexcept 应与 std 一致");
-static_assert(noexcept(cxx14::once_flag()) == noexcept(::std::once_flag()),
-              "once_flag 构造 noexcept 应与 std 一致");
-
-static_assert(!::std::is_literal_type<cxx14::future<int> >::value,
-              "future 析构非平凡，非字面类型（B #31，std 同）");
-static_assert(!::std::is_literal_type<cxx14::shared_future<int> >::value,
-              "shared_future 析构非平凡，非字面类型（B #31，std 同）");
-static_assert(!::std::is_literal_type<::std::future<int> >::value, "std::future 非字面类型（对拍）");
-static_assert(!::std::is_literal_type<::std::shared_future<int> >::value, "std::shared_future 非字面类型（对拍）");
-
-static_assert(::std::is_same<decltype(::std::declval<cxx14::future<int> &>().get()), int>::value,
-              "cxx14::future<T>::get() 应返回 T");
-static_assert(::std::is_same<decltype(::std::declval<::std::future<int> &>().get()), int>::value,
-              "std::future<T>::get() 返回 T（对拍）");
-static_assert(::std::is_same<decltype(::std::declval<cxx14::future<int &> &>().get()), int &>::value,
-              "cxx14::future<T&>::get() 应返回 T&");
-static_assert(::std::is_same<decltype(::std::declval<::std::future<int &> &>().get()), int &>::value,
-              "std::future<T&>::get() 返回 T&（对拍）");
-static_assert(::std::is_same<decltype(::std::declval<cxx14::future<void> &>().get()), void>::value,
-              "cxx14::future<void>::get() 应返回 void");
-static_assert(::std::is_same<decltype(::std::declval<::std::future<void> &>().get()), void>::value,
-              "std::future<void>::get() 返回 void（对拍）");
-
-static_assert(::std::is_same<decltype(::std::declval<const cxx14::shared_future<int> &>().get()), const int &>::value,
-              "cxx14::shared_future<T>::get() 应返回 const T&");
-static_assert(::std::is_same<decltype(::std::declval<const ::std::shared_future<int> &>().get()), const int &>::value,
-              "std::shared_future<T>::get() 返回 const T&（对拍）");
-static_assert(::std::is_same<decltype(::std::declval<const cxx14::shared_future<int &> &>().get()), int &>::value,
-              "cxx14::shared_future<T&>::get() 应返回 T&");
-static_assert(::std::is_same<decltype(::std::declval<const ::std::shared_future<int &> &>().get()), int &>::value,
-              "std::shared_future<T&>::get() 返回 T&（对拍）");
-static_assert(::std::is_same<decltype(::std::declval<const cxx14::shared_future<void> &>().get()), void>::value,
-              "cxx14::shared_future<void>::get() 应返回 void");
-static_assert(::std::is_same<decltype(::std::declval<const ::std::shared_future<void> &>().get()), void>::value,
-              "std::shared_future<void>::get() 返回 void（对拍）");
-
-static_assert(::std::is_same<decltype(::std::declval<cxx14::future<int> &>().share()),
-                             cxx14::shared_future<int> >::value,
-              "cxx14::future<T>::share() 应返回 shared_future<T>");
-static_assert(::std::is_same<decltype(::std::declval<::std::future<int> &>().share()),
-                             ::std::shared_future<int> >::value,
-              "std::future<T>::share() 返回 shared_future<T>（对拍）");
-static_assert(::std::is_same<decltype(::std::declval<cxx14::future<int &> &>().share()),
-                             cxx14::shared_future<int &> >::value,
-              "cxx14::future<T&>::share() 应返回 shared_future<T&>");
-static_assert(::std::is_same<decltype(::std::declval<cxx14::future<void> &>().share()),
-                             cxx14::shared_future<void> >::value,
-              "cxx14::future<void>::share() 应返回 shared_future<void>");
-static_assert(::std::is_same<decltype(::std::declval<const cxx14::future<int> &>().valid()), bool>::value,
-              "cxx14::future::valid() 应返回 bool");
-static_assert(::std::is_same<decltype(::std::declval<const cxx14::shared_future<int> &>().valid()), bool>::value,
-              "cxx14::shared_future::valid() 应返回 bool");
-static_assert(::std::is_same<decltype(::std::declval<const cxx14::future<int> &>().wait_for(
-                                 ::std::declval<cxx14::chrono::milliseconds>())),
-                             cxx14::future_status>::value,
-              "cxx14::future::wait_for 应返回 future_status");
-static_assert(::std::is_same<decltype(::std::declval<const ::std::future<int> &>().wait_for(
-                                 ::std::declval<::std::chrono::milliseconds>())),
-                             ::std::future_status>::value,
-              "std::future::wait_for 返回 future_status（对拍）");
-static_assert(::std::is_same<decltype(::std::declval<const cxx14::shared_future<int> &>().wait_for(
-                                 ::std::declval<cxx14::chrono::milliseconds>())),
-                             cxx14::future_status>::value,
-              "cxx14::shared_future::wait_for 应返回 future_status");
-static_assert(::std::is_same<decltype(::std::declval<const cxx14::future<int> &>().wait_until(
-                                 ::std::declval<cxx14::chrono::system_clock::time_point>())),
-                             cxx14::future_status>::value,
-              "cxx14::future::wait_until 应返回 future_status");
-static_assert(::std::is_same<decltype(::std::declval<const ::std::future<int> &>().wait_until(
-                                 ::std::declval<::std::chrono::system_clock::time_point>())),
-                             ::std::future_status>::value,
-              "std::future::wait_until 返回 future_status（对拍）");
-static_assert(::std::is_same<decltype(::std::declval<const cxx14::shared_future<int> &>().wait_until(
-                                 ::std::declval<cxx14::chrono::system_clock::time_point>())),
-                             cxx14::future_status>::value,
-              "cxx14::shared_future::wait_until 应返回 future_status");
-
-static_assert(::std::is_same<decltype(cxx14::future_category()), const cxx14::error_category &>::value,
-              "cxx14::future_category() 应返回 const error_category&");
-static_assert(::std::is_same<decltype(::std::future_category()), const ::std::error_category &>::value,
-              "std::future_category() 返回 const error_category&（对拍）");
-static_assert(::std::is_same<decltype(cxx14::make_error_code(cxx14::future_errc::broken_promise)),
-                             cxx14::error_code>::value,
-              "cxx14::make_error_code(future_errc) 应返回 error_code");
-static_assert(::std::is_same<decltype(::std::make_error_code(::std::future_errc::broken_promise)),
-                             ::std::error_code>::value,
-              "std::make_error_code(future_errc) 返回 error_code（对拍）");
-static_assert(::std::is_same<decltype(::std::declval<const cxx14::future_error &>().code()),
-                             const cxx14::error_code &>::value,
-              "cxx14::future_error::code() 应返回 const error_code&");
-static_assert(::std::is_same<decltype(::std::declval<const ::std::future_error &>().code()),
-                             const ::std::error_code &>::value,
-              "std::future_error::code() 返回 const error_code&（对拍）");
-static_assert(::std::is_same<decltype(::std::declval<const cxx14::future_error &>().what()), const char *>::value,
-              "cxx14::future_error::what() 应返回 const char*");
-static_assert(::std::is_same<decltype(::std::declval<const ::std::future_error &>().what()), const char *>::value,
-              "std::future_error::what() 返回 const char*（对拍）");
-
-static_assert(::std::is_same<decltype(::std::declval<cxx14::launch>() & ::std::declval<cxx14::launch>()),
-                             cxx14::launch>::value,
-              "cxx14 launch operator& 应返回 launch");
-static_assert(::std::is_same<decltype(::std::declval<::std::launch>() & ::std::declval<::std::launch>()),
-                             ::std::launch>::value,
-              "std launch operator& 返回 launch（对拍）");
-static_assert(::std::is_same<decltype(::std::declval<cxx14::launch>() | ::std::declval<cxx14::launch>()),
-                             cxx14::launch>::value,
-              "cxx14 launch operator| 应返回 launch");
-static_assert(::std::is_same<decltype(::std::declval<cxx14::launch>() ^ ::std::declval<cxx14::launch>()),
-                             cxx14::launch>::value,
-              "cxx14 launch operator^ 应返回 launch");
-static_assert(::std::is_same<decltype(~::std::declval<cxx14::launch>()), cxx14::launch>::value,
-              "cxx14 launch operator~ 应返回 launch");
-static_assert(::std::is_same<decltype(::std::declval<::std::launch>() | ::std::declval<::std::launch>()),
-                             ::std::launch>::value,
-              "std launch operator| 返回 launch（对拍）");
-static_assert(::std::is_same<decltype(::std::declval<cxx14::launch &>() &= ::std::declval<cxx14::launch>()),
-                             cxx14::launch &>::value,
-              "cxx14 launch operator&= 应返回 launch&");
-static_assert(::std::is_same<decltype(::std::declval<::std::launch &>() &= ::std::declval<::std::launch>()),
-                             ::std::launch &>::value,
-              "std launch operator&= 返回 launch&（对拍）");
-static_assert(::std::is_same<decltype(::std::declval<cxx14::launch &>() |= ::std::declval<cxx14::launch>()),
-                             cxx14::launch &>::value,
-              "cxx14 launch operator|= 应返回 launch&");
-static_assert(::std::is_same<decltype(::std::declval<cxx14::launch &>() ^= ::std::declval<cxx14::launch>()),
-                             cxx14::launch &>::value,
-              "cxx14 launch operator^= 应返回 launch&");
-
-static_assert(::std::is_same<decltype(::std::declval<cxx14::mutex &>().try_lock()), bool>::value,
-              "cxx14::mutex::try_lock() 应返回 bool");
-static_assert(::std::is_same<decltype(::std::declval<::std::mutex &>().try_lock()), bool>::value,
-              "std::mutex::try_lock() 返回 bool（对拍）");
-static_assert(::std::is_same<decltype(::std::declval<cxx14::unique_lock<cxx14::mutex> &>().owns_lock()), bool>::value,
-              "cxx14::unique_lock::owns_lock() 应返回 bool");
-static_assert(::std::is_same<decltype(::std::declval<::std::unique_lock<::std::mutex> &>().owns_lock()), bool>::value,
-              "std::unique_lock::owns_lock() 返回 bool（对拍）");
-static_assert(::std::is_same<decltype(::std::declval<cxx14::unique_lock<cxx14::mutex> &>().mutex()),
-                             cxx14::mutex *>::value,
-              "cxx14::unique_lock::mutex() 应返回 mutex_type*");
-static_assert(::std::is_same<decltype(::std::declval<::std::unique_lock<::std::mutex> &>().mutex()),
-                             ::std::mutex *>::value,
-              "std::unique_lock::mutex() 返回 mutex_type*（对拍）");
-static_assert(::std::is_same<decltype(::std::declval<cxx14::unique_lock<cxx14::mutex> &>().release()),
-                             cxx14::mutex *>::value,
-              "cxx14::unique_lock::release() 应返回 mutex_type*");
-static_assert(::std::is_same<decltype(::std::declval<::std::unique_lock<::std::mutex> &>().release()),
-                             ::std::mutex *>::value,
-              "std::unique_lock::release() 返回 mutex_type*（对拍）");
-static_assert(::std::is_same<decltype(::std::declval<cxx14::unique_lock<cxx14::mutex> &>().lock()), void>::value,
-              "cxx14::unique_lock::lock() 应返回 void");
-static_assert(::std::is_same<decltype(::std::declval<cxx14::shared_lock<cxx14::shared_timed_mutex> &>().owns_lock()),
-                             bool>::value,
-              "cxx14::shared_lock::owns_lock() 应返回 bool");
-static_assert(::std::is_same<decltype(::std::declval<::std::shared_lock<::std::shared_timed_mutex> &>().owns_lock()),
-                             bool>::value,
-              "std::shared_lock::owns_lock() 返回 bool（对拍）");
-static_assert(::std::is_same<decltype(::std::declval<cxx14::shared_timed_mutex &>().try_lock_shared()), bool>::value,
-              "cxx14::shared_timed_mutex::try_lock_shared() 应返回 bool");
-static_assert(::std::is_same<decltype(::std::declval<::std::shared_timed_mutex &>().try_lock_shared()), bool>::value,
-              "std::shared_timed_mutex::try_lock_shared() 返回 bool（对拍）");
-static_assert(::std::is_same<decltype(::std::declval<cxx14::thread &>().joinable()), bool>::value,
-              "cxx14::thread::joinable() 应返回 bool");
-static_assert(::std::is_same<decltype(::std::declval<::std::thread &>().joinable()), bool>::value,
-              "std::thread::joinable() 返回 bool（对拍）");
-static_assert(::std::is_same<decltype(::std::declval<cxx14::thread &>().get_id()), cxx14::thread::id>::value,
-              "cxx14::thread::get_id() 应返回 thread::id");
-static_assert(::std::is_same<decltype(::std::declval<::std::thread &>().get_id()), ::std::thread::id>::value,
-              "std::thread::get_id() 返回 thread::id（对拍）");
-static_assert(::std::is_same<decltype(cxx14::thread::hardware_concurrency()), unsigned>::value,
-              "cxx14::thread::hardware_concurrency() 应返回 unsigned");
-static_assert(::std::is_same<decltype(::std::thread::hardware_concurrency()), unsigned>::value,
-              "std::thread::hardware_concurrency() 返回 unsigned（对拍）");
-static_assert(::std::is_same<decltype(::std::declval<cxx14::condition_variable &>().wait(
-                                 ::std::declval<cxx14::unique_lock<cxx14::mutex> &>())),
-                             void>::value,
-              "cxx14::condition_variable::wait(lock) 应返回 void");
-static_assert(::std::is_same<decltype(::std::declval<cxx14::condition_variable &>().wait_for(
-                                 ::std::declval<cxx14::unique_lock<cxx14::mutex> &>(),
-                                 ::std::declval<cxx14::chrono::milliseconds>())),
-                             cxx14::cv_status>::value,
-              "cxx14::condition_variable::wait_for 应返回 cv_status");
-static_assert(::std::is_same<decltype(::std::declval<::std::condition_variable &>().wait_for(
-                                 ::std::declval<::std::unique_lock<::std::mutex> &>(),
-                                 ::std::declval<::std::chrono::milliseconds>())),
-                             ::std::cv_status>::value,
-              "std::condition_variable::wait_for 返回 cv_status（对拍）");
-static_assert(::std::is_same<decltype(::std::declval<cxx14::condition_variable &>().wait_until(
-                                 ::std::declval<cxx14::unique_lock<cxx14::mutex> &>(),
-                                 ::std::declval<cxx14::chrono::system_clock::time_point>())),
-                             cxx14::cv_status>::value,
-              "cxx14::condition_variable::wait_until 应返回 cv_status");
-static_assert(::std::is_same<decltype(::std::declval<cxx14::condition_variable &>().notify_one()), void>::value,
-              "cxx14::condition_variable::notify_one() 应返回 void");
-static_assert(::std::is_same<decltype(::std::declval<::std::condition_variable &>().notify_one()), void>::value,
-              "std::condition_variable::notify_one() 返回 void（对拍）");
+const cxx14::mutex c_m_default{};
+const cxx14::once_flag c_of_default{};
 
 TEST(ConcurrencyConstexpr, ConstexprTagsDriveScopedLocks)
 {

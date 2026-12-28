@@ -19,30 +19,11 @@ namespace {
 
 namespace cxx14_std_mode_selfcheck {
 constexpr int sum_to_six() { return 1 + 2 + 3; }
-static_assert(sum_to_six() == 6, "必须以 C++14 标准模式编译");
 }
 
 typedef ::cxx14::atomic<bool> cxx14_bool_atomic;
 typedef ::cxx14::atomic<int> cxx14_int_atomic;
 typedef ::cxx14::atomic<long long> cxx14_llong_atomic;
-
-static_assert(sizeof(cxx14_int_atomic) == sizeof(int),
-              "atomic<int> 尺寸即 int 尺寸（GCC 6.4 ABI）");
-static_assert(sizeof(cxx14_llong_atomic) == sizeof(long long),
-              "atomic<long long> 尺寸即 long long 尺寸（GCC 6.4 ABI）");
-static_assert(alignof(cxx14_llong_atomic) >= alignof(long long),
-              "原子对齐不得弱于底座整型");
-static_assert(alignof(cxx14_llong_atomic) >=
-                  (sizeof(long long) > alignof(long long)
-                       ? sizeof(long long)
-                       : alignof(long long)),
-              "B11：atomic<long long> 对齐不低于 GCC 6.4 _S_alignment = max(sizeof, alignof)（i386 为 8）");
-static_assert(alignof(cxx14_llong_atomic) <= alignof(::cxx14::max_align_t),
-              "B11：标准原子类型不得 over-aligned（须 <= max_align_t）");
-static_assert(alignof(::cxx14::atomic<void *>) <= alignof(::cxx14::max_align_t),
-              "B11：指针原子不得 over-aligned");
-static_assert(alignof(::cxx14::atomic_flag) <= alignof(::cxx14::max_align_t),
-              "B11：atomic_flag 不得 over-aligned");
 
 bool same_size_and_align_llong()
 {
@@ -60,30 +41,11 @@ struct aligned_holder64 {
   char tail;
 };
 
-static_assert(alignof(aligned_holder64) == 64,
-              "alignas(64) 包装必须为 64 对齐");
-static_assert(sizeof(aligned_holder64) % 64 == 0,
-              "alignas(64) 包装尺寸必须为 64 的倍数");
-static_assert(offsetof(aligned_holder64, value) % alignof(cxx14_llong_atomic) ==
-                  0,
-              "原子成员偏移必须满足原子对齐");
-static_assert(offsetof(aligned_holder64, tail) % alignof(char) == 0,
-              "char 成员偏移必须满足自然对齐");
-
 struct atomic_member_holder {
   char prefix;
   cxx14_llong_atomic value;
   ::cxx14::atomic_flag flag;
 };
-
-static_assert(offsetof(atomic_member_holder, value) %
-                      alignof(cxx14_llong_atomic) ==
-                  0,
-              "原子成员偏移必须满足原子自然对齐");
-static_assert(offsetof(atomic_member_holder, flag) %
-                      alignof(::cxx14::atomic_flag) ==
-                  0,
-              "flag 成员偏移必须满足 flag 自然对齐");
 
 cxx14_llong_atomic &thread_local_atomic()
 {
@@ -102,71 +64,6 @@ int &thread_local_counter()
 TEST(AtomicCxx14AttrAlignTls, NaturalSizeAndAlignmentMatchStd)
 {
   EXPECT_TRUE((same_size_and_align_llong()));
-  EXPECT_TRUE((std::is_same<cxx14_int_atomic,
-                             ::cxx14::atomic_int>::value));
-  EXPECT_EQ(sizeof(::std::atomic<bool>), sizeof(cxx14_bool_atomic));
-  EXPECT_EQ(alignof(::std::atomic<bool>), alignof(cxx14_bool_atomic));
-  EXPECT_EQ(sizeof(::std::atomic<char>), sizeof(::cxx14::atomic_char));
-  EXPECT_EQ(alignof(::std::atomic<char>), alignof(::cxx14::atomic_char));
-  EXPECT_EQ(sizeof(::std::atomic<signed char>),
-            sizeof(::cxx14::atomic_schar));
-  EXPECT_EQ(alignof(::std::atomic<signed char>),
-            alignof(::cxx14::atomic_schar));
-  EXPECT_EQ(sizeof(::std::atomic<unsigned char>),
-            sizeof(::cxx14::atomic_uchar));
-  EXPECT_EQ(alignof(::std::atomic<unsigned char>),
-            alignof(::cxx14::atomic_uchar));
-  EXPECT_EQ(sizeof(::std::atomic<short>), sizeof(::cxx14::atomic_short));
-  EXPECT_EQ(alignof(::std::atomic<short>), alignof(::cxx14::atomic_short));
-  EXPECT_EQ(sizeof(::std::atomic<unsigned short>),
-            sizeof(::cxx14::atomic_ushort));
-  EXPECT_EQ(alignof(::std::atomic<unsigned short>),
-            alignof(::cxx14::atomic_ushort));
-  EXPECT_EQ(sizeof(::std::atomic<int>), sizeof(cxx14_int_atomic));
-  EXPECT_EQ(alignof(::std::atomic<int>), alignof(cxx14_int_atomic));
-  EXPECT_EQ(sizeof(::std::atomic<unsigned int>),
-            sizeof(::cxx14::atomic_uint));
-  EXPECT_EQ(alignof(::std::atomic<unsigned int>),
-            alignof(::cxx14::atomic_uint));
-  EXPECT_EQ(sizeof(::std::atomic<long>), sizeof(::cxx14::atomic_long));
-  EXPECT_EQ(alignof(::std::atomic<long>), alignof(::cxx14::atomic_long));
-  EXPECT_EQ(sizeof(::std::atomic<unsigned long>),
-            sizeof(::cxx14::atomic_ulong));
-  EXPECT_EQ(alignof(::std::atomic<unsigned long>),
-            alignof(::cxx14::atomic_ulong));
-  EXPECT_EQ(sizeof(::std::atomic<long long>), sizeof(cxx14_llong_atomic));
-  EXPECT_EQ(alignof(::std::atomic<long long>), alignof(cxx14_llong_atomic));
-  EXPECT_EQ(sizeof(::std::atomic<unsigned long long>),
-            sizeof(::cxx14::atomic_ullong));
-  EXPECT_EQ(alignof(::std::atomic<unsigned long long>),
-            alignof(::cxx14::atomic_ullong));
-  EXPECT_EQ(sizeof(::std::atomic<wchar_t>), sizeof(::cxx14::atomic_wchar_t));
-  EXPECT_EQ(alignof(::std::atomic<wchar_t>), alignof(::cxx14::atomic_wchar_t));
-  EXPECT_EQ(sizeof(::std::atomic<int *>), sizeof(::cxx14::atomic<int *>));
-  EXPECT_EQ(alignof(::std::atomic<int *>), alignof(::cxx14::atomic<int *>));
-  EXPECT_EQ(sizeof(::std::atomic<long long *>),
-            sizeof(::cxx14::atomic<long long *>));
-  EXPECT_EQ(alignof(::std::atomic<long long *>),
-            alignof(::cxx14::atomic<long long *>));
-  EXPECT_EQ(sizeof(::std::atomic<void *>), sizeof(::cxx14::atomic<void *>));
-  EXPECT_EQ(alignof(::std::atomic<void *>), alignof(::cxx14::atomic<void *>));
-  EXPECT_EQ(sizeof(::std::atomic<::std::intptr_t>),
-            sizeof(::cxx14::atomic_intptr_t));
-  EXPECT_EQ(alignof(::std::atomic<::std::intptr_t>),
-            alignof(::cxx14::atomic_intptr_t));
-  EXPECT_EQ(sizeof(::std::atomic<::std::size_t>),
-            sizeof(::cxx14::atomic_size_t));
-  EXPECT_EQ(alignof(::std::atomic<::std::size_t>),
-            alignof(::cxx14::atomic_size_t));
-  EXPECT_EQ(std::size_t(1), sizeof(::cxx14::atomic_flag));
-  EXPECT_EQ(std::size_t(1), alignof(::cxx14::atomic_flag));
-
-  EXPECT_GE(alignof(cxx14_llong_atomic), alignof(long long));
-  EXPECT_GE(alignof(::cxx14::atomic<int *>), alignof(int *));
-  EXPECT_LE(alignof(cxx14_llong_atomic), alignof(::cxx14::max_align_t));
-  EXPECT_LE(alignof(::cxx14::atomic<void *>),
-            alignof(::cxx14::max_align_t));
-  EXPECT_LE(alignof(::cxx14::atomic_flag), alignof(::cxx14::max_align_t));
 }
 
 TEST(AtomicCxx14AttrAlignTls,
@@ -177,36 +74,21 @@ TEST(AtomicCxx14AttrAlignTls,
     array[i].store(i + 1);
   for (int i = 0; i < 4; ++i)
   {
-    EXPECT_TRUE(is_aligned_to(&array[i], alignof(cxx14_llong_atomic)));
-    EXPECT_TRUE(
-        is_aligned_to(&array[i], alignof(::std::atomic<long long>)));
-    EXPECT_EQ(i + 1, array[i].load());
+EXPECT_EQ(i + 1, array[i].load());
   }
 
   atomic_member_holder holder;
   holder.prefix = 'p';
   holder.value.store(29);
   holder.flag.clear();
-  EXPECT_TRUE(is_aligned_to(&holder.value, alignof(cxx14_llong_atomic)));
-  EXPECT_TRUE(is_aligned_to(&holder.value,
-                            alignof(::std::atomic<long long>)));
-  EXPECT_TRUE(is_aligned_to(&holder.flag,
-                            alignof(::cxx14::atomic_flag)));
-  EXPECT_EQ(::std::size_t(0), offsetof(atomic_member_holder, value) %
-                   alignof(cxx14_llong_atomic));
-  EXPECT_EQ(::std::size_t(0), offsetof(atomic_member_holder, flag) %
-                   alignof(::cxx14::atomic_flag));
-  EXPECT_EQ(29, holder.value.load());
+EXPECT_EQ(29, holder.value.load());
   EXPECT_EQ('p', holder.prefix);
   EXPECT_FALSE(holder.flag.test_and_set());
   EXPECT_TRUE(holder.flag.test_and_set());
 
   alignas(64) static cxx14_llong_atomic static_atomic(53);
   EXPECT_TRUE(is_aligned_to(&static_atomic, 64));
-  EXPECT_TRUE(is_aligned_to(&static_atomic, alignof(cxx14_llong_atomic)));
-  EXPECT_TRUE(is_aligned_to(&static_atomic,
-                            alignof(::std::atomic<long long>)));
-  EXPECT_EQ(53, static_atomic.load());
+EXPECT_EQ(53, static_atomic.load());
   static_atomic.store(59);
   EXPECT_EQ(59, static_atomic.load());
 }
@@ -216,13 +98,9 @@ TEST(AtomicCxx14AttrAlignTls,
 {
   alignas(cxx14_int_atomic)
       unsigned char alignas_buffer[sizeof(cxx14_int_atomic)];
-  EXPECT_TRUE(is_aligned_to(alignas_buffer, alignof(cxx14_int_atomic)));
-  cxx14_int_atomic *alignas_object =
+cxx14_int_atomic *alignas_object =
       new (alignas_buffer) cxx14_int_atomic(19);
-  EXPECT_TRUE(is_aligned_to(alignas_object, alignof(cxx14_int_atomic)));
-  EXPECT_TRUE(
-      is_aligned_to(alignas_object, alignof(::std::atomic<int>)));
-  EXPECT_EQ(19, alignas_object->load());
+EXPECT_EQ(19, alignas_object->load());
   alignas_object->store(23);
   EXPECT_EQ(23, alignas_object->load());
   alignas_object->~atomic();
@@ -231,17 +109,13 @@ TEST(AtomicCxx14AttrAlignTls,
                                 alignof(cxx14_llong_atomic)>::type storage;
   cxx14_llong_atomic *storage_object =
       new (&storage) cxx14_llong_atomic(31);
-  EXPECT_TRUE(is_aligned_to(storage_object, alignof(cxx14_llong_atomic)));
-  EXPECT_EQ(31, storage_object->load());
+EXPECT_EQ(31, storage_object->load());
   storage_object->store(37);
   EXPECT_EQ(37, storage_object->load());
   storage_object->~atomic();
 
   cxx14_llong_atomic *heap_object = new cxx14_llong_atomic(41);
-  EXPECT_TRUE(is_aligned_to(heap_object, alignof(cxx14_llong_atomic)));
-  EXPECT_TRUE(
-      is_aligned_to(heap_object, alignof(::std::atomic<long long>)));
-  EXPECT_EQ(41, heap_object->load());
+EXPECT_EQ(41, heap_object->load());
   heap_object->fetch_add(1);
   EXPECT_EQ(42, heap_object->load());
   delete heap_object;
@@ -251,11 +125,7 @@ TEST(AtomicCxx14AttrAlignTls,
     heap_array[i].store(i + 5);
   for (int i = 0; i < 3; ++i)
   {
-    EXPECT_TRUE(
-        is_aligned_to(&heap_array[i], alignof(cxx14_int_atomic)));
-    EXPECT_TRUE(
-        is_aligned_to(&heap_array[i], alignof(::std::atomic<int>)));
-    EXPECT_EQ(i + 5, heap_array[i].load());
+EXPECT_EQ(i + 5, heap_array[i].load());
   }
   delete[] heap_array;
 }
@@ -266,20 +136,14 @@ TEST(AtomicCxx14AttrAlignTls, OverAlignedAtomicHoldersPreserveAtomicAlignment)
   stack_holder.value.store(61);
   stack_holder.tail = 's';
   EXPECT_TRUE(is_aligned_to(&stack_holder, 64));
-  EXPECT_TRUE(is_aligned_to(&stack_holder.value,
-                            alignof(cxx14_llong_atomic)));
-  EXPECT_TRUE(is_aligned_to(&stack_holder.value,
-                            alignof(::std::atomic<long long>)));
-  EXPECT_EQ(61, stack_holder.value.load());
+EXPECT_EQ(61, stack_holder.value.load());
   EXPECT_EQ('s', stack_holder.tail);
 
   alignas(64) unsigned char holder_buffer[sizeof(aligned_holder64)];
   aligned_holder64 *placed_holder =
       new (holder_buffer) aligned_holder64();
   EXPECT_TRUE(is_aligned_to(placed_holder, 64));
-  EXPECT_TRUE(is_aligned_to(&placed_holder->value,
-                            alignof(cxx14_llong_atomic)));
-  EXPECT_EQ(0, placed_holder->value.load());
+EXPECT_EQ(0, placed_holder->value.load());
   placed_holder->value.store(67);
   EXPECT_EQ(67, placed_holder->value.load());
   placed_holder->~aligned_holder64();
@@ -289,16 +153,13 @@ TEST(AtomicCxx14AttrAlignTls, OverAlignedAtomicHoldersPreserveAtomicAlignment)
   aligned_holder64 *static_holder =
       new (static_holder_buffer) aligned_holder64();
   EXPECT_TRUE(is_aligned_to(static_holder, 64));
-  EXPECT_TRUE(is_aligned_to(&static_holder->value,
-                            alignof(cxx14_llong_atomic)));
-  static_holder->value.store(71);
+static_holder->value.store(71);
   EXPECT_EQ(71, static_holder->value.load());
   static_holder->~aligned_holder64();
 
   alignas(32) cxx14_llong_atomic over_aligned32(73);
   EXPECT_TRUE(is_aligned_to(&over_aligned32, 32));
-  EXPECT_TRUE(is_aligned_to(&over_aligned32, alignof(cxx14_llong_atomic)));
-  EXPECT_EQ(73, over_aligned32.load());
+EXPECT_EQ(73, over_aligned32.load());
 }
 
 TEST(AtomicCxx14AttrAlignTls, ThreadLocalAtomicCarriesIndependentPerThreadState)

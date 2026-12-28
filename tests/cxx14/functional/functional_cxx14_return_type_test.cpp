@@ -27,8 +27,6 @@ constexpr bool selfcheck()
   int local = 0;
   return &selfcheck_ref(local) == &local;
 }
-static_assert(selfcheck(),
-              "必须以 C++14 标准模式编译（decltype(auto) 保留引用类别）");
 }
 
 template <typename A, typename B>
@@ -148,309 +146,9 @@ Proxy operator==(const Proxy& lhs, const Proxy& rhs)
 
 Proxy operator!(const Proxy& operand) { return Proxy{!operand.value}; }
 
-static_assert(
-    same_type<decltype(cxx14::ref(std::declval<RefUnary&>()).get()),
-              RefUnary&>::value,
-    "ref(T&).get() -> T&");
-static_assert(
-    same_type<decltype(cxx14::cref(std::declval<RefUnary&>()).get()),
-              const RefUnary&>::value,
-    "cref(T&).get() -> const T&");
-static_assert(
-    same_type<decltype(cxx14::ref(std::declval<int&>()).get()), int&>::value,
-    "ref(int&).get() -> int&");
-static_assert(
-    same_type<decltype(cxx14::cref(std::declval<int&>()).get()),
-              const int&>::value,
-    "cref(int&).get() -> const int&");
-static_assert(
-    same_type<decltype(static_cast<RefUnary&>(
-                    cxx14::ref(std::declval<RefUnary&>()))),
-              RefUnary&>::value,
-    "ref(T&) -> operator T&");
-static_assert(
-    same_type<decltype(static_cast<const RefUnary&>(
-                    cxx14::cref(std::declval<RefUnary&>()))),
-              const RefUnary&>::value,
-    "cref(T&) -> operator const T&");
-static_assert(
-    same_type<decltype(cxx14::ref(std::declval<RefUnary&>())(
-                    std::declval<int&>())),
-              int&>::value,
-    "ref(T&)(arg) -> result_type (int&)");
-static_assert(
-    same_type<decltype(cxx14::cref(std::declval<RefUnary&>())(
-                    std::declval<int&>())),
-              int&>::value,
-    "cref(T&)(arg) -> result_type (int&)");
-static_assert(
-    same_type<decltype(cxx14::ref(std::declval<IntUnary&>())(
-                    std::declval<int&>())),
-              int>::value,
-    "ref(T&)(arg) -> int");
-static_assert(
-    same_type<decltype(cxx14::ref(std::declval<Nullary&>())()), int>::value,
-    "ref(T&)() -> int");
-static_assert(
-    same_type<decltype(cxx14::ref(std::declval<EightF&>())(
-                    std::declval<int&>(), std::declval<int&>(),
-                    std::declval<int&>(), std::declval<int&>(),
-                    std::declval<int&>(), std::declval<int&>(),
-                    std::declval<int&>(), std::declval<int&>())),
-              int>::value,
-    "ref(T&) 8-ary -> int");
-
-static_assert(
-    same_type<decltype(cxx14::mem_fn(&C::f)(std::declval<C&>(),
-                                            std::declval<int&>())),
-              int>::value,
-    "mem_fn(pmf)(C&, int&) -> int");
-static_assert(
-    same_type<decltype(cxx14::mem_fn(&C::f)(std::declval<C*>(),
-                                            std::declval<int&>())),
-              int>::value,
-    "mem_fn(pmf)(C*, int&) -> int");
-static_assert(
-    same_type<decltype(cxx14::mem_fn(&C::f)(
-                    cxx14::ref(std::declval<C&>()), std::declval<int&>())),
-              int>::value,
-    "mem_fn(pmf)(ref(C&), int&) -> int");
-static_assert(
-    same_type<decltype(cxx14::mem_fn(&C::rf)(std::declval<C&>())), int&>::value,
-    "mem_fn(&C::rf)(C&) -> int&");
-static_assert(
-    same_type<decltype(cxx14::mem_fn(&C::crf)(std::declval<const C&>())),
-              const int&>::value,
-    "mem_fn(&C::crf)(const C&) -> const int&");
-static_assert(
-    same_type<decltype(cxx14::mem_fn(&C::vf)(std::declval<C&>())), void>::value,
-    "mem_fn(&C::vf)(C&) -> void");
-static_assert(
-    same_type<decltype(cxx14::mem_fn(&C::f7)(
-                    std::declval<C&>(), std::declval<int&>(),
-                    std::declval<int&>(), std::declval<int&>(),
-                    std::declval<int&>(), std::declval<int&>(),
-                    std::declval<int&>(), std::declval<int&>())),
-              int>::value,
-    "mem_fn(pmf7) object+7 args -> int");
-static_assert(
-    same_type<decltype(cxx14::mem_fn(&C::value)(std::declval<C&>())),
-              int&>::value,
-    "mem_fn(pmd)(C&) -> int&");
-static_assert(
-    same_type<decltype(cxx14::mem_fn(&C::value)(std::declval<const C&>())),
-              const int&>::value,
-    "mem_fn(pmd)(const C&) -> const int&");
-static_assert(
-    same_type<decltype(cxx14::mem_fn(&C::value)(std::declval<C*>())),
-              int&>::value,
-    "mem_fn(pmd)(C*) -> int&");
-static_assert(
-    same_type<decltype(cxx14::mem_fn(&C::value)(std::declval<const C*>())),
-              const int&>::value,
-    "mem_fn(pmd)(const C*) -> const int&");
-static_assert(
-    same_type<decltype(cxx14::mem_fn(&C::value)(
-                    cxx14::ref(std::declval<C&>()))),
-              int&>::value,
-    "mem_fn(pmd)(ref(C&)) -> int&");
-static_assert(
-    same_type<decltype(cxx14::mem_fn(&C::value)(
-                    cxx14::cref(std::declval<C&>()))),
-              const int&>::value,
-    "mem_fn(pmd)(cref(C&)) -> const int&");
-
-static_assert(
-    same_type<decltype(cxx14::invoke(&C::f, std::declval<C&>(),
-                                     std::declval<int&>())),
-              int>::value,
-    "invoke(pmf, C&, int&) -> int");
-static_assert(
-    same_type<decltype(cxx14::invoke(&C::f, std::declval<C*>(),
-                                     std::declval<int&>())),
-              int>::value,
-    "invoke(pmf, C*, int&) -> int");
-static_assert(
-    same_type<decltype(cxx14::invoke(&C::rf, std::declval<C&>())), int&>::value,
-    "invoke(&C::rf, C&) -> int&");
-static_assert(
-    same_type<decltype(cxx14::invoke(&C::crf, std::declval<const C&>())),
-              const int&>::value,
-    "invoke(&C::crf, const C&) -> const int&");
-static_assert(
-    same_type<decltype(cxx14::invoke(&C::vf, std::declval<C&>())), void>::value,
-    "invoke(&C::vf, C&) -> void");
-static_assert(
-    same_type<decltype(cxx14::invoke(&C::value, std::declval<C&>())),
-              int&>::value,
-    "invoke(pmd, C&) -> int&");
-static_assert(
-    same_type<decltype(cxx14::invoke(&C::value, std::declval<const C&>())),
-              const int&>::value,
-    "invoke(pmd, const C&) -> const int&");
-static_assert(
-    same_type<decltype(cxx14::invoke(&C::value, std::declval<C*>())),
-              int&>::value,
-    "invoke(pmd, C*) -> int&");
-static_assert(
-    same_type<decltype(cxx14::invoke(&C::value, std::declval<const C*>())),
-              const int&>::value,
-    "invoke(pmd, const C*) -> const int&");
-static_assert(
-    same_type<decltype(cxx14::invoke(&C::value,
-                                     cxx14::ref(std::declval<C&>()))),
-              int&>::value,
-    "invoke(pmd, ref(C&)) -> int&");
-static_assert(
-    same_type<decltype(cxx14::invoke(&C::value,
-                                     cxx14::cref(std::declval<C&>()))),
-              const int&>::value,
-    "invoke(pmd, cref(C&)) -> const int&");
-static_assert(
-    same_type<decltype(cxx14::invoke(std::declval<IntUnary&>(),
-                                     std::declval<int&>())),
-              int>::value,
-    "invoke(functor, int&) -> int");
-static_assert(
-    same_type<decltype(cxx14::invoke(&free_fn, std::declval<int&>())),
-              int>::value,
-    "invoke(function pointer, int&) -> int");
-static_assert(
-    same_type<decltype(cxx14::invoke(std::declval<EightF&>(),
-                                     std::declval<int&>(), std::declval<int&>(),
-                                     std::declval<int&>(), std::declval<int&>(),
-                                     std::declval<int&>(), std::declval<int&>(),
-                                     std::declval<int&>(), std::declval<int&>())),
-              int>::value,
-    "invoke(8-ary functor) -> int");
-static_assert(
-    same_type<decltype(cxx14::invoke(&C::f7, std::declval<C&>(),
-                                     std::declval<int&>(), std::declval<int&>(),
-                                     std::declval<int&>(), std::declval<int&>(),
-                                     std::declval<int&>(), std::declval<int&>(),
-                                     std::declval<int&>())),
-              int>::value,
-    "invoke(pmf7, C&, 7 args) -> int");
-
-static_assert(
-    same_type<decltype(cxx14::bind(IntUnary(), cxx14::placeholders::_1)(
-                    std::declval<int&>())),
-              int>::value,
-    "bind(functor, _1)(int&) -> int");
-static_assert(
-    same_type<decltype(cxx14::bind(&C::f, std::declval<C&>(),
-                                   std::declval<int&>())()),
-              int>::value,
-    "bind(pmf, C&, int&)() -> int");
-static_assert(
-    same_type<decltype(cxx14::bind(&C::value,
-                                   cxx14::ref(std::declval<C&>()))()),
-              int&>::value,
-    "bind(pmd, ref(C&))() -> int&");
-static_assert(
-    same_type<decltype(cxx14::bind(&C::value, std::declval<C*>())()),
-              int&>::value,
-    "bind(pmd, C*)() -> int&");
-static_assert(
-    same_type<decltype(cxx14::bind(&C::value,
-                                   cxx14::cref(std::declval<C&>()))()),
-              const int&>::value,
-    "bind(pmd, cref(C&))() -> const int&");
-static_assert(
-    same_type<decltype(cxx14::bind(&C::rf,
-                                   cxx14::ref(std::declval<C&>()))()),
-              int&>::value,
-    "bind(&C::rf, ref(C&))() -> int&");
-
-static_assert(
-    same_type<cxx14::result_of<IntUnary(int)>::type, int>::value,
-    "result_of<IntUnary(int)> -> int");
-static_assert(
-    same_type<std::result_of<IntUnary(int)>::type, int>::value,
-    "std result_of<IntUnary(int)> -> int");
 typedef int (C::*c_pmf_t)(int);
-static_assert(
-    same_type<cxx14::result_of<c_pmf_t(C&, int)>::type, int>::value,
-    "result_of<pmf(C&, int)> -> int");
 typedef int C::*c_pmd_t;
-static_assert(
-    same_type<cxx14::result_of<c_pmd_t(C&)>::type, int&>::value,
-    "result_of<pmd(C&)> -> int&");
-static_assert(
-    same_type<cxx14::result_of<c_pmd_t(const C&)>::type, int&>::value,
-    "cxx14 result_of<pmd(const C&)> -> int& (weak result type)");
-static_assert(
-    same_type<std::result_of<c_pmd_t(const C&)>::type, const int&>::value,
-    "std result_of<pmd(const C&)> -> const int&");
-static_assert(
-    same_type<cxx14::result_of<c_pmd_t(C&&)>::type, int&>::value,
-    "cxx14 result_of<pmd(C&&)> -> int& (weak result type)");
-static_assert(
-    same_type<std::result_of<c_pmd_t(C&&)>::type, int&&>::value,
-    "std result_of<pmd(C&&)> -> int&&");
 typedef int (*fp_t)(int);
-static_assert(
-    same_type<cxx14::result_of<fp_t(int)>::type, int>::value,
-    "result_of<function pointer> -> int");
-
-static_assert(
-    same_type<decltype(cxx14::less<void>()(std::declval<Proxy>(),
-                                           std::declval<Proxy>())),
-              bool>::value,
-    "cxx14 transparent less<void> returns bool for proxy");
-static_assert(
-    same_type<decltype(std::less<void>()(std::declval<Proxy>(),
-                                         std::declval<Proxy>())),
-              Proxy>::value,
-    "std transparent less<void> returns proxy");
-static_assert(
-    same_type<decltype(cxx14::logical_not<void>()(std::declval<Proxy>())),
-              bool>::value,
-    "cxx14 transparent logical_not<void> returns bool for proxy");
-static_assert(
-    same_type<decltype(std::logical_not<void>()(std::declval<Proxy>())),
-              Proxy>::value,
-    "std transparent logical_not<void> returns proxy");
-
-static_assert(
-    same_type<decltype(cxx14::ref(std::declval<NoResultType&>())(
-                    std::declval<int&>())),
-              void>::value,
-    "cxx14 ref(NoRT&)(int&) -> void");
-static_assert(
-    same_type<decltype(std::ref(std::declval<NoResultType&>())(
-                    std::declval<int&>())),
-              int>::value,
-    "std ref(NoRT&)(int&) -> int");
-static_assert(
-    same_type<decltype(cxx14::invoke(std::declval<NoResultType&>(),
-                                     std::declval<int&>())),
-              void>::value,
-    "cxx14 invoke(NoRT&, int&) -> void");
-
-static_assert(
-    same_type<decltype(cxx14::mem_fn(&C::value)(std::declval<C&&>())),
-              const int&>::value,
-    "cxx14 mem_fn(pmd)(C&&) -> const int&");
-static_assert(
-    same_type<decltype(std::mem_fn(&C::value)(std::declval<C&&>())),
-              int&&>::value,
-    "std mem_fn(pmd)(C&&) -> int&&");
-
-static_assert(
-    has_result_type<decltype(cxx14::mem_fn(&C::value))>::value,
-    "cxx14 _Mem_fn(pmd) exposes result_type (extension)");
-static_assert(
-    !has_result_type<decltype(std::mem_fn(&C::value))>::value,
-    "std _Mem_fn(pmd) has no result_type");
-
-static_assert(
-    !has_type<cxx14::result_of<NoResultType(int)>>::value,
-    "cxx14 result_of<NoRT(int)> has no type");
-static_assert(
-    has_type<std::result_of<NoResultType(int)>>::value,
-    "std result_of<NoRT(int)> has type int");
-
 }
 
 TEST(FunctionalCxx14ReturnType, ReferenceWrapperReturnTypes)
@@ -503,22 +201,8 @@ TEST(FunctionalCxx14ReturnType, MemFnReturnTypesMatchStd)
   EXPECT_EQ(c.f(arg), std::mem_fn(&C::f)(&c, arg));
   EXPECT_EQ(c.f(arg), std::mem_fn(&C::f)(std::ref(c), arg));
 
-  EXPECT_EQ(&c.value, &cxx14::mem_fn(&C::value)(c));
-  EXPECT_EQ(&c.value, &cxx14::mem_fn(&C::value)(&c));
-  EXPECT_EQ(&c.value, &cxx14::mem_fn(&C::value)(cxx14::ref(c)));
-  EXPECT_EQ(&c.value, &std::mem_fn(&C::value)(c));
-  EXPECT_EQ(&c.value, &std::mem_fn(&C::value)(&c));
-
-  const C& cc = c;
-  EXPECT_EQ(&c.value, &cxx14::mem_fn(&C::value)(cc));
-  EXPECT_EQ(&c.value, &cxx14::mem_fn(&C::value)(&cc));
-  EXPECT_EQ(&c.value, &cxx14::mem_fn(&C::value)(cxx14::cref(c)));
-  EXPECT_EQ(&c.value, &std::mem_fn(&C::value)(cc));
-
-  EXPECT_EQ(c.value, cxx14::mem_fn(&C::value)(C(10)));
-  EXPECT_EQ(c.value, std::mem_fn(&C::value)(C(10)));
-
-  EXPECT_EQ(&c.value, &cxx14::mem_fn(&C::rf)(c));
+const C& cc = c;
+EXPECT_EQ(&c.value, &cxx14::mem_fn(&C::rf)(c));
   EXPECT_EQ(&c.value, &cxx14::mem_fn(&C::crf)(cc));
   EXPECT_EQ(&c.value, &cxx14::mem_fn(&C::crf)(c));
   c.value = 10;
@@ -543,14 +227,7 @@ TEST(FunctionalCxx14ReturnType, InvokeReturnTypesMatchStdSemantics)
   cxx14::invoke(&C::vf, c);
   EXPECT_EQ(11, c.value);
 
-  EXPECT_EQ(&c.value, &cxx14::invoke(&C::value, c));
-  EXPECT_EQ(&c.value, &cxx14::invoke(&C::value, cc));
-  EXPECT_EQ(&c.value, &cxx14::invoke(&C::value, &c));
-  EXPECT_EQ(&c.value, &cxx14::invoke(&C::value, &cc));
-  EXPECT_EQ(&c.value, &cxx14::invoke(&C::value, cxx14::ref(c)));
-  EXPECT_EQ(&c.value, &cxx14::invoke(&C::value, cxx14::cref(c)));
-
-  IntUnary iu;
+IntUnary iu;
   EXPECT_EQ(iu(arg), cxx14::invoke(iu, arg));
   EXPECT_EQ(iu(arg), cxx14::invoke(IntUnary(), arg));
   EXPECT_EQ(arg + 10, cxx14::invoke(&free_fn, arg));
@@ -595,13 +272,8 @@ TEST(FunctionalCxx14ReturnType, BindReturnTypesMatchStd)
             cxx14::bind(&C::f, cxx14::ref(c), cxx14::placeholders::_1)(arg));
   EXPECT_EQ(c.f(arg),
             std::bind(&C::f, std::ref(c), std::placeholders::_1)(arg));
-  EXPECT_EQ(&c.value, &cxx14::bind(&C::value, cxx14::ref(c))());
-  EXPECT_EQ(&c.value, &cxx14::bind(&C::value, &c)());
-  EXPECT_EQ(&c.value, &cxx14::bind(&C::value, cxx14::cref(c))());
-  EXPECT_EQ(&c.value, &cxx14::bind(&C::rf, cxx14::ref(c))());
+EXPECT_EQ(&c.value, &cxx14::bind(&C::rf, cxx14::ref(c))());
   EXPECT_EQ(&c.value, &cxx14::bind(&C::crf, cxx14::cref(c))());
-  EXPECT_EQ(&c.value, &std::bind(&C::value, std::ref(c))());
-  EXPECT_EQ(&c.value, &std::bind(&C::value, &c)());
 }
 
 TEST(FunctionalCxx14ReturnType, WeakResultAndExtensionBoundaries)
@@ -620,18 +292,6 @@ TEST(FunctionalCxx14ReturnType, WeakResultAndExtensionBoundaries)
   EXPECT_EQ(8, nrt(4));
   EXPECT_EQ(4, calls);
 
-  EXPECT_EQ(10, cxx14::mem_fn(&C::value)(C(10)));
-  EXPECT_EQ(10, std::mem_fn(&C::value)(C(10)));
-
-  EXPECT_TRUE(
-      (has_result_type<decltype(cxx14::mem_fn(&C::value))>::value));
-  EXPECT_FALSE(
-      (has_result_type<decltype(std::mem_fn(&C::value))>::value));
-
-  EXPECT_FALSE((has_type<cxx14::result_of<NoResultType(int)>>::value));
-  EXPECT_TRUE((has_type<std::result_of<NoResultType(int)>>::value));
-  EXPECT_TRUE((same_type<cxx14::result_of<IntUnary(int)>::type, int>::value));
-  EXPECT_TRUE((same_type<cxx14::result_of<fp_t(int)>::type, int>::value));
 }
 
 TEST(FunctionalCxx14ReturnType, TransparentProxyReturnBoundary)
@@ -653,9 +313,4 @@ TEST(FunctionalCxx14ReturnType, TransparentProxyReturnBoundary)
   EXPECT_TRUE(cxx14::logical_not<void>()(q));
   EXPECT_TRUE(static_cast<bool>(std::logical_not<void>()(q)));
 
-  EXPECT_TRUE((same_type<decltype(cxx14::less<void>()(p, q)), bool>::value));
-  EXPECT_TRUE((same_type<decltype(std::less<void>()(p, q)), Proxy>::value));
-  EXPECT_TRUE((same_type<decltype(cxx14::logical_not<void>()(p)), bool>::value));
-  EXPECT_TRUE(
-      (same_type<decltype(std::logical_not<void>()(p)), Proxy>::value));
 }

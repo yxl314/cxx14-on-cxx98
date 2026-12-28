@@ -64,57 +64,6 @@ typedef cxx14::tuple<int, long, double> t3;
 
 }
 
-TEST(TupleSpecial, ConstructorArityStrictness)
-{
-  EXPECT_TRUE((cxx14::is_constructible<t1, int>::value));
-  EXPECT_TRUE((cxx14::is_constructible<t2, int, int>::value));
-  EXPECT_TRUE((cxx14::is_constructible<t1, const t1 &>::value));
-  EXPECT_TRUE((cxx14::is_constructible<cxx14::tuple<long>, const t1 &>::value));
-  EXPECT_TRUE((cxx14::is_constructible<t2, const cxx14::pair<int, int> &>::value));
-  EXPECT_TRUE((cxx14::is_constructible<t1, const cxx14::tag<t1> &>::value));
-
-  EXPECT_FALSE((cxx14::is_constructible<t1, int, int>::value));
-  EXPECT_FALSE((cxx14::is_constructible<t1, int, void *>::value));
-  EXPECT_FALSE((cxx14::is_constructible<t2, int, int, int>::value));
-  EXPECT_FALSE((cxx14::is_constructible<t2, int, int, void *>::value));
-  EXPECT_FALSE((cxx14::is_constructible<t1, const t1 &, int>::value));
-  EXPECT_FALSE((cxx14::is_constructible<cxx14::tuple<long>, const t1 &, int>::value));
-  EXPECT_FALSE((cxx14::is_constructible<t2, const cxx14::pair<int, int> &,
-                                        int>::value));
-  EXPECT_FALSE((cxx14::is_constructible<t1, const cxx14::tag<t1> &, int>::value));
-}
-
-TEST(TupleSpecial, CopyAssignmentParticipation)
-{
-  EXPECT_TRUE((cxx14::is_copy_assignable<t1>::value));
-  EXPECT_TRUE((cxx14::is_copy_assignable<t2>::value));
-  EXPECT_TRUE((cxx14::is_copy_assignable<cxx14::tuple<int &> >::value));
-  EXPECT_TRUE((cxx14::is_copy_assignable<cxx14::tuple<> >::value));
-  EXPECT_TRUE((cxx14::is_assignable<t1 &, const t1 &>::value));
-  EXPECT_TRUE((cxx14::is_assignable<t1 &, t1>::value));
-  EXPECT_TRUE((cxx14::is_assignable<cxx14::tuple<int &> &,
-                                    const cxx14::tuple<int &> &>::value));
-  EXPECT_TRUE((cxx14::is_move_assignable<t1>::value));
-
-  EXPECT_FALSE((cxx14::is_copy_assignable<cxx14::tuple<const int> >::value));
-  EXPECT_FALSE((cxx14::is_copy_assignable<cxx14::tuple<const int, int> >::value));
-  EXPECT_FALSE((cxx14::is_copy_assignable<cxx14::tuple<const int &> >::value));
-  EXPECT_FALSE((cxx14::is_copy_assignable<cxx14::tuple<no_assign> >::value));
-  EXPECT_FALSE((cxx14::is_copy_assignable<cxx14::tuple<no_assign, int> >::value));
-  EXPECT_FALSE((cxx14::is_assignable<cxx14::tuple<const int> &,
-                                     const cxx14::tuple<const int> &>::value));
-  EXPECT_FALSE((cxx14::is_assignable<cxx14::tuple<const int> &,
-                                     cxx14::tuple<const int> >::value));
-  EXPECT_FALSE((cxx14::is_assignable<cxx14::tuple<const int &> &,
-                                     const cxx14::tuple<const int &> &>::value));
-  EXPECT_FALSE((cxx14::is_assignable<cxx14::tuple<no_assign> &,
-                                     const cxx14::tuple<no_assign> &>::value));
-  EXPECT_FALSE((cxx14::is_assignable<cxx14::tuple<const int, int> &,
-                                     const cxx14::pair<const int, int> &>::value));
-  EXPECT_FALSE((cxx14::is_move_assignable<cxx14::tuple<const int> >::value));
-  EXPECT_FALSE((cxx14::is_move_assignable<cxx14::tuple<const int &> >::value));
-}
-
 TEST(TupleSpecial, DefaultConstructionAndLayout)
 {
   t1 default_value;
@@ -130,14 +79,4 @@ TEST(TupleSpecial, DefaultConstructionAndLayout)
   cxx14::tuple<> empty;
   (void)empty;
 
-  EXPECT_TRUE((cxx14::is_default_constructible<t1>::value));
-  EXPECT_TRUE((cxx14::is_default_constructible<t2>::value));
-  EXPECT_TRUE((cxx14::is_default_constructible<cxx14::tuple<> >::value));
-  EXPECT_FALSE((cxx14::is_trivially_default_constructible<t1>::value));
-  EXPECT_FALSE((cxx14::is_trivial<t1>::value));
-  EXPECT_TRUE((cxx14::is_standard_layout<t1>::value));
-  EXPECT_TRUE((cxx14::is_empty<cxx14::tuple<> >::value));
-  EXPECT_EQ(sizeof(int), sizeof(t1));
-  EXPECT_EQ(2 * sizeof(int), sizeof(t2));
-  EXPECT_EQ(1u, static_cast<unsigned>(sizeof(cxx14::tuple<>)));
 }

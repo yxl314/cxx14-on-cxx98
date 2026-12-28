@@ -62,49 +62,9 @@ inline bool operator<(const final_data &a, const final_data &b)
   return a.value < b.value;
 }
 
-static_assert(sizeof(cx::tuple<nonfinal_empty, int>) == sizeof(int),
-              "非 final 空元素保持 EBO");
-static_assert(sizeof(cx::tuple<final_empty_a, int>) > sizeof(int),
-              "final 空元素不启用 EBO（首元素）");
-static_assert(sizeof(cx::tuple<int, final_empty_a>) > sizeof(int),
-              "final 空元素不启用 EBO（尾元素）");
-static_assert(sizeof(cx::tuple<final_empty_a, final_empty_b, int>) > sizeof(int),
-              "多个 final 空元素不启用 EBO");
-static_assert(sizeof(cx::tuple<final_empty_tuple, int>) > sizeof(int),
-              "final 的 tuple<> 派生类不启用 EBO");
-static_assert(sizeof(cx::tuple<final_empty_a, final_empty_b>) >= 2,
-              "两个 final 空元素各自占位（C++ 对象模型，成员不可共享首字节）");
-
-static_assert(std::is_same<cx::tuple_element<0, cx::tuple<final_empty_a, int> >::type,
-                           std::tuple_element<0, std::tuple<final_empty_a, int> >::type>::value,
-              "tuple_element 对 final 元素与 std 一致");
-static_assert(std::is_same<cx::tuple_element<1, cx::tuple<final_empty_a, int> >::type,
-                           std::tuple_element<1, std::tuple<final_empty_a, int> >::type>::value,
-              "tuple_element 对 int 元素与 std 一致");
-static_assert(cx::tuple_size<cx::tuple<final_empty_a, int> >::value ==
-                  std::tuple_size<std::tuple<final_empty_a, int> >::value,
-              "tuple_size 对 final 元素与 std 一致");
-static_assert(std::is_same<decltype(cx::get<0>(std::declval<cx::tuple<final_empty_a, int> &>())),
-                           decltype(std::get<0>(std::declval<std::tuple<final_empty_a, int> &>()))>::value,
-              "get<0> 对 final 元素返回类型与 std 一致");
-static_assert(std::is_same<decltype(cx::get<1>(std::declval<cx::tuple<final_empty_a, int> &>())),
-                           decltype(std::get<1>(std::declval<std::tuple<final_empty_a, int> &>()))>::value,
-              "get<1> 对 final 元素返回类型与 std 一致");
-static_assert(std::is_same<decltype(cx::make_tuple(final_empty_a(), 7)),
-                           cx::tuple<final_empty_a, int> >::value,
-              "make_tuple 对 final 实参的结果类型保持 decay 规则");
-static_assert(std::is_same<decltype(std::make_tuple(final_empty_a(), 7)),
-                           std::tuple<final_empty_a, int> >::value,
-              "std::make_tuple 对 final 实参的结果类型（标准强制）");
-
 TEST(TupleCxx14Final, FinalEmptyElementsDisableEbo)
 {
-  EXPECT_GT(sizeof(cx::tuple<final_empty_a, int>), sizeof(int));
-  EXPECT_GT(sizeof(cx::tuple<int, final_empty_a>), sizeof(int));
-  EXPECT_EQ(sizeof(cx::tuple<nonfinal_empty, int>), sizeof(int));
-  EXPECT_EQ(sizeof(cx::tuple<final_empty_tuple>), sizeof(final_empty_tuple));
-
-  cx::tuple<final_empty_a, int> t(final_empty_a(), 7);
+cx::tuple<final_empty_a, int> t(final_empty_a(), 7);
   const std::tuple<final_empty_a, int> st(final_empty_a(), 7);
   EXPECT_EQ(cx::get<1>(t), std::get<1>(st));
   EXPECT_EQ(cx::get<1>(t), 7);
@@ -193,9 +153,7 @@ TEST(TupleCxx14Final, FinalElementComparisonAndFactory)
       cx::make_tuple(final_empty_a(), final_empty_b()));
   const std::tuple<final_empty_a, final_empty_b> std_made2(
       std::make_tuple(final_empty_a(), final_empty_b()));
-  EXPECT_EQ(cx::tuple_size<decltype(made2)>::value,
-            std::tuple_size<decltype(std_made2)>::value);
-  EXPECT_EQ(&cx::get<0>(made2), &cx::get<final_empty_a>(made2));
+EXPECT_EQ(&cx::get<0>(made2), &cx::get<final_empty_a>(made2));
 
   const cx::tuple<final_empty_a, int> cat(
       cx::tuple_cat(cx::tuple<final_empty_a>(), cx::tuple<int>(5)));

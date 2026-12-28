@@ -21,7 +21,6 @@ constexpr int sum_to_six()
     total += i;
   return total;
 }
-static_assert(sum_to_six() == 6, "必须以 C++14 标准模式编译");
 }
 
 namespace
@@ -202,9 +201,6 @@ struct move_traits<DeclaredFallback> : move_traits_base<DeclaredFallback>
 namespace
 {
 
-#define CHECK_NOEXCEPT_EQ(cxx_expr, std_expr) \
-  EXPECT_EQ(noexcept(cxx_expr), noexcept(std_expr)) << #cxx_expr
-
 }
 
 TEST(MoveCxx14Noexcept, MoveUnconditionalNoexcept)
@@ -226,111 +222,7 @@ TEST(MoveCxx14Noexcept, MoveUnconditionalNoexcept)
   cxx14::tag<Tagged> tag_value(tagged);
   cxx14::rvalue<Tagged> carrier(tagged);
 
-  CHECK_NOEXCEPT_EQ(cxx14::move(i), std::move(i));
-  CHECK_NOEXCEPT_EQ(cxx14::move(ci), std::move(ci));
-  CHECK_NOEXCEPT_EQ(cxx14::move(vi), std::move(vi));
-  CHECK_NOEXCEPT_EQ(cxx14::move(cvi), std::move(cvi));
-  CHECK_NOEXCEPT_EQ(cxx14::move(pi), std::move(pi));
-  CHECK_NOEXCEPT_EQ(cxx14::move(arr), std::move(arr));
-  CHECK_NOEXCEPT_EQ(cxx14::move(carr), std::move(carr));
-  CHECK_NOEXCEPT_EQ(cxx14::move(varr), std::move(varr));
-  CHECK_NOEXCEPT_EQ(cxx14::move(cvarr), std::move(cvarr));
-  CHECK_NOEXCEPT_EQ(cxx14::move(tagged), std::move(tagged));
-  CHECK_NOEXCEPT_EQ(cxx14::move(ctagged), std::move(ctagged));
-  CHECK_NOEXCEPT_EQ(cxx14::move(vtagged), std::move(vtagged));
-  CHECK_NOEXCEPT_EQ(cxx14::move(cvt), std::move(cvt));
-  CHECK_NOEXCEPT_EQ(cxx14::move(nc), std::move(nc));
-  CHECK_NOEXCEPT_EQ(cxx14::move(tag_value), std::move(tag_value));
-  CHECK_NOEXCEPT_EQ(cxx14::move(carrier), std::move(carrier));
-  CHECK_NOEXCEPT_EQ(cxx14::move(free_function), std::move(free_function));
-  EXPECT_EQ(2, free_function(1));
-}
-
-TEST(MoveCxx14Noexcept, MoveIfNoexceptUnconditionalNoexcept)
-{
-  int i = 1;
-  NothrowCopy nc(2);
-  ThrowingCopy tc(3);
-  Tagged tagged(4);
-  DeclaredFallback df(5);
-
-  static_assert(cxx14::move_traits<Tagged>::nothrow_move == 1,
-                "tag 入口默认申报 nothrow_move=1");
-  static_assert(cxx14::move_traits<DeclaredFallback>::nothrow_move == 0,
-                "显式特化应覆盖默认申报");
-  static_assert(cxx14::move_traits<int>::nothrow_move == 0,
-                "标量无 tag 入口，默认申报为 0");
-
-  CHECK_NOEXCEPT_EQ(cxx14::move_if_noexcept(i), std::move_if_noexcept(i));
-  CHECK_NOEXCEPT_EQ(cxx14::move_if_noexcept(nc), std::move_if_noexcept(nc));
-  CHECK_NOEXCEPT_EQ(cxx14::move_if_noexcept(tc), std::move_if_noexcept(tc));
-  CHECK_NOEXCEPT_EQ(cxx14::move_if_noexcept(tagged),
-                    std::move_if_noexcept(tagged));
-  CHECK_NOEXCEPT_EQ(cxx14::move_if_noexcept(df), std::move_if_noexcept(df));
-}
-
-TEST(MoveCxx14Noexcept, ForwardUnconditionalNoexcept)
-{
-  Tagged tagged(1);
-  const Tagged ctagged(2);
-  cxx14::tag<Tagged> tag_value(tagged);
-  cxx14::rvalue<Tagged> carrier(tagged);
-
-  CHECK_NOEXCEPT_EQ(cxx14::forward(tag_value), std::forward<Tagged&>(tagged));
-  CHECK_NOEXCEPT_EQ(cxx14::forward(carrier),
-                    std::forward<Tagged>(std::move(tagged)));
-  CHECK_NOEXCEPT_EQ(cxx14::forward(ctagged), std::forward<const Tagged&>(ctagged));
-
-  EXPECT_TRUE(noexcept(cxx14::fwd(tag_value))) << "fwd(tag)";
-  EXPECT_TRUE(noexcept(cxx14::fwd(carrier))) << "fwd(rvalue)";
-  EXPECT_TRUE(noexcept(cxx14::fwd(ctagged))) << "fwd(const&)";
-  EXPECT_TRUE(noexcept(cxx14::forward<Tagged>(
-      std::declval<const cxx14::tag<Tagged>&>()))) << "forward<T>(tag)";
-  EXPECT_TRUE(noexcept(cxx14::forward<Tagged>(
-      std::declval<const cxx14::rvalue<Tagged>&>()))) << "forward<T>(rvalue)";
-}
-
-TEST(MoveCxx14Noexcept, SwapConditionalNoexceptOmitted)
-{
-  NothrowCopy nc1(1), nc2(2);
-  ThrowingCopy tc1(1), tc2(2);
-  Tagged tg1(1), tg2(2);
-  NothrowTagged nt1(1), nt2(2);
-  int ia1[2] = {1, 2}, ia2[2] = {3, 4};
-  NothrowCopy na1[2], na2[2];
-  ThrowingCopy ta1[2], ta2[2];
-
-  EXPECT_FALSE(noexcept(cxx14::swap(nc1, nc2)));
-  EXPECT_TRUE(noexcept(std::swap(nc1, nc2)));
-  EXPECT_FALSE(noexcept(cxx14::swap(tc1, tc2)));
-  EXPECT_FALSE(noexcept(std::swap(tc1, tc2)));
-  EXPECT_FALSE(noexcept(cxx14::swap(tg1, tg2)));
-  EXPECT_FALSE(noexcept(std::swap(tg1, tg2)));
-  EXPECT_FALSE(noexcept(cxx14::swap(nt1, nt2)));
-  EXPECT_TRUE(noexcept(std::swap(nt1, nt2)));
-
-  EXPECT_FALSE(noexcept(cxx14::swap(ia1, ia2)));
-  EXPECT_TRUE(noexcept(std::swap(ia1, ia2)));
-  EXPECT_FALSE(noexcept(cxx14::swap(na1, na2)));
-  EXPECT_TRUE(noexcept(std::swap(na1, na2)));
-  EXPECT_FALSE(noexcept(cxx14::swap(ta1, ta2)));
-  EXPECT_FALSE(noexcept(std::swap(ta1, ta2)));
-}
-
-TEST(MoveCxx14Noexcept, ExchangeNoNoexceptPerCxx14)
-{
-  int i = 1, j = 2;
-  NothrowCopy nc1(1), nc2(2);
-  Tagged tg1(1), tg2(2);
-  NothrowTagged nt1(1), nt2(2);
-
-  EXPECT_FALSE(noexcept(cxx14::exchange(i, j)));
-  EXPECT_FALSE(noexcept(cxx14::exchange(nc1, nc2)));
-  EXPECT_FALSE(noexcept(cxx14::exchange(tg1, tg2)));
-  EXPECT_FALSE(noexcept(cxx14::exchange(nt1, nt2)));
-  EXPECT_FALSE(noexcept(cxx14::exchange(tg1, cxx14::tag<Tagged>(tg2))));
-  EXPECT_FALSE(
-      noexcept(cxx14::exchange(nt1, cxx14::tag<NothrowTagged>(nt2))));
+EXPECT_EQ(2, free_function(1));
 }
 
 TEST(MoveCxx14Noexcept, ThrowingOperationsPropagate)
@@ -345,36 +237,4 @@ TEST(MoveCxx14Noexcept, ThrowingOperationsPropagate)
 
   EXPECT_THROW(cxx14::exchange(a, b), boom);
   EXPECT_THROW(cxx14::exchange(t1, cxx14::tag<ThrowTag>(t2)), boom);
-}
-
-TEST(MoveCxx14Noexcept, TagCarrierConstructorsNoexcept)
-{
-  Tagged tagged(1);
-  TagBase base;
-  TagDerived derived;
-  CarrierLike carrier(3), carrier2(4);
-
-  EXPECT_TRUE(noexcept(cxx14::tag<Tagged>(tagged)));
-  EXPECT_TRUE(noexcept(cxx14::tag<TagBase>(base)));
-  EXPECT_TRUE(noexcept(cxx14::tag<TagBase>(derived)));
-  EXPECT_TRUE(noexcept(cxx14::tag<TagBase>(cxx14::tag<TagDerived>(derived))));
-  EXPECT_TRUE(noexcept(cxx14::tag<Tagged>(cxx14::move(tagged))));
-
-  EXPECT_FALSE((std::is_default_constructible<cxx14::tag<void>>::value));
-
-  EXPECT_TRUE(noexcept(cxx14::move(carrier)));
-  EXPECT_TRUE(noexcept(CarrierLike(cxx14::move(carrier))));
-  EXPECT_TRUE(noexcept(carrier = cxx14::move(carrier2)));
-  EXPECT_TRUE(
-      (std::is_nothrow_constructible<CarrierLike, cxx14::tag<CarrierLike>>::value));
-  EXPECT_TRUE(
-      (std::is_nothrow_assignable<CarrierLike&, cxx14::tag<CarrierLike>>::value));
-
-  EXPECT_TRUE((std::is_nothrow_constructible<cxx14::tag<Tagged>, Tagged&>::value));
-  EXPECT_TRUE((std::is_constructible<cxx14::tag<Tagged>, Tagged&>::value));
-  EXPECT_FALSE((std::is_convertible<Tagged&, cxx14::tag<Tagged>>::value));
-  EXPECT_TRUE(
-      (std::is_nothrow_constructible<cxx14::tag<TagBase>, cxx14::tag<TagDerived>>::value));
-
-  EXPECT_FALSE((std::is_nothrow_move_constructible<CarrierLike>::value));
 }

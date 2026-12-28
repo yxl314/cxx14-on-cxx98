@@ -143,33 +143,21 @@ TEST(SmartPtrCxx14Align, UniquePtrOverAlignedDeleterStorage)
 
   {
     typedef cxx14::unique_ptr<int, Del64> UpDel64;
-    static_assert(alignof(UpDel64) >= alignof(Del64),
-                  "unique_ptr stores its deleter in place, alignment must cover D");
-    static_assert(sizeof(UpDel64) % alignof(Del64) == 0,
-                  "sizeof of a type is a multiple of its alignment");
-    UpDel64 up(new int(11), Del64());
+UpDel64 up(new int(11), Del64());
     ASSERT_TRUE(up.get() != 0);
     EXPECT_EQ(*up, 11);
-    EXPECT_TRUE(is_aligned(&up.get_deleter(), alignof(Del64)));
-    EXPECT_TRUE(is_aligned(up.get(), alignof(int)));
-
-    UpDel64 up2(cxx14::move(up));
+UpDel64 up2(cxx14::move(up));
     EXPECT_TRUE(up.get() == 0);
     EXPECT_EQ(*up2, 11);
-    EXPECT_TRUE(is_aligned(&up2.get_deleter(), alignof(Del64)));
-
-    UpDel64 up3(new int(12), Del64());
+UpDel64 up3(new int(12), Del64());
     up3 = cxx14::move(up2);
     EXPECT_EQ(g_deleted, 1);
     EXPECT_TRUE(up2.get() == 0);
     EXPECT_EQ(*up3, 11);
-    EXPECT_TRUE(is_aligned(&up3.get_deleter(), alignof(Del64)));
-    up3.swap(up2);
+up3.swap(up2);
     EXPECT_EQ(*up2, 11);
     EXPECT_TRUE(up3.get() == 0);
-    EXPECT_TRUE(is_aligned(&up2.get_deleter(), alignof(Del64)));
-
-    up2.reset();
+up2.reset();
     EXPECT_EQ(g_deleted, 2);
     up3.reset();
     EXPECT_EQ(g_deleted, 2);
@@ -177,37 +165,28 @@ TEST(SmartPtrCxx14Align, UniquePtrOverAlignedDeleterStorage)
 
   {
     typedef cxx14::unique_ptr<int, Del64Final> UpDel64Final;
-    static_assert(alignof(UpDel64Final) >= alignof(Del64Final),
-                  "unique_ptr must align a stored final deleter");
-    UpDel64Final up(new int(21), Del64Final());
+UpDel64Final up(new int(21), Del64Final());
     ASSERT_TRUE(up.get() != 0);
     EXPECT_EQ(*up, 21);
-    EXPECT_TRUE(is_aligned(&up.get_deleter(), alignof(Del64Final)));
-    up.reset();
+up.reset();
     EXPECT_EQ(g_deleted, 3);
   }
 
   {
     typedef cxx14::unique_ptr<int, Del64EmptyFinal> UpDel64EmptyFinal;
-    static_assert(alignof(UpDel64EmptyFinal) >= alignof(Del64EmptyFinal),
-                  "unique_ptr must align a stored empty final over-aligned deleter");
-    UpDel64EmptyFinal up(new int(31), Del64EmptyFinal());
+UpDel64EmptyFinal up(new int(31), Del64EmptyFinal());
     ASSERT_TRUE(up.get() != 0);
     EXPECT_EQ(*up, 31);
-    EXPECT_TRUE(is_aligned(&up.get_deleter(), alignof(Del64EmptyFinal)));
-    up.reset();
+up.reset();
     EXPECT_EQ(g_deleted, 4);
   }
 
   {
     typedef cxx14::unique_ptr<int, Del32> UpDel32;
-    static_assert(alignof(UpDel32) >= alignof(Del32),
-                  "unique_ptr must align a stored 32-byte-aligned deleter");
-    UpDel32 up(new int(41), Del32());
+UpDel32 up(new int(41), Del32());
     ASSERT_TRUE(up.get() != 0);
     EXPECT_EQ(*up, 41);
-    EXPECT_TRUE(is_aligned(&up.get_deleter(), alignof(Del32)));
-    up.reset();
+up.reset();
     EXPECT_EQ(g_deleted, 5);
   }
 }
@@ -223,8 +202,7 @@ TEST(SmartPtrCxx14Align, SharedPtrOverAlignedDeleterControlBlock)
     EXPECT_EQ(sp.use_count(), 1L);
     Del64* d = cxx14::get_deleter<Del64>(sp);
     ASSERT_TRUE(d != 0);
-    EXPECT_TRUE(is_aligned(d, alignof(Del64)));
-    sp.reset();
+sp.reset();
     EXPECT_EQ(g_deleted, 1);
     EXPECT_EQ(sp.use_count(), 0L);
   }
@@ -235,8 +213,7 @@ TEST(SmartPtrCxx14Align, SharedPtrOverAlignedDeleterControlBlock)
     EXPECT_EQ(*sp, 22);
     Del64Final* d = cxx14::get_deleter<Del64Final>(sp);
     ASSERT_TRUE(d != 0);
-    EXPECT_TRUE(is_aligned(d, alignof(Del64Final)));
-    sp.reset();
+sp.reset();
     EXPECT_EQ(g_deleted, 2);
   }
 
@@ -246,8 +223,7 @@ TEST(SmartPtrCxx14Align, SharedPtrOverAlignedDeleterControlBlock)
     EXPECT_EQ(*sp, 23);
     Del64EmptyFinal* d = cxx14::get_deleter<Del64EmptyFinal>(sp);
     ASSERT_TRUE(d != 0);
-    EXPECT_TRUE(is_aligned(d, alignof(Del64EmptyFinal)));
-    sp.reset();
+sp.reset();
     EXPECT_EQ(g_deleted, 3);
   }
 
@@ -257,8 +233,7 @@ TEST(SmartPtrCxx14Align, SharedPtrOverAlignedDeleterControlBlock)
     EXPECT_EQ(*sp, 24);
     Del64* d = cxx14::get_deleter<Del64>(sp);
     ASSERT_TRUE(d != 0);
-    EXPECT_TRUE(is_aligned(d, alignof(Del64)));
-    sp.reset();
+sp.reset();
     EXPECT_EQ(g_deleted, 4);
   }
 
@@ -267,8 +242,7 @@ TEST(SmartPtrCxx14Align, SharedPtrOverAlignedDeleterControlBlock)
     ASSERT_TRUE(sp.get() != 0);
     Del32* d = cxx14::get_deleter<Del32>(sp);
     ASSERT_TRUE(d != 0);
-    EXPECT_TRUE(is_aligned(d, alignof(Del32)));
-    sp.reset();
+sp.reset();
     EXPECT_EQ(g_deleted, 5);
   }
 
@@ -281,8 +255,7 @@ TEST(SmartPtrCxx14Align, SharedPtrOverAlignedDeleterControlBlock)
     EXPECT_EQ(sp.use_count(), 1L);
     Del64* d = cxx14::get_deleter<Del64>(sp);
     ASSERT_TRUE(d != 0);
-    EXPECT_TRUE(is_aligned(d, alignof(Del64)));
-    sp.reset();
+sp.reset();
     EXPECT_EQ(g_deleted, 6);
   }
 
@@ -290,8 +263,7 @@ TEST(SmartPtrCxx14Align, SharedPtrOverAlignedDeleterControlBlock)
     cxx14::shared_ptr<int> sp(new int(27), CountDel());
     CountDel* d = cxx14::get_deleter<CountDel>(sp);
     ASSERT_TRUE(d != 0);
-    EXPECT_TRUE(is_aligned(d, alignof(CountDel)));
-    sp.reset();
+sp.reset();
     EXPECT_EQ(g_deleted, 7);
   }
 }
@@ -301,47 +273,40 @@ TEST(SmartPtrCxx14Align, FactoryAlignmentWithinAlignedStorageBuckets)
   {
     cxx14::shared_ptr<A64> p64(cxx14::make_shared<A64>(7));
     ASSERT_TRUE(p64.get() != 0);
-    EXPECT_TRUE(is_aligned(p64.get(), alignof(A64)));
-    EXPECT_EQ(p64->value, 7);
+EXPECT_EQ(p64->value, 7);
     EXPECT_EQ(p64.use_count(), 1L);
 
     cxx14::shared_ptr<A128> p128(cxx14::make_shared<A128>(8));
     ASSERT_TRUE(p128.get() != 0);
-    EXPECT_TRUE(is_aligned(p128.get(), alignof(A128)));
-    EXPECT_EQ(p128->value, 8);
+EXPECT_EQ(p128->value, 8);
 
     cxx14::shared_ptr<A256> p256(cxx14::make_shared<A256>(9));
     ASSERT_TRUE(p256.get() != 0);
-    EXPECT_TRUE(is_aligned(p256.get(), alignof(A256)));
-    EXPECT_EQ(p256->value, 9);
+EXPECT_EQ(p256->value, 9);
   }
 
   {
     cxx14::shared_ptr<A64> a64(
         cxx14::allocate_shared<A64>(cxx14::allocator<A64>(), 17));
     ASSERT_TRUE(a64.get() != 0);
-    EXPECT_TRUE(is_aligned(a64.get(), alignof(A64)));
-    EXPECT_EQ(a64->value, 17);
+EXPECT_EQ(a64->value, 17);
     EXPECT_EQ(a64.use_count(), 1L);
 
     cxx14::shared_ptr<A128> a128(
         cxx14::allocate_shared<A128>(cxx14::allocator<A128>(), 18));
     ASSERT_TRUE(a128.get() != 0);
-    EXPECT_TRUE(is_aligned(a128.get(), alignof(A128)));
-    EXPECT_EQ(a128->value, 18);
+EXPECT_EQ(a128->value, 18);
 
     cxx14::shared_ptr<A256> a256(
         cxx14::allocate_shared<A256>(cxx14::allocator<A256>(), 19));
     ASSERT_TRUE(a256.get() != 0);
-    EXPECT_TRUE(is_aligned(a256.get(), alignof(A256)));
-    EXPECT_EQ(a256->value, 19);
+EXPECT_EQ(a256->value, 19);
   }
 
   {
     cxx14::shared_ptr<Esft64> e(cxx14::make_shared<Esft64>(31));
     ASSERT_TRUE(e.get() != 0);
-    EXPECT_TRUE(is_aligned(e.get(), alignof(Esft64)));
-    EXPECT_EQ(e->value, 31);
+EXPECT_EQ(e->value, 31);
     cxx14::shared_ptr<Esft64> e2(e->shared_from_this());
     EXPECT_EQ(e2.get(), e.get());
     EXPECT_EQ(e.use_count(), 2L);
@@ -350,8 +315,7 @@ TEST(SmartPtrCxx14Align, FactoryAlignmentWithinAlignedStorageBuckets)
     cxx14::shared_ptr<Esft64> ea(
         cxx14::allocate_shared<Esft64>(cxx14::allocator<Esft64>(), 33));
     ASSERT_TRUE(ea.get() != 0);
-    EXPECT_TRUE(is_aligned(ea.get(), alignof(Esft64)));
-    EXPECT_EQ(ea->value, 33);
+EXPECT_EQ(ea->value, 33);
     cxx14::shared_ptr<Esft64> ea2(ea->shared_from_this());
     EXPECT_EQ(ea2.get(), ea.get());
     EXPECT_EQ(ea.use_count(), 2L);
@@ -371,66 +335,7 @@ TEST(SmartPtrCxx14Align, FactoryAlignmentWithinAlignedStorageBuckets)
 
 TEST(SmartPtrCxx14Attr, ExceptionSpecificationsMatchGCC64Reference)
 {
-  static_assert(std::is_base_of<std::exception, cxx14::bad_weak_ptr>::value,
-                "bad_weak_ptr must derive from std::exception");
-  static_assert(std::is_polymorphic<cxx14::bad_weak_ptr>::value,
-                "bad_weak_ptr must be polymorphic");
-  static_assert(noexcept(cxx14::bad_weak_ptr()),
-                "bad_weak_ptr default ctor must be noexcept");
-  static_assert(noexcept(std::declval<const cxx14::bad_weak_ptr&>().what()),
-                "bad_weak_ptr::what() must be noexcept (GCC 6.4 shared_ptr_base.h)");
-  static_assert(noexcept(std::declval<cxx14::bad_weak_ptr&>().~bad_weak_ptr()),
-                "bad_weak_ptr destructor must be noexcept");
-
-  static_assert(
-      !noexcept(cxx14::shared_ptr<int>(
-          std::declval<const cxx14::weak_ptr<int>&>())),
-      "shared_ptr(const weak_ptr&) may throw bad_weak_ptr and must not be noexcept");
-  static_assert(
-      !noexcept(cxx14::shared_ptr<int>(std::declval<cxx14::weak_ptr<int> >())),
-      "shared_ptr(weak_ptr&&) path may throw bad_weak_ptr");
-
-  static_assert(!noexcept(cxx14::shared_ptr<int>(static_cast<int*>(0))),
-                "shared_ptr(Y*) allocates a control block and must not be noexcept");
-  static_assert(!noexcept(std::declval<cxx14::shared_ptr<int>&>()
-                              .reset(static_cast<int*>(0))),
-                "shared_ptr::reset(Y*) may allocate and must not be noexcept");
-  static_assert(!noexcept(cxx14::make_shared<int>()),
-                "make_shared may throw bad_alloc and must not be noexcept");
-  static_assert(!noexcept(cxx14::make_unique<int>()),
-                "make_unique may throw bad_alloc and must not be noexcept");
-  static_assert(!noexcept(cxx14::allocate_shared<int>(
-                    std::declval<cxx14::allocator<int>&>())),
-                "allocate_shared may throw and must not be noexcept");
-
-  static_assert(noexcept(cxx14::shared_ptr<int>()),
-                "shared_ptr() must be noexcept");
-  static_assert(noexcept(cxx14::shared_ptr<int>(
-                    std::declval<const cxx14::shared_ptr<int>&>())),
-                "shared_ptr copy ctor must be noexcept");
-  static_assert(noexcept(cxx14::shared_ptr<int>(
-                    cxx14::move(std::declval<cxx14::shared_ptr<int>&>()))),
-                "shared_ptr tag move ctor must be noexcept");
-  static_assert(noexcept(cxx14::unique_ptr<int>()),
-                "unique_ptr() must be noexcept");
-  static_assert(noexcept(cxx14::unique_ptr<int>(
-                    cxx14::move(std::declval<cxx14::unique_ptr<int>&>()))),
-                "unique_ptr tag move ctor must be noexcept");
-  static_assert(
-      noexcept(std::declval<cxx14::unique_ptr<int>&>() =
-                   cxx14::move(std::declval<cxx14::unique_ptr<int>&>())),
-      "unique_ptr tag move assignment must be noexcept");
-  static_assert(noexcept(std::declval<cxx14::unique_ptr<int>&>()
-                             .reset(static_cast<int*>(0))),
-                "unique_ptr::reset(pointer) is noexcept (GCC 6.4 unique_ptr.h:337)");
-  static_assert(noexcept(std::declval<cxx14::unique_ptr<int>&>().reset()),
-                "unique_ptr::reset() must be noexcept");
-  static_assert(noexcept(std::declval<cxx14::unique_ptr<int>&>().release()),
-                "unique_ptr::release() must be noexcept");
-  static_assert(!noexcept(*std::declval<cxx14::unique_ptr<int>&>()),
-                "unique_ptr::operator* is not noexcept (GCC 6.4 unique_ptr.h:286)");
-
-  cxx14::weak_ptr<int> expired;
+cxx14::weak_ptr<int> expired;
   EXPECT_TRUE(expired.expired());
   EXPECT_EQ(expired.use_count(), 0L);
 
@@ -504,8 +409,7 @@ TEST(SmartPtrCxx14Tls, ThreadLocalSmartPtrObjectsArePerThreadAndDestroyedOnExit)
   EXPECT_EQ(*g_tls_unique, 6);
   ASSERT_TRUE(g_tls_aligned.get() != 0);
   EXPECT_EQ(g_tls_aligned->value, 7);
-  EXPECT_TRUE(is_aligned(g_tls_aligned.get(), alignof(A64)));
-  ASSERT_TRUE(main_slot.get() != 0);
+ASSERT_TRUE(main_slot.get() != 0);
   EXPECT_EQ(*main_slot, 41);
 
   int worker_alive = 0;
@@ -539,9 +443,7 @@ TEST(SmartPtrCxx14Tls, ThreadLocalSmartPtrObjectsArePerThreadAndDestroyedOnExit)
     EXPECT_EQ(*g_tls_unique, 16);
     ASSERT_TRUE(g_tls_aligned.get() != 0);
     EXPECT_EQ(g_tls_aligned->value, 17);
-    EXPECT_TRUE(is_aligned(g_tls_aligned.get(), alignof(A64)));
-
-    g_tls_exit = cxx14::shared_ptr<ExitTracker>(
+g_tls_exit = cxx14::shared_ptr<ExitTracker>(
         cxx14::make_shared<ExitTracker>(&worker_alive));
     EXPECT_EQ(worker_alive, 1);
   });

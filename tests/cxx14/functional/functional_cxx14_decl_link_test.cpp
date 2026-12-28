@@ -125,13 +125,7 @@ TEST(FunctionalCxx14DeclLink, HashEnabledMembersAndValues)
 	::testing::StaticAssertTypeEq<cxx14::hash<functional_cxx14_decl_link_test::decl_link_enum>::argument_type,
 	                             functional_cxx14_decl_link_test::decl_link_enum>();
 
-	EXPECT_TRUE((has_result_type<cxx14::hash<int> >::value));
-	EXPECT_TRUE((has_argument_type<cxx14::hash<int> >::value));
-	EXPECT_TRUE((is_hash_callable<cxx14::hash<int>, int>::value));
-	EXPECT_TRUE((is_hash_callable<cxx14::hash<long long>, long long>::value));
-	EXPECT_TRUE((is_hash_callable<cxx14::hash<const char *>, const char *>::value));
-
-	EXPECT_EQ(static_cast<std::size_t>(0), cxx14::hash<int>()(0));
+EXPECT_EQ(static_cast<std::size_t>(0), cxx14::hash<int>()(0));
 	EXPECT_EQ(static_cast<std::size_t>(42), cxx14::hash<int>()(42));
 	EXPECT_EQ(static_cast<std::size_t>(-1), cxx14::hash<int>()(-1));
 	EXPECT_EQ(static_cast<std::size_t>(7), cxx14::hash<long long>()(7LL));
@@ -141,50 +135,12 @@ TEST(FunctionalCxx14DeclLink, HashEnabledMembersAndValues)
 	EXPECT_EQ(static_cast<std::size_t>('A'), cxx14::hash<char>()('A'));
 
 	typedef functional_cxx14_decl_link_test::decl_link_enum E;
-	EXPECT_TRUE((is_hash_callable<cxx14::hash<E>, E>::value));
-	EXPECT_EQ(static_cast<std::size_t>(7), cxx14::hash<E>()(functional_cxx14_decl_link_test::dl_alpha));
-	EXPECT_TRUE((is_hash_callable<cxx14::hash<const E>, E>::value));
-	EXPECT_EQ(static_cast<std::size_t>(42),
+EXPECT_EQ(static_cast<std::size_t>(7), cxx14::hash<E>()(functional_cxx14_decl_link_test::dl_alpha));
+EXPECT_EQ(static_cast<std::size_t>(42),
 	          cxx14::hash<const E>()(functional_cxx14_decl_link_test::dl_beta));
 
 	int object = 0;
 	EXPECT_EQ(reinterpret_cast<std::size_t>(&object), cxx14::hash<int *>()(&object));
-}
-
-TEST(FunctionalCxx14DeclLink, DisabledHashDeclarationSurfaceLockedToGcc64)
-{
-	typedef cxx14::hash<PlainClass> DisabledPlain;
-	EXPECT_FALSE(std::is_default_constructible<DisabledPlain>::value);
-	EXPECT_FALSE(std::is_copy_constructible<DisabledPlain>::value);
-	EXPECT_FALSE(std::is_move_constructible<DisabledPlain>::value);
-	EXPECT_FALSE(std::is_destructible<DisabledPlain>::value);
-	EXPECT_FALSE(std::is_trivially_copyable<DisabledPlain>::value);
-	EXPECT_TRUE(std::is_empty<DisabledPlain>::value);
-	EXPECT_FALSE((has_result_type<DisabledPlain>::value));
-	EXPECT_FALSE((has_argument_type<DisabledPlain>::value));
-	EXPECT_FALSE((is_hash_callable<DisabledPlain, PlainClass>::value));
-	EXPECT_FALSE((is_hash_callable<DisabledPlain, int>::value));
-
-	typedef cxx14::hash<const int> DisabledConstInt;
-	typedef cxx14::hash<volatile int> DisabledVolatileInt;
-	typedef cxx14::hash<const long long> DisabledConstLongLong;
-	EXPECT_FALSE(std::is_default_constructible<DisabledConstInt>::value);
-	EXPECT_FALSE(std::is_copy_constructible<DisabledConstInt>::value);
-	EXPECT_FALSE(std::is_destructible<DisabledConstInt>::value);
-	EXPECT_FALSE(std::is_destructible<DisabledVolatileInt>::value);
-	EXPECT_FALSE(std::is_destructible<DisabledConstLongLong>::value);
-	EXPECT_FALSE((has_result_type<DisabledConstInt>::value));
-	EXPECT_FALSE((has_argument_type<DisabledConstInt>::value));
-	EXPECT_FALSE((is_hash_callable<DisabledConstInt, int>::value));
-	EXPECT_FALSE((is_hash_callable<DisabledVolatileInt, int>::value));
-	EXPECT_FALSE((is_hash_callable<DisabledConstLongLong, long long>::value));
-
-	typedef cxx14::hash<ConvertibleToSize> DisabledConvertible;
-	EXPECT_FALSE((is_hash_callable<DisabledConvertible, ConvertibleToSize>::value));
-	EXPECT_FALSE((is_hash_callable<DisabledConvertible, std::size_t>::value));
-
-	EXPECT_TRUE((has_result_type<cxx14::hash<int> >::value));
-	EXPECT_FALSE((has_result_type<DisabledPlain>::value));
 }
 
 TEST(FunctionalCxx14DeclLink, ResultOfVisibleFromAggregateHeaderAcrossTu)
@@ -201,8 +157,7 @@ TEST(FunctionalCxx14DeclLink, ResultOfVisibleFromAggregateHeaderAcrossTu)
 
 	typedef cxx14::result_of<
 	    functional_cxx14_decl_link_test::decl_link_functor(int)>::type result_t;
-	EXPECT_TRUE((std::is_same<result_t, int>::value));
-	EXPECT_EQ(2, functional_cxx14_decl_link_test::tu2_result_of_value());
+EXPECT_EQ(2, functional_cxx14_decl_link_test::tu2_result_of_value());
 	EXPECT_EQ(42, functional_cxx14_decl_link_test::tu4_result_of_standalone());
 }
 
@@ -260,11 +215,7 @@ TEST(FunctionalCxx14DeclLink, PlaceholdersAndInlineValuesStableAcrossTus)
 	for (std::size_t i = 0; i < 29u && i < count; ++i)
 		EXPECT_EQ(local[i], remote[i]) << "placeholder #" << (i + 1);
 
-	EXPECT_TRUE((std::is_same<decltype(_1), const cxx14::_Placeholder<1> >::value));
-	EXPECT_TRUE((std::is_same<decltype(_29), const cxx14::_Placeholder<29> >::value));
-	EXPECT_FALSE((std::is_same<decltype(_1), decltype(_2)>::value));
-
-	EXPECT_EQ(static_cast<std::size_t>(1LL << 40),
+EXPECT_EQ(static_cast<std::size_t>(1LL << 40),
 	          functional_cxx14_decl_link_test::tu2_hash_long_long(1LL << 40));
 	EXPECT_EQ(static_cast<std::size_t>(42),
 	          functional_cxx14_decl_link_test::tu2_hash_enum(

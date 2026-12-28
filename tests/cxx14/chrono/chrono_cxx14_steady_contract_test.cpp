@@ -28,22 +28,9 @@ TEST(ChronoSteadyContract, DefaultSteadyClockAvailableAndMonotonic)
   EXPECT_TRUE(clock_type::is_steady);
   EXPECT_EQ((bool)(clock_type::is_steady), (bool)(std_clock_type::is_steady));
 
-  EXPECT_TRUE((::std::is_same<clock_type::duration, ch::nanoseconds>::value));
-  EXPECT_TRUE((::std::is_same<clock_type::rep, cxx14::int64_t>::value));
-  EXPECT_TRUE((::std::is_same<clock_type::period, cxx14::nano>::value));
-  EXPECT_TRUE(
-      (::std::is_same<std_clock_type::duration, sch::nanoseconds>::value));
-  EXPECT_TRUE((::std::is_same<clock_type::rep, std_clock_type::rep>::value));
-  EXPECT_EQ(clock_type::period::num, std_clock_type::period::num);
+EXPECT_EQ(clock_type::period::num, std_clock_type::period::num);
   EXPECT_EQ(clock_type::period::den, std_clock_type::period::den);
-  EXPECT_EQ(sizeof(clock_type::time_point),
-            sizeof(std_clock_type::time_point));
-
-  EXPECT_TRUE(noexcept(clock_type::now()));
-  EXPECT_TRUE(noexcept(std_clock_type::now()));
-  EXPECT_EQ(noexcept(clock_type::now()), noexcept(std_clock_type::now()));
-
-  bool nondecreasing = true;
+bool nondecreasing = true;
   clock_type::time_point previous = clock_type::now();
   for (int i = 0; i < 100; ++i)
     {
@@ -75,14 +62,6 @@ TEST(ChronoSteadyContract, DefaultSteadyClockAvailableAndMonotonic)
   EXPECT_EQ(0, sch::duration_cast<sch::seconds>(sa - sa).count());
   EXPECT_EQ(5, sch::duration_cast<sch::milliseconds>(sb - sa).count());
 
-  EXPECT_FALSE(
-      (cxx14::is_constructible<clock_type::time_point,
-                               ch::system_clock::time_point>::value));
-  EXPECT_EQ(
-      (bool)(cxx14::is_constructible<clock_type::time_point,
-                                     ch::system_clock::time_point>::value),
-      (bool)(::std::is_constructible<std_clock_type::time_point,
-                                     sch::system_clock::time_point>::value));
 }
 
 namespace

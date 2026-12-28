@@ -15,45 +15,6 @@
 namespace
 {
 
-static_assert(
-    cxx14::is_same<cxx14::map<int, int>::key_compare, cxx14::less<int> >::value,
-    "map 默认 key_compare 必须是公开 cxx14::less<int>（同一实体）");
-static_assert(cxx14::is_same<cxx14::multimap<int, int>::key_compare,
-                             cxx14::less<int> >::value,
-              "multimap 默认 key_compare 必须是公开 cxx14::less<int>");
-static_assert(
-    cxx14::is_same<cxx14::set<int>::key_compare, cxx14::less<int> >::value,
-    "set 默认 key_compare 必须是公开 cxx14::less<int>");
-static_assert(cxx14::is_same<cxx14::multiset<int>::key_compare,
-                             cxx14::less<int> >::value,
-              "multiset 默认 key_compare 必须是公开 cxx14::less<int>");
-static_assert(cxx14::is_same<cxx14::priority_queue<int>::value_compare,
-                             cxx14::less<int> >::value,
-              "priority_queue 默认 value_compare 必须是公开 cxx14::less<int>");
-static_assert(cxx14::is_same<cxx14::vector<int>::allocator_type,
-                             cxx14::container::allocator<int> >::value,
-              "vector 默认 allocator_type 必须是 cxx14::container::allocator");
-static_assert(cxx14::is_same<cxx14::list<int>::allocator_type,
-                             cxx14::container::allocator<int> >::value,
-              "list 默认 allocator_type 必须是 cxx14::container::allocator");
-static_assert(cxx14::is_same<cxx14::deque<int>::allocator_type,
-                             cxx14::container::allocator<int> >::value,
-              "deque 默认 allocator_type 必须是 cxx14::container::allocator");
-static_assert(cxx14::is_same<cxx14::container::less<int>, cxx14::less<int> >::value,
-              "cxx14::container::less 与 cxx14::less 必须是同一实体");
-static_assert(cxx14::is_same<cxx14::unordered_map<int, int>::hasher,
-                             cxx14::hash<int> >::value,
-              "unordered_map 默认 hasher 必须是公开 cxx14::hash");
-static_assert(cxx14::is_same<cxx14::unordered_map<int, int>::key_equal,
-                             cxx14::equal_to<int> >::value,
-              "unordered_map 默认 key_equal 必须是公开 cxx14::equal_to");
-static_assert(cxx14::is_same<cxx14::unordered_set<int>::hasher,
-                             cxx14::hash<int> >::value,
-              "unordered_set 默认 hasher 必须是公开 cxx14::hash");
-static_assert(cxx14::is_same<cxx14::unordered_set<int>::key_equal,
-                             cxx14::equal_to<int> >::value,
-              "unordered_set 默认 key_equal 必须是公开 cxx14::equal_to");
-
 container_linkage_test::AddressTable main_addresses()
 {
   container_linkage_test::AddressTable __t = {

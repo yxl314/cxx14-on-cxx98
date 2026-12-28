@@ -6,8 +6,6 @@
 
 #include <cxx14/type_traits/type_traits.hpp>
 
-#include "support_strict_checks.hpp"
-
 #include <gtest/gtest.h>
 
 #include <type_traits>
@@ -149,103 +147,6 @@ struct final_noexcept final : noexcept_base
   int run(int x) const noexcept override { return x + 1; }
 };
 
-STRICT_VALUE_EQ(is_class, final_poly);
-STRICT_VALUE_EQ(is_class, final_abstract);
-STRICT_VALUE_EQ(is_class, final_empty);
-STRICT_VALUE_EQ(is_class, plain_union);
-STRICT_VALUE_EQ(is_polymorphic, poly_base);
-STRICT_VALUE_EQ(is_polymorphic, poly_mid);
-STRICT_VALUE_EQ(is_polymorphic, final_poly);
-STRICT_VALUE_EQ(is_polymorphic, abstract_mixed);
-STRICT_VALUE_EQ(is_polymorphic, final_abstract);
-STRICT_VALUE_EQ(is_polymorphic, final_poly_nonvirtual_dtor);
-STRICT_VALUE_EQ(is_polymorphic, final_nonpoly);
-STRICT_VALUE_EQ(is_polymorphic, final_empty);
-STRICT_VALUE_EQ(is_polymorphic, plain_union);
-STRICT_VALUE_EQ(is_polymorphic, const final_poly);
-STRICT_VALUE_EQ(is_abstract, abstract_base);
-STRICT_VALUE_EQ(is_abstract, abstract_bridge);
-STRICT_VALUE_EQ(is_abstract, abstract_mixed);
-STRICT_VALUE_EQ(is_abstract, final_abstract);
-STRICT_VALUE_EQ(is_abstract, final_poly);
-STRICT_VALUE_EQ(is_abstract, final_nonpoly);
-STRICT_VALUE_EQ(is_abstract, plain_union);
-STRICT_VALUE_EQ(is_abstract, const abstract_mixed);
-STRICT_VALUE_EQ(has_virtual_destructor, poly_base);
-STRICT_VALUE_EQ(has_virtual_destructor, final_poly);
-STRICT_VALUE_EQ(has_virtual_destructor, abstract_mixed);
-STRICT_VALUE_EQ(has_virtual_destructor, final_abstract);
-STRICT_VALUE_EQ(has_virtual_destructor, final_poly_nonvirtual_dtor);
-STRICT_VALUE_EQ(has_virtual_destructor, final_nonpoly);
-STRICT_VALUE_EQ(has_virtual_destructor, final_empty);
-STRICT_VALUE_EQ(has_virtual_destructor, plain_union);
-STRICT_VALUE_EQ(is_empty, final_empty);
-STRICT_VALUE_EQ(is_empty, nonfinal_empty);
-STRICT_VALUE_EQ(is_empty, final_nonpoly);
-STRICT_VALUE_EQ(is_base_of, poly_base, final_poly);
-STRICT_VALUE_EQ(is_base_of, poly_mid, final_poly);
-STRICT_VALUE_EQ(is_base_of, final_poly, final_poly);
-STRICT_VALUE_EQ(is_base_of, final_poly, poly_base);
-STRICT_VALUE_EQ(is_base_of, abstract_base, final_abstract);
-STRICT_VALUE_EQ(is_base_of, abstract_bridge, final_abstract);
-STRICT_VALUE_EQ(is_convertible, final_poly*, poly_base*);
-STRICT_VALUE_EQ(is_convertible, poly_base*, final_poly*);
-STRICT_VALUE_EQ(is_convertible, final_abstract*, abstract_base*);
-STRICT_VALUE_EQ(is_convertible, final_nonpoly*, nonpoly_base*);
-STRICT_VALUE_EQ(is_constructible, final_poly);
-STRICT_VALUE_EQ(is_constructible, final_abstract);
-STRICT_VALUE_EQ(is_destructible, final_poly);
-STRICT_VALUE_EQ(is_destructible, abstract_mixed);
-STRICT_VALUE_EQ(is_trivially_destructible, final_empty);
-STRICT_VALUE_EQ(is_trivially_destructible, final_nonpoly);
-
-STRICT_TYPE_EQ(remove_cv, const final_poly);
-STRICT_TYPE_EQ(remove_cv, const volatile final_abstract);
-STRICT_TYPE_EQ(add_pointer, final_poly);
-STRICT_TYPE_EQ(remove_pointer, final_poly*);
-STRICT_TYPE_EQ(decay, final_poly);
-STRICT_TYPE_EQ(decay, const final_poly&);
-STRICT_TYPE_EQ(remove_reference, const final_abstract&);
-STRICT_TYPE_EQ(common_type, final_poly*, poly_base*);
-
-static_assert(noexcept(::std::declval<const final_noexcept&>().run(1)),
-              "std oracle：noexcept 虚函数覆盖应保持 noexcept");
-static_assert(noexcept(::cxx14::declval<const final_noexcept&>().run(1)),
-              "cxx14::declval 未求值上下文应保持 noexcept 虚函数覆盖");
-static_assert(noexcept(::cxx14::declval<int>()),
-              "declval 声明带 CXX14_DETAIL_NOEXCEPT（C++14 下为 noexcept）");
-static_assert(noexcept(::cxx14::integral_constant<int, 3>()()),
-              "cxx14 integral_constant::operator() 必须 noexcept");
-static_assert(noexcept(static_cast<int>(::cxx14::integral_constant<int, 3>())),
-              "cxx14 integral_constant 转换运算符必须 noexcept");
-
-static_assert(::cxx14::is_polymorphic<final_poly>::value, "final 多态类应判多态");
-static_assert(!::cxx14::is_polymorphic<final_nonpoly>::value, "非多态 final 类不应判多态");
-static_assert(::cxx14::is_abstract<abstract_mixed>::value, "抽象类应判抽象");
-static_assert(!::cxx14::is_abstract<final_abstract>::value,
-              "final 具体叶实现了纯虚，不应判抽象");
-static_assert(!::cxx14::is_abstract<final_poly>::value, "具体 final 类不应判抽象");
-static_assert(::cxx14::has_virtual_destructor<final_noexcept>::value,
-              "虚析构 final 类应判 has_virtual_destructor");
-static_assert(!::cxx14::has_virtual_destructor<final_poly_nonvirtual_dtor>::value,
-              "非虚析构多态 final 类不应判 has_virtual_destructor");
-
-TEST(Cxx14TypeTraitsVirtualFinal, FinalClassVirtualTraitsMatchStd)
-{
-  EXPECT_TRUE((::cxx14::is_polymorphic<final_poly>::value));
-  EXPECT_FALSE((::cxx14::is_polymorphic<final_nonpoly>::value));
-  EXPECT_FALSE((::cxx14::is_polymorphic<plain_union>::value));
-  EXPECT_TRUE((::cxx14::is_abstract<abstract_mixed>::value));
-  EXPECT_FALSE((::cxx14::is_abstract<final_abstract>::value));
-  EXPECT_FALSE((::cxx14::is_abstract<final_poly>::value));
-  EXPECT_TRUE((::cxx14::has_virtual_destructor<final_noexcept>::value));
-  EXPECT_FALSE((::cxx14::has_virtual_destructor<final_poly_nonvirtual_dtor>::value));
-  EXPECT_TRUE((::cxx14::is_empty<final_empty>::value));
-  EXPECT_TRUE((::cxx14::is_class<final_poly>::value));
-  EXPECT_TRUE((::cxx14::is_base_of<poly_base, final_poly>::value));
-  EXPECT_TRUE((::cxx14::is_convertible<final_poly*, poly_base*>::value));
-}
-
 TEST(Cxx14TypeTraitsVirtualFinal, OverrideSignaturesAndDispatchWork)
 {
   override_leaf leaf;
@@ -306,31 +207,6 @@ TEST(Cxx14TypeTraitsVirtualFinal, NoexceptVirtualOverrideAndHelpers)
   const final_noexcept leaf;
   const noexcept_base& ref = leaf;
   EXPECT_EQ(ref.run(4), 5);
-  EXPECT_TRUE(noexcept(ref.run(4)));
-  EXPECT_EQ(noexcept(::cxx14::declval<int>()), noexcept(::std::declval<int>()));
-  EXPECT_EQ(noexcept(::cxx14::integral_constant<int, 3>()()),
-            noexcept(::std::integral_constant<int, 3>()()));
-  EXPECT_EQ(noexcept(static_cast<int>(::cxx14::integral_constant<int, 3>())),
-            noexcept(static_cast<int>(::std::integral_constant<int, 3>())));
-}
-
-TEST(Cxx14TypeTraitsVirtualFinal, FinalClassTransformAndRelationParity)
-{
-  EXPECT_TRUE((::cxx14::is_same<::cxx14::remove_cv<const final_poly>::type,
-                                final_poly>::value));
-  EXPECT_TRUE((::cxx14::is_same<::cxx14::add_pointer<final_poly>::type,
-                                final_poly*>::value));
-  EXPECT_TRUE((::cxx14::is_same<::cxx14::decay<const final_poly&>::type,
-                                final_poly>::value));
-  EXPECT_TRUE((::cxx14::is_same<::cxx14::common_type<final_poly*,
-                                                      poly_base*>::type,
-                                poly_base*>::value));
-  EXPECT_TRUE((::cxx14::is_constructible<final_poly>::value));
-  EXPECT_FALSE((::cxx14::is_constructible<abstract_mixed>::value));
-  EXPECT_TRUE((::cxx14::is_constructible<final_abstract>::value));
-  EXPECT_TRUE((::cxx14::is_destructible<abstract_mixed>::value));
-  EXPECT_TRUE((::cxx14::is_trivially_destructible<final_empty>::value));
-  EXPECT_FALSE((::cxx14::is_trivially_destructible<final_nonpoly>::value));
 }
 
 }

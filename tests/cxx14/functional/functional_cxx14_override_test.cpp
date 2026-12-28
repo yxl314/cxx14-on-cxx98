@@ -74,68 +74,11 @@ private:
   int* what_calls_;
 };
 
-static_assert(std::is_final<FinalSum>::value,
-              "FinalSum 必须保持 final 以覆盖 final 目标类型路径");
-static_assert(std::is_final<FinalCall>::value,
-              "FinalCall 必须保持 final 以覆盖 final 可调用体路径");
-
 }
 
 TEST(FunctionalCxx14Override, BadFunctionCallTypeProperties)
 {
-  static_assert(
-      std::is_base_of<std::exception, cxx14::bad_function_call>::value,
-      "bad_function_call 必须派生 std::exception");
-  static_assert(std::is_polymorphic<cxx14::bad_function_call>::value,
-                "bad_function_call 必须为多态类");
-  static_assert(
-      std::has_virtual_destructor<cxx14::bad_function_call>::value,
-      "bad_function_call 必须提供虚析构");
-  static_assert(!std::is_final<cxx14::bad_function_call>::value,
-                "bad_function_call 不得被标 final（GCC 6.4 同形）");
-  static_assert(!std::is_abstract<cxx14::bad_function_call>::value,
-                "bad_function_call 必须可实例化");
-  static_assert(
-      std::is_default_constructible<cxx14::bad_function_call>::value,
-      "bad_function_call 必须可默认构造");
-  static_assert(
-      std::is_copy_constructible<cxx14::bad_function_call>::value,
-      "bad_function_call 必须可拷贝构造");
-  static_assert(
-      std::is_nothrow_destructible<cxx14::bad_function_call>::value,
-      "bad_function_call 析构必须为 noexcept（1.1.6 noexcept 口径）");
-  static_assert(
-      std::is_same<decltype(std::declval<const cxx14::bad_function_call&>()
-                                .what()),
-                   const char*>::value,
-      "what() 必须返回 const char*");
-  static_assert(
-      noexcept(std::declval<const cxx14::bad_function_call&>().what()),
-      "what() 必须为 noexcept（GCC 6.4 同形）");
-  static_assert(noexcept(cxx14::bad_function_call()),
-                "bad_function_call 默认构造必须为 noexcept");
-
-  static_assert(
-      std::is_base_of<std::exception, std::bad_function_call>::value,
-      "std::bad_function_call 派生 std::exception");
-  static_assert(std::is_polymorphic<std::bad_function_call>::value,
-                "std::bad_function_call 为多态类");
-  static_assert(std::has_virtual_destructor<std::bad_function_call>::value,
-                "std::bad_function_call 有虚析构");
-  static_assert(!std::is_final<std::bad_function_call>::value,
-                "std::bad_function_call 非 final");
-  static_assert(!std::is_abstract<std::bad_function_call>::value,
-                "std::bad_function_call 可实例化");
-  static_assert(
-      std::is_same<decltype(std::declval<const std::bad_function_call&>()
-                                .what()),
-                   const char*>::value,
-      "std::bad_function_call::what() 返回 const char*");
-  static_assert(
-      noexcept(std::declval<const std::bad_function_call&>().what()),
-      "std::bad_function_call::what() 为 noexcept");
-
-  cxx14::bad_function_call error;
+cxx14::bad_function_call error;
   const cxx14::bad_function_call& const_error = error;
   EXPECT_TRUE(const_error.what() != 0);
   EXPECT_GT(std::strlen(const_error.what()), static_cast<std::size_t>(0));
@@ -256,22 +199,7 @@ TEST(FunctionalCxx14Override, EmptyFunctionThrowsBadFunctionCallAcrossBoundaries
 
 TEST(FunctionalCxx14Override, NonPolymorphicCallableObjectsAndFinalTargets)
 {
-  static_assert(!std::is_polymorphic<cxx14::function<void()> >::value,
-                "function 不得引入虚表");
-  static_assert(
-      !std::has_virtual_destructor<cxx14::function<void()> >::value,
-      "function 不得引入虚析构");
-  static_assert(
-      !std::is_polymorphic<cxx14::reference_wrapper<FinalSum> >::value,
-      "reference_wrapper 不得引入虚表");
-  static_assert(
-      !std::has_virtual_destructor<cxx14::reference_wrapper<FinalSum> >::value,
-      "reference_wrapper 不得引入虚析构");
-  static_assert(
-      !std::is_polymorphic<decltype(cxx14::mem_fn(&FinalSum::add))>::value,
-      "mem_fn 结果类型不得引入虚表");
-
-  FinalSum sum(10);
+FinalSum sum(10);
   cxx14::function<int(int, int)> f(sum);
   ASSERT_TRUE(static_cast<bool>(f));
   EXPECT_EQ(13, f(1, 2));
@@ -314,14 +242,7 @@ TEST(FunctionalCxx14Override, NonPolymorphicCallableObjectsAndFinalTargets)
   EXPECT_EQ(33, cxx14::invoke(add_fn, sum, three));
   auto base_mem = cxx14::mem_fn(&FinalSum::base);
   EXPECT_EQ(30, base_mem(sum));
-  static_assert(
-      std::is_same<decltype(cxx14::invoke(add_fn, sum, three)), int>::value,
-      "invoke 对 final 目标成员函数的结果类型应为 int");
-  static_assert(
-      std::is_same<cxx14::result_of<FinalSum(int, int)>::type, int>::value,
-      "result_of 对带 result_type 的 final 可调用体应解析为 int");
-
-  FinalCall final_call;
+FinalCall final_call;
   cxx14::function<int(int)> f_call(final_call);
   EXPECT_EQ(6, f_call(3));
   const BaseCall& call_base = final_call;

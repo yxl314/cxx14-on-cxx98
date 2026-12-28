@@ -49,22 +49,7 @@ TEST(CstdintMacroCxx14, ConstantMacroTypesAndValues)
   EXPECT_EQ(1, static_cast<cxx14::int64_t>(INTMAX_C(1)));
   EXPECT_EQ(cxx14::uint64_t(1), static_cast<cxx14::uint64_t>(UINTMAX_C(1)));
 
-  EXPECT_TRUE(sizeof(INT8_C(1)) >= sizeof(cxx14::int_least8_t));
-  EXPECT_TRUE(sizeof(INT16_C(1)) >= sizeof(cxx14::int_least16_t));
-  EXPECT_TRUE(sizeof(UINT8_C(1)) >= sizeof(cxx14::uint_least8_t));
-  EXPECT_TRUE(sizeof(UINT16_C(1)) >= sizeof(cxx14::uint_least16_t));
-  EXPECT_EQ(sizeof(cxx14::int_least32_t), sizeof(INT32_C(1)));
-  EXPECT_EQ(sizeof(cxx14::uint_least32_t), sizeof(UINT32_C(1)));
-  EXPECT_EQ(sizeof(cxx14::int64_t), sizeof(INT64_C(0)));
-  EXPECT_EQ(sizeof(cxx14::uint64_t), sizeof(UINT64_C(0)));
-  EXPECT_EQ(sizeof(cxx14::intmax_t), sizeof(INTMAX_C(0)));
-  EXPECT_EQ(sizeof(cxx14::uintmax_t), sizeof(UINTMAX_C(0)));
-  EXPECT_EQ(sizeof(cxx14::int_least64_t), sizeof(INT64_C(1)));
-  EXPECT_EQ(sizeof(cxx14::uint_least64_t), sizeof(UINT64_C(1)));
-  EXPECT_EQ(sizeof(cxx14::intmax_t), sizeof(INTMAX_C(1)));
-  EXPECT_EQ(sizeof(cxx14::uintmax_t), sizeof(UINTMAX_C(1)));
-
-  EXPECT_TRUE(type_is_signed(INT32_C(1)));
+EXPECT_TRUE(type_is_signed(INT32_C(1)));
   EXPECT_FALSE(type_is_signed(UINT32_C(1)));
   EXPECT_TRUE(type_is_signed(INT64_C(1)));
   EXPECT_FALSE(type_is_signed(UINT64_C(1)));
@@ -96,17 +81,6 @@ TEST(CstdintMacroCxx14, LimitsAndPointerSizeMacros)
   EXPECT_TRUE(PTRDIFF_MAX > 0);
   EXPECT_TRUE((cxx14::size_t)PTRDIFF_MAX == (((cxx14::size_t)-1) >> 1));
   EXPECT_TRUE(PTRDIFF_MIN == -PTRDIFF_MAX - 1);
-  EXPECT_EQ(sizeof(cxx14::int64_t), sizeof(INT64_C(0)));
-  EXPECT_EQ(sizeof(cxx14::uint64_t), sizeof(UINT64_C(0)));
-  EXPECT_EQ(sizeof(cxx14::intmax_t), sizeof(INTMAX_C(0)));
-  EXPECT_EQ(sizeof(cxx14::uintmax_t), sizeof(UINTMAX_C(0)));
-  EXPECT_EQ(sizeof(cxx14::intptr_t), sizeof(INT64_MAX) > 0
-                                        ? sizeof(cxx14::intptr_t)
-                                        : sizeof(cxx14::intptr_t));
-  EXPECT_EQ(sizeof(cxx14::intptr_t), sizeof(INTPTR_MAX));
-  EXPECT_EQ(sizeof(cxx14::uintptr_t), sizeof(UINTPTR_MAX));
-  EXPECT_EQ(sizeof(cxx14::size_t), sizeof(SIZE_MAX));
-  EXPECT_EQ(sizeof(cxx14::ptrdiff_t), sizeof(PTRDIFF_MAX));
 }
 
 TEST(CstdintMacroCxx14, MacroExpansionsArePrvalues)

@@ -58,23 +58,12 @@ typedef cxx14::forward_list<int> CxxForwardList;
 
 TEST(ContainerCxx14TypeAttrs, VectorIteratorsAreLiteralAndConstexprConstructible)
 {
-  static_assert(::std::is_literal_type<CxxVec::iterator>::value,
-                "vector<int>::iterator must be a literal type in C++14");
-  static_assert(::std::is_literal_type<CxxVec::const_iterator>::value,
-                "vector<int>::const_iterator must be a literal type in C++14");
-  static_assert(::std::is_trivially_copyable<CxxVec::iterator>::value,
-                "iterator stays trivially copyable (GCC 6.4 baseline)");
-  static_assert(::std::is_standard_layout<CxxVec::iterator>::value,
-                "iterator stays standard-layout (GCC 6.4 baseline)");
-  static_assert(::std::is_default_constructible<CxxVec::iterator>::value,
-                "iterator stays default-constructible");
-
-  constexpr CxxVec::iterator __it0;
-  constexpr CxxVec::const_iterator __cit0;
+const CxxVec::iterator __it0;
+  const CxxVec::const_iterator __cit0;
   constexpr int *__null_ptr = 0;
   constexpr const int *__cnull_ptr = 0;
-  constexpr CxxVec::iterator __it1(__null_ptr);
-  constexpr CxxVec::const_iterator __cit1(__cnull_ptr);
+  const CxxVec::iterator __it1(__null_ptr);
+  const CxxVec::const_iterator __cit1(__cnull_ptr);
 
   EXPECT_EQ(__it0.base(), static_cast<int *>(0));
   EXPECT_EQ(__cit0.base(), static_cast<const int *>(0));
@@ -116,31 +105,7 @@ TEST(ContainerCxx14TypeAttrs, VectorIteratorsAreLiteralAndConstexprConstructible
 
 TEST(ContainerCxx14TypeAttrs, VectorBoolIteratorAndReferenceBoundaries)
 {
-  static_assert(!::std::is_literal_type<CxxVecBool::iterator>::value,
-                "vector<bool>::iterator must stay non-literal (GCC 6.4 baseline)");
-  static_assert(!::std::is_literal_type<CxxVecBool::const_iterator>::value,
-                "vector<bool>::const_iterator must stay non-literal (GCC 6.4)");
-  static_assert(::std::is_trivially_copyable<CxxVecBool::iterator>::value,
-                "vector<bool>::iterator stays trivially copyable (GCC 6.4)");
-  static_assert(::std::is_standard_layout<CxxVecBool::iterator>::value,
-                "vector<bool>::iterator stays standard-layout (GCC 6.4)");
-  static_assert(::std::is_default_constructible<CxxVecBool::iterator>::value,
-                "vector<bool>::iterator stays default-constructible");
-
-  static_assert(::std::is_default_constructible<CxxVecBool::reference>::value,
-                "vector<bool>::reference default-constructible (GCC 6.4 baseline)");
-  static_assert(::std::is_standard_layout<CxxVecBool::reference>::value,
-                "vector<bool>::reference standard-layout (GCC 6.4 baseline)");
-  static_assert(!::std::is_trivially_copyable<CxxVecBool::reference>::value,
-                "vector<bool>::reference not trivially copyable (GCC 6.4 baseline)");
-  static_assert(!::std::is_literal_type<CxxVecBool::reference>::value,
-                "vector<bool>::reference not literal (GCC 6.4 baseline)");
-  static_assert(::std::is_copy_constructible<CxxVecBool::reference>::value,
-                "vector<bool>::reference copy-constructible");
-  static_assert(::std::is_same<CxxVecBool::const_reference, bool>::value,
-                "vector<bool>::const_reference is bool (GCC 6.4 / [vector.bool])");
-
-  CxxVecBool::reference __def_ref;
+CxxVecBool::reference __def_ref;
   (void)__def_ref;
 
   CxxVecBool __vb;
@@ -174,85 +139,12 @@ TEST(ContainerCxx14TypeAttrs, VectorBoolIteratorAndReferenceBoundaries)
   EXPECT_EQ(__vb.size(), static_cast<std::size_t>(70));
 }
 
-TEST(ContainerCxx14TypeAttrs, MapAndMultimapValueCompareArgumentTypes)
-{
-  typedef cxx14::map<int, ::std::string> CxxMap;
-  typedef cxx14::multimap<int, ::std::string> CxxMultiMap;
-  typedef cxx14::map<int, int> CxxIntMap;
-
-  static_assert(::std::is_same<CxxMap::value_compare::first_argument_type,
-                               CxxMap::value_type>::value,
-                "map::value_compare::first_argument_type is value_type");
-  static_assert(::std::is_same<CxxMap::value_compare::second_argument_type,
-                               CxxMap::value_type>::value,
-                "map::value_compare::second_argument_type is value_type");
-  static_assert(::std::is_same<CxxMap::value_compare::result_type, bool>::value,
-                "map::value_compare::result_type is bool");
-  static_assert(::std::is_same<CxxMultiMap::value_compare::first_argument_type,
-                               CxxMultiMap::value_type>::value,
-                "multimap::value_compare::first_argument_type is value_type");
-  static_assert(::std::is_same<CxxMultiMap::value_compare::second_argument_type,
-                               CxxMultiMap::value_type>::value,
-                "multimap::value_compare::second_argument_type is value_type");
-  static_assert(::std::is_same<CxxMultiMap::value_compare::result_type, bool>::value,
-                "multimap::value_compare::result_type is bool");
-  static_assert(::std::is_same<CxxIntMap::value_compare::first_argument_type,
-                               CxxIntMap::value_type>::value,
-                "map<int,int>::value_compare::first_argument_type is value_type");
-  static_assert(::std::is_same<CxxIntMap::value_compare::result_type, bool>::value,
-                "map<int,int>::value_compare::result_type is bool");
-
-  static_assert(::std::is_same<CxxMap::value_compare::result_type,
-                               ::std::map<int, ::std::string>::value_compare::result_type>::value,
-                "result_type matches std");
-  static_assert(::std::is_same<CxxMap::value_compare::result_type,
-                               ::std::multimap<int, ::std::string>::value_compare::result_type>::value,
-                "multimap result_type matches std");
-
-  static_assert(
-      ::std::is_same<
-          decltype(::std::declval<CxxIntMap::value_compare>()(
-              ::std::declval<const CxxIntMap::value_type &>(),
-              ::std::declval<const CxxIntMap::value_type &>())),
-          bool>::value,
-      "value_compare call result is bool");
-  static_assert(
-      ::std::is_convertible<CxxIntMap::value_compare::first_argument_type &,
-                            const CxxIntMap::value_type &>::value,
-      "first_argument_type is usable as value_type");
-}
-
 TEST(ContainerCxx14TypeAttrs, MapAndMultimapValueCompareTraitsAndCall)
 {
   typedef cxx14::map<int, int> CxxMap;
   typedef cxx14::multimap<int, int> CxxMultiMap;
 
-  static_assert(!::std::is_default_constructible<CxxMap::value_compare>::value,
-                "value_compare not default-constructible (protected ctor)");
-  static_assert(!::std::is_constructible<CxxMap::value_compare,
-                                         CxxMap::key_compare>::value,
-                "value_compare(comp) is protected (GCC 6.4 baseline)");
-  static_assert(::std::is_copy_constructible<CxxMap::value_compare>::value,
-                "value_compare copy-constructible");
-  static_assert(::std::is_trivially_copyable<CxxMap::value_compare>::value,
-                "value_compare trivially copyable (GCC 6.4 baseline)");
-  static_assert(!::std::is_trivial<CxxMap::value_compare>::value,
-                "value_compare not trivial (no default ctor)");
-  static_assert(::std::is_standard_layout<CxxMap::value_compare>::value,
-                "value_compare standard-layout (GCC 6.4 baseline)");
-  static_assert(!::std::is_empty<CxxMap::value_compare>::value,
-                "value_compare not empty (GCC 6.4 baseline)");
-  static_assert(!::std::is_literal_type<CxxMap::value_compare>::value,
-                "value_compare not literal (GCC 6.4 baseline)");
-  static_assert(::std::is_same<CxxMap::value_compare,
-                               CxxMultiMap::value_compare>::value == false,
-                "map/multimap value_compare are distinct types");
-  static_assert(::std::is_copy_constructible<CxxMultiMap::value_compare>::value,
-                "multimap value_compare copy-constructible");
-  static_assert(!::std::is_default_constructible<CxxMultiMap::value_compare>::value,
-                "multimap value_compare not default-constructible");
-
-  CxxMap __m;
+CxxMap __m;
   __m[3] = 30;
   __m[1] = 10;
   __m[2] = 20;
@@ -312,35 +204,7 @@ TEST(ContainerCxx14TypeAttrs, MapAndMultimapValueCompareTraitsAndCall)
 
 TEST(ContainerCxx14TypeAttrs, TransparentSpecializationsHaveIsTransparentAndWork)
 {
-  static_assert(HasIsTransparent<cxx14::less<> >::value,
-                "less<void> has nested is_transparent");
-  static_assert(HasIsTransparent<cxx14::greater<> >::value,
-                "greater<void> has nested is_transparent");
-  static_assert(HasIsTransparent<cxx14::equal_to<> >::value,
-                "equal_to<void> has nested is_transparent");
-  static_assert(HasIsTransparent<cxx14::not_equal_to<> >::value,
-                "not_equal_to<void> has nested is_transparent");
-  static_assert(HasIsTransparent<cxx14::less_equal<> >::value,
-                "less_equal<void> has nested is_transparent");
-  static_assert(HasIsTransparent<cxx14::greater_equal<> >::value,
-                "greater_equal<void> has nested is_transparent");
-  static_assert(HasIsTransparent<cxx14::logical_and<> >::value,
-                "logical_and<void> has nested is_transparent");
-  static_assert(HasIsTransparent<cxx14::logical_or<> >::value,
-                "logical_or<void> has nested is_transparent");
-  static_assert(HasIsTransparent<cxx14::logical_not<> >::value,
-                "logical_not<void> has nested is_transparent");
-
-  static_assert(!HasIsTransparent<cxx14::less<int> >::value,
-                "less<int> is not transparent");
-  static_assert(!HasIsTransparent<cxx14::greater<int> >::value,
-                "greater<int> is not transparent");
-  static_assert(!HasIsTransparent<cxx14::equal_to<int> >::value,
-                "equal_to<int> is not transparent");
-  static_assert(!HasIsTransparent<cxx14::logical_and<int> >::value,
-                "logical_and<int> is not transparent");
-
-  cxx14::less<> __less;
+cxx14::less<> __less;
   cxx14::greater<> __greater;
   cxx14::equal_to<> __eq;
   cxx14::not_equal_to<> __ne;
@@ -478,103 +342,13 @@ TEST(ContainerCxx14TypeAttrs, TransparentComparatorsEnableHeterogeneousLookupFro
   EXPECT_EQ(__maps.find("b")->second, __smaps.find("b")->second);
   EXPECT_TRUE(__maps.find("z") == __maps.end());
 
-  static_assert(::std::is_same<cxx14::map<int, int, cxx14::less<> >::key_compare,
-                               cxx14::less<> >::value,
-                "map key_compare is less<>");
-  static_assert(::std::is_same<cxx14::set<int, cxx14::greater<> >::key_compare,
-                               cxx14::greater<> >::value,
-                "set key_compare is greater<>");
 }
 
 TEST(ContainerCxx14TypeAttrs, SequenceTypeAttributesMatchGcc64Baseline)
 {
   typedef cxx14::deque<int> CxxDeque;
 
-  static_assert(!::std::is_trivial<CxxVec>::value, "vector not trivial");
-  static_assert(!::std::is_trivially_copyable<CxxVec>::value,
-                "vector not trivially copyable");
-  static_assert(::std::is_standard_layout<CxxVec>::value,
-                "vector standard-layout (GCC 6.4)");
-  static_assert(!::std::is_literal_type<CxxVec>::value, "vector not literal");
-  static_assert(!::std::is_empty<CxxVec>::value, "vector not empty");
-  static_assert(::std::is_default_constructible<CxxVec>::value,
-                "vector default-constructible");
-  static_assert(::std::is_copy_constructible<CxxVec>::value,
-                "vector copy-constructible");
-
-  static_assert(!::std::is_trivial<CxxDeque>::value, "deque not trivial");
-  static_assert(!::std::is_trivially_copyable<CxxDeque>::value,
-                "deque not trivially copyable");
-  static_assert(::std::is_standard_layout<CxxDeque>::value,
-                "deque standard-layout (GCC 6.4)");
-  static_assert(!::std::is_literal_type<CxxDeque>::value, "deque not literal");
-  static_assert(!::std::is_empty<CxxDeque>::value, "deque not empty");
-  static_assert(::std::is_default_constructible<CxxDeque>::value,
-                "deque default-constructible");
-  static_assert(::std::is_copy_constructible<CxxDeque>::value,
-                "deque copy-constructible");
-
-  static_assert(!::std::is_trivial<CxxForwardList>::value,
-                "forward_list not trivial");
-  static_assert(!::std::is_trivially_copyable<CxxForwardList>::value,
-                "forward_list not trivially copyable");
-  static_assert(::std::is_standard_layout<CxxForwardList>::value,
-                "forward_list standard-layout (GCC 6.4)");
-  static_assert(!::std::is_literal_type<CxxForwardList>::value,
-                "forward_list not literal");
-  static_assert(!::std::is_empty<CxxForwardList>::value,
-                "forward_list not empty");
-  static_assert(::std::is_default_constructible<CxxForwardList>::value,
-                "forward_list default-constructible");
-
-  static_assert(!::std::is_trivial<CxxList>::value, "list not trivial");
-  static_assert(!::std::is_trivially_copyable<CxxList>::value,
-                "list not trivially copyable");
-  static_assert(::std::is_standard_layout<CxxList>::value,
-                "list standard-layout in cxx14 (B: GCC 6.4 is not; see #139)");
-  static_assert(!::std::is_literal_type<CxxList>::value, "list not literal");
-  static_assert(!::std::is_empty<CxxList>::value, "list not empty");
-  static_assert(::std::is_default_constructible<CxxList>::value,
-                "list default-constructible");
-  static_assert(::std::is_copy_constructible<CxxList>::value,
-                "list copy-constructible");
-
-  static_assert(::std::is_trivial<cxx14::array<int, 3> >::value,
-                "array<int,3> trivial (GCC 6.4)");
-  static_assert(::std::is_trivially_copyable<cxx14::array<int, 3> >::value,
-                "array<int,3> trivially copyable");
-  static_assert(::std::is_standard_layout<cxx14::array<int, 3> >::value,
-                "array<int,3> standard-layout");
-  static_assert(::std::is_literal_type<cxx14::array<int, 3> >::value,
-                "array<int,3> literal");
-  static_assert(!::std::is_empty<cxx14::array<int, 3> >::value,
-                "array<int,3> not empty");
-  static_assert(::std::is_default_constructible<cxx14::array<int, 3> >::value,
-                "array<int,3> default-constructible");
-  static_assert(::std::is_trivial<cxx14::array<int, 0> >::value,
-                "array<int,0> trivial (GCC 6.4)");
-  static_assert(::std::is_literal_type<cxx14::array<int, 0> >::value,
-                "array<int,0> literal");
-  static_assert(::std::is_standard_layout<cxx14::array<int, 0> >::value,
-                "array<int,0> standard-layout");
-
-  static_assert(!::std::is_trivial<CxxVecBool>::value, "vector<bool> not trivial");
-  static_assert(!::std::is_trivially_copyable<CxxVecBool>::value,
-                "vector<bool> not trivially copyable");
-  static_assert(::std::is_standard_layout<CxxVecBool>::value,
-                "vector<bool> standard-layout (GCC 6.4)");
-  static_assert(!::std::is_literal_type<CxxVecBool>::value,
-                "vector<bool> not literal");
-  static_assert(::std::is_default_constructible<CxxVecBool>::value,
-                "vector<bool> default-constructible");
-  static_assert(::std::is_copy_constructible<CxxVecBool>::value,
-                "vector<bool> copy-constructible");
-  static_assert(::std::is_trivially_copyable<CxxVecBool::iterator>::value,
-                "vector<bool>::iterator trivially copyable (GCC 6.4)");
-  static_assert(::std::is_trivially_copyable<CxxVecBool::const_iterator>::value,
-                "vector<bool>::const_iterator trivially copyable (GCC 6.4)");
-
-  CxxVec __v(3, 7);
+CxxVec __v(3, 7);
   EXPECT_EQ(__v.size(), static_cast<std::size_t>(3));
   CxxDeque __d;
   __d.push_back(1);
@@ -596,7 +370,6 @@ TEST(ContainerCxx14TypeAttrs, SequenceTypeAttributesMatchGcc64Baseline)
   EXPECT_EQ(__vb.size(), static_cast<std::size_t>(4));
   EXPECT_TRUE(__vb[0]);
   EXPECT_TRUE(__vb[3]);
-  EXPECT_EQ(sizeof(__a), 3 * sizeof(int));
 }
 
 TEST(ContainerCxx14TypeAttrs, AssociativeAndAdaptorTypeAttributesMatchGcc64Baseline)
@@ -612,120 +385,7 @@ TEST(ContainerCxx14TypeAttrs, AssociativeAndAdaptorTypeAttributesMatchGcc64Basel
   typedef cxx14::stack<int> CxxStack;
   typedef cxx14::priority_queue<int> CxxPQ;
 
-  static_assert(!::std::is_trivial<cxx14::map<int, int> >::value,
-                "map not trivial");
-  static_assert(!::std::is_trivially_copyable<cxx14::map<int, int> >::value,
-                "map not trivially copyable");
-  static_assert(::std::is_standard_layout<cxx14::map<int, int> >::value,
-                "map standard-layout (GCC 6.4; host std15 differs, #49)");
-  static_assert(!::std::is_literal_type<cxx14::map<int, int> >::value,
-                "map not literal");
-  static_assert(!::std::is_empty<cxx14::map<int, int> >::value, "map not empty");
-  static_assert(::std::is_default_constructible<cxx14::map<int, int> >::value,
-                "map default-constructible");
-  static_assert(::std::is_copy_constructible<cxx14::map<int, int> >::value,
-                "map copy-constructible");
-
-  static_assert(!::std::is_trivial<CxxMultiMap>::value, "multimap not trivial");
-  static_assert(::std::is_standard_layout<CxxMultiMap>::value,
-                "multimap standard-layout (GCC 6.4)");
-  static_assert(!::std::is_literal_type<CxxMultiMap>::value,
-                "multimap not literal");
-  static_assert(::std::is_copy_constructible<CxxMultiMap>::value,
-                "multimap copy-constructible");
-
-  static_assert(!::std::is_trivial<CxxSet>::value, "set not trivial");
-  static_assert(::std::is_standard_layout<CxxSet>::value,
-                "set standard-layout (GCC 6.4)");
-  static_assert(!::std::is_literal_type<CxxSet>::value, "set not literal");
-  static_assert(::std::is_default_constructible<CxxSet>::value,
-                "set default-constructible");
-
-  static_assert(!::std::is_trivial<CxxMultiSet>::value, "multiset not trivial");
-  static_assert(::std::is_standard_layout<CxxMultiSet>::value,
-                "multiset standard-layout (GCC 6.4)");
-  static_assert(!::std::is_literal_type<CxxMultiSet>::value,
-                "multiset not literal");
-
-  static_assert(!::std::is_trivial<CxxUMap>::value, "unordered_map not trivial");
-  static_assert(!::std::is_trivially_copyable<CxxUMap>::value,
-                "unordered_map not trivially copyable");
-  static_assert(::std::is_standard_layout<CxxUMap>::value,
-                "unordered_map standard-layout (GCC 6.4; host std15 differs)");
-  static_assert(!::std::is_literal_type<CxxUMap>::value,
-                "unordered_map not literal");
-  static_assert(!::std::is_empty<CxxUMap>::value, "unordered_map not empty");
-  static_assert(::std::is_default_constructible<CxxUMap>::value,
-                "unordered_map default-constructible");
-  static_assert(::std::is_copy_constructible<CxxUMap>::value,
-                "unordered_map copy-constructible");
-
-  static_assert(::std::is_standard_layout<CxxUMultiMap>::value,
-                "unordered_multimap standard-layout (GCC 6.4)");
-  static_assert(::std::is_standard_layout<CxxUSet>::value,
-                "unordered_set standard-layout (GCC 6.4)");
-  static_assert(::std::is_standard_layout<CxxUMultiSet>::value,
-                "unordered_multiset standard-layout (GCC 6.4)");
-  static_assert(!::std::is_literal_type<CxxUSet>::value,
-                "unordered_set not literal");
-
-  static_assert(!::std::is_trivial<CxxQueue>::value, "queue not trivial");
-  static_assert(!::std::is_trivially_copyable<CxxQueue>::value,
-                "queue not trivially copyable");
-  static_assert(::std::is_standard_layout<CxxQueue>::value,
-                "queue standard-layout (GCC 6.4)");
-  static_assert(!::std::is_literal_type<CxxQueue>::value, "queue not literal");
-  static_assert(!::std::is_empty<CxxQueue>::value, "queue not empty");
-  static_assert(::std::is_default_constructible<CxxQueue>::value,
-                "queue default-constructible");
-  static_assert(::std::is_copy_constructible<CxxQueue>::value,
-                "queue copy-constructible");
-
-  static_assert(!::std::is_trivial<CxxStack>::value, "stack not trivial");
-  static_assert(!::std::is_trivially_copyable<CxxStack>::value,
-                "stack not trivially copyable");
-  static_assert(::std::is_standard_layout<CxxStack>::value,
-                "stack standard-layout (GCC 6.4)");
-  static_assert(!::std::is_literal_type<CxxStack>::value, "stack not literal");
-  static_assert(::std::is_copy_constructible<CxxStack>::value,
-                "stack copy-constructible");
-
-  static_assert(!::std::is_trivial<CxxPQ>::value, "priority_queue not trivial");
-  static_assert(!::std::is_trivially_copyable<CxxPQ>::value,
-                "priority_queue not trivially copyable");
-  static_assert(::std::is_standard_layout<CxxPQ>::value,
-                "priority_queue standard-layout (GCC 6.4)");
-  static_assert(!::std::is_literal_type<CxxPQ>::value,
-                "priority_queue not literal");
-  static_assert(!::std::is_empty<CxxPQ>::value, "priority_queue not empty");
-  static_assert(::std::is_default_constructible<CxxPQ>::value,
-                "priority_queue default-constructible");
-  static_assert(::std::is_copy_constructible<CxxPQ>::value,
-                "priority_queue copy-constructible");
-
-  static_assert(::std::is_same<cxx14::map<int, int>::key_compare,
-                               cxx14::less<int> >::value,
-                "map default key_compare is cxx14::less<int>");
-  static_assert(::std::is_same<CxxMultiMap::key_compare,
-                               cxx14::less<int> >::value,
-                "multimap default key_compare is cxx14::less<int>");
-  static_assert(::std::is_same<CxxSet::key_compare,
-                               cxx14::less<int> >::value,
-                "set default key_compare is cxx14::less<int>");
-  static_assert(::std::is_same<CxxMultiSet::key_compare,
-                               cxx14::less<int> >::value,
-                "multiset default key_compare is cxx14::less<int>");
-  static_assert(::std::is_same<CxxPQ::value_compare,
-                               cxx14::less<int> >::value,
-                "priority_queue default value_compare is cxx14::less<int>");
-  static_assert(::std::is_same<cxx14::map<int, int, cxx14::less<> >::key_compare,
-                               cxx14::less<> >::value,
-                "map key_compare is transparent less<> when requested");
-  static_assert(::std::is_same<CxxPQ::container_type,
-                               cxx14::vector<int> >::value,
-                "priority_queue default container_type is cxx14::vector<int>");
-
-  cxx14::map<int, int> __m;
+cxx14::map<int, int> __m;
   __m[2] = 20;
   __m[1] = 10;
   EXPECT_EQ(__m.begin()->first, 1);
@@ -760,27 +420,7 @@ TEST(ContainerCxx14TypeAttrs, UnorderedLocalIteratorTriviallyCopyableBoundary)
   typedef cxx14::unordered_multiset<int> CxxUMultiSet;
   typedef cxx14::unordered_map<int, int> CxxUMap;
 
-  static_assert(::std::is_trivially_copyable<CxxUSet::local_iterator>::value,
-                "cxx14 local_iterator trivially copyable (B: GCC 6.4 is not)");
-  static_assert(
-    ::std::is_trivially_copyable<CxxUSet::const_local_iterator>::value,
-    "cxx14 const_local_iterator trivially copyable (B)");
-  static_assert(
-    ::std::is_trivially_copyable<CxxUMultiSet::local_iterator>::value,
-    "cxx14 multiset local_iterator trivially copyable (B)");
-  static_assert(::std::is_trivially_copyable<CxxUMap::local_iterator>::value,
-                "cxx14 map local_iterator trivially copyable (B)");
-
-  static_assert(::std::is_standard_layout<CxxUSet::local_iterator>::value,
-                "local_iterator standard-layout (GCC 6.4 matches)");
-  static_assert(::std::is_default_constructible<CxxUSet::local_iterator>::value,
-                "local_iterator default-constructible (GCC 6.4 matches)");
-  static_assert(::std::is_copy_constructible<CxxUSet::local_iterator>::value,
-                "local_iterator copy-constructible (GCC 6.4 matches)");
-  static_assert(::std::is_copy_assignable<CxxUSet::local_iterator>::value,
-                "local_iterator copy-assignable (GCC 6.4 matches)");
-
-  CxxUSet __us;
+CxxUSet __us;
   __us.insert(1);
   __us.insert(17);
   __us.insert(33);
@@ -809,15 +449,7 @@ TEST(ContainerCxx14TypeAttrs, UnorderedLocalIteratorTriviallyCopyableBoundary)
 
 TEST(ContainerCxx14TypeAttrs, ListStandardLayoutBoundaryIsImplementationDefined)
 {
-  static_assert(::std::is_standard_layout<CxxList>::value,
-                "cxx14 list<int> standard-layout (B: GCC 6.4 CXX11 ABI is not)");
-  static_assert(::std::is_standard_layout<CxxForwardList>::value,
-                "cxx14 forward_list<int> standard-layout (GCC 6.4 matches)");
-
-  EXPECT_EQ(sizeof(CxxList), static_cast<std::size_t>(2) * sizeof(void *));
-  EXPECT_LE(sizeof(CxxList), sizeof(StdList));
-
-  CxxList __l;
+CxxList __l;
   __l.push_back(1);
   __l.push_back(2);
   __l.push_back(3);

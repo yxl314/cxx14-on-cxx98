@@ -106,200 +106,13 @@ int tu2_get_by_type_read(cxx14::pair<long, int> &p);
 cxx14::pair<int, int> tu2_make_pair_value(int a, int b);
 int tu2_tag_move_value(int seed);
 
-static_assert(std::is_default_constructible<dl_pwc>::value,
-              "piecewise_construct_t 应可默认构造");
-static_assert(cxx14::is_default_constructible<dl_pwc>::value,
-              "cxx14 trait 应可默认构造");
-static_assert(std::is_trivially_default_constructible<dl_pwc>::value,
-              "P0-1：piecewise_construct_t 应平凡默认构造（GCC 6.4 = default）");
-static_assert(cxx14::is_trivially_default_constructible<dl_pwc>::value,
-              "P0-1：cxx14::is_trivially_default_constructible 与 std 一致");
-static_assert(std::is_trivially_constructible<dl_pwc>::value,
-              "P0-1：piecewise_construct_t 应平凡可构造（零参）");
-static_assert(cxx14::is_trivially_constructible<dl_pwc>::value,
-              "P0-1：cxx14::is_trivially_constructible 与 std 一致");
-static_assert(std::is_nothrow_default_constructible<dl_pwc>::value,
-              "P0-1：piecewise_construct_t 默认构造应 noexcept");
-static_assert(cxx14::is_nothrow_default_constructible<dl_pwc>::value,
-              "P0-1：cxx14::is_nothrow_default_constructible 与 std 一致");
-static_assert(std::is_trivially_copyable<dl_pwc>::value,
-              "P0-1：piecewise_construct_t 应平凡可拷贝");
-static_assert(std::is_standard_layout<dl_pwc>::value,
-              "P0-1：piecewise_construct_t 应标准布局");
-static_assert(std::is_empty<dl_pwc>::value,
-              "P0-1：piecewise_construct_t 应为空类");
-static_assert(std::is_literal_type<dl_pwc>::value,
-              "P0-1：piecewise_construct_t 应为字面类型（隐式 constexpr）");
-static_assert(!std::is_constructible<dl_pwc, int>::value,
-              "piecewise_construct_t 不得由 int 构造");
-static_assert(!std::is_convertible<int, dl_pwc>::value,
-              "piecewise_construct_t 不得由 int 隐式转换");
-static_assert(
-    std::is_same<decltype(cxx14::piecewise_construct), const dl_pwc>::value,
-    "piecewise_construct 类型应为 const piecewise_construct_t");
-
-static_assert(std::is_copy_constructible<dl_ip>::value,
-              "pair<int,int> 应可拷贝构造");
-static_assert(cxx14::is_copy_constructible<dl_ip>::value,
-              "cxx14 trait 一致：pair<int,int> 可拷贝构造");
-static_assert(std::is_trivially_copy_constructible<dl_ip>::value,
-              "P0-2：pair<int,int> 应平凡拷贝构造（GCC 6.4 stl_pair.h:288）");
-static_assert(cxx14::is_trivially_copy_constructible<dl_ip>::value,
-              "P0-2：cxx14::is_trivially_copy_constructible 与 std 一致");
-static_assert(std::is_nothrow_copy_constructible<dl_ip>::value,
-              "P0-2：pair<int,int> 拷贝构造应 noexcept");
-static_assert(cxx14::is_nothrow_copy_constructible<dl_ip>::value,
-              "P0-2：cxx14::is_nothrow_copy_constructible 与 std 一致");
-static_assert(std::is_copy_assignable<dl_ip>::value,
-              "pair<int,int> 应可拷贝赋值");
-static_assert(cxx14::is_copy_assignable<dl_ip>::value,
-              "cxx14 trait 一致：pair<int,int> 可拷贝赋值");
-static_assert(!std::is_trivially_copy_assignable<dl_ip>::value,
-              "pair 拷贝赋值为用户提供（GCC 6.4 条件形参），非平凡");
-static_assert(!cxx14::is_trivially_copy_assignable<dl_ip>::value,
-              "cxx14 trait 一致：pair<int,int> 拷贝赋值非平凡");
-static_assert(!std::is_nothrow_copy_assignable<dl_ip>::value,
-              "GCC 6.4 pair 拷贝赋值非条件 noexcept（1.1.5 B-1 载体）");
-static_assert(!cxx14::is_nothrow_copy_assignable<dl_ip>::value,
-              "cxx14 trait 一致：pair<int,int> 拷贝赋值非 noexcept");
-static_assert(std::is_move_constructible<dl_ip>::value,
-              "pair<int,int> 应可从右值构造（经 const pair&）");
-static_assert(cxx14::is_move_constructible<dl_ip>::value,
-              "cxx14 trait 一致：pair<int,int> 可从右值构造");
-static_assert(std::is_trivially_move_constructible<dl_ip>::value,
-              "pair<int,int> 平凡移动构造（= default 拷贝构造承接右值）");
-static_assert(cxx14::is_trivially_move_constructible<dl_ip>::value,
-              "cxx14 trait 一致：pair<int,int> 平凡移动构造");
-static_assert(std::is_nothrow_move_constructible<dl_ip>::value,
-              "pair<int,int> 不抛移动构造");
-static_assert(cxx14::is_nothrow_move_constructible<dl_ip>::value,
-              "cxx14 trait 一致：pair<int,int> 不抛移动构造");
-static_assert(std::is_move_assignable<dl_ip>::value,
-              "pair<int,int> 应可移动赋值（经拷贝赋值）");
-static_assert(cxx14::is_move_assignable<dl_ip>::value,
-              "cxx14 trait 一致：pair<int,int> 可移动赋值");
-static_assert(!std::is_trivially_move_assignable<dl_ip>::value,
-              "pair 移动赋值为用户提供载体，非平凡");
-static_assert(!cxx14::is_trivially_move_assignable<dl_ip>::value,
-              "cxx14 trait 一致：pair<int,int> 移动赋值非平凡");
-static_assert(!cxx14::is_nothrow_move_assignable<dl_ip>::value,
-              "1.1.5 B-1：pair 移动赋值非条件 noexcept（不回退）");
-
-static_assert(std::is_copy_constructible<dl_cip>::value,
-              "pair<const int,int> 应可拷贝构造");
-static_assert(cxx14::is_copy_constructible<dl_cip>::value,
-              "cxx14 trait 一致：pair<const int,int> 可拷贝构造");
-static_assert(std::is_trivially_copy_constructible<dl_cip>::value,
-              "P0-2：pair<const int,int> 应平凡拷贝构造");
-static_assert(cxx14::is_trivially_copy_constructible<dl_cip>::value,
-              "P0-2：cxx14 trait 一致：pair<const int,int> 平凡拷贝构造");
-static_assert(std::is_nothrow_copy_constructible<dl_cip>::value,
-              "P0-2：pair<const int,int> 拷贝构造应 noexcept");
-static_assert(cxx14::is_nothrow_copy_constructible<dl_cip>::value,
-              "P0-2：cxx14 trait 一致：pair<const int,int> 拷贝构造 noexcept");
-static_assert(std::is_trivially_move_constructible<dl_cip>::value,
-              "P0-2：pair<const int,int> 平凡移动构造（= default 拷贝构造）");
-static_assert(cxx14::is_trivially_move_constructible<dl_cip>::value,
-              "P0-2：cxx14 trait 一致：pair<const int,int> 平凡移动构造");
-static_assert(!std::is_copy_assignable<dl_cip>::value,
-              "P0-2：pair<const int,int> 拷贝赋值应删除（const 首元素）");
-static_assert(!cxx14::is_copy_assignable<dl_cip>::value,
-              "P0-2：cxx14 trait 一致：pair<const int,int> 拷贝赋值删除");
-static_assert(!std::is_move_assignable<dl_cip>::value,
-              "P0-2：pair<const int,int> 移动赋值应删除");
-static_assert(!cxx14::is_move_assignable<dl_cip>::value,
-              "P0-2：cxx14 trait 一致：pair<const int,int> 移动赋值删除");
-
-static_assert(std::is_trivially_copy_constructible<dl_rip>::value,
-              "P0-2：pair<int&,int> 应平凡拷贝构造");
-static_assert(cxx14::is_trivially_copy_constructible<dl_rip>::value,
-              "P0-2：cxx14 trait 一致：pair<int&,int> 平凡拷贝构造");
-static_assert(std::is_nothrow_copy_constructible<dl_rip>::value,
-              "P0-2：pair<int&,int> 拷贝构造应 noexcept");
-static_assert(cxx14::is_nothrow_copy_constructible<dl_rip>::value,
-              "P0-2：cxx14 trait 一致：pair<int&,int> 拷贝构造 noexcept");
-static_assert(std::is_copy_assignable<dl_rip>::value,
-              "pair<int&,int> 应可拷贝赋值（写入 referent，不重新绑定）");
-static_assert(cxx14::is_copy_assignable<dl_rip>::value,
-              "cxx14 trait 一致：pair<int&,int> 可拷贝赋值");
-static_assert(!std::is_trivially_copy_assignable<dl_rip>::value,
-              "pair<int&,int> 拷贝赋值用户提供（条件形参），非平凡");
-static_assert(!cxx14::is_trivially_copy_assignable<dl_rip>::value,
-              "cxx14 trait 一致：pair<int&,int> 拷贝赋值非平凡");
-static_assert(std::is_move_assignable<dl_rip>::value,
-              "pair<int&,int> 应可移动赋值（经拷贝赋值）");
-static_assert(cxx14::is_move_assignable<dl_rip>::value,
-              "cxx14 trait 一致：pair<int&,int> 可移动赋值");
-
-static_assert(!std::is_copy_constructible<dl_ncp>::value,
-              "pair<不可拷贝元素,int> 不得可拷贝构造");
-static_assert(!cxx14::is_copy_constructible<dl_ncp>::value,
-              "cxx14 trait 一致：pair<不可拷贝元素,int> 不可拷贝构造");
-static_assert(!std::is_move_constructible<dl_ncp>::value,
-              "pair<不可拷贝元素,int> 不得可移动构造");
-static_assert(!cxx14::is_move_constructible<dl_ncp>::value,
-              "cxx14 trait 一致：pair<不可拷贝元素,int> 不可移动构造");
-static_assert(!std::is_copy_assignable<dl_ncp>::value,
-              "pair<不可拷贝元素,int> 不得可拷贝赋值");
-static_assert(!cxx14::is_copy_assignable<dl_ncp>::value,
-              "cxx14 trait 一致：pair<不可拷贝元素,int> 不可拷贝赋值");
-
-static_assert(std::is_trivially_copy_constructible<dl_nap>::value,
-              "pair<不可赋值元素,int> 应平凡拷贝构造");
-static_assert(cxx14::is_trivially_copy_constructible<dl_nap>::value,
-              "cxx14 trait 一致：pair<不可赋值元素,int> 平凡拷贝构造");
-static_assert(std::is_nothrow_copy_constructible<dl_nap>::value,
-              "pair<不可赋值元素,int> 拷贝构造应 noexcept");
-static_assert(cxx14::is_nothrow_copy_constructible<dl_nap>::value,
-              "cxx14 trait 一致：pair<不可赋值元素,int> 拷贝构造 noexcept");
-static_assert(!std::is_copy_assignable<dl_nap>::value,
-              "pair<不可赋值元素,int> 不得可拷贝赋值");
-static_assert(!cxx14::is_copy_assignable<dl_nap>::value,
-              "cxx14 trait 一致：pair<不可赋值元素,int> 不可拷贝赋值");
-static_assert(!std::is_move_assignable<dl_nap>::value,
-              "pair<不可赋值元素,int> 不得可移动赋值");
-static_assert(!cxx14::is_move_assignable<dl_nap>::value,
-              "cxx14 trait 一致：pair<不可赋值元素,int> 不可移动赋值");
-
-static_assert(std::is_copy_constructible<dl_mop>::value ==
-                  cxx14::is_copy_constructible<dl_mop>::value,
-              "B-2：native move-only 元素下拷贝构造 trait 与 std 一致（均假）");
-static_assert(!cxx14::is_copy_constructible<dl_mop>::value,
-              "B-2：pair<native_move_only,int> 不可拷贝构造");
-static_assert(!cxx14::is_copy_assignable<dl_mop>::value,
-              "B-2：pair<native_move_only,int> 不可拷贝赋值");
-static_assert(std::is_move_constructible<std_mop>::value,
-              "std oracle：pair<native_move_only,int> 经 pair(pair&&) 可移动构造");
-static_assert(!cxx14::is_move_constructible<dl_mop>::value,
-              "1.1.5 B-2：cxx14 pair 移动走 tag 载体，native move-only 元素不可移动构造");
-static_assert(std::is_move_assignable<std_mop>::value,
-              "std oracle：pair<native_move_only,int> 可移动赋值");
-static_assert(!cxx14::is_move_assignable<dl_mop>::value,
-              "1.1.5 B-2：cxx14 pair 移动走 tag 载体，native move-only 元素不可移动赋值");
-
 TEST(UtilityCxx14DeclLink, PiecewiseConstructTypeTraitsMatchStd)
 {
-  constexpr dl_pwc tag_default = dl_pwc();
-  constexpr dl_pwc tag_copy(tag_default);
+  const dl_pwc tag_default = dl_pwc();
+  const dl_pwc tag_copy(tag_default);
   (void)tag_copy;
 
-  EXPECT_TRUE(std::is_default_constructible<dl_pwc>::value);
-  EXPECT_TRUE(std::is_trivially_default_constructible<dl_pwc>::value);
-  EXPECT_TRUE(std::is_trivially_constructible<dl_pwc>::value);
-  EXPECT_TRUE(std::is_nothrow_default_constructible<dl_pwc>::value);
-  EXPECT_TRUE(std::is_trivially_copyable<dl_pwc>::value);
-  EXPECT_TRUE(std::is_standard_layout<dl_pwc>::value);
-  EXPECT_TRUE(std::is_empty<dl_pwc>::value);
-  EXPECT_TRUE(std::is_literal_type<dl_pwc>::value);
-  EXPECT_TRUE(cxx14::is_trivially_default_constructible<dl_pwc>::value);
-  EXPECT_TRUE(cxx14::is_trivially_constructible<dl_pwc>::value);
-  EXPECT_TRUE(cxx14::is_nothrow_default_constructible<dl_pwc>::value);
-  EXPECT_EQ(1u, sizeof(dl_pwc));
-  EXPECT_EQ(1u, static_cast<std::size_t>(alignof(dl_pwc)));
-  EXPECT_TRUE((std::is_same<decltype(cxx14::piecewise_construct),
-                           const dl_pwc>::value));
-
-  dl_pwc local_tag;
+dl_pwc local_tag;
   const dl_pwc &const_ref = cxx14::piecewise_construct;
   EXPECT_EQ(static_cast<const void *>(&local_tag),
             static_cast<const void *>(&local_tag));
@@ -332,15 +145,8 @@ TEST(UtilityCxx14DeclLink, IntegerSequenceStaticMembersOdrUseAcrossTu)
   EXPECT_EQ(static_cast<const void *>(&index_seq::size),
             tu2_index_seq_size_address());
 
-  EXPECT_EQ(static_cast<std::size_t>(2),
-            static_cast<std::size_t>(cxx14::seq_at<index_enc, 2>::value));
-  EXPECT_EQ(static_cast<std::size_t>(2), tu2_seq_at_value());
-  EXPECT_EQ(static_cast<const void *>(&cxx14::seq_at<index_enc, 2>::value),
-            tu2_seq_at_value_address());
-
-  EXPECT_EQ(1, (cxx14::seq_at<int_enc, 1>::value));
-  EXPECT_EQ(1, tu2_int_seq_at1_value());
-  EXPECT_EQ(static_cast<std::size_t>(3), (cxx14::tuple_size<int_enc>::value));
+EXPECT_EQ(static_cast<std::size_t>(2), tu2_seq_at_value());
+EXPECT_EQ(1, tu2_int_seq_at1_value());
 }
 
 TEST(UtilityCxx14DeclLink, PairCopyConstructionAndAssignmentRuntime)

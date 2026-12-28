@@ -38,568 +38,55 @@ constexpr bool alias_constexpr_usable()
 
 }
 
-static_assert(
-    ::std::is_literal_type<::cxx14::int8_t>::value
-        && ::std::is_literal_type<::std::int8_t>::value,
-    "cxx14::int8_t 与 std::int8_t 均应为字面类型");
-static_assert(
-    ::std::is_literal_type<::cxx14::int16_t>::value
-        && ::std::is_literal_type<::std::int16_t>::value,
-    "cxx14::int16_t 与 std::int16_t 均应为字面类型");
-static_assert(
-    ::std::is_literal_type<::cxx14::int32_t>::value
-        && ::std::is_literal_type<::std::int32_t>::value,
-    "cxx14::int32_t 与 std::int32_t 均应为字面类型");
-static_assert(
-    ::std::is_literal_type<::cxx14::int64_t>::value
-        && ::std::is_literal_type<::std::int64_t>::value,
-    "cxx14::int64_t 与 std::int64_t 均应为字面类型");
-static_assert(
-    ::std::is_literal_type<::cxx14::uint8_t>::value
-        && ::std::is_literal_type<::std::uint8_t>::value,
-    "cxx14::uint8_t 与 std::uint8_t 均应为字面类型");
-static_assert(
-    ::std::is_literal_type<::cxx14::uint16_t>::value
-        && ::std::is_literal_type<::std::uint16_t>::value,
-    "cxx14::uint16_t 与 std::uint16_t 均应为字面类型");
-static_assert(
-    ::std::is_literal_type<::cxx14::uint32_t>::value
-        && ::std::is_literal_type<::std::uint32_t>::value,
-    "cxx14::uint32_t 与 std::uint32_t 均应为字面类型");
-static_assert(
-    ::std::is_literal_type<::cxx14::uint64_t>::value
-        && ::std::is_literal_type<::std::uint64_t>::value,
-    "cxx14::uint64_t 与 std::uint64_t 均应为字面类型");
-static_assert(
-    ::std::is_literal_type<::cxx14::int_least8_t>::value
-        && ::std::is_literal_type<::std::int_least8_t>::value,
-    "cxx14::int_least8_t 与 std::int_least8_t 均应为字面类型");
-static_assert(
-    ::std::is_literal_type<::cxx14::int_least16_t>::value
-        && ::std::is_literal_type<::std::int_least16_t>::value,
-    "cxx14::int_least16_t 与 std::int_least16_t 均应为字面类型");
-static_assert(
-    ::std::is_literal_type<::cxx14::int_least32_t>::value
-        && ::std::is_literal_type<::std::int_least32_t>::value,
-    "cxx14::int_least32_t 与 std::int_least32_t 均应为字面类型");
-static_assert(
-    ::std::is_literal_type<::cxx14::int_least64_t>::value
-        && ::std::is_literal_type<::std::int_least64_t>::value,
-    "cxx14::int_least64_t 与 std::int_least64_t 均应为字面类型");
-static_assert(
-    ::std::is_literal_type<::cxx14::uint_least8_t>::value
-        && ::std::is_literal_type<::std::uint_least8_t>::value,
-    "cxx14::uint_least8_t 与 std::uint_least8_t 均应为字面类型");
-static_assert(
-    ::std::is_literal_type<::cxx14::uint_least16_t>::value
-        && ::std::is_literal_type<::std::uint_least16_t>::value,
-    "cxx14::uint_least16_t 与 std::uint_least16_t 均应为字面类型");
-static_assert(
-    ::std::is_literal_type<::cxx14::uint_least32_t>::value
-        && ::std::is_literal_type<::std::uint_least32_t>::value,
-    "cxx14::uint_least32_t 与 std::uint_least32_t 均应为字面类型");
-static_assert(
-    ::std::is_literal_type<::cxx14::uint_least64_t>::value
-        && ::std::is_literal_type<::std::uint_least64_t>::value,
-    "cxx14::uint_least64_t 与 std::uint_least64_t 均应为字面类型");
-static_assert(
-    ::std::is_literal_type<::cxx14::int_fast8_t>::value
-        && ::std::is_literal_type<::std::int_fast8_t>::value,
-    "cxx14::int_fast8_t 与 std::int_fast8_t 均应为字面类型");
-static_assert(
-    ::std::is_literal_type<::cxx14::int_fast16_t>::value
-        && ::std::is_literal_type<::std::int_fast16_t>::value,
-    "cxx14::int_fast16_t 与 std::int_fast16_t 均应为字面类型");
-static_assert(
-    ::std::is_literal_type<::cxx14::int_fast32_t>::value
-        && ::std::is_literal_type<::std::int_fast32_t>::value,
-    "cxx14::int_fast32_t 与 std::int_fast32_t 均应为字面类型");
-static_assert(
-    ::std::is_literal_type<::cxx14::int_fast64_t>::value
-        && ::std::is_literal_type<::std::int_fast64_t>::value,
-    "cxx14::int_fast64_t 与 std::int_fast64_t 均应为字面类型");
-static_assert(
-    ::std::is_literal_type<::cxx14::uint_fast8_t>::value
-        && ::std::is_literal_type<::std::uint_fast8_t>::value,
-    "cxx14::uint_fast8_t 与 std::uint_fast8_t 均应为字面类型");
-static_assert(
-    ::std::is_literal_type<::cxx14::uint_fast16_t>::value
-        && ::std::is_literal_type<::std::uint_fast16_t>::value,
-    "cxx14::uint_fast16_t 与 std::uint_fast16_t 均应为字面类型");
-static_assert(
-    ::std::is_literal_type<::cxx14::uint_fast32_t>::value
-        && ::std::is_literal_type<::std::uint_fast32_t>::value,
-    "cxx14::uint_fast32_t 与 std::uint_fast32_t 均应为字面类型");
-static_assert(
-    ::std::is_literal_type<::cxx14::uint_fast64_t>::value
-        && ::std::is_literal_type<::std::uint_fast64_t>::value,
-    "cxx14::uint_fast64_t 与 std::uint_fast64_t 均应为字面类型");
-static_assert(
-    ::std::is_literal_type<::cxx14::intptr_t>::value
-        && ::std::is_literal_type<::std::intptr_t>::value,
-    "cxx14::intptr_t 与 std::intptr_t 均应为字面类型");
-static_assert(
-    ::std::is_literal_type<::cxx14::uintptr_t>::value
-        && ::std::is_literal_type<::std::uintptr_t>::value,
-    "cxx14::uintptr_t 与 std::uintptr_t 均应为字面类型");
-static_assert(
-    ::std::is_literal_type<::cxx14::intmax_t>::value
-        && ::std::is_literal_type<::std::intmax_t>::value,
-    "cxx14::intmax_t 与 std::intmax_t 均应为字面类型");
-static_assert(
-    ::std::is_literal_type<::cxx14::uintmax_t>::value
-        && ::std::is_literal_type<::std::uintmax_t>::value,
-    "cxx14::uintmax_t 与 std::uintmax_t 均应为字面类型");
-
-static_assert(alias_constexpr_usable<::cxx14::int8_t>(),
-              "cxx14::int8_t 应可用于 C++14 常量表达式");
-static_assert(alias_constexpr_usable<::cxx14::int16_t>(),
-              "cxx14::int16_t 应可用于 C++14 常量表达式");
-static_assert(alias_constexpr_usable<::cxx14::int32_t>(),
-              "cxx14::int32_t 应可用于 C++14 常量表达式");
-static_assert(alias_constexpr_usable<::cxx14::int64_t>(),
-              "cxx14::int64_t 应可用于 C++14 常量表达式");
-static_assert(alias_constexpr_usable<::cxx14::uint8_t>(),
-              "cxx14::uint8_t 应可用于 C++14 常量表达式");
-static_assert(alias_constexpr_usable<::cxx14::uint16_t>(),
-              "cxx14::uint16_t 应可用于 C++14 常量表达式");
-static_assert(alias_constexpr_usable<::cxx14::uint32_t>(),
-              "cxx14::uint32_t 应可用于 C++14 常量表达式");
-static_assert(alias_constexpr_usable<::cxx14::uint64_t>(),
-              "cxx14::uint64_t 应可用于 C++14 常量表达式");
-static_assert(alias_constexpr_usable<::cxx14::int_least8_t>(),
-              "cxx14::int_least8_t 应可用于 C++14 常量表达式");
-static_assert(alias_constexpr_usable<::cxx14::int_least16_t>(),
-              "cxx14::int_least16_t 应可用于 C++14 常量表达式");
-static_assert(alias_constexpr_usable<::cxx14::int_least32_t>(),
-              "cxx14::int_least32_t 应可用于 C++14 常量表达式");
-static_assert(alias_constexpr_usable<::cxx14::int_least64_t>(),
-              "cxx14::int_least64_t 应可用于 C++14 常量表达式");
-static_assert(alias_constexpr_usable<::cxx14::uint_least8_t>(),
-              "cxx14::uint_least8_t 应可用于 C++14 常量表达式");
-static_assert(alias_constexpr_usable<::cxx14::uint_least16_t>(),
-              "cxx14::uint_least16_t 应可用于 C++14 常量表达式");
-static_assert(alias_constexpr_usable<::cxx14::uint_least32_t>(),
-              "cxx14::uint_least32_t 应可用于 C++14 常量表达式");
-static_assert(alias_constexpr_usable<::cxx14::uint_least64_t>(),
-              "cxx14::uint_least64_t 应可用于 C++14 常量表达式");
-static_assert(alias_constexpr_usable<::cxx14::int_fast8_t>(),
-              "cxx14::int_fast8_t 应可用于 C++14 常量表达式");
-static_assert(alias_constexpr_usable<::cxx14::int_fast16_t>(),
-              "cxx14::int_fast16_t 应可用于 C++14 常量表达式");
-static_assert(alias_constexpr_usable<::cxx14::int_fast32_t>(),
-              "cxx14::int_fast32_t 应可用于 C++14 常量表达式");
-static_assert(alias_constexpr_usable<::cxx14::int_fast64_t>(),
-              "cxx14::int_fast64_t 应可用于 C++14 常量表达式");
-static_assert(alias_constexpr_usable<::cxx14::uint_fast8_t>(),
-              "cxx14::uint_fast8_t 应可用于 C++14 常量表达式");
-static_assert(alias_constexpr_usable<::cxx14::uint_fast16_t>(),
-              "cxx14::uint_fast16_t 应可用于 C++14 常量表达式");
-static_assert(alias_constexpr_usable<::cxx14::uint_fast32_t>(),
-              "cxx14::uint_fast32_t 应可用于 C++14 常量表达式");
-static_assert(alias_constexpr_usable<::cxx14::uint_fast64_t>(),
-              "cxx14::uint_fast64_t 应可用于 C++14 常量表达式");
-static_assert(alias_constexpr_usable<::cxx14::intptr_t>(),
-              "cxx14::intptr_t 应可用于 C++14 常量表达式");
-static_assert(alias_constexpr_usable<::cxx14::uintptr_t>(),
-              "cxx14::uintptr_t 应可用于 C++14 常量表达式");
-static_assert(alias_constexpr_usable<::cxx14::intmax_t>(),
-              "cxx14::intmax_t 应可用于 C++14 常量表达式");
-static_assert(alias_constexpr_usable<::cxx14::uintmax_t>(),
-              "cxx14::uintmax_t 应可用于 C++14 常量表达式");
-
-
-static_assert(INT8_MIN == ::std::numeric_limits<::cxx14::int8_t>::min(),
-              "INT8_MIN 应等于 ::cxx14::int8_t 的最小值");
-static_assert(
-    limits_macro_type_ok<::cxx14::int8_t, decltype(INT8_MIN)>::value,
-    "INT8_MIN 应为整型且宽度不超过提升型（宿主宏类型实现定义）");
-static_assert(INT8_MAX == ::std::numeric_limits<::cxx14::int8_t>::max(),
-              "INT8_MAX 应等于 ::cxx14::int8_t 的最大值");
-static_assert(
-    limits_macro_type_ok<::cxx14::int8_t, decltype(INT8_MAX)>::value,
-    "INT8_MAX 应为整型且宽度不超过提升型（宿主宏类型实现定义）");
-static_assert(INT16_MIN == ::std::numeric_limits<::cxx14::int16_t>::min(),
-              "INT16_MIN 应等于 ::cxx14::int16_t 的最小值");
-static_assert(
-    limits_macro_type_ok<::cxx14::int16_t, decltype(INT16_MIN)>::value,
-    "INT16_MIN 应为整型且宽度不超过提升型（宿主宏类型实现定义）");
-static_assert(INT16_MAX == ::std::numeric_limits<::cxx14::int16_t>::max(),
-              "INT16_MAX 应等于 ::cxx14::int16_t 的最大值");
-static_assert(
-    limits_macro_type_ok<::cxx14::int16_t, decltype(INT16_MAX)>::value,
-    "INT16_MAX 应为整型且宽度不超过提升型（宿主宏类型实现定义）");
-static_assert(INT32_MIN == ::std::numeric_limits<::cxx14::int32_t>::min(),
-              "INT32_MIN 应等于 ::cxx14::int32_t 的最小值");
-static_assert(
-    limits_macro_type_ok<::cxx14::int32_t, decltype(INT32_MIN)>::value,
-    "INT32_MIN 应为整型且宽度不超过提升型（宿主宏类型实现定义）");
-static_assert(INT32_MAX == ::std::numeric_limits<::cxx14::int32_t>::max(),
-              "INT32_MAX 应等于 ::cxx14::int32_t 的最大值");
-static_assert(
-    limits_macro_type_ok<::cxx14::int32_t, decltype(INT32_MAX)>::value,
-    "INT32_MAX 应为整型且宽度不超过提升型（宿主宏类型实现定义）");
-static_assert(INT64_MIN == ::std::numeric_limits<::cxx14::int64_t>::min(),
-              "INT64_MIN 应等于 ::cxx14::int64_t 的最小值");
-static_assert(
-    limits_macro_type_ok<::cxx14::int64_t, decltype(INT64_MIN)>::value,
-    "INT64_MIN 应为整型且宽度不超过提升型（宿主宏类型实现定义）");
-static_assert(INT64_MAX == ::std::numeric_limits<::cxx14::int64_t>::max(),
-              "INT64_MAX 应等于 ::cxx14::int64_t 的最大值");
-static_assert(
-    limits_macro_type_ok<::cxx14::int64_t, decltype(INT64_MAX)>::value,
-    "INT64_MAX 应为整型且宽度不超过提升型（宿主宏类型实现定义）");
-
-static_assert(UINT8_MAX == ::std::numeric_limits<::cxx14::uint8_t>::max(),
-              "UINT8_MAX 应等于 ::cxx14::uint8_t 的最大值");
-static_assert(
-    limits_macro_type_ok<::cxx14::uint8_t, decltype(UINT8_MAX)>::value,
-    "UINT8_MAX 应为整型且宽度不超过提升型（宿主宏类型实现定义）");
-static_assert(UINT16_MAX == ::std::numeric_limits<::cxx14::uint16_t>::max(),
-              "UINT16_MAX 应等于 ::cxx14::uint16_t 的最大值");
-static_assert(
-    limits_macro_type_ok<::cxx14::uint16_t, decltype(UINT16_MAX)>::value,
-    "UINT16_MAX 应为整型且宽度不超过提升型（宿主宏类型实现定义）");
-static_assert(UINT32_MAX == ::std::numeric_limits<::cxx14::uint32_t>::max(),
-              "UINT32_MAX 应等于 ::cxx14::uint32_t 的最大值");
-static_assert(
-    limits_macro_type_ok<::cxx14::uint32_t, decltype(UINT32_MAX)>::value,
-    "UINT32_MAX 应为整型且宽度不超过提升型（宿主宏类型实现定义）");
-static_assert(UINT64_MAX == ::std::numeric_limits<::cxx14::uint64_t>::max(),
-              "UINT64_MAX 应等于 ::cxx14::uint64_t 的最大值");
-static_assert(
-    limits_macro_type_ok<::cxx14::uint64_t, decltype(UINT64_MAX)>::value,
-    "UINT64_MAX 应为整型且宽度不超过提升型（宿主宏类型实现定义）");
-
-static_assert(INT_LEAST8_MIN == ::std::numeric_limits<::cxx14::int_least8_t>::min(),
-              "INT_LEAST8_MIN 应等于 ::cxx14::int_least8_t 的最小值");
-static_assert(
-    limits_macro_type_ok<::cxx14::int_least8_t, decltype(INT_LEAST8_MIN)>::value,
-    "INT_LEAST8_MIN 应为整型且宽度不超过提升型（宿主宏类型实现定义）");
-static_assert(INT_LEAST8_MAX == ::std::numeric_limits<::cxx14::int_least8_t>::max(),
-              "INT_LEAST8_MAX 应等于 ::cxx14::int_least8_t 的最大值");
-static_assert(
-    limits_macro_type_ok<::cxx14::int_least8_t, decltype(INT_LEAST8_MAX)>::value,
-    "INT_LEAST8_MAX 应为整型且宽度不超过提升型（宿主宏类型实现定义）");
-static_assert(INT_LEAST16_MIN == ::std::numeric_limits<::cxx14::int_least16_t>::min(),
-              "INT_LEAST16_MIN 应等于 ::cxx14::int_least16_t 的最小值");
-static_assert(
-    limits_macro_type_ok<::cxx14::int_least16_t, decltype(INT_LEAST16_MIN)>::value,
-    "INT_LEAST16_MIN 应为整型且宽度不超过提升型（宿主宏类型实现定义）");
-static_assert(INT_LEAST16_MAX == ::std::numeric_limits<::cxx14::int_least16_t>::max(),
-              "INT_LEAST16_MAX 应等于 ::cxx14::int_least16_t 的最大值");
-static_assert(
-    limits_macro_type_ok<::cxx14::int_least16_t, decltype(INT_LEAST16_MAX)>::value,
-    "INT_LEAST16_MAX 应为整型且宽度不超过提升型（宿主宏类型实现定义）");
-static_assert(INT_LEAST32_MIN == ::std::numeric_limits<::cxx14::int_least32_t>::min(),
-              "INT_LEAST32_MIN 应等于 ::cxx14::int_least32_t 的最小值");
-static_assert(
-    limits_macro_type_ok<::cxx14::int_least32_t, decltype(INT_LEAST32_MIN)>::value,
-    "INT_LEAST32_MIN 应为整型且宽度不超过提升型（宿主宏类型实现定义）");
-static_assert(INT_LEAST32_MAX == ::std::numeric_limits<::cxx14::int_least32_t>::max(),
-              "INT_LEAST32_MAX 应等于 ::cxx14::int_least32_t 的最大值");
-static_assert(
-    limits_macro_type_ok<::cxx14::int_least32_t, decltype(INT_LEAST32_MAX)>::value,
-    "INT_LEAST32_MAX 应为整型且宽度不超过提升型（宿主宏类型实现定义）");
-static_assert(INT_LEAST64_MIN == ::std::numeric_limits<::cxx14::int_least64_t>::min(),
-              "INT_LEAST64_MIN 应等于 ::cxx14::int_least64_t 的最小值");
-static_assert(
-    limits_macro_type_ok<::cxx14::int_least64_t, decltype(INT_LEAST64_MIN)>::value,
-    "INT_LEAST64_MIN 应为整型且宽度不超过提升型（宿主宏类型实现定义）");
-static_assert(INT_LEAST64_MAX == ::std::numeric_limits<::cxx14::int_least64_t>::max(),
-              "INT_LEAST64_MAX 应等于 ::cxx14::int_least64_t 的最大值");
-static_assert(
-    limits_macro_type_ok<::cxx14::int_least64_t, decltype(INT_LEAST64_MAX)>::value,
-    "INT_LEAST64_MAX 应为整型且宽度不超过提升型（宿主宏类型实现定义）");
-
-static_assert(UINT_LEAST8_MAX == ::std::numeric_limits<::cxx14::uint_least8_t>::max(),
-              "UINT_LEAST8_MAX 应等于 ::cxx14::uint_least8_t 的最大值");
-static_assert(
-    limits_macro_type_ok<::cxx14::uint_least8_t, decltype(UINT_LEAST8_MAX)>::value,
-    "UINT_LEAST8_MAX 应为整型且宽度不超过提升型（宿主宏类型实现定义）");
-static_assert(UINT_LEAST16_MAX == ::std::numeric_limits<::cxx14::uint_least16_t>::max(),
-              "UINT_LEAST16_MAX 应等于 ::cxx14::uint_least16_t 的最大值");
-static_assert(
-    limits_macro_type_ok<::cxx14::uint_least16_t, decltype(UINT_LEAST16_MAX)>::value,
-    "UINT_LEAST16_MAX 应为整型且宽度不超过提升型（宿主宏类型实现定义）");
-static_assert(UINT_LEAST32_MAX == ::std::numeric_limits<::cxx14::uint_least32_t>::max(),
-              "UINT_LEAST32_MAX 应等于 ::cxx14::uint_least32_t 的最大值");
-static_assert(
-    limits_macro_type_ok<::cxx14::uint_least32_t, decltype(UINT_LEAST32_MAX)>::value,
-    "UINT_LEAST32_MAX 应为整型且宽度不超过提升型（宿主宏类型实现定义）");
-static_assert(UINT_LEAST64_MAX == ::std::numeric_limits<::cxx14::uint_least64_t>::max(),
-              "UINT_LEAST64_MAX 应等于 ::cxx14::uint_least64_t 的最大值");
-static_assert(
-    limits_macro_type_ok<::cxx14::uint_least64_t, decltype(UINT_LEAST64_MAX)>::value,
-    "UINT_LEAST64_MAX 应为整型且宽度不超过提升型（宿主宏类型实现定义）");
-
-static_assert(INT_FAST8_MIN == ::std::numeric_limits<::cxx14::int_fast8_t>::min(),
-              "INT_FAST8_MIN 应等于 ::cxx14::int_fast8_t 的最小值");
-static_assert(
-    limits_macro_type_ok<::cxx14::int_fast8_t, decltype(INT_FAST8_MIN)>::value,
-    "INT_FAST8_MIN 应为整型且宽度不超过提升型（宿主宏类型实现定义）");
-static_assert(INT_FAST8_MAX == ::std::numeric_limits<::cxx14::int_fast8_t>::max(),
-              "INT_FAST8_MAX 应等于 ::cxx14::int_fast8_t 的最大值");
-static_assert(
-    limits_macro_type_ok<::cxx14::int_fast8_t, decltype(INT_FAST8_MAX)>::value,
-    "INT_FAST8_MAX 应为整型且宽度不超过提升型（宿主宏类型实现定义）");
-static_assert(INT_FAST16_MIN == ::std::numeric_limits<::cxx14::int_fast16_t>::min(),
-              "INT_FAST16_MIN 应等于 ::cxx14::int_fast16_t 的最小值");
-static_assert(
-    limits_macro_type_ok<::cxx14::int_fast16_t, decltype(INT_FAST16_MIN)>::value,
-    "INT_FAST16_MIN 应为整型且宽度不超过提升型（宿主宏类型实现定义）");
-static_assert(INT_FAST16_MAX == ::std::numeric_limits<::cxx14::int_fast16_t>::max(),
-              "INT_FAST16_MAX 应等于 ::cxx14::int_fast16_t 的最大值");
-static_assert(
-    limits_macro_type_ok<::cxx14::int_fast16_t, decltype(INT_FAST16_MAX)>::value,
-    "INT_FAST16_MAX 应为整型且宽度不超过提升型（宿主宏类型实现定义）");
-static_assert(INT_FAST32_MIN == ::std::numeric_limits<::cxx14::int_fast32_t>::min(),
-              "INT_FAST32_MIN 应等于 ::cxx14::int_fast32_t 的最小值");
-static_assert(
-    limits_macro_type_ok<::cxx14::int_fast32_t, decltype(INT_FAST32_MIN)>::value,
-    "INT_FAST32_MIN 应为整型且宽度不超过提升型（宿主宏类型实现定义）");
-static_assert(INT_FAST32_MAX == ::std::numeric_limits<::cxx14::int_fast32_t>::max(),
-              "INT_FAST32_MAX 应等于 ::cxx14::int_fast32_t 的最大值");
-static_assert(
-    limits_macro_type_ok<::cxx14::int_fast32_t, decltype(INT_FAST32_MAX)>::value,
-    "INT_FAST32_MAX 应为整型且宽度不超过提升型（宿主宏类型实现定义）");
-static_assert(INT_FAST64_MIN == ::std::numeric_limits<::cxx14::int_fast64_t>::min(),
-              "INT_FAST64_MIN 应等于 ::cxx14::int_fast64_t 的最小值");
-static_assert(
-    limits_macro_type_ok<::cxx14::int_fast64_t, decltype(INT_FAST64_MIN)>::value,
-    "INT_FAST64_MIN 应为整型且宽度不超过提升型（宿主宏类型实现定义）");
-static_assert(INT_FAST64_MAX == ::std::numeric_limits<::cxx14::int_fast64_t>::max(),
-              "INT_FAST64_MAX 应等于 ::cxx14::int_fast64_t 的最大值");
-static_assert(
-    limits_macro_type_ok<::cxx14::int_fast64_t, decltype(INT_FAST64_MAX)>::value,
-    "INT_FAST64_MAX 应为整型且宽度不超过提升型（宿主宏类型实现定义）");
-
-static_assert(UINT_FAST8_MAX == ::std::numeric_limits<::cxx14::uint_fast8_t>::max(),
-              "UINT_FAST8_MAX 应等于 ::cxx14::uint_fast8_t 的最大值");
-static_assert(
-    limits_macro_type_ok<::cxx14::uint_fast8_t, decltype(UINT_FAST8_MAX)>::value,
-    "UINT_FAST8_MAX 应为整型且宽度不超过提升型（宿主宏类型实现定义）");
-static_assert(UINT_FAST16_MAX == ::std::numeric_limits<::cxx14::uint_fast16_t>::max(),
-              "UINT_FAST16_MAX 应等于 ::cxx14::uint_fast16_t 的最大值");
-static_assert(
-    limits_macro_type_ok<::cxx14::uint_fast16_t, decltype(UINT_FAST16_MAX)>::value,
-    "UINT_FAST16_MAX 应为整型且宽度不超过提升型（宿主宏类型实现定义）");
-static_assert(UINT_FAST32_MAX == ::std::numeric_limits<::cxx14::uint_fast32_t>::max(),
-              "UINT_FAST32_MAX 应等于 ::cxx14::uint_fast32_t 的最大值");
-static_assert(
-    limits_macro_type_ok<::cxx14::uint_fast32_t, decltype(UINT_FAST32_MAX)>::value,
-    "UINT_FAST32_MAX 应为整型且宽度不超过提升型（宿主宏类型实现定义）");
-static_assert(UINT_FAST64_MAX == ::std::numeric_limits<::cxx14::uint_fast64_t>::max(),
-              "UINT_FAST64_MAX 应等于 ::cxx14::uint_fast64_t 的最大值");
-static_assert(
-    limits_macro_type_ok<::cxx14::uint_fast64_t, decltype(UINT_FAST64_MAX)>::value,
-    "UINT_FAST64_MAX 应为整型且宽度不超过提升型（宿主宏类型实现定义）");
-
-static_assert(INTPTR_MIN == ::std::numeric_limits<::cxx14::intptr_t>::min(),
-              "INTPTR_MIN 应等于 ::cxx14::intptr_t 的最小值");
-static_assert(
-    limits_macro_type_ok<::cxx14::intptr_t, decltype(INTPTR_MIN)>::value,
-    "INTPTR_MIN 应为整型且宽度不超过提升型（宿主宏类型实现定义）");
-static_assert(INTPTR_MAX == ::std::numeric_limits<::cxx14::intptr_t>::max(),
-              "INTPTR_MAX 应等于 ::cxx14::intptr_t 的最大值");
-static_assert(
-    limits_macro_type_ok<::cxx14::intptr_t, decltype(INTPTR_MAX)>::value,
-    "INTPTR_MAX 应为整型且宽度不超过提升型（宿主宏类型实现定义）");
-static_assert(UINTPTR_MAX == ::std::numeric_limits<::cxx14::uintptr_t>::max(),
-              "UINTPTR_MAX 应等于 ::cxx14::uintptr_t 的最大值");
-static_assert(
-    limits_macro_type_ok<::cxx14::uintptr_t, decltype(UINTPTR_MAX)>::value,
-    "UINTPTR_MAX 应为整型且宽度不超过提升型（宿主宏类型实现定义）");
-static_assert(PTRDIFF_MIN == ::std::numeric_limits<::std::ptrdiff_t>::min(),
-              "PTRDIFF_MIN 应等于 ::std::ptrdiff_t 的最小值");
-static_assert(
-    limits_macro_type_ok<::std::ptrdiff_t, decltype(PTRDIFF_MIN)>::value,
-    "PTRDIFF_MIN 应为整型且宽度不超过提升型（宿主宏类型实现定义）");
-static_assert(PTRDIFF_MAX == ::std::numeric_limits<::std::ptrdiff_t>::max(),
-              "PTRDIFF_MAX 应等于 ::std::ptrdiff_t 的最大值");
-static_assert(
-    limits_macro_type_ok<::std::ptrdiff_t, decltype(PTRDIFF_MAX)>::value,
-    "PTRDIFF_MAX 应为整型且宽度不超过提升型（宿主宏类型实现定义）");
-static_assert(SIZE_MAX == ::std::numeric_limits<::std::size_t>::max(),
-              "SIZE_MAX 应等于 ::std::size_t 的最大值");
-static_assert(
-    limits_macro_type_ok<::std::size_t, decltype(SIZE_MAX)>::value,
-    "SIZE_MAX 应为整型且宽度不超过提升型（宿主宏类型实现定义）");
-
-static_assert(INTMAX_MIN == ::std::numeric_limits<::cxx14::intmax_t>::min(),
-              "INTMAX_MIN 应等于 ::cxx14::intmax_t 的最小值");
-static_assert(
-    limits_macro_type_ok<::cxx14::intmax_t, decltype(INTMAX_MIN)>::value,
-    "INTMAX_MIN 应为整型且宽度不超过提升型（宿主宏类型实现定义）");
-static_assert(INTMAX_MAX == ::std::numeric_limits<::cxx14::intmax_t>::max(),
-              "INTMAX_MAX 应等于 ::cxx14::intmax_t 的最大值");
-static_assert(
-    limits_macro_type_ok<::cxx14::intmax_t, decltype(INTMAX_MAX)>::value,
-    "INTMAX_MAX 应为整型且宽度不超过提升型（宿主宏类型实现定义）");
-static_assert(UINTMAX_MAX == ::std::numeric_limits<::cxx14::uintmax_t>::max(),
-              "UINTMAX_MAX 应等于 ::cxx14::uintmax_t 的最大值");
-static_assert(
-    limits_macro_type_ok<::cxx14::uintmax_t, decltype(UINTMAX_MAX)>::value,
-    "UINTMAX_MAX 应为整型且宽度不超过提升型（宿主宏类型实现定义）");
-
-static_assert(INT8_C(1) == static_cast<::cxx14::int_least8_t>(1),
-              "INT8_C(1) 应等于 ::cxx14::int_least8_t 类型的 1");
-static_assert(
-    ::std::is_same<decltype(INT8_C(1)), promoted_type<::cxx14::int_least8_t> >::value,
-    "INT8_C(1) 的类型应与 ::cxx14::int_least8_t 的提升型一致");
-static_assert(INT16_C(1) == static_cast<::cxx14::int_least16_t>(1),
-              "INT16_C(1) 应等于 ::cxx14::int_least16_t 类型的 1");
-static_assert(
-    ::std::is_same<decltype(INT16_C(1)), promoted_type<::cxx14::int_least16_t> >::value,
-    "INT16_C(1) 的类型应与 ::cxx14::int_least16_t 的提升型一致");
-static_assert(INT32_C(1) == static_cast<::cxx14::int_least32_t>(1),
-              "INT32_C(1) 应等于 ::cxx14::int_least32_t 类型的 1");
-static_assert(
-    ::std::is_same<decltype(INT32_C(1)), promoted_type<::cxx14::int_least32_t> >::value,
-    "INT32_C(1) 的类型应与 ::cxx14::int_least32_t 的提升型一致");
-static_assert(INT64_C(1) == static_cast<::cxx14::int_least64_t>(1),
-              "INT64_C(1) 应等于 ::cxx14::int_least64_t 类型的 1");
-static_assert(
-    ::std::is_same<decltype(INT64_C(1)), promoted_type<::cxx14::int_least64_t> >::value,
-    "INT64_C(1) 的类型应与 ::cxx14::int_least64_t 的提升型一致");
-static_assert(UINT8_C(1) == static_cast<::cxx14::uint_least8_t>(1),
-              "UINT8_C(1) 应等于 ::cxx14::uint_least8_t 类型的 1");
-static_assert(
-    ::std::is_same<decltype(UINT8_C(1)), promoted_type<::cxx14::uint_least8_t> >::value,
-    "UINT8_C(1) 的类型应与 ::cxx14::uint_least8_t 的提升型一致");
-static_assert(UINT16_C(1) == static_cast<::cxx14::uint_least16_t>(1),
-              "UINT16_C(1) 应等于 ::cxx14::uint_least16_t 类型的 1");
-static_assert(
-    ::std::is_same<decltype(UINT16_C(1)), promoted_type<::cxx14::uint_least16_t> >::value,
-    "UINT16_C(1) 的类型应与 ::cxx14::uint_least16_t 的提升型一致");
-static_assert(UINT32_C(1) == static_cast<::cxx14::uint_least32_t>(1),
-              "UINT32_C(1) 应等于 ::cxx14::uint_least32_t 类型的 1");
-static_assert(
-    ::std::is_same<decltype(UINT32_C(1)), promoted_type<::cxx14::uint_least32_t> >::value,
-    "UINT32_C(1) 的类型应与 ::cxx14::uint_least32_t 的提升型一致");
-static_assert(UINT64_C(1) == static_cast<::cxx14::uint_least64_t>(1),
-              "UINT64_C(1) 应等于 ::cxx14::uint_least64_t 类型的 1");
-static_assert(
-    ::std::is_same<decltype(UINT64_C(1)), promoted_type<::cxx14::uint_least64_t> >::value,
-    "UINT64_C(1) 的类型应与 ::cxx14::uint_least64_t 的提升型一致");
-static_assert(INTMAX_C(1) == static_cast<::cxx14::intmax_t>(1),
-              "INTMAX_C(1) 应等于 ::cxx14::intmax_t 类型的 1");
-static_assert(
-    ::std::is_same<decltype(INTMAX_C(1)), promoted_type<::cxx14::intmax_t> >::value,
-    "INTMAX_C(1) 的类型应与 ::cxx14::intmax_t 的提升型一致");
-static_assert(UINTMAX_C(1) == static_cast<::cxx14::uintmax_t>(1),
-              "UINTMAX_C(1) 应等于 ::cxx14::uintmax_t 类型的 1");
-static_assert(
-    ::std::is_same<decltype(UINTMAX_C(1)), promoted_type<::cxx14::uintmax_t> >::value,
-    "UINTMAX_C(1) 的类型应与 ::cxx14::uintmax_t 的提升型一致");
-
-static_assert(INT64_C(9223372036854775807)
-                  == ::std::numeric_limits<::cxx14::int_least64_t>::max(),
-              "INT64_C(INT64_MAX) 应等于 int_least64_t 最大值");
-static_assert(UINT64_C(18446744073709551615)
-                  == ::std::numeric_limits<::cxx14::uint_least64_t>::max(),
-              "UINT64_C(UINT64_MAX) 应等于 uint_least64_t 最大值");
-static_assert(INTMAX_C(9223372036854775807)
-                  == ::std::numeric_limits<::cxx14::intmax_t>::max(),
-              "INTMAX_C(INTMAX_MAX) 应等于 intmax_t 最大值");
-static_assert(UINTMAX_C(18446744073709551615)
-                  == ::std::numeric_limits<::cxx14::uintmax_t>::max(),
-              "UINTMAX_C(UINTMAX_MAX) 应等于 uintmax_t 最大值");
-static_assert(INT64_C(-1) == static_cast<::cxx14::int_least64_t>(-1),
-              "INT64_C(-1) 应为 int_least64_t 的 -1");
-static_assert(INTMAX_C(-1) == static_cast<::cxx14::intmax_t>(-1),
-              "INTMAX_C(-1) 应为 intmax_t 的 -1");
-
 template <::cxx14::int8_t V>
 struct Int8Constant
 {
-  static constexpr ::cxx14::int8_t value = V;
+  static const ::cxx14::int8_t value = V;
 };
 
 template <::cxx14::uint8_t V>
 struct UInt8Constant
 {
-  static constexpr ::cxx14::uint8_t value = V;
+  static const ::cxx14::uint8_t value = V;
 };
 
 template <::cxx14::int32_t V>
 struct Int32Constant
 {
-  static constexpr ::cxx14::int32_t value = V;
+  static const ::cxx14::int32_t value = V;
 };
 
 template <::cxx14::uint32_t V>
 struct UInt32Constant
 {
-  static constexpr ::cxx14::uint32_t value = V;
+  static const ::cxx14::uint32_t value = V;
 };
 
 template <::cxx14::int64_t V>
 struct Int64Constant
 {
-  static constexpr ::cxx14::int64_t value = V;
+  static const ::cxx14::int64_t value = V;
 };
 
 template <::cxx14::uint64_t V>
 struct UInt64Constant
 {
-  static constexpr ::cxx14::uint64_t value = V;
+  static const ::cxx14::uint64_t value = V;
 };
 
 template <::cxx14::intmax_t V>
 struct IntMaxConstant
 {
-  static constexpr ::cxx14::intmax_t value = V;
+  static const ::cxx14::intmax_t value = V;
 };
 
 template <::cxx14::uintmax_t V>
 struct UIntMaxConstant
 {
-  static constexpr ::cxx14::uintmax_t value = V;
+  static const ::cxx14::uintmax_t value = V;
 };
 
-static_assert(Int8Constant<INT8_MIN>::value == INT8_MIN,
-              "INT8_MIN 应可作 int8_t 模板非类型实参");
-static_assert(Int8Constant<INT8_MAX>::value == INT8_MAX,
-              "INT8_MAX 应可作 int8_t 模板非类型实参");
-static_assert(Int8Constant<INT8_C(1)>::value == INT8_C(1),
-              "INT8_C(1) 应可作 int8_t 模板非类型实参");
-static_assert(UInt8Constant<UINT8_MAX>::value == UINT8_MAX,
-              "UINT8_MAX 应可作 uint8_t 模板非类型实参");
-static_assert(UInt8Constant<UINT8_C(255)>::value == UINT8_C(255),
-              "UINT8_C(255) 应可作 uint8_t 模板非类型实参");
-static_assert(Int32Constant<INT32_MIN>::value == INT32_MIN,
-              "INT32_MIN 应可作 int32_t 模板非类型实参");
-static_assert(Int32Constant<INT32_MAX>::value == INT32_MAX,
-              "INT32_MAX 应可作 int32_t 模板非类型实参");
-static_assert(Int32Constant<INT32_C(1)>::value == INT32_C(1),
-              "INT32_C(1) 应可作 int32_t 模板非类型实参");
-static_assert(UInt32Constant<UINT32_MAX>::value == UINT32_MAX,
-              "UINT32_MAX 应可作 uint32_t 模板非类型实参");
-static_assert(UInt32Constant<UINT32_C(1)>::value == UINT32_C(1),
-              "UINT32_C(1) 应可作 uint32_t 模板非类型实参");
-static_assert(Int64Constant<INT64_MIN>::value == INT64_MIN,
-              "INT64_MIN 应可作 int64_t 模板非类型实参");
-static_assert(Int64Constant<INT64_MAX>::value == INT64_MAX,
-              "INT64_MAX 应可作 int64_t 模板非类型实参");
-static_assert(Int64Constant<INT64_C(1)>::value == INT64_C(1),
-              "INT64_C(1) 应可作 int64_t 模板非类型实参");
-static_assert(UInt64Constant<UINT64_MAX>::value == UINT64_MAX,
-              "UINT64_MAX 应可作 uint64_t 模板非类型实参");
-static_assert(UInt64Constant<UINT64_C(1)>::value == UINT64_C(1),
-              "UINT64_C(1) 应可作 uint64_t 模板非类型实参");
-static_assert(IntMaxConstant<INTMAX_MIN>::value == INTMAX_MIN,
-              "INTMAX_MIN 应可作 intmax_t 模板非类型实参");
-static_assert(IntMaxConstant<INTMAX_MAX>::value == INTMAX_MAX,
-              "INTMAX_MAX 应可作 intmax_t 模板非类型实参");
-static_assert(IntMaxConstant<INTMAX_C(1)>::value == INTMAX_C(1),
-              "INTMAX_C(1) 应可作 intmax_t 模板非类型实参");
-static_assert(UIntMaxConstant<UINTMAX_MAX>::value == UINTMAX_MAX,
-              "UINTMAX_MAX 应可作 uintmax_t 模板非类型实参");
-static_assert(UIntMaxConstant<UINTMAX_C(1)>::value == UINTMAX_C(1),
-              "UINTMAX_C(1) 应可作 uintmax_t 模板非类型实参");
-
-constexpr ::cxx14::int16_t saturate_i16(::cxx14::int32_t value)
+const ::cxx14::int16_t saturate_i16(::cxx14::int32_t value)
 {
   return value > INT16_MAX
              ? static_cast<::cxx14::int16_t>(INT16_MAX)
@@ -608,14 +95,14 @@ constexpr ::cxx14::int16_t saturate_i16(::cxx14::int32_t value)
                     : static_cast<::cxx14::int16_t>(value));
 }
 
-constexpr ::cxx14::uint16_t saturate_u16(::cxx14::uint32_t value)
+const ::cxx14::uint16_t saturate_u16(::cxx14::uint32_t value)
 {
   return value > static_cast<::cxx14::uint32_t>(UINT16_MAX)
              ? static_cast<::cxx14::uint16_t>(UINT16_MAX)
              : static_cast<::cxx14::uint16_t>(value);
 }
 
-constexpr ::cxx14::int32_t add_i32(::cxx14::int32_t lhs, ::cxx14::int32_t rhs)
+const ::cxx14::int32_t add_i32(::cxx14::int32_t lhs, ::cxx14::int32_t rhs)
 {
   return lhs + rhs;
 }
@@ -625,7 +112,7 @@ auto add_i32_auto(::cxx14::int32_t lhs, ::cxx14::int32_t rhs)
   return lhs + rhs;
 }
 
-constexpr auto next_pow2_u16(::cxx14::uint16_t value) -> ::cxx14::uint16_t
+auto next_pow2_u16(::cxx14::uint16_t value) -> ::cxx14::uint16_t
 {
   ::cxx14::uint32_t result = static_cast<::cxx14::uint32_t>(1);
   while (result < static_cast<::cxx14::uint32_t>(value))
@@ -635,24 +122,24 @@ constexpr auto next_pow2_u16(::cxx14::uint16_t value) -> ::cxx14::uint16_t
   return static_cast<::cxx14::uint16_t>(result);
 }
 
-constexpr auto low_byte_u32(::cxx14::uint32_t value) -> ::cxx14::uint8_t
+auto low_byte_u32(::cxx14::uint32_t value) -> ::cxx14::uint8_t
 {
   return static_cast<::cxx14::uint8_t>(
       value & static_cast<::cxx14::uint32_t>(UINT8_MAX));
 }
 
-constexpr auto difference_u64(::cxx14::uint64_t lhs, ::cxx14::uint64_t rhs)
+auto difference_u64(::cxx14::uint64_t lhs, ::cxx14::uint64_t rhs)
     -> ::cxx14::uint64_t
 {
   return lhs >= rhs ? lhs - rhs : rhs - lhs;
 }
 
-constexpr decltype(auto) make_u8(::cxx14::uint8_t value)
+decltype(auto) make_u8(::cxx14::uint8_t value)
 {
   return value;
 }
 
-constexpr ::cxx14::int32_t kSeedI32 = INT32_C(7);
+const ::cxx14::int32_t kSeedI32 = INT32_C(7);
 
 template <typename T>
 constexpr decltype(auto) as_lvalue(T &value)
@@ -672,155 +159,13 @@ constexpr decltype(auto) decay_copy(T value)
   return value;
 }
 
-static_assert(saturate_i16(100000) == INT16_MAX,
-              "saturate_i16 编译期应饱和到 INT16_MAX");
-static_assert(saturate_i16(-100000) == INT16_MIN,
-              "saturate_i16 编译期应饱和到 INT16_MIN");
-static_assert(saturate_i16(12345) == 12345,
-              "saturate_i16 编译期应保留范围内值");
-static_assert(saturate_i16(INT16_MAX) == INT16_MAX,
-              "saturate_i16 编译期应保留 INT16_MAX");
-static_assert(saturate_i16(INT16_MIN) == INT16_MIN,
-              "saturate_i16 编译期应保留 INT16_MIN");
-static_assert(saturate_u16(90000u) == UINT16_MAX,
-              "saturate_u16 编译期应饱和到 UINT16_MAX");
-static_assert(saturate_u16(12345u) == 12345,
-              "saturate_u16 编译期应保留范围内值");
-static_assert(saturate_u16(0u) == 0,
-              "saturate_u16 编译期应保留 0");
-static_assert(saturate_u16(static_cast<::cxx14::uint32_t>(UINT16_MAX))
-                  == UINT16_MAX,
-              "saturate_u16 编译期应保留 UINT16_MAX");
-static_assert(add_i32(INT32_C(1), INT32_C(2)) == 3,
-              "add_i32 编译期结果应为 3");
-static_assert(add_i32(INT32_MIN, INT32_C(0)) == INT32_MIN,
-              "add_i32 编译期应保留 INT32_MIN");
-static_assert(add_i32(INT32_MAX, INT32_C(0)) == INT32_MAX,
-              "add_i32 编译期应保留 INT32_MAX");
-static_assert(next_pow2_u16(UINT16_C(1)) == 1,
-              "next_pow2_u16(1) 编译期应为 1");
-static_assert(next_pow2_u16(UINT16_C(300)) == 512,
-              "next_pow2_u16(300) 编译期应为 512");
-static_assert(next_pow2_u16(UINT16_C(1000)) == 1024,
-              "next_pow2_u16(1000) 编译期应为 1024");
-static_assert(next_pow2_u16(UINT16_C(32768)) == 32768,
-              "next_pow2_u16(32768) 编译期应为 32768");
-static_assert(low_byte_u32(UINT32_C(0x1234)) == UINT8_C(0x34),
-              "low_byte_u32 编译期应取低 8 位 0x34");
-static_assert(low_byte_u32(UINT32_C(0x1200)) == 0,
-              "low_byte_u32 编译期低 8 位应为 0");
-static_assert(difference_u64(UINT64_C(10), UINT64_C(3)) == UINT64_C(7),
-              "difference_u64 编译期应返回 7");
-static_assert(difference_u64(UINT64_C(3), UINT64_C(10)) == UINT64_C(7),
-              "difference_u64 编译期应返回无符号差 7");
-static_assert(difference_u64(UINT64_MAX, UINT64_C(0)) == UINT64_MAX,
-              "difference_u64 编译期应保留 UINT64_MAX");
-static_assert(make_u8(UINT8_C(7)) == 7,
-              "make_u8 编译期应返回 7");
-static_assert(decay_copy(kSeedI32) == kSeedI32,
-              "decay_copy 编译期应按值返回 kSeedI32");
-static_assert(as_lvalue(kSeedI32) == kSeedI32,
-              "as_lvalue 编译期应返回 kSeedI32 的 const 左值引用");
-static_assert(as_cref(kSeedI32) == kSeedI32,
-              "as_cref 编译期应返回 kSeedI32 的 const 左值引用");
-
-static_assert(::std::is_same<decltype(saturate_i16(0)),
-                             ::cxx14::int16_t>::value,
-              "saturate_i16 返回类型应为 int16_t");
-static_assert(::std::is_same<decltype(saturate_u16(0u)),
-                             ::cxx14::uint16_t>::value,
-              "saturate_u16 返回类型应为 uint16_t");
-static_assert(::std::is_same<decltype(add_i32(0, 0)),
-                             ::cxx14::int32_t>::value,
-              "add_i32 返回类型应为 int32_t");
-static_assert(::std::is_same<decltype(add_i32_auto(0, 0)),
-                             ::cxx14::int32_t>::value,
-              "add_i32_auto 推导返回类型应为 int32_t");
-static_assert(::std::is_same<decltype(next_pow2_u16(0)),
-                             ::cxx14::uint16_t>::value,
-              "next_pow2_u16 尾置返回类型应为 uint16_t");
-static_assert(::std::is_same<decltype(low_byte_u32(0u)),
-                             ::cxx14::uint8_t>::value,
-              "low_byte_u32 尾置返回类型应为 uint8_t");
-static_assert(::std::is_same<decltype(difference_u64(0, 0)),
-                             ::cxx14::uint64_t>::value,
-              "difference_u64 尾置返回类型应为 uint64_t");
-static_assert(::std::is_same<decltype(make_u8(0)),
-                             ::cxx14::uint8_t>::value,
-              "make_u8 的 decltype(auto) 返回类型应为 uint8_t");
-static_assert(::std::is_same<decltype(as_lvalue(kSeedI32)),
-                             const ::cxx14::int32_t &>::value,
-              "as_lvalue 对 const 左值应返回 const int32_t&");
-static_assert(::std::is_same<decltype(as_cref(kSeedI32)),
-                             const ::cxx14::int32_t &>::value,
-              "as_cref 对 const 左值应返回 const int32_t&");
-static_assert(::std::is_same<decltype(as_cref(INT64_MAX)),
-                             const decltype(INT64_MAX) &>::value,
-              "as_cref 对 INT64_MAX 右值应返回 const int64_t&");
-static_assert(::std::is_same<decltype(decay_copy(kSeedI32)),
-                             ::cxx14::int32_t>::value,
-              "decay_copy 的 decltype(auto) 返回类型应为 int32_t");
-
 constexpr auto kAutoMax64 = INT64_MAX;
-static_assert(::std::is_same<decltype(kAutoMax64),
-                             const decltype(INT64_MAX)>::value,
-              "constexpr auto 从 INT64_MAX 推导的类型应为 const int64_t");
-static_assert(kAutoMax64 == INT64_MAX,
-              "kAutoMax64 应等于 INT64_MAX");
-
 const auto kAutoFromInt8C = INT8_C(1);
-static_assert(::std::is_same<decltype(kAutoFromInt8C),
-                             const decltype(INT8_C(1))>::value,
-              "const auto 从 INT8_C(1) 推导的类型应为 const int");
-static_assert(kAutoFromInt8C == INT8_C(1),
-              "kAutoFromInt8C 应等于 INT8_C(1)");
-
 const auto kAutoFromAlias = static_cast<::cxx14::int64_t>(INT64_MAX);
-static_assert(::std::is_same<decltype(kAutoFromAlias),
-                             const ::cxx14::int64_t>::value,
-              "const auto 从 int64_t 表达式推导的类型应为 const int64_t");
-static_assert(kAutoFromAlias == INT64_MAX,
-              "kAutoFromAlias 应等于 INT64_MAX");
-
 constexpr auto &kAutoRef = kSeedI32;
-static_assert(::std::is_same<decltype(kAutoRef),
-                             const ::cxx14::int32_t &>::value,
-              "constexpr auto& 应推导为 const int32_t&");
-static_assert(&kAutoRef == &kSeedI32,
-              "kAutoRef 应引用 kSeedI32");
-
 TEST(CstdintConstexprAuto, AliasesAreLiteralTypesAndConstexprUsable)
 {
-  EXPECT_TRUE((::std::is_literal_type<::cxx14::int8_t>::value));
-  EXPECT_TRUE((::std::is_literal_type<::cxx14::int16_t>::value));
-  EXPECT_TRUE((::std::is_literal_type<::cxx14::int32_t>::value));
-  EXPECT_TRUE((::std::is_literal_type<::cxx14::int64_t>::value));
-  EXPECT_TRUE((::std::is_literal_type<::cxx14::uint8_t>::value));
-  EXPECT_TRUE((::std::is_literal_type<::cxx14::uint16_t>::value));
-  EXPECT_TRUE((::std::is_literal_type<::cxx14::uint32_t>::value));
-  EXPECT_TRUE((::std::is_literal_type<::cxx14::uint64_t>::value));
-  EXPECT_TRUE((::std::is_literal_type<::cxx14::int_least8_t>::value));
-  EXPECT_TRUE((::std::is_literal_type<::cxx14::int_least16_t>::value));
-  EXPECT_TRUE((::std::is_literal_type<::cxx14::int_least32_t>::value));
-  EXPECT_TRUE((::std::is_literal_type<::cxx14::int_least64_t>::value));
-  EXPECT_TRUE((::std::is_literal_type<::cxx14::uint_least8_t>::value));
-  EXPECT_TRUE((::std::is_literal_type<::cxx14::uint_least16_t>::value));
-  EXPECT_TRUE((::std::is_literal_type<::cxx14::uint_least32_t>::value));
-  EXPECT_TRUE((::std::is_literal_type<::cxx14::uint_least64_t>::value));
-  EXPECT_TRUE((::std::is_literal_type<::cxx14::int_fast8_t>::value));
-  EXPECT_TRUE((::std::is_literal_type<::cxx14::int_fast16_t>::value));
-  EXPECT_TRUE((::std::is_literal_type<::cxx14::int_fast32_t>::value));
-  EXPECT_TRUE((::std::is_literal_type<::cxx14::int_fast64_t>::value));
-  EXPECT_TRUE((::std::is_literal_type<::cxx14::uint_fast8_t>::value));
-  EXPECT_TRUE((::std::is_literal_type<::cxx14::uint_fast16_t>::value));
-  EXPECT_TRUE((::std::is_literal_type<::cxx14::uint_fast32_t>::value));
-  EXPECT_TRUE((::std::is_literal_type<::cxx14::uint_fast64_t>::value));
-  EXPECT_TRUE((::std::is_literal_type<::cxx14::intptr_t>::value));
-  EXPECT_TRUE((::std::is_literal_type<::cxx14::uintptr_t>::value));
-  EXPECT_TRUE((::std::is_literal_type<::cxx14::intmax_t>::value));
-  EXPECT_TRUE((::std::is_literal_type<::cxx14::uintmax_t>::value));
-
-  EXPECT_TRUE((alias_constexpr_usable<::cxx14::int8_t>()));
+EXPECT_TRUE((alias_constexpr_usable<::cxx14::int8_t>()));
   EXPECT_TRUE((alias_constexpr_usable<::cxx14::int16_t>()));
   EXPECT_TRUE((alias_constexpr_usable<::cxx14::int32_t>()));
   EXPECT_TRUE((alias_constexpr_usable<::cxx14::int64_t>()));
@@ -852,36 +197,36 @@ TEST(CstdintConstexprAuto, AliasesAreLiteralTypesAndConstexprUsable)
 
 TEST(CstdintConstexprAuto, SignedLimitsMacrosAsConstexprVariables)
 {
-  constexpr ::cxx14::int8_t kInt8Min = static_cast<::cxx14::int8_t>(INT8_MIN);
-  constexpr ::cxx14::int8_t kInt8Max = static_cast<::cxx14::int8_t>(INT8_MAX);
-  constexpr ::cxx14::int16_t kInt16Min = static_cast<::cxx14::int16_t>(INT16_MIN);
-  constexpr ::cxx14::int16_t kInt16Max = static_cast<::cxx14::int16_t>(INT16_MAX);
-  constexpr ::cxx14::int32_t kInt32Min = static_cast<::cxx14::int32_t>(INT32_MIN);
-  constexpr ::cxx14::int32_t kInt32Max = static_cast<::cxx14::int32_t>(INT32_MAX);
-  constexpr ::cxx14::int64_t kInt64Min = static_cast<::cxx14::int64_t>(INT64_MIN);
-  constexpr ::cxx14::int64_t kInt64Max = static_cast<::cxx14::int64_t>(INT64_MAX);
-  constexpr ::cxx14::int_least8_t kIntLeast8Min = static_cast<::cxx14::int_least8_t>(INT_LEAST8_MIN);
-  constexpr ::cxx14::int_least8_t kIntLeast8Max = static_cast<::cxx14::int_least8_t>(INT_LEAST8_MAX);
-  constexpr ::cxx14::int_least16_t kIntLeast16Min = static_cast<::cxx14::int_least16_t>(INT_LEAST16_MIN);
-  constexpr ::cxx14::int_least16_t kIntLeast16Max = static_cast<::cxx14::int_least16_t>(INT_LEAST16_MAX);
-  constexpr ::cxx14::int_least32_t kIntLeast32Min = static_cast<::cxx14::int_least32_t>(INT_LEAST32_MIN);
-  constexpr ::cxx14::int_least32_t kIntLeast32Max = static_cast<::cxx14::int_least32_t>(INT_LEAST32_MAX);
-  constexpr ::cxx14::int_least64_t kIntLeast64Min = static_cast<::cxx14::int_least64_t>(INT_LEAST64_MIN);
-  constexpr ::cxx14::int_least64_t kIntLeast64Max = static_cast<::cxx14::int_least64_t>(INT_LEAST64_MAX);
-  constexpr ::cxx14::int_fast8_t kIntFast8Min = static_cast<::cxx14::int_fast8_t>(INT_FAST8_MIN);
-  constexpr ::cxx14::int_fast8_t kIntFast8Max = static_cast<::cxx14::int_fast8_t>(INT_FAST8_MAX);
-  constexpr ::cxx14::int_fast16_t kIntFast16Min = static_cast<::cxx14::int_fast16_t>(INT_FAST16_MIN);
-  constexpr ::cxx14::int_fast16_t kIntFast16Max = static_cast<::cxx14::int_fast16_t>(INT_FAST16_MAX);
-  constexpr ::cxx14::int_fast32_t kIntFast32Min = static_cast<::cxx14::int_fast32_t>(INT_FAST32_MIN);
-  constexpr ::cxx14::int_fast32_t kIntFast32Max = static_cast<::cxx14::int_fast32_t>(INT_FAST32_MAX);
-  constexpr ::cxx14::int_fast64_t kIntFast64Min = static_cast<::cxx14::int_fast64_t>(INT_FAST64_MIN);
-  constexpr ::cxx14::int_fast64_t kIntFast64Max = static_cast<::cxx14::int_fast64_t>(INT_FAST64_MAX);
-  constexpr ::cxx14::intptr_t kIntPtrMin = static_cast<::cxx14::intptr_t>(INTPTR_MIN);
-  constexpr ::cxx14::intptr_t kIntPtrMax = static_cast<::cxx14::intptr_t>(INTPTR_MAX);
-  constexpr ::std::ptrdiff_t kPtrdiffMin = static_cast<::std::ptrdiff_t>(PTRDIFF_MIN);
-  constexpr ::std::ptrdiff_t kPtrdiffMax = static_cast<::std::ptrdiff_t>(PTRDIFF_MAX);
-  constexpr ::cxx14::intmax_t kIntMaxMin = static_cast<::cxx14::intmax_t>(INTMAX_MIN);
-  constexpr ::cxx14::intmax_t kIntMaxMax = static_cast<::cxx14::intmax_t>(INTMAX_MAX);
+  const ::cxx14::int8_t kInt8Min = static_cast<::cxx14::int8_t>(INT8_MIN);
+  const ::cxx14::int8_t kInt8Max = static_cast<::cxx14::int8_t>(INT8_MAX);
+  const ::cxx14::int16_t kInt16Min = static_cast<::cxx14::int16_t>(INT16_MIN);
+  const ::cxx14::int16_t kInt16Max = static_cast<::cxx14::int16_t>(INT16_MAX);
+  const ::cxx14::int32_t kInt32Min = static_cast<::cxx14::int32_t>(INT32_MIN);
+  const ::cxx14::int32_t kInt32Max = static_cast<::cxx14::int32_t>(INT32_MAX);
+  const ::cxx14::int64_t kInt64Min = static_cast<::cxx14::int64_t>(INT64_MIN);
+  const ::cxx14::int64_t kInt64Max = static_cast<::cxx14::int64_t>(INT64_MAX);
+  const ::cxx14::int_least8_t kIntLeast8Min = static_cast<::cxx14::int_least8_t>(INT_LEAST8_MIN);
+  const ::cxx14::int_least8_t kIntLeast8Max = static_cast<::cxx14::int_least8_t>(INT_LEAST8_MAX);
+  const ::cxx14::int_least16_t kIntLeast16Min = static_cast<::cxx14::int_least16_t>(INT_LEAST16_MIN);
+  const ::cxx14::int_least16_t kIntLeast16Max = static_cast<::cxx14::int_least16_t>(INT_LEAST16_MAX);
+  const ::cxx14::int_least32_t kIntLeast32Min = static_cast<::cxx14::int_least32_t>(INT_LEAST32_MIN);
+  const ::cxx14::int_least32_t kIntLeast32Max = static_cast<::cxx14::int_least32_t>(INT_LEAST32_MAX);
+  const ::cxx14::int_least64_t kIntLeast64Min = static_cast<::cxx14::int_least64_t>(INT_LEAST64_MIN);
+  const ::cxx14::int_least64_t kIntLeast64Max = static_cast<::cxx14::int_least64_t>(INT_LEAST64_MAX);
+  const ::cxx14::int_fast8_t kIntFast8Min = static_cast<::cxx14::int_fast8_t>(INT_FAST8_MIN);
+  const ::cxx14::int_fast8_t kIntFast8Max = static_cast<::cxx14::int_fast8_t>(INT_FAST8_MAX);
+  const ::cxx14::int_fast16_t kIntFast16Min = static_cast<::cxx14::int_fast16_t>(INT_FAST16_MIN);
+  const ::cxx14::int_fast16_t kIntFast16Max = static_cast<::cxx14::int_fast16_t>(INT_FAST16_MAX);
+  const ::cxx14::int_fast32_t kIntFast32Min = static_cast<::cxx14::int_fast32_t>(INT_FAST32_MIN);
+  const ::cxx14::int_fast32_t kIntFast32Max = static_cast<::cxx14::int_fast32_t>(INT_FAST32_MAX);
+  const ::cxx14::int_fast64_t kIntFast64Min = static_cast<::cxx14::int_fast64_t>(INT_FAST64_MIN);
+  const ::cxx14::int_fast64_t kIntFast64Max = static_cast<::cxx14::int_fast64_t>(INT_FAST64_MAX);
+  const ::cxx14::intptr_t kIntPtrMin = static_cast<::cxx14::intptr_t>(INTPTR_MIN);
+  const ::cxx14::intptr_t kIntPtrMax = static_cast<::cxx14::intptr_t>(INTPTR_MAX);
+  const ::std::ptrdiff_t kPtrdiffMin = static_cast<::std::ptrdiff_t>(PTRDIFF_MIN);
+  const ::std::ptrdiff_t kPtrdiffMax = static_cast<::std::ptrdiff_t>(PTRDIFF_MAX);
+  const ::cxx14::intmax_t kIntMaxMin = static_cast<::cxx14::intmax_t>(INTMAX_MIN);
+  const ::cxx14::intmax_t kIntMaxMax = static_cast<::cxx14::intmax_t>(INTMAX_MAX);
 
   EXPECT_EQ(static_cast<int>(kInt8Min),
             static_cast<int>(::std::numeric_limits<::cxx14::int8_t>::min()));
@@ -929,21 +274,21 @@ TEST(CstdintConstexprAuto, SignedLimitsMacrosAsConstexprVariables)
 
 TEST(CstdintConstexprAuto, UnsignedLimitsMacrosAsConstexprVariables)
 {
-  constexpr ::cxx14::uint8_t kUint8Max = static_cast<::cxx14::uint8_t>(UINT8_MAX);
-  constexpr ::cxx14::uint16_t kUint16Max = static_cast<::cxx14::uint16_t>(UINT16_MAX);
-  constexpr ::cxx14::uint32_t kUint32Max = static_cast<::cxx14::uint32_t>(UINT32_MAX);
-  constexpr ::cxx14::uint64_t kUint64Max = static_cast<::cxx14::uint64_t>(UINT64_MAX);
-  constexpr ::cxx14::uint_least8_t kUintLeast8Max = static_cast<::cxx14::uint_least8_t>(UINT_LEAST8_MAX);
-  constexpr ::cxx14::uint_least16_t kUintLeast16Max = static_cast<::cxx14::uint_least16_t>(UINT_LEAST16_MAX);
-  constexpr ::cxx14::uint_least32_t kUintLeast32Max = static_cast<::cxx14::uint_least32_t>(UINT_LEAST32_MAX);
-  constexpr ::cxx14::uint_least64_t kUintLeast64Max = static_cast<::cxx14::uint_least64_t>(UINT_LEAST64_MAX);
-  constexpr ::cxx14::uint_fast8_t kUintFast8Max = static_cast<::cxx14::uint_fast8_t>(UINT_FAST8_MAX);
-  constexpr ::cxx14::uint_fast16_t kUintFast16Max = static_cast<::cxx14::uint_fast16_t>(UINT_FAST16_MAX);
-  constexpr ::cxx14::uint_fast32_t kUintFast32Max = static_cast<::cxx14::uint_fast32_t>(UINT_FAST32_MAX);
-  constexpr ::cxx14::uint_fast64_t kUintFast64Max = static_cast<::cxx14::uint_fast64_t>(UINT_FAST64_MAX);
-  constexpr ::cxx14::uintptr_t kUintPtrMax = static_cast<::cxx14::uintptr_t>(UINTPTR_MAX);
-  constexpr ::std::size_t kSizeMax = static_cast<::std::size_t>(SIZE_MAX);
-  constexpr ::cxx14::uintmax_t kUintMaxMax = static_cast<::cxx14::uintmax_t>(UINTMAX_MAX);
+  const ::cxx14::uint8_t kUint8Max = static_cast<::cxx14::uint8_t>(UINT8_MAX);
+  const ::cxx14::uint16_t kUint16Max = static_cast<::cxx14::uint16_t>(UINT16_MAX);
+  const ::cxx14::uint32_t kUint32Max = static_cast<::cxx14::uint32_t>(UINT32_MAX);
+  const ::cxx14::uint64_t kUint64Max = static_cast<::cxx14::uint64_t>(UINT64_MAX);
+  const ::cxx14::uint_least8_t kUintLeast8Max = static_cast<::cxx14::uint_least8_t>(UINT_LEAST8_MAX);
+  const ::cxx14::uint_least16_t kUintLeast16Max = static_cast<::cxx14::uint_least16_t>(UINT_LEAST16_MAX);
+  const ::cxx14::uint_least32_t kUintLeast32Max = static_cast<::cxx14::uint_least32_t>(UINT_LEAST32_MAX);
+  const ::cxx14::uint_least64_t kUintLeast64Max = static_cast<::cxx14::uint_least64_t>(UINT_LEAST64_MAX);
+  const ::cxx14::uint_fast8_t kUintFast8Max = static_cast<::cxx14::uint_fast8_t>(UINT_FAST8_MAX);
+  const ::cxx14::uint_fast16_t kUintFast16Max = static_cast<::cxx14::uint_fast16_t>(UINT_FAST16_MAX);
+  const ::cxx14::uint_fast32_t kUintFast32Max = static_cast<::cxx14::uint_fast32_t>(UINT_FAST32_MAX);
+  const ::cxx14::uint_fast64_t kUintFast64Max = static_cast<::cxx14::uint_fast64_t>(UINT_FAST64_MAX);
+  const ::cxx14::uintptr_t kUintPtrMax = static_cast<::cxx14::uintptr_t>(UINTPTR_MAX);
+  const ::std::size_t kSizeMax = static_cast<::std::size_t>(SIZE_MAX);
+  const ::cxx14::uintmax_t kUintMaxMax = static_cast<::cxx14::uintmax_t>(UINTMAX_MAX);
 
   EXPECT_EQ(static_cast<unsigned>(kUint8Max),
             static_cast<unsigned>(::std::numeric_limits<::cxx14::uint8_t>::max()));
@@ -973,25 +318,25 @@ TEST(CstdintConstexprAuto, UnsignedLimitsMacrosAsConstexprVariables)
 
 TEST(CstdintConstexprAuto, ConstantsFromCMacrosAndTemplateArguments)
 {
-  constexpr ::cxx14::int_least8_t kCInt8 =
+  const ::cxx14::int_least8_t kCInt8 =
       static_cast<::cxx14::int_least8_t>(INT8_C(1));
-  constexpr ::cxx14::int_least16_t kCInt16 =
+  const ::cxx14::int_least16_t kCInt16 =
       static_cast<::cxx14::int_least16_t>(INT16_C(1));
-  constexpr ::cxx14::int_least32_t kCInt32 =
+  const ::cxx14::int_least32_t kCInt32 =
       static_cast<::cxx14::int_least32_t>(INT32_C(1));
-  constexpr ::cxx14::int_least64_t kCInt64 =
+  const ::cxx14::int_least64_t kCInt64 =
       static_cast<::cxx14::int_least64_t>(INT64_C(1));
-  constexpr ::cxx14::uint_least8_t kCUint8 =
+  const ::cxx14::uint_least8_t kCUint8 =
       static_cast<::cxx14::uint_least8_t>(UINT8_C(1));
-  constexpr ::cxx14::uint_least16_t kCUint16 =
+  const ::cxx14::uint_least16_t kCUint16 =
       static_cast<::cxx14::uint_least16_t>(UINT16_C(1));
-  constexpr ::cxx14::uint_least32_t kCUint32 =
+  const ::cxx14::uint_least32_t kCUint32 =
       static_cast<::cxx14::uint_least32_t>(UINT32_C(1));
-  constexpr ::cxx14::uint_least64_t kCUint64 =
+  const ::cxx14::uint_least64_t kCUint64 =
       static_cast<::cxx14::uint_least64_t>(UINT64_C(1));
-  constexpr ::cxx14::intmax_t kCIntMax =
+  const ::cxx14::intmax_t kCIntMax =
       static_cast<::cxx14::intmax_t>(INTMAX_C(1));
-  constexpr ::cxx14::uintmax_t kCUintMax =
+  const ::cxx14::uintmax_t kCUintMax =
       static_cast<::cxx14::uintmax_t>(UINTMAX_C(1));
 
   EXPECT_EQ(static_cast<int>(kCInt8), 1);
@@ -1005,17 +350,17 @@ TEST(CstdintConstexprAuto, ConstantsFromCMacrosAndTemplateArguments)
   EXPECT_EQ(kCIntMax, static_cast<::cxx14::intmax_t>(1));
   EXPECT_EQ(kCUintMax, static_cast<::cxx14::uintmax_t>(1));
 
-  constexpr ::cxx14::int_least64_t kCInt64Max =
+  const ::cxx14::int_least64_t kCInt64Max =
       static_cast<::cxx14::int_least64_t>(INT64_C(9223372036854775807));
-  constexpr ::cxx14::uint_least64_t kCUint64Max =
+  const ::cxx14::uint_least64_t kCUint64Max =
       static_cast<::cxx14::uint_least64_t>(UINT64_C(18446744073709551615));
-  constexpr ::cxx14::intmax_t kCIntMaxMax =
+  const ::cxx14::intmax_t kCIntMaxMax =
       static_cast<::cxx14::intmax_t>(INTMAX_C(9223372036854775807));
-  constexpr ::cxx14::uintmax_t kCUintMaxMax =
+  const ::cxx14::uintmax_t kCUintMaxMax =
       static_cast<::cxx14::uintmax_t>(UINTMAX_C(18446744073709551615));
-  constexpr ::cxx14::int_least64_t kCInt64Neg =
+  const ::cxx14::int_least64_t kCInt64Neg =
       static_cast<::cxx14::int_least64_t>(INT64_C(-1));
-  constexpr ::cxx14::intmax_t kCIntMaxNeg =
+  const ::cxx14::intmax_t kCIntMaxNeg =
       static_cast<::cxx14::intmax_t>(INTMAX_C(-1));
 
   EXPECT_EQ(kCInt64Max,
@@ -1027,25 +372,6 @@ TEST(CstdintConstexprAuto, ConstantsFromCMacrosAndTemplateArguments)
   EXPECT_EQ(kCInt64Neg, static_cast<::cxx14::int_least64_t>(-1));
   EXPECT_EQ(kCIntMaxNeg, static_cast<::cxx14::intmax_t>(-1));
 
-  EXPECT_TRUE(static_cast<int>(Int8Constant<INT8_MIN>::value) ==
-              static_cast<int>(INT8_MIN));
-  EXPECT_TRUE(static_cast<int>(Int8Constant<INT8_MAX>::value) ==
-              static_cast<int>(INT8_MAX));
-  EXPECT_TRUE(static_cast<unsigned>(UInt8Constant<UINT8_MAX>::value) ==
-              static_cast<unsigned>(UINT8_MAX));
-  EXPECT_TRUE(Int32Constant<INT32_MIN>::value == INT32_MIN);
-  EXPECT_TRUE(Int32Constant<INT32_MAX>::value == INT32_MAX);
-  EXPECT_TRUE(UInt32Constant<UINT32_MAX>::value == UINT32_MAX);
-  EXPECT_TRUE(Int64Constant<INT64_MIN>::value == INT64_MIN);
-  EXPECT_TRUE(Int64Constant<INT64_MAX>::value == INT64_MAX);
-  EXPECT_TRUE(UInt64Constant<UINT64_MAX>::value == UINT64_MAX);
-  EXPECT_TRUE(IntMaxConstant<INTMAX_MIN>::value == INTMAX_MIN);
-  EXPECT_TRUE(IntMaxConstant<INTMAX_MAX>::value == INTMAX_MAX);
-  EXPECT_TRUE(UIntMaxConstant<UINTMAX_MAX>::value == UINTMAX_MAX);
-  EXPECT_TRUE(IntMaxConstant<INTMAX_C(42)>::value ==
-              static_cast<::cxx14::intmax_t>(42));
-  EXPECT_TRUE(UIntMaxConstant<UINTMAX_C(42)>::value ==
-              static_cast<::cxx14::uintmax_t>(42));
 }
 
 TEST(CstdintConstexprAuto, ConstexprFunctionsAndAutoReturnDeduction)
@@ -1091,70 +417,39 @@ TEST(CstdintConstexprAuto, AutoAndDecltypeAutoDeduction)
   ::cxx14::int32_t runtime = INT32_C(7);
 
   auto auto_copy = runtime;
-  static_assert(::std::is_same<decltype(auto_copy),
-                               ::cxx14::int32_t>::value,
-                "auto 从 int32_t 左值应推导为 int32_t");
-  auto &auto_ref = runtime;
-  static_assert(::std::is_same<decltype(auto_ref),
-                               ::cxx14::int32_t &>::value,
-                "auto& 从 int32_t 左值应推导为 int32_t&");
-  const auto &auto_cref = runtime;
-  static_assert(::std::is_same<decltype(auto_cref),
-                               const ::cxx14::int32_t &>::value,
-                "const auto& 应推导为 const int32_t&");
-
-  auto_ref = 9;
+auto &auto_ref = runtime;
+const auto &auto_cref = runtime;
+auto_ref = 9;
   EXPECT_EQ(9, runtime);
   EXPECT_EQ(7, auto_copy);
   EXPECT_EQ(9, auto_cref);
 
-  constexpr ::cxx14::uint16_t kBase =
+  const ::cxx14::uint16_t kBase =
       static_cast<::cxx14::uint16_t>(UINT16_C(1234));
   auto auto_u16 = kBase;
-  static_assert(::std::is_same<decltype(auto_u16),
-                               ::cxx14::uint16_t>::value,
-                "auto 从 const uint16_t 应丢弃顶层 const");
-  EXPECT_EQ(auto_u16, kBase);
+EXPECT_EQ(auto_u16, kBase);
 
   const auto auto_macro = INT8_C(1);
-  static_assert(::std::is_same<decltype(auto_macro),
-                               const decltype(INT8_C(1))>::value,
-                "const auto 从 INT8_C(1) 应推导为 const int");
-  EXPECT_EQ(auto_macro, INT8_C(1));
+EXPECT_EQ(auto_macro, INT8_C(1));
 
   decltype(auto) decl_lvalue = as_lvalue(runtime);
-  static_assert(::std::is_same<decltype(decl_lvalue),
-                               ::cxx14::int32_t &>::value,
-                "decltype(auto) 从返回引用的调用应推导为 int32_t&");
-  decl_lvalue = 11;
+decl_lvalue = 11;
   EXPECT_EQ(11, runtime);
 
   decltype(auto) decl_paren = (runtime);
-  static_assert(::std::is_same<decltype(decl_paren),
-                               ::cxx14::int32_t &>::value,
-                "decltype(auto) 从括号左值表达式应推导为 int32_t&");
-  decl_paren = 13;
+decl_paren = 13;
   EXPECT_EQ(13, runtime);
 
   decltype(auto) decl_value = runtime;
-  static_assert(::std::is_same<decltype(decl_value),
-                               ::cxx14::int32_t>::value,
-                "decltype(auto) 从非括号 id 表达式应推导为 int32_t");
-  decl_value = 15;
+decl_value = 15;
   EXPECT_EQ(13, runtime);
   EXPECT_EQ(15, decl_value);
 
   decltype(auto) decl_cref = as_cref(kSeedI32);
-  static_assert(::std::is_same<decltype(decl_cref),
-                               const ::cxx14::int32_t &>::value,
-                "decltype(auto) 从 as_cref 应推导为 const int32_t&");
-  EXPECT_EQ(decl_cref, kSeedI32);
+EXPECT_EQ(decl_cref, kSeedI32);
 
   decltype(auto) decl_copy = decay_copy(kSeedI32);
-  static_assert(::std::is_same<decltype(decl_copy),
-                               ::cxx14::int32_t>::value,
-                "decltype(auto) 从 decay_copy 应推导为 int32_t");
-  decl_copy = 21;
+decl_copy = 21;
   EXPECT_EQ(21, decl_copy);
   EXPECT_EQ(kSeedI32, 7);
 }

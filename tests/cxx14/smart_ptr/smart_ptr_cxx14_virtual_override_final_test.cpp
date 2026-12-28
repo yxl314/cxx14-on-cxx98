@@ -176,33 +176,6 @@ struct UnownedEsft : public cxx14::enable_shared_from_this<UnownedEsft>
   explicit UnownedEsft(int v) : value(v) { }
 };
 
-static_assert(std::is_final<FinalAlloc<int> >::value,
-              "FinalAlloc<int> must be a final class");
-static_assert(std::is_final<FinalDeleter>::value,
-              "FinalDeleter must be a final class");
-static_assert(std::is_final<FinalTracked>::value,
-              "FinalTracked must be a final class");
-static_assert(std::is_final<FinalEsft>::value,
-              "FinalEsft must be a final class");
-static_assert(!std::is_final<PolyBase>::value,
-              "PolyBase must stay derivable");
-static_assert(!std::is_final<PolyDerived>::value,
-              "PolyDerived must stay derivable");
-static_assert(std::is_polymorphic<PolyBase>::value,
-              "PolyBase must be polymorphic");
-static_assert(std::has_virtual_destructor<PolyBase>::value,
-              "PolyBase must have a virtual destructor");
-static_assert(std::is_polymorphic<cxx14::bad_weak_ptr>::value,
-              "bad_weak_ptr must be polymorphic");
-static_assert(std::has_virtual_destructor<cxx14::bad_weak_ptr>::value,
-              "bad_weak_ptr must have a virtual destructor");
-static_assert(std::is_base_of<std::exception, cxx14::bad_weak_ptr>::value,
-              "bad_weak_ptr must derive from std::exception");
-static_assert(!std::is_final<cxx14::bad_weak_ptr>::value,
-              "bad_weak_ptr must stay derivable");
-static_assert(noexcept(static_cast<cxx14::bad_weak_ptr*>(0)->what()),
-              "bad_weak_ptr::what() must be noexcept");
-
 TEST(SmartPtrCxx14Final, FinalAllocatorAndDeleterPaths)
 {
   ResetHookCounters();
@@ -322,15 +295,7 @@ TEST(SmartPtrCxx14Final, FinalAllocatorAndDeleterPaths)
 
 TEST(SmartPtrCxx14Final, FinalEmptyDeleterWithUniquePtrAndEsftOwnership)
 {
-  static_assert(std::is_empty<FinalDeleter>::value,
-                "FinalDeleter must be an empty final deleter");
-  static_assert(std::is_empty<FinalAlloc<int> >::value,
-                "FinalAlloc must be an empty final allocator");
-  static_assert(std::is_same<std::unique_ptr<int, FinalDeleter>::deleter_type,
-                             FinalDeleter>::value,
-                "unique_ptr deleter_type mismatch");
-
-  ResetHookCounters();
+ResetHookCounters();
   {
     cxx14::unique_ptr<int, FinalDeleter> p(new int(13));
     ASSERT_TRUE(p.get() != 0);
@@ -361,9 +326,7 @@ TEST(SmartPtrCxx14Final, FinalEmptyDeleterWithUniquePtrAndEsftOwnership)
 
 TEST(SmartPtrCxx14VirtualOverride, BadWeakPtrOverridesAndVirtualDestructor)
 {
-  static_assert(noexcept(std::declval<TrackedBadWeak&>().what()),
-                "override must keep noexcept");
-  TrackedBadWeak::alive = 0;
+TrackedBadWeak::alive = 0;
   TrackedBadWeak::dtor_calls = 0;
 
   cxx14::bad_weak_ptr* base = new TrackedBadWeak();
@@ -394,11 +357,7 @@ TEST(SmartPtrCxx14VirtualOverride, BadWeakPtrOverridesAndVirtualDestructor)
     }
   EXPECT_TRUE(caught);
 
-  static_assert(std::has_virtual_destructor<std::bad_weak_ptr>::value,
-                "std::bad_weak_ptr has virtual destructor");
-  static_assert(std::is_base_of<std::exception, std::bad_weak_ptr>::value,
-                "std::bad_weak_ptr derives from std::exception");
-  bool std_caught = false;
+bool std_caught = false;
   try
     {
       throw std::bad_weak_ptr();

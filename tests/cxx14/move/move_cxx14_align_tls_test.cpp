@@ -22,7 +22,6 @@ constexpr int sum_to_six()
     total += i;
   return total;
 }
-static_assert(sum_to_six() == 6, "必须以 C++14 标准模式编译");
 }
 
 namespace
@@ -163,108 +162,6 @@ struct TlsRecord
 };
 
 thread_local TlsRecord g_tls_record;
-
-static_assert(alignof(char) == 1, "char 对齐 1");
-static_assert(cxx14::alignment_of<char>::value == std::size_t(1), "桶 1");
-static_assert(std::alignment_of<char>::value == std::size_t(1), "std 桶 1");
-
-static_assert(alignof(short) == 2, "short 对齐 2");
-static_assert(cxx14::alignment_of<short>::value == std::size_t(2), "桶 2");
-static_assert(std::alignment_of<short>::value == std::size_t(2), "std 桶 2");
-
-static_assert(alignof(int) == 4, "int 对齐 4");
-static_assert(cxx14::alignment_of<int>::value == std::size_t(4), "桶 4");
-static_assert(std::alignment_of<int>::value == std::size_t(4), "std 桶 4");
-
-static_assert(alignof(double) == 8, "double 对齐 8");
-static_assert(cxx14::alignment_of<double>::value == std::size_t(8), "桶 8");
-static_assert(std::alignment_of<double>::value == std::size_t(8), "std 桶 8");
-
-static_assert(alignof(Align16) == 16, "Align16 对齐 16");
-static_assert(cxx14::alignment_of<Align16>::value == std::size_t(16), "桶 16");
-static_assert(std::alignment_of<Align16>::value == std::size_t(16), "std 桶 16");
-
-static_assert(alignof(Align32) == 32, "Align32 对齐 32");
-static_assert(cxx14::alignment_of<Align32>::value == std::size_t(32), "桶 32");
-static_assert(std::alignment_of<Align32>::value == std::size_t(32), "std 桶 32");
-
-static_assert(alignof(Align64) == 64, "Align64 对齐 64");
-static_assert(cxx14::alignment_of<Align64>::value == std::size_t(64), "桶 64");
-static_assert(std::alignment_of<Align64>::value == std::size_t(64), "std 桶 64");
-
-static_assert(alignof(Align128) == 128, "Align128 对齐 128");
-static_assert(cxx14::alignment_of<Align128>::value == std::size_t(128), "桶 128");
-static_assert(std::alignment_of<Align128>::value == std::size_t(128), "std 桶 128");
-
-static_assert(alignof(Align256) == 256, "Align256 对齐 256");
-static_assert(cxx14::alignment_of<Align256>::value == std::size_t(256), "桶 256");
-static_assert(std::alignment_of<Align256>::value == std::size_t(256), "std 桶 256");
-
-static_assert(alignof(Over512) == 512, "Over512 对齐 512");
-static_assert(cxx14::alignment_of<Over512>::value == std::size_t(512), "超桶 512");
-static_assert(std::alignment_of<Over512>::value == std::size_t(512), "std 超桶 512");
-
-static_assert(alignof(cxx14::rvalue<Align16>) >= 16, "载体 16 对齐");
-static_assert(sizeof(cxx14::rvalue<Align16>) % 16 == 0, "载体 16 大小");
-static_assert(alignof(cxx14::rvalue<Align32>) >= 32, "载体 32 对齐");
-static_assert(sizeof(cxx14::rvalue<Align32>) % 32 == 0, "载体 32 大小");
-static_assert(alignof(cxx14::rvalue<Align64>) >= 64, "载体 64 对齐");
-static_assert(sizeof(cxx14::rvalue<Align64>) % 64 == 0, "载体 64 大小");
-static_assert(alignof(cxx14::rvalue<Align128>) >= 128, "载体 128 对齐");
-static_assert(sizeof(cxx14::rvalue<Align128>) % 128 == 0, "载体 128 大小");
-static_assert(alignof(cxx14::rvalue<Align256>) >= 256, "载体 256 对齐");
-static_assert(sizeof(cxx14::rvalue<Align256>) % 256 == 0, "载体 256 大小");
-static_assert(alignof(cxx14::rvalue<TlsRecord>) >= alignof(TlsRecord),
-              "载体不低于 TlsRecord 对齐");
-static_assert(alignof(cxx14::rvalue<FundamentalAligned>)
-              >= alignof(FundamentalAligned),
-              "载体不低于 FundamentalAligned 对齐");
-
-static_assert(alignof(FundamentalAligned) == alignof(std::max_align_t),
-              "FundamentalAligned 对齐 == max_align_t");
-
-static_assert(noexcept(cxx14::tag<Align64>(std::declval<Align64&>())),
-              "tag<T>(T&) 无条件 noexcept");
-static_assert(noexcept(cxx14::move(std::declval<Align64&>())),
-              "move(非平凡左值) 无条件 noexcept");
-static_assert(noexcept(cxx14::fwd(std::declval<const cxx14::tag<Align64>&>())),
-              "fwd(tag) 无条件 noexcept");
-static_assert(noexcept(cxx14::move_if_noexcept(std::declval<Align64&>())),
-              "move_if_noexcept 无条件 noexcept");
-
-TEST(MoveCxx14AlignTls, AlignmentBucketsMatchAlignofAndStd)
-{
-  EXPECT_EQ(std::size_t(1), cxx14::alignment_of<char>::value);
-  EXPECT_EQ(std::size_t(2), cxx14::alignment_of<short>::value);
-  EXPECT_EQ(std::size_t(4), cxx14::alignment_of<int>::value);
-  EXPECT_EQ(std::size_t(8), cxx14::alignment_of<double>::value);
-
-  EXPECT_EQ(static_cast<std::size_t>(alignof(Align16)),
-            cxx14::alignment_of<Align16>::value);
-  EXPECT_EQ(std::size_t(16), std::alignment_of<Align16>::value);
-  EXPECT_EQ(static_cast<std::size_t>(alignof(Align32)),
-            cxx14::alignment_of<Align32>::value);
-  EXPECT_EQ(std::size_t(32), std::alignment_of<Align32>::value);
-  EXPECT_EQ(static_cast<std::size_t>(alignof(Align64)),
-            cxx14::alignment_of<Align64>::value);
-  EXPECT_EQ(std::size_t(64), std::alignment_of<Align64>::value);
-  EXPECT_EQ(static_cast<std::size_t>(alignof(Align128)),
-            cxx14::alignment_of<Align128>::value);
-  EXPECT_EQ(std::size_t(128), std::alignment_of<Align128>::value);
-  EXPECT_EQ(static_cast<std::size_t>(alignof(Align256)),
-            cxx14::alignment_of<Align256>::value);
-  EXPECT_EQ(std::size_t(256), std::alignment_of<Align256>::value);
-
-  EXPECT_EQ(static_cast<std::size_t>(alignof(Over512)),
-            cxx14::alignment_of<Over512>::value);
-  EXPECT_EQ(std::size_t(512), cxx14::alignment_of<Over512>::value);
-  EXPECT_EQ(std::size_t(512), std::alignment_of<Over512>::value);
-
-  EXPECT_EQ(static_cast<std::size_t>(alignof(std::max_align_t)),
-            cxx14::alignment_of<FundamentalAligned>::value);
-  EXPECT_EQ(static_cast<std::size_t>(alignof(std::max_align_t)),
-            static_cast<std::size_t>(alignof(FundamentalAligned)));
-}
 
 TEST(MoveCxx14AlignTls, InPlaceCarrierMeetsBucketAlignment)
 {

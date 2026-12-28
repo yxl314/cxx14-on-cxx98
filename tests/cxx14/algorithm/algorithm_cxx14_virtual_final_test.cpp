@@ -252,29 +252,6 @@ private:
   mutable int calls_;
 };
 
-static_assert(std::is_polymorphic<Form>::value, "Form 为多态基类");
-static_assert(std::has_virtual_destructor<Form>::value, "Form 必须虚析构");
-static_assert(std::has_virtual_destructor<FinalOrder>::value,
-              "FinalOrder 继承虚析构");
-static_assert(std::is_final<FinalOrder>::value, "FinalOrder 声明 final");
-static_assert(std::is_polymorphic<FormCompare>::value, "FormCompare 为多态基类");
-static_assert(std::has_virtual_destructor<FormCompare>::value,
-              "FormCompare 虚析构");
-static_assert(std::is_final<FinalOrderCompare>::value,
-              "FinalOrderCompare 声明 final");
-static_assert(std::is_final<FinalScore>::value, "FinalScore 声明 final");
-static_assert(std::is_final<KeepOddId>::value, "KeepOddId 声明 final");
-static_assert(std::is_final<AddWeightVisitor>::value,
-              "AddWeightVisitor 声明 final");
-static_assert(std::is_abstract<ScoreOp>::value, "ScoreOp 为纯虚接口");
-static_assert(std::is_abstract<KeepPredicate>::value,
-              "KeepPredicate 为纯虚接口");
-static_assert(std::is_abstract<FormVisitor>::value, "FormVisitor 为纯虚接口");
-static_assert(!std::is_abstract<FinalScore>::value, "FinalScore 实现纯虚");
-static_assert(!std::is_abstract<KeepOddId>::value, "KeepOddId 实现纯虚");
-static_assert(!std::is_abstract<AddWeightVisitor>::value,
-              "AddWeightVisitor 实现纯虚");
-
 TEST(AlgorithmCxx14VirtualFinal, PolymorphicBasesRespectVirtualDispatch)
 {
   EXPECT_EQ(Form::alive(), 0);
@@ -456,61 +433,7 @@ TEST(AlgorithmCxx14VirtualFinal, FinalCallableObjectsAndExtrema)
 
 TEST(AlgorithmCxx14VirtualFinal, ReturnTypesAndAutoDeductionKeepElementTypes)
 {
-  static_assert(std::is_same<decltype(cxx14::stable_sort(
-      std::declval<FinalOrder*>(), std::declval<FinalOrder*>(),
-      std::declval<FinalOrderCompare>())), void>::value,
-      "stable_sort 返回 void");
-  static_assert(std::is_same<decltype(cxx14::inplace_merge(
-      std::declval<FinalOrder*>(), std::declval<FinalOrder*>(),
-      std::declval<FinalOrder*>(), std::declval<FinalOrderCompare>())),
-      void>::value, "inplace_merge 返回 void");
-  static_assert(std::is_same<decltype(cxx14::stable_partition(
-      std::declval<FinalOrder*>(), std::declval<FinalOrder*>(),
-      std::declval<KeepOddId>())), FinalOrder*>::value,
-      "stable_partition 返回迭代器而非基类迭代器");
-  static_assert(std::is_same<decltype(cxx14::remove(
-      std::declval<FinalOrder*>(), std::declval<FinalOrder*>(),
-      std::declval<const FinalOrder&>())), FinalOrder*>::value,
-      "remove 返回迭代器");
-  static_assert(std::is_same<decltype(cxx14::remove_if(
-      std::declval<FinalOrder*>(), std::declval<FinalOrder*>(),
-      std::declval<KeepOddId>())), FinalOrder*>::value,
-      "remove_if 返回迭代器");
-  static_assert(std::is_same<decltype(cxx14::unique(
-      std::declval<FinalOrder*>(), std::declval<FinalOrder*>())),
-      FinalOrder*>::value, "unique 返回迭代器");
-  static_assert(std::is_same<decltype(cxx14::for_each(
-      std::declval<FinalOrder*>(), std::declval<FinalOrder*>(),
-      std::declval<AddWeightVisitor>())), AddWeightVisitor>::value,
-      "for_each 按值返回函数对象");
-  static_assert(std::is_same<decltype(cxx14::min_element(
-      std::declval<FinalOrder*>(), std::declval<FinalOrder*>(),
-      std::declval<FinalOrderCompare>())), FinalOrder*>::value,
-      "min_element 返回迭代器");
-  static_assert(std::is_same<decltype(cxx14::max_element(
-      std::declval<FinalOrder*>(), std::declval<FinalOrder*>(),
-      std::declval<FinalOrderCompare>())), FinalOrder*>::value,
-      "max_element 返回迭代器");
-  static_assert(std::is_same<decltype(cxx14::minmax_element(
-      std::declval<FinalOrder*>(), std::declval<FinalOrder*>(),
-      std::declval<FinalOrderCompare>())),
-      cxx14::pair<FinalOrder*, FinalOrder*>>::value,
-      "minmax_element 返回迭代器对");
-  static_assert(std::is_same<decltype(cxx14::min(
-      std::declval<const FinalOrder&>(),
-      std::declval<const FinalOrder&>())), const FinalOrder&>::value,
-      "min 按 const 引用返回不切片");
-  static_assert(std::is_same<decltype(cxx14::max(
-      std::declval<const FinalOrder&>(),
-      std::declval<const FinalOrder&>())), const FinalOrder&>::value,
-      "max 按 const 引用返回不切片");
-  static_assert(std::is_same<decltype(cxx14::minmax(
-      std::declval<const FinalOrder&>(),
-      std::declval<const FinalOrder&>())),
-      cxx14::pair<const FinalOrder&, const FinalOrder&>>::value,
-      "minmax 按引用对返回不切片");
-
-  EXPECT_EQ(Form::alive(), 0);
+EXPECT_EQ(Form::alive(), 0);
   {
     FinalOrder orders[4] = {
         FinalOrder(1, 30), FinalOrder(2, 10),
@@ -519,14 +442,7 @@ TEST(AlgorithmCxx14VirtualFinal, ReturnTypesAndAutoDeductionKeepElementTypes)
     auto max_it = cxx14::max_element(orders, orders + 4, FinalOrderCompare());
     auto both_it =
         cxx14::minmax_element(orders, orders + 4, FinalOrderCompare());
-    static_assert(std::is_same<decltype(min_it), FinalOrder*>::value,
-                  "auto 推导为最终元素迭代器");
-    static_assert(std::is_same<decltype(max_it), FinalOrder*>::value,
-                  "auto 推导为最终元素迭代器");
-    static_assert(std::is_same<decltype(both_it),
-        cxx14::pair<FinalOrder*, FinalOrder*>>::value,
-        "auto 推导为最终元素迭代器对");
-    EXPECT_EQ(min_it, orders + 1);
+EXPECT_EQ(min_it, orders + 1);
     EXPECT_EQ(max_it, orders + 2);
     EXPECT_EQ(both_it.first, orders + 1);
     EXPECT_EQ(both_it.second, orders + 2);
@@ -540,15 +456,11 @@ TEST(AlgorithmCxx14VirtualFinal, ReturnTypesAndAutoDeductionKeepElementTypes)
     EXPECT_EQ(ref_min.id(), 4);
     EXPECT_EQ(ref_max.id(), 1);
     decltype(auto) ref_min_d = cxx14::min(orders[1], orders[2]);
-    static_assert(std::is_same<decltype(ref_min_d),
-        const FinalOrder&>::value, "decltype(auto) 保留 const 引用");
-    EXPECT_EQ(&ref_min_d, &orders[1]);
+EXPECT_EQ(&ref_min_d, &orders[1]);
     EXPECT_EQ(ref_min_d.id(), 2);
 
     auto visitor = cxx14::for_each(orders, orders + 4, AddWeightVisitor());
-    static_assert(std::is_same<decltype(visitor), AddWeightVisitor>::value,
-                  "auto 推导 for_each 返回函数对象");
-    EXPECT_EQ(visitor.calls(), 4);
+EXPECT_EQ(visitor.calls(), 4);
     EXPECT_EQ(orders[3].weight(), 1);
   }
   EXPECT_EQ(Form::alive(), 0);

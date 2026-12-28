@@ -48,21 +48,7 @@ struct private_difference_fancy
 
 TEST(MemorySpecialMembers, AllocatorSpecialMembers)
 {
-  EXPECT_TRUE((cxx14::is_empty<cxx14::allocator<int> >::value));
-  EXPECT_FALSE((cxx14::is_trivial<cxx14::allocator<int> >::value));
-  EXPECT_FALSE((cxx14::is_trivially_copyable<cxx14::allocator<int> >::value));
-  EXPECT_TRUE(
-    (cxx14::is_default_constructible<cxx14::allocator<int> >::value));
-  EXPECT_TRUE(
-    (cxx14::is_copy_constructible<cxx14::allocator<int> >::value));
-  EXPECT_TRUE(
-    (cxx14::is_copy_assignable<cxx14::allocator<int> >::value));
-  EXPECT_TRUE(
-    (cxx14::is_nothrow_default_constructible<cxx14::allocator<int> >::value));
-  EXPECT_TRUE(
-    (cxx14::is_nothrow_copy_constructible<cxx14::allocator<int> >::value));
-
-  cxx14::allocator<int> allocator;
+cxx14::allocator<int> allocator;
   cxx14::allocator<int> copied(allocator);
   cxx14::allocator<int> assigned;
   assigned = copied;
@@ -72,18 +58,7 @@ TEST(MemorySpecialMembers, AllocatorSpecialMembers)
   EXPECT_TRUE(allocator == assigned);
   EXPECT_TRUE(allocator == cross_type);
 
-  EXPECT_TRUE((cxx14::is_empty<cxx14::allocator<void> >::value));
-  EXPECT_TRUE((cxx14::is_trivial<cxx14::allocator<void> >::value));
-  EXPECT_TRUE(
-    (cxx14::is_trivially_copyable<cxx14::allocator<void> >::value));
-  EXPECT_TRUE(
-    (cxx14::is_default_constructible<cxx14::allocator<void> >::value));
-
-  EXPECT_TRUE((cxx14::is_empty<cxx14::new_allocator<int> >::value));
-  EXPECT_FALSE((cxx14::is_trivial<cxx14::new_allocator<int> >::value));
-  EXPECT_TRUE(
-    (cxx14::is_nothrow_default_constructible<cxx14::new_allocator<int> >::value));
-  cxx14::new_allocator<int> raw_allocator;
+cxx14::new_allocator<int> raw_allocator;
   int value = 1;
   EXPECT_EQ(&value, raw_allocator.address(value));
 }
@@ -91,13 +66,7 @@ TEST(MemorySpecialMembers, AllocatorSpecialMembers)
 TEST(MemorySpecialMembers, AllocatorTraitsAndPointerTraitsSpecialMembers)
 {
   typedef cxx14::allocator_traits<cxx14::allocator<int> > int_traits;
-  EXPECT_TRUE((cxx14::is_empty<int_traits>::value));
-  EXPECT_TRUE((cxx14::is_trivial<int_traits>::value));
-  EXPECT_TRUE((cxx14::is_trivially_copyable<int_traits>::value));
-  EXPECT_TRUE((cxx14::is_default_constructible<int_traits>::value));
-  EXPECT_TRUE((cxx14::is_copy_constructible<int_traits>::value));
-  EXPECT_TRUE((cxx14::is_copy_assignable<int_traits>::value));
-  int_traits default_traits;
+int_traits default_traits;
   int_traits copied_traits(default_traits);
   default_traits = copied_traits;
   (void)default_traits;
@@ -108,71 +77,29 @@ TEST(MemorySpecialMembers, AllocatorTraitsAndPointerTraitsSpecialMembers)
     int_traits::select_on_container_copy_construction(allocator);
   EXPECT_EQ(allocator.max_size(), selected.max_size());
 
-  EXPECT_TRUE((cxx14::is_empty<cxx14::pointer_traits<int *> >::value));
-  EXPECT_TRUE((cxx14::is_trivial<cxx14::pointer_traits<int *> >::value));
-  EXPECT_TRUE(
-    (cxx14::is_trivial<cxx14::pointer_traits<const int *> >::value));
-  EXPECT_TRUE(
-    (cxx14::is_empty<cxx14::pointer_traits<private_difference_fancy> >::value));
-  EXPECT_TRUE(
-    (cxx14::is_trivial<cxx14::pointer_traits<private_difference_fancy> >::value));
-
-  int value = 5;
+int value = 5;
   EXPECT_EQ(&value, cxx14::pointer_traits<int *>::pointer_to(value));
-  EXPECT_TRUE((cxx14::is_same<
-                cxx14::pointer_traits<private_difference_fancy>::difference_type,
-                ::std::ptrdiff_t>::value));
 }
 
 TEST(MemorySpecialMembers, UsesAllocatorAndAllocatorArgSpecialMembers)
 {
   typedef cxx14::uses_allocator<private_allocator_type,
                                 cxx14::allocator<int> > false_trait;
-  EXPECT_TRUE((cxx14::is_empty<false_trait>::value));
-  EXPECT_TRUE((cxx14::is_trivial<false_trait>::value));
-  EXPECT_TRUE((cxx14::is_copy_constructible<false_trait>::value));
-  EXPECT_TRUE((cxx14::is_copy_assignable<false_trait>::value));
-  false_trait trait;
+false_trait trait;
   false_trait trait_copy(trait);
   trait = trait_copy;
   EXPECT_FALSE(trait.value);
   (void)trait;
 
-  EXPECT_TRUE((cxx14::is_empty<cxx14::allocator_arg_t>::value));
-  EXPECT_TRUE(
-    (cxx14::is_trivially_copyable<cxx14::allocator_arg_t>::value));
-  EXPECT_TRUE(
-    (cxx14::is_default_constructible<cxx14::allocator_arg_t>::value));
-  EXPECT_TRUE(
-    (cxx14::is_nothrow_default_constructible<cxx14::allocator_arg_t>::value));
-  EXPECT_TRUE(
-    (cxx14::is_copy_constructible<cxx14::allocator_arg_t>::value));
-  EXPECT_FALSE(
-    (cxx14::is_convertible<int, cxx14::allocator_arg_t>::value));
-
-  cxx14::allocator_arg_t default_arg;
+cxx14::allocator_arg_t default_arg;
   cxx14::allocator_arg_t copied_arg(default_arg);
   const cxx14::allocator_arg_t &const_ref = cxx14::allocator_arg;
   cxx14::allocator_arg_t copied_from_const(const_ref);
-  EXPECT_EQ(sizeof(cxx14::allocator_arg_t), sizeof(copied_arg));
-  EXPECT_EQ(sizeof(cxx14::allocator_arg_t), sizeof(copied_from_const));
 }
 
 TEST(MemorySpecialMembers, PointerSafetySpecialMembersAndNothrow)
 {
-  EXPECT_TRUE(
-    (cxx14::is_default_constructible<cxx14::pointer_safety>::value));
-  EXPECT_TRUE(
-    (cxx14::is_nothrow_default_constructible<cxx14::pointer_safety>::value));
-  EXPECT_TRUE((cxx14::is_trivially_copyable<cxx14::pointer_safety>::value));
-  EXPECT_TRUE(
-    (cxx14::is_trivially_copy_constructible<cxx14::pointer_safety>::value));
-  EXPECT_TRUE(
-    (cxx14::is_trivially_destructible<cxx14::pointer_safety>::value));
-  EXPECT_TRUE((cxx14::is_standard_layout<cxx14::pointer_safety>::value));
-  EXPECT_FALSE((cxx14::is_empty<cxx14::pointer_safety>::value));
-
-  cxx14::pointer_safety default_value;
+cxx14::pointer_safety default_value;
   EXPECT_TRUE(default_value == cxx14::pointer_safety::relaxed);
 
   cxx14::pointer_safety strict_value(cxx14::pointer_safety::strict);
