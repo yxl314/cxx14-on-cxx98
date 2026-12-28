@@ -83,8 +83,8 @@ EXPECT_RE = re.compile(r"^[ \t]*//[ \t]*NEG-EXPECT:[ \t]*(.+?)[ \t]*$", re.MULTI
 NEGLINE_RE = re.compile(r"//[ \t]*NEG-LINE\b")
 REQ_RE = re.compile(r"^[ \t]*//[ \t]*NEG-REQ:[ \t]*(.+?)[ \t]*$", re.MULTILINE)
 ALLOWLINE_RE = re.compile(
-    r"^[ \t]*//[ \t]*NEG-ALLOW-LINE:[ \t]*([0-9][0-9, \t]*?)[ \t]*$",
-    re.MULTILINE)
+    r"^[ \t]*//[ \t]*NEG-ALLOW-LINE:[ \t]*([0-9][0-9, \t]*?)"
+    r"[ \t]*(?://.*)?$", re.MULTILINE)
 
 DIAG_RE = re.compile(
     r"^(?P<file>(?:[A-Za-z]:)?[^:]+?):(?P<line>\d+):(?:(?P<col>\d+):)?\s*"
@@ -404,7 +404,7 @@ def _supports_req(ctx, req):
 
 def _req_gate_row(case, ctx):
     """NEG-REQ 前置检查；全部满足返回 None，否则返回 UNSUPPORTED 行。"""
-    for req in case["reqs"]:
+    for req in case.get("reqs", []):
         supported, probe_out = _supports_req(ctx, req)
         if not supported:
             return {"rel": case["rel"], "status": UNSUPPORTED,

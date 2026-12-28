@@ -7,8 +7,8 @@
 #include <cxx14/iterator/iterator.hpp>
 #include <sstream>
 // NEG-EXPECT: is private|call to deleted constructor|use of deleted function|has private copy constructor
-//   2.0.0 P5 老措辞矩阵：补 Apple clang/libc++（macarm 实测）诊断形态候选。
-// NEG-ALLOW-LINE: 20  // GCC 4.4.7 指关键词/声明行（同源关联，非豁免）
+//   2.0.0 P5 老措辞矩阵：补 Apple clang/libc++（macarm 实测）诊断形态候选。（说明：GCC 4.4.7 指关键词/声明行（同源关联，非豁免））
+// NEG-ALLOW-LINE: 20
 
 struct PinnedNoCopy
 {

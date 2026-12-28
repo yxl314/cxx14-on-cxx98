@@ -113,6 +113,18 @@ def test_parse_case_valid_with_allow(tmp_path):
     assert case["path"] == path
 
 
+def test_parse_case_valid_allow_trailing_comment(tmp_path):
+    """2.0.0 P5：NEG-ALLOW-LINE 行尾注释不得让指令静默失效（centos6 实测）。"""
+    path = _write(tmp_path / "tests/negative/demo/ok2.cpp",
+                  "// NEG-EXPECT: invalid conversion\n"
+                  "// NEG-ALLOW-LINE: 5  // GCC 4.4.7 指声明行（同源关联）\n"
+                  'int __v = "x"; // NEG-LINE\n'
+                  "int main() { return __v != 0; }\n")
+    case = rnt.parse_case(path, "demo/ok2.cpp")
+    assert case["problem"] is None
+    assert case["allow"] == [5]
+
+
 def test_parse_case_unreadable(monkeypatch):
     def _boom(path, default=None):
         raise OSError("权限不足")
@@ -548,6 +560,15 @@ def _fake_selftest_spawn(cmd, ctx, timeout=None):
         line = _line_with(path, "NEG-LINE")
         return (1, "%s:%d:5: error: '__no_such_name' was not declared in "
                    "this scope\n" % (path, line))
+    if name in ("ctor-probe-builtin.cpp",
+                "host-type-info-lacks-hash-code.cpp"):
+        # NEG-REQ 探测源（2.0.0 P5）：正向恒满足（rc=0）；反向探测 rc=0 =
+        # 宿主【有】该成员 = 不满足 → req_absent 走 UNSUPPORTED（两态之一）。
+        return (0, "")
+    if name == "req_cxx11.cpp":
+        line = _line_with(path, "NEG-LINE")
+        return (1, "%s:%d:5: error: invalid conversion from 'const char*' "
+                   "to 'int'\n" % (path, line))
     if name == "cxx98_default.cpp":
         # 负向编译恒定 -std=c++98（2.0.0 起无 NEG-STD 分档）：nullptr 必须
         # 报 not declared；若哪天调用串不再是 c++98，这里让它编过 → 判
