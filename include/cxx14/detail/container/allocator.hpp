@@ -28,7 +28,6 @@
 #define CXX14_CONTAINER_ALLOCATOR_HPP 1
 
 
-#include <cxx14/detail/platform/compiler/noexcept_spec.hpp>
 
 #include <algorithm>
 #include <cstddef>
@@ -53,7 +52,7 @@ using ::std::ptrdiff_t;
 
 template<typename _Tp>
   inline _Tp*
-  __addressof(_Tp& __r) CXX14_DETAIL_NOEXCEPT
+  __addressof(_Tp& __r) throw()
   {
     return ::cxx14::addressof(__r);
   }
@@ -103,35 +102,31 @@ __aligned_free(void* __p)
       typedef cxx14::true_type propagate_on_container_move_assignment;
 
       new_allocator()
-      CXX14_DETAIL_NOEXCEPT
+      throw()
       { }
 
       new_allocator(const new_allocator&)
-      CXX14_DETAIL_NOEXCEPT
+      throw()
       { }
 
-#if CXX14_TT_CXX11
-      new_allocator&
-      operator=(const new_allocator&) = default;
-#endif
 
       template<typename _Tp1>
         new_allocator(const new_allocator<_Tp1>&)
-	CXX14_DETAIL_NOEXCEPT
+	throw()
 	{ }
 
       ~new_allocator()
-      CXX14_DETAIL_NOEXCEPT
+      throw()
       { }
 
       pointer
       address(reference __x) const
-      CXX14_DETAIL_NOEXCEPT
+      throw()
       { return ::cxx14::detail::container::__addressof(__x); }
 
       const_pointer
       address(const_reference __x) const
-      CXX14_DETAIL_NOEXCEPT
+      throw()
       { return ::cxx14::detail::container::__addressof(__x); }
 
       pointer
@@ -159,23 +154,13 @@ __aligned_free(void* __p)
 
       size_type
       max_size() const
-      CXX14_DETAIL_NOEXCEPT
+      throw()
       {
 	if (CXX14_ALIGNOF(_Tp) > ::cxx14::detail::container::__aligned_default_align())
 	  return (size_t(-1) - CXX14_ALIGNOF(_Tp) - sizeof(void*)) / sizeof(_Tp);
 	return size_t(-1) / sizeof(_Tp);
       }
 
-#if CXX14_TT_CXX11
-      template<typename _Up, typename... _Args>
-	void
-	construct(_Up* __p, _Args&&... __args)
-	{ ::new((void *)__p) _Up(static_cast<_Args&&>(__args)...); }
-
-      template<typename _Up>
-	void
-	destroy(_Up* __p) { __p->~_Up(); }
-#else
       void
       construct(pointer __p, const _Tp& __val)
       { ::new((void *)__p) _Tp(__val); }
@@ -192,7 +177,6 @@ __aligned_free(void* __p)
 
       void
       destroy(pointer __p) { __p->~_Tp(); }
-#endif
     };
 
   template<typename _Tp>
@@ -211,18 +195,14 @@ template<typename _Tp>
   {
   public:
     __allocator_base()
-    CXX14_DETAIL_NOEXCEPT
+    throw()
     { }
 
     __allocator_base(const __allocator_base& __a)
-    CXX14_DETAIL_NOEXCEPT
+    throw()
     : new_allocator<_Tp>(__a)
     { }
 
-#if CXX14_TT_CXX11
-    __allocator_base&
-    operator=(const __allocator_base&) = default;
-#endif
   };
 
   template<typename _Tp>
@@ -245,20 +225,16 @@ template<typename _Tp>
 
       typedef cxx14::true_type is_always_equal;
 
-      allocator() CXX14_DETAIL_NOEXCEPT { }
+      allocator() throw() { }
 
-      allocator(const allocator& __a) CXX14_DETAIL_NOEXCEPT
+      allocator(const allocator& __a) throw()
       : __allocator_base<_Tp>(__a) { }
 
-#if CXX14_TT_CXX11
-      allocator&
-      operator=(const allocator&) = default;
-#endif
 
       template<typename _Tp1>
-        allocator(const allocator<_Tp1>&) CXX14_DETAIL_NOEXCEPT { }
+        allocator(const allocator<_Tp1>&) throw() { }
 
-      ~allocator() CXX14_DETAIL_NOEXCEPT { }
+      ~allocator() throw() { }
 
     };
 
@@ -285,36 +261,36 @@ template<typename _Tp>
   template<typename _T1, typename _T2>
     inline bool
     operator==(const allocator<_T1>&, const allocator<_T2>&)
-    CXX14_DETAIL_NOEXCEPT
+    throw()
     { return true; }
 
   template<typename _Tp>
     inline bool
     operator==(const allocator<_Tp>&, const allocator<_Tp>&)
-    CXX14_DETAIL_NOEXCEPT
+    throw()
     { return true; }
 
   template<typename _T1, typename _T2>
     inline bool
     operator!=(const allocator<_T1>&, const allocator<_T2>&)
-    CXX14_DETAIL_NOEXCEPT
+    throw()
     { return false; }
 
   template<typename _Tp>
     inline bool
     operator!=(const allocator<_Tp>&, const allocator<_Tp>&)
-    CXX14_DETAIL_NOEXCEPT
+    throw()
     { return false; }
 
   template<typename _Alloc, bool = cxx14::is_empty<_Alloc>::value>
     struct __alloc_swap
-    { static void _S_do_it(_Alloc&, _Alloc&) CXX14_DETAIL_NOEXCEPT { } };
+    { static void _S_do_it(_Alloc&, _Alloc&) throw() { } };
 
   template<typename _Alloc>
     struct __alloc_swap<_Alloc, false>
     {
       static void
-      _S_do_it(_Alloc& __one, _Alloc& __two) CXX14_DETAIL_NOEXCEPT
+      _S_do_it(_Alloc& __one, _Alloc& __two) throw()
       {
 	if (__one != __two)
 	  ::std::swap(__one, __two);
@@ -1052,71 +1028,10 @@ template<typename _Alloc, typename _Up>
     { __p->~_Up(); }
   };
 
-#if CXX14_TT_CXX11
-template<typename _Alloc, typename _Tp, typename... _Args>
-  struct __alloc_has_construct_fwd
-  {
-    template<typename _A, typename _T, typename... _B>
-      static auto
-      _S_test(int) -> decltype(
-	  (static_cast<_A*>(0)->construct(static_cast<_T*>(0),
-		static_cast<_Args&&>(*static_cast<_B*>(0))...),
-	   char()));
-    template<typename _A, typename _T, typename... _B>
-      static char (&_S_test(...))[2];
-    enum
-    {
-      value = sizeof(_S_test<_Alloc, _Tp, typename cxx14::remove_reference<_Args>::type...>(0)) == 1
-    };
-  };
-
-template<typename _Alloc, typename _Up, bool, typename... _Args>
-  struct __alloc_construct_fwd_impl;
-
-template<typename _Alloc, typename _Up, typename... _Args>
-  struct __alloc_construct_fwd_impl<_Alloc, _Up, true, _Args...>
-  {
-    static void
-    _S_do(_Alloc& __a, _Up* __p, _Args&&... __args)
-    { __a.construct(__p, static_cast<_Args&&>(__args)...); }
-  };
-
-template<typename _Alloc, typename _Up, typename... _Args>
-  struct __alloc_construct_fwd_impl<_Alloc, _Up, false, _Args...>
-  {
-    static void
-    _S_do(_Alloc&, _Up* __p, _Args&&... __args)
-    {
-      ::new (const_cast<void *>(static_cast<const void *>(__p)))
-	_Up(static_cast<_Args&&>(__args)...);
-    }
-  };
-
-template<typename _Alloc, typename _Up, typename... _Args>
-  struct __alloc_construct_fwd
-  {
-    static void
-    _S_do(_Alloc& __a, _Up* __p, _Args&&... __args)
-    {
-      __alloc_construct_fwd_impl<_Alloc, _Up,
-	  __alloc_has_construct_fwd<_Alloc, _Up, _Args...>::value,
-	  _Args...>::_S_do(__a, __p, static_cast<_Args&&>(__args)...);
-    }
-  };
-#endif
 
 template<typename _Alloc>
   struct __alloc_construct_ops
   {
-#if CXX14_TT_CXX11
-    template<typename _Up, typename... _Args>
-      static void
-      construct(_Alloc& __a, _Up* __p, _Args&&... __args)
-      {
-	__alloc_construct_fwd<_Alloc, _Up, _Args...>::_S_do(
-	    __a, __p, static_cast<_Args&&>(__args)...);
-      }
-#else
     template<typename _Up>
       static void
       construct(_Alloc& __a, _Up* __p)
@@ -1274,7 +1189,6 @@ template<typename _Alloc>
 	__alloc_construct_refdispatch8<_Alloc, _Up, _A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8>::_S_do(
 	    __a, __p, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8);
       }
-#endif
 
     template<typename _Up>
       static void
@@ -1317,7 +1231,7 @@ template<typename _Alloc>
 
     static size_type
     max_size(const _Alloc& __a)
-    CXX14_DETAIL_NOEXCEPT
+    throw()
     { return __a.max_size(); }
 
     static _Alloc

@@ -28,7 +28,6 @@
 #define CXX14_DETAIL_CONTAINER_HASHTABLE_HPP 1
 
 
-#include <cxx14/detail/platform/compiler/noexcept_spec.hpp>
 
 #include <cstddef>
 #include <new>
@@ -377,7 +376,7 @@ namespace container
 	_M_assign(__ht, __alloc_node_gen(*this));
       }
 
-      _Hashtable(const cxx14::tag<_Hashtable>& __x) CXX14_DETAIL_NOEXCEPT
+      _Hashtable(const cxx14::tag<_Hashtable>& __x) throw()
       : __hashtable_base(__x.get()),
 	__hashtable_alloc(__x.get()),
 	_M_buckets(__x.get()._M_buckets),
@@ -705,7 +704,7 @@ namespace container
 
       float
       max_load_factor() const
-      CXX14_DETAIL_NOEXCEPT
+      throw()
       {
 	const _Hashtable* __this = static_cast<const _Hashtable*>(this);
 	return __this->__rehash_policy().max_load_factor();
@@ -809,7 +808,7 @@ namespace container
     protected:
       size_type
       _M_bucket_index(__node_type* __n) const
-      CXX14_DETAIL_NOEXCEPT
+      throw()
       { return __hash_code_base::_M_bucket_index(__n, _M_bucket_count); }
 
       size_type

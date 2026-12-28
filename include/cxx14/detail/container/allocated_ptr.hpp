@@ -28,7 +28,6 @@
 #define CXX14_CONTAINER_ALLOCATED_PTR_HPP 1
 
 
-#include <cxx14/detail/platform/compiler/noexcept_spec.hpp>
 
 #include <cstddef>
 
@@ -53,7 +52,7 @@ class __allocated_ptr
 	typedef typename _Alloc::value_type value_type;
 	typedef value_type *pointer;
 
-	__allocated_ptr(_Alloc &__a, pointer __ptr) CXX14_DETAIL_NOEXCEPT
+	__allocated_ptr(_Alloc &__a, pointer __ptr) throw()
 		: _M_alloc(&__a), _M_ptr(__ptr)
 	{
 	}
@@ -64,7 +63,7 @@ class __allocated_ptr
 	{
 	}
 
-	__allocated_ptr(const __allocated_ptr &__o) CXX14_DETAIL_NOEXCEPT
+	__allocated_ptr(const __allocated_ptr &__o) throw()
 		: _M_alloc(__o._M_alloc), _M_ptr(__o._M_ptr)
 	{
 		const_cast<__allocated_ptr &>(__o)._M_ptr = 0;

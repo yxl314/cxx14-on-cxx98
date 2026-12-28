@@ -28,7 +28,6 @@
 #define CXX14_CONCURRENCY_THREAD_HPP 1
 
 
-#include <cxx14/detail/platform/compiler/noexcept_spec.hpp>
 
 #include <cxx14/detail/platform/platform.hpp>
 
@@ -59,7 +58,7 @@
 #  define CXX14_THREAD_NOEXCEPT_MACRO_PUSHED 1
 #  undef noexcept
 # endif
-# define noexcept CXX14_DETAIL_NOEXCEPT
+# define noexcept throw()
 
 namespace cxx14
 {
@@ -350,7 +349,7 @@ namespace cxx14
 	{ }
 
 	void
-	_M_run() CXX14_DETAIL_OVERRIDE { _M_bound._M_invoke(); }
+	_M_run() { _M_bound._M_invoke(); }
       };
 
     template<typename _Bound>

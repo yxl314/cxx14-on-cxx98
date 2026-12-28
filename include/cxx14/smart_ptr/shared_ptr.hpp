@@ -27,7 +27,6 @@
 #ifndef CXX14_SHARED_PTR_H
 #define CXX14_SHARED_PTR_H 1
 
-#include <cxx14/detail/platform/compiler/noexcept_spec.hpp>
 
 #include <functional>
 #include <new>
@@ -120,7 +119,7 @@ namespace cxx14
 
   template<typename _Del, typename _Tp, _Lock_policy _Lp>
     inline _Del*
-    get_deleter(const __shared_ptr<_Tp, _Lp>& __p) CXX14_DETAIL_NOEXCEPT
+    get_deleter(const __shared_ptr<_Tp, _Lp>& __p) throw()
     {
 #if CXX14_HAS_RTTI
       return static_cast<_Del*>(__p._M_get_deleter(typeid(_Del)));
@@ -137,7 +136,7 @@ namespace cxx14
 
     public:
 
-      CXX14_DETAIL_CONSTEXPR shared_ptr() CXX14_DETAIL_NOEXCEPT
+      shared_ptr() throw()
       : __shared_ptr<_Tp>() { }
 
       template<typename _Tp1>
@@ -161,23 +160,23 @@ namespace cxx14
 	: __shared_ptr<_Tp>(__p, __d, (__a)) { }
 
       template<typename _Tp1>
-	shared_ptr(const shared_ptr<_Tp1>& __r, _Tp* __p) CXX14_DETAIL_NOEXCEPT
+	shared_ptr(const shared_ptr<_Tp1>& __r, _Tp* __p) throw()
 	: __shared_ptr<_Tp>(__r, __p) { }
 
       template<typename _Tp1>
 	shared_ptr(const shared_ptr<_Tp1>& __r,
 		   typename ::cxx14::detail::smart_ptr::__sp_convertible_enable<_Tp1, _Tp>::type
-		   = ::cxx14::detail::smart_ptr::__sp_convertible_tag()) CXX14_DETAIL_NOEXCEPT
+		   = ::cxx14::detail::smart_ptr::__sp_convertible_tag()) throw()
         : __shared_ptr<_Tp>(__r) { }
 
-      shared_ptr(const cxx14::tag<shared_ptr>& __r) CXX14_DETAIL_NOEXCEPT
+      shared_ptr(const cxx14::tag<shared_ptr>& __r) throw()
       : __shared_ptr<_Tp>(cxx14::move(
 	    static_cast<__shared_ptr<_Tp>&>(__r.get()))) { }
 
       template<typename _Tp1>
 	shared_ptr(const cxx14::tag<shared_ptr<_Tp1> >& __r,
 		   typename ::cxx14::detail::smart_ptr::__sp_convertible_enable<_Tp1, _Tp>::type
-		   = ::cxx14::detail::smart_ptr::__sp_convertible_tag()) CXX14_DETAIL_NOEXCEPT
+		   = ::cxx14::detail::smart_ptr::__sp_convertible_tag()) throw()
 	: __shared_ptr<_Tp>(cxx14::move(
 	      static_cast<__shared_ptr<_Tp1>&>(__r.get()))) { }
 
@@ -201,11 +200,11 @@ namespace cxx14
 		   = ::cxx14::detail::smart_ptr::__sp_unique_ptr_tag())
 	: __shared_ptr<_Tp>(cxx14::move(__r)) { }
 
-      CXX14_DETAIL_CONSTEXPR shared_ptr(detail::smart_ptr::nullptr_t) CXX14_DETAIL_NOEXCEPT : __shared_ptr<_Tp>(detail::smart_ptr::nullptr_t()) { }
+      shared_ptr(detail::smart_ptr::nullptr_t) throw() : __shared_ptr<_Tp>(detail::smart_ptr::nullptr_t()) { }
 
       template<typename _Tp1>
 	shared_ptr&
-	operator=(const shared_ptr<_Tp1>& __r) CXX14_DETAIL_NOEXCEPT
+	operator=(const shared_ptr<_Tp1>& __r) throw()
 	{
 	  this->__shared_ptr<_Tp>::operator=(__r);
 	  return *this;
@@ -213,7 +212,7 @@ namespace cxx14
 
 
       shared_ptr&
-      operator=(const cxx14::tag<shared_ptr>& __r) CXX14_DETAIL_NOEXCEPT
+      operator=(const cxx14::tag<shared_ptr>& __r) throw()
       {
 	shared_ptr(cxx14::move(__r)).swap(*this);
 	return *this;
@@ -221,7 +220,7 @@ namespace cxx14
 
       template<class _Tp1>
 	shared_ptr&
-	operator=(const cxx14::tag<shared_ptr<_Tp1> >& __r) CXX14_DETAIL_NOEXCEPT
+	operator=(const cxx14::tag<shared_ptr<_Tp1> >& __r) throw()
 	{
 	  shared_ptr(cxx14::move(__r)).swap(*this);
 	  return *this;
@@ -301,39 +300,39 @@ namespace cxx14
   template<typename _Tp1, typename _Tp2>
     inline bool
     operator==(const shared_ptr<_Tp1>& __a,
-	       const shared_ptr<_Tp2>& __b) CXX14_DETAIL_NOEXCEPT
+	       const shared_ptr<_Tp2>& __b) throw()
     { return __a.get() == __b.get(); }
 
   template<typename _Tp>
     inline bool
-    operator==(const shared_ptr<_Tp>& __a, detail::smart_ptr::nullptr_t) CXX14_DETAIL_NOEXCEPT
+    operator==(const shared_ptr<_Tp>& __a, detail::smart_ptr::nullptr_t) throw()
     { return !__a; }
 
   template<typename _Tp>
     inline bool
-    operator==(detail::smart_ptr::nullptr_t, const shared_ptr<_Tp>& __a) CXX14_DETAIL_NOEXCEPT
+    operator==(detail::smart_ptr::nullptr_t, const shared_ptr<_Tp>& __a) throw()
     { return !__a; }
 
   template<typename _Tp1, typename _Tp2>
     inline bool
     operator!=(const shared_ptr<_Tp1>& __a,
-	       const shared_ptr<_Tp2>& __b) CXX14_DETAIL_NOEXCEPT
+	       const shared_ptr<_Tp2>& __b) throw()
     { return __a.get() != __b.get(); }
 
   template<typename _Tp>
     inline bool
-    operator!=(const shared_ptr<_Tp>& __a, detail::smart_ptr::nullptr_t) CXX14_DETAIL_NOEXCEPT
+    operator!=(const shared_ptr<_Tp>& __a, detail::smart_ptr::nullptr_t) throw()
     { return (bool)__a; }
 
   template<typename _Tp>
     inline bool
-    operator!=(detail::smart_ptr::nullptr_t, const shared_ptr<_Tp>& __a) CXX14_DETAIL_NOEXCEPT
+    operator!=(detail::smart_ptr::nullptr_t, const shared_ptr<_Tp>& __a) throw()
     { return (bool)__a; }
 
   template<typename _Tp1, typename _Tp2>
     inline bool
     operator<(const shared_ptr<_Tp1>& __a,
-	      const shared_ptr<_Tp2>& __b) CXX14_DETAIL_NOEXCEPT
+	      const shared_ptr<_Tp2>& __b) throw()
     {
       typedef typename cxx14::common_type<
 	  typename shared_ptr<_Tp1>::element_type*,
@@ -343,60 +342,60 @@ namespace cxx14
 
   template<typename _Tp>
     inline bool
-    operator<(const shared_ptr<_Tp>& __a, detail::smart_ptr::nullptr_t) CXX14_DETAIL_NOEXCEPT
+    operator<(const shared_ptr<_Tp>& __a, detail::smart_ptr::nullptr_t) throw()
     { return ::std::less<typename shared_ptr<_Tp>::element_type*>()(__a.get(), 0); }
 
   template<typename _Tp>
     inline bool
-    operator<(detail::smart_ptr::nullptr_t, const shared_ptr<_Tp>& __a) CXX14_DETAIL_NOEXCEPT
+    operator<(detail::smart_ptr::nullptr_t, const shared_ptr<_Tp>& __a) throw()
     { return ::std::less<typename shared_ptr<_Tp>::element_type*>()(0, __a.get()); }
 
   template<typename _Tp1, typename _Tp2>
     inline bool
     operator<=(const shared_ptr<_Tp1>& __a,
-	       const shared_ptr<_Tp2>& __b) CXX14_DETAIL_NOEXCEPT
+	       const shared_ptr<_Tp2>& __b) throw()
     { return !(__b < __a); }
 
   template<typename _Tp>
     inline bool
-    operator<=(const shared_ptr<_Tp>& __a, detail::smart_ptr::nullptr_t) CXX14_DETAIL_NOEXCEPT
+    operator<=(const shared_ptr<_Tp>& __a, detail::smart_ptr::nullptr_t) throw()
     { return !(0 < __a); }
 
   template<typename _Tp>
     inline bool
-    operator<=(detail::smart_ptr::nullptr_t, const shared_ptr<_Tp>& __a) CXX14_DETAIL_NOEXCEPT
+    operator<=(detail::smart_ptr::nullptr_t, const shared_ptr<_Tp>& __a) throw()
     { return !(__a < 0); }
 
   template<typename _Tp1, typename _Tp2>
     inline bool
     operator>(const shared_ptr<_Tp1>& __a,
-	      const shared_ptr<_Tp2>& __b) CXX14_DETAIL_NOEXCEPT
+	      const shared_ptr<_Tp2>& __b) throw()
     { return (__b < __a); }
 
   template<typename _Tp>
     inline bool
-    operator>(const shared_ptr<_Tp>& __a, detail::smart_ptr::nullptr_t) CXX14_DETAIL_NOEXCEPT
+    operator>(const shared_ptr<_Tp>& __a, detail::smart_ptr::nullptr_t) throw()
     { return ::std::less<typename shared_ptr<_Tp>::element_type*>()(0, __a.get()); }
 
   template<typename _Tp>
     inline bool
-    operator>(detail::smart_ptr::nullptr_t, const shared_ptr<_Tp>& __a) CXX14_DETAIL_NOEXCEPT
+    operator>(detail::smart_ptr::nullptr_t, const shared_ptr<_Tp>& __a) throw()
     { return ::std::less<typename shared_ptr<_Tp>::element_type*>()(__a.get(), 0); }
 
   template<typename _Tp1, typename _Tp2>
     inline bool
     operator>=(const shared_ptr<_Tp1>& __a,
-	       const shared_ptr<_Tp2>& __b) CXX14_DETAIL_NOEXCEPT
+	       const shared_ptr<_Tp2>& __b) throw()
     { return !(__a < __b); }
 
   template<typename _Tp>
     inline bool
-    operator>=(const shared_ptr<_Tp>& __a, detail::smart_ptr::nullptr_t) CXX14_DETAIL_NOEXCEPT
+    operator>=(const shared_ptr<_Tp>& __a, detail::smart_ptr::nullptr_t) throw()
     { return !(__a < 0); }
 
   template<typename _Tp>
     inline bool
-    operator>=(detail::smart_ptr::nullptr_t, const shared_ptr<_Tp>& __a) CXX14_DETAIL_NOEXCEPT
+    operator>=(detail::smart_ptr::nullptr_t, const shared_ptr<_Tp>& __a) throw()
     { return !(0 < __a); }
 
   template<typename _Tp>
@@ -405,22 +404,22 @@ namespace cxx14
 
   template<typename _Tp>
     inline void
-    swap(shared_ptr<_Tp>& __a, shared_ptr<_Tp>& __b) CXX14_DETAIL_NOEXCEPT
+    swap(shared_ptr<_Tp>& __a, shared_ptr<_Tp>& __b) throw()
     { __a.swap(__b); }
 
   template<typename _Tp, typename _Tp1>
     inline shared_ptr<_Tp>
-    static_pointer_cast(const shared_ptr<_Tp1>& __r) CXX14_DETAIL_NOEXCEPT
+    static_pointer_cast(const shared_ptr<_Tp1>& __r) throw()
     { return shared_ptr<_Tp>(__r, static_cast<_Tp*>(__r.get())); }
 
   template<typename _Tp, typename _Tp1>
     inline shared_ptr<_Tp>
-    const_pointer_cast(const shared_ptr<_Tp1>& __r) CXX14_DETAIL_NOEXCEPT
+    const_pointer_cast(const shared_ptr<_Tp1>& __r) throw()
     { return shared_ptr<_Tp>(__r, const_cast<_Tp*>(__r.get())); }
 
   template<typename _Tp, typename _Tp1>
     inline shared_ptr<_Tp>
-    dynamic_pointer_cast(const shared_ptr<_Tp1>& __r) CXX14_DETAIL_NOEXCEPT
+    dynamic_pointer_cast(const shared_ptr<_Tp1>& __r) throw()
     {
       if (_Tp* __p = dynamic_cast<_Tp*>(__r.get()))
 	return shared_ptr<_Tp>(__r, __p);
@@ -433,40 +432,40 @@ namespace cxx14
     {
 
     public:
-      CXX14_DETAIL_CONSTEXPR weak_ptr() CXX14_DETAIL_NOEXCEPT : __weak_ptr<_Tp>() { }
+      weak_ptr() throw() : __weak_ptr<_Tp>() { }
 
       template<typename _Tp1>
 	weak_ptr(const shared_ptr<_Tp1>& __r,
 		 typename ::cxx14::detail::smart_ptr::__sp_convertible_enable<_Tp1, _Tp>::type
-		 = ::cxx14::detail::smart_ptr::__sp_convertible_tag()) CXX14_DETAIL_NOEXCEPT
+		 = ::cxx14::detail::smart_ptr::__sp_convertible_tag()) throw()
 	: __weak_ptr<_Tp>(__r) { }
 
       template<typename _Tp1>
 	weak_ptr(const cxx14::tag<shared_ptr<_Tp1> >& __r,
 		 typename ::cxx14::detail::smart_ptr::__sp_convertible_enable<_Tp1, _Tp>::type
-		 = ::cxx14::detail::smart_ptr::__sp_convertible_tag()) CXX14_DETAIL_NOEXCEPT
+		 = ::cxx14::detail::smart_ptr::__sp_convertible_tag()) throw()
 	: __weak_ptr<_Tp>(__r.get()) { }
 
       template<typename _Tp1>
 	weak_ptr(const weak_ptr<_Tp1>& __r,
 		 typename ::cxx14::detail::smart_ptr::__sp_convertible_enable<_Tp1, _Tp>::type
-		 = ::cxx14::detail::smart_ptr::__sp_convertible_tag()) CXX14_DETAIL_NOEXCEPT
+		 = ::cxx14::detail::smart_ptr::__sp_convertible_tag()) throw()
 	: __weak_ptr<_Tp>(__r) { }
 
-      weak_ptr(const cxx14::tag<weak_ptr>& __r) CXX14_DETAIL_NOEXCEPT
+      weak_ptr(const cxx14::tag<weak_ptr>& __r) throw()
       : __weak_ptr<_Tp>(cxx14::move(
 	    static_cast<__weak_ptr<_Tp>&>(__r.get()))) { }
 
       template<typename _Tp1>
 	weak_ptr(const cxx14::tag<weak_ptr<_Tp1> >& __r,
 		 typename ::cxx14::detail::smart_ptr::__sp_convertible_enable<_Tp1, _Tp>::type
-		 = ::cxx14::detail::smart_ptr::__sp_convertible_tag()) CXX14_DETAIL_NOEXCEPT
+		 = ::cxx14::detail::smart_ptr::__sp_convertible_tag()) throw()
 	: __weak_ptr<_Tp>(cxx14::move(
 	      static_cast<__weak_ptr<_Tp1>&>(__r.get()))) { }
 
       template<typename _Tp1>
 	weak_ptr&
-	operator=(const weak_ptr<_Tp1>& __r) CXX14_DETAIL_NOEXCEPT
+	operator=(const weak_ptr<_Tp1>& __r) throw()
 	{
 	  this->__weak_ptr<_Tp>::operator=(__r);
 	  return *this;
@@ -474,7 +473,7 @@ namespace cxx14
 
       template<typename _Tp1>
 	weak_ptr&
-	operator=(const shared_ptr<_Tp1>& __r) CXX14_DETAIL_NOEXCEPT
+	operator=(const shared_ptr<_Tp1>& __r) throw()
 	{
 	  this->__weak_ptr<_Tp>::operator=(__r);
 	  return *this;
@@ -482,14 +481,14 @@ namespace cxx14
 
       template<typename _Tp1>
 	weak_ptr&
-	operator=(const cxx14::tag<shared_ptr<_Tp1> >& __r) CXX14_DETAIL_NOEXCEPT
+	operator=(const cxx14::tag<shared_ptr<_Tp1> >& __r) throw()
 	{
 	  this->__weak_ptr<_Tp>::operator=(__r.get());
 	  return *this;
 	}
 
       weak_ptr&
-      operator=(const cxx14::tag<weak_ptr>& __r) CXX14_DETAIL_NOEXCEPT
+      operator=(const cxx14::tag<weak_ptr>& __r) throw()
       {
 	this->__weak_ptr<_Tp>::operator=(cxx14::move(
 	    static_cast<__weak_ptr<_Tp>&>(__r.get())));
@@ -498,7 +497,7 @@ namespace cxx14
 
       template<typename _Tp1>
 	weak_ptr&
-	operator=(const cxx14::tag<weak_ptr<_Tp1> >& __r) CXX14_DETAIL_NOEXCEPT
+	operator=(const cxx14::tag<weak_ptr<_Tp1> >& __r) throw()
 	{
 	  this->__weak_ptr<_Tp>::operator=(cxx14::move(
 	      static_cast<__weak_ptr<_Tp1>&>(__r.get())));
@@ -506,13 +505,13 @@ namespace cxx14
 	}
 
       shared_ptr<_Tp>
-      lock() const CXX14_DETAIL_NOEXCEPT
+      lock() const throw()
       { return shared_ptr<_Tp>(*this, ::std::nothrow); }
     };
 
   template<typename _Tp>
     inline void
-    swap(weak_ptr<_Tp>& __a, weak_ptr<_Tp>& __b) CXX14_DETAIL_NOEXCEPT
+    swap(weak_ptr<_Tp>& __a, weak_ptr<_Tp>& __b) throw()
     { __a.swap(__b); }
 
 
@@ -533,12 +532,12 @@ namespace cxx14
     class enable_shared_from_this
     {
     protected:
-      CXX14_DETAIL_CONSTEXPR enable_shared_from_this() CXX14_DETAIL_NOEXCEPT { }
+      enable_shared_from_this() throw() { }
 
-      enable_shared_from_this(const enable_shared_from_this&) CXX14_DETAIL_NOEXCEPT { }
+      enable_shared_from_this(const enable_shared_from_this&) throw() { }
 
       enable_shared_from_this&
-      operator=(const enable_shared_from_this&) CXX14_DETAIL_NOEXCEPT
+      operator=(const enable_shared_from_this&) throw()
       { return *this; }
 
       ~enable_shared_from_this() { }
@@ -555,14 +554,14 @@ namespace cxx14
     private:
       template<typename _Tp1>
 	void
-	_M_weak_assign(_Tp1* __p, const __shared_count<>& __n) const CXX14_DETAIL_NOEXCEPT
+	_M_weak_assign(_Tp1* __p, const __shared_count<>& __n) const throw()
 	{ _M_weak_this._M_assign(__p, __n); }
 
       template<typename _Tp1, typename _Tp2>
 	friend void
 	__enable_shared_from_this_helper(const __shared_count<>&,
 					 const enable_shared_from_this<_Tp1>*,
-					 const _Tp2*) CXX14_DETAIL_NOEXCEPT;
+					 const _Tp2*) throw();
 
       mutable weak_ptr<_Tp>  _M_weak_this;
     };
@@ -571,7 +570,7 @@ namespace cxx14
     inline void
     __enable_shared_from_this_helper(const __shared_count<>& __pn,
 				     const enable_shared_from_this<_Tp1>*
-				     __pe, const _Tp2* __px) CXX14_DETAIL_NOEXCEPT
+				     __pe, const _Tp2* __px) throw()
     {
       if (__pe != 0)
 	__pe->_M_weak_assign(const_cast<_Tp2*>(__px), __pn);
@@ -703,7 +702,7 @@ namespace cxx14
     : public __hash_base<size_t, shared_ptr<_Tp> >
     {
       size_t
-      operator()(const shared_ptr<_Tp>& __s) const CXX14_DETAIL_NOEXCEPT
+      operator()(const shared_ptr<_Tp>& __s) const throw()
       { return ::cxx14::hash<typename shared_ptr<_Tp>::element_type*>()(__s.get()); }
     };
 

@@ -28,7 +28,6 @@
 #define CXX14_DETAIL_SMART_PTR_DEFAULT_DELETE_HPP 1
 
 
-#include <cxx14/detail/platform/compiler/noexcept_spec.hpp>
 
 #include <cstddef>
 #include <new>
@@ -46,11 +45,7 @@ namespace memory
   template<typename _Tp>
     struct default_delete
     {
-#if CXX14_TT_CXX11
-      CXX14_DETAIL_CONSTEXPR default_delete() CXX14_DETAIL_NOEXCEPT = default;
-#else
-      CXX14_DETAIL_CONSTEXPR default_delete() CXX14_DETAIL_NOEXCEPT { }
-#endif
+      default_delete() throw() { }
 
       template<typename _Up, typename = typename
 	       enable_if<is_convertible<_Up*, _Tp*>::value>::type>
@@ -59,7 +54,7 @@ namespace memory
 
       template<typename _Up>
         default_delete(const default_delete<_Up>&,
-		       typename _Conv_enable<_Up>::type* = 0) CXX14_DETAIL_NOEXCEPT { }
+		       typename _Conv_enable<_Up>::type* = 0) throw() { }
 
       void
       operator()(_Tp* __ptr) const
@@ -74,11 +69,7 @@ namespace memory
     struct default_delete<_Tp[]>
     {
     public:
-#if CXX14_TT_CXX11
-      CXX14_DETAIL_CONSTEXPR default_delete() CXX14_DETAIL_NOEXCEPT = default;
-#else
-      CXX14_DETAIL_CONSTEXPR default_delete() CXX14_DETAIL_NOEXCEPT { }
-#endif
+      default_delete() throw() { }
 
       template<typename _Up, typename = typename
 	       enable_if<is_convertible<_Up(*)[], _Tp(*)[]>::value>::type>
@@ -87,7 +78,7 @@ namespace memory
 
       template<typename _Up>
         default_delete(const default_delete<_Up[]>&,
-		       typename _Conv_enable<_Up>::type* = 0) CXX14_DETAIL_NOEXCEPT { }
+		       typename _Conv_enable<_Up>::type* = 0) throw() { }
 
       template<typename _Up>
       typename enable_if<is_convertible<_Up(*)[], _Tp(*)[]>::value>::type

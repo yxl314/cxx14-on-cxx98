@@ -28,7 +28,6 @@
 #define CXX14_CONCURRENCY_MUTEX_HPP 1
 
 
-#include <cxx14/detail/platform/compiler/noexcept_spec.hpp>
 
 #include <cstddef>
 #include <ctime>
@@ -54,30 +53,17 @@ class __mutex_base
 
   __native_type _M_mutex;
 
-#if CXX14_TT_CXX14
-  CXX14_DETAIL_CONSTEXPR __mutex_base() CXX14_DETAIL_NOEXCEPT
-    : _M_mutex(detail::concurrency::native_backend::mutex_init_value())
-  { }
-
-  ~__mutex_base() = default;
-#else
-  __mutex_base() CXX14_DETAIL_NOEXCEPT
+  __mutex_base() throw()
   {
     detail::concurrency::native_backend::mutex_init(&_M_mutex);
   }
 
-  ~__mutex_base() CXX14_DETAIL_NOEXCEPT
+  ~__mutex_base() throw()
   { detail::concurrency::native_backend::mutex_destroy(&_M_mutex); }
-#endif
 
  private:
-#if CXX14_TT_CXX11
-  __mutex_base(const __mutex_base &) = delete;
-  __mutex_base &operator=(const __mutex_base &) = delete;
-#else
   __mutex_base(const __mutex_base &);
   __mutex_base &operator=(const __mutex_base &);
-#endif
 };
 
 class mutex : private __mutex_base
@@ -85,12 +71,8 @@ class mutex : private __mutex_base
  public:
   typedef __native_type *native_handle_type;
 
-#if CXX14_TT_CXX14
-  CXX14_DETAIL_CONSTEXPR mutex() CXX14_DETAIL_NOEXCEPT { }
-#else
-  mutex() CXX14_DETAIL_NOEXCEPT { }
-  ~mutex() CXX14_DETAIL_NOEXCEPT { }
-#endif
+  mutex() throw() { }
+  ~mutex() throw() { }
 
   void
   lock()
@@ -102,7 +84,7 @@ class mutex : private __mutex_base
   }
 
   bool
-  try_lock() CXX14_DETAIL_NOEXCEPT
+  try_lock() throw()
   {
     return !detail::concurrency::native_mutex_trylock(&_M_mutex);
   }
@@ -118,13 +100,8 @@ class mutex : private __mutex_base
   { return &_M_mutex; }
 
  private:
-#if CXX14_TT_CXX11
-  mutex(const mutex &) = delete;
-  mutex &operator=(const mutex &) = delete;
-#else
   mutex(const mutex &);
   mutex &operator=(const mutex &);
-#endif
 };
 
 class __recursive_mutex_base
@@ -157,8 +134,8 @@ class recursive_mutex : private __recursive_mutex_base
  public:
   typedef __native_type *native_handle_type;
 
-  recursive_mutex() CXX14_DETAIL_NOEXCEPT { }
-  ~recursive_mutex() CXX14_DETAIL_NOEXCEPT { }
+  recursive_mutex() throw() { }
+  ~recursive_mutex() throw() { }
 
   void
   lock()
@@ -170,7 +147,7 @@ class recursive_mutex : private __recursive_mutex_base
   }
 
   bool
-  try_lock() CXX14_DETAIL_NOEXCEPT
+  try_lock() throw()
   {
     return !detail::concurrency::native_recursive_mutex_trylock(&_M_mutex);
   }
@@ -227,8 +204,8 @@ class timed_mutex
  public:
   typedef __native_type *native_handle_type;
 
-  timed_mutex() CXX14_DETAIL_NOEXCEPT { }
-  ~timed_mutex() CXX14_DETAIL_NOEXCEPT { }
+  timed_mutex() throw() { }
+  ~timed_mutex() throw() { }
 
   void
   lock()
@@ -240,7 +217,7 @@ class timed_mutex
   }
 
   bool
-  try_lock() CXX14_DETAIL_NOEXCEPT
+  try_lock() throw()
   {
     return !detail::concurrency::native_mutex_trylock(&_M_mutex);
   }
@@ -291,8 +268,8 @@ class recursive_timed_mutex
  public:
   typedef __native_type *native_handle_type;
 
-  recursive_timed_mutex() CXX14_DETAIL_NOEXCEPT { }
-  ~recursive_timed_mutex() CXX14_DETAIL_NOEXCEPT { }
+  recursive_timed_mutex() throw() { }
+  ~recursive_timed_mutex() throw() { }
 
   void
   lock()
@@ -304,7 +281,7 @@ class recursive_timed_mutex
   }
 
   bool
-  try_lock() CXX14_DETAIL_NOEXCEPT
+  try_lock() throw()
   {
     return !detail::concurrency::native_recursive_mutex_trylock(&_M_mutex);
   }
@@ -350,36 +327,24 @@ class recursive_timed_mutex
 
 struct defer_lock_t
 {
-#if CXX14_TT_CXX11
-  explicit defer_lock_t() = default;
-#else
-  explicit CXX14_DETAIL_CONSTEXPR defer_lock_t() { }
-#endif
+  explicit defer_lock_t() { }
 };
 
 struct try_to_lock_t
 {
-#if CXX14_TT_CXX11
-  explicit try_to_lock_t() = default;
-#else
-  explicit CXX14_DETAIL_CONSTEXPR try_to_lock_t() { }
-#endif
+  explicit try_to_lock_t() { }
 };
 
 struct adopt_lock_t
 {
-#if CXX14_TT_CXX11
-  explicit adopt_lock_t() = default;
-#else
-  explicit CXX14_DETAIL_CONSTEXPR adopt_lock_t() { }
-#endif
+  explicit adopt_lock_t() { }
 };
 
-static const CXX14_DETAIL_CONSTEXPR defer_lock_t defer_lock = defer_lock_t();
+static const defer_lock_t defer_lock = defer_lock_t();
 
-static const CXX14_DETAIL_CONSTEXPR try_to_lock_t try_to_lock = try_to_lock_t();
+static const try_to_lock_t try_to_lock = try_to_lock_t();
 
-static const CXX14_DETAIL_CONSTEXPR adopt_lock_t adopt_lock = adopt_lock_t();
+static const adopt_lock_t adopt_lock = adopt_lock_t();
 
 template <typename _Mutex>
 class lock_guard
@@ -409,7 +374,7 @@ class unique_lock
  public:
   typedef _Mutex mutex_type;
 
-  unique_lock() CXX14_DETAIL_NOEXCEPT
+  unique_lock() throw()
     : _M_device(0), _M_owns(false)
   { }
 
@@ -420,7 +385,7 @@ class unique_lock
     _M_owns = true;
   }
 
-  unique_lock(mutex_type &__m, defer_lock_t) CXX14_DETAIL_NOEXCEPT
+  unique_lock(mutex_type &__m, defer_lock_t) throw()
     : _M_device(&__m), _M_owns(false)
   { }
 
@@ -447,7 +412,7 @@ class unique_lock
       _M_owns(_M_device->try_lock_for(__rtime))
   { }
 
-  unique_lock(const cxx14::tag<unique_lock> &__u) CXX14_DETAIL_NOEXCEPT
+  unique_lock(const cxx14::tag<unique_lock> &__u) throw()
     : _M_device(__u.get()._M_device), _M_owns(__u.get()._M_owns)
   {
     __u.get()._M_device = 0;
@@ -461,7 +426,7 @@ class unique_lock
   }
 
   unique_lock &
-  operator=(const cxx14::tag<unique_lock> &__u) CXX14_DETAIL_NOEXCEPT
+  operator=(const cxx14::tag<unique_lock> &__u) throw()
   {
     if (_M_owns)
       unlock();
@@ -475,7 +440,7 @@ class unique_lock
   }
 
   unique_lock &
-  operator=(cxx14::rvalue<unique_lock> __u) CXX14_DETAIL_NOEXCEPT
+  operator=(cxx14::rvalue<unique_lock> __u) throw()
   { return *this = __u.get(); }
 
   void
@@ -549,7 +514,7 @@ class unique_lock
   }
 
   void
-  swap(unique_lock &__u) CXX14_DETAIL_NOEXCEPT
+  swap(unique_lock &__u) throw()
   {
     mutex_type *__tmp_device = _M_device;
     _M_device = __u._M_device;
@@ -560,7 +525,7 @@ class unique_lock
   }
 
   mutex_type *
-  release() CXX14_DETAIL_NOEXCEPT
+  release() throw()
   {
     mutex_type *__ret = _M_device;
     _M_device = 0;
@@ -569,16 +534,16 @@ class unique_lock
   }
 
   bool
-  owns_lock() const CXX14_DETAIL_NOEXCEPT
+  owns_lock() const throw()
   { return _M_owns; }
 
   typedef void (unique_lock::*_Bool_type)() const;
-  void _Bool_dummy() const CXX14_DETAIL_NOEXCEPT { }
-  operator _Bool_type() const CXX14_DETAIL_NOEXCEPT
+  void _Bool_dummy() const throw() { }
+  operator _Bool_type() const throw()
   { return _M_owns ? &unique_lock::_Bool_dummy : 0; }
 
   mutex_type *
-  mutex() const CXX14_DETAIL_NOEXCEPT
+  mutex() const throw()
   { return _M_device; }
 
  private:
@@ -591,7 +556,7 @@ class unique_lock
 
 template <typename _Mutex>
 inline void
-swap(unique_lock<_Mutex> &__x, unique_lock<_Mutex> &__y) CXX14_DETAIL_NOEXCEPT
+swap(unique_lock<_Mutex> &__x, unique_lock<_Mutex> &__y) throw()
 { __x.swap(__y); }
 
 template <typename _Lock1, typename _Lock2>
@@ -993,25 +958,11 @@ struct once_flag
   detail::concurrency::native_cond_t _M_cond;
   int _M_state;
 
-#if CXX14_TT_CXX11
-  once_flag(const once_flag &) = delete;
-  once_flag &operator=(const once_flag &) = delete;
-#else
   once_flag(const once_flag &);
   once_flag &operator=(const once_flag &);
-#endif
 
  public:
-#if CXX14_TT_CXX14
-  CXX14_DETAIL_CONSTEXPR once_flag() CXX14_DETAIL_NOEXCEPT
-    : _M_mutex(detail::concurrency::native_backend::mutex_init_value()),
-      _M_cond(detail::concurrency::native_backend::cond_init_value()),
-      _M_state(0)
-  { }
-
-  ~once_flag() = default;
-#else
-  once_flag() CXX14_DETAIL_NOEXCEPT
+  once_flag() throw()
     : _M_state(0)
   {
     detail::concurrency::native_backend::mutex_init(&_M_mutex);
@@ -1023,7 +974,6 @@ struct once_flag
     detail::concurrency::native_backend::cond_destroy(&_M_cond);
     detail::concurrency::native_backend::mutex_destroy(&_M_mutex);
   }
-#endif
 
   friend void __once_detail::_M_run(once_flag &__once,
                                     __once_detail::_Callable_base &__callable);
@@ -1108,7 +1058,7 @@ struct _Call0 : _Callable_base
 {
   _Callable _M_f;
   explicit _Call0(const _Callable &__f) : _M_f(__f) { }
-  virtual void _M_run() CXX14_DETAIL_OVERRIDE { detail::callable::_Invoke_discard<_Callable>::_M_call(_M_f); }
+  virtual void _M_run() { detail::callable::_Invoke_discard<_Callable>::_M_call(_M_f); }
 };
 
 template <typename _Callable, typename _A1>
@@ -1117,7 +1067,7 @@ struct _Call1 : _Callable_base
   _Callable _M_f;
   _A1 &_M_a1;
   _Call1(const _Callable &__f, _A1 &__a1) : _M_f(__f), _M_a1(__a1) { }
-  virtual void _M_run() CXX14_DETAIL_OVERRIDE { detail::callable::_Invoke_discard<_Callable>::_M_call(_M_f, _M_a1); }
+  virtual void _M_run() { detail::callable::_Invoke_discard<_Callable>::_M_call(_M_f, _M_a1); }
 };
 
 template <typename _Callable, typename _A1, typename _A2>
@@ -1128,7 +1078,7 @@ struct _Call2 : _Callable_base
   _A2 &_M_a2;
   _Call2(const _Callable &__f, _A1 &__a1, _A2 &__a2)
     : _M_f(__f), _M_a1(__a1), _M_a2(__a2) { }
-  virtual void _M_run() CXX14_DETAIL_OVERRIDE { detail::callable::_Invoke_discard<_Callable>::_M_call(_M_f, _M_a1, _M_a2); }
+  virtual void _M_run() { detail::callable::_Invoke_discard<_Callable>::_M_call(_M_f, _M_a1, _M_a2); }
 };
 
 template <typename _Callable, typename _A1, typename _A2, typename _A3>
@@ -1140,7 +1090,7 @@ struct _Call3 : _Callable_base
   _A3 &_M_a3;
   _Call3(const _Callable &__f, _A1 &__a1, _A2 &__a2, _A3 &__a3)
     : _M_f(__f), _M_a1(__a1), _M_a2(__a2), _M_a3(__a3) { }
-  virtual void _M_run() CXX14_DETAIL_OVERRIDE { detail::callable::_Invoke_discard<_Callable>::_M_call(_M_f, _M_a1, _M_a2, _M_a3); }
+  virtual void _M_run() { detail::callable::_Invoke_discard<_Callable>::_M_call(_M_f, _M_a1, _M_a2, _M_a3); }
 };
 
 template <typename _Callable, typename _A1, typename _A2, typename _A3,
@@ -1154,7 +1104,7 @@ struct _Call4 : _Callable_base
   _A4 &_M_a4;
   _Call4(const _Callable &__f, _A1 &__a1, _A2 &__a2, _A3 &__a3, _A4 &__a4)
     : _M_f(__f), _M_a1(__a1), _M_a2(__a2), _M_a3(__a3), _M_a4(__a4) { }
-  virtual void _M_run() CXX14_DETAIL_OVERRIDE { detail::callable::_Invoke_discard<_Callable>::_M_call(_M_f, _M_a1, _M_a2, _M_a3, _M_a4); }
+  virtual void _M_run() { detail::callable::_Invoke_discard<_Callable>::_M_call(_M_f, _M_a1, _M_a2, _M_a3, _M_a4); }
 };
 
 template <typename _Callable, typename _A1, typename _A2, typename _A3,
@@ -1171,7 +1121,7 @@ struct _Call5 : _Callable_base
 	 _A5 &__a5)
     : _M_f(__f), _M_a1(__a1), _M_a2(__a2), _M_a3(__a3), _M_a4(__a4),
       _M_a5(__a5) { }
-  virtual void _M_run() CXX14_DETAIL_OVERRIDE { detail::callable::_Invoke_discard<_Callable>::_M_call(_M_f, _M_a1, _M_a2, _M_a3, _M_a4, _M_a5); }
+  virtual void _M_run() { detail::callable::_Invoke_discard<_Callable>::_M_call(_M_f, _M_a1, _M_a2, _M_a3, _M_a4, _M_a5); }
 };
 
 template <typename _Callable, typename _A1, typename _A2, typename _A3,
@@ -1189,7 +1139,7 @@ struct _Call6 : _Callable_base
 	 _A5 &__a5, _A6 &__a6)
     : _M_f(__f), _M_a1(__a1), _M_a2(__a2), _M_a3(__a3), _M_a4(__a4),
       _M_a5(__a5), _M_a6(__a6) { }
-  virtual void _M_run() CXX14_DETAIL_OVERRIDE
+  virtual void _M_run()
   { detail::callable::_Invoke_discard<_Callable>::_M_call(_M_f, _M_a1, _M_a2, _M_a3, _M_a4, _M_a5, _M_a6); }
 };
 
@@ -1209,7 +1159,7 @@ struct _Call7 : _Callable_base
 	 _A5 &__a5, _A6 &__a6, _A7 &__a7)
     : _M_f(__f), _M_a1(__a1), _M_a2(__a2), _M_a3(__a3), _M_a4(__a4),
       _M_a5(__a5), _M_a6(__a6), _M_a7(__a7) { }
-  virtual void _M_run() CXX14_DETAIL_OVERRIDE
+  virtual void _M_run()
   { detail::callable::_Invoke_discard<_Callable>::_M_call(_M_f, _M_a1, _M_a2, _M_a3, _M_a4, _M_a5, _M_a6, _M_a7); }
 };
 
@@ -1231,7 +1181,7 @@ struct _Call8 : _Callable_base
 	 _A5 &__a5, _A6 &__a6, _A7 &__a7, _A8 &__a8)
     : _M_f(__f), _M_a1(__a1), _M_a2(__a2), _M_a3(__a3), _M_a4(__a4),
       _M_a5(__a5), _M_a6(__a6), _M_a7(__a7), _M_a8(__a8) { }
-  virtual void _M_run() CXX14_DETAIL_OVERRIDE
+  virtual void _M_run()
   { detail::callable::_Invoke_discard<_Callable>::_M_call(_M_f, _M_a1, _M_a2, _M_a3, _M_a4, _M_a5, _M_a6, _M_a7, _M_a8); }
 };
 

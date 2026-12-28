@@ -28,7 +28,6 @@
 #define CXX14_DETAIL_MEMORY_POINTER_TRAITS_HPP 1
 
 
-#include <cxx14/detail/platform/compiler/noexcept_spec.hpp>
 
 #include <cstddef>
 
@@ -97,7 +96,7 @@ struct pointer_traits<_Tp*>
   { typedef _Up* other; };
 
   static pointer
-  pointer_to(typename __make_not_void<element_type>::type& __r) CXX14_DETAIL_NOEXCEPT
+  pointer_to(typename __make_not_void<element_type>::type& __r) throw()
   { return cxx14::addressof(__r); }
 };
 

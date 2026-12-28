@@ -28,7 +28,6 @@
 #define CXX14_DETAIL_MEMORY_ALIGN_HPP 1
 
 
-#include <cxx14/detail/platform/compiler/noexcept_spec.hpp>
 
 #include <cstddef>
 
@@ -41,7 +40,7 @@ namespace memory
 
 inline void*
 align(::std::size_t __alignment, ::std::size_t __size,
-      void*& __ptr, ::std::size_t& __space) CXX14_DETAIL_NOEXCEPT
+      void*& __ptr, ::std::size_t& __space) throw()
 {
   if (__alignment == 0 || (__alignment & (__alignment - 1)) != 0)
     return 0;

@@ -8,7 +8,6 @@
 #define CXX14_MOVE_H 1
 
 
-#include <cxx14/detail/platform/compiler/noexcept_spec.hpp>
 
 #include <cstddef>
 #include <new>
@@ -50,10 +49,10 @@ struct no_type  { char _M_pad; };
 
 struct __tag_ctor_pass
 {
-	__tag_ctor_pass(const __tag_ctor_pass&) CXX14_DETAIL_NOEXCEPT { }
+	__tag_ctor_pass(const __tag_ctor_pass&) throw() { }
 
 private:
-	__tag_ctor_pass() CXX14_DETAIL_NOEXCEPT { }
+	__tag_ctor_pass() throw() { }
 	template<typename> friend class ::cxx14::tag;
 };
 
@@ -274,7 +273,7 @@ private:
 	typedef typename move_detail::tag_value<T>::reference _M_reference;
 
 public:
-	explicit tag(_M_value_type& v) CXX14_DETAIL_NOEXCEPT
+	explicit tag(_M_value_type& v) throw()
 		: _M_ptr(move_detail::tag_address_of<_M_value_type>::get(v)) { }
 
 	template<typename _Up>
@@ -284,13 +283,13 @@ public:
 	        typename move_detail::tag_value<_Up>::type*,
 	        _M_value_type*>::value,
 	      move_detail::__tag_ctor_pass>::type
-	      = move_detail::__tag_ctor_pass()) CXX14_DETAIL_NOEXCEPT
+	      = move_detail::__tag_ctor_pass()) throw()
 		: _M_ptr(move_detail::tag_address_of<_M_value_type>::get(__o.get())) { }
 
 	_M_reference get() const { return *_M_ptr; }
 
 protected:
-	explicit tag(move_detail::tag_storage_tag, _M_value_type* p) CXX14_DETAIL_NOEXCEPT : _M_ptr(p) { }
+	explicit tag(move_detail::tag_storage_tag, _M_value_type* p) throw() : _M_ptr(p) { }
 
 	mutable _M_value_type* _M_ptr;
 };
@@ -471,12 +470,12 @@ inline rvalue<T> make_rvalue_copy(T& v)
 }
 
 template<typename T>
-CXX14_DETAIL_CONSTEXPR inline typename move_detail::enable_if<
+inline typename move_detail::enable_if<
 	move_detail::is_trivial_for_move<T>::value
 	&& !move_detail::is_const<T>::value
 	&& !move_detail::is_volatile<T>::value,
 	T>::type
-move(T& x) CXX14_DETAIL_NOEXCEPT
+move(T& x) throw()
 {
 	return x;
 }
@@ -490,62 +489,62 @@ inline typename move_detail::enable_if<
 	&& !move_detail::is_volatile<T>::value
 	&& !move_detail::is_tag_impl<T>::value,
 	tag<T> >::type
-move(T& x) CXX14_DETAIL_NOEXCEPT
+move(T& x) throw()
 {
 	return tag<T>(x);
 }
 
 template<typename T>
-inline tag<T> move(const tag<T>& t) CXX14_DETAIL_NOEXCEPT
+inline tag<T> move(const tag<T>& t) throw()
 {
 	return t;
 }
 
 template<typename T>
-inline tag<T> move(const rvalue<T>& r) CXX14_DETAIL_NOEXCEPT
+inline tag<T> move(const rvalue<T>& r) throw()
 {
 	return tag<T>(r.get());
 }
 
 template<typename T, ::std::size_t N>
-CXX14_DETAIL_CONSTEXPR inline T (&move(T (&x)[N]) CXX14_DETAIL_NOEXCEPT)[N] { return x; }
+inline T (&move(T (&x)[N]) throw())[N] { return x; }
 
 template<typename T, ::std::size_t N>
-CXX14_DETAIL_CONSTEXPR inline const T (&move(const T (&x)[N]) CXX14_DETAIL_NOEXCEPT)[N] { return x; }
+inline const T (&move(const T (&x)[N]) throw())[N] { return x; }
 
 template<typename T, ::std::size_t N>
-CXX14_DETAIL_CONSTEXPR inline volatile T (&move(volatile T (&x)[N]) CXX14_DETAIL_NOEXCEPT)[N] { return x; }
+inline volatile T (&move(volatile T (&x)[N]) throw())[N] { return x; }
 
 template<typename T, ::std::size_t N>
-CXX14_DETAIL_CONSTEXPR inline const volatile T (&move(const volatile T (&x)[N]) CXX14_DETAIL_NOEXCEPT)[N] { return x; }
+inline const volatile T (&move(const volatile T (&x)[N]) throw())[N] { return x; }
 
 template<typename T>
-CXX14_DETAIL_CONSTEXPR inline typename move_detail::enable_if<
+inline typename move_detail::enable_if<
 	!move_detail::is_array<T>::value
 	&& !move_detail::is_tag_form<T>::value
 	&& move_detail::is_const<T>::value,
 	const T&>::type
-move(T& x) CXX14_DETAIL_NOEXCEPT
+move(T& x) throw()
 {
 	return x;
 }
 
 template<typename T>
-CXX14_DETAIL_CONSTEXPR inline typename move_detail::enable_if<
+inline typename move_detail::enable_if<
 	!move_detail::is_array<T>::value
 	&& !move_detail::is_tag_form<T>::value
 	&& move_detail::is_volatile<T>::value
 	&& !move_detail::is_const<T>::value,
 	volatile T&>::type
-move(T& x) CXX14_DETAIL_NOEXCEPT
+move(T& x) throw()
 {
 	return x;
 }
 
 template<typename T>
-CXX14_DETAIL_CONSTEXPR inline typename move_detail::enable_if<
+inline typename move_detail::enable_if<
 	move_detail::is_function<T>::value, T&>::type
-move(T& x) CXX14_DETAIL_NOEXCEPT
+move(T& x) throw()
 {
 	return x;
 }
@@ -553,51 +552,51 @@ move(T& x) CXX14_DETAIL_NOEXCEPT
 template<typename T>
 inline typename move_detail::enable_if<
 	move_traits<T>::nothrow_move != 0, tag<T> >::type
-move_if_noexcept(T& x) CXX14_DETAIL_NOEXCEPT
+move_if_noexcept(T& x) throw()
 {
 	return tag<T>(x);
 }
 
 template<typename T>
-CXX14_DETAIL_CONSTEXPR inline typename move_detail::enable_if<
+inline typename move_detail::enable_if<
 	move_traits<T>::nothrow_move == 0, const T&>::type
-move_if_noexcept(T& x) CXX14_DETAIL_NOEXCEPT
+move_if_noexcept(T& x) throw()
 {
 	return x;
 }
 
 template<typename T>
-inline tag<T> fwd(const tag<T>& t) CXX14_DETAIL_NOEXCEPT
+inline tag<T> fwd(const tag<T>& t) throw()
 {
 	return tag<T>(t.get());
 }
 
 template<typename T>
-inline tag<T> fwd(const rvalue<T>& r) CXX14_DETAIL_NOEXCEPT
+inline tag<T> fwd(const rvalue<T>& r) throw()
 {
 	return tag<T>(r.get());
 }
 
 template<typename P>
-CXX14_DETAIL_CONSTEXPR inline const P& fwd(const P& p) CXX14_DETAIL_NOEXCEPT
+inline const P& fwd(const P& p) throw()
 {
 	return p;
 }
 
 template<typename T>
-inline tag<T> forward(const tag<T>& t) CXX14_DETAIL_NOEXCEPT
+inline tag<T> forward(const tag<T>& t) throw()
 {
 	return fwd(t);
 }
 
 template<typename T>
-inline tag<T> forward(const rvalue<T>& r) CXX14_DETAIL_NOEXCEPT
+inline tag<T> forward(const rvalue<T>& r) throw()
 {
 	return fwd(r);
 }
 
 template<typename P>
-CXX14_DETAIL_CONSTEXPR inline const P& forward(const P& p) CXX14_DETAIL_NOEXCEPT
+inline const P& forward(const P& p) throw()
 {
 	return p;
 }
@@ -795,7 +794,6 @@ swap(T (&a)[N], T (&b)[N])
 	}
 }
 
-#if !CXX14_TT_CXX11
 template<typename T>
 inline T exchange(T& obj, const T& new_value)
 {
@@ -806,7 +804,6 @@ inline T exchange(T& obj, const T& new_value)
 	}
 	return old;
 }
-#endif
 
 namespace move_detail
 {
@@ -872,46 +869,6 @@ struct exchange_tag_apply<false>
 	}
 };
 
-#if CXX14_TT_CXX11
-template<typename U>
-struct exchange_is_tag_arg
-	: is_tag_impl<typename ::cxx14::remove_cv<
-		typename ::cxx14::remove_reference<U>::type>::type>
-{
-};
-
-template<typename T, typename U>
-struct exchange_same_decayed
-{
-	typedef typename ::cxx14::remove_cv<T>::type _TDecayed;
-	typedef typename ::cxx14::remove_cv<
-		typename ::cxx14::remove_reference<U>::type>::type _UDecayed;
-
-	enum { value = ::cxx14::is_same<_TDecayed, _UDecayed>::value ? 1 : 0 };
-};
-
-template<typename T, typename U>
-struct exchange_forward_enable
-{
-	enum { value = exchange_is_tag_arg<U>::value ? 0 : 1 };
-};
-
-template<typename T, typename U>
-inline typename ::cxx14::enable_if<
-	exchange_same_decayed<T, U>::value != 0, bool>::type
-exchange_should_assign(T& obj, U&& new_value)
-{
-	return ::cxx14::addressof(obj) != ::cxx14::addressof(new_value);
-}
-
-template<typename T, typename U>
-inline typename ::cxx14::enable_if<
-	exchange_same_decayed<T, U>::value == 0, bool>::type
-exchange_should_assign(T&, U&&)
-{
-	return true;
-}
-#endif
 
 }
 
@@ -927,21 +884,6 @@ inline rvalue<T> exchange(T& obj, const tag<T>& new_value)
 	return old;
 }
 
-#if CXX14_TT_CXX11
-template<typename T, typename U = T>
-inline typename ::cxx14::enable_if<
-	move_detail::exchange_forward_enable<T, U>::value != 0, T>::type
-exchange(T& obj, U&& new_value)
-{
-	T old(cxx14::move_if_noexcept(obj));
-	if (move_detail::exchange_should_assign<T, U>(
-			obj, static_cast<U&&>(new_value)))
-	{
-		obj = static_cast<U&&>(new_value);
-	}
-	return old;
-}
-#endif
 
 }
 

@@ -27,7 +27,6 @@
 #ifndef CXX14_SHARED_PTR_ATOMIC_H
 #define CXX14_SHARED_PTR_ATOMIC_H 1
 
-#include <cxx14/detail/platform/compiler/noexcept_spec.hpp>
 
 #include <cstddef>
 
@@ -58,8 +57,8 @@ _Sp_lock(unsigned char __key)
   struct _Sp_locker
   {
     explicit
-    _Sp_locker(const void*) CXX14_DETAIL_NOEXCEPT ;
-    _Sp_locker(const void*, const void*) CXX14_DETAIL_NOEXCEPT ;
+    _Sp_locker(const void*) throw() ;
+    _Sp_locker(const void*, const void*) throw() ;
     ~_Sp_locker();
 
   private:
@@ -71,7 +70,7 @@ _Sp_lock(unsigned char __key)
 };
 
 inline
-_Sp_locker::_Sp_locker(const void* __p) CXX14_DETAIL_NOEXCEPT
+_Sp_locker::_Sp_locker(const void* __p) throw()
 {
   _M_key1 = _Sp_lock_pool_impl::_Sp_key(__p);
   _M_key2 = _M_key1;
@@ -79,7 +78,7 @@ _Sp_locker::_Sp_locker(const void* __p) CXX14_DETAIL_NOEXCEPT
 }
 
 inline
-_Sp_locker::_Sp_locker(const void* __p, const void* __q) CXX14_DETAIL_NOEXCEPT
+_Sp_locker::_Sp_locker(const void* __p, const void* __q) throw()
 {
   _M_key1 = _Sp_lock_pool_impl::_Sp_key(__p);
   _M_key2 = _Sp_lock_pool_impl::_Sp_key(__q);

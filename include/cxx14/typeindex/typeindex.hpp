@@ -28,7 +28,6 @@
 #define CXX14_TYPEINDEX_TYPEINDEX_HPP 1
 
 
-#include <cxx14/detail/platform/compiler/noexcept_spec.hpp>
 
 #include <typeinfo>
 #include <cstddef>
@@ -40,35 +39,35 @@ namespace cxx14
 
   struct type_index
   {
-    type_index(const ::std::type_info& __rhs) CXX14_DETAIL_NOEXCEPT
+    type_index(const ::std::type_info& __rhs) throw()
     : _M_target(&__rhs) { }
 
     bool
-    operator==(const type_index& __rhs) const CXX14_DETAIL_NOEXCEPT
+    operator==(const type_index& __rhs) const throw()
     { return *_M_target == *__rhs._M_target; }
 
     bool
-    operator!=(const type_index& __rhs) const CXX14_DETAIL_NOEXCEPT
+    operator!=(const type_index& __rhs) const throw()
     { return *_M_target != *__rhs._M_target; }
 
     bool
-    operator<(const type_index& __rhs) const CXX14_DETAIL_NOEXCEPT
+    operator<(const type_index& __rhs) const throw()
     { return _M_target->before(*__rhs._M_target); }
 
     bool
-    operator<=(const type_index& __rhs) const CXX14_DETAIL_NOEXCEPT
+    operator<=(const type_index& __rhs) const throw()
     { return !__rhs._M_target->before(*_M_target); }
 
     bool
-    operator>(const type_index& __rhs) const CXX14_DETAIL_NOEXCEPT
+    operator>(const type_index& __rhs) const throw()
     { return __rhs._M_target->before(*_M_target); }
 
     bool
-    operator>=(const type_index& __rhs) const CXX14_DETAIL_NOEXCEPT
+    operator>=(const type_index& __rhs) const throw()
     { return !_M_target->before(*__rhs._M_target); }
 
     ::std::size_t
-    hash_code() const CXX14_DETAIL_NOEXCEPT
+    hash_code() const throw()
     {
       const char* __n = _M_target->name();
       ::std::size_t __len = 0;
@@ -78,7 +77,7 @@ namespace cxx14
     }
 
     const char*
-    name() const CXX14_DETAIL_NOEXCEPT
+    name() const throw()
     { return _M_target->name(); }
 
   private:
@@ -94,7 +93,7 @@ namespace cxx14
       typedef type_index  argument_type;
 
       ::std::size_t
-      operator()(const type_index& __ti) const CXX14_DETAIL_NOEXCEPT
+      operator()(const type_index& __ti) const throw()
       { return __ti.hash_code(); }
     };
 

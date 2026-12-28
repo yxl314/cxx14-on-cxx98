@@ -28,7 +28,6 @@
 #define CXX14_CONCURRENCY_SHARED_MUTEX_HPP 1
 
 
-#include <cxx14/detail/platform/compiler/noexcept_spec.hpp>
 
 #include <cstddef>
 #include <ctime>
@@ -152,8 +151,8 @@ class shared_timed_mutex
 #endif
 
 public:
-  shared_timed_mutex() CXX14_DETAIL_NOEXCEPT { }
-  ~shared_timed_mutex() CXX14_DETAIL_NOEXCEPT { }
+  shared_timed_mutex() throw() { }
+  ~shared_timed_mutex() throw() { }
 
   void
   lock()
@@ -218,7 +217,7 @@ class shared_lock
 public:
   typedef _Mutex mutex_type;
 
-  shared_lock() CXX14_DETAIL_NOEXCEPT
+  shared_lock() throw()
     : _M_pm(0), _M_owns(false)
   { }
 
@@ -227,7 +226,7 @@ public:
     : _M_pm(&__m), _M_owns(true)
   { __m.lock_shared(); }
 
-  shared_lock(mutex_type &__m, defer_lock_t) CXX14_DETAIL_NOEXCEPT
+  shared_lock(mutex_type &__m, defer_lock_t) throw()
     : _M_pm(&__m), _M_owns(false)
   { }
 
@@ -257,7 +256,7 @@ public:
       _M_pm->unlock_shared();
   }
 
-  shared_lock(const cxx14::tag<shared_lock> &__sl) CXX14_DETAIL_NOEXCEPT
+  shared_lock(const cxx14::tag<shared_lock> &__sl) throw()
     : _M_pm(__sl.get()._M_pm), _M_owns(__sl.get()._M_owns)
   {
     __sl.get()._M_pm = 0;
@@ -265,7 +264,7 @@ public:
   }
 
   shared_lock &
-  operator=(const cxx14::tag<shared_lock> &__sl) CXX14_DETAIL_NOEXCEPT
+  operator=(const cxx14::tag<shared_lock> &__sl) throw()
   {
     if (_M_owns)
       unlock();
@@ -279,7 +278,7 @@ public:
   }
 
   shared_lock &
-  operator=(cxx14::rvalue<shared_lock> __sl) CXX14_DETAIL_NOEXCEPT
+  operator=(cxx14::rvalue<shared_lock> __sl) throw()
   { return *this = __sl.get(); }
 
   void
@@ -338,7 +337,7 @@ public:
   }
 
   void
-  swap(shared_lock &__u) CXX14_DETAIL_NOEXCEPT
+  swap(shared_lock &__u) throw()
   {
     mutex_type *__tmp_pm = _M_pm;
     _M_pm = __u._M_pm;
@@ -349,7 +348,7 @@ public:
   }
 
   mutex_type *
-  release() CXX14_DETAIL_NOEXCEPT
+  release() throw()
   {
     mutex_type *__ret = _M_pm;
     _M_pm = 0;
@@ -358,16 +357,16 @@ public:
   }
 
   bool
-  owns_lock() const CXX14_DETAIL_NOEXCEPT
+  owns_lock() const throw()
   { return _M_owns; }
 
   typedef void (shared_lock::*_Bool_type)() const;
-  void _Bool_dummy() const CXX14_DETAIL_NOEXCEPT { }
-  operator _Bool_type() const CXX14_DETAIL_NOEXCEPT
+  void _Bool_dummy() const throw() { }
+  operator _Bool_type() const throw()
   { return _M_owns ? &shared_lock::_Bool_dummy : 0; }
 
   mutex_type *
-  mutex() const CXX14_DETAIL_NOEXCEPT
+  mutex() const throw()
   { return _M_pm; }
 
 private:
@@ -389,7 +388,7 @@ private:
 
 template <typename _Mutex>
 inline void
-swap(shared_lock<_Mutex> &__x, shared_lock<_Mutex> &__y) CXX14_DETAIL_NOEXCEPT
+swap(shared_lock<_Mutex> &__x, shared_lock<_Mutex> &__y) throw()
 { __x.swap(__y); }
 
 }

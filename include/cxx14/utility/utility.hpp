@@ -28,8 +28,6 @@
 #define CXX14_UTILITY_UTILITY_HPP 1
 
 
-#include <cxx14/detail/platform/compiler/constexpr_spec.hpp>
-#include <cxx14/detail/platform/compiler/noexcept_spec.hpp>
 
 #include <cstddef>
 
@@ -46,13 +44,9 @@ namespace cxx14
 #define CXX14_PIECEWISE_CONSTRUCT_DEFINED 1
 struct piecewise_construct_t
 {
-#if CXX14_TT_CXX11
-    explicit piecewise_construct_t() = default;
-#else
-    explicit CXX14_DETAIL_CONSTEXPR piecewise_construct_t() CXX14_DETAIL_NOEXCEPT {}
-#endif
+    explicit piecewise_construct_t() throw() {}
 };
-static CXX14_DETAIL_CONSTEXPR const piecewise_construct_t piecewise_construct =
+static const piecewise_construct_t piecewise_construct =
     piecewise_construct_t();
 #endif
 
@@ -83,22 +77,22 @@ template <>
 struct __pair_get<0>
 {
     template <typename _Tp1, typename _Tp2>
-    static CXX14_DETAIL_CONSTEXPR typename __pair_lref<_Tp1>::type
-    __get(pair<_Tp1, _Tp2> &__pair) CXX14_DETAIL_NOEXCEPT
+    static typename __pair_lref<_Tp1>::type
+    __get(pair<_Tp1, _Tp2> &__pair) throw()
     {
         return __pair.first;
     }
 
     template <typename _Tp1, typename _Tp2>
-    static CXX14_DETAIL_CONSTEXPR typename __pair_param<_Tp1>::type
-    __const_get(const pair<_Tp1, _Tp2> &__pair) CXX14_DETAIL_NOEXCEPT
+    static typename __pair_param<_Tp1>::type
+    __const_get(const pair<_Tp1, _Tp2> &__pair) throw()
     {
         return __pair.first;
     }
 
     template <typename _Tp1, typename _Tp2>
-    static CXX14_DETAIL_CONSTEXPR tag<_Tp1>
-    __move_get(pair<_Tp1, _Tp2> &__pair) CXX14_DETAIL_NOEXCEPT
+    static tag<_Tp1>
+    __move_get(pair<_Tp1, _Tp2> &__pair) throw()
     {
         return tag<_Tp1>(__pair.first);
     }
@@ -108,22 +102,22 @@ template <>
 struct __pair_get<1>
 {
     template <typename _Tp1, typename _Tp2>
-    static CXX14_DETAIL_CONSTEXPR typename __pair_lref<_Tp2>::type
-    __get(pair<_Tp1, _Tp2> &__pair) CXX14_DETAIL_NOEXCEPT
+    static typename __pair_lref<_Tp2>::type
+    __get(pair<_Tp1, _Tp2> &__pair) throw()
     {
         return __pair.second;
     }
 
     template <typename _Tp1, typename _Tp2>
-    static CXX14_DETAIL_CONSTEXPR typename __pair_param<_Tp2>::type
-    __const_get(const pair<_Tp1, _Tp2> &__pair) CXX14_DETAIL_NOEXCEPT
+    static typename __pair_param<_Tp2>::type
+    __const_get(const pair<_Tp1, _Tp2> &__pair) throw()
     {
         return __pair.second;
     }
 
     template <typename _Tp1, typename _Tp2>
-    static CXX14_DETAIL_CONSTEXPR tag<_Tp2>
-    __move_get(pair<_Tp1, _Tp2> &__pair) CXX14_DETAIL_NOEXCEPT
+    static tag<_Tp2>
+    __move_get(pair<_Tp1, _Tp2> &__pair) throw()
     {
         return tag<_Tp2>(__pair.second);
     }
@@ -142,45 +136,45 @@ struct __pair_rvalue_get_result<_Tp, true>
 };
 
 template < ::std::size_t _Int, typename _Tp1, typename _Tp2>
-CXX14_DETAIL_CONSTEXPR inline typename __pair_rvalue_get_result<
+inline typename __pair_rvalue_get_result<
     typename tuple_element<_Int, pair<_Tp1, _Tp2> >::type>::type
-__pair_rvalue_get(pair<_Tp1, _Tp2> &__pair, false_type) CXX14_DETAIL_NOEXCEPT
+__pair_rvalue_get(pair<_Tp1, _Tp2> &__pair, false_type) throw()
 {
     return __pair_get<_Int>::__move_get(__pair);
 }
 
 template < ::std::size_t _Int, typename _Tp1, typename _Tp2>
-CXX14_DETAIL_CONSTEXPR inline typename __pair_rvalue_get_result<
+inline typename __pair_rvalue_get_result<
     typename tuple_element<_Int, pair<_Tp1, _Tp2> >::type>::type
-__pair_rvalue_get(pair<_Tp1, _Tp2> &__pair, true_type) CXX14_DETAIL_NOEXCEPT
+__pair_rvalue_get(pair<_Tp1, _Tp2> &__pair, true_type) throw()
 {
     return __pair_get<_Int>::__get(__pair);
 }
 
 template <typename _Tp, typename _Up>
-CXX14_DETAIL_CONSTEXPR inline typename __pair_rvalue_get_result<_Tp>::type
-__pair_bytype_rvalue_get_first(pair<_Tp, _Up> &__pair, false_type) CXX14_DETAIL_NOEXCEPT
+inline typename __pair_rvalue_get_result<_Tp>::type
+__pair_bytype_rvalue_get_first(pair<_Tp, _Up> &__pair, false_type) throw()
 {
     return __pair_get<0>::__move_get(__pair);
 }
 
 template <typename _Tp, typename _Up>
-CXX14_DETAIL_CONSTEXPR inline typename __pair_rvalue_get_result<_Tp>::type
-__pair_bytype_rvalue_get_first(pair<_Tp, _Up> &__pair, true_type) CXX14_DETAIL_NOEXCEPT
+inline typename __pair_rvalue_get_result<_Tp>::type
+__pair_bytype_rvalue_get_first(pair<_Tp, _Up> &__pair, true_type) throw()
 {
     return __pair_get<0>::__get(__pair);
 }
 
 template <typename _Tp, typename _Up>
-CXX14_DETAIL_CONSTEXPR inline typename __pair_rvalue_get_result<_Tp>::type
-__pair_bytype_rvalue_get_second(pair<_Up, _Tp> &__pair, false_type) CXX14_DETAIL_NOEXCEPT
+inline typename __pair_rvalue_get_result<_Tp>::type
+__pair_bytype_rvalue_get_second(pair<_Up, _Tp> &__pair, false_type) throw()
 {
     return __pair_get<1>::__move_get(__pair);
 }
 
 template <typename _Tp, typename _Up>
-CXX14_DETAIL_CONSTEXPR inline typename __pair_rvalue_get_result<_Tp>::type
-__pair_bytype_rvalue_get_second(pair<_Up, _Tp> &__pair, true_type) CXX14_DETAIL_NOEXCEPT
+inline typename __pair_rvalue_get_result<_Tp>::type
+__pair_bytype_rvalue_get_second(pair<_Up, _Tp> &__pair, true_type) throw()
 {
     return __pair_get<1>::__get(__pair);
 }
@@ -188,25 +182,25 @@ __pair_bytype_rvalue_get_second(pair<_Up, _Tp> &__pair, true_type) CXX14_DETAIL_
 }
 
 template < ::std::size_t _Int, typename _Tp1, typename _Tp2>
-CXX14_DETAIL_CONSTEXPR inline typename detail::__pair_lref<
+inline typename detail::__pair_lref<
     typename tuple_element<_Int, pair<_Tp1, _Tp2> >::type>::type
-get(pair<_Tp1, _Tp2> &__pr) CXX14_DETAIL_NOEXCEPT
+get(pair<_Tp1, _Tp2> &__pr) throw()
 {
     return detail::__pair_get<_Int>::__get(__pr);
 }
 
 template < ::std::size_t _Int, typename _Tp1, typename _Tp2>
-CXX14_DETAIL_CONSTEXPR inline typename detail::__pair_param<
+inline typename detail::__pair_param<
     typename tuple_element<_Int, pair<_Tp1, _Tp2> >::type>::type
-get(const pair<_Tp1, _Tp2> &__pr) CXX14_DETAIL_NOEXCEPT
+get(const pair<_Tp1, _Tp2> &__pr) throw()
 {
     return detail::__pair_get<_Int>::__const_get(__pr);
 }
 
 template < ::std::size_t _Int, typename _Tp1, typename _Tp2>
-CXX14_DETAIL_CONSTEXPR inline typename detail::__pair_rvalue_get_result<
+inline typename detail::__pair_rvalue_get_result<
     typename tuple_element<_Int, pair<_Tp1, _Tp2> >::type>::type
-get(const tag<pair<_Tp1, _Tp2> > &__pr) CXX14_DETAIL_NOEXCEPT
+get(const tag<pair<_Tp1, _Tp2> > &__pr) throw()
 {
     return detail::__pair_rvalue_get<_Int>(
         __pr.get(),
@@ -217,36 +211,36 @@ get(const tag<pair<_Tp1, _Tp2> > &__pr) CXX14_DETAIL_NOEXCEPT
 }
 
 template <typename _Tp, typename _Up>
-CXX14_DETAIL_CONSTEXPR inline typename detail::__pair_lref<_Tp>::type
-get(pair<_Tp, _Up> &__pr) CXX14_DETAIL_NOEXCEPT
+inline typename detail::__pair_lref<_Tp>::type
+get(pair<_Tp, _Up> &__pr) throw()
 {
     return __pr.first;
 }
 
 template <typename _Tp, typename _Up>
-CXX14_DETAIL_CONSTEXPR inline typename detail::__pair_param<_Tp>::type
-get(const pair<_Tp, _Up> &__pr) CXX14_DETAIL_NOEXCEPT
+inline typename detail::__pair_param<_Tp>::type
+get(const pair<_Tp, _Up> &__pr) throw()
 {
     return __pr.first;
 }
 
 template <typename _Tp, typename _Up>
-CXX14_DETAIL_CONSTEXPR inline typename detail::__pair_lref<_Tp>::type
-get(pair<_Up, _Tp> &__pr) CXX14_DETAIL_NOEXCEPT
+inline typename detail::__pair_lref<_Tp>::type
+get(pair<_Up, _Tp> &__pr) throw()
 {
     return __pr.second;
 }
 
 template <typename _Tp, typename _Up>
-CXX14_DETAIL_CONSTEXPR inline typename detail::__pair_param<_Tp>::type
-get(const pair<_Up, _Tp> &__pr) CXX14_DETAIL_NOEXCEPT
+inline typename detail::__pair_param<_Tp>::type
+get(const pair<_Up, _Tp> &__pr) throw()
 {
     return __pr.second;
 }
 
 template <typename _Tp, typename _Up>
-CXX14_DETAIL_CONSTEXPR inline typename detail::__pair_rvalue_get_result<_Tp>::type
-get(const tag<pair<_Tp, _Up> > &__pr) CXX14_DETAIL_NOEXCEPT
+inline typename detail::__pair_rvalue_get_result<_Tp>::type
+get(const tag<pair<_Tp, _Up> > &__pr) throw()
 {
     return detail::__pair_bytype_rvalue_get_first(
         __pr.get(),
@@ -254,8 +248,8 @@ get(const tag<pair<_Tp, _Up> > &__pr) CXX14_DETAIL_NOEXCEPT
 }
 
 template <typename _Tp, typename _Up>
-CXX14_DETAIL_CONSTEXPR inline typename detail::__pair_rvalue_get_result<_Tp>::type
-get(const tag<pair<_Up, _Tp> > &__pr) CXX14_DETAIL_NOEXCEPT
+inline typename detail::__pair_rvalue_get_result<_Tp>::type
+get(const tag<pair<_Up, _Tp> > &__pr) throw()
 {
     return detail::__pair_bytype_rvalue_get_second(
         __pr.get(),

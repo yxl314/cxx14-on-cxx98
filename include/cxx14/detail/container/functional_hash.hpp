@@ -28,7 +28,6 @@
 #define CXX14_CONTAINER_FUNCTIONAL_HASH_HPP 1
 
 
-#include <cxx14/detail/platform/compiler/noexcept_spec.hpp>
 #include <cxx14/detail/platform/compiler/attributes.hpp>
 
 #include <cstddef>
@@ -111,11 +110,7 @@ template <typename _Tp,
 struct __hash_primary
 {
 private:
-#if CXX14_TT_CXX11
-	__hash_primary(__hash_primary &&);
-#else
 	__hash_primary(__hash_primary &);
-#endif
 	~__hash_primary();
 };
 
@@ -124,7 +119,7 @@ struct __hash_primary<_Tp, true>
 	: public __hash_base< ::std::size_t, _Tp>
 {
 	::std::size_t
-	operator()(_Tp __val) const CXX14_DETAIL_NOEXCEPT
+	operator()(_Tp __val) const throw()
 	{
 		return static_cast< ::std::size_t>(__val);
 	}
@@ -144,7 +139,7 @@ template <typename _Tp>
 struct hash<_Tp*> : public detail::container::__hash_base< ::std::size_t, _Tp*>
 {
 	::std::size_t
-	operator()(_Tp* __p) const CXX14_DETAIL_NOEXCEPT
+	operator()(_Tp* __p) const throw()
 	{
 		return reinterpret_cast< ::std::size_t>(__p);
 	}
@@ -156,7 +151,7 @@ struct hash<_Tp*> : public detail::container::__hash_base< ::std::size_t, _Tp*>
 						  ::std::size_t, _Tp>                          \
 	{                                                                 \
 		::std::size_t                                                   \
-		operator()(_Tp __val) const CXX14_DETAIL_NOEXCEPT                                   \
+		operator()(_Tp __val) const throw()                                   \
 		{                                                             \
 			return static_cast< ::std::size_t>(__val);                   \
 		}                                                             \
@@ -180,7 +175,7 @@ template <>
 struct hash<float> : public detail::container::__hash_base< ::std::size_t, float>
 {
 	::std::size_t
-	operator()(float __val) const CXX14_DETAIL_NOEXCEPT
+	operator()(float __val) const throw()
 	{
 		return __val != 0.0f ? detail::container::_Hash_impl::hash(__val) : 0;
 	}
@@ -191,7 +186,7 @@ struct hash<double>
 	: public detail::container::__hash_base< ::std::size_t, double>
 {
 	::std::size_t
-	operator()(double __val) const CXX14_DETAIL_NOEXCEPT
+	operator()(double __val) const throw()
 	{
 		return __val != 0.0 ? detail::container::_Hash_impl::hash(__val) : 0;
 	}
@@ -202,7 +197,7 @@ struct hash<long double>
 	: public detail::container::__hash_base< ::std::size_t, long double>
 {
 	::std::size_t
-	operator()(long double __val) const CXX14_DETAIL_NOEXCEPT
+	operator()(long double __val) const throw()
 	{
 		return __val != 0.0L ? detail::container::_Hash_impl::hash(__val) : 0;
 	}

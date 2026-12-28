@@ -28,7 +28,6 @@
 #define CXX14_CONTAINER_SET_HPP 1
 
 
-#include <cxx14/detail/platform/compiler/noexcept_spec.hpp>
 
 #include <cstddef>
 #include <new>
@@ -156,51 +155,51 @@ namespace cxx14
       value_comp() const
       { return _M_t.key_comp(); }
       allocator_type
-      get_allocator() const CXX14_DETAIL_NOEXCEPT
+      get_allocator() const throw()
       { return allocator_type(_M_t.get_allocator()); }
 
       iterator
-      begin() const CXX14_DETAIL_NOEXCEPT
+      begin() const throw()
       { return _M_t.begin(); }
 
       iterator
-      end() const CXX14_DETAIL_NOEXCEPT
+      end() const throw()
       { return _M_t.end(); }
 
       reverse_iterator
-      rbegin() const CXX14_DETAIL_NOEXCEPT
+      rbegin() const throw()
       { return _M_t.rbegin(); }
 
       reverse_iterator
-      rend() const CXX14_DETAIL_NOEXCEPT
+      rend() const throw()
       { return _M_t.rend(); }
 
       iterator
-      cbegin() const CXX14_DETAIL_NOEXCEPT
+      cbegin() const throw()
       { return _M_t.begin(); }
 
       iterator
-      cend() const CXX14_DETAIL_NOEXCEPT
+      cend() const throw()
       { return _M_t.end(); }
 
       reverse_iterator
-      crbegin() const CXX14_DETAIL_NOEXCEPT
+      crbegin() const throw()
       { return _M_t.rbegin(); }
 
       reverse_iterator
-      crend() const CXX14_DETAIL_NOEXCEPT
+      crend() const throw()
       { return _M_t.rend(); }
 
       bool
-      empty() const CXX14_DETAIL_NOEXCEPT
+      empty() const throw()
       { return _M_t.empty(); }
 
       size_type
-      size() const CXX14_DETAIL_NOEXCEPT
+      size() const throw()
       { return _M_t.size(); }
 
       size_type
-      max_size() const CXX14_DETAIL_NOEXCEPT
+      max_size() const throw()
       { return _M_t.max_size(); }
 
       void
@@ -475,7 +474,7 @@ namespace cxx14
       }
 
       void
-      clear() CXX14_DETAIL_NOEXCEPT
+      clear() throw()
       { _M_t.clear(); }
 
       size_type

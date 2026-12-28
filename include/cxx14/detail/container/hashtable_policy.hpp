@@ -28,7 +28,6 @@
 #define CXX14_DETAIL_CONTAINER_HASHTABLE_POLICY_HPP 1
 
 
-#include <cxx14/detail/platform/compiler/noexcept_spec.hpp>
 #include <cxx14/detail/platform/compiler/override_spec.hpp>
 
 #include <algorithm>
@@ -169,10 +168,10 @@ using ::std::ptrdiff_t;
     _Hash_node_base* _M_nxt;
 
     _Hash_node_base()
-    CXX14_DETAIL_NOEXCEPT : _M_nxt() { }
+    throw() : _M_nxt() { }
 
     _Hash_node_base(_Hash_node_base* __next)
-    CXX14_DETAIL_NOEXCEPT : _M_nxt(__next) { }
+    throw() : _M_nxt(__next) { }
   };
 
   template<typename _Value>
@@ -184,22 +183,22 @@ using ::std::ptrdiff_t;
 
       _Value*
       _M_valptr()
-      CXX14_DETAIL_NOEXCEPT
+      throw()
       { return _M_storage._M_ptr(); }
 
       const _Value*
       _M_valptr() const
-      CXX14_DETAIL_NOEXCEPT
+      throw()
       { return _M_storage._M_ptr(); }
 
       _Value&
       _M_v()
-      CXX14_DETAIL_NOEXCEPT
+      throw()
       { return *_M_valptr(); }
 
       const _Value&
       _M_v() const
-      CXX14_DETAIL_NOEXCEPT
+      throw()
       { return *_M_valptr(); }
     };
 
@@ -213,7 +212,7 @@ using ::std::ptrdiff_t;
 
       _Hash_node*
       _M_next() const
-      CXX14_DETAIL_NOEXCEPT
+      throw()
       { return static_cast<_Hash_node*>(this->_M_nxt); }
     };
 
@@ -222,7 +221,7 @@ using ::std::ptrdiff_t;
     {
       _Hash_node*
       _M_next() const
-      CXX14_DETAIL_NOEXCEPT
+      throw()
       { return static_cast<_Hash_node*>(this->_M_nxt); }
     };
 
@@ -234,12 +233,12 @@ using ::std::ptrdiff_t;
       __node_type*  _M_cur;
 
       _Node_iterator_base(__node_type* __p)
-      CXX14_DETAIL_NOEXCEPT
+      throw()
       : _M_cur(__p) { }
 
       void
       _M_incr()
-      CXX14_DETAIL_NOEXCEPT
+      throw()
       { _M_cur = _M_cur->_M_next(); }
     };
 
@@ -247,14 +246,14 @@ using ::std::ptrdiff_t;
     inline bool
     operator==(const _Node_iterator_base<_Value, _Cache_hash_code>& __x,
 	       const _Node_iterator_base<_Value, _Cache_hash_code >& __y)
-    CXX14_DETAIL_NOEXCEPT
+    throw()
     { return __x._M_cur == __y._M_cur; }
 
   template<typename _Value, bool _Cache_hash_code>
     inline bool
     operator!=(const _Node_iterator_base<_Value, _Cache_hash_code>& __x,
 	       const _Node_iterator_base<_Value, _Cache_hash_code>& __y)
-    CXX14_DETAIL_NOEXCEPT
+    throw()
     { return __x._M_cur != __y._M_cur; }
 
   template<typename _Value, bool __constant_iterators, bool __cache>
@@ -279,27 +278,27 @@ using ::std::ptrdiff_t;
 							reference;
 
       _Node_iterator()
-      CXX14_DETAIL_NOEXCEPT
+      throw()
       : __base_type(0) { }
 
       explicit
       _Node_iterator(__node_type* __p)
-      CXX14_DETAIL_NOEXCEPT
+      throw()
       : __base_type(__p) { }
 
       reference
       operator*() const
-      CXX14_DETAIL_NOEXCEPT
+      throw()
       { return this->_M_cur->_M_v(); }
 
       pointer
       operator->() const
-      CXX14_DETAIL_NOEXCEPT
+      throw()
       { return this->_M_cur->_M_valptr(); }
 
       _Node_iterator&
       operator++()
-      CXX14_DETAIL_NOEXCEPT
+      throw()
       {
 	this->_M_incr();
 	return *this;
@@ -307,7 +306,7 @@ using ::std::ptrdiff_t;
 
       _Node_iterator
       operator++(int)
-      CXX14_DETAIL_NOEXCEPT
+      throw()
       {
 	_Node_iterator __tmp(*this);
 	this->_M_incr();
@@ -332,32 +331,32 @@ using ::std::ptrdiff_t;
       typedef const _Value&				reference;
 
       _Node_const_iterator()
-      CXX14_DETAIL_NOEXCEPT
+      throw()
       : __base_type(0) { }
 
       explicit
       _Node_const_iterator(__node_type* __p)
-      CXX14_DETAIL_NOEXCEPT
+      throw()
       : __base_type(__p) { }
 
       _Node_const_iterator(const _Node_iterator<_Value, __constant_iterators,
 			   __cache>& __x)
-      CXX14_DETAIL_NOEXCEPT
+      throw()
       : __base_type(__x._M_cur) { }
 
       reference
       operator*() const
-      CXX14_DETAIL_NOEXCEPT
+      throw()
       { return this->_M_cur->_M_v(); }
 
       pointer
       operator->() const
-      CXX14_DETAIL_NOEXCEPT
+      throw()
       { return this->_M_cur->_M_valptr(); }
 
       _Node_const_iterator&
       operator++()
-      CXX14_DETAIL_NOEXCEPT
+      throw()
       {
 	this->_M_incr();
 	return *this;
@@ -365,7 +364,7 @@ using ::std::ptrdiff_t;
 
       _Node_const_iterator
       operator++(int)
-      CXX14_DETAIL_NOEXCEPT
+      throw()
       {
 	_Node_const_iterator __tmp(*this);
 	this->_M_incr();
@@ -382,7 +381,7 @@ using ::std::ptrdiff_t;
     result_type
     operator()(first_argument_type __num,
 	       second_argument_type __den) const
-    CXX14_DETAIL_NOEXCEPT
+    throw()
     { return __num % __den; }
   };
 
@@ -391,12 +390,12 @@ using ::std::ptrdiff_t;
   struct _Prime_rehash_policy
   {
     _Prime_rehash_policy(float __z = 1.0)
-    CXX14_DETAIL_NOEXCEPT
+    throw()
     : _M_max_load_factor(__z), _M_next_resize(0) { }
 
     float
     max_load_factor() const
-    CXX14_DETAIL_NOEXCEPT
+    throw()
     { return _M_max_load_factor; }
 
     ::std::size_t
@@ -420,7 +419,7 @@ using ::std::ptrdiff_t;
 
     void
     _M_reset()
-    CXX14_DETAIL_NOEXCEPT
+    throw()
     { _M_next_resize = 0; }
 
     void

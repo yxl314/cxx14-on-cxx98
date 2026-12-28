@@ -108,7 +108,7 @@ _BidirectionalIterator3 __merge_backward(_BidirectionalIterator1,
 					 _BidirectionalIterator2,
 					 _BidirectionalIterator3, _Compare);
 template<typename _ForwardIterator, typename _Compare>
-CXX14_DETAIL_CONSTEXPR pair<_ForwardIterator, _ForwardIterator>
+pair<_ForwardIterator, _ForwardIterator>
 __minmax_element(_ForwardIterator, _ForwardIterator, _Compare);
 
 inline int
@@ -2477,7 +2477,7 @@ set_symmetric_difference(_InputIterator1 __first1, _InputIterator1 __last1,
 					   __last2, __result, __comp); }
 
 template<typename _ForwardIterator>
-CXX14_DETAIL_CONSTEXPR _ForwardIterator
+_ForwardIterator
 min_element(_ForwardIterator __first, _ForwardIterator __last)
 {
   if (__first == __last) return __last;
@@ -2489,7 +2489,7 @@ min_element(_ForwardIterator __first, _ForwardIterator __last)
 }
 
 template<typename _ForwardIterator, typename _Compare>
-CXX14_DETAIL_CONSTEXPR _ForwardIterator
+_ForwardIterator
 min_element(_ForwardIterator __first, _ForwardIterator __last,
 	    _Compare __comp)
 {
@@ -2502,7 +2502,7 @@ min_element(_ForwardIterator __first, _ForwardIterator __last,
 }
 
 template<typename _ForwardIterator>
-CXX14_DETAIL_CONSTEXPR _ForwardIterator
+_ForwardIterator
 max_element(_ForwardIterator __first, _ForwardIterator __last)
 {
   if (__first == __last) return __last;
@@ -2514,7 +2514,7 @@ max_element(_ForwardIterator __first, _ForwardIterator __last)
 }
 
 template<typename _ForwardIterator, typename _Compare>
-CXX14_DETAIL_CONSTEXPR _ForwardIterator
+_ForwardIterator
 max_element(_ForwardIterator __first, _ForwardIterator __last,
 	    _Compare __comp)
 {
@@ -2527,7 +2527,7 @@ max_element(_ForwardIterator __first, _ForwardIterator __last,
 }
 
 template<typename _ForwardIterator>
-CXX14_DETAIL_CONSTEXPR pair<_ForwardIterator, _ForwardIterator>
+pair<_ForwardIterator, _ForwardIterator>
 minmax_element(_ForwardIterator __first, _ForwardIterator __last)
 {
   typedef typename iterator_traits<_ForwardIterator>::value_type _ValueType;
@@ -2536,7 +2536,7 @@ minmax_element(_ForwardIterator __first, _ForwardIterator __last)
 }
 
 template<typename _ForwardIterator, typename _Compare>
-CXX14_DETAIL_CONSTEXPR pair<_ForwardIterator, _ForwardIterator>
+pair<_ForwardIterator, _ForwardIterator>
 __minmax_element(_ForwardIterator __first, _ForwardIterator __last,
 		 _Compare __comp)
 {
@@ -2571,13 +2571,13 @@ __minmax_element(_ForwardIterator __first, _ForwardIterator __last,
 }
 
 template<typename _ForwardIterator, typename _Compare>
-CXX14_DETAIL_CONSTEXPR inline pair<_ForwardIterator, _ForwardIterator>
+inline pair<_ForwardIterator, _ForwardIterator>
 minmax_element(_ForwardIterator __first, _ForwardIterator __last,
 	       _Compare __comp)
 { return cxx14::__minmax_element(__first, __last, __comp); }
 
 template<typename _Tp>
-CXX14_DETAIL_CONSTEXPR inline pair<const _Tp&, const _Tp&>
+inline pair<const _Tp&, const _Tp&>
 minmax(const _Tp& __a, const _Tp& __b)
 {
   return __b < __a ? pair<const _Tp&, const _Tp&>(__b, __a)
@@ -2585,7 +2585,7 @@ minmax(const _Tp& __a, const _Tp& __b)
 }
 
 template<typename _Tp, typename _Compare>
-CXX14_DETAIL_CONSTEXPR inline pair<const _Tp&, const _Tp&>
+inline pair<const _Tp&, const _Tp&>
 minmax(const _Tp& __a, const _Tp& __b, _Compare __comp)
 {
   return __comp(__b, __a) ? pair<const _Tp&, const _Tp&>(__b, __a)

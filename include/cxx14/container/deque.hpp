@@ -28,7 +28,6 @@
 #define CXX14_CONTAINER_DEQUE_HPP 1
 
 
-#include <cxx14/detail/platform/compiler/noexcept_spec.hpp>
 
 #include <cstddef>
 #include <new>
@@ -432,7 +431,7 @@ template <typename _Deque>
 struct __shrink_to_fit_aux
 {
   static bool
-  _S_do_it(_Deque& __c) CXX14_DETAIL_NOEXCEPT
+  _S_do_it(_Deque& __c) throw()
   {
     try
       {
@@ -1217,47 +1216,47 @@ __alloc_on_swap(_Alloc& __one, _Alloc& __two)
 	}
 
       allocator_type
-      get_allocator() const CXX14_DETAIL_NOEXCEPT
+      get_allocator() const throw()
       { return _Base::get_allocator(); }
 
       iterator
-      begin() CXX14_DETAIL_NOEXCEPT
+      begin() throw()
       { return this->_M_impl._M_start; }
 
       const_iterator
-      begin() const CXX14_DETAIL_NOEXCEPT
+      begin() const throw()
       { return this->_M_impl._M_start; }
 
       iterator
-      end() CXX14_DETAIL_NOEXCEPT
+      end() throw()
       { return this->_M_impl._M_finish; }
 
       const_iterator
-      end() const CXX14_DETAIL_NOEXCEPT
+      end() const throw()
       { return this->_M_impl._M_finish; }
 
       reverse_iterator
-      rbegin() CXX14_DETAIL_NOEXCEPT
+      rbegin() throw()
       { return reverse_iterator(this->_M_impl._M_finish); }
 
       const_reverse_iterator
-      rbegin() const CXX14_DETAIL_NOEXCEPT
+      rbegin() const throw()
       { return const_reverse_iterator(this->_M_impl._M_finish); }
 
       reverse_iterator
-      rend() CXX14_DETAIL_NOEXCEPT
+      rend() throw()
       { return reverse_iterator(this->_M_impl._M_start); }
 
       const_reverse_iterator
-      rend() const CXX14_DETAIL_NOEXCEPT
+      rend() const throw()
       { return const_reverse_iterator(this->_M_impl._M_start); }
 
       size_type
-      size() const CXX14_DETAIL_NOEXCEPT
+      size() const throw()
       { return this->_M_impl._M_finish - this->_M_impl._M_start; }
 
       size_type
-      max_size() const CXX14_DETAIL_NOEXCEPT
+      max_size() const throw()
       { return _Alloc_traits::max_size(_M_get_Tp_allocator()); }
 
       void
@@ -1283,15 +1282,15 @@ __alloc_on_swap(_Alloc& __one, _Alloc& __two)
       }
 
       bool
-      empty() const CXX14_DETAIL_NOEXCEPT
+      empty() const throw()
       { return this->_M_impl._M_finish == this->_M_impl._M_start; }
 
       reference
-      operator[](size_type __n) CXX14_DETAIL_NOEXCEPT
+      operator[](size_type __n) throw()
       { return this->_M_impl._M_start[difference_type(__n)]; }
 
       const_reference
-      operator[](size_type __n) const CXX14_DETAIL_NOEXCEPT
+      operator[](size_type __n) const throw()
       { return this->_M_impl._M_start[difference_type(__n)]; }
 
     protected:
@@ -1321,15 +1320,15 @@ __alloc_on_swap(_Alloc& __one, _Alloc& __two)
       }
 
       reference
-      front() CXX14_DETAIL_NOEXCEPT
+      front() throw()
       { return *begin(); }
 
       const_reference
-      front() const CXX14_DETAIL_NOEXCEPT
+      front() const throw()
       { return *begin(); }
 
       reference
-      back() CXX14_DETAIL_NOEXCEPT
+      back() throw()
       {
 	iterator __tmp = end();
 	--__tmp;
@@ -1337,7 +1336,7 @@ __alloc_on_swap(_Alloc& __one, _Alloc& __two)
       }
 
       const_reference
-      back() const CXX14_DETAIL_NOEXCEPT
+      back() const throw()
       {
 	const_iterator __tmp = end();
 	--__tmp;
@@ -1398,23 +1397,23 @@ __alloc_on_swap(_Alloc& __one, _Alloc& __two)
       }
 
       const_iterator
-      cbegin() const CXX14_DETAIL_NOEXCEPT
+      cbegin() const throw()
       { return this->_M_impl._M_start; }
 
       const_iterator
-      cend() const CXX14_DETAIL_NOEXCEPT
+      cend() const throw()
       { return this->_M_impl._M_finish; }
 
       const_reverse_iterator
-      crbegin() const CXX14_DETAIL_NOEXCEPT
+      crbegin() const throw()
       { return const_reverse_iterator(this->_M_impl._M_finish); }
 
       const_reverse_iterator
-      crend() const CXX14_DETAIL_NOEXCEPT
+      crend() const throw()
       { return const_reverse_iterator(this->_M_impl._M_start); }
 
       void
-      shrink_to_fit() CXX14_DETAIL_NOEXCEPT
+      shrink_to_fit() throw()
       { _M_shrink_to_fit(); }
 
       iterator
@@ -2315,7 +2314,7 @@ __alloc_on_swap(_Alloc& __one, _Alloc& __two)
       }
 
       void
-      pop_front() CXX14_DETAIL_NOEXCEPT
+      pop_front() throw()
       {
 	if (this->_M_impl._M_start._M_cur
 	    != this->_M_impl._M_start._M_last - 1)
@@ -2329,7 +2328,7 @@ __alloc_on_swap(_Alloc& __one, _Alloc& __two)
       }
 
       void
-      pop_back() CXX14_DETAIL_NOEXCEPT
+      pop_back() throw()
       {
 	if (this->_M_impl._M_finish._M_cur
 	    != this->_M_impl._M_finish._M_first)
@@ -2373,7 +2372,7 @@ __alloc_on_swap(_Alloc& __one, _Alloc& __two)
       { return _M_erase(__first._M_const_cast(), __last._M_const_cast()); }
 
       void
-      swap(deque& __x) CXX14_DETAIL_NOEXCEPT
+      swap(deque& __x) throw()
       {
 	_M_impl._M_swap_data(__x._M_impl);
 	__deque_detail::__alloc_on_swap(_M_get_Tp_allocator(),
@@ -2381,7 +2380,7 @@ __alloc_on_swap(_Alloc& __one, _Alloc& __two)
       }
 
       void
-      clear() CXX14_DETAIL_NOEXCEPT
+      clear() throw()
       { _M_erase_at_end(begin()); }
 
     protected:

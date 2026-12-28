@@ -28,8 +28,6 @@
 #define CXX14_ITERATOR_ITERATOR_HPP 1
 
 
-#include <cxx14/detail/platform/compiler/noexcept_spec.hpp>
-#include <cxx14/detail/platform/compiler/constexpr_spec.hpp>
 
 #include <cstddef>
 #include <iterator>
@@ -401,10 +399,6 @@ __addressof(_Tp &__r)
       reverse_iterator(const reverse_iterator& __x)
       : current(__x.current) { }
 
-#if CXX14_TT_CXX11
-      reverse_iterator&
-      operator=(const reverse_iterator&) = default;
-#endif
 
       template<typename _Iter>
         reverse_iterator(const reverse_iterator<_Iter>& __x)
@@ -960,7 +954,7 @@ __addressof(_Tp &__r)
       bool		_M_ok;
 
     public:
-      CXX14_DETAIL_CONSTEXPR istream_iterator()
+      istream_iterator()
       : _M_stream(0), _M_value(), _M_ok(false) {}
 
       istream_iterator(istream_type& __s)
@@ -1050,10 +1044,6 @@ __addressof(_Tp &__r)
       ostream_iterator(const ostream_iterator& __obj)
       : _M_stream(__obj._M_stream), _M_string(__obj._M_string)  { }
 
-#if CXX14_TT_CXX11
-      ostream_iterator&
-      operator=(const ostream_iterator&) = default;
-#endif
 
       ostream_iterator&
       operator=(const _Tp& __value)
@@ -1098,13 +1088,13 @@ __addressof(_Tp &__r)
       mutable int_type		_M_c;
 
     public:
-      CXX14_DETAIL_CONSTEXPR istreambuf_iterator() CXX14_DETAIL_NOEXCEPT
+      istreambuf_iterator() throw()
       : _M_sbuf(0), _M_c(traits_type::eof()) { }
 
-      istreambuf_iterator(istream_type& __s) CXX14_DETAIL_NOEXCEPT
+      istreambuf_iterator(istream_type& __s) throw()
       : _M_sbuf(__s.rdbuf()), _M_c(traits_type::eof()) { }
 
-      istreambuf_iterator(streambuf_type* __s) CXX14_DETAIL_NOEXCEPT
+      istreambuf_iterator(streambuf_type* __s) throw()
       : _M_sbuf(__s), _M_c(traits_type::eof()) { }
 
       char_type
@@ -1204,10 +1194,10 @@ __addressof(_Tp &__r)
       bool		_M_failed;
 
     public:
-      ostreambuf_iterator(ostream_type& __s) CXX14_DETAIL_NOEXCEPT
+      ostreambuf_iterator(ostream_type& __s) throw()
       : _M_sbuf(__s.rdbuf()), _M_failed(!_M_sbuf) { }
 
-      ostreambuf_iterator(streambuf_type* __s) CXX14_DETAIL_NOEXCEPT
+      ostreambuf_iterator(streambuf_type* __s) throw()
       : _M_sbuf(__s), _M_failed(!_M_sbuf) { }
 
       ostreambuf_iterator&
@@ -1232,7 +1222,7 @@ __addressof(_Tp &__r)
       { return *this; }
 
       bool
-      failed() const CXX14_DETAIL_NOEXCEPT
+      failed() const throw()
       { return _M_failed; }
 
       ostreambuf_iterator&
@@ -1260,19 +1250,6 @@ __addressof(_Tp &__r)
   template <typename _U>
   _U &__range_declval();
 
-#if CXX14_TT_CXX11
-# define CXX14_ITERATOR_RANGE_PROBE(_name, _expr)                             \
-  template <typename _U>                                                      \
-  struct _name                                                                \
-  {                                                                           \
-    template <typename _V>                                                    \
-    static typename __range_probe_yes_of<decltype(_expr)>::type test(int);    \
-    template <typename _V>                                                    \
-    static __range_probe_no test(...);                                        \
-    enum { value = sizeof(test<_U>(0)) == sizeof(__range_probe_yes) };        \
-  }
-# define CXX14_ITERATOR_RANGE_RESULT_TYPE(_expr) decltype(_expr)
-#else
 # define CXX14_ITERATOR_RANGE_PROBE(_name, _expr)                             \
   template <typename _U>                                                      \
   struct _name                                                                \
@@ -1284,7 +1261,6 @@ __addressof(_Tp &__r)
     enum { value = sizeof(test<_U>(0)) == sizeof(__range_probe_yes) };        \
   }
 # define CXX14_ITERATOR_RANGE_RESULT_TYPE(_expr) CXX14_TYPEOF(_expr)
-#endif
 
   CXX14_ITERATOR_RANGE_PROBE(__range_has_iterator,
                              (static_cast<typename _V::iterator *>(0)));
@@ -1376,8 +1352,8 @@ __addressof(_Tp &__r)
     { return __cont.begin(); }
 
   template<typename _Tp, ::std::size_t _Nm>
-    inline CXX14_DETAIL_CONSTEXPR _Tp*
-    begin(_Tp (&__arr)[_Nm]) CXX14_DETAIL_NOEXCEPT
+    inline _Tp*
+    begin(_Tp (&__arr)[_Nm]) throw()
     { return __arr; }
 
   template<typename _Container>
@@ -1391,31 +1367,31 @@ __addressof(_Tp &__r)
     { return __cont.end(); }
 
   template<typename _Tp, ::std::size_t _Nm>
-    inline CXX14_DETAIL_CONSTEXPR _Tp*
-    end(_Tp (&__arr)[_Nm]) CXX14_DETAIL_NOEXCEPT
+    inline _Tp*
+    end(_Tp (&__arr)[_Nm]) throw()
     { return __arr + _Nm; }
 
   template<typename _Container>
-    inline CXX14_DETAIL_CONSTEXPR
+    inline
     typename detail::iterator::__range_const_begin_result<_Container>::
       type
     cbegin(const _Container& __cont)
     { return __cont.begin(); }
 
   template<typename _Tp, ::std::size_t _Nm>
-    inline CXX14_DETAIL_CONSTEXPR const _Tp*
-    cbegin(const _Tp (&__arr)[_Nm]) CXX14_DETAIL_NOEXCEPT
+    inline const _Tp*
+    cbegin(const _Tp (&__arr)[_Nm]) throw()
     { return __arr; }
 
   template<typename _Container>
-    inline CXX14_DETAIL_CONSTEXPR
+    inline
     typename detail::iterator::__range_const_end_result<_Container>::type
     cend(const _Container& __cont)
     { return __cont.end(); }
 
   template<typename _Tp, ::std::size_t _Nm>
-    inline CXX14_DETAIL_CONSTEXPR const _Tp*
-    cend(const _Tp (&__arr)[_Nm]) CXX14_DETAIL_NOEXCEPT
+    inline const _Tp*
+    cend(const _Tp (&__arr)[_Nm]) throw()
     { return __arr + _Nm; }
 
   template<typename _Tp>

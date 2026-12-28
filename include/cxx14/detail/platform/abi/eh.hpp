@@ -31,37 +31,37 @@ namespace platform
 
 struct exception_ptr_ops_abi_forward
 {
-  static void create(void *__storage) CXX14_DETAIL_NOEXCEPT
+  static void create(void *__storage) throw()
   { exception_ptr_abi_create(__storage); }
 
-  static void copy(void *__dst, const void *__src) CXX14_DETAIL_NOEXCEPT
+  static void copy(void *__dst, const void *__src) throw()
   { exception_ptr_abi_copy(__dst, __src); }
 
-  static void assign(void *__dst, const void *__src) CXX14_DETAIL_NOEXCEPT
+  static void assign(void *__dst, const void *__src) throw()
   { exception_ptr_abi_assign(__dst, __src); }
 
-  static void move(void *__dst, const void *__src) CXX14_DETAIL_NOEXCEPT
+  static void move(void *__dst, const void *__src) throw()
   { exception_ptr_abi_move(__dst, __src); }
 
-  static void destroy(void *__storage) CXX14_DETAIL_NOEXCEPT
+  static void destroy(void *__storage) throw()
   { exception_ptr_abi_destroy(__storage); }
 
-  static void swap(void *__lhs, void *__rhs) CXX14_DETAIL_NOEXCEPT
+  static void swap(void *__lhs, void *__rhs) throw()
   { exception_ptr_abi_swap(__lhs, __rhs); }
 
-  static bool equal(const void *__lhs, const void *__rhs) CXX14_DETAIL_NOEXCEPT
+  static bool equal(const void *__lhs, const void *__rhs) throw()
   { return exception_ptr_abi_equal(__lhs, __rhs); }
 
-  static bool to_bool(const void *__storage) CXX14_DETAIL_NOEXCEPT
+  static bool to_bool(const void *__storage) throw()
   { return exception_ptr_abi_to_bool(__storage); }
 
-  static void current(void *__storage) CXX14_DETAIL_NOEXCEPT
+  static void current(void *__storage) throw()
   { exception_ptr_abi_current(__storage); }
 
   static void rethrow(const void *__storage)
   { exception_ptr_abi_rethrow(__storage); }
 
-  static const void *type(const void *__storage) CXX14_DETAIL_NOEXCEPT
+  static const void *type(const void *__storage) throw()
   { return exception_ptr_abi_type(__storage); }
 };
 

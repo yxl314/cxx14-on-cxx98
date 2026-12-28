@@ -28,7 +28,6 @@
 #define CXX14_CONCURRENCY_FUTURE_HPP 1
 
 
-#include <cxx14/detail/platform/compiler/noexcept_spec.hpp>
 
 #include <cstddef>
 #include <stdexcept>
@@ -71,9 +70,9 @@ struct future_errc
     broken_promise
   };
 
-  CXX14_DETAIL_CONSTEXPR future_errc() CXX14_DETAIL_NOEXCEPT : _M_e(static_cast<_enum>(0)) { }
-  CXX14_DETAIL_CONSTEXPR future_errc(_enum __e) CXX14_DETAIL_NOEXCEPT : _M_e(__e) { }
-  CXX14_DETAIL_CONSTEXPR operator _enum() const CXX14_DETAIL_NOEXCEPT { return _M_e; }
+  future_errc() throw() : _M_e(static_cast<_enum>(0)) { }
+  future_errc(_enum __e) throw() : _M_e(__e) { }
+  operator _enum() const throw() { return _M_e; }
 
   _enum _M_e;
 };
@@ -88,18 +87,18 @@ struct is_error_code_enum<future_errc::_enum> : public true_type
 {
 };
 
-const error_category &future_category() CXX14_DETAIL_NOEXCEPT;
+const error_category &future_category() throw();
 
 namespace __future_category_detail
 {
 class __future_category : public cxx14::error_category
 {
 public:
-  __future_category() CXX14_DETAIL_NOEXCEPT { }
+  __future_category() throw() { }
 
-  virtual const char *name() const CXX14_DETAIL_NOEXCEPT CXX14_DETAIL_OVERRIDE { return "future"; }
+  virtual const char *name() const throw() { return "future"; }
 
-  virtual ::std::string message(int __i) const CXX14_DETAIL_OVERRIDE
+  virtual ::std::string message(int __i) const
   {
     switch (__i)
       {
@@ -118,18 +117,18 @@ public:
 };
 }
 
-inline const error_category &future_category() CXX14_DETAIL_NOEXCEPT
+inline const error_category &future_category() throw()
 {
   static __future_category_detail::__future_category __cat;
   return __cat;
 }
 
-inline error_code make_error_code(future_errc __errc) CXX14_DETAIL_NOEXCEPT
+inline error_code make_error_code(future_errc __errc) throw()
 {
   return error_code(static_cast<int>(__errc._M_e), future_category());
 }
 
-inline error_condition make_error_condition(future_errc __errc) CXX14_DETAIL_NOEXCEPT
+inline error_condition make_error_condition(future_errc __errc) throw()
 {
   return error_condition(static_cast<int>(__errc._M_e), future_category());
 }
@@ -144,14 +143,14 @@ public:
   {
   }
 
-  virtual ~future_error() CXX14_DETAIL_NOEXCEPT CXX14_DETAIL_OVERRIDE { }
+  virtual ~future_error() throw() { }
 
-  virtual const char *what() const CXX14_DETAIL_NOEXCEPT CXX14_DETAIL_OVERRIDE
+  virtual const char *what() const throw()
   {
     return ::std::logic_error::what();
   }
 
-  const error_code &code() const CXX14_DETAIL_NOEXCEPT { return _M_code; }
+  const error_code &code() const throw() { return _M_code; }
 };
 
 struct launch
@@ -164,101 +163,101 @@ struct launch
     _all_bits = -1
   };
 
-  CXX14_DETAIL_CONSTEXPR launch() CXX14_DETAIL_NOEXCEPT : _M_e(static_cast<_enum>(0)) { }
-  CXX14_DETAIL_CONSTEXPR launch(_enum __e) CXX14_DETAIL_NOEXCEPT : _M_e(__e) { }
-  CXX14_DETAIL_CONSTEXPR operator _enum() const CXX14_DETAIL_NOEXCEPT { return _M_e; }
+  launch() throw() : _M_e(static_cast<_enum>(0)) { }
+  launch(_enum __e) throw() : _M_e(__e) { }
+  operator _enum() const throw() { return _M_e; }
 
   _enum _M_e;
 };
 
-inline CXX14_DETAIL_CONSTEXPR launch operator&(launch __x, launch __y) CXX14_DETAIL_NOEXCEPT
+inline launch operator&(launch __x, launch __y) throw()
 {
   return launch(static_cast<launch::_enum>(static_cast<int>(__x._M_e) &
                                            static_cast<int>(__y._M_e)));
 }
 
-inline CXX14_DETAIL_CONSTEXPR launch operator|(launch __x, launch __y) CXX14_DETAIL_NOEXCEPT
+inline launch operator|(launch __x, launch __y) throw()
 {
   return launch(static_cast<launch::_enum>(static_cast<int>(__x._M_e) |
                                            static_cast<int>(__y._M_e)));
 }
 
-inline CXX14_DETAIL_CONSTEXPR launch operator^(launch __x, launch __y) CXX14_DETAIL_NOEXCEPT
+inline launch operator^(launch __x, launch __y) throw()
 {
   return launch(static_cast<launch::_enum>(static_cast<int>(__x._M_e) ^
                                            static_cast<int>(__y._M_e)));
 }
 
-inline CXX14_DETAIL_CONSTEXPR launch operator~(launch __x) CXX14_DETAIL_NOEXCEPT
+inline launch operator~(launch __x) throw()
 {
   return launch(static_cast<launch::_enum>(~static_cast<int>(__x._M_e)));
 }
 
-inline launch &operator&=(launch &__x, launch __y) CXX14_DETAIL_NOEXCEPT
+inline launch &operator&=(launch &__x, launch __y) throw()
 {
   return __x = __x & __y;
 }
 
-inline launch &operator|=(launch &__x, launch __y) CXX14_DETAIL_NOEXCEPT
+inline launch &operator|=(launch &__x, launch __y) throw()
 {
   return __x = __x | __y;
 }
 
-inline launch &operator^=(launch &__x, launch __y) CXX14_DETAIL_NOEXCEPT
+inline launch &operator^=(launch &__x, launch __y) throw()
 {
   return __x = __x ^ __y;
 }
 
-inline CXX14_DETAIL_CONSTEXPR launch operator&(launch __x, launch::_enum __y) CXX14_DETAIL_NOEXCEPT
+inline launch operator&(launch __x, launch::_enum __y) throw()
 {
   return launch(static_cast<launch::_enum>(static_cast<int>(__x._M_e)
                                            & static_cast<int>(__y)));
 }
 
-inline CXX14_DETAIL_CONSTEXPR launch operator|(launch __x, launch::_enum __y) CXX14_DETAIL_NOEXCEPT
+inline launch operator|(launch __x, launch::_enum __y) throw()
 {
   return launch(static_cast<launch::_enum>(static_cast<int>(__x._M_e)
                                            | static_cast<int>(__y)));
 }
 
-inline CXX14_DETAIL_CONSTEXPR launch operator&(launch::_enum __x, launch::_enum __y) CXX14_DETAIL_NOEXCEPT
+inline launch operator&(launch::_enum __x, launch::_enum __y) throw()
 {
   return launch(static_cast<launch::_enum>(static_cast<int>(__x)
                                            & static_cast<int>(__y)));
 }
 
-inline CXX14_DETAIL_CONSTEXPR launch operator|(launch::_enum __x, launch::_enum __y) CXX14_DETAIL_NOEXCEPT
+inline launch operator|(launch::_enum __x, launch::_enum __y) throw()
 {
   return launch(static_cast<launch::_enum>(static_cast<int>(__x)
                                            | static_cast<int>(__y)));
 }
 
-inline CXX14_DETAIL_CONSTEXPR launch operator&(launch::_enum __x, launch __y) CXX14_DETAIL_NOEXCEPT
+inline launch operator&(launch::_enum __x, launch __y) throw()
 {
   return launch(__x) & __y;
 }
 
-inline CXX14_DETAIL_CONSTEXPR launch operator|(launch::_enum __x, launch __y) CXX14_DETAIL_NOEXCEPT
+inline launch operator|(launch::_enum __x, launch __y) throw()
 {
   return launch(__x) | __y;
 }
 
-inline CXX14_DETAIL_CONSTEXPR launch operator^(launch __x, launch::_enum __y) CXX14_DETAIL_NOEXCEPT
+inline launch operator^(launch __x, launch::_enum __y) throw()
 {
   return __x ^ launch(__y);
 }
 
-inline CXX14_DETAIL_CONSTEXPR launch operator^(launch::_enum __x, launch __y) CXX14_DETAIL_NOEXCEPT
+inline launch operator^(launch::_enum __x, launch __y) throw()
 {
   return launch(__x) ^ __y;
 }
 
-inline CXX14_DETAIL_CONSTEXPR launch operator^(launch::_enum __x, launch::_enum __y) CXX14_DETAIL_NOEXCEPT
+inline launch operator^(launch::_enum __x, launch::_enum __y) throw()
 {
   return launch(__x) ^ launch(__y);
 }
 
-inline CXX14_DETAIL_CONSTEXPR launch operator~(launch::_enum __x) CXX14_DETAIL_NOEXCEPT
+inline launch operator~(launch::_enum __x) throw()
 {
   return ~launch(__x);
 }
@@ -272,9 +271,9 @@ struct future_status
     deferred
   };
 
-  CXX14_DETAIL_CONSTEXPR future_status() CXX14_DETAIL_NOEXCEPT : _M_e(static_cast<_enum>(0)) { }
-  CXX14_DETAIL_CONSTEXPR future_status(_enum __e) CXX14_DETAIL_NOEXCEPT : _M_e(__e) { }
-  CXX14_DETAIL_CONSTEXPR operator _enum() const CXX14_DETAIL_NOEXCEPT { return _M_e; }
+  future_status() throw() : _M_e(static_cast<_enum>(0)) { }
+  future_status(_enum __e) throw() : _M_e(__e) { }
+  operator _enum() const throw() { return _M_e; }
 
   _enum _M_e;
 };
@@ -550,18 +549,18 @@ struct __future_base
 
     _Result() : _M_initialized(false) { }
 
-    ~_Result() CXX14_DETAIL_OVERRIDE
+    ~_Result()
     {
       if (_M_initialized)
 	_M_value().~_Res();
     }
 
-    _Res &_M_value() CXX14_DETAIL_NOEXCEPT
+    _Res &_M_value() throw()
     {
       return *_M_storage._M_ptr();
     }
 
-    const _Res &_M_value() const CXX14_DETAIL_NOEXCEPT
+    const _Res &_M_value() const throw()
     {
       return *_M_storage._M_ptr();
     }
@@ -580,7 +579,7 @@ struct __future_base
     }
 
   private:
-    void _M_destroy() CXX14_DETAIL_OVERRIDE { }
+    void _M_destroy() { }
   };
 
   typedef shared_ptr<_Result_base> _Ptr_type;
@@ -601,7 +600,7 @@ struct __future_base
     once_flag _M_once;
 
   public:
-    _State_baseV2() CXX14_DETAIL_NOEXCEPT
+    _State_baseV2() throw()
 	: _M_result(), _M_status(__not_ready), _M_retrieved(), _M_once()
     {
       _M_retrieved.clear();
@@ -813,16 +812,16 @@ struct __future_base::_Result<_Res &> : __future_base::_Result_base
 {
   typedef _Res &result_type;
 
-  _Result() CXX14_DETAIL_NOEXCEPT : _M_value_ptr() { }
+  _Result() throw() : _M_value_ptr() { }
 
-  void _M_set(_Res &__res) CXX14_DETAIL_NOEXCEPT { _M_value_ptr = &__res; }
+  void _M_set(_Res &__res) throw() { _M_value_ptr = &__res; }
 
-  _Res &_M_get() CXX14_DETAIL_NOEXCEPT { return *_M_value_ptr; }
+  _Res &_M_get() throw() { return *_M_value_ptr; }
 
 private:
   _Res *_M_value_ptr;
 
-  void _M_destroy() CXX14_DETAIL_OVERRIDE { }
+  void _M_destroy() { }
 };
 
 template <>
@@ -831,7 +830,7 @@ struct __future_base::_Result<void> : __future_base::_Result_base
   typedef void result_type;
 
 private:
-  void _M_destroy() CXX14_DETAIL_OVERRIDE { }
+  void _M_destroy() { }
 };
 
 template <typename _PtrTp, typename _Fn>
@@ -1276,7 +1275,7 @@ public:
 };
 
 template <typename _Fn, typename _Alloc, typename _Res>
-class __future_base::_Task_state<_Fn, _Alloc, _Res()> CXX14_DETAIL_FINAL
+class __future_base::_Task_state<_Fn, _Alloc, _Res()>
     : public __future_base::_Task_state_base<_Res()>
 {
   typedef __future_base::_Task_state_base<_Res()> _Base;
@@ -1307,7 +1306,7 @@ public:
   }
 
 private:
-  virtual void _M_run() CXX14_DETAIL_OVERRIDE
+  virtual void _M_run()
   {
     typedef detail::_Task_call_holder<_Fn> _Call_holder;
     typedef typename _Call_holder::type _Task_call_type;
@@ -1321,7 +1320,7 @@ private:
     this->_M_set_result(__set);
   }
 
-  virtual shared_ptr<__future_base::_Task_state_base<_Res()> > _M_reset() CXX14_DETAIL_OVERRIDE
+  virtual shared_ptr<__future_base::_Task_state_base<_Res()> > _M_reset()
   {
     return _M_alloc.template _M_make<_Task_state, _Base>(
         cxx14::move(_M_fn));
@@ -1355,7 +1354,7 @@ public:
 };
 
 template <typename _Fn, typename _Alloc, typename _Res, typename _A0>
-class __future_base::_Task_state<_Fn, _Alloc, _Res(_A0)> CXX14_DETAIL_FINAL
+class __future_base::_Task_state<_Fn, _Alloc, _Res(_A0)>
     : public __future_base::_Task_state_base<_Res(_A0)>
 {
   typedef __future_base::_Task_state_base<_Res(_A0)> _Base;
@@ -1385,7 +1384,7 @@ public:
   }
 
 private:
-  virtual void _M_run(_A0 __a0) CXX14_DETAIL_OVERRIDE
+  virtual void _M_run(_A0 __a0)
   {
     typedef detail::_Task_call_holder<_Fn> _Call_holder;
     typedef typename _Call_holder::type _Task_call_type;
@@ -1399,7 +1398,7 @@ private:
     this->_M_set_result(__set);
   }
 
-  virtual shared_ptr<__future_base::_Task_state_base<_Res(_A0)> > _M_reset() CXX14_DETAIL_OVERRIDE
+  virtual shared_ptr<__future_base::_Task_state_base<_Res(_A0)> > _M_reset()
   {
     return _M_alloc.template _M_make<_Task_state, _Base>(
         cxx14::move(_M_fn));
@@ -1433,7 +1432,7 @@ public:
 };
 
 template <typename _Fn, typename _Alloc, typename _Res, typename _A0, typename _A1>
-class __future_base::_Task_state<_Fn, _Alloc, _Res(_A0, _A1)> CXX14_DETAIL_FINAL
+class __future_base::_Task_state<_Fn, _Alloc, _Res(_A0, _A1)>
     : public __future_base::_Task_state_base<_Res(_A0, _A1)>
 {
   typedef __future_base::_Task_state_base<_Res(_A0, _A1)> _Base;
@@ -1463,7 +1462,7 @@ public:
   }
 
 private:
-  virtual void _M_run(_A0 __a0, _A1 __a1) CXX14_DETAIL_OVERRIDE
+  virtual void _M_run(_A0 __a0, _A1 __a1)
   {
     typedef detail::_Task_call_holder<_Fn> _Call_holder;
     typedef typename _Call_holder::type _Task_call_type;
@@ -1477,7 +1476,7 @@ private:
     this->_M_set_result(__set);
   }
 
-  virtual shared_ptr<__future_base::_Task_state_base<_Res(_A0, _A1)> > _M_reset() CXX14_DETAIL_OVERRIDE
+  virtual shared_ptr<__future_base::_Task_state_base<_Res(_A0, _A1)> > _M_reset()
   {
     return _M_alloc.template _M_make<_Task_state, _Base>(
         cxx14::move(_M_fn));
@@ -1511,7 +1510,7 @@ public:
 };
 
 template <typename _Fn, typename _Alloc, typename _Res, typename _A0, typename _A1, typename _A2>
-class __future_base::_Task_state<_Fn, _Alloc, _Res(_A0, _A1, _A2)> CXX14_DETAIL_FINAL
+class __future_base::_Task_state<_Fn, _Alloc, _Res(_A0, _A1, _A2)>
     : public __future_base::_Task_state_base<_Res(_A0, _A1, _A2)>
 {
   typedef __future_base::_Task_state_base<_Res(_A0, _A1, _A2)> _Base;
@@ -1541,7 +1540,7 @@ public:
   }
 
 private:
-  virtual void _M_run(_A0 __a0, _A1 __a1, _A2 __a2) CXX14_DETAIL_OVERRIDE
+  virtual void _M_run(_A0 __a0, _A1 __a1, _A2 __a2)
   {
     typedef detail::_Task_call_holder<_Fn> _Call_holder;
     typedef typename _Call_holder::type _Task_call_type;
@@ -1555,7 +1554,7 @@ private:
     this->_M_set_result(__set);
   }
 
-  virtual shared_ptr<__future_base::_Task_state_base<_Res(_A0, _A1, _A2)> > _M_reset() CXX14_DETAIL_OVERRIDE
+  virtual shared_ptr<__future_base::_Task_state_base<_Res(_A0, _A1, _A2)> > _M_reset()
   {
     return _M_alloc.template _M_make<_Task_state, _Base>(
         cxx14::move(_M_fn));
@@ -1589,7 +1588,7 @@ public:
 };
 
 template <typename _Fn, typename _Alloc, typename _Res, typename _A0, typename _A1, typename _A2, typename _A3>
-class __future_base::_Task_state<_Fn, _Alloc, _Res(_A0, _A1, _A2, _A3)> CXX14_DETAIL_FINAL
+class __future_base::_Task_state<_Fn, _Alloc, _Res(_A0, _A1, _A2, _A3)>
     : public __future_base::_Task_state_base<_Res(_A0, _A1, _A2, _A3)>
 {
   typedef __future_base::_Task_state_base<_Res(_A0, _A1, _A2, _A3)> _Base;
@@ -1619,7 +1618,7 @@ public:
   }
 
 private:
-  virtual void _M_run(_A0 __a0, _A1 __a1, _A2 __a2, _A3 __a3) CXX14_DETAIL_OVERRIDE
+  virtual void _M_run(_A0 __a0, _A1 __a1, _A2 __a2, _A3 __a3)
   {
     typedef detail::_Task_call_holder<_Fn> _Call_holder;
     typedef typename _Call_holder::type _Task_call_type;
@@ -1633,7 +1632,7 @@ private:
     this->_M_set_result(__set);
   }
 
-  virtual shared_ptr<__future_base::_Task_state_base<_Res(_A0, _A1, _A2, _A3)> > _M_reset() CXX14_DETAIL_OVERRIDE
+  virtual shared_ptr<__future_base::_Task_state_base<_Res(_A0, _A1, _A2, _A3)> > _M_reset()
   {
     return _M_alloc.template _M_make<_Task_state, _Base>(
         cxx14::move(_M_fn));
@@ -1667,7 +1666,7 @@ public:
 };
 
 template <typename _Fn, typename _Alloc, typename _Res, typename _A0, typename _A1, typename _A2, typename _A3, typename _A4>
-class __future_base::_Task_state<_Fn, _Alloc, _Res(_A0, _A1, _A2, _A3, _A4)> CXX14_DETAIL_FINAL
+class __future_base::_Task_state<_Fn, _Alloc, _Res(_A0, _A1, _A2, _A3, _A4)>
     : public __future_base::_Task_state_base<_Res(_A0, _A1, _A2, _A3, _A4)>
 {
   typedef __future_base::_Task_state_base<_Res(_A0, _A1, _A2, _A3, _A4)> _Base;
@@ -1697,7 +1696,7 @@ public:
   }
 
 private:
-  virtual void _M_run(_A0 __a0, _A1 __a1, _A2 __a2, _A3 __a3, _A4 __a4) CXX14_DETAIL_OVERRIDE
+  virtual void _M_run(_A0 __a0, _A1 __a1, _A2 __a2, _A3 __a3, _A4 __a4)
   {
     typedef detail::_Task_call_holder<_Fn> _Call_holder;
     typedef typename _Call_holder::type _Task_call_type;
@@ -1711,7 +1710,7 @@ private:
     this->_M_set_result(__set);
   }
 
-  virtual shared_ptr<__future_base::_Task_state_base<_Res(_A0, _A1, _A2, _A3, _A4)> > _M_reset() CXX14_DETAIL_OVERRIDE
+  virtual shared_ptr<__future_base::_Task_state_base<_Res(_A0, _A1, _A2, _A3, _A4)> > _M_reset()
   {
     return _M_alloc.template _M_make<_Task_state, _Base>(
         cxx14::move(_M_fn));
@@ -1745,7 +1744,7 @@ public:
 };
 
 template <typename _Fn, typename _Alloc, typename _Res, typename _A0, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
-class __future_base::_Task_state<_Fn, _Alloc, _Res(_A0, _A1, _A2, _A3, _A4, _A5)> CXX14_DETAIL_FINAL
+class __future_base::_Task_state<_Fn, _Alloc, _Res(_A0, _A1, _A2, _A3, _A4, _A5)>
     : public __future_base::_Task_state_base<_Res(_A0, _A1, _A2, _A3, _A4, _A5)>
 {
   typedef __future_base::_Task_state_base<_Res(_A0, _A1, _A2, _A3, _A4, _A5)> _Base;
@@ -1775,7 +1774,7 @@ public:
   }
 
 private:
-  virtual void _M_run(_A0 __a0, _A1 __a1, _A2 __a2, _A3 __a3, _A4 __a4, _A5 __a5) CXX14_DETAIL_OVERRIDE
+  virtual void _M_run(_A0 __a0, _A1 __a1, _A2 __a2, _A3 __a3, _A4 __a4, _A5 __a5)
   {
     typedef detail::_Task_call_holder<_Fn> _Call_holder;
     typedef typename _Call_holder::type _Task_call_type;
@@ -1789,7 +1788,7 @@ private:
     this->_M_set_result(__set);
   }
 
-  virtual shared_ptr<__future_base::_Task_state_base<_Res(_A0, _A1, _A2, _A3, _A4, _A5)> > _M_reset() CXX14_DETAIL_OVERRIDE
+  virtual shared_ptr<__future_base::_Task_state_base<_Res(_A0, _A1, _A2, _A3, _A4, _A5)> > _M_reset()
   {
     return _M_alloc.template _M_make<_Task_state, _Base>(
         cxx14::move(_M_fn));
@@ -1823,7 +1822,7 @@ public:
 };
 
 template <typename _Fn, typename _Alloc, typename _Res, typename _A0, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
-class __future_base::_Task_state<_Fn, _Alloc, _Res(_A0, _A1, _A2, _A3, _A4, _A5, _A6)> CXX14_DETAIL_FINAL
+class __future_base::_Task_state<_Fn, _Alloc, _Res(_A0, _A1, _A2, _A3, _A4, _A5, _A6)>
     : public __future_base::_Task_state_base<_Res(_A0, _A1, _A2, _A3, _A4, _A5, _A6)>
 {
   typedef __future_base::_Task_state_base<_Res(_A0, _A1, _A2, _A3, _A4, _A5, _A6)> _Base;
@@ -1853,7 +1852,7 @@ public:
   }
 
 private:
-  virtual void _M_run(_A0 __a0, _A1 __a1, _A2 __a2, _A3 __a3, _A4 __a4, _A5 __a5, _A6 __a6) CXX14_DETAIL_OVERRIDE
+  virtual void _M_run(_A0 __a0, _A1 __a1, _A2 __a2, _A3 __a3, _A4 __a4, _A5 __a5, _A6 __a6)
   {
     typedef detail::_Task_call_holder<_Fn> _Call_holder;
     typedef typename _Call_holder::type _Task_call_type;
@@ -1867,7 +1866,7 @@ private:
     this->_M_set_result(__set);
   }
 
-  virtual shared_ptr<__future_base::_Task_state_base<_Res(_A0, _A1, _A2, _A3, _A4, _A5, _A6)> > _M_reset() CXX14_DETAIL_OVERRIDE
+  virtual shared_ptr<__future_base::_Task_state_base<_Res(_A0, _A1, _A2, _A3, _A4, _A5, _A6)> > _M_reset()
   {
     return _M_alloc.template _M_make<_Task_state, _Base>(
         cxx14::move(_M_fn));
@@ -1901,7 +1900,7 @@ public:
 };
 
 template <typename _Fn, typename _Alloc, typename _Res, typename _A0, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
-class __future_base::_Task_state<_Fn, _Alloc, _Res(_A0, _A1, _A2, _A3, _A4, _A5, _A6, _A7)> CXX14_DETAIL_FINAL
+class __future_base::_Task_state<_Fn, _Alloc, _Res(_A0, _A1, _A2, _A3, _A4, _A5, _A6, _A7)>
     : public __future_base::_Task_state_base<_Res(_A0, _A1, _A2, _A3, _A4, _A5, _A6, _A7)>
 {
   typedef __future_base::_Task_state_base<_Res(_A0, _A1, _A2, _A3, _A4, _A5, _A6, _A7)> _Base;
@@ -1931,7 +1930,7 @@ public:
   }
 
 private:
-  virtual void _M_run(_A0 __a0, _A1 __a1, _A2 __a2, _A3 __a3, _A4 __a4, _A5 __a5, _A6 __a6, _A7 __a7) CXX14_DETAIL_OVERRIDE
+  virtual void _M_run(_A0 __a0, _A1 __a1, _A2 __a2, _A3 __a3, _A4 __a4, _A5 __a5, _A6 __a6, _A7 __a7)
   {
     typedef detail::_Task_call_holder<_Fn> _Call_holder;
     typedef typename _Call_holder::type _Task_call_type;
@@ -1945,7 +1944,7 @@ private:
     this->_M_set_result(__set);
   }
 
-  virtual shared_ptr<__future_base::_Task_state_base<_Res(_A0, _A1, _A2, _A3, _A4, _A5, _A6, _A7)> > _M_reset() CXX14_DETAIL_OVERRIDE
+  virtual shared_ptr<__future_base::_Task_state_base<_Res(_A0, _A1, _A2, _A3, _A4, _A5, _A6, _A7)> > _M_reset()
   {
     return _M_alloc.template _M_make<_Task_state, _Base>(
         cxx14::move(_M_fn));
@@ -1969,7 +1968,7 @@ struct _Join_thread
 }
 
 template <typename _BoundFn, typename _Res>
-class __future_base::_Deferred_state CXX14_DETAIL_FINAL : public __future_base::_State_base
+class __future_base::_Deferred_state : public __future_base::_State_base
 {
   typedef shared_ptr<_Result<_Res> > _Ptr_type;
 
@@ -2037,7 +2036,7 @@ private:
   _Ptr_type _M_result;
   _BoundFn _M_fn;
 
-  virtual void _M_complete_async() CXX14_DETAIL_OVERRIDE
+  virtual void _M_complete_async()
   {
     __future_base::_Task_setter<_Ptr_type, _BoundFn, _Res> __set;
     __set._M_result = &_M_result;
@@ -2045,15 +2044,15 @@ private:
     _M_set_result(__set, true);
   }
 
-  virtual bool _M_is_deferred_future() const CXX14_DETAIL_OVERRIDE { return true; }
+  virtual bool _M_is_deferred_future() const { return true; }
 };
 
 class __future_base::_Async_state_commonV2 : public __future_base::_State_base
 {
 protected:
-  virtual ~_Async_state_commonV2() CXX14_DETAIL_OVERRIDE { }
+  virtual ~_Async_state_commonV2() { }
 
-  virtual void _M_complete_async() CXX14_DETAIL_OVERRIDE { _M_join(); }
+  virtual void _M_complete_async() { _M_join(); }
 
   void _M_join()
   {
@@ -2067,7 +2066,7 @@ protected:
 };
 
 template <typename _BoundFn, typename _Res>
-class __future_base::_Async_state_impl CXX14_DETAIL_FINAL : public __future_base::_Async_state_commonV2
+class __future_base::_Async_state_impl : public __future_base::_Async_state_commonV2
 {
   typedef shared_ptr<_Result<_Res> > _Ptr_type;
 
@@ -2188,7 +2187,7 @@ public:
     _M_thread = cxx14::move(__thr);
   }
 
-  ~_Async_state_impl() CXX14_DETAIL_OVERRIDE
+  ~_Async_state_impl()
   {
     if (_M_thread.joinable())
       _M_thread.join();
@@ -2224,7 +2223,7 @@ private:
   mutable __state_type _M_state;
 
 public:
-  bool valid() const CXX14_DETAIL_NOEXCEPT { return static_cast<bool>(_M_state); }
+  bool valid() const throw() { return static_cast<bool>(_M_state); }
 
   void wait() const
   {
@@ -2256,7 +2255,7 @@ protected:
     return static_cast<__result_type>(__res);
   }
 
-  void _M_swap(__basic_future &__that) CXX14_DETAIL_NOEXCEPT
+  void _M_swap(__basic_future &__that) throw()
   {
     _M_state.swap(__that._M_state);
   }
@@ -2267,21 +2266,21 @@ protected:
     _M_state->_M_set_retrieved_flag();
   }
 
-  __basic_future(const __basic_future &__that) CXX14_DETAIL_NOEXCEPT : _M_state(__that._M_state) { }
+  __basic_future(const __basic_future &__that) throw() : _M_state(__that._M_state) { }
 
-  void _M_clear_state() const CXX14_DETAIL_NOEXCEPT { _M_state.reset(); }
+  void _M_clear_state() const throw() { _M_state.reset(); }
 
-  explicit __basic_future(const shared_future<_Res> &) CXX14_DETAIL_NOEXCEPT;
+  explicit __basic_future(const shared_future<_Res> &) throw();
 
-  explicit __basic_future(const tag<shared_future<_Res> > &) CXX14_DETAIL_NOEXCEPT;
+  explicit __basic_future(const tag<shared_future<_Res> > &) throw();
 
-  explicit __basic_future(const tag<future<_Res> > &) CXX14_DETAIL_NOEXCEPT;
+  explicit __basic_future(const tag<future<_Res> > &) throw();
 
-  __basic_future() CXX14_DETAIL_NOEXCEPT : _M_state() { }
+  __basic_future() throw() : _M_state() { }
 
   struct _Reset
   {
-    explicit _Reset(__basic_future &__fut) CXX14_DETAIL_NOEXCEPT : _M_fut(__fut) { }
+    explicit _Reset(__basic_future &__fut) throw() : _M_fut(__fut) { }
     ~_Reset() { _M_fut._M_state.reset(); }
     __basic_future &_M_fut;
   };
@@ -2358,20 +2357,20 @@ public:
   class _Future_ref
   {
     friend class future;
-    explicit _Future_ref(future *__p) CXX14_DETAIL_NOEXCEPT : _M_p(__p) { }
+    explicit _Future_ref(future *__p) throw() : _M_p(__p) { }
     future *_M_p;
   };
 
-  operator _Future_ref() CXX14_DETAIL_NOEXCEPT { return _Future_ref(this); }
+  operator _Future_ref() throw() { return _Future_ref(this); }
 
-  future(_Future_ref __ref) CXX14_DETAIL_NOEXCEPT : _Base_type(*__ref._M_p)
+  future(_Future_ref __ref) throw() : _Base_type(*__ref._M_p)
   { __ref._M_p->_M_clear_state(); }
 
-  future() CXX14_DETAIL_NOEXCEPT : _Base_type() { }
+  future() throw() : _Base_type() { }
 
-  future(const tag<future> &__uf) CXX14_DETAIL_NOEXCEPT : _Base_type(__uf) { }
+  future(const tag<future> &__uf) throw() : _Base_type(__uf) { }
 
-  future &operator=(const tag<future> &__uf) CXX14_DETAIL_NOEXCEPT
+  future &operator=(const tag<future> &__uf) throw()
   {
     future(cxx14::move(__uf.get())).swap(*this);
     return *this;
@@ -2391,7 +2390,7 @@ public:
 
   shared_future<_Res> share();
 
-  void swap(future &__other) CXX14_DETAIL_NOEXCEPT { this->_M_swap(__other); }
+  void swap(future &__other) throw() { this->_M_swap(__other); }
 };
 
 template <typename _Res>
@@ -2407,15 +2406,15 @@ class shared_future : public __basic_future<_Res>
   typedef __basic_future<_Res> _Base_type;
 
 public:
-  shared_future() CXX14_DETAIL_NOEXCEPT : _Base_type() { }
+  shared_future() throw() : _Base_type() { }
 
-  shared_future(const tag<future<_Res> > &__uf) CXX14_DETAIL_NOEXCEPT : _Base_type(__uf) { }
+  shared_future(const tag<future<_Res> > &__uf) throw() : _Base_type(__uf) { }
 
-  shared_future(const shared_future &__sf) CXX14_DETAIL_NOEXCEPT : _Base_type(__sf) { }
+  shared_future(const shared_future &__sf) throw() : _Base_type(__sf) { }
 
-  shared_future(const tag<shared_future> &__sf) CXX14_DETAIL_NOEXCEPT : _Base_type(__sf) { }
+  shared_future(const tag<shared_future> &__sf) throw() : _Base_type(__sf) { }
 
-  shared_future &operator=(const tag<shared_future> &__sf) CXX14_DETAIL_NOEXCEPT
+  shared_future &operator=(const tag<shared_future> &__sf) throw()
   {
     shared_future __tmp(cxx14::move(__sf.get()));
     this->swap(__tmp);
@@ -2428,7 +2427,7 @@ public:
         this->_M_get_result());
   }
 
-  void swap(shared_future &__other) CXX14_DETAIL_NOEXCEPT { this->_M_swap(__other); }
+  void swap(shared_future &__other) throw() { this->_M_swap(__other); }
 };
 
 namespace detail
@@ -2495,14 +2494,14 @@ template <typename _Derived, typename _State_ptr, typename _Storage_ptr>
 class _Promise_ops
 {
 protected:
-  _Derived &_M_self() CXX14_DETAIL_NOEXCEPT { return static_cast<_Derived &>(*this); }
-  const _Derived &_M_self() const CXX14_DETAIL_NOEXCEPT
+  _Derived &_M_self() throw() { return static_cast<_Derived &>(*this); }
+  const _Derived &_M_self() const throw()
   { return static_cast<const _Derived &>(*this); }
 
   void _M_check_state() const
   { __future_base::_State_base::_S_check(_M_self()._M_future); }
 
-  void _M_break_promise() CXX14_DETAIL_NOEXCEPT
+  void _M_break_promise() throw()
   {
     if (static_cast<bool>(_M_self()._M_future)
         && _M_self()._M_future.use_count() != 1)
@@ -2510,14 +2509,14 @@ protected:
   }
 
 public:
-  _Derived &operator=(const tag<_Derived> &__rhs) CXX14_DETAIL_NOEXCEPT
+  _Derived &operator=(const tag<_Derived> &__rhs) throw()
   {
     _Derived __tmp(cxx14::move(__rhs.get()));
     _M_self().swap(__tmp);
     return _M_self();
   }
 
-  void swap(_Derived &__rhs) CXX14_DETAIL_NOEXCEPT
+  void swap(_Derived &__rhs) throw()
   {
     _M_self()._M_future.swap(__rhs._M_future);
     _M_self()._M_storage.swap(__rhs._M_storage);
@@ -2544,7 +2543,7 @@ class promise
 public:
   promise() : _M_future(new _State()), _M_storage(new _Res_type()) { }
 
-  promise(const tag<promise> &__rhs) CXX14_DETAIL_NOEXCEPT
+  promise(const tag<promise> &__rhs) throw()
       : _M_future(cxx14::move(__rhs.get()._M_future)),
 	_M_storage(cxx14::move(__rhs.get()._M_storage))
   {
@@ -2606,7 +2605,7 @@ public:
 };
 
 template <typename _Res>
-inline void swap(promise<_Res> &__x, promise<_Res> &__y) CXX14_DETAIL_NOEXCEPT
+inline void swap(promise<_Res> &__x, promise<_Res> &__y) throw()
 {
   __x.swap(__y);
 }
@@ -2630,7 +2629,7 @@ class promise<_Res &>
 public:
   promise() : _M_future(new _State()), _M_storage(new _Res_type()) { }
 
-  promise(const tag<promise> &__rhs) CXX14_DETAIL_NOEXCEPT
+  promise(const tag<promise> &__rhs) throw()
       : _M_future(cxx14::move(__rhs.get()._M_future)),
 	_M_storage(cxx14::move(__rhs.get()._M_storage))
   {
@@ -2683,7 +2682,7 @@ public:
 };
 
 template <typename _Res>
-inline void swap(promise<_Res &> &__x, promise<_Res &> &__y) CXX14_DETAIL_NOEXCEPT
+inline void swap(promise<_Res &> &__x, promise<_Res &> &__y) throw()
 {
   __x.swap(__y);
 }
@@ -2707,7 +2706,7 @@ class promise<void>
 public:
   promise() : _M_future(new _State()), _M_storage(new _Res_type()) { }
 
-  promise(const tag<promise> &__rhs) CXX14_DETAIL_NOEXCEPT
+  promise(const tag<promise> &__rhs) throw()
       : _M_future(cxx14::move(__rhs.get()._M_future)),
 	_M_storage(cxx14::move(__rhs.get()._M_storage))
   {
@@ -2758,7 +2757,7 @@ public:
 
 };
 
-inline void swap(promise<void> &__x, promise<void> &__y) CXX14_DETAIL_NOEXCEPT
+inline void swap(promise<void> &__x, promise<void> &__y) throw()
 {
   __x.swap(__y);
 }
@@ -2769,14 +2768,14 @@ template <typename _Derived, typename _Res, typename _Task_state_base>
 class _Packaged_task_ops
 {
 protected:
-  _Derived &_M_self() CXX14_DETAIL_NOEXCEPT { return static_cast<_Derived &>(*this); }
-  const _Derived &_M_self() const CXX14_DETAIL_NOEXCEPT
+  _Derived &_M_self() throw() { return static_cast<_Derived &>(*this); }
+  const _Derived &_M_self() const throw()
   { return static_cast<const _Derived &>(*this); }
 
   void _M_check() const
   { __future_base::_State_base::_S_check(_M_self()._M_state); }
 
-  void _M_break_promise() CXX14_DETAIL_NOEXCEPT
+  void _M_break_promise() throw()
   {
     if (static_cast<bool>(_M_self()._M_state)
         && _M_self()._M_state.use_count() != 1)
@@ -2784,17 +2783,17 @@ protected:
   }
 
 public:
-  _Derived &operator=(const tag<_Derived> &__t) CXX14_DETAIL_NOEXCEPT
+  _Derived &operator=(const tag<_Derived> &__t) throw()
   {
     _Derived __tmp(cxx14::move(__t.get()));
     _M_self().swap(__tmp);
     return _M_self();
   }
 
-  void swap(_Derived &__t) CXX14_DETAIL_NOEXCEPT
+  void swap(_Derived &__t) throw()
   { _M_self()._M_state.swap(__t._M_state); }
 
-  bool valid() const CXX14_DETAIL_NOEXCEPT { return static_cast<bool>(_M_self()._M_state); }
+  bool valid() const throw() { return static_cast<bool>(_M_self()._M_state); }
 
   future<_Res> get_future()
   {
@@ -2844,7 +2843,7 @@ class packaged_task<_Res()>
   shared_ptr<_Task_state_base> _M_state;
 
 public:
-  packaged_task() CXX14_DETAIL_NOEXCEPT : _M_state() { }
+  packaged_task() throw() : _M_state() { }
 
   template <typename _Fn>
   explicit packaged_task(const _Fn &__fn)
@@ -2861,7 +2860,7 @@ public:
   }
 
   template <typename _Allocator>
-  packaged_task(allocator_arg_t, const _Allocator &) CXX14_DETAIL_NOEXCEPT
+  packaged_task(allocator_arg_t, const _Allocator &) throw()
       : _M_state()
   {
   }
@@ -2881,12 +2880,12 @@ public:
 
   template <typename _Allocator>
   packaged_task(allocator_arg_t, const _Allocator &,
-		const tag<packaged_task> &__t) CXX14_DETAIL_NOEXCEPT
+		const tag<packaged_task> &__t) throw()
       : _M_state(cxx14::move(__t.get()._M_state))
   {
   }
 
-  packaged_task(const tag<packaged_task> &__t) CXX14_DETAIL_NOEXCEPT
+  packaged_task(const tag<packaged_task> &__t) throw()
       : _M_state(cxx14::move(__t.get()._M_state)) { }
 
 private:
@@ -2912,7 +2911,7 @@ public:
 
 template <typename _Res>
 inline void swap(packaged_task<_Res()> &__x,
-               packaged_task<_Res()> &__y) CXX14_DETAIL_NOEXCEPT
+               packaged_task<_Res()> &__y) throw()
 {
   __x.swap(__y);
 }
@@ -2931,7 +2930,7 @@ class packaged_task<_Res(_A0)>
   shared_ptr<_Task_state_base> _M_state;
 
 public:
-  packaged_task() CXX14_DETAIL_NOEXCEPT : _M_state() { }
+  packaged_task() throw() : _M_state() { }
 
   template <typename _Fn>
   explicit packaged_task(const _Fn &__fn)
@@ -2948,7 +2947,7 @@ public:
   }
 
   template <typename _Allocator>
-  packaged_task(allocator_arg_t, const _Allocator &) CXX14_DETAIL_NOEXCEPT
+  packaged_task(allocator_arg_t, const _Allocator &) throw()
       : _M_state()
   {
   }
@@ -2968,12 +2967,12 @@ public:
 
   template <typename _Allocator>
   packaged_task(allocator_arg_t, const _Allocator &,
-		const tag<packaged_task> &__t) CXX14_DETAIL_NOEXCEPT
+		const tag<packaged_task> &__t) throw()
       : _M_state(cxx14::move(__t.get()._M_state))
   {
   }
 
-  packaged_task(const tag<packaged_task> &__t) CXX14_DETAIL_NOEXCEPT
+  packaged_task(const tag<packaged_task> &__t) throw()
       : _M_state(cxx14::move(__t.get()._M_state)) { }
 
 private:
@@ -2999,7 +2998,7 @@ public:
 
 template <typename _Res, typename _A0>
 inline void swap(packaged_task<_Res(_A0)> &__x,
-               packaged_task<_Res(_A0)> &__y) CXX14_DETAIL_NOEXCEPT
+               packaged_task<_Res(_A0)> &__y) throw()
 {
   __x.swap(__y);
 }
@@ -3018,7 +3017,7 @@ class packaged_task<_Res(_A0, _A1)>
   shared_ptr<_Task_state_base> _M_state;
 
 public:
-  packaged_task() CXX14_DETAIL_NOEXCEPT : _M_state() { }
+  packaged_task() throw() : _M_state() { }
 
   template <typename _Fn>
   explicit packaged_task(const _Fn &__fn)
@@ -3035,7 +3034,7 @@ public:
   }
 
   template <typename _Allocator>
-  packaged_task(allocator_arg_t, const _Allocator &) CXX14_DETAIL_NOEXCEPT
+  packaged_task(allocator_arg_t, const _Allocator &) throw()
       : _M_state()
   {
   }
@@ -3055,12 +3054,12 @@ public:
 
   template <typename _Allocator>
   packaged_task(allocator_arg_t, const _Allocator &,
-		const tag<packaged_task> &__t) CXX14_DETAIL_NOEXCEPT
+		const tag<packaged_task> &__t) throw()
       : _M_state(cxx14::move(__t.get()._M_state))
   {
   }
 
-  packaged_task(const tag<packaged_task> &__t) CXX14_DETAIL_NOEXCEPT
+  packaged_task(const tag<packaged_task> &__t) throw()
       : _M_state(cxx14::move(__t.get()._M_state)) { }
 
 private:
@@ -3086,7 +3085,7 @@ public:
 
 template <typename _Res, typename _A0, typename _A1>
 inline void swap(packaged_task<_Res(_A0, _A1)> &__x,
-               packaged_task<_Res(_A0, _A1)> &__y) CXX14_DETAIL_NOEXCEPT
+               packaged_task<_Res(_A0, _A1)> &__y) throw()
 {
   __x.swap(__y);
 }
@@ -3105,7 +3104,7 @@ class packaged_task<_Res(_A0, _A1, _A2)>
   shared_ptr<_Task_state_base> _M_state;
 
 public:
-  packaged_task() CXX14_DETAIL_NOEXCEPT : _M_state() { }
+  packaged_task() throw() : _M_state() { }
 
   template <typename _Fn>
   explicit packaged_task(const _Fn &__fn)
@@ -3122,7 +3121,7 @@ public:
   }
 
   template <typename _Allocator>
-  packaged_task(allocator_arg_t, const _Allocator &) CXX14_DETAIL_NOEXCEPT
+  packaged_task(allocator_arg_t, const _Allocator &) throw()
       : _M_state()
   {
   }
@@ -3142,12 +3141,12 @@ public:
 
   template <typename _Allocator>
   packaged_task(allocator_arg_t, const _Allocator &,
-		const tag<packaged_task> &__t) CXX14_DETAIL_NOEXCEPT
+		const tag<packaged_task> &__t) throw()
       : _M_state(cxx14::move(__t.get()._M_state))
   {
   }
 
-  packaged_task(const tag<packaged_task> &__t) CXX14_DETAIL_NOEXCEPT
+  packaged_task(const tag<packaged_task> &__t) throw()
       : _M_state(cxx14::move(__t.get()._M_state)) { }
 
 private:
@@ -3173,7 +3172,7 @@ public:
 
 template <typename _Res, typename _A0, typename _A1, typename _A2>
 inline void swap(packaged_task<_Res(_A0, _A1, _A2)> &__x,
-               packaged_task<_Res(_A0, _A1, _A2)> &__y) CXX14_DETAIL_NOEXCEPT
+               packaged_task<_Res(_A0, _A1, _A2)> &__y) throw()
 {
   __x.swap(__y);
 }
@@ -3192,7 +3191,7 @@ class packaged_task<_Res(_A0, _A1, _A2, _A3)>
   shared_ptr<_Task_state_base> _M_state;
 
 public:
-  packaged_task() CXX14_DETAIL_NOEXCEPT : _M_state() { }
+  packaged_task() throw() : _M_state() { }
 
   template <typename _Fn>
   explicit packaged_task(const _Fn &__fn)
@@ -3209,7 +3208,7 @@ public:
   }
 
   template <typename _Allocator>
-  packaged_task(allocator_arg_t, const _Allocator &) CXX14_DETAIL_NOEXCEPT
+  packaged_task(allocator_arg_t, const _Allocator &) throw()
       : _M_state()
   {
   }
@@ -3229,12 +3228,12 @@ public:
 
   template <typename _Allocator>
   packaged_task(allocator_arg_t, const _Allocator &,
-		const tag<packaged_task> &__t) CXX14_DETAIL_NOEXCEPT
+		const tag<packaged_task> &__t) throw()
       : _M_state(cxx14::move(__t.get()._M_state))
   {
   }
 
-  packaged_task(const tag<packaged_task> &__t) CXX14_DETAIL_NOEXCEPT
+  packaged_task(const tag<packaged_task> &__t) throw()
       : _M_state(cxx14::move(__t.get()._M_state)) { }
 
 private:
@@ -3260,7 +3259,7 @@ public:
 
 template <typename _Res, typename _A0, typename _A1, typename _A2, typename _A3>
 inline void swap(packaged_task<_Res(_A0, _A1, _A2, _A3)> &__x,
-               packaged_task<_Res(_A0, _A1, _A2, _A3)> &__y) CXX14_DETAIL_NOEXCEPT
+               packaged_task<_Res(_A0, _A1, _A2, _A3)> &__y) throw()
 {
   __x.swap(__y);
 }
@@ -3279,7 +3278,7 @@ class packaged_task<_Res(_A0, _A1, _A2, _A3, _A4)>
   shared_ptr<_Task_state_base> _M_state;
 
 public:
-  packaged_task() CXX14_DETAIL_NOEXCEPT : _M_state() { }
+  packaged_task() throw() : _M_state() { }
 
   template <typename _Fn>
   explicit packaged_task(const _Fn &__fn)
@@ -3296,7 +3295,7 @@ public:
   }
 
   template <typename _Allocator>
-  packaged_task(allocator_arg_t, const _Allocator &) CXX14_DETAIL_NOEXCEPT
+  packaged_task(allocator_arg_t, const _Allocator &) throw()
       : _M_state()
   {
   }
@@ -3316,12 +3315,12 @@ public:
 
   template <typename _Allocator>
   packaged_task(allocator_arg_t, const _Allocator &,
-		const tag<packaged_task> &__t) CXX14_DETAIL_NOEXCEPT
+		const tag<packaged_task> &__t) throw()
       : _M_state(cxx14::move(__t.get()._M_state))
   {
   }
 
-  packaged_task(const tag<packaged_task> &__t) CXX14_DETAIL_NOEXCEPT
+  packaged_task(const tag<packaged_task> &__t) throw()
       : _M_state(cxx14::move(__t.get()._M_state)) { }
 
 private:
@@ -3347,7 +3346,7 @@ public:
 
 template <typename _Res, typename _A0, typename _A1, typename _A2, typename _A3, typename _A4>
 inline void swap(packaged_task<_Res(_A0, _A1, _A2, _A3, _A4)> &__x,
-               packaged_task<_Res(_A0, _A1, _A2, _A3, _A4)> &__y) CXX14_DETAIL_NOEXCEPT
+               packaged_task<_Res(_A0, _A1, _A2, _A3, _A4)> &__y) throw()
 {
   __x.swap(__y);
 }
@@ -3366,7 +3365,7 @@ class packaged_task<_Res(_A0, _A1, _A2, _A3, _A4, _A5)>
   shared_ptr<_Task_state_base> _M_state;
 
 public:
-  packaged_task() CXX14_DETAIL_NOEXCEPT : _M_state() { }
+  packaged_task() throw() : _M_state() { }
 
   template <typename _Fn>
   explicit packaged_task(const _Fn &__fn)
@@ -3383,7 +3382,7 @@ public:
   }
 
   template <typename _Allocator>
-  packaged_task(allocator_arg_t, const _Allocator &) CXX14_DETAIL_NOEXCEPT
+  packaged_task(allocator_arg_t, const _Allocator &) throw()
       : _M_state()
   {
   }
@@ -3403,12 +3402,12 @@ public:
 
   template <typename _Allocator>
   packaged_task(allocator_arg_t, const _Allocator &,
-		const tag<packaged_task> &__t) CXX14_DETAIL_NOEXCEPT
+		const tag<packaged_task> &__t) throw()
       : _M_state(cxx14::move(__t.get()._M_state))
   {
   }
 
-  packaged_task(const tag<packaged_task> &__t) CXX14_DETAIL_NOEXCEPT
+  packaged_task(const tag<packaged_task> &__t) throw()
       : _M_state(cxx14::move(__t.get()._M_state)) { }
 
 private:
@@ -3434,7 +3433,7 @@ public:
 
 template <typename _Res, typename _A0, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
 inline void swap(packaged_task<_Res(_A0, _A1, _A2, _A3, _A4, _A5)> &__x,
-               packaged_task<_Res(_A0, _A1, _A2, _A3, _A4, _A5)> &__y) CXX14_DETAIL_NOEXCEPT
+               packaged_task<_Res(_A0, _A1, _A2, _A3, _A4, _A5)> &__y) throw()
 {
   __x.swap(__y);
 }
@@ -3453,7 +3452,7 @@ class packaged_task<_Res(_A0, _A1, _A2, _A3, _A4, _A5, _A6)>
   shared_ptr<_Task_state_base> _M_state;
 
 public:
-  packaged_task() CXX14_DETAIL_NOEXCEPT : _M_state() { }
+  packaged_task() throw() : _M_state() { }
 
   template <typename _Fn>
   explicit packaged_task(const _Fn &__fn)
@@ -3470,7 +3469,7 @@ public:
   }
 
   template <typename _Allocator>
-  packaged_task(allocator_arg_t, const _Allocator &) CXX14_DETAIL_NOEXCEPT
+  packaged_task(allocator_arg_t, const _Allocator &) throw()
       : _M_state()
   {
   }
@@ -3490,12 +3489,12 @@ public:
 
   template <typename _Allocator>
   packaged_task(allocator_arg_t, const _Allocator &,
-		const tag<packaged_task> &__t) CXX14_DETAIL_NOEXCEPT
+		const tag<packaged_task> &__t) throw()
       : _M_state(cxx14::move(__t.get()._M_state))
   {
   }
 
-  packaged_task(const tag<packaged_task> &__t) CXX14_DETAIL_NOEXCEPT
+  packaged_task(const tag<packaged_task> &__t) throw()
       : _M_state(cxx14::move(__t.get()._M_state)) { }
 
 private:
@@ -3521,7 +3520,7 @@ public:
 
 template <typename _Res, typename _A0, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
 inline void swap(packaged_task<_Res(_A0, _A1, _A2, _A3, _A4, _A5, _A6)> &__x,
-               packaged_task<_Res(_A0, _A1, _A2, _A3, _A4, _A5, _A6)> &__y) CXX14_DETAIL_NOEXCEPT
+               packaged_task<_Res(_A0, _A1, _A2, _A3, _A4, _A5, _A6)> &__y) throw()
 {
   __x.swap(__y);
 }
@@ -3540,7 +3539,7 @@ class packaged_task<_Res(_A0, _A1, _A2, _A3, _A4, _A5, _A6, _A7)>
   shared_ptr<_Task_state_base> _M_state;
 
 public:
-  packaged_task() CXX14_DETAIL_NOEXCEPT : _M_state() { }
+  packaged_task() throw() : _M_state() { }
 
   template <typename _Fn>
   explicit packaged_task(const _Fn &__fn)
@@ -3557,7 +3556,7 @@ public:
   }
 
   template <typename _Allocator>
-  packaged_task(allocator_arg_t, const _Allocator &) CXX14_DETAIL_NOEXCEPT
+  packaged_task(allocator_arg_t, const _Allocator &) throw()
       : _M_state()
   {
   }
@@ -3577,12 +3576,12 @@ public:
 
   template <typename _Allocator>
   packaged_task(allocator_arg_t, const _Allocator &,
-		const tag<packaged_task> &__t) CXX14_DETAIL_NOEXCEPT
+		const tag<packaged_task> &__t) throw()
       : _M_state(cxx14::move(__t.get()._M_state))
   {
   }
 
-  packaged_task(const tag<packaged_task> &__t) CXX14_DETAIL_NOEXCEPT
+  packaged_task(const tag<packaged_task> &__t) throw()
       : _M_state(cxx14::move(__t.get()._M_state)) { }
 
 private:
@@ -3608,25 +3607,25 @@ public:
 
 template <typename _Res, typename _A0, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
 inline void swap(packaged_task<_Res(_A0, _A1, _A2, _A3, _A4, _A5, _A6, _A7)> &__x,
-               packaged_task<_Res(_A0, _A1, _A2, _A3, _A4, _A5, _A6, _A7)> &__y) CXX14_DETAIL_NOEXCEPT
+               packaged_task<_Res(_A0, _A1, _A2, _A3, _A4, _A5, _A6, _A7)> &__y) throw()
 {
   __x.swap(__y);
 }
 
 template <typename _Res>
-__basic_future<_Res>::__basic_future(const shared_future<_Res> &__sf) CXX14_DETAIL_NOEXCEPT
+__basic_future<_Res>::__basic_future(const shared_future<_Res> &__sf) throw()
     : _M_state(__sf._M_state)
 {
 }
 
 template <typename _Res>
-__basic_future<_Res>::__basic_future(const tag<shared_future<_Res> > &__sf) CXX14_DETAIL_NOEXCEPT
+__basic_future<_Res>::__basic_future(const tag<shared_future<_Res> > &__sf) throw()
     : _M_state(cxx14::move(__sf.get()._M_state))
 {
 }
 
 template <typename _Res>
-__basic_future<_Res>::__basic_future(const tag<future<_Res> > &__uf) CXX14_DETAIL_NOEXCEPT
+__basic_future<_Res>::__basic_future(const tag<future<_Res> > &__uf) throw()
     : _M_state(cxx14::move(__uf.get()._M_state))
 {
 }

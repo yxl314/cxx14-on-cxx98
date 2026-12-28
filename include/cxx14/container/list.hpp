@@ -28,7 +28,6 @@
 #define CXX14_CONTAINER_LIST_HPP 1
 
 
-#include <cxx14/detail/platform/compiler/noexcept_spec.hpp>
 
 #include <cstddef>
 #include <new>
@@ -769,7 +768,7 @@ CXX14_LIST_NODE_ARGS_8(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)
       : _Base() { }
 
       explicit
-      list(const allocator_type& __a) CXX14_DETAIL_NOEXCEPT
+      list(const allocator_type& __a) throw()
       : _Base(_Node_alloc_type(__a)) { }
 
       explicit
@@ -829,10 +828,10 @@ CXX14_LIST_NODE_ARGS_8(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)
 	}
 
       allocator_type
-      get_allocator() const CXX14_DETAIL_NOEXCEPT
+      get_allocator() const throw()
       { return allocator_type(_Base::_M_get_Node_allocator()); }
 
-      list(const cxx14::tag<list>& __x) CXX14_DETAIL_NOEXCEPT
+      list(const cxx14::tag<list>& __x) throw()
       : _Base(_Node_alloc_type(__x.get()._M_get_Node_allocator()))
       { _M_steal_nodes(__x.get()); }
 
@@ -1140,14 +1139,14 @@ CXX14_LIST_EMPLACE_8(CXX14_EMPLACE_NC, _A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)
 #undef CXX14_LIST_EMPLACE_7
 #undef CXX14_LIST_EMPLACE_8
 
-      void splice(const_iterator __position, const cxx14::tag<list>& __x) CXX14_DETAIL_NOEXCEPT
+      void splice(const_iterator __position, const cxx14::tag<list>& __x) throw()
       { splice(__position, __x.get()); }
 
-      void splice(const_iterator __position, const cxx14::tag<list>& __x, const_iterator __i) CXX14_DETAIL_NOEXCEPT
+      void splice(const_iterator __position, const cxx14::tag<list>& __x, const_iterator __i) throw()
       { splice(__position, __x.get(), __i); }
 
       void splice(const_iterator __position, const cxx14::tag<list>& __x,
-		  const_iterator __first, const_iterator __last) CXX14_DETAIL_NOEXCEPT
+		  const_iterator __first, const_iterator __last) throw()
       { splice(__position, __x.get(), __first, __last); }
 
       void merge(const cxx14::tag<list>& __x)
@@ -1158,63 +1157,63 @@ CXX14_LIST_EMPLACE_8(CXX14_EMPLACE_NC, _A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)
       { merge(__x.get(), __comp); }
 
       iterator
-      begin() CXX14_DETAIL_NOEXCEPT
+      begin() throw()
       { return iterator(this->_M_impl._M_node._M_next); }
 
       const_iterator
-      begin() const CXX14_DETAIL_NOEXCEPT
+      begin() const throw()
       { return const_iterator(this->_M_impl._M_node._M_next); }
 
       iterator
-      end() CXX14_DETAIL_NOEXCEPT
+      end() throw()
       { return iterator(&this->_M_impl._M_node); }
 
       const_iterator
-      end() const CXX14_DETAIL_NOEXCEPT
+      end() const throw()
       { return const_iterator(&this->_M_impl._M_node); }
 
       reverse_iterator
-      rbegin() CXX14_DETAIL_NOEXCEPT
+      rbegin() throw()
       { return reverse_iterator(end()); }
 
       const_reverse_iterator
-      rbegin() const CXX14_DETAIL_NOEXCEPT
+      rbegin() const throw()
       { return const_reverse_iterator(end()); }
 
       reverse_iterator
-      rend() CXX14_DETAIL_NOEXCEPT
+      rend() throw()
       { return reverse_iterator(begin()); }
 
       const_reverse_iterator
-      rend() const CXX14_DETAIL_NOEXCEPT
+      rend() const throw()
       { return const_reverse_iterator(begin()); }
 
       const_iterator
-      cbegin() const CXX14_DETAIL_NOEXCEPT
+      cbegin() const throw()
       { return const_iterator(this->_M_impl._M_node._M_next); }
 
       const_iterator
-      cend() const CXX14_DETAIL_NOEXCEPT
+      cend() const throw()
       { return const_iterator(&this->_M_impl._M_node); }
 
       const_reverse_iterator
-      crbegin() const CXX14_DETAIL_NOEXCEPT
+      crbegin() const throw()
       { return const_reverse_iterator(end()); }
 
       const_reverse_iterator
-      crend() const CXX14_DETAIL_NOEXCEPT
+      crend() const throw()
       { return const_reverse_iterator(begin()); }
 
       bool
-      empty() const CXX14_DETAIL_NOEXCEPT
+      empty() const throw()
       { return this->_M_impl._M_node._M_next == &this->_M_impl._M_node; }
 
       size_type
-      size() const CXX14_DETAIL_NOEXCEPT
+      size() const throw()
       { return this->_M_node_count(); }
 
       size_type
-      max_size() const CXX14_DETAIL_NOEXCEPT
+      max_size() const throw()
       { return _Node_alloc_traits::max_size(_M_get_Node_allocator()); }
 
       void
@@ -1224,15 +1223,15 @@ CXX14_LIST_EMPLACE_8(CXX14_EMPLACE_NC, _A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)
       resize(size_type __new_size, const value_type& __x);
 
       reference
-      front() CXX14_DETAIL_NOEXCEPT
+      front() throw()
       { return *begin(); }
 
       const_reference
-      front() const CXX14_DETAIL_NOEXCEPT
+      front() const throw()
       { return *begin(); }
 
       reference
-      back() CXX14_DETAIL_NOEXCEPT
+      back() throw()
       { 
 	iterator __tmp = end();
 	--__tmp;
@@ -1240,7 +1239,7 @@ CXX14_LIST_EMPLACE_8(CXX14_EMPLACE_NC, _A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)
       }
 
       const_reference
-      back() const CXX14_DETAIL_NOEXCEPT
+      back() const throw()
       { 
 	const_iterator __tmp = end();
 	--__tmp;
@@ -1252,7 +1251,7 @@ CXX14_LIST_EMPLACE_8(CXX14_EMPLACE_NC, _A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)
       { this->_M_insert(begin(), __x); }
 
       void
-      pop_front() CXX14_DETAIL_NOEXCEPT
+      pop_front() throw()
       { this->_M_erase(begin()); }
 
       void
@@ -1260,7 +1259,7 @@ CXX14_LIST_EMPLACE_8(CXX14_EMPLACE_NC, _A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)
       { this->_M_insert(end(), __x); }
 
       void
-      pop_back() CXX14_DETAIL_NOEXCEPT
+      pop_back() throw()
       { this->_M_erase(iterator(this->_M_impl._M_node._M_prev)); }
 
       iterator
@@ -1286,7 +1285,7 @@ CXX14_LIST_EMPLACE_8(CXX14_EMPLACE_NC, _A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)
       }
 
       void
-      swap(list& __x) CXX14_DETAIL_NOEXCEPT
+      swap(list& __x) throw()
       {
 	__detail::_List_node_base::swap(this->_M_impl._M_node,
 				        __x._M_impl._M_node);
@@ -1300,14 +1299,14 @@ CXX14_LIST_EMPLACE_8(CXX14_EMPLACE_NC, _A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)
       }
 
       void
-      clear() CXX14_DETAIL_NOEXCEPT
+      clear() throw()
       {
         _Base::_M_clear();
         _Base::_M_init();
       }
 
       void
-      splice(const_iterator __position, list& __x) CXX14_DETAIL_NOEXCEPT
+      splice(const_iterator __position, list& __x) throw()
       {
 	if (this == &__x)
 	  return;
@@ -1324,7 +1323,7 @@ CXX14_LIST_EMPLACE_8(CXX14_EMPLACE_NC, _A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)
       }
 
       void
-      splice(const_iterator __position, list& __x, const_iterator __i) CXX14_DETAIL_NOEXCEPT
+      splice(const_iterator __position, list& __x, const_iterator __i) throw()
       {
 	iterator __j = __i._M_const_cast();
 	++__j;
@@ -1343,7 +1342,7 @@ CXX14_LIST_EMPLACE_8(CXX14_EMPLACE_NC, _A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)
 
       void
       splice(const_iterator __position, list& __x, const_iterator __first,
-	     const_iterator __last) CXX14_DETAIL_NOEXCEPT
+	     const_iterator __last) throw()
       {
 	if (__first != __last)
 	  {
@@ -1382,7 +1381,7 @@ CXX14_LIST_EMPLACE_8(CXX14_EMPLACE_NC, _A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)
         merge(list& __x, _StrictWeakOrdering __comp);
 
       void
-      reverse() CXX14_DETAIL_NOEXCEPT
+      reverse() throw()
       { this->_M_impl._M_node._M_reverse(); }
 
       void

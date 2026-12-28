@@ -28,7 +28,6 @@
 #define CXX14_FUNCTIONAL_MEM_FN_HPP 1
 
 
-#include <cxx14/detail/platform/compiler/noexcept_spec.hpp>
 
 #include <cstddef>
 #include <cxx14/type_traits/type_traits.hpp>
@@ -1210,7 +1209,7 @@ class _Mem_fn_base : public _Memfn_typedefs_holder<_MemFunPtr>
 public:
   typedef typename _Traits::__result_type result_type;
 
-  explicit _Mem_fn_base(_MemFunPtr __pmf) CXX14_DETAIL_NOEXCEPT : _M_pmf(__pmf) { }
+  explicit _Mem_fn_base(_MemFunPtr __pmf) throw() : _M_pmf(__pmf) { }
 
 #define CXX14_FUNCTIONAL_MEMFN_OP(n)                                          \
   template <CXX14_FUNCTIONAL_TEMPLATE_PARAMS_##n>                             \
@@ -1661,7 +1660,7 @@ class _Mem_fn_base<_MemObjPtr, false>
 public:
   typedef typename _Memobj_result<_MemObjPtr>::type result_type;
 
-  explicit _Mem_fn_base(_MemObjPtr __pm) CXX14_DETAIL_NOEXCEPT : _M_pm(__pm) { }
+  explicit _Mem_fn_base(_MemObjPtr __pm) throw() : _M_pm(__pm) { }
 
   template <typename _Tp>
   typename enable_if<
@@ -1707,7 +1706,7 @@ template <typename _Res, typename _Class>
 class _Mem_fn<_Res _Class::*> : public _Mem_fn_base<_Res _Class::*>
 {
  public:
-  explicit _Mem_fn(_Res _Class::*__pm) CXX14_DETAIL_NOEXCEPT
+  explicit _Mem_fn(_Res _Class::*__pm) throw()
       : _Mem_fn_base<_Res _Class::*>(__pm) { }
 };
 
@@ -1727,7 +1726,7 @@ class _Mem_fn<_Res _Class::*> : public _Mem_fn_base<_Res _Class::*>
 
 template <typename _Tp, typename _Class>
 inline detail::functional::_Mem_fn<_Tp _Class::*>
-mem_fn(_Tp _Class::*__pm) CXX14_DETAIL_NOEXCEPT
+mem_fn(_Tp _Class::*__pm) throw()
 {
   return detail::functional::_Mem_fn<_Tp _Class::*>(__pm);
 }

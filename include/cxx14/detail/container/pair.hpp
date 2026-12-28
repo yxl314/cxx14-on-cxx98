@@ -29,7 +29,6 @@
 
 #include <utility>
 
-#include <cxx14/detail/platform/compiler/constexpr_spec.hpp>
 #include <cxx14/move/move.hpp>
 #include <cxx14/detail/container/memory.hpp>
 #include <cxx14/detail/platform/support/pair_traits.hpp>
@@ -216,14 +215,14 @@ struct __pair_decay_and_strip
 };
 
 template <typename _Tp>
-CXX14_DETAIL_CONSTEXPR inline _Tp &
+inline _Tp &
 __pair_unwrap_ref(_Tp &__v)
 {
     return __v;
 }
 
 template <typename _Tp>
-CXX14_DETAIL_CONSTEXPR inline _Tp &
+inline _Tp &
 __pair_unwrap_ref(reference_wrapper<_Tp> &__v)
 {
     return __v.get();
@@ -382,33 +381,6 @@ struct __pair_tag_ctor_ok<const _Tp, false> : true_type
 {
 };
 
-#if CXX14_TT_CXX11
-template <typename _Tp>
-struct __pair_implicit_default_probe
-{
-  private:
-    template <typename _U1>
-    static void __helper(const _U1 &);
-
-    template <typename _U1>
-    static true_type __test(const _U1 &,
-                            decltype(__helper<const _U1 &>({})) * = 0);
-
-    static false_type __test(...);
-
-  public:
-    typedef decltype(__test(declval<_Tp>())) type;
-    static const bool value = type::value;
-};
-
-template <typename _Tp>
-struct __pair_implicitly_default_constructible
-    : integral_constant<bool,
-                        is_default_constructible<_Tp>::value
-                            && __pair_implicit_default_probe<_Tp>::value>
-{
-};
-#endif
 
 }
 
@@ -421,34 +393,16 @@ struct pair
     _T1 first;
     _T2 second;
 
-#if CXX14_TT_CXX11
-    template <typename _U1 = _T1, typename _U2 = _T2,
-              typename enable_if<
-                  detail::__pair_implicitly_default_constructible<_U1>::value
-                      && detail::__pair_implicitly_default_constructible<_U2>::value,
-                  bool>::type = true>
-    CXX14_DETAIL_CONSTEXPR pair() : first(), second() {}
+    pair() : first(), second() {}
 
-    template <typename _U1 = _T1, typename _U2 = _T2,
-              typename enable_if<
-                  is_default_constructible<_U1>::value
-                      && is_default_constructible<_U2>::value
-                      && !(detail::__pair_implicitly_default_constructible<_U1>::value
-                           && detail::__pair_implicitly_default_constructible<_U2>::value),
-                  bool>::type = false>
-    explicit CXX14_DETAIL_CONSTEXPR pair() : first(), second() {}
-#else
-    CXX14_DETAIL_CONSTEXPR pair() : first(), second() {}
-#endif
-
-    CXX14_DETAIL_CONSTEXPR pair(typename detail::__pair_param_if<_T1>::type __a,
+    pair(typename detail::__pair_param_if<_T1>::type __a,
                                 typename detail::__pair_param_if<_T2>::type __b)
         : first(__a), second(__b)
     {
     }
 
     template <typename _U1, typename _U2>
-    CXX14_DETAIL_CONSTEXPR pair(const tag<_U1> &__a, const tag<_U2> &__b,
+    pair(const tag<_U1> &__a, const tag<_U2> &__b,
                                 typename enable_if<
                                     detail::__pair_tag_constructible<_T1, _U1>::value
                                         && detail::__pair_tag_constructible<_T2, _U2>::value,
@@ -459,7 +413,7 @@ struct pair
     }
 
     template <typename _U1>
-    CXX14_DETAIL_CONSTEXPR pair(const tag<_U1> &__a,
+    pair(const tag<_U1> &__a,
                                 typename detail::__pair_param<_T2>::type __b,
                                 typename enable_if<
                                     detail::__pair_tag_constructible<_T1, _U1>::value
@@ -471,7 +425,7 @@ struct pair
     }
 
     template <typename _U2>
-    CXX14_DETAIL_CONSTEXPR pair(typename detail::__pair_param<_T1>::type __a,
+    pair(typename detail::__pair_param<_T1>::type __a,
                                 const tag<_U2> &__b,
                                 typename enable_if<
                                     detail::__pair_constructible<_T1>::value
@@ -482,10 +436,7 @@ struct pair
     {
     }
 
-#if CXX14_TT_CXX11
-    constexpr pair(const pair &) = default;
-#else
-    CXX14_DETAIL_CONSTEXPR pair(typename conditional<
+    pair(typename conditional<
                                 detail::__pair_constructible<_T1>::value
                                     && detail::__pair_constructible<_T2>::value,
                                 const pair &,
@@ -493,9 +444,8 @@ struct pair
         : first(__p.first), second(__p.second)
     {
     }
-#endif
 
-    explicit CXX14_DETAIL_CONSTEXPR pair(
+    explicit pair(
         typename conditional<detail::__pair_tag_ctor_ok<_T1>::value
                                  && detail::__pair_tag_ctor_ok<_T2>::value,
                              const tag< pair<_T1, _T2> > &,
@@ -510,7 +460,7 @@ struct pair
     }
 
     template <typename _U1, typename _U2>
-    CXX14_DETAIL_CONSTEXPR pair(
+    pair(
         const pair<_U1, _U2> &__p,
         typename enable_if<
             detail::__pair_constructible_from<_T1, _U1>::value
@@ -524,7 +474,7 @@ struct pair
     }
 
     template <typename _U1, typename _U2>
-    explicit CXX14_DETAIL_CONSTEXPR pair(
+    explicit pair(
         const pair<_U1, _U2> &__p,
         typename enable_if<
             detail::__pair_constructible_from<_T1, _U1>::value
@@ -571,7 +521,7 @@ struct pair
     }
 
     template <typename _U1, typename _U2>
-    CXX14_DETAIL_CONSTEXPR pair(
+    pair(
         const ::std::pair<_U1, _U2> &__p,
         typename enable_if<
             detail::__pair_constructible_from<_T1, _U1>::value
@@ -590,7 +540,7 @@ struct pair
 };
 
 template <typename _T1, typename _T2>
-CXX14_DETAIL_CONSTEXPR inline pair<
+inline pair<
     typename detail::__pair_decay_and_strip<_T1>::__type,
     typename detail::__pair_decay_and_strip<_T2>::__type>
 make_pair(_T1 __x, _T2 __y)
@@ -602,21 +552,21 @@ make_pair(_T1 __x, _T2 __y)
 }
 
 template <typename _T1, typename _T2>
-CXX14_DETAIL_CONSTEXPR inline bool
+inline bool
 operator==(const pair<_T1, _T2> &__x, const pair<_T1, _T2> &__y)
 {
     return __x.first == __y.first && __x.second == __y.second;
 }
 
 template <typename _T1, typename _T2>
-CXX14_DETAIL_CONSTEXPR inline bool
+inline bool
 operator!=(const pair<_T1, _T2> &__x, const pair<_T1, _T2> &__y)
 {
     return !(__x == __y);
 }
 
 template <typename _T1, typename _T2>
-CXX14_DETAIL_CONSTEXPR inline bool
+inline bool
 operator<(const pair<_T1, _T2> &__x, const pair<_T1, _T2> &__y)
 {
     return __x.first < __y.first ||
@@ -624,21 +574,21 @@ operator<(const pair<_T1, _T2> &__x, const pair<_T1, _T2> &__y)
 }
 
 template <typename _T1, typename _T2>
-CXX14_DETAIL_CONSTEXPR inline bool
+inline bool
 operator>(const pair<_T1, _T2> &__x, const pair<_T1, _T2> &__y)
 {
     return __y < __x;
 }
 
 template <typename _T1, typename _T2>
-CXX14_DETAIL_CONSTEXPR inline bool
+inline bool
 operator<=(const pair<_T1, _T2> &__x, const pair<_T1, _T2> &__y)
 {
     return !(__y < __x);
 }
 
 template <typename _T1, typename _T2>
-CXX14_DETAIL_CONSTEXPR inline bool
+inline bool
 operator>=(const pair<_T1, _T2> &__x, const pair<_T1, _T2> &__y)
 {
     return !(__x < __y);

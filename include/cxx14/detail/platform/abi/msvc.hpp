@@ -8,7 +8,6 @@
 #define CXX14_DETAIL_PLATFORM_ABI_MSVC_HPP 1
 
 
-#include <cxx14/detail/platform/compiler/noexcept_spec.hpp>
 
 #if defined(_MSC_VER) && (_MSC_VER < 1900)
 # error "cxx14 MSVC exception_ptr 后端要求 VS2015（_MSC_VER >= 1900）的 std::exception_ptr/vcruntime ABI"
@@ -141,7 +140,7 @@ struct throw_info
 #endif
 
 inline const ::std::type_info *
-exception_type_of(const ::std::exception_ptr &__ep) CXX14_DETAIL_NOEXCEPT
+exception_type_of(const ::std::exception_ptr &__ep) throw()
 {
   if (!__ep)
     return 0;
@@ -217,32 +216,32 @@ exception_type_of(const ::std::exception_ptr &__ep) CXX14_DETAIL_NOEXCEPT
 
 typedef ::std::exception_ptr exception_ptr_abi_storage;
 
-inline void exception_ptr_abi_create(void *__storage) CXX14_DETAIL_NOEXCEPT;
-inline void exception_ptr_abi_copy(void *__dst, const void *__src) CXX14_DETAIL_NOEXCEPT;
-inline void exception_ptr_abi_assign(void *__dst, const void *__src) CXX14_DETAIL_NOEXCEPT;
-inline void exception_ptr_abi_move(void *__dst, const void *__src) CXX14_DETAIL_NOEXCEPT;
-inline void exception_ptr_abi_destroy(void *__storage) CXX14_DETAIL_NOEXCEPT;
-inline void exception_ptr_abi_swap(void *__lhs, void *__rhs) CXX14_DETAIL_NOEXCEPT;
-inline bool exception_ptr_abi_equal(const void *__lhs, const void *__rhs) CXX14_DETAIL_NOEXCEPT;
-inline bool exception_ptr_abi_to_bool(const void *__storage) CXX14_DETAIL_NOEXCEPT;
-inline void exception_ptr_abi_current(void *__storage) CXX14_DETAIL_NOEXCEPT;
+inline void exception_ptr_abi_create(void *__storage) throw();
+inline void exception_ptr_abi_copy(void *__dst, const void *__src) throw();
+inline void exception_ptr_abi_assign(void *__dst, const void *__src) throw();
+inline void exception_ptr_abi_move(void *__dst, const void *__src) throw();
+inline void exception_ptr_abi_destroy(void *__storage) throw();
+inline void exception_ptr_abi_swap(void *__lhs, void *__rhs) throw();
+inline bool exception_ptr_abi_equal(const void *__lhs, const void *__rhs) throw();
+inline bool exception_ptr_abi_to_bool(const void *__storage) throw();
+inline void exception_ptr_abi_current(void *__storage) throw();
 inline void exception_ptr_abi_rethrow(const void *__storage);
-inline const void *exception_ptr_abi_type(const void *__storage) CXX14_DETAIL_NOEXCEPT;
+inline const void *exception_ptr_abi_type(const void *__storage) throw();
 inline void
-exception_ptr_abi_create(void *__storage) CXX14_DETAIL_NOEXCEPT
+exception_ptr_abi_create(void *__storage) throw()
 {
   *static_cast< ::std::exception_ptr *>(__storage) = ::std::exception_ptr();
 }
 
 inline void
-exception_ptr_abi_copy(void *__dst, const void *__src) CXX14_DETAIL_NOEXCEPT
+exception_ptr_abi_copy(void *__dst, const void *__src) throw()
 {
   *static_cast< ::std::exception_ptr *>(__dst)
     = *static_cast<const ::std::exception_ptr *>(__src);
 }
 
 inline void
-exception_ptr_abi_assign(void *__dst, const void *__src) CXX14_DETAIL_NOEXCEPT
+exception_ptr_abi_assign(void *__dst, const void *__src) throw()
 {
   if (__dst == __src)
     return;
@@ -251,7 +250,7 @@ exception_ptr_abi_assign(void *__dst, const void *__src) CXX14_DETAIL_NOEXCEPT
 }
 
 inline void
-exception_ptr_abi_move(void *__dst, const void *__src) CXX14_DETAIL_NOEXCEPT
+exception_ptr_abi_move(void *__dst, const void *__src) throw()
 {
   *static_cast< ::std::exception_ptr *>(__dst)
     = *static_cast<const ::std::exception_ptr *>(__src);
@@ -260,34 +259,34 @@ exception_ptr_abi_move(void *__dst, const void *__src) CXX14_DETAIL_NOEXCEPT
 }
 
 inline void
-exception_ptr_abi_destroy(void *__storage) CXX14_DETAIL_NOEXCEPT
+exception_ptr_abi_destroy(void *__storage) throw()
 {
   *static_cast< ::std::exception_ptr *>(__storage) = ::std::exception_ptr();
 }
 
 inline void
-exception_ptr_abi_swap(void *__lhs, void *__rhs) CXX14_DETAIL_NOEXCEPT
+exception_ptr_abi_swap(void *__lhs, void *__rhs) throw()
 {
   ::std::swap(*static_cast< ::std::exception_ptr *>(__lhs),
               *static_cast< ::std::exception_ptr *>(__rhs));
 }
 
 inline bool
-exception_ptr_abi_equal(const void *__lhs, const void *__rhs) CXX14_DETAIL_NOEXCEPT
+exception_ptr_abi_equal(const void *__lhs, const void *__rhs) throw()
 {
   return *static_cast<const ::std::exception_ptr *>(__lhs)
          == *static_cast<const ::std::exception_ptr *>(__rhs);
 }
 
 inline bool
-exception_ptr_abi_to_bool(const void *__storage) CXX14_DETAIL_NOEXCEPT
+exception_ptr_abi_to_bool(const void *__storage) throw()
 {
   return static_cast<bool>(
     *static_cast<const ::std::exception_ptr *>(__storage));
 }
 
 inline void
-exception_ptr_abi_current(void *__storage) CXX14_DETAIL_NOEXCEPT
+exception_ptr_abi_current(void *__storage) throw()
 {
   *static_cast< ::std::exception_ptr *>(__storage) = ::std::current_exception();
 }
@@ -300,7 +299,7 @@ exception_ptr_abi_rethrow(const void *__storage)
 }
 
 inline const void *
-exception_ptr_abi_type(const void *__storage) CXX14_DETAIL_NOEXCEPT
+exception_ptr_abi_type(const void *__storage) throw()
 {
   return ::cxx14::detail::platform::abi::msvc::exception_type_of(
     *static_cast<const ::std::exception_ptr *>(__storage));

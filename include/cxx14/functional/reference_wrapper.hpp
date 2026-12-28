@@ -28,7 +28,6 @@
 #define CXX14_FUNCTIONAL_REFERENCE_WRAPPER_HPP 1
 
 
-#include <cxx14/detail/platform/compiler/noexcept_spec.hpp>
 
 #include <cxx14/iterator/iterator.hpp>
 #include <cxx14/type_traits/type_traits.hpp>
@@ -457,7 +456,7 @@ public:
       _Up& __indata,
       typename enable_if<
           detail::functional::_Refwrap_ctor_ok<_Tp, _Up>::value,
-          int>::type = 0) CXX14_DETAIL_NOEXCEPT
+          int>::type = 0) throw()
       : _M_data(detail::functional::_Refwrap_addressof<_Tp>::get(__indata))
   {
   }
@@ -467,15 +466,15 @@ public:
       const reference_wrapper<_Up>& __other,
       typename enable_if<
           detail::functional::_Refwrap_ctor_ok<_Tp, _Up>::value,
-          int>::type = 0) CXX14_DETAIL_NOEXCEPT
+          int>::type = 0) throw()
       : _M_data(detail::functional::_Refwrap_addressof<_Tp>::get(__other.get()))
   {
   }
 
-  operator _Tp&() const CXX14_DETAIL_NOEXCEPT { return this->get(); }
+  operator _Tp&() const throw() { return this->get(); }
 
   _Tp&
-  get() const CXX14_DETAIL_NOEXCEPT
+  get() const throw()
   {
     return *_M_data;
   }
@@ -529,30 +528,23 @@ public:
 
 template <typename _Tp>
 inline reference_wrapper<_Tp>
-ref(_Tp& __t) CXX14_DETAIL_NOEXCEPT
+ref(_Tp& __t) throw()
 {
   return reference_wrapper<_Tp>(__t);
 }
 
 template <typename _Tp>
 inline reference_wrapper<const _Tp>
-cref(const _Tp& __t) CXX14_DETAIL_NOEXCEPT
+cref(const _Tp& __t) throw()
 {
   return reference_wrapper<const _Tp>(__t);
 }
 
-#if CXX14_TT_CXX11
-template <typename _Tp>
-void ref(const _Tp&&) = delete;
-
-template <typename _Tp>
-void cref(const _Tp&&) = delete;
-#endif
 
 
 template <typename _Tp>
 inline reference_wrapper<_Tp>
-ref(reference_wrapper<_Tp> __t) CXX14_DETAIL_NOEXCEPT
+ref(reference_wrapper<_Tp> __t) throw()
 {
   return __t;
 }
@@ -560,7 +552,7 @@ ref(reference_wrapper<_Tp> __t) CXX14_DETAIL_NOEXCEPT
 
 template <typename _Tp>
 inline reference_wrapper<const _Tp>
-cref(reference_wrapper<_Tp> __t) CXX14_DETAIL_NOEXCEPT
+cref(reference_wrapper<_Tp> __t) throw()
 {
   return cref(__t.get());
 }

@@ -8,7 +8,6 @@
 #define CXX14_DETAIL_MEMORY_POINTER_SAFETY_HPP 1
 
 
-#include <cxx14/detail/platform/compiler/noexcept_spec.hpp>
 
 #include <cstddef>
 
@@ -28,11 +27,11 @@ struct pointer_safety
     strict = 2
   };
 
-  CXX14_DETAIL_CONSTEXPR pointer_safety(_enum __e = relaxed) CXX14_DETAIL_NOEXCEPT
+  pointer_safety(_enum __e = relaxed) throw()
     : _M_e(__e)
   {
   }
-  CXX14_DETAIL_CONSTEXPR operator _enum() const CXX14_DETAIL_NOEXCEPT { return _M_e; }
+  operator _enum() const throw() { return _M_e; }
 
 private:
   _enum _M_e;
@@ -61,7 +60,7 @@ undeclare_no_pointers(char*, std::size_t)
 }
 
 inline pointer_safety
-get_pointer_safety() CXX14_DETAIL_NOEXCEPT
+get_pointer_safety() throw()
 {
   return pointer_safety::relaxed;
 }

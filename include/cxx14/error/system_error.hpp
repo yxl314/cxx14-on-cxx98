@@ -28,8 +28,6 @@
 #define CXX14_ERROR_SYSTEM_ERROR_HPP 1
 
 
-#include <cxx14/detail/platform/compiler/constexpr_spec.hpp>
-#include <cxx14/detail/platform/compiler/noexcept_spec.hpp>
 
 #include <cerrno>
 #include <cstring>
@@ -211,35 +209,35 @@ struct is_error_condition_enum<errc::_enum> : public true_type
 class error_category
 {
  public:
-  CXX14_DETAIL_CONSTEXPR error_category() CXX14_DETAIL_NOEXCEPT { }
+  error_category() throw() { }
 
-  virtual ~error_category() CXX14_DETAIL_NOEXCEPT { }
+  virtual ~error_category() throw() { }
 
   virtual const char *
-  name() const CXX14_DETAIL_NOEXCEPT = 0;
+  name() const throw() = 0;
 
   virtual ::std::string
   message(int) const = 0;
 
   virtual error_condition
-  default_error_condition(int __i) const CXX14_DETAIL_NOEXCEPT;
+  default_error_condition(int __i) const throw();
 
   virtual bool
-  equivalent(int __i, const error_condition &__cond) const CXX14_DETAIL_NOEXCEPT;
+  equivalent(int __i, const error_condition &__cond) const throw();
 
   virtual bool
-  equivalent(const error_code &__code, int __i) const CXX14_DETAIL_NOEXCEPT;
+  equivalent(const error_code &__code, int __i) const throw();
 
   bool
-  operator<(const error_category &__other) const CXX14_DETAIL_NOEXCEPT
+  operator<(const error_category &__other) const throw()
   { return this < &__other; }
 
   bool
-  operator==(const error_category &__other) const CXX14_DETAIL_NOEXCEPT
+  operator==(const error_category &__other) const throw()
   { return this == &__other; }
 
   bool
-  operator!=(const error_category &__other) const CXX14_DETAIL_NOEXCEPT
+  operator!=(const error_category &__other) const throw()
   { return this != &__other; }
 
  private:
@@ -247,12 +245,12 @@ class error_category
   error_category &operator=(const error_category &);
 };
 
-const error_category &system_category() CXX14_DETAIL_NOEXCEPT;
-const error_category &generic_category() CXX14_DETAIL_NOEXCEPT;
+const error_category &system_category() throw();
+const error_category &generic_category() throw();
 
-error_code make_error_code(errc::_enum) CXX14_DETAIL_NOEXCEPT;
+error_code make_error_code(errc::_enum) throw();
 
-error_code make_error_code(errc) CXX14_DETAIL_NOEXCEPT;
+error_code make_error_code(errc) throw();
 
 namespace detail
 {
@@ -261,10 +259,10 @@ namespace error
 
 struct __error_ctor_pass
 {
-  __error_ctor_pass(const __error_ctor_pass &) CXX14_DETAIL_NOEXCEPT { }
+  __error_ctor_pass(const __error_ctor_pass &) throw() { }
 
  private:
-  __error_ctor_pass() CXX14_DETAIL_NOEXCEPT { }
+  __error_ctor_pass() throw() { }
   friend struct ::cxx14::error_code;
   friend struct ::cxx14::error_condition;
 };
@@ -274,10 +272,10 @@ struct __error_ctor_pass
 
 struct error_code
 {
-  error_code() CXX14_DETAIL_NOEXCEPT
+  error_code() throw()
     : _M_value(0), _M_cat(&system_category()) { }
 
-  error_code(int __v, const error_category &__cat) CXX14_DETAIL_NOEXCEPT
+  error_code(int __v, const error_category &__cat) throw()
     : _M_value(__v), _M_cat(&__cat) { }
 
   template <typename _ErrorCodeEnum>
@@ -285,42 +283,42 @@ struct error_code
 	     typename cxx14::enable_if<
 	       is_error_code_enum<_ErrorCodeEnum>::value,
 	       detail::error::__error_ctor_pass>::type
-	       = detail::error::__error_ctor_pass()) CXX14_DETAIL_NOEXCEPT
+	       = detail::error::__error_ctor_pass()) throw()
   { *this = make_error_code(__e); }
 
   void
-  assign(int __v, const error_category &__cat) CXX14_DETAIL_NOEXCEPT
+  assign(int __v, const error_category &__cat) throw()
   {
     _M_value = __v;
     _M_cat = &__cat;
   }
 
   void
-  clear() CXX14_DETAIL_NOEXCEPT
+  clear() throw()
   { assign(0, system_category()); }
 
   template <typename _ErrorCodeEnum>
   typename cxx14::enable_if<is_error_code_enum<_ErrorCodeEnum>::value,
 			    error_code &>::type
-  operator=(_ErrorCodeEnum __e) CXX14_DETAIL_NOEXCEPT
+  operator=(_ErrorCodeEnum __e) throw()
   { return *this = make_error_code(__e); }
 
   int
-  value() const CXX14_DETAIL_NOEXCEPT { return _M_value; }
+  value() const throw() { return _M_value; }
 
   const error_category &
-  category() const CXX14_DETAIL_NOEXCEPT { return *_M_cat; }
+  category() const throw() { return *_M_cat; }
 
   error_condition
-  default_error_condition() const CXX14_DETAIL_NOEXCEPT;
+  default_error_condition() const throw();
 
   ::std::string
   message() const
   { return category().message(value()); }
 
   typedef void (error_code::*_Bool_type)() const;
-  void _Bool_dummy() const CXX14_DETAIL_NOEXCEPT { }
-  operator _Bool_type() const CXX14_DETAIL_NOEXCEPT
+  void _Bool_dummy() const throw() { }
+  operator _Bool_type() const throw()
   { return _M_value != 0 ? &error_code::_Bool_dummy : 0; }
 
  private:
@@ -329,15 +327,15 @@ struct error_code
 };
 
 inline error_code
-make_error_code(errc::_enum __e) CXX14_DETAIL_NOEXCEPT
+make_error_code(errc::_enum __e) throw()
 { return error_code(static_cast<int>(__e), generic_category()); }
 
 inline error_code
-make_error_code(errc) CXX14_DETAIL_NOEXCEPT
+make_error_code(errc) throw()
 { return error_code(0, generic_category()); }
 
 inline bool
-operator<(const error_code &__lhs, const error_code &__rhs) CXX14_DETAIL_NOEXCEPT
+operator<(const error_code &__lhs, const error_code &__rhs) throw()
 {
   return (__lhs.category() < __rhs.category()
 	  || (__lhs.category() == __rhs.category()
@@ -349,16 +347,16 @@ template <typename _CharT, typename _Traits>
 operator<<(::std::basic_ostream<_CharT, _Traits> &__os, const error_code &__e)
 { return (__os << __e.category().name() << ':' << __e.value()); }
 
-error_condition make_error_condition(errc::_enum) CXX14_DETAIL_NOEXCEPT;
+error_condition make_error_condition(errc::_enum) throw();
 
-error_condition make_error_condition(errc) CXX14_DETAIL_NOEXCEPT;
+error_condition make_error_condition(errc) throw();
 
 struct error_condition
 {
-  error_condition() CXX14_DETAIL_NOEXCEPT
+  error_condition() throw()
     : _M_value(0), _M_cat(&generic_category()) { }
 
-  error_condition(int __v, const error_category &__cat) CXX14_DETAIL_NOEXCEPT
+  error_condition(int __v, const error_category &__cat) throw()
     : _M_value(__v), _M_cat(&__cat) { }
 
   template <typename _ErrorConditionEnum>
@@ -366,11 +364,11 @@ struct error_condition
 		  typename cxx14::enable_if<
 		    is_error_condition_enum<_ErrorConditionEnum>::value,
 		    detail::error::__error_ctor_pass>::type
-		    = detail::error::__error_ctor_pass()) CXX14_DETAIL_NOEXCEPT
+		    = detail::error::__error_ctor_pass()) throw()
   { *this = make_error_condition(__e); }
 
   void
-  assign(int __v, const error_category &__cat) CXX14_DETAIL_NOEXCEPT
+  assign(int __v, const error_category &__cat) throw()
   {
     _M_value = __v;
     _M_cat = &__cat;
@@ -379,26 +377,26 @@ struct error_condition
   template <typename _ErrorConditionEnum>
   typename cxx14::enable_if<is_error_condition_enum<
 			      _ErrorConditionEnum>::value, error_condition &>::type
-  operator=(_ErrorConditionEnum __e) CXX14_DETAIL_NOEXCEPT
+  operator=(_ErrorConditionEnum __e) throw()
   { return *this = make_error_condition(__e); }
 
   void
-  clear() CXX14_DETAIL_NOEXCEPT
+  clear() throw()
   { assign(0, generic_category()); }
 
   int
-  value() const CXX14_DETAIL_NOEXCEPT { return _M_value; }
+  value() const throw() { return _M_value; }
 
   const error_category &
-  category() const CXX14_DETAIL_NOEXCEPT { return *_M_cat; }
+  category() const throw() { return *_M_cat; }
 
   ::std::string
   message() const
   { return category().message(value()); }
 
   typedef void (error_condition::*_Bool_type)() const;
-  void _Bool_dummy() const CXX14_DETAIL_NOEXCEPT { }
-  operator _Bool_type() const CXX14_DETAIL_NOEXCEPT
+  void _Bool_dummy() const throw() { }
+  operator _Bool_type() const throw()
   { return _M_value != 0 ? &error_condition::_Bool_dummy : 0; }
 
  private:
@@ -407,16 +405,16 @@ struct error_condition
 };
 
 inline error_condition
-make_error_condition(errc::_enum __e) CXX14_DETAIL_NOEXCEPT
+make_error_condition(errc::_enum __e) throw()
 { return error_condition(static_cast<int>(__e), generic_category()); }
 
 inline error_condition
-make_error_condition(errc) CXX14_DETAIL_NOEXCEPT
+make_error_condition(errc) throw()
 { return error_condition(0, generic_category()); }
 
 inline bool
 operator<(const error_condition &__lhs,
-	  const error_condition &__rhs) CXX14_DETAIL_NOEXCEPT
+	  const error_condition &__rhs) throw()
 {
   return (__lhs.category() < __rhs.category()
 	  || (__lhs.category() == __rhs.category()
@@ -424,19 +422,19 @@ operator<(const error_condition &__lhs,
 }
 
 inline bool
-operator==(const error_code &__lhs, const error_code &__rhs) CXX14_DETAIL_NOEXCEPT
+operator==(const error_code &__lhs, const error_code &__rhs) throw()
 { return (__lhs.category() == __rhs.category()
 	  && __lhs.value() == __rhs.value()); }
 
 inline bool
-operator==(const error_code &__lhs, const error_condition &__rhs) CXX14_DETAIL_NOEXCEPT
+operator==(const error_code &__lhs, const error_condition &__rhs) throw()
 {
   return (__lhs.category().equivalent(__lhs.value(), __rhs)
 	  || __rhs.category().equivalent(__lhs, __rhs.value()));
 }
 
 inline bool
-operator==(const error_condition &__lhs, const error_code &__rhs) CXX14_DETAIL_NOEXCEPT
+operator==(const error_condition &__lhs, const error_code &__rhs) throw()
 {
   return (__rhs.category().equivalent(__rhs.value(), __lhs)
 	  || __lhs.category().equivalent(__rhs, __lhs.value()));
@@ -444,27 +442,27 @@ operator==(const error_condition &__lhs, const error_code &__rhs) CXX14_DETAIL_N
 
 inline bool
 operator==(const error_condition &__lhs,
-	   const error_condition &__rhs) CXX14_DETAIL_NOEXCEPT
+	   const error_condition &__rhs) throw()
 {
   return (__lhs.category() == __rhs.category()
 	  && __lhs.value() == __rhs.value());
 }
 
 inline bool
-operator!=(const error_code &__lhs, const error_code &__rhs) CXX14_DETAIL_NOEXCEPT
+operator!=(const error_code &__lhs, const error_code &__rhs) throw()
 { return !(__lhs == __rhs); }
 
 inline bool
-operator!=(const error_code &__lhs, const error_condition &__rhs) CXX14_DETAIL_NOEXCEPT
+operator!=(const error_code &__lhs, const error_condition &__rhs) throw()
 { return !(__lhs == __rhs); }
 
 inline bool
-operator!=(const error_condition &__lhs, const error_code &__rhs) CXX14_DETAIL_NOEXCEPT
+operator!=(const error_condition &__lhs, const error_code &__rhs) throw()
 { return !(__lhs == __rhs); }
 
 inline bool
 operator!=(const error_condition &__lhs,
-	   const error_condition &__rhs) CXX14_DETAIL_NOEXCEPT
+	   const error_condition &__rhs) throw()
 { return !(__lhs == __rhs); }
 
 class system_error : public ::std::runtime_error
@@ -494,13 +492,13 @@ class system_error : public ::std::runtime_error
     : runtime_error(__what + ": " + error_code(__v, __ecat).message()),
       _M_code(__v, __ecat) { }
 
-  virtual ~system_error() CXX14_DETAIL_NOEXCEPT { }
+  virtual ~system_error() throw() { }
 
   const error_code &
-  code() const CXX14_DETAIL_NOEXCEPT { return _M_code; }
+  code() const throw() { return _M_code; }
 
   const char *
-  what() const CXX14_DETAIL_NOEXCEPT CXX14_DETAIL_OVERRIDE
+  what() const throw()
   { return ::std::runtime_error::what(); }
 };
 
@@ -524,15 +522,15 @@ class _Generic_error_category : public error_category
 {
  public:
   virtual const char *
-  name() const CXX14_DETAIL_NOEXCEPT CXX14_DETAIL_OVERRIDE
+  name() const throw()
   { return "generic"; }
 
   virtual ::std::string
-  message(int __i) const CXX14_DETAIL_OVERRIDE
+  message(int __i) const
   { return __errno_message(__i); }
 
   virtual error_condition
-  default_error_condition(int __i) const CXX14_DETAIL_NOEXCEPT CXX14_DETAIL_OVERRIDE
+  default_error_condition(int __i) const throw()
   { return error_condition(__i, *this); }
 };
 
@@ -540,27 +538,27 @@ class _System_error_category : public error_category
 {
  public:
   virtual const char *
-  name() const CXX14_DETAIL_NOEXCEPT CXX14_DETAIL_OVERRIDE
+  name() const throw()
   { return "system"; }
 
   virtual ::std::string
-  message(int __i) const CXX14_DETAIL_OVERRIDE
+  message(int __i) const
   { return __errno_message(__i); }
 
   virtual error_condition
-  default_error_condition(int __i) const CXX14_DETAIL_NOEXCEPT CXX14_DETAIL_OVERRIDE
+  default_error_condition(int __i) const throw()
   { return error_condition(__i, generic_category()); }
 
   virtual bool
-  equivalent(int __i, const error_condition &__cond) const CXX14_DETAIL_NOEXCEPT
-  CXX14_DETAIL_OVERRIDE
+  equivalent(int __i, const error_condition &__cond) const throw()
+ 
   {
     return default_error_condition(__i) == __cond;
   }
 
   virtual bool
-  equivalent(const error_code &__code, int __i) const CXX14_DETAIL_NOEXCEPT
-  CXX14_DETAIL_OVERRIDE
+  equivalent(const error_code &__code, int __i) const throw()
+ 
   {
     return *this == __code.category() && __code.value() == __i;
   }
@@ -583,27 +581,27 @@ __system_category_singleton()
 }
 
 inline const error_category &
-generic_category() CXX14_DETAIL_NOEXCEPT
+generic_category() throw()
 { return __detail_system_error::__generic_category_singleton(); }
 
 inline const error_category &
-system_category() CXX14_DETAIL_NOEXCEPT
+system_category() throw()
 { return __detail_system_error::__system_category_singleton(); }
 
 inline error_condition
-error_category::default_error_condition(int __i) const CXX14_DETAIL_NOEXCEPT
+error_category::default_error_condition(int __i) const throw()
 { return error_condition(__i, *this); }
 
 inline bool
-error_category::equivalent(int __i, const error_condition &__cond) const CXX14_DETAIL_NOEXCEPT
+error_category::equivalent(int __i, const error_condition &__cond) const throw()
 { return default_error_condition(__i) == __cond; }
 
 inline bool
-error_category::equivalent(const error_code &__code, int __i) const CXX14_DETAIL_NOEXCEPT
+error_category::equivalent(const error_code &__code, int __i) const throw()
 { return *this == __code.category() && __code.value() == __i; }
 
 inline error_condition
-error_code::default_error_condition() const CXX14_DETAIL_NOEXCEPT
+error_code::default_error_condition() const throw()
 { return category().default_error_condition(value()); }
 
 CXX14_NORETURN inline void

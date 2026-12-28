@@ -28,7 +28,6 @@
 #define CXX14_DETAIL_MEMORY_USES_ALLOCATOR_HPP 1
 
 
-#include <cxx14/detail/platform/compiler/noexcept_spec.hpp>
 
 #include <cstddef>
 
@@ -73,14 +72,10 @@ struct __uses_allocator_helper<_Tp, _Alloc, true>
 
 struct allocator_arg_t
 {
-#if CXX14_TT_CXX11
-  explicit allocator_arg_t() = default;
-#else
-  explicit CXX14_DETAIL_CONSTEXPR allocator_arg_t() CXX14_DETAIL_NOEXCEPT { }
-#endif
+  explicit allocator_arg_t() throw() { }
 };
 
-static CXX14_DETAIL_CONSTEXPR allocator_arg_t allocator_arg = allocator_arg_t();
+static allocator_arg_t allocator_arg = allocator_arg_t();
 
 template<typename _Tp, typename _Alloc>
 struct uses_allocator

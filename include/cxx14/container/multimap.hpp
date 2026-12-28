@@ -28,7 +28,6 @@
 #define CXX14_CONTAINER_MULTIMAP_HPP 1
 
 
-#include <cxx14/detail/platform/compiler/noexcept_spec.hpp>
 
 #include <cstddef>
 
@@ -175,67 +174,67 @@ template<typename _Key, typename _Tp,
     }
 
     allocator_type
-    get_allocator() const CXX14_DETAIL_NOEXCEPT
+    get_allocator() const throw()
     { return allocator_type(_M_t.get_allocator()); }
 
     iterator
-    begin() CXX14_DETAIL_NOEXCEPT
+    begin() throw()
     { return _M_t.begin(); }
 
     iterator
-    end() CXX14_DETAIL_NOEXCEPT
+    end() throw()
     { return _M_t.end(); }
 
     reverse_iterator
-    rbegin() CXX14_DETAIL_NOEXCEPT
+    rbegin() throw()
     { return _M_t.rbegin(); }
 
     reverse_iterator
-    rend() CXX14_DETAIL_NOEXCEPT
+    rend() throw()
     { return _M_t.rend(); }
 
     const_iterator
-    begin() const CXX14_DETAIL_NOEXCEPT
+    begin() const throw()
     { return _M_t.begin(); }
 
     const_iterator
-    end() const CXX14_DETAIL_NOEXCEPT
+    end() const throw()
     { return _M_t.end(); }
 
     const_reverse_iterator
-    rbegin() const CXX14_DETAIL_NOEXCEPT
+    rbegin() const throw()
     { return _M_t.rbegin(); }
 
     const_reverse_iterator
-    rend() const CXX14_DETAIL_NOEXCEPT
+    rend() const throw()
     { return _M_t.rend(); }
 
     const_iterator
-    cbegin() const CXX14_DETAIL_NOEXCEPT
+    cbegin() const throw()
     { return _M_t.begin(); }
 
     const_iterator
-    cend() const CXX14_DETAIL_NOEXCEPT
+    cend() const throw()
     { return _M_t.end(); }
 
     const_reverse_iterator
-    crbegin() const CXX14_DETAIL_NOEXCEPT
+    crbegin() const throw()
     { return _M_t.rbegin(); }
 
     const_reverse_iterator
-    crend() const CXX14_DETAIL_NOEXCEPT
+    crend() const throw()
     { return _M_t.rend(); }
 
     bool
-    empty() const CXX14_DETAIL_NOEXCEPT
+    empty() const throw()
     { return _M_t.empty(); }
 
     size_type
-    size() const CXX14_DETAIL_NOEXCEPT
+    size() const throw()
     { return _M_t.size(); }
 
     size_type
-    max_size() const CXX14_DETAIL_NOEXCEPT
+    max_size() const throw()
     { return _M_t.max_size(); }
 
     iterator
@@ -564,7 +563,7 @@ template<typename _Key, typename _Tp,
     }
 
     void
-    clear() CXX14_DETAIL_NOEXCEPT
+    clear() throw()
     { _M_t.clear(); }
 
     key_compare

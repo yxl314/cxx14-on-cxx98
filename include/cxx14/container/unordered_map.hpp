@@ -28,7 +28,6 @@
 #define CXX14_CONTAINER_UNORDERED_MAP_HPP 1
 
 
-#include <cxx14/detail/platform/compiler/noexcept_spec.hpp>
 
 #include <cstddef>
 #include <stdexcept>
@@ -110,7 +109,7 @@ template<typename _Key, typename _Tp,
     unordered_map(const unordered_map& __x)
     : _M_h(__x._M_h) { }
 
-    unordered_map(const cxx14::tag<unordered_map>& __x) CXX14_DETAIL_NOEXCEPT
+    unordered_map(const cxx14::tag<unordered_map>& __x) throw()
     : _M_h(cxx14::move(__x.get()._M_h)) { }
 
     explicit
@@ -173,45 +172,45 @@ template<typename _Key, typename _Tp,
     }
 
     allocator_type
-    get_allocator() const CXX14_DETAIL_NOEXCEPT
+    get_allocator() const throw()
     { return _M_h.get_allocator(); }
 
   public:
 
     iterator
-    begin() CXX14_DETAIL_NOEXCEPT
+    begin() throw()
     { return _M_h.begin(); }
 
     const_iterator
-    begin() const CXX14_DETAIL_NOEXCEPT
+    begin() const throw()
     { return _M_h.begin(); }
 
     iterator
-    end() CXX14_DETAIL_NOEXCEPT
+    end() throw()
     { return _M_h.end(); }
 
     const_iterator
-    end() const CXX14_DETAIL_NOEXCEPT
+    end() const throw()
     { return _M_h.end(); }
 
     const_iterator
-    cbegin() const CXX14_DETAIL_NOEXCEPT
+    cbegin() const throw()
     { return _M_h.begin(); }
 
     const_iterator
-    cend() const CXX14_DETAIL_NOEXCEPT
+    cend() const throw()
     { return _M_h.end(); }
 
     bool
-    empty() const CXX14_DETAIL_NOEXCEPT
+    empty() const throw()
     { return _M_h.empty(); }
 
     size_type
-    size() const CXX14_DETAIL_NOEXCEPT
+    size() const throw()
     { return _M_h.size(); }
 
     size_type
-    max_size() const CXX14_DETAIL_NOEXCEPT
+    max_size() const throw()
     { return _M_h.get_allocator().max_size(); }
 
     pair<iterator, bool>
@@ -494,7 +493,7 @@ template<typename _Key, typename _Tp,
     { return _M_h.erase(__first, __last); }
 
     void
-    clear() CXX14_DETAIL_NOEXCEPT
+    clear() throw()
     { _M_h.clear(); }
 
     hasher
@@ -526,11 +525,11 @@ template<typename _Key, typename _Tp,
     { return _M_h.equal_range(__x); }
 
     size_type
-    bucket_count() const CXX14_DETAIL_NOEXCEPT
+    bucket_count() const throw()
     { return _M_h.bucket_count(); }
 
     size_type
-    max_bucket_count() const CXX14_DETAIL_NOEXCEPT
+    max_bucket_count() const throw()
     { return _M_h.max_bucket_count(); }
 
     size_type
@@ -566,11 +565,11 @@ template<typename _Key, typename _Tp,
     { return _M_h.local_end(__bkt); }
 
     float
-    load_factor() const CXX14_DETAIL_NOEXCEPT
+    load_factor() const throw()
     { return _M_h.load_factor(); }
 
     float
-    max_load_factor() const CXX14_DETAIL_NOEXCEPT
+    max_load_factor() const throw()
     { return _M_h.max_load_factor(); }
 
     void

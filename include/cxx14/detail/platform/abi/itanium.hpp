@@ -28,7 +28,6 @@
 #define CXX14_DETAIL_PLATFORM_ABI_ITANIUM_HPP 1
 
 
-#include <cxx14/detail/platform/compiler/noexcept_spec.hpp>
 
 #if defined(__GNUC__)
 # pragma GCC system_header
@@ -58,10 +57,10 @@ struct __cxa_eh_globals;
 extern "C"
 {
   void *
-  __cxa_allocate_exception(::std::size_t) CXX14_DETAIL_NOEXCEPT;
+  __cxa_allocate_exception(::std::size_t) throw();
 
   void
-  __cxa_free_exception(void *) CXX14_DETAIL_NOEXCEPT;
+  __cxa_free_exception(void *) throw();
 
   void
   __cxa_throw(void *, ::std::type_info *,
@@ -69,13 +68,13 @@ extern "C"
     __attribute__ ((__noreturn__));
 
   __cxa_eh_globals *
-  __cxa_get_globals() CXX14_DETAIL_NOEXCEPT __attribute__ ((__const__));
+  __cxa_get_globals() throw() __attribute__ ((__const__));
 
 #if CXX14_EP_BACKEND_ID == CXX14_EP_BACKEND_LIBCXXABI
-  void __cxa_increment_exception_refcount(void *) CXX14_DETAIL_NOEXCEPT;
-  void __cxa_decrement_exception_refcount(void *) CXX14_DETAIL_NOEXCEPT;
+  void __cxa_increment_exception_refcount(void *) throw();
+  void __cxa_decrement_exception_refcount(void *) throw();
   void __cxa_rethrow_primary_exception(void *);
-  void *__cxa_current_primary_exception() CXX14_DETAIL_NOEXCEPT;
+  void *__cxa_current_primary_exception() throw();
 #endif
 }
 
@@ -184,26 +183,26 @@ __get_exception_header_from_obj (void *ptr)
 }
 
 static inline void *
-__get_object_from_ue(_Unwind_Exception *eo) CXX14_DETAIL_NOEXCEPT
+__get_object_from_ue(_Unwind_Exception *eo) throw()
 {
   return eo + 1;
 }
 
 static inline void *
-__get_object_from_ambiguous_exception(__cxa_exception *p_or_d) CXX14_DETAIL_NOEXCEPT
+__get_object_from_ambiguous_exception(__cxa_exception *p_or_d) throw()
 {
   return __get_object_from_ue (&p_or_d->unwindHeader);
 }
 
 #if CXX14_EP_BACKEND_ID == CXX14_EP_BACKEND_LIBCXXABI
 inline void
-__exception_refcount_addref(void *__obj) CXX14_DETAIL_NOEXCEPT
+__exception_refcount_addref(void *__obj) throw()
 {
   ::__cxxabiv1::__cxa_increment_exception_refcount(__obj);
 }
 
 inline bool
-__exception_refcount_release(void *__obj) CXX14_DETAIL_NOEXCEPT
+__exception_refcount_release(void *__obj) throw()
 {
   ::__cxxabiv1::__cxa_decrement_exception_refcount(__obj);
   return false;
@@ -211,7 +210,7 @@ __exception_refcount_release(void *__obj) CXX14_DETAIL_NOEXCEPT
 #endif
 
 inline ::std::type_info *
-__exception_type_of(void *__obj) CXX14_DETAIL_NOEXCEPT
+__exception_type_of(void *__obj) throw()
 {
   return __get_exception_header_from_obj (__obj)->exceptionType;
 }
@@ -306,26 +305,26 @@ namespace platform
 
 typedef void *exception_ptr_abi_storage;
 
-inline void exception_ptr_abi_create(void *__storage) CXX14_DETAIL_NOEXCEPT;
-inline void exception_ptr_abi_copy(void *__dst, const void *__src) CXX14_DETAIL_NOEXCEPT;
-inline void exception_ptr_abi_assign(void *__dst, const void *__src) CXX14_DETAIL_NOEXCEPT;
-inline void exception_ptr_abi_move(void *__dst, const void *__src) CXX14_DETAIL_NOEXCEPT;
-inline void exception_ptr_abi_destroy(void *__storage) CXX14_DETAIL_NOEXCEPT;
-inline void exception_ptr_abi_swap(void *__lhs, void *__rhs) CXX14_DETAIL_NOEXCEPT;
-inline bool exception_ptr_abi_equal(const void *__lhs, const void *__rhs) CXX14_DETAIL_NOEXCEPT;
-inline bool exception_ptr_abi_to_bool(const void *__storage) CXX14_DETAIL_NOEXCEPT;
-inline void exception_ptr_abi_current(void *__storage) CXX14_DETAIL_NOEXCEPT;
+inline void exception_ptr_abi_create(void *__storage) throw();
+inline void exception_ptr_abi_copy(void *__dst, const void *__src) throw();
+inline void exception_ptr_abi_assign(void *__dst, const void *__src) throw();
+inline void exception_ptr_abi_move(void *__dst, const void *__src) throw();
+inline void exception_ptr_abi_destroy(void *__storage) throw();
+inline void exception_ptr_abi_swap(void *__lhs, void *__rhs) throw();
+inline bool exception_ptr_abi_equal(const void *__lhs, const void *__rhs) throw();
+inline bool exception_ptr_abi_to_bool(const void *__storage) throw();
+inline void exception_ptr_abi_current(void *__storage) throw();
 inline void exception_ptr_abi_rethrow(const void *__storage);
-inline const void *exception_ptr_abi_type(const void *__storage) CXX14_DETAIL_NOEXCEPT;
+inline const void *exception_ptr_abi_type(const void *__storage) throw();
 
 inline void
-exception_ptr_abi_create(void *__storage) CXX14_DETAIL_NOEXCEPT
+exception_ptr_abi_create(void *__storage) throw()
 {
   *static_cast<void **>(__storage) = 0;
 }
 
 inline void
-exception_ptr_abi_copy(void *__dst, const void *__src) CXX14_DETAIL_NOEXCEPT
+exception_ptr_abi_copy(void *__dst, const void *__src) throw()
 {
 #if CXX14_EP_BACKEND_ID == CXX14_EP_BACKEND_HOST_LIBSTDCXX
   ::cxx14::detail::exception::__host_exception_ptr_copy_construct(__dst, __src);
@@ -338,7 +337,7 @@ exception_ptr_abi_copy(void *__dst, const void *__src) CXX14_DETAIL_NOEXCEPT
 }
 
 inline void
-exception_ptr_abi_assign(void *__dst, const void *__src) CXX14_DETAIL_NOEXCEPT
+exception_ptr_abi_assign(void *__dst, const void *__src) throw()
 {
   if (__dst == __src)
     return;
@@ -347,14 +346,14 @@ exception_ptr_abi_assign(void *__dst, const void *__src) CXX14_DETAIL_NOEXCEPT
 }
 
 inline void
-exception_ptr_abi_move(void *__dst, const void *__src) CXX14_DETAIL_NOEXCEPT
+exception_ptr_abi_move(void *__dst, const void *__src) throw()
 {
   *static_cast<void **>(__dst) = *static_cast<void *const *>(__src);
   *static_cast<void **>(const_cast<void *>(__src)) = 0;
 }
 
 inline void
-exception_ptr_abi_destroy(void *__storage) CXX14_DETAIL_NOEXCEPT
+exception_ptr_abi_destroy(void *__storage) throw()
 {
   void *__obj = *static_cast<void *const *>(__storage);
   if (!__obj)
@@ -368,7 +367,7 @@ exception_ptr_abi_destroy(void *__storage) CXX14_DETAIL_NOEXCEPT
 }
 
 inline void
-exception_ptr_abi_swap(void *__lhs, void *__rhs) CXX14_DETAIL_NOEXCEPT
+exception_ptr_abi_swap(void *__lhs, void *__rhs) throw()
 {
   void *__tmp = *static_cast<void **>(__lhs);
   *static_cast<void **>(__lhs) = *static_cast<void **>(__rhs);
@@ -376,20 +375,20 @@ exception_ptr_abi_swap(void *__lhs, void *__rhs) CXX14_DETAIL_NOEXCEPT
 }
 
 inline bool
-exception_ptr_abi_equal(const void *__lhs, const void *__rhs) CXX14_DETAIL_NOEXCEPT
+exception_ptr_abi_equal(const void *__lhs, const void *__rhs) throw()
 {
   return *static_cast<void *const *>(__lhs)
          == *static_cast<void *const *>(__rhs);
 }
 
 inline bool
-exception_ptr_abi_to_bool(const void *__storage) CXX14_DETAIL_NOEXCEPT
+exception_ptr_abi_to_bool(const void *__storage) throw()
 {
   return *static_cast<void *const *>(__storage) != 0;
 }
 
 inline void
-exception_ptr_abi_current(void *__storage) CXX14_DETAIL_NOEXCEPT
+exception_ptr_abi_current(void *__storage) throw()
 {
 #if CXX14_EP_BACKEND_ID == CXX14_EP_BACKEND_LIBCXXABI
   *static_cast<void **>(__storage) =
@@ -426,7 +425,7 @@ exception_ptr_abi_rethrow(const void *__storage)
 }
 
 inline const void *
-exception_ptr_abi_type(const void *__storage) CXX14_DETAIL_NOEXCEPT
+exception_ptr_abi_type(const void *__storage) throw()
 {
   if (!*static_cast<void *const *>(__storage))
     return 0;

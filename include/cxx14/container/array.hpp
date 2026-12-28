@@ -28,7 +28,6 @@
 #define CXX14_CONTAINER_ARRAY_HPP 1
 
 
-#include <cxx14/detail/platform/compiler/noexcept_spec.hpp>
 
 #include <cstddef>
 #include <new>
@@ -54,12 +53,12 @@ struct __array_traits
 {
 	typedef _Tp _Type[_Nm];
 
-	static CXX14_DETAIL_CONSTEXPR _Tp &_S_ref(const _Type &__t, ::std::size_t __n)
+	static _Tp &_S_ref(const _Type &__t, ::std::size_t __n)
 	{
 		return const_cast<_Tp &>(__t[__n]);
 	}
 
-	static CXX14_DETAIL_CONSTEXPR _Tp *_S_ptr(const _Type &__t)
+	static _Tp *_S_ptr(const _Type &__t)
 	{
 		return const_cast<_Tp *>(__t);
 	}
@@ -72,12 +71,12 @@ struct __array_traits<_Tp, 0>
 	{
 	};
 
-	static CXX14_DETAIL_CONSTEXPR _Tp &_S_ref(const _Type &, ::std::size_t)
+	static _Tp &_S_ref(const _Type &, ::std::size_t)
 	{
 		return *static_cast<_Tp *>(0);
 	}
 
-	static CXX14_DETAIL_CONSTEXPR _Tp *_S_ptr(const _Type &)
+	static _Tp *_S_ptr(const _Type &)
 	{
 		return 0;
 	}
@@ -117,103 +116,103 @@ struct array
 	}
 
 	iterator
-	begin() CXX14_DETAIL_NOEXCEPT
+	begin() throw()
 	{
 		return iterator(data());
 	}
 
 	const_iterator
-	begin() const CXX14_DETAIL_NOEXCEPT
+	begin() const throw()
 	{
 		return const_iterator(data());
 	}
 
 	iterator
-	end() CXX14_DETAIL_NOEXCEPT
+	end() throw()
 	{
 		return iterator(data() + _Nm);
 	}
 
 	const_iterator
-	end() const CXX14_DETAIL_NOEXCEPT
+	end() const throw()
 	{
 		return const_iterator(data() + _Nm);
 	}
 
 	reverse_iterator
-	rbegin() CXX14_DETAIL_NOEXCEPT
+	rbegin() throw()
 	{
 		return reverse_iterator(end());
 	}
 
 	const_reverse_iterator
-	rbegin() const CXX14_DETAIL_NOEXCEPT
+	rbegin() const throw()
 	{
 		return const_reverse_iterator(end());
 	}
 
 	reverse_iterator
-	rend() CXX14_DETAIL_NOEXCEPT
+	rend() throw()
 	{
 		return reverse_iterator(begin());
 	}
 
 	const_reverse_iterator
-	rend() const CXX14_DETAIL_NOEXCEPT
+	rend() const throw()
 	{
 		return const_reverse_iterator(begin());
 	}
 
 	const_iterator
-	cbegin() const CXX14_DETAIL_NOEXCEPT
+	cbegin() const throw()
 	{
 		return const_iterator(data());
 	}
 
 	const_iterator
-	cend() const CXX14_DETAIL_NOEXCEPT
+	cend() const throw()
 	{
 		return const_iterator(data() + _Nm);
 	}
 
 	const_reverse_iterator
-	crbegin() const CXX14_DETAIL_NOEXCEPT
+	crbegin() const throw()
 	{
 		return const_reverse_iterator(end());
 	}
 
 	const_reverse_iterator
-	crend() const CXX14_DETAIL_NOEXCEPT
+	crend() const throw()
 	{
 		return const_reverse_iterator(begin());
 	}
 
-	CXX14_DETAIL_CONSTEXPR size_type
-	size() const CXX14_DETAIL_NOEXCEPT
+ size_type
+	size() const throw()
 	{
 		return _Nm;
 	}
 
-	CXX14_DETAIL_CONSTEXPR size_type
-	max_size() const CXX14_DETAIL_NOEXCEPT
+ size_type
+	max_size() const throw()
 	{
 		return _Nm;
 	}
 
-	CXX14_DETAIL_CONSTEXPR bool
-	empty() const CXX14_DETAIL_NOEXCEPT
+ bool
+	empty() const throw()
 	{
 		return size() == 0;
 	}
 
 	reference
-	operator[](size_type __n) CXX14_DETAIL_NOEXCEPT
+	operator[](size_type __n) throw()
 	{
 		return _AT_Type::_S_ref(_M_elems, __n);
 	}
 
-	CXX14_DETAIL_CONSTEXPR const_reference
-	operator[](size_type __n) const CXX14_DETAIL_NOEXCEPT
+ const_reference
+	operator[](size_type __n) const throw()
 	{
 		return _AT_Type::_S_ref(_M_elems, __n);
 	}
@@ -226,7 +225,7 @@ struct array
 		return _AT_Type::_S_ref(_M_elems, __n);
 	}
 
-	CXX14_DETAIL_CONSTEXPR const_reference
+ const_reference
 	at(size_type __n) const
 	{
 		if (__n >= _Nm)
@@ -235,37 +234,37 @@ struct array
 	}
 
 	reference
-	front() CXX14_DETAIL_NOEXCEPT
+	front() throw()
 	{
 		return _AT_Type::_S_ref(_M_elems, 0);
 	}
 
-	CXX14_DETAIL_CONSTEXPR const_reference
-	front() const CXX14_DETAIL_NOEXCEPT
+ const_reference
+	front() const throw()
 	{
 		return _AT_Type::_S_ref(_M_elems, 0);
 	}
 
 	reference
-	back() CXX14_DETAIL_NOEXCEPT
+	back() throw()
 	{
 		return _AT_Type::_S_ref(_M_elems, _Nm - 1);
 	}
 
-	CXX14_DETAIL_CONSTEXPR const_reference
-	back() const CXX14_DETAIL_NOEXCEPT
+ const_reference
+	back() const throw()
 	{
 		return _AT_Type::_S_ref(_M_elems, _Nm - 1);
 	}
 
 	pointer
-	data() CXX14_DETAIL_NOEXCEPT
+	data() throw()
 	{
 		return _AT_Type::_S_ptr(_M_elems);
 	}
 
 	const_pointer
-	data() const CXX14_DETAIL_NOEXCEPT
+	data() const throw()
 	{
 		return _AT_Type::_S_ptr(_M_elems);
 	}
@@ -338,16 +337,16 @@ public:
 };
 
 template < ::std::size_t _Int, typename _Tp, ::std::size_t _Nm>
-CXX14_DETAIL_CONSTEXPR inline _Tp &
-get(array<_Tp, _Nm> &__arr) CXX14_DETAIL_NOEXCEPT
+inline _Tp &
+get(array<_Tp, _Nm> &__arr) throw()
 {
 	CXX14_STATIC_ASSERT_DEPENDENT(_Int < _Nm, get_index_out_of_bounds);
 	return array<_Tp, _Nm>::_AT_Type::_S_ref(__arr._M_elems, _Int);
 }
 
 template < ::std::size_t _Int, typename _Tp, ::std::size_t _Nm>
-CXX14_DETAIL_CONSTEXPR inline const _Tp &
-get(const array<_Tp, _Nm> &__arr) CXX14_DETAIL_NOEXCEPT
+inline const _Tp &
+get(const array<_Tp, _Nm> &__arr) throw()
 {
 	CXX14_STATIC_ASSERT_DEPENDENT(_Int < _Nm, get_index_out_of_bounds_const);
 	return array<_Tp, _Nm>::_AT_Type::_S_ref(__arr._M_elems, _Int);
@@ -355,7 +354,7 @@ get(const array<_Tp, _Nm> &__arr) CXX14_DETAIL_NOEXCEPT
 
 template < ::std::size_t _Int, typename _Tp, ::std::size_t _Nm>
 inline tag<_Tp>
-get(const tag<array<_Tp, _Nm> > &__arr) CXX14_DETAIL_NOEXCEPT
+get(const tag<array<_Tp, _Nm> > &__arr) throw()
 {
 	CXX14_STATIC_ASSERT_DEPENDENT(_Int < _Nm, get_index_out_of_bounds);
 	return tag<_Tp>(__arr.get()[_Int]);

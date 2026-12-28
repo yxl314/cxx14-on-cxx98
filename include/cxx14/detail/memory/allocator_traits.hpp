@@ -28,7 +28,6 @@
 #define CXX14_DETAIL_MEMORY_ALLOCATOR_TRAITS_HPP 1
 
 
-#include <cxx14/detail/platform/compiler/noexcept_spec.hpp>
 
 #include <cstddef>
 #include <limits>
@@ -248,7 +247,7 @@ struct allocator_traits
   { __a.deallocate(__p, __n); }
 
   static size_type
-  max_size(const _Alloc& __a) CXX14_DETAIL_NOEXCEPT
+  max_size(const _Alloc& __a) throw()
   {
     return _S_max_size(__a,
 	cxx14::integral_constant<bool, __alloc_has_max_size<_Alloc>::value>());

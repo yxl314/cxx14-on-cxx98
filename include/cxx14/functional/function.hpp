@@ -28,7 +28,6 @@
 #define CXX14_FUNCTIONAL_FUNCTION_HPP 1
 
 
-#include <cxx14/detail/platform/compiler/noexcept_spec.hpp>
 #include <cxx14/detail/platform/compiler/override_spec.hpp>
 
 #include <cxx14/detail/platform/platform.hpp>
@@ -62,10 +61,10 @@ namespace cxx14
 class bad_function_call : public ::std::exception
 {
 public:
-  virtual ~bad_function_call() CXX14_DETAIL_NOEXCEPT { }
+  virtual ~bad_function_call() throw() { }
 
   virtual const char*
-  what() const CXX14_DETAIL_NOEXCEPT CXX14_DETAIL_OVERRIDE
+  what() const throw()
   {
     return "bad_function_call";
   }
@@ -2671,7 +2670,7 @@ class function<_Res()>
 public:
   typedef _Res result_type;
 
-  function() CXX14_DETAIL_NOEXCEPT : _Function_base(), _M_invoker(0) { }
+  function() throw() : _Function_base(), _M_invoker(0) { }
 
   function(const function& __f)
       : _Function_base(), _M_invoker(__f._M_invoker)
@@ -2681,7 +2680,7 @@ public:
     this->_M_manager = __f._M_manager;
   }
 
-  function(const cxx14::tag<function>& __f) CXX14_DETAIL_NOEXCEPT
+  function(const cxx14::tag<function>& __f) throw()
       : _Function_base(), _M_invoker(__f.get()._M_invoker)
   {
     this->_M_functor = __f.get()._M_functor;
@@ -2721,7 +2720,7 @@ public:
   }
 
   function&
-  operator=(const cxx14::tag<function>& __f) CXX14_DETAIL_NOEXCEPT
+  operator=(const cxx14::tag<function>& __f) throw()
   {
     function __tmp(__f);
     this->swap(__tmp);
@@ -2730,7 +2729,7 @@ public:
 
   template <typename _Functor>
   function&
-  operator=(reference_wrapper<_Functor> __f) CXX14_DETAIL_NOEXCEPT
+  operator=(reference_wrapper<_Functor> __f) throw()
   {
     function(__f).swap(*this);
     return *this;
@@ -2749,7 +2748,7 @@ public:
   }
 
   void
-  swap(function& __f) CXX14_DETAIL_NOEXCEPT
+  swap(function& __f) throw()
   {
     _Any_data __tmp_functor = this->_M_functor;
     _Manager_type __tmp_manager = this->_M_manager;
@@ -2764,7 +2763,7 @@ public:
 
   typedef void (function::*_Bool_type)() const;
   void _Bool_dummy() const { }
-  operator _Bool_type() const CXX14_DETAIL_NOEXCEPT
+  operator _Bool_type() const throw()
   { return !this->_M_empty() ? &function::_Bool_dummy : 0; }
 
   _Res
@@ -2777,7 +2776,7 @@ public:
 
 #if CXX14_HAS_RTTI
   const ::std::type_info&
-  target_type() const CXX14_DETAIL_NOEXCEPT
+  target_type() const throw()
   {
     if (this->_M_empty())
       return typeid(void);
@@ -2788,7 +2787,7 @@ public:
 
   template <typename _Tp>
   _Tp*
-  target() CXX14_DETAIL_NOEXCEPT
+  target() throw()
   {
     if (this->_M_empty() || target_type() != typeid(_Tp))
       return 0;
@@ -2799,7 +2798,7 @@ public:
 
   template <typename _Tp>
   const _Tp*
-  target() const CXX14_DETAIL_NOEXCEPT
+  target() const throw()
   {
     if (this->_M_empty() || target_type() != typeid(_Tp))
       return 0;
@@ -2865,7 +2864,7 @@ public:
   typedef _Res result_type;
   typedef _A1 argument_type;
 
-  function() CXX14_DETAIL_NOEXCEPT : _Function_base(), _M_invoker(0) { }
+  function() throw() : _Function_base(), _M_invoker(0) { }
 
   function(const function& __f)
       : _Function_base(), _M_invoker(__f._M_invoker)
@@ -2875,7 +2874,7 @@ public:
     this->_M_manager = __f._M_manager;
   }
 
-  function(const cxx14::tag<function>& __f) CXX14_DETAIL_NOEXCEPT
+  function(const cxx14::tag<function>& __f) throw()
       : _Function_base(), _M_invoker(__f.get()._M_invoker)
   {
     this->_M_functor = __f.get()._M_functor;
@@ -2915,7 +2914,7 @@ public:
   }
 
   function&
-  operator=(const cxx14::tag<function>& __f) CXX14_DETAIL_NOEXCEPT
+  operator=(const cxx14::tag<function>& __f) throw()
   {
     function __tmp(__f);
     this->swap(__tmp);
@@ -2924,7 +2923,7 @@ public:
 
   template <typename _Functor>
   function&
-  operator=(reference_wrapper<_Functor> __f) CXX14_DETAIL_NOEXCEPT
+  operator=(reference_wrapper<_Functor> __f) throw()
   {
     function(__f).swap(*this);
     return *this;
@@ -2943,7 +2942,7 @@ public:
   }
 
   void
-  swap(function& __f) CXX14_DETAIL_NOEXCEPT
+  swap(function& __f) throw()
   {
     _Any_data __tmp_functor = this->_M_functor;
     _Manager_type __tmp_manager = this->_M_manager;
@@ -2958,7 +2957,7 @@ public:
 
   typedef void (function::*_Bool_type)() const;
   void _Bool_dummy() const { }
-  operator _Bool_type() const CXX14_DETAIL_NOEXCEPT
+  operator _Bool_type() const throw()
   { return !this->_M_empty() ? &function::_Bool_dummy : 0; }
 
   _Res
@@ -2971,7 +2970,7 @@ public:
 
 #if CXX14_HAS_RTTI
   const ::std::type_info&
-  target_type() const CXX14_DETAIL_NOEXCEPT
+  target_type() const throw()
   {
     if (this->_M_empty())
       return typeid(void);
@@ -2982,7 +2981,7 @@ public:
 
   template <typename _Tp>
   _Tp*
-  target() CXX14_DETAIL_NOEXCEPT
+  target() throw()
   {
     if (this->_M_empty() || target_type() != typeid(_Tp))
       return 0;
@@ -2993,7 +2992,7 @@ public:
 
   template <typename _Tp>
   const _Tp*
-  target() const CXX14_DETAIL_NOEXCEPT
+  target() const throw()
   {
     if (this->_M_empty() || target_type() != typeid(_Tp))
       return 0;
@@ -3060,7 +3059,7 @@ public:
   typedef _A1 first_argument_type;
   typedef _A2 second_argument_type;
 
-  function() CXX14_DETAIL_NOEXCEPT : _Function_base(), _M_invoker(0) { }
+  function() throw() : _Function_base(), _M_invoker(0) { }
 
   function(const function& __f)
       : _Function_base(), _M_invoker(__f._M_invoker)
@@ -3070,7 +3069,7 @@ public:
     this->_M_manager = __f._M_manager;
   }
 
-  function(const cxx14::tag<function>& __f) CXX14_DETAIL_NOEXCEPT
+  function(const cxx14::tag<function>& __f) throw()
       : _Function_base(), _M_invoker(__f.get()._M_invoker)
   {
     this->_M_functor = __f.get()._M_functor;
@@ -3110,7 +3109,7 @@ public:
   }
 
   function&
-  operator=(const cxx14::tag<function>& __f) CXX14_DETAIL_NOEXCEPT
+  operator=(const cxx14::tag<function>& __f) throw()
   {
     function __tmp(__f);
     this->swap(__tmp);
@@ -3119,7 +3118,7 @@ public:
 
   template <typename _Functor>
   function&
-  operator=(reference_wrapper<_Functor> __f) CXX14_DETAIL_NOEXCEPT
+  operator=(reference_wrapper<_Functor> __f) throw()
   {
     function(__f).swap(*this);
     return *this;
@@ -3138,7 +3137,7 @@ public:
   }
 
   void
-  swap(function& __f) CXX14_DETAIL_NOEXCEPT
+  swap(function& __f) throw()
   {
     _Any_data __tmp_functor = this->_M_functor;
     _Manager_type __tmp_manager = this->_M_manager;
@@ -3153,7 +3152,7 @@ public:
 
   typedef void (function::*_Bool_type)() const;
   void _Bool_dummy() const { }
-  operator _Bool_type() const CXX14_DETAIL_NOEXCEPT
+  operator _Bool_type() const throw()
   { return !this->_M_empty() ? &function::_Bool_dummy : 0; }
 
   _Res
@@ -3166,7 +3165,7 @@ public:
 
 #if CXX14_HAS_RTTI
   const ::std::type_info&
-  target_type() const CXX14_DETAIL_NOEXCEPT
+  target_type() const throw()
   {
     if (this->_M_empty())
       return typeid(void);
@@ -3177,7 +3176,7 @@ public:
 
   template <typename _Tp>
   _Tp*
-  target() CXX14_DETAIL_NOEXCEPT
+  target() throw()
   {
     if (this->_M_empty() || target_type() != typeid(_Tp))
       return 0;
@@ -3188,7 +3187,7 @@ public:
 
   template <typename _Tp>
   const _Tp*
-  target() const CXX14_DETAIL_NOEXCEPT
+  target() const throw()
   {
     if (this->_M_empty() || target_type() != typeid(_Tp))
       return 0;
@@ -3253,7 +3252,7 @@ class function<_Res(_A1, _A2, _A3)>
 public:
   typedef _Res result_type;
 
-  function() CXX14_DETAIL_NOEXCEPT : _Function_base(), _M_invoker(0) { }
+  function() throw() : _Function_base(), _M_invoker(0) { }
 
   function(const function& __f)
       : _Function_base(), _M_invoker(__f._M_invoker)
@@ -3263,7 +3262,7 @@ public:
     this->_M_manager = __f._M_manager;
   }
 
-  function(const cxx14::tag<function>& __f) CXX14_DETAIL_NOEXCEPT
+  function(const cxx14::tag<function>& __f) throw()
       : _Function_base(), _M_invoker(__f.get()._M_invoker)
   {
     this->_M_functor = __f.get()._M_functor;
@@ -3303,7 +3302,7 @@ public:
   }
 
   function&
-  operator=(const cxx14::tag<function>& __f) CXX14_DETAIL_NOEXCEPT
+  operator=(const cxx14::tag<function>& __f) throw()
   {
     function __tmp(__f);
     this->swap(__tmp);
@@ -3312,7 +3311,7 @@ public:
 
   template <typename _Functor>
   function&
-  operator=(reference_wrapper<_Functor> __f) CXX14_DETAIL_NOEXCEPT
+  operator=(reference_wrapper<_Functor> __f) throw()
   {
     function(__f).swap(*this);
     return *this;
@@ -3331,7 +3330,7 @@ public:
   }
 
   void
-  swap(function& __f) CXX14_DETAIL_NOEXCEPT
+  swap(function& __f) throw()
   {
     _Any_data __tmp_functor = this->_M_functor;
     _Manager_type __tmp_manager = this->_M_manager;
@@ -3346,7 +3345,7 @@ public:
 
   typedef void (function::*_Bool_type)() const;
   void _Bool_dummy() const { }
-  operator _Bool_type() const CXX14_DETAIL_NOEXCEPT
+  operator _Bool_type() const throw()
   { return !this->_M_empty() ? &function::_Bool_dummy : 0; }
 
   _Res
@@ -3359,7 +3358,7 @@ public:
 
 #if CXX14_HAS_RTTI
   const ::std::type_info&
-  target_type() const CXX14_DETAIL_NOEXCEPT
+  target_type() const throw()
   {
     if (this->_M_empty())
       return typeid(void);
@@ -3370,7 +3369,7 @@ public:
 
   template <typename _Tp>
   _Tp*
-  target() CXX14_DETAIL_NOEXCEPT
+  target() throw()
   {
     if (this->_M_empty() || target_type() != typeid(_Tp))
       return 0;
@@ -3381,7 +3380,7 @@ public:
 
   template <typename _Tp>
   const _Tp*
-  target() const CXX14_DETAIL_NOEXCEPT
+  target() const throw()
   {
     if (this->_M_empty() || target_type() != typeid(_Tp))
       return 0;
@@ -3446,7 +3445,7 @@ class function<_Res(_A1, _A2, _A3, _A4)>
 public:
   typedef _Res result_type;
 
-  function() CXX14_DETAIL_NOEXCEPT : _Function_base(), _M_invoker(0) { }
+  function() throw() : _Function_base(), _M_invoker(0) { }
 
   function(const function& __f)
       : _Function_base(), _M_invoker(__f._M_invoker)
@@ -3456,7 +3455,7 @@ public:
     this->_M_manager = __f._M_manager;
   }
 
-  function(const cxx14::tag<function>& __f) CXX14_DETAIL_NOEXCEPT
+  function(const cxx14::tag<function>& __f) throw()
       : _Function_base(), _M_invoker(__f.get()._M_invoker)
   {
     this->_M_functor = __f.get()._M_functor;
@@ -3496,7 +3495,7 @@ public:
   }
 
   function&
-  operator=(const cxx14::tag<function>& __f) CXX14_DETAIL_NOEXCEPT
+  operator=(const cxx14::tag<function>& __f) throw()
   {
     function __tmp(__f);
     this->swap(__tmp);
@@ -3505,7 +3504,7 @@ public:
 
   template <typename _Functor>
   function&
-  operator=(reference_wrapper<_Functor> __f) CXX14_DETAIL_NOEXCEPT
+  operator=(reference_wrapper<_Functor> __f) throw()
   {
     function(__f).swap(*this);
     return *this;
@@ -3524,7 +3523,7 @@ public:
   }
 
   void
-  swap(function& __f) CXX14_DETAIL_NOEXCEPT
+  swap(function& __f) throw()
   {
     _Any_data __tmp_functor = this->_M_functor;
     _Manager_type __tmp_manager = this->_M_manager;
@@ -3539,7 +3538,7 @@ public:
 
   typedef void (function::*_Bool_type)() const;
   void _Bool_dummy() const { }
-  operator _Bool_type() const CXX14_DETAIL_NOEXCEPT
+  operator _Bool_type() const throw()
   { return !this->_M_empty() ? &function::_Bool_dummy : 0; }
 
   _Res
@@ -3552,7 +3551,7 @@ public:
 
 #if CXX14_HAS_RTTI
   const ::std::type_info&
-  target_type() const CXX14_DETAIL_NOEXCEPT
+  target_type() const throw()
   {
     if (this->_M_empty())
       return typeid(void);
@@ -3563,7 +3562,7 @@ public:
 
   template <typename _Tp>
   _Tp*
-  target() CXX14_DETAIL_NOEXCEPT
+  target() throw()
   {
     if (this->_M_empty() || target_type() != typeid(_Tp))
       return 0;
@@ -3574,7 +3573,7 @@ public:
 
   template <typename _Tp>
   const _Tp*
-  target() const CXX14_DETAIL_NOEXCEPT
+  target() const throw()
   {
     if (this->_M_empty() || target_type() != typeid(_Tp))
       return 0;
@@ -3639,7 +3638,7 @@ class function<_Res(_A1, _A2, _A3, _A4, _A5)>
 public:
   typedef _Res result_type;
 
-  function() CXX14_DETAIL_NOEXCEPT : _Function_base(), _M_invoker(0) { }
+  function() throw() : _Function_base(), _M_invoker(0) { }
 
   function(const function& __f)
       : _Function_base(), _M_invoker(__f._M_invoker)
@@ -3649,7 +3648,7 @@ public:
     this->_M_manager = __f._M_manager;
   }
 
-  function(const cxx14::tag<function>& __f) CXX14_DETAIL_NOEXCEPT
+  function(const cxx14::tag<function>& __f) throw()
       : _Function_base(), _M_invoker(__f.get()._M_invoker)
   {
     this->_M_functor = __f.get()._M_functor;
@@ -3689,7 +3688,7 @@ public:
   }
 
   function&
-  operator=(const cxx14::tag<function>& __f) CXX14_DETAIL_NOEXCEPT
+  operator=(const cxx14::tag<function>& __f) throw()
   {
     function __tmp(__f);
     this->swap(__tmp);
@@ -3698,7 +3697,7 @@ public:
 
   template <typename _Functor>
   function&
-  operator=(reference_wrapper<_Functor> __f) CXX14_DETAIL_NOEXCEPT
+  operator=(reference_wrapper<_Functor> __f) throw()
   {
     function(__f).swap(*this);
     return *this;
@@ -3717,7 +3716,7 @@ public:
   }
 
   void
-  swap(function& __f) CXX14_DETAIL_NOEXCEPT
+  swap(function& __f) throw()
   {
     _Any_data __tmp_functor = this->_M_functor;
     _Manager_type __tmp_manager = this->_M_manager;
@@ -3732,7 +3731,7 @@ public:
 
   typedef void (function::*_Bool_type)() const;
   void _Bool_dummy() const { }
-  operator _Bool_type() const CXX14_DETAIL_NOEXCEPT
+  operator _Bool_type() const throw()
   { return !this->_M_empty() ? &function::_Bool_dummy : 0; }
 
   _Res
@@ -3745,7 +3744,7 @@ public:
 
 #if CXX14_HAS_RTTI
   const ::std::type_info&
-  target_type() const CXX14_DETAIL_NOEXCEPT
+  target_type() const throw()
   {
     if (this->_M_empty())
       return typeid(void);
@@ -3756,7 +3755,7 @@ public:
 
   template <typename _Tp>
   _Tp*
-  target() CXX14_DETAIL_NOEXCEPT
+  target() throw()
   {
     if (this->_M_empty() || target_type() != typeid(_Tp))
       return 0;
@@ -3767,7 +3766,7 @@ public:
 
   template <typename _Tp>
   const _Tp*
-  target() const CXX14_DETAIL_NOEXCEPT
+  target() const throw()
   {
     if (this->_M_empty() || target_type() != typeid(_Tp))
       return 0;
@@ -3832,7 +3831,7 @@ class function<_Res(_A1, _A2, _A3, _A4, _A5, _A6)>
 public:
   typedef _Res result_type;
 
-  function() CXX14_DETAIL_NOEXCEPT : _Function_base(), _M_invoker(0) { }
+  function() throw() : _Function_base(), _M_invoker(0) { }
 
   function(const function& __f)
       : _Function_base(), _M_invoker(__f._M_invoker)
@@ -3842,7 +3841,7 @@ public:
     this->_M_manager = __f._M_manager;
   }
 
-  function(const cxx14::tag<function>& __f) CXX14_DETAIL_NOEXCEPT
+  function(const cxx14::tag<function>& __f) throw()
       : _Function_base(), _M_invoker(__f.get()._M_invoker)
   {
     this->_M_functor = __f.get()._M_functor;
@@ -3882,7 +3881,7 @@ public:
   }
 
   function&
-  operator=(const cxx14::tag<function>& __f) CXX14_DETAIL_NOEXCEPT
+  operator=(const cxx14::tag<function>& __f) throw()
   {
     function __tmp(__f);
     this->swap(__tmp);
@@ -3891,7 +3890,7 @@ public:
 
   template <typename _Functor>
   function&
-  operator=(reference_wrapper<_Functor> __f) CXX14_DETAIL_NOEXCEPT
+  operator=(reference_wrapper<_Functor> __f) throw()
   {
     function(__f).swap(*this);
     return *this;
@@ -3910,7 +3909,7 @@ public:
   }
 
   void
-  swap(function& __f) CXX14_DETAIL_NOEXCEPT
+  swap(function& __f) throw()
   {
     _Any_data __tmp_functor = this->_M_functor;
     _Manager_type __tmp_manager = this->_M_manager;
@@ -3925,7 +3924,7 @@ public:
 
   typedef void (function::*_Bool_type)() const;
   void _Bool_dummy() const { }
-  operator _Bool_type() const CXX14_DETAIL_NOEXCEPT
+  operator _Bool_type() const throw()
   { return !this->_M_empty() ? &function::_Bool_dummy : 0; }
 
   _Res
@@ -3938,7 +3937,7 @@ public:
 
 #if CXX14_HAS_RTTI
   const ::std::type_info&
-  target_type() const CXX14_DETAIL_NOEXCEPT
+  target_type() const throw()
   {
     if (this->_M_empty())
       return typeid(void);
@@ -3949,7 +3948,7 @@ public:
 
   template <typename _Tp>
   _Tp*
-  target() CXX14_DETAIL_NOEXCEPT
+  target() throw()
   {
     if (this->_M_empty() || target_type() != typeid(_Tp))
       return 0;
@@ -3960,7 +3959,7 @@ public:
 
   template <typename _Tp>
   const _Tp*
-  target() const CXX14_DETAIL_NOEXCEPT
+  target() const throw()
   {
     if (this->_M_empty() || target_type() != typeid(_Tp))
       return 0;
@@ -4025,7 +4024,7 @@ class function<_Res(_A1, _A2, _A3, _A4, _A5, _A6, _A7)>
 public:
   typedef _Res result_type;
 
-  function() CXX14_DETAIL_NOEXCEPT : _Function_base(), _M_invoker(0) { }
+  function() throw() : _Function_base(), _M_invoker(0) { }
 
   function(const function& __f)
       : _Function_base(), _M_invoker(__f._M_invoker)
@@ -4035,7 +4034,7 @@ public:
     this->_M_manager = __f._M_manager;
   }
 
-  function(const cxx14::tag<function>& __f) CXX14_DETAIL_NOEXCEPT
+  function(const cxx14::tag<function>& __f) throw()
       : _Function_base(), _M_invoker(__f.get()._M_invoker)
   {
     this->_M_functor = __f.get()._M_functor;
@@ -4075,7 +4074,7 @@ public:
   }
 
   function&
-  operator=(const cxx14::tag<function>& __f) CXX14_DETAIL_NOEXCEPT
+  operator=(const cxx14::tag<function>& __f) throw()
   {
     function __tmp(__f);
     this->swap(__tmp);
@@ -4084,7 +4083,7 @@ public:
 
   template <typename _Functor>
   function&
-  operator=(reference_wrapper<_Functor> __f) CXX14_DETAIL_NOEXCEPT
+  operator=(reference_wrapper<_Functor> __f) throw()
   {
     function(__f).swap(*this);
     return *this;
@@ -4103,7 +4102,7 @@ public:
   }
 
   void
-  swap(function& __f) CXX14_DETAIL_NOEXCEPT
+  swap(function& __f) throw()
   {
     _Any_data __tmp_functor = this->_M_functor;
     _Manager_type __tmp_manager = this->_M_manager;
@@ -4118,7 +4117,7 @@ public:
 
   typedef void (function::*_Bool_type)() const;
   void _Bool_dummy() const { }
-  operator _Bool_type() const CXX14_DETAIL_NOEXCEPT
+  operator _Bool_type() const throw()
   { return !this->_M_empty() ? &function::_Bool_dummy : 0; }
 
   _Res
@@ -4131,7 +4130,7 @@ public:
 
 #if CXX14_HAS_RTTI
   const ::std::type_info&
-  target_type() const CXX14_DETAIL_NOEXCEPT
+  target_type() const throw()
   {
     if (this->_M_empty())
       return typeid(void);
@@ -4142,7 +4141,7 @@ public:
 
   template <typename _Tp>
   _Tp*
-  target() CXX14_DETAIL_NOEXCEPT
+  target() throw()
   {
     if (this->_M_empty() || target_type() != typeid(_Tp))
       return 0;
@@ -4153,7 +4152,7 @@ public:
 
   template <typename _Tp>
   const _Tp*
-  target() const CXX14_DETAIL_NOEXCEPT
+  target() const throw()
   {
     if (this->_M_empty() || target_type() != typeid(_Tp))
       return 0;
@@ -4218,7 +4217,7 @@ class function<_Res(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)>
 public:
   typedef _Res result_type;
 
-  function() CXX14_DETAIL_NOEXCEPT : _Function_base(), _M_invoker(0) { }
+  function() throw() : _Function_base(), _M_invoker(0) { }
 
   function(const function& __f)
       : _Function_base(), _M_invoker(__f._M_invoker)
@@ -4228,7 +4227,7 @@ public:
     this->_M_manager = __f._M_manager;
   }
 
-  function(const cxx14::tag<function>& __f) CXX14_DETAIL_NOEXCEPT
+  function(const cxx14::tag<function>& __f) throw()
       : _Function_base(), _M_invoker(__f.get()._M_invoker)
   {
     this->_M_functor = __f.get()._M_functor;
@@ -4268,7 +4267,7 @@ public:
   }
 
   function&
-  operator=(const cxx14::tag<function>& __f) CXX14_DETAIL_NOEXCEPT
+  operator=(const cxx14::tag<function>& __f) throw()
   {
     function __tmp(__f);
     this->swap(__tmp);
@@ -4277,7 +4276,7 @@ public:
 
   template <typename _Functor>
   function&
-  operator=(reference_wrapper<_Functor> __f) CXX14_DETAIL_NOEXCEPT
+  operator=(reference_wrapper<_Functor> __f) throw()
   {
     function(__f).swap(*this);
     return *this;
@@ -4296,7 +4295,7 @@ public:
   }
 
   void
-  swap(function& __f) CXX14_DETAIL_NOEXCEPT
+  swap(function& __f) throw()
   {
     _Any_data __tmp_functor = this->_M_functor;
     _Manager_type __tmp_manager = this->_M_manager;
@@ -4311,7 +4310,7 @@ public:
 
   typedef void (function::*_Bool_type)() const;
   void _Bool_dummy() const { }
-  operator _Bool_type() const CXX14_DETAIL_NOEXCEPT
+  operator _Bool_type() const throw()
   { return !this->_M_empty() ? &function::_Bool_dummy : 0; }
 
   _Res
@@ -4324,7 +4323,7 @@ public:
 
 #if CXX14_HAS_RTTI
   const ::std::type_info&
-  target_type() const CXX14_DETAIL_NOEXCEPT
+  target_type() const throw()
   {
     if (this->_M_empty())
       return typeid(void);
@@ -4335,7 +4334,7 @@ public:
 
   template <typename _Tp>
   _Tp*
-  target() CXX14_DETAIL_NOEXCEPT
+  target() throw()
   {
     if (this->_M_empty() || target_type() != typeid(_Tp))
       return 0;
@@ -4346,7 +4345,7 @@ public:
 
   template <typename _Tp>
   const _Tp*
-  target() const CXX14_DETAIL_NOEXCEPT
+  target() const throw()
   {
     if (this->_M_empty() || target_type() != typeid(_Tp))
       return 0;
@@ -5293,7 +5292,7 @@ public:
 
 template <typename _Signature>
 inline void
-swap(function<_Signature>& __x, function<_Signature>& __y) CXX14_DETAIL_NOEXCEPT
+swap(function<_Signature>& __x, function<_Signature>& __y) throw()
 {
   __x.swap(__y);
 }

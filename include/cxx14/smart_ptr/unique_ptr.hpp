@@ -30,7 +30,6 @@
 #define CXX14_UNIQUE_PTR_H 1
 
 
-#include <cxx14/detail/platform/compiler/noexcept_spec.hpp>
 
 #include <cstddef>
 #include <cxx14/detail/smart_ptr/hash_include.hpp>
@@ -360,23 +359,23 @@ using std::size_t;
               >
 	{ };
 
-      CXX14_DETAIL_CONSTEXPR unique_ptr() CXX14_DETAIL_NOEXCEPT
+      unique_ptr() throw()
       : _M_t()
       { CXX14_UNIQUE_PTR_STATIC_ASSERT(!is_pointer<deleter_type>::value, uptr_no_fn_ptr,
 		     "constructed with null function pointer deleter"); }
 
       template<typename _Up>
-	CXX14_DETAIL_CONSTEXPR
+
 	unique_ptr(_Up,
 		   typename detail::smart_ptr::_Nullptr_ctor_enable<_Up>::type
 		   = detail::smart_ptr::_Nullptr_ctor_tag())
-	CXX14_DETAIL_NOEXCEPT
+	throw()
 	: _M_t()
 	{ CXX14_UNIQUE_PTR_STATIC_ASSERT(!is_pointer<deleter_type>::value, uptr_nullptr_ctor,
 		     "constructed with null function pointer deleter"); }
 
       explicit
-      unique_ptr(pointer __p) CXX14_DETAIL_NOEXCEPT
+      unique_ptr(pointer __p) throw()
       : _M_t()
       {
 	cxx14::get<0>(_M_t) = __p;
@@ -385,16 +384,16 @@ using std::size_t;
       }
 
       unique_ptr(pointer __p,
-	  typename detail::smart_ptr::_Deleter_arg<_Dp>::type __d) CXX14_DETAIL_NOEXCEPT
+	  typename detail::smart_ptr::_Deleter_arg<_Dp>::type __d) throw()
       : _M_t(__p, __d) { }
 
       unique_ptr(pointer __p,
-	  const cxx14::tag<typename remove_reference<deleter_type>::type>& __d) CXX14_DETAIL_NOEXCEPT
+	  const cxx14::tag<typename remove_reference<deleter_type>::type>& __d) throw()
       : _M_t(__p, __d.get())
       { CXX14_UNIQUE_PTR_STATIC_ASSERT(!is_reference<deleter_type>::value, uptr_rvalue_del,
 		      "rvalue deleter bound to reference"); }
 
-      unique_ptr(const cxx14::tag<unique_ptr>& __u) CXX14_DETAIL_NOEXCEPT
+      unique_ptr(const cxx14::tag<unique_ptr>& __u) throw()
       : _M_t(pointer(), __u.get().get_deleter())
       {
 	_Ops::move_from(_M_t, __u.get()._M_t);
@@ -408,20 +407,20 @@ using std::size_t;
 		       typename conditional<is_reference<_Dp>::value,
 					    is_same<_Ep, _Dp>,
 					    is_convertible<_Ep, _Dp> >::type
-		     >::value>::type* = 0) CXX14_DETAIL_NOEXCEPT
+		     >::value>::type* = 0) throw()
 	: _M_t(pointer(), __u.get().get_deleter())
 	{
 	  _Ops::adopt(_M_t, __u.get());
 	}
 
 
-      ~unique_ptr() CXX14_DETAIL_NOEXCEPT
+      ~unique_ptr() throw()
       {
 	_Ops::destroy(_M_t);
       }
 
       unique_ptr&
-      operator=(const cxx14::tag<unique_ptr>& __u) CXX14_DETAIL_NOEXCEPT
+      operator=(const cxx14::tag<unique_ptr>& __u) throw()
       {
 	_Ops::assign_from(_M_t, __u.get()._M_t);
 	return *this;
@@ -433,14 +432,14 @@ using std::size_t;
           is_convertible<_Ep, deleter_type>
           >::value,
           unique_ptr&>::type
-	operator=(const cxx14::tag<unique_ptr<_Up, _Ep> >& __u) CXX14_DETAIL_NOEXCEPT
+	operator=(const cxx14::tag<unique_ptr<_Up, _Ep> >& __u) throw()
 	{
 	  _Ops::adopt_from(_M_t, __u.get());
 	  return *this;
 	}
 
       unique_ptr&
-      operator=(detail::smart_ptr::nullptr_t) CXX14_DETAIL_NOEXCEPT
+      operator=(detail::smart_ptr::nullptr_t) throw()
       {
 	reset();
 	return *this;
@@ -454,37 +453,37 @@ using std::size_t;
       }
 
       pointer
-      operator->() const CXX14_DETAIL_NOEXCEPT
+      operator->() const throw()
       {
 	return get();
       }
 
       pointer
-      get() const CXX14_DETAIL_NOEXCEPT
+      get() const throw()
       { return _Ops::get(_M_t); }
 
       typename add_lvalue_reference<deleter_type>::type
-      get_deleter() CXX14_DETAIL_NOEXCEPT
+      get_deleter() throw()
       { return _Ops::get_deleter(_M_t); }
 
       typename detail::smart_ptr::_Const_deleter_ref<deleter_type>::type
-      get_deleter() const CXX14_DETAIL_NOEXCEPT
+      get_deleter() const throw()
       { return _Ops::get_deleter(_M_t); }
 
       typedef void (unique_ptr::*_UnspecifiedBoolType)() const;
-      operator _UnspecifiedBoolType() const CXX14_DETAIL_NOEXCEPT
+      operator _UnspecifiedBoolType() const throw()
       { return _M_bool() ? &unique_ptr::_M_bool_dummy : 0; }
 
       pointer
-      release() CXX14_DETAIL_NOEXCEPT
+      release() throw()
       { return _Ops::release(_M_t); }
 
       void
-      reset(pointer __p = pointer()) CXX14_DETAIL_NOEXCEPT
+      reset(pointer __p = pointer()) throw()
       { _Ops::reset(_M_t, __p); }
 
       void
-      swap(unique_ptr& __u) CXX14_DETAIL_NOEXCEPT
+      swap(unique_ptr& __u) throw()
       { _Ops::swap_storage(_M_t, __u._M_t); }
 
     private:
@@ -582,17 +581,17 @@ using std::size_t;
         _S_to_pointer(_Up __p)
         { return _S_to_pointer(__p, _Is_null_pointer_const<_Up>()); }
 
-      CXX14_DETAIL_CONSTEXPR unique_ptr() CXX14_DETAIL_NOEXCEPT
+      unique_ptr() throw()
       : _M_t()
       { CXX14_UNIQUE_PTR_STATIC_ASSERT(!is_pointer<deleter_type>::value, uptr_arr_no_fn_ptr,
 		      "constructed with null function pointer deleter"); }
 
       template<typename _Up>
-	CXX14_DETAIL_CONSTEXPR
+
 	unique_ptr(_Up,
 		   typename detail::smart_ptr::_Nullptr_ctor_enable<_Up>::type
 		   = detail::smart_ptr::_Nullptr_ctor_tag())
-	CXX14_DETAIL_NOEXCEPT
+	throw()
       : _M_t()
       { CXX14_UNIQUE_PTR_STATIC_ASSERT(!is_pointer<deleter_type>::value, uptr_arr_nullptr_ctor,
 		      "constructed with null function pointer deleter"); }
@@ -613,7 +612,7 @@ using std::size_t;
 
       template<typename _Up>
       explicit
-      unique_ptr(_Up __p, typename _Raw_enable<_Up>::type* = 0) CXX14_DETAIL_NOEXCEPT
+      unique_ptr(_Up __p, typename _Raw_enable<_Up>::type* = 0) throw()
       : _M_t(_S_to_pointer(__p), deleter_type())
       { CXX14_UNIQUE_PTR_STATIC_ASSERT(!is_pointer<deleter_type>::value, uptr_arr_ptr_ctor,
 		      "constructed with null function pointer deleter"); }
@@ -621,18 +620,18 @@ using std::size_t;
       template<typename _Up>
       unique_ptr(_Up __p,
                  typename detail::smart_ptr::_Deleter_arg<_Dp>::type __d,
-		 typename _Raw_enable_del<_Up>::type* = 0) CXX14_DETAIL_NOEXCEPT
+		 typename _Raw_enable_del<_Up>::type* = 0) throw()
       : _M_t(_S_to_pointer(__p), __d) { }
 
       template<typename _Up>
       unique_ptr(_Up __p, typename
 		 cxx14::tag<typename remove_reference<deleter_type>::type> const& __d,
-		 typename _Raw_enable_del<_Up>::type* = 0) CXX14_DETAIL_NOEXCEPT
+		 typename _Raw_enable_del<_Up>::type* = 0) throw()
       : _M_t(_S_to_pointer(__p), __d.get())
       { CXX14_UNIQUE_PTR_STATIC_ASSERT(!is_reference<deleter_type>::value, uptr_arr_rvalue2,
 		      "rvalue deleter bound to reference"); }
 
-      unique_ptr(const cxx14::tag<unique_ptr>& __u) CXX14_DETAIL_NOEXCEPT
+      unique_ptr(const cxx14::tag<unique_ptr>& __u) throw()
       : _M_t(pointer(), __u.get().get_deleter())
       {
 	_Ops::move_from(_M_t, __u.get()._M_t);
@@ -641,7 +640,7 @@ using std::size_t;
       template<typename _Up, typename _Ep>
 	unique_ptr(const cxx14::tag<unique_ptr<_Up, _Ep> >& __u,
 		   typename enable_if<
-		     __safe_conversion_up<_Up, _Ep>::value>::type* = 0) CXX14_DETAIL_NOEXCEPT
+		     __safe_conversion_up<_Up, _Ep>::value>::type* = 0) throw()
 	: _M_t(pointer(), __u.get().get_deleter())
 	{
 	  _Ops::adopt(_M_t, __u.get());
@@ -653,7 +652,7 @@ using std::size_t;
       }
 
       unique_ptr&
-      operator=(const cxx14::tag<unique_ptr>& __u) CXX14_DETAIL_NOEXCEPT
+      operator=(const cxx14::tag<unique_ptr>& __u) throw()
       {
 	_Ops::assign_from(_M_t, __u.get()._M_t);
 	return *this;
@@ -665,14 +664,14 @@ using std::size_t;
                          is_convertible<_Ep, deleter_type>
                   >::value,
                   unique_ptr&>::type
-	operator=(const cxx14::tag<unique_ptr<_Up, _Ep> >& __u) CXX14_DETAIL_NOEXCEPT
+	operator=(const cxx14::tag<unique_ptr<_Up, _Ep> >& __u) throw()
 	{
 	  _Ops::adopt_from(_M_t, __u.get());
 	  return *this;
 	}
 
       unique_ptr&
-      operator=(detail::smart_ptr::nullptr_t) CXX14_DETAIL_NOEXCEPT
+      operator=(detail::smart_ptr::nullptr_t) throw()
       {
 	reset();
 	return *this;
@@ -686,23 +685,23 @@ using std::size_t;
       }
 
       pointer
-      get() const CXX14_DETAIL_NOEXCEPT
+      get() const throw()
       { return _Ops::get(_M_t); }
 
       typename add_lvalue_reference<deleter_type>::type
-      get_deleter() CXX14_DETAIL_NOEXCEPT
+      get_deleter() throw()
       { return _Ops::get_deleter(_M_t); }
 
       typename detail::smart_ptr::_Const_deleter_ref<deleter_type>::type
-      get_deleter() const CXX14_DETAIL_NOEXCEPT
+      get_deleter() const throw()
       { return _Ops::get_deleter(_M_t); }
 
       typedef void (unique_ptr::*_UnspecifiedBoolType)() const;
-      operator _UnspecifiedBoolType() const CXX14_DETAIL_NOEXCEPT
+      operator _UnspecifiedBoolType() const throw()
       { return _M_bool() ? &unique_ptr::_M_bool_dummy : 0; }
 
       pointer
-      release() CXX14_DETAIL_NOEXCEPT
+      release() throw()
       { return _Ops::release(_M_t); }
 
       template <typename _Up,
@@ -721,16 +720,16 @@ using std::size_t;
 
       template <typename _Up>
       void
-      reset(_Up __p, typename _Reset_enable<_Up>::type* = 0) CXX14_DETAIL_NOEXCEPT
+      reset(_Up __p, typename _Reset_enable<_Up>::type* = 0) throw()
       { _Ops::reset(_M_t, pointer(__p)); }
 
-      void reset(detail::smart_ptr::nullptr_t = 0) CXX14_DETAIL_NOEXCEPT
+      void reset(detail::smart_ptr::nullptr_t = 0) throw()
       {
         reset(pointer());
       }
 
       void
-      swap(unique_ptr& __u) CXX14_DETAIL_NOEXCEPT
+      swap(unique_ptr& __u) throw()
       { _Ops::swap_storage(_M_t, __u._M_t); }
 
     private:
@@ -748,7 +747,7 @@ using std::size_t;
   template<typename _Tp, typename _Dp>
     inline void
     swap(unique_ptr<_Tp, _Dp>& __x,
-	 unique_ptr<_Tp, _Dp>& __y) CXX14_DETAIL_NOEXCEPT
+	 unique_ptr<_Tp, _Dp>& __y) throw()
     { __x.swap(__y); }
 
   template<typename _Tp, typename _Dp,
@@ -760,12 +759,12 @@ using std::size_t;
 
   template<typename _Tp, typename _Dp>
     inline bool
-    operator==(const unique_ptr<_Tp, _Dp>& __x, detail::smart_ptr::nullptr_t) CXX14_DETAIL_NOEXCEPT
+    operator==(const unique_ptr<_Tp, _Dp>& __x, detail::smart_ptr::nullptr_t) throw()
     { return detail::smart_ptr_compare::eq_null_ptr(__x.get(), 0); }
 
   template<typename _Tp, typename _Dp>
     inline bool
-    operator==(detail::smart_ptr::nullptr_t, const unique_ptr<_Tp, _Dp>& __x) CXX14_DETAIL_NOEXCEPT
+    operator==(detail::smart_ptr::nullptr_t, const unique_ptr<_Tp, _Dp>& __x) throw()
     { return detail::smart_ptr_compare::eq_null_ptr(__x.get(), 0); }
 
   template<typename _Tp, typename _Dp,
@@ -777,12 +776,12 @@ using std::size_t;
 
   template<typename _Tp, typename _Dp>
     inline bool
-    operator!=(const unique_ptr<_Tp, _Dp>& __x, detail::smart_ptr::nullptr_t) CXX14_DETAIL_NOEXCEPT
+    operator!=(const unique_ptr<_Tp, _Dp>& __x, detail::smart_ptr::nullptr_t) throw()
     { return detail::smart_ptr_compare::ne_null_ptr(__x.get(), 0); }
 
   template<typename _Tp, typename _Dp>
     inline bool
-    operator!=(detail::smart_ptr::nullptr_t, const unique_ptr<_Tp, _Dp>& __x) CXX14_DETAIL_NOEXCEPT
+    operator!=(detail::smart_ptr::nullptr_t, const unique_ptr<_Tp, _Dp>& __x) throw()
     { return detail::smart_ptr_compare::ne_null_ptr(__x.get(), 0); }
 
   template<typename _Tp, typename _Dp,
@@ -858,7 +857,7 @@ using std::size_t;
     : public detail::container::__hash_base<size_t, unique_ptr<_Tp, _Dp> >
     {
       size_t
-      operator()(const unique_ptr<_Tp, _Dp>& __u) const CXX14_DETAIL_NOEXCEPT
+      operator()(const unique_ptr<_Tp, _Dp>& __u) const throw()
       {
 	typedef unique_ptr<_Tp, _Dp> _UP;
 	return cxx14::hash<typename _UP::pointer>()(__u.get());

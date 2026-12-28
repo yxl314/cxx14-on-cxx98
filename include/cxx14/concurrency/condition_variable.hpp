@@ -8,7 +8,6 @@
 #define CXX14_CONCURRENCY_CONDITION_VARIABLE_HPP 1
 
 
-#include <cxx14/detail/platform/compiler/noexcept_spec.hpp>
 
 #include <cstddef>
 #include <ctime>
@@ -33,9 +32,9 @@ struct cv_status
 {
   enum _enum { no_timeout, timeout };
 
-  CXX14_DETAIL_CONSTEXPR cv_status() CXX14_DETAIL_NOEXCEPT : _M_e(static_cast<_enum>(0)) { }
-  CXX14_DETAIL_CONSTEXPR cv_status(_enum __e) CXX14_DETAIL_NOEXCEPT : _M_e(__e) { }
-  CXX14_DETAIL_CONSTEXPR operator _enum() const CXX14_DETAIL_NOEXCEPT { return _M_e; }
+  cv_status() throw() : _M_e(static_cast<_enum>(0)) { }
+  cv_status(_enum __e) throw() : _M_e(__e) { }
+  operator _enum() const throw() { return _M_e; }
 
   _enum _M_e;
 };
@@ -70,17 +69,17 @@ class condition_variable
 public:
   typedef __native_type* 		native_handle_type;
 
-  condition_variable() CXX14_DETAIL_NOEXCEPT;
-  ~condition_variable() CXX14_DETAIL_NOEXCEPT;
+  condition_variable() throw();
+  ~condition_variable() throw();
 
   void
-  notify_one() CXX14_DETAIL_NOEXCEPT;
+  notify_one() throw();
 
   void
-  notify_all() CXX14_DETAIL_NOEXCEPT;
+  notify_all() throw();
 
   void
-  wait(unique_lock<mutex>& __lock) CXX14_DETAIL_NOEXCEPT;
+  wait(unique_lock<mutex>& __lock) throw();
 
   template<typename _Predicate>
     void
@@ -153,19 +152,19 @@ private:
 };
 
 inline
-condition_variable::condition_variable() CXX14_DETAIL_NOEXCEPT
+condition_variable::condition_variable() throw()
 {
   __cv_detail::__cond_init(&_M_cond);
 }
 
 inline
-condition_variable::~condition_variable() CXX14_DETAIL_NOEXCEPT
+condition_variable::~condition_variable() throw()
 {
   __cv_detail::__cond_destroy(&_M_cond);
 }
 
 inline void
-condition_variable::notify_one() CXX14_DETAIL_NOEXCEPT
+condition_variable::notify_one() throw()
 {
   int __e = detail::concurrency::native_cond_signal(&_M_cond);
   if (__e)
@@ -173,7 +172,7 @@ condition_variable::notify_one() CXX14_DETAIL_NOEXCEPT
 }
 
 inline void
-condition_variable::notify_all() CXX14_DETAIL_NOEXCEPT
+condition_variable::notify_all() throw()
 {
   int __e = detail::concurrency::native_cond_broadcast(&_M_cond);
   if (__e)
@@ -181,7 +180,7 @@ condition_variable::notify_all() CXX14_DETAIL_NOEXCEPT
 }
 
 inline void
-condition_variable::wait(unique_lock<mutex>& __lock) CXX14_DETAIL_NOEXCEPT
+condition_variable::wait(unique_lock<mutex>& __lock) throw()
 {
   int __e = detail::concurrency::native_cond_wait(
     &_M_cond, __lock.mutex()->native_handle());
@@ -291,14 +290,14 @@ public:
   ~condition_variable_any() { }
 
   void
-  notify_one() CXX14_DETAIL_NOEXCEPT
+  notify_one() throw()
   {
     lock_guard<mutex> __lock(*_M_mutex);
     _M_cond.notify_one();
   }
 
   void
-  notify_all() CXX14_DETAIL_NOEXCEPT
+  notify_all() throw()
   {
     lock_guard<mutex> __lock(*_M_mutex);
     _M_cond.notify_all();

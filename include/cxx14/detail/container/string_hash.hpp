@@ -28,7 +28,6 @@
 #define CXX14_CONTAINER_STRING_HASH_HPP 1
 
 
-#include <cxx14/detail/platform/compiler/noexcept_spec.hpp>
 
 #include <cstddef>
 #include <string>
@@ -49,7 +48,7 @@ struct hash< ::std::basic_string<char, ::std::char_traits<char>, _Alloc> >
 	typedef ::std::size_t result_type;
 
 	::std::size_t
-	operator()(const argument_type &__s) const CXX14_DETAIL_NOEXCEPT
+	operator()(const argument_type &__s) const throw()
 	{
 		return __s.empty()
 			       ? 0
@@ -70,7 +69,7 @@ struct hash< ::std::basic_string<wchar_t, ::std::char_traits<wchar_t>, _Alloc> >
 	typedef ::std::size_t result_type;
 
 	::std::size_t
-	operator()(const argument_type &__s) const CXX14_DETAIL_NOEXCEPT
+	operator()(const argument_type &__s) const throw()
 	{
 		return __s.empty()
 			       ? 0

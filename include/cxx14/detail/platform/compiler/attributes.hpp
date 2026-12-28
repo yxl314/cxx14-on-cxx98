@@ -8,21 +8,13 @@
 #define CXX14_DETAIL_PLATFORM_COMPILER_ATTRIBUTES_HPP 1
 
 #include <cxx14/detail/platform/detect.hpp>
-#include <cxx14/detail/platform/compiler/type_traits_language.hpp>
 
 #if CXX14_COMPILER_MSVC
 
-# if CXX14_TT_CXX14
-#  define CXX14_ALIGNAS(n) alignas(n)
-#  define CXX14_ALIGNOF(T) alignof(T)
-#  define CXX14_ALIGNOF_DIRECT(T) alignof(T)
-#  define CXX14_NORETURN [[noreturn]]
-# else
-#  define CXX14_ALIGNAS(n) __declspec(align(n))
-#  define CXX14_ALIGNOF(T) __alignof(T)
-#  define CXX14_ALIGNOF_DIRECT(T) __alignof(T)
-#  define CXX14_NORETURN __declspec(noreturn)
-# endif
+# define CXX14_ALIGNAS(n) __declspec(align(n))
+# define CXX14_ALIGNOF(T) __alignof(T)
+# define CXX14_ALIGNOF_DIRECT(T) __alignof(T)
+# define CXX14_NORETURN __declspec(noreturn)
 # define CXX14_FORCE_INLINE __forceinline
 # define CXX14_ATTRIBUTE_UNUSED
 # define CXX14_ATTRIBUTE_MAY_ALIAS
@@ -30,13 +22,7 @@
 
 #else
 
-# if CXX14_TT_CXX14
-#  define CXX14_ALIGNAS(n) alignas(n)
-#  define CXX14_ALIGNOF(T) alignof(T)
-#  define CXX14_ALIGNOF_DIRECT(T) alignof(T)
-#  define CXX14_NORETURN [[noreturn]]
-# else
-#  define CXX14_ALIGNAS(n) __attribute__((aligned(n)))
+# define CXX14_ALIGNAS(n) __attribute__((aligned(n)))
 
 #if defined(__i386__)
 namespace cxx14
@@ -71,8 +57,7 @@ struct alignof_abi
 
 # define CXX14_ALIGNOF_DIRECT(T) __alignof__(T)
 
-#  define CXX14_NORETURN __attribute__((noreturn))
-# endif
+# define CXX14_NORETURN __attribute__((noreturn))
 
 # define CXX14_FORCE_INLINE inline __attribute__((always_inline))
 # define CXX14_ATTRIBUTE_UNUSED __attribute__((unused))

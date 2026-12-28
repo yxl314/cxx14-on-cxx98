@@ -28,7 +28,6 @@
 #define CXX14_CONTAINER_FORWARD_LIST_HPP 1
 
 
-#include <cxx14/detail/platform/compiler/noexcept_spec.hpp>
 
 #include <cstddef>
 #include <new>
@@ -817,7 +816,7 @@ CXX14_FWD_INSERT_8(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)
       { }
 
       explicit
-      forward_list(const _Alloc& __al) CXX14_DETAIL_NOEXCEPT
+      forward_list(const _Alloc& __al) throw()
       : _Base(_Node_alloc_type(__al))
       { }
 
@@ -868,7 +867,7 @@ CXX14_FWD_INSERT_8(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)
                 __list._M_get_Node_allocator()))
       { _M_range_initialize(__list.begin(), __list.end()); }
 
-      forward_list(const cxx14::tag<forward_list>& __list) CXX14_DETAIL_NOEXCEPT
+      forward_list(const cxx14::tag<forward_list>& __list) throw()
       : _Base(_Node_alloc_type(__list.get()._M_get_Node_allocator()))
       {
 	this->_M_impl._M_head._M_next = __list.get()._M_impl._M_head._M_next;
@@ -926,51 +925,51 @@ CXX14_FWD_INSERT_8(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)
 
 
       allocator_type
-      get_allocator() const CXX14_DETAIL_NOEXCEPT
+      get_allocator() const throw()
       { return allocator_type(this->_M_get_Node_allocator()); }
 
       iterator
-      before_begin() CXX14_DETAIL_NOEXCEPT
+      before_begin() throw()
       { return iterator(&this->_M_impl._M_head); }
 
       const_iterator
-      before_begin() const CXX14_DETAIL_NOEXCEPT
+      before_begin() const throw()
       { return const_iterator(&this->_M_impl._M_head); }
 
       iterator
-      begin() CXX14_DETAIL_NOEXCEPT
+      begin() throw()
       { return iterator(this->_M_impl._M_head._M_next); }
 
       const_iterator
-      begin() const CXX14_DETAIL_NOEXCEPT
+      begin() const throw()
       { return const_iterator(this->_M_impl._M_head._M_next); }
 
       iterator
-      end() CXX14_DETAIL_NOEXCEPT
+      end() throw()
       { return iterator(0); }
 
       const_iterator
-      end() const CXX14_DETAIL_NOEXCEPT
+      end() const throw()
       { return const_iterator(0); }
 
       const_iterator
-      cbegin() const CXX14_DETAIL_NOEXCEPT
+      cbegin() const throw()
       { return const_iterator(this->_M_impl._M_head._M_next); }
 
       const_iterator
-      cbefore_begin() const CXX14_DETAIL_NOEXCEPT
+      cbefore_begin() const throw()
       { return const_iterator(&this->_M_impl._M_head); }
 
       const_iterator
-      cend() const CXX14_DETAIL_NOEXCEPT
+      cend() const throw()
       { return const_iterator(0); }
 
       bool
-      empty() const CXX14_DETAIL_NOEXCEPT
+      empty() const throw()
       { return this->_M_impl._M_head._M_next == 0; }
 
       size_type
-      max_size() const CXX14_DETAIL_NOEXCEPT
+      max_size() const throw()
       { return _Node_alloc_traits::max_size(this->_M_get_Node_allocator()); }
 
       reference
@@ -1221,7 +1220,7 @@ CXX14_FWD_EMPLACE_AFTER_8(CXX14_EMPLACE_NC, _A1, _A2, _A3, _A4, _A5, _A6, _A7, _
 					     (__last._M_node))); }
 
       void
-      swap(forward_list& __list) CXX14_DETAIL_NOEXCEPT
+      swap(forward_list& __list) throw()
       {
         _Node_base* __tmp_next = this->_M_impl._M_head._M_next;
         this->_M_impl._M_head._M_next = __list._M_impl._M_head._M_next;
@@ -1237,36 +1236,36 @@ CXX14_FWD_EMPLACE_AFTER_8(CXX14_EMPLACE_NC, _A1, _A2, _A3, _A4, _A5, _A6, _A7, _
       resize(size_type __sz, const value_type& __val);
 
       void
-      clear() CXX14_DETAIL_NOEXCEPT
+      clear() throw()
       { this->_M_erase_after(&this->_M_impl._M_head, 0); }
 
       void
-      splice_after(const_iterator __pos, forward_list& __list) CXX14_DETAIL_NOEXCEPT
+      splice_after(const_iterator __pos, forward_list& __list) throw()
       {
 	if (!__list.empty())
 	  _M_splice_after(__pos, __list.before_begin(), __list.end());
       }
 
       void
-      splice_after(const_iterator __pos, const cxx14::tag<forward_list>& __list) CXX14_DETAIL_NOEXCEPT
+      splice_after(const_iterator __pos, const cxx14::tag<forward_list>& __list) throw()
       { splice_after(__pos, __list.get()); }
 
       void
-      splice_after(const_iterator __pos, forward_list&, const_iterator __i) CXX14_DETAIL_NOEXCEPT;
+      splice_after(const_iterator __pos, forward_list&, const_iterator __i) throw();
 
       void
       splice_after(const_iterator __pos, const cxx14::tag<forward_list>& __list,
-                   const_iterator __i) CXX14_DETAIL_NOEXCEPT
+                   const_iterator __i) throw()
       { splice_after(__pos, __list.get(), __i); }
 
       void
       splice_after(const_iterator __pos, forward_list&,
-                   const_iterator __before, const_iterator __last) CXX14_DETAIL_NOEXCEPT
+                   const_iterator __before, const_iterator __last) throw()
       { _M_splice_after(__pos, __before, __last); }
 
       void
       splice_after(const_iterator __pos, const cxx14::tag<forward_list>&,
-                   const_iterator __before, const_iterator __last) CXX14_DETAIL_NOEXCEPT
+                   const_iterator __before, const_iterator __last) throw()
       { _M_splice_after(__pos, __before, __last); }
 
       void
@@ -1310,7 +1309,7 @@ CXX14_FWD_EMPLACE_AFTER_8(CXX14_EMPLACE_NC, _A1, _A2, _A3, _A4, _A5, _A6, _A7, _
         sort(_Comp __comp);
 
       void
-      reverse() CXX14_DETAIL_NOEXCEPT
+      reverse() throw()
       { this->_M_impl._M_head._M_reverse_after(); }
 
     private:
@@ -1650,7 +1649,7 @@ namespace cxx14
   template<typename _Tp, typename _Alloc>
     void
     forward_list<_Tp, _Alloc>::
-    splice_after(const_iterator __pos, forward_list&, const_iterator __i) CXX14_DETAIL_NOEXCEPT
+    splice_after(const_iterator __pos, forward_list&, const_iterator __i) throw()
     {
       const_iterator __j = __i;
       ++__j;

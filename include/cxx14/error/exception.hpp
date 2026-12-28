@@ -8,7 +8,6 @@
 #define CXX14_ERROR_EXCEPTION_HPP 1
 
 
-#include <cxx14/detail/platform/compiler/noexcept_spec.hpp>
 
 #include <cstddef>
 #include <cstdlib>
@@ -64,7 +63,7 @@ class exception_ptr;
 
 using __exception_ptr::exception_ptr;
 
-exception_ptr current_exception() CXX14_DETAIL_NOEXCEPT;
+exception_ptr current_exception() throw();
 
 CXX14_NORETURN void rethrow_exception(exception_ptr);
 
@@ -80,66 +79,66 @@ class exception_ptr
   typedef ::cxx14::detail::platform::exception_ptr_ops<CXX14_PLATFORM_ID>
     _M_ops;
 
-  void _M_safe_bool_dummy() CXX14_DETAIL_NOEXCEPT { }
+  void _M_safe_bool_dummy() throw() { }
 
-  friend exception_ptr cxx14::current_exception() CXX14_DETAIL_NOEXCEPT;
+  friend exception_ptr cxx14::current_exception() throw();
   friend void cxx14::rethrow_exception(exception_ptr);
 
  public:
-  exception_ptr() CXX14_DETAIL_NOEXCEPT;
+  exception_ptr() throw();
 
-  exception_ptr(const exception_ptr &) CXX14_DETAIL_NOEXCEPT;
+  exception_ptr(const exception_ptr &) throw();
 
-  exception_ptr(const cxx14::tag<exception_ptr> &__o) CXX14_DETAIL_NOEXCEPT;
+  exception_ptr(const cxx14::tag<exception_ptr> &__o) throw();
 
   typedef void (exception_ptr::*__safe_bool)();
 
-  exception_ptr(__safe_bool) CXX14_DETAIL_NOEXCEPT;
+  exception_ptr(__safe_bool) throw();
 
   exception_ptr &
-  operator=(const exception_ptr &) CXX14_DETAIL_NOEXCEPT;
+  operator=(const exception_ptr &) throw();
 
   exception_ptr &
-  operator=(const cxx14::tag<exception_ptr> &__o) CXX14_DETAIL_NOEXCEPT;
+  operator=(const cxx14::tag<exception_ptr> &__o) throw();
 
-  ~exception_ptr() CXX14_DETAIL_NOEXCEPT;
+  ~exception_ptr() throw();
 
   void
-  swap(exception_ptr &) CXX14_DETAIL_NOEXCEPT;
+  swap(exception_ptr &) throw();
 
-  bool operator!() const CXX14_DETAIL_NOEXCEPT CXX14_PURE;
-  operator __safe_bool() const CXX14_DETAIL_NOEXCEPT;
+  bool operator!() const throw() CXX14_PURE;
+  operator __safe_bool() const throw();
 
   friend bool
-  operator==(const exception_ptr &, const exception_ptr &) CXX14_DETAIL_NOEXCEPT
+  operator==(const exception_ptr &, const exception_ptr &) throw()
     CXX14_PURE;
 
   const class ::std::type_info *
-  CXX14_EXCEPTION_TYPE_CXA() const CXX14_DETAIL_NOEXCEPT CXX14_PURE;
+  CXX14_EXCEPTION_TYPE_CXA() const throw() CXX14_PURE;
 };
 
 bool
-operator==(const exception_ptr &, const exception_ptr &) CXX14_DETAIL_NOEXCEPT
+operator==(const exception_ptr &, const exception_ptr &) throw()
   CXX14_PURE;
 
 bool
-operator!=(const exception_ptr &, const exception_ptr &) CXX14_DETAIL_NOEXCEPT
+operator!=(const exception_ptr &, const exception_ptr &) throw()
   CXX14_PURE;
 
 bool
-operator==(const exception_ptr &, void *) CXX14_DETAIL_NOEXCEPT
+operator==(const exception_ptr &, void *) throw()
   CXX14_PURE;
 
 bool
-operator==(void *, const exception_ptr &) CXX14_DETAIL_NOEXCEPT
+operator==(void *, const exception_ptr &) throw()
   CXX14_PURE;
 
 bool
-operator!=(const exception_ptr &, void *) CXX14_DETAIL_NOEXCEPT
+operator!=(const exception_ptr &, void *) throw()
   CXX14_PURE;
 
 bool
-operator!=(void *, const exception_ptr &) CXX14_DETAIL_NOEXCEPT
+operator!=(void *, const exception_ptr &) throw()
   CXX14_PURE;
 
 inline void
@@ -149,14 +148,14 @@ swap(exception_ptr &__lhs, exception_ptr &__rhs)
 }
 
 inline
-__exception_ptr::exception_ptr::exception_ptr() CXX14_DETAIL_NOEXCEPT
+__exception_ptr::exception_ptr::exception_ptr() throw()
 {
   _M_ops::create(static_cast<void *>(&_M_storage));
 }
 
 inline
 __exception_ptr::exception_ptr::exception_ptr(
-  const exception_ptr &__other) CXX14_DETAIL_NOEXCEPT
+  const exception_ptr &__other) throw()
 {
   _M_ops::copy(static_cast<void *>(&_M_storage),
                static_cast<const void *>(&__other._M_storage));
@@ -164,20 +163,20 @@ __exception_ptr::exception_ptr::exception_ptr(
 
 inline
 __exception_ptr::exception_ptr::exception_ptr(
-  const cxx14::tag<exception_ptr> &__o) CXX14_DETAIL_NOEXCEPT
+  const cxx14::tag<exception_ptr> &__o) throw()
 {
   _M_ops::move(static_cast<void *>(&_M_storage),
                static_cast<const void *>(&__o.get()._M_storage));
 }
 
 inline
-__exception_ptr::exception_ptr::exception_ptr(__safe_bool) CXX14_DETAIL_NOEXCEPT
+__exception_ptr::exception_ptr::exception_ptr(__safe_bool) throw()
 {
   _M_ops::create(static_cast<void *>(&_M_storage));
 }
 
 inline
-__exception_ptr::exception_ptr::~exception_ptr() CXX14_DETAIL_NOEXCEPT
+__exception_ptr::exception_ptr::~exception_ptr() throw()
 {
   _M_ops::destroy(static_cast<void *>(&_M_storage));
 }
@@ -185,7 +184,7 @@ __exception_ptr::exception_ptr::~exception_ptr() CXX14_DETAIL_NOEXCEPT
 inline
 __exception_ptr::exception_ptr &
 __exception_ptr::exception_ptr::operator=(
-  const exception_ptr &__other) CXX14_DETAIL_NOEXCEPT
+  const exception_ptr &__other) throw()
 {
   _M_ops::assign(static_cast<void *>(&_M_storage),
                  static_cast<const void *>(&__other._M_storage));
@@ -195,27 +194,27 @@ __exception_ptr::exception_ptr::operator=(
 inline
 __exception_ptr::exception_ptr &
 __exception_ptr::exception_ptr::operator=(
-  const cxx14::tag<exception_ptr> &__o) CXX14_DETAIL_NOEXCEPT
+  const cxx14::tag<exception_ptr> &__o) throw()
 {
   exception_ptr(__o).swap(*this);
   return *this;
 }
 
 inline void
-__exception_ptr::exception_ptr::swap(exception_ptr &__other) CXX14_DETAIL_NOEXCEPT
+__exception_ptr::exception_ptr::swap(exception_ptr &__other) throw()
 {
   _M_ops::swap(static_cast<void *>(&_M_storage),
                static_cast<void *>(&__other._M_storage));
 }
 
 inline bool
-__exception_ptr::exception_ptr::operator!() const CXX14_DETAIL_NOEXCEPT
+__exception_ptr::exception_ptr::operator!() const throw()
 {
   return !_M_ops::to_bool(static_cast<const void *>(&_M_storage));
 }
 
 inline
-__exception_ptr::exception_ptr::operator __safe_bool() const CXX14_DETAIL_NOEXCEPT
+__exception_ptr::exception_ptr::operator __safe_bool() const throw()
 {
   return _M_ops::to_bool(static_cast<const void *>(&_M_storage))
            ? &exception_ptr::_M_safe_bool_dummy : 0;
@@ -223,7 +222,7 @@ __exception_ptr::exception_ptr::operator __safe_bool() const CXX14_DETAIL_NOEXCE
 
 inline
 const ::std::type_info *
-__exception_ptr::exception_ptr::CXX14_EXCEPTION_TYPE_CXA() const CXX14_DETAIL_NOEXCEPT
+__exception_ptr::exception_ptr::CXX14_EXCEPTION_TYPE_CXA() const throw()
 {
   return static_cast<const ::std::type_info *>(
     _M_ops::type(static_cast<const void *>(&_M_storage)));
@@ -231,7 +230,7 @@ __exception_ptr::exception_ptr::CXX14_EXCEPTION_TYPE_CXA() const CXX14_DETAIL_NO
 
 inline bool
 __exception_ptr::operator==(const exception_ptr &__lhs,
-			    const exception_ptr &__rhs) CXX14_DETAIL_NOEXCEPT
+			    const exception_ptr &__rhs) throw()
 {
   return ::cxx14::detail::platform::exception_ptr_ops<CXX14_PLATFORM_ID>
     ::equal(static_cast<const void *>(&__lhs._M_storage),
@@ -240,37 +239,37 @@ __exception_ptr::operator==(const exception_ptr &__lhs,
 
 inline bool
 __exception_ptr::operator!=(const exception_ptr &__lhs,
-			    const exception_ptr &__rhs) CXX14_DETAIL_NOEXCEPT
+			    const exception_ptr &__rhs) throw()
 {
   return !(__lhs == __rhs);
 }
 
 inline bool
-__exception_ptr::operator==(const exception_ptr &__lhs, void *__rhs) CXX14_DETAIL_NOEXCEPT
+__exception_ptr::operator==(const exception_ptr &__lhs, void *__rhs) throw()
 {
   return __rhs == 0 && !__lhs;
 }
 
 inline bool
-__exception_ptr::operator==(void *__lhs, const exception_ptr &__rhs) CXX14_DETAIL_NOEXCEPT
+__exception_ptr::operator==(void *__lhs, const exception_ptr &__rhs) throw()
 {
   return __lhs == 0 && !__rhs;
 }
 
 inline bool
-__exception_ptr::operator!=(const exception_ptr &__lhs, void *__rhs) CXX14_DETAIL_NOEXCEPT
+__exception_ptr::operator!=(const exception_ptr &__lhs, void *__rhs) throw()
 {
   return !(__lhs == __rhs);
 }
 
 inline bool
-__exception_ptr::operator!=(void *__lhs, const exception_ptr &__rhs) CXX14_DETAIL_NOEXCEPT
+__exception_ptr::operator!=(void *__lhs, const exception_ptr &__rhs) throw()
 {
   return !(__lhs == __rhs);
 }
 
 inline exception_ptr
-current_exception() CXX14_DETAIL_NOEXCEPT
+current_exception() throw()
 {
   exception_ptr __ret;
   ::cxx14::detail::platform::exception_ptr_ops<CXX14_PLATFORM_ID>::current(
@@ -297,7 +296,7 @@ rethrow_exception(exception_ptr __ep)
 
 template <typename _Ex>
 exception_ptr
-make_exception_ptr(_Ex __ex) CXX14_DETAIL_NOEXCEPT
+make_exception_ptr(_Ex __ex) throw()
 {
   try
     {
@@ -314,15 +313,15 @@ class nested_exception
   exception_ptr _M_ptr;
 
  public:
-  nested_exception() CXX14_DETAIL_NOEXCEPT : _M_ptr(current_exception()) { }
+  nested_exception() throw() : _M_ptr(current_exception()) { }
 
-  nested_exception(const nested_exception &__o) CXX14_DETAIL_NOEXCEPT
+  nested_exception(const nested_exception &__o) throw()
     : _M_ptr(__o._M_ptr) { }
 
-  nested_exception &operator=(const nested_exception &__o) CXX14_DETAIL_NOEXCEPT
+  nested_exception &operator=(const nested_exception &__o) throw()
   { _M_ptr = __o._M_ptr; return *this; }
 
-  virtual ~nested_exception() CXX14_DETAIL_NOEXCEPT { }
+  virtual ~nested_exception() throw() { }
 
   CXX14_NORETURN void
   rethrow_nested() const
@@ -333,7 +332,7 @@ class nested_exception
   }
 
   exception_ptr
-  nested_ptr() const CXX14_DETAIL_NOEXCEPT
+  nested_ptr() const throw()
   { return _M_ptr; }
 };
 
@@ -344,7 +343,7 @@ struct _Nested_exception : public _Except, public nested_exception
     : _Except(__ex)
   { }
 
-  ~_Nested_exception() CXX14_DETAIL_NOEXCEPT CXX14_DETAIL_OVERRIDE { }
+  ~_Nested_exception() throw() { }
 };
 
 template <typename _Tp>

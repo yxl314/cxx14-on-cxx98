@@ -8,7 +8,6 @@
 #define CXX14_VARIADIC_HPP 1
 
 
-#include <cxx14/detail/platform/compiler/noexcept_spec.hpp>
 
 #include <cstddef>
 #include <new>
