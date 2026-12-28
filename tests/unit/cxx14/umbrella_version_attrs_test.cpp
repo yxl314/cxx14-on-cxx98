@@ -47,7 +47,7 @@ TEST(UmbrellaVersionAttrs, VersionFunctionTypeAndMacrosInCxx98)
   EXPECT_NE(std::string::npos, std::string(version).find(CXX14_VERSION_STRING));
   EXPECT_TRUE(version == cxx14::smart_ptr_module_version());
 
-  EXPECT_EQ(sizeof(CXX14_VERSION_STRING), sizeof("1" "." "1" "." "12"));
+  EXPECT_EQ(sizeof(CXX14_VERSION_STRING), sizeof("2" "." "0" "." "0"));
 
   enum
   {
@@ -66,18 +66,17 @@ TEST(UmbrellaVersionAttrs, VersionFunctionTypeAndMacrosInCxx98)
   EXPECT_EQ(static_cast<int>(CXX14_VERSION), static_cast<int>(encoded_self));
   EXPECT_EQ(1, static_cast<int>(at_least_self));
   EXPECT_TRUE(CXX14_VERSION_ATLEAST(1, 1, 12));
-  EXPECT_FALSE(CXX14_VERSION_ATLEAST(1, 1, 13));
+  EXPECT_FALSE(CXX14_VERSION_ATLEAST(2, 0, 1));
   EXPECT_FALSE(CXX14_VERSION_ATLEAST(CXX14_VERSION_MAJOR + 1, 0, 0));
-  EXPECT_TRUE(current >= 10112);
+  EXPECT_TRUE(current >= 20000);
 
-  EXPECT_EQ('1', CXX14_VERSION_STRING[0]);
+  EXPECT_EQ('2', CXX14_VERSION_STRING[0]);
   EXPECT_EQ('.', CXX14_VERSION_STRING[1]);
-  EXPECT_EQ('1', CXX14_VERSION_STRING[2]);
+  EXPECT_EQ('0', CXX14_VERSION_STRING[2]);
   EXPECT_EQ('.', CXX14_VERSION_STRING[3]);
-  EXPECT_EQ('1', CXX14_VERSION_STRING[4]);
-  EXPECT_EQ('2', CXX14_VERSION_STRING[5]);
-  EXPECT_EQ('\0', CXX14_VERSION_STRING[6]);
-  EXPECT_TRUE(std::string(CXX14_VERSION_STRING) == "1" "." "1" "." "12");
+  EXPECT_EQ('0', CXX14_VERSION_STRING[4]);
+  EXPECT_EQ('\0', CXX14_VERSION_STRING[5]);
+  EXPECT_TRUE(std::string(CXX14_VERSION_STRING) == "2" "." "0" "." "0");
 }
 
 TEST(UmbrellaVersionAttrs, UmbrellaExposedTypesKeepTypeTraitsInCxx98)

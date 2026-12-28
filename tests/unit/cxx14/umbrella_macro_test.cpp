@@ -91,7 +91,7 @@ TEST(UmbrellaMacro, DocumentedPublicMacrosRemainUsable)
   EXPECT_EQ(2u, (unsigned)(cxx14::tuple_size<two_types>::value));
   EXPECT_TRUE((bool)(cxx14::contains<two_types, char>::value));
   EXPECT_EQ(3, CXX14_PP_NARG(a, b, c));
-  EXPECT_EQ(1, CXX14_VERSION_MAJOR);
-  EXPECT_EQ(1, CXX14_VERSION_MINOR);
-  EXPECT_EQ(12, CXX14_VERSION_PATCH);
+  EXPECT_EQ(2, CXX14_VERSION_MAJOR);
+  EXPECT_EQ(0, CXX14_VERSION_MINOR);
+  EXPECT_EQ(0, CXX14_VERSION_PATCH);
 }
