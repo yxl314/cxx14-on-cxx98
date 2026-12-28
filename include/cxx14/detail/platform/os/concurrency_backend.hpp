@@ -120,20 +120,6 @@ struct concurrency_ops : public concurrency_native_types
     return __now + __rel;
   }
 
-  static native_mutex_type
-  mutex_init_value ()
-  {
-    native_mutex_type __m = CXX14_GTHREAD_MUTEX_INIT;
-    return __m;
-  }
-
-  static native_cond_type
-  cond_init_value ()
-  {
-    native_cond_type __c = CXX14_GTHREAD_COND_INIT;
-    return __c;
-  }
-
   static void
   mutex_init (native_mutex_type *__m)
   {
