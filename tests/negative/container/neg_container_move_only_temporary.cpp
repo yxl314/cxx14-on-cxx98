@@ -18,7 +18,10 @@ private:
 int main()
 {
   cxx14::vector<PrivCopy> v;
-  v.push_back(PrivCopy());
+  v.push_back(PrivCopy()); // NEG-LINE: 临时量不能打 tag -> 退回拷贝 -> 私有拷贝失败
   (void)v;
   return 0;
 }
+
+// NEG-EXPECT: is private|within this context|calling a private|private constructor|inaccessible|cannot access
+

@@ -10,6 +10,9 @@ int main()
 {
   cxx14::forward_list<int> fl;
   fl.push_front(1);
-  (void)fl.size();
+  (void)fl.size(); // NEG-LINE: forward_list 标准无 size()
   return 0;
 }
+
+// NEG-EXPECT: has no member named .size.|no member named .size.|no matching function
+

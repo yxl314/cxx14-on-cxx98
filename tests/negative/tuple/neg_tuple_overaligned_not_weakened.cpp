@@ -4,6 +4,9 @@
 // 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
+// 1.1.11 N1 依据：C++14 明确禁止/标准行为；GCC 6.4 与宿主 std（`-std=c++14`）同拒，保留并补依据。保留；不改变 NEG-STD/NEG-EXPECT/NEG-LINE。
+
+// NEG-EXPECT: static assertion failed|static_assert failed|over-aligned
 #include <cxx14/tuple/tuple.hpp>
 
 struct alignas(32) Over32
@@ -12,4 +15,5 @@ struct alignas(32) Over32
 };
 
 static_assert(!(alignof(cxx14::tuple<Over32, int>) >= 32),
-              "over-aligned 元素对齐不得被 tuple 弱化");
+              "over-aligned 元素对齐不得被 tuple 弱化"); // NEG-LINE
+

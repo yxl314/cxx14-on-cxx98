@@ -8,6 +8,9 @@
 
 int main()
 {
+// NEG-EXPECT: (deleted|no matching function|no match for|no matching constructor|implicitly-deleted)
+// NEG-LINE: hash<const int> 不得启用（非 cv 显式特化才提供整型哈希）
   cxx14::hash<const int> __h;
   return static_cast<int>(__h(1));
 }
+

@@ -6,9 +6,11 @@
 
 #include <cxx14/iterator/iterator.hpp>
 #include <vector>
+// NEG-EXPECT: is not a member of|no member named|has not been declared
 
 int main()
 {
 	std::vector<int> v(3, 1);
-	return (int)cxx14::size(v);
+	return (int)cxx14::size(v); // NEG-LINE: C++17 非成员 size 未提供
 }
+

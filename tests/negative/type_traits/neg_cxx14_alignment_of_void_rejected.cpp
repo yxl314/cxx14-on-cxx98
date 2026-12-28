@@ -4,7 +4,10 @@
 // 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
+// 假值，本用例将不再失败、NEG-EXPECT 不命中。
 #include <cxx14/type_traits/type_traits.hpp>
 
-int tt_neg_void_alignment = cxx14::alignment_of<void>::value;
+// NEG-EXPECT: is not a member|no member named|incomplete type
+int tt_neg_void_alignment = cxx14::alignment_of<void>::value; // NEG-LINE: alignment_of<void> 必须拒绝
 int main() { return 0; }
+

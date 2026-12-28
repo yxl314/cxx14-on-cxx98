@@ -4,12 +4,16 @@
 // 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
+// 1.1.11 N1 依据：C++14 明确禁止/标准行为；GCC 6.4 与宿主 std（`-std=c++14`）同拒。保留；不改变 NEG-STD/NEG-EXPECT/NEG-LINE。
+
+// NEG-EXPECT: (use of deleted function|call to deleted constructor|deleted|no matching constructor|no match for)
 #include <cxx14/atomic/atomic.hpp>
 
 int main()
 {
 	cxx14::atomic_flag a;
-	cxx14::atomic_flag b(a);
+	cxx14::atomic_flag b(a); // NEG-LINE: atomic_flag 拷贝构造为 deleted
 	(void)b;
 	return 0;
 }
+

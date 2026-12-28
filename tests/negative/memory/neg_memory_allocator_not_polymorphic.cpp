@@ -4,12 +4,14 @@
 // 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
+// NEG-EXPECT: not polymorphic
 #include <cxx14/memory/memory.hpp>
 
 int main()
 {
   cxx14::allocator<int> __a;
-  void* __p = dynamic_cast<void*>(&__a);
+  void* __p = dynamic_cast<void*>(&__a); // NEG-LINE: allocator 非多态，dynamic_cast 必须被拒绝
   (void)__p;
   return 0;
 }
+

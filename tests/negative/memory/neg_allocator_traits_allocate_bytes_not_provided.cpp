@@ -4,11 +4,13 @@
 // 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
+// NEG-EXPECT: is not a member|has no member|no type named|no member named
 #include <cxx14/memory/memory.hpp>
 
 void case_allocate_bytes()
 {
   cxx14::allocator<int> a;
   (void)cxx14::allocator_traits<cxx14::allocator<int> >::allocate_bytes(
-      a, 4);
+      a, 4); // NEG-LINE
 }
+

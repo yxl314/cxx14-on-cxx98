@@ -4,12 +4,17 @@
 // 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
+// 1.1.11 N2 依据：C++11 `atomic_load_explicit` 自由函数在 C++98 兼容面不提供；C++14 合法但载体不提供。保留；不改变 NEG-STD/NEG-EXPECT/NEG-LINE。
+
+// NEG-EXPECT: not declared|no matching function|not a member|undeclared identifier|no member named
+
 #include <cxx14/atomic/atomic.hpp>
 
 int main()
 {
 	cxx14::atomic<int> a(0);
-	const int v = cxx14::atomic_load_explicit(&a, 5);
+	const int v = cxx14::atomic_load_explicit(&a, 5); // NEG-LINE
 	(void)v;
 	return 0;
 }
+

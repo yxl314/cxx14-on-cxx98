@@ -4,6 +4,7 @@
 // 授权，并依 GNU Runtime Library Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
+// NEG-EXPECT: incomplete type|no type named .type.|implicit instantiation of undefined template|undefined template
 #include <cxx14/container/container.hpp>
 
 struct alignas(512) OverAligned512
@@ -19,7 +20,8 @@ struct alignas(512) OverAligned512
 
 int main()
 {
-  cxx14::forward_list<OverAligned512> __fl;
+  cxx14::forward_list<OverAligned512> __fl; // NEG-LINE: 节点存储的 aligned_storage 对齐桶超限（>256）
   __fl.push_front(OverAligned512(1));
   return 0;
 }
+

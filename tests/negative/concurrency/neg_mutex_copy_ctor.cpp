@@ -9,7 +9,9 @@
 int main()
 {
   cxx14::mutex a;
-  cxx14::mutex b(a);
+  cxx14::mutex b(a); // NEG-LINE
   b.unlock();
   return 0;
 }
+// NEG-EXPECT: private|cannot be copied|deleted
+

@@ -4,6 +4,7 @@
 // 授权，并依 GNU Runtime Library Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
+// NEG-EXPECT: incomplete type|no type named .type.|implicit instantiation of undefined template|undefined template
 #include <cxx14/container/container.hpp>
 
 struct alignas(512) OverAligned512
@@ -22,6 +23,7 @@ int main()
   cxx14::vector<OverAligned512> __v;
   __v.reserve(4);
   OverAligned512 __x(1);
-  __v.insert(__v.begin(), cxx14::move(__x));
+  __v.insert(__v.begin(), cxx14::move(__x)); // NEG-LINE: 容量富余时走 aligned_buffer 临时槽，超 256 对齐桶
   return 0;
 }
+

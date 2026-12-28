@@ -4,10 +4,14 @@
 // 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
+// 1.1.11 N1 依据：C++14 [except.ctor]/[syserr.errcat] 纯虚 `name`/`message`，抽象类不可实例化；GCC 6.4/宿主 std 同拒。保留；不改变 NEG-STD/NEG-EXPECT/NEG-LINE。
+
 #include <cxx14/error/error.hpp>
 
 int main()
 {
-	cxx14::error_category category;
+	cxx14::error_category category; // NEG-LINE
 	return category.name() == 0 ? 1 : 0;
 }
+// NEG-EXPECT: abstract type|cannot declare variable|is an abstract class
+

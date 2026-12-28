@@ -4,9 +4,12 @@
 // 授权，并依 GNU Runtime Library Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
+// NEG-EXPECT: too many arguments
+
 #include <cxx14/cxx14.hpp>
 
 void probe()
 {
-  (void)cxx14::smart_ptr_module_version(1);
+  (void)cxx14::smart_ptr_module_version(1); // NEG-LINE: 零参函数传 1 个实参须编译失败
 }
+

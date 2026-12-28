@@ -11,8 +11,10 @@ void noop() { }
 int main()
 {
   cxx14::thread a(noop);
-  cxx14::thread b(a);
+  cxx14::thread b(a); // NEG-LINE
   b.join();
   a.join();
   return 0;
 }
+// NEG-EXPECT: private|cannot be copied|deleted
+

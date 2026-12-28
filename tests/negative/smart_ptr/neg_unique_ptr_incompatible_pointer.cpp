@@ -4,11 +4,13 @@
 // 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
+// NEG-EXPECT: no matching function|no matching constructor
 #include <cxx14/smart_ptr/smart_ptr.hpp>
 struct A { int a; };
 struct B { int b; };
 int main()
 {
-	cxx14::unique_ptr<A> p(new B);
+	cxx14::unique_ptr<A> p(new B); // NEG-LINE: 不兼容裸指针
 	return 0;
 }
+

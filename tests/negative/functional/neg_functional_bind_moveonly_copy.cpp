@@ -36,6 +36,9 @@ int main()
 {
   move_only_functor __f(1);
   binder_type __b(cxx14::bind(cxx14::move(__f), cxx14::placeholders::_1));
+// NEG-EXPECT: (is private|private within this context|private copy constructor|no matching function|no match for|deleted|implicitly deleted)
+// NEG-LINE: move-only binder 的拷贝构造必须编译失败（std::bind(std::move(f)) 的 binder 不可拷贝）
+// NEG-ALLOW-LINE: 21
   binder_type __b2(__b);
   (void)__b2;
   return 0;

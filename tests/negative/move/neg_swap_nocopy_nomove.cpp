@@ -5,6 +5,7 @@
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
 #include <cxx14/move/move.hpp>
+// NEG-EXPECT: is (private|protected)|within this context|no matching function|no match for|deleted|calling a private constructor
 
 struct NoCopyNoMove
 {
@@ -20,6 +21,7 @@ int main()
 {
 	NoCopyNoMove a(1);
 	NoCopyNoMove b(2);
-	cxx14::swap(a, b);
+	cxx14::swap(a, b); // NEG-LINE: 无可访问拷贝构造/无 tag 移动入口 -> 实例化失败
 	return 0;
 }
+

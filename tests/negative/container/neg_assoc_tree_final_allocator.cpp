@@ -4,6 +4,7 @@
 // 授权，并依 GNU Runtime Library Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
+// NEG-EXPECT: cannot derive from .final.|is marked .final.
 #include <cxx14/container/container.hpp>
 
 template <class _Tp>
@@ -47,6 +48,7 @@ int main()
   {
     bool operator()(int __a, int __b) const { return __a < __b; }
   };
-  cxx14::map<int, int, NegLess, Alloc> __m;
+  cxx14::map<int, int, NegLess, Alloc> __m; // NEG-LINE: 从 final 分配器派生（EBO）触发硬错误
   return 0;
 }
+

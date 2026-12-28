@@ -4,6 +4,7 @@
 // 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
+// NEG-EXPECT: is not a member|has not been declared|no member named|no matching
 #include <cxx14/memory/memory.hpp>
 
 void case_uninitialized_move()
@@ -11,5 +12,6 @@ void case_uninitialized_move()
   int src[1];
   src[0] = 7;
   int dst[1];
-  cxx14::uninitialized_move(src, src + 1, dst);
+  cxx14::uninitialized_move(src, src + 1, dst); // NEG-LINE
 }
+

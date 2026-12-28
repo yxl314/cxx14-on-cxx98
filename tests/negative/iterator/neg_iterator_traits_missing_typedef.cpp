@@ -5,6 +5,7 @@
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
 #include <cxx14/iterator/iterator.hpp>
+// NEG-EXPECT: no type named|is not a member of|has no member
 
 struct SparseIter
 {
@@ -14,8 +15,9 @@ struct SparseIter
 
 int main()
 {
-	typedef cxx14::iterator_traits<SparseIter>::pointer P;
+	typedef cxx14::iterator_traits<SparseIter>::pointer P; // NEG-LINE: 缺 pointer 成员 → 硬错误
 	P p = 0;
 	(void)p;
 	return 0;
 }
+

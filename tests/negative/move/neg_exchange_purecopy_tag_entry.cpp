@@ -5,6 +5,7 @@
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
 #include <cxx14/move/move.hpp>
+// NEG-EXPECT: no matching function|no match for|no viable conversion|cannot convert|no viable overloaded
 
 struct PureCopy2
 {
@@ -22,7 +23,8 @@ int main()
 {
 	PureCopy2 a(1);
 	PureCopy2 b(2);
-	cxx14::rvalue<PureCopy2> old = cxx14::exchange(a, cxx14::move(b));
+	cxx14::rvalue<PureCopy2> old = cxx14::exchange(a, cxx14::move(b)); // NEG-LINE: tag 入口要求 tag 移动赋值
 	(void)old;
 	return 0;
 }
+

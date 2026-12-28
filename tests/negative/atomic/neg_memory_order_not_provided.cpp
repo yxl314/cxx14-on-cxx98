@@ -4,11 +4,16 @@
 // 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
+// 1.1.11 N2 依据：C++11 `memory_order` 枚举在 C++98 兼容面不提供；C++14 合法但载体不提供。保留；不改变 NEG-STD/NEG-EXPECT/NEG-LINE。
+
+// NEG-EXPECT: not declared|is not a member|no member named|undeclared identifier
+
 #include <cxx14/atomic/atomic.hpp>
 
 int main()
 {
-	const int order = static_cast<int>(cxx14::memory_order_seq_cst);
+	const int order = static_cast<int>(cxx14::memory_order_seq_cst); // NEG-LINE
 	(void)order;
 	return 0;
 }
+

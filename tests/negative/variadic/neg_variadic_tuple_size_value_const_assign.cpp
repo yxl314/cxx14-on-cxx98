@@ -9,6 +9,9 @@
 int main()
 {
   typedef CXX14_TYPELIST(int, char) tl;
+// NEG-EXPECT: (assignment of read-only variable|cannot assign to variable)
+// NEG-LINE: B8：tuple_size::value 为 const 静态常量，赋值必须编译失败
   cxx14::tuple_size<tl>::value = 1;
   return 0;
 }
+

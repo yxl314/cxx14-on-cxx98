@@ -14,8 +14,11 @@ struct NegNullaryCallable
 
 int main()
 {
+// NEG-EXPECT: (no match|no matching function|invalid|no viable|too many arguments)
+// NEG-LINE: 0 元可调用体的 reference_wrapper 不能赋值给 function<int(int)>
   cxx14::function<int(int)> __f;
   NegNullaryCallable __n;
   __f = cxx14::ref(__n);
   return __f ? 1 : 0;
 }
+

@@ -4,9 +4,11 @@
 // 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
+// NEG-EXPECT: is not a member|no member named|has not been declared|no type named|no template named
 #include <cxx14/cxx14.hpp>
 
 void case_gnu_cxx_new_allocator()
 {
-	(void)sizeof(cxx14::__gnu_cxx::new_allocator<int>);
+	(void)sizeof(cxx14::__gnu_cxx::new_allocator<int>); // NEG-LINE
 }
+

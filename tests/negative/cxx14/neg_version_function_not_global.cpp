@@ -4,9 +4,12 @@
 // 授权，并依 GNU Runtime Library Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
+// NEG-EXPECT: has not been declared|no member named
+
 #include <cxx14/cxx14.hpp>
 
 void probe()
 {
-  (void)::smart_ptr_module_version();
+  (void)::smart_ptr_module_version(); // NEG-LINE: 版本函数不在全局命名空间
 }
+

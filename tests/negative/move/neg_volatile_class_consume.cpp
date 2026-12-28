@@ -5,6 +5,7 @@
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
 #include <cxx14/move/move.hpp>
+// NEG-EXPECT: no matching function|no match for|cannot bind|no viable conversion|discards qualifiers|no matching constructor
 
 struct VolType
 {
@@ -18,6 +19,7 @@ int main()
 {
 	VolType x(1);
 	volatile VolType &vx = x;
-	VolType y(cxx14::move(vx));
+	VolType y(cxx14::move(vx)); // NEG-LINE: volatile 结果不能被正常消费
 	return y.v;
 }
+

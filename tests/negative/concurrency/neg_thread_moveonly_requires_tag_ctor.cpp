@@ -22,7 +22,10 @@ public:
 int main()
 {
   MoveOnlyNoTagCtor m(7);
-  cxx14::thread t(cxx14::move(m));
+  cxx14::thread t(cxx14::move(m)); // NEG-LINE
   t.join();
   return 0;
 }
+// g++ 4.4/5.4 把主 error 报在私有拷贝构造声明行（第 10/11 行）而非 NEG-LINE：
+// NEG-ALLOW-LINE: 10,11
+// NEG-EXPECT: private|cannot be copied|deleted|no matching|no type

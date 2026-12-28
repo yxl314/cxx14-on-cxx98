@@ -8,6 +8,9 @@
 
 int main()
 {
+// NEG-EXPECT: (CXX14_TYPELIST_ARITY|template argument|invalid|expected|not declared)
+// NEG-LINE: 裸模板逗号必须 typedef 中转，直接传必须编译失败
   typedef CXX14_TYPELIST(cxx14::typelist<int, cxx14::null_type>) via_bare;
   return static_cast<int>(cxx14::tuple_size<via_bare>::value);
 }
+

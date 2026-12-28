@@ -4,9 +4,13 @@
 // 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
+// 1.1.11 N1 依据：C++14 明确禁止/标准行为；GCC 6.4 与宿主 std（`-std=c++14`）同拒，保留并补依据。保留；不改变 NEG-STD/NEG-EXPECT/NEG-LINE。
+
+// NEG-EXPECT: marked .override.|does not override|did not override|override specifier|only virtual member functions can be marked
 #include <cxx14/utility/utility.hpp>
 
 struct neg_pair_derived : cxx14::pair<int, long>
 {
-	void swap(cxx14::pair<int, long>&) override {}
+	void swap(cxx14::pair<int, long>&) override {} // NEG-LINE
 };
+

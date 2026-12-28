@@ -6,8 +6,10 @@
 
 #include <cxx14/type_traits/type_traits.hpp>
 
+// NEG-EXPECT: assignment of read-only|cannot assign to variable|read-only variable
 int main()
 {
-  cxx14::aligned_union<0, int>::alignment_value = 8;
+  cxx14::aligned_union<0, int>::alignment_value = 8; // NEG-LINE: 只读静态成员不可赋值
   return 0;
 }
+

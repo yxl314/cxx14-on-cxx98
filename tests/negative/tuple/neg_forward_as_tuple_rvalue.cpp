@@ -4,9 +4,13 @@
 // 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
+// 1.1.11 N2 依据：B 类边界：C++98 无右值引用，`forward_as_tuple` 形参为 `T&`，右值实参硬错。保留；不改变 NEG-STD/NEG-EXPECT/NEG-LINE。
+
+// NEG-EXPECT: cannot bind non-const lvalue reference|no matching function
 #include <cxx14/tuple/tuple.hpp>
 
 void case_fwd_rvalue()
 {
-  (void)cxx14::forward_as_tuple(1);
+  (void)cxx14::forward_as_tuple(1); // NEG-LINE
 }
+

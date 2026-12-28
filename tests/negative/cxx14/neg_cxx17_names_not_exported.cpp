@@ -4,9 +4,11 @@
 // 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
+// NEG-EXPECT: no member named|is not a member|has not been declared|does not name a type
 #include <cxx14/cxx14.hpp>
 
 void case_cxx17_optional()
 {
-	(void)sizeof(cxx14::optional<int>);
+	(void)sizeof(cxx14::optional<int>); // NEG-LINE
 }
+

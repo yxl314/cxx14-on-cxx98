@@ -4,6 +4,7 @@
 // 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
+// CONFORMANCE: mode=run; expect=accept
 #include "conformance_shim.hpp"
 int main() {
     cf::tuple<int, double, char> t(1, 2.5, 'a');
@@ -11,3 +12,4 @@ int main() {
               << cf::tuple_size<cf::tuple<int, double, char> >::value << "\n";
     return 0;
 }
+

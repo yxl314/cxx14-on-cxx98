@@ -4,8 +4,10 @@
 // 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
+// CONFORMANCE: mode=run; expect=accept
 #include "conformance_shim.hpp"
 int main() {
     std::cout << (cf::int8_t(-1) < 0) << " " << (cf::uint8_t(255) == 255) << "\n";
     return 0;
 }
+

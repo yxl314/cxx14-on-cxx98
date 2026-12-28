@@ -4,12 +4,15 @@
 // 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
+// NEG-EXPECT: static_assertion<false>
+
 #include <cxx14/smart_ptr/smart_ptr.hpp>
 
 int main()
 {
 	cxx14::rvalue<cxx14::unique_ptr<int> > p =
-		cxx14::make_unique<int[3]>();
+		cxx14::make_unique<int[3]>(); // NEG-LINE: 已知长度数组被禁用
 	(void)p;
 	return 0;
 }
+

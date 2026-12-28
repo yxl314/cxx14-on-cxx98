@@ -4,12 +4,16 @@
 // 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
+// 1.1.11 N1 依据：C++14 明确禁止/标准行为；GCC 6.4 与宿主 std（`-std=c++14`）同拒。保留；不改变 NEG-STD/NEG-EXPECT/NEG-LINE。
+
+// NEG-EXPECT: (use of deleted function|overload resolution selected deleted operator|deleted|no match for|no viable overloaded)
 #include <cxx14/atomic/atomic.hpp>
 
 int main()
 {
 	cxx14::atomic<int> a(1);
 	cxx14::atomic<int> b(2);
-	a = b;
+	a = b; // NEG-LINE: atomic<int> 拷贝赋值为 deleted
 	return a.load();
 }
+

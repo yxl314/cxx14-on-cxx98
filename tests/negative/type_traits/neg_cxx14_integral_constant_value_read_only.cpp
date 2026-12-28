@@ -6,8 +6,10 @@
 
 #include <cxx14/type_traits/type_traits.hpp>
 
+// NEG-EXPECT: assignment of read-only|cannot assign to variable|read-only variable
 int main()
 {
-  cxx14::integral_constant<int, 1>::value = 2;
+  cxx14::integral_constant<int, 1>::value = 2; // NEG-LINE: 只读静态成员不可赋值
   return 0;
 }
+

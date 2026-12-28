@@ -9,6 +9,9 @@
 int main()
 {
   cxx14::vector<int> v(3, 1);
-  (void)cxx14::size(v);
+  (void)cxx14::size(v); // NEG-LINE: C++17 非成员 size 不在提供范围
   return 0;
 }
+
+// NEG-EXPECT: is not a member|no matching function|no member named|has not been declared
+

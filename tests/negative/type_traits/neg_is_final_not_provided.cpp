@@ -6,4 +6,6 @@
 
 #include <cxx14/type_traits/type_traits.hpp>
 
-int tt_neg_use = cxx14::is_final<int>::value;
+// NEG-EXPECT: is not a member|no member named
+int tt_neg_use = cxx14::is_final<int>::value; // NEG-LINE: is_final 不提供
+

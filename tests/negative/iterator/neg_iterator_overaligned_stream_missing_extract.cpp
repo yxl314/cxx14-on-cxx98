@@ -6,6 +6,7 @@
 
 #include <cxx14/iterator/iterator.hpp>
 #include <sstream>
+// NEG-EXPECT: no match for|no viable|invalid operands|no operator|cannot convert
 
 struct alignas(64) PinnedNoExtract
 {
@@ -17,7 +18,9 @@ struct alignas(64) PinnedNoExtract
 int main()
 {
 	std::istringstream in("1");
+// NEG-LINE: over-aligned 字面类型无 operator>>，istream_iterator 流构造必须失败
 	cxx14::istream_iterator<PinnedNoExtract> it(in);
 	(void)it;
 	return 0;
 }
+

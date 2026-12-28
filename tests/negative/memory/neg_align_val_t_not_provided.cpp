@@ -4,6 +4,8 @@
 // 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
+// NEG-EXPECT: does not name a type|is not a member|has not been declared|no member named|no matching|no type named
 #include <cxx14/memory/memory.hpp>
 
-cxx14::align_val_t bad_alignment;
+cxx14::align_val_t bad_alignment; // NEG-LINE
+

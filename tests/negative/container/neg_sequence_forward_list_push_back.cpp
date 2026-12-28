@@ -9,6 +9,9 @@
 int main()
 {
   cxx14::forward_list<int> fl;
-  fl.push_back(1);
+  fl.push_back(1); // NEG-LINE: 标准 forward_list 无 push_back
   return 0;
 }
+
+// NEG-EXPECT: has no member named .push_back.|no member named .push_back.|no matching function
+

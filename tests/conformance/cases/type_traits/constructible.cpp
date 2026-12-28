@@ -4,6 +4,7 @@
 // 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
+// CONFORMANCE: mode=run; expect=accept
 #include "conformance_shim.hpp"
 struct A { A(int) {} A(const A&) {} };
 struct B { B() {} };
@@ -13,3 +14,4 @@ int main() {
               << cf::is_assignable<A&, A>::value << "\n";
     return 0;
 }
+

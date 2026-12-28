@@ -4,6 +4,7 @@
 // 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
+// CONFORMANCE: mode=run; expect=accept
 #include "conformance_shim.hpp"
 int main() {
     cf::chrono::milliseconds ms(1500);
@@ -11,3 +12,4 @@ int main() {
     std::cout << s.count() << " " << ms.count() << "\n";
     return 0;
 }
+

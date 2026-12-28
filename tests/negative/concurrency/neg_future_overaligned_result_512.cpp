@@ -4,7 +4,10 @@
 // 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
+// 失败、NEG-EXPECT 不命中。
 #include <cxx14/concurrency/concurrency.hpp>
+
+// NEG-EXPECT: incomplete type|implicit instantiation of undefined template|undefined template
 
 struct alignas(512) Over512
 {
@@ -14,6 +17,7 @@ struct alignas(512) Over512
 
 int main()
 {
-	cxx14::promise<Over512> p;
+	cxx14::promise<Over512> p; // NEG-LINE: 全桶对齐（512>256）必须在结果存储实例化期拒绝
 	return 0;
 }
+

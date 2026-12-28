@@ -10,6 +10,9 @@ int main()
 {
   cxx14::vector<int> v(3, 1);
   const cxx14::vector<int> &cv = v;
-  cv[0] = 7;
+  cv[0] = 7; // NEG-LINE: const 重载必须返回 const_reference，不得写穿
   return 0;
 }
+
+// NEG-EXPECT: read-only|cannot assign|discards qualifiers|assignment of read-only
+

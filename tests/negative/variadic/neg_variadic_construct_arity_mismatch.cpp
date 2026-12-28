@@ -15,6 +15,9 @@ struct NegTwoArgTarget
 int main()
 {
   typedef CXX14_TYPELIST(int) one;
+// NEG-EXPECT: (no matching|no member|invalid|too few|candidate)
+// NEG-LINE: 类型表 1 元而 apply 传 2 个实参必须编译失败
   cxx14::variadic::construct<NegTwoArgTarget, one>::apply(1, 2);
   return 0;
 }
+

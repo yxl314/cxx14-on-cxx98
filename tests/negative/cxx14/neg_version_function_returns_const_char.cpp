@@ -4,10 +4,13 @@
 // 授权，并依 GNU Runtime Library Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
+// NEG-EXPECT: invalid conversion|cannot initialize
+
 #include <cxx14/cxx14.hpp>
 
 void probe()
 {
-  char* mutable_version = cxx14::smart_ptr_module_version();
+  char* mutable_version = cxx14::smart_ptr_module_version(); // NEG-LINE: const char* 不可隐式转 char*
   (void)mutable_version;
 }
+

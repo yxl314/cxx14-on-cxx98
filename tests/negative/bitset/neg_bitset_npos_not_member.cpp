@@ -5,8 +5,10 @@
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
 #include <cxx14/bitset/bitset.hpp>
+// NEG-EXPECT: not a member of|no member named|has no member|no member
 
 int main()
 {
-  return static_cast<int>(cxx14::bitset<8>::npos);
+  return static_cast<int>(cxx14::bitset<8>::npos); // NEG-LINE: bitset 无 npos 成员
 }
+

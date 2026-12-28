@@ -18,7 +18,10 @@ private:
 int main()
 {
   cxx14::vector<PrivCopy> a;
-  cxx14::vector<PrivCopy> b(a);
+  cxx14::vector<PrivCopy> b(a); // NEG-LINE: 元素私有拷贝 → 容器拷贝实例化失败
   (void)b;
   return 0;
 }
+
+// NEG-EXPECT: is private|within this context|calling a private|private constructor|inaccessible|cannot access
+

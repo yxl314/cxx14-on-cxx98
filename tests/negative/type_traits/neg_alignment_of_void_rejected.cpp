@@ -6,4 +6,6 @@
 
 #include <cxx14/type_traits/type_traits.hpp>
 
-int tt_neg_use = cxx14::alignment_of<void>::value;
+// NEG-EXPECT: is not a member|no member named|invalid|incomplete type|alignof
+int tt_neg_use = cxx14::alignment_of<void>::value; // NEG-LINE: alignment_of<void> 必须拒绝
+

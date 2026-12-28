@@ -13,6 +13,9 @@ struct NegVoid0
 
 int main()
 {
+// NEG-EXPECT: (no match|no matching function|invalid|no viable|too many arguments)
+// NEG-LINE: 0 元无参可调用体不能被 function<int(int)> 接受
   cxx14::function<int(int)> __f((NegVoid0()));
   return __f ? 1 : 0;
 }
+

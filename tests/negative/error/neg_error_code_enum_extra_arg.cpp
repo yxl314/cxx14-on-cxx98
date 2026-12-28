@@ -4,6 +4,8 @@
 // 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
+// 1.1.11 N1 依据：C++14 [syserr.errcode.constructors] 多参构造无匹配；1.1.9 默认实参约束 P0 回归。保留；不改变 NEG-STD/NEG-EXPECT/NEG-LINE。
+
 #include <cxx14/error/error.hpp>
 
 namespace neg_error_code_enum_extra_arg
@@ -32,6 +34,8 @@ struct is_error_code_enum<neg_error_code_enum_extra_arg::probe_errc>
 
 int main()
 {
-	cxx14::error_code ec(neg_error_code_enum_extra_arg::probe_fail, 0);
+	cxx14::error_code ec(neg_error_code_enum_extra_arg::probe_fail, 0); // NEG-LINE
 	return ec.value();
 }
+// NEG-EXPECT: no matching function|no matching constructor|no known conversion|cannot convert
+

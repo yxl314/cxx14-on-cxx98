@@ -6,6 +6,8 @@
 
 #include <cxx14/move/move.hpp>
 
+// NEG-EXPECT: no matching function|no match for|no type named
+
 struct movable_marker
 {
 	int value;
@@ -20,6 +22,7 @@ int main()
 	movable_marker target(1);
 	int other = 2;
 	cxx14::tag<int> mismatched_tag(other);
-	cxx14::exchange(target, mismatched_tag);
+	cxx14::exchange(target, mismatched_tag); // NEG-LINE: 新值标签类型与目标不匹配
 	return target.value;
 }
+

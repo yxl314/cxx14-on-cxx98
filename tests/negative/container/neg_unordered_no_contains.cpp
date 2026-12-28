@@ -4,10 +4,12 @@
 // 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
+// NEG-EXPECT: contains
 #include <cxx14/container/container.hpp>
 
 int main()
 {
   cxx14::unordered_set<int> s;
-  return s.contains(1) ? 1 : 0;
+  return s.contains(1) ? 1 : 0; // NEG-LINE
 }
+

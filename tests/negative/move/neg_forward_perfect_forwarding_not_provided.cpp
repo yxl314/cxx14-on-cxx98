@@ -5,10 +5,12 @@
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
 #include <cxx14/move/move.hpp>
+// NEG-EXPECT: forming reference|form a reference|reference to reference|pointer to a reference|no matching function|no match|invalid
 
 int main()
 {
 	int x = 1;
-	(void)cxx14::forward<int&>(x);
+	(void)cxx14::forward<int&>(x); // NEG-LINE: 引用折叠形态不可表达
 	return 0;
 }
+

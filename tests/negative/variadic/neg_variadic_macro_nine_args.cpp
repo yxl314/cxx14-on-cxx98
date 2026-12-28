@@ -8,6 +8,9 @@
 
 int main()
 {
+// NEG-EXPECT: CXX14_TYPELIST_ARITY
+// NEG-LINE: CXX14_TYPELIST 超过 8 元必须报显式元数错误
   typedef CXX14_TYPELIST(int, int, int, int, int, int, int, int, int) nine;
   return static_cast<int>(cxx14::tuple_size<nine>::value);
 }
+

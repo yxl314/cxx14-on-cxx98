@@ -4,11 +4,14 @@
 // 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
+// NEG-EXPECT: not a member of '::'|no member named 'sort'|not declared in this scope|has not been declared|no matching function|no match for
+
 #include <cxx14/algorithm/algorithm.hpp>
 
 int main()
 {
   int __values[3] = {3, 1, 2};
-  ::sort(__values, __values + 3);
+  ::sort(__values, __values + 3); // NEG-LINE: 全局命名空间不应有 sort
   return __values[0];
 }
+

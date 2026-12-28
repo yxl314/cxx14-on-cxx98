@@ -9,7 +9,10 @@
 int main()
 {
   cxx14::array<int, 3> a = {{1, 2, 3}};
-  int value = cxx14::get<0>(cxx14::move(a));
+  int value = cxx14::get<0>(cxx14::move(a)); // NEG-LINE: tag<元素> 不隐式转元素值
   (void)value;
   return 0;
 }
+
+// NEG-EXPECT: cannot convert|no viable conversion|no matching (function|constructor)|conversion from
+

@@ -9,7 +9,10 @@
 int main()
 {
   cxx14::array<int, 3> a = {{1, 2, 3}};
-  cxx14::array<int, 3> b(cxx14::move(a));
+  cxx14::array<int, 3> b(cxx14::move(a)); // NEG-LINE: 不提供 array 的 tag 移动构造（保聚合性）
   (void)b;
   return 0;
 }
+
+// NEG-EXPECT: no matching (function|constructor)|no match for|cannot convert|no viable
+

@@ -13,8 +13,11 @@ struct NegNotCallable
 
 int main()
 {
+// NEG-EXPECT: (no match|no matching function|invalid|no viable|too many arguments)
+// NEG-LINE: 不可调用体 reference_wrapper 不能赋值给 function<int()>
   cxx14::function<int()> __f;
   NegNotCallable __n;
   __f = cxx14::ref(__n);
   return __f ? 1 : 0;
 }
+

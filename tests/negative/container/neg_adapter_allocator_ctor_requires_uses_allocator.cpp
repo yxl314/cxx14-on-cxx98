@@ -48,7 +48,10 @@ public:
 int main()
 {
   ForeignAlloc<int> foreign;
-  cxx14::queue<int> q(foreign);
+  cxx14::queue<int> q(foreign); // NEG-LINE: uses_allocator<deque<int>, ForeignAlloc> 为假
   (void)q;
   return 0;
 }
+
+// NEG-EXPECT: no matching function|no instance of constructor matches|no viable|no matching constructor
+

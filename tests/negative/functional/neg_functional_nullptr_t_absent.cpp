@@ -4,11 +4,14 @@
 // 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
+// NEG-EXPECT: (nullptr_t.*(not a member|has not been declared)|not declared|nullptr_t.*not|no type named .nullptr_t.)
 #include <cxx14/functional/functional.hpp>
 
 int main()
 {
+// NEG-LINE: C++98 无 nullptr_t 类型
   cxx14::nullptr_t p = 0;
   (void)p;
   return 0;
 }
+

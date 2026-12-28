@@ -13,6 +13,8 @@ int main()
 {
   cxx14::packaged_task<int()> task(&f);
   cxx14::allocator<int> alloc;
-  cxx14::packaged_task<int()> copy(cxx14::allocator_arg, alloc, task);
+  cxx14::packaged_task<int()> copy(cxx14::allocator_arg, alloc, task); // NEG-LINE
   return 0;
 }
+// NEG-EXPECT: private|cannot be copied|deleted|no matching|no type
+

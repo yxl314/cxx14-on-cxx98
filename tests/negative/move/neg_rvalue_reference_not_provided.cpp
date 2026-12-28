@@ -5,10 +5,12 @@
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
 #include <cxx14/move/move.hpp>
+// NEG-EXPECT: no matching function|no match for|invalid|cannot bind|reference
 
 int main()
 {
 	int x = 1;
-	cxx14::rvalue<int &> bad(x);
+	cxx14::rvalue<int &> bad(x); // NEG-LINE: rvalue<T&> 不提供（载体要求对象类型）
 	return bad.empty() ? 0 : 1;
 }
+

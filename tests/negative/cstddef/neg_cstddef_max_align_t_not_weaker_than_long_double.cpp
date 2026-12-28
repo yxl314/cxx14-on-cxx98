@@ -4,7 +4,9 @@
 // 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
+// NEG-EXPECT: static assertion failed|static_assert failed|static_assertion<false>
 #include <cxx14/cstddef.hpp>
 
-static_assert(alignof(cxx14::max_align_t) < alignof(long double),
+static_assert(alignof(cxx14::max_align_t) < alignof(long double), // NEG-LINE: max_align_t 必须覆盖 long double 对齐，本断言必失败
               "max_align_t must be at least as aligned as long double");
+

@@ -4,8 +4,10 @@
 // 授权，并依 GCC Runtime Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
+// NEG-EXPECT: static assertion failed|static_assert failed|static_assertion<false>
 #include <cxx14/cstddef.hpp>
 #include <cxx14/cstdint.hpp>
 
 static_assert(sizeof(SIZE_MAX) < sizeof(cxx14::size_t),
-              "SIZE_MAX must match cxx14::size_t width");
+              "SIZE_MAX must match cxx14::size_t width"); // NEG-LINE
+

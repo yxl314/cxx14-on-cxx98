@@ -8,7 +8,10 @@
 
 int main()
 {
-  cxx14::map<int, int> m = cxx14::map<int, int>::key_compare();
+  cxx14::map<int, int> m = cxx14::map<int, int>::key_compare(); // NEG-LINE: 比较器构造 explicit
   (void)m;
   return 0;
 }
+
+// NEG-EXPECT: conversion from .* to non-scalar|no viable conversion|cannot convert|no matching (function|constructor)|no match for
+

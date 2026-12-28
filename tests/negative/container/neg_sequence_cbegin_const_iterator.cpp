@@ -9,7 +9,10 @@
 int main()
 {
   cxx14::vector<int> v(3, 1);
-  cxx14::vector<int>::iterator it = v.cbegin();
+  cxx14::vector<int>::iterator it = v.cbegin(); // NEG-LINE: 单向转换，反向必须拒绝
   (void)it;
   return 0;
 }
+
+// NEG-EXPECT: cannot convert|no viable conversion|no matching (function|constructor)|conversion from|cannot initialize a member subobject
+

@@ -5,8 +5,10 @@
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
 #include <cxx14/move/move.hpp>
+// NEG-EXPECT: no matching function|no match for|cannot bind|invalid initialization
 
 int main()
 {
-	return (int)cxx14::move(42);
+	return (int)cxx14::move(42); // NEG-LINE: 字面量不能作 move 实参（C++98 无右值引用）
 }
+

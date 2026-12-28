@@ -8,6 +8,9 @@
 
 int main()
 {
+// NEG-EXPECT: (template argument|invalid|expected|not a type|no type)
+// NEG-LINE: 括号 workaround 不成立（VARIADIC-001），必须 typedef 中转
   typedef CXX14_TYPELIST((cxx14::typelist<int, cxx14::null_type>)) via_parens;
   return static_cast<int>(cxx14::tuple_size<via_parens>::value);
 }
+

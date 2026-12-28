@@ -4,9 +4,11 @@
 // 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
+// NEG-EXPECT: no match for 'operator=='|invalid operands
 #include <cxx14/smart_ptr/smart_ptr.hpp>
 int main()
 {
 	cxx14::shared_ptr<int> p;
-	return p == (double*)0 ? 1 : 0;
+	return p == (double*)0 ? 1 : 0; // NEG-LINE: 不兼容裸指针
 }
+

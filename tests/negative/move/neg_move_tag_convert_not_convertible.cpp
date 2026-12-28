@@ -22,6 +22,8 @@ int main()
 {
 	other o(3);
 	cxx14::tag<other> to(o);
-	cxx14::tag<base> t(to);
+	cxx14::tag<base> t(to); // NEG-LINE
 	return t.get().value;
 }
+// NEG-EXPECT: no matching function|no matching constructor|no known conversion|cannot convert
+

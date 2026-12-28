@@ -8,7 +8,10 @@
 
 int main()
 {
+// NEG-EXPECT: (no type named|has no member|not a member|does not name a type)
+// NEG-LINE: reference_wrapper<int(int, long)> 无 argument_type
   typedef typename cxx14::reference_wrapper<int(int, long)>::argument_type __bad;
   (void)sizeof(__bad*);
   return 0;
 }
+

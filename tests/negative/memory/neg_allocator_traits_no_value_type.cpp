@@ -4,10 +4,12 @@
 // 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
+// NEG-EXPECT: no type named .value_type.|has no member named .value_type.
 #include <cxx14/memory/memory.hpp>
 
 struct NoValueTypeAlloc
 {
 };
 
-typedef cxx14::allocator_traits<NoValueTypeAlloc>::value_type bad_value_type;
+typedef cxx14::allocator_traits<NoValueTypeAlloc>::value_type bad_value_type; // NEG-LINE
+

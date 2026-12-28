@@ -4,11 +4,14 @@
 // 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
+// NEG-EXPECT: cannot convert .*double\s*\*|lvalue of type 'double\s*\*'
+
 #include <cxx14/smart_ptr/smart_ptr.hpp>
 
 int main()
 {
-	cxx14::shared_ptr<int> p(new double(1.5));
+	cxx14::shared_ptr<int> p(new double(1.5)); // NEG-LINE: 指针类型不兼容
 	(void)p;
 	return 0;
 }
+

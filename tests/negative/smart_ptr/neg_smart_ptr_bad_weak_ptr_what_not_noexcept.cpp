@@ -4,12 +4,14 @@
 // 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
+// NEG-EXPECT: static assertion failed|static_assert failed|static_assertion<false>
 #include <cxx14/smart_ptr/smart_ptr.hpp>
 
-static_assert(!noexcept(cxx14::bad_weak_ptr().what()),
+static_assert(!noexcept(cxx14::bad_weak_ptr().what()), // NEG-LINE
               "bad_weak_ptr::what() must be noexcept; this guard must fail");
 
 int main()
 {
   return 0;
 }
+

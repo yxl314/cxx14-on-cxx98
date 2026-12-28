@@ -4,6 +4,7 @@
 // 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
+// NEG-EXPECT: no class template named .rebind.|has no member named .rebind.|no member named .rebind.|rebind.*does not refer to a template
 #include <cxx14/memory/memory.hpp>
 
 struct NoRebindPtr
@@ -12,4 +13,5 @@ struct NoRebindPtr
   int *raw;
 };
 
-typedef cxx14::pointer_traits<NoRebindPtr>::rebind<char>::other bad_ptr;
+typedef cxx14::pointer_traits<NoRebindPtr>::rebind<char>::other bad_ptr; // NEG-LINE
+

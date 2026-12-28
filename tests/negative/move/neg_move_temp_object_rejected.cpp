@@ -5,6 +5,7 @@
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
 #include <cxx14/move/move.hpp>
+// NEG-EXPECT: no matching function|no match for|cannot bind|invalid initialization
 
 struct TempType
 {
@@ -14,5 +15,6 @@ struct TempType
 
 int main()
 {
-	return (int)cxx14::move(TempType(1)).get().v;
+	return (int)cxx14::move(TempType(1)).get().v; // NEG-LINE: 临时对象不能作 move 实参
 }
+

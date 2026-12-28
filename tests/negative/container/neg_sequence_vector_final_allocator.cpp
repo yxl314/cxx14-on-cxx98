@@ -4,6 +4,7 @@
 // 授权，并依 GNU Runtime Library Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
+// NEG-EXPECT: cannot derive from .final.|is marked .final.
 #include <cxx14/container/container.hpp>
 
 template <class _Tp>
@@ -43,6 +44,7 @@ struct FinalAlloc final
 int main()
 {
   typedef FinalAlloc<int> Alloc;
-  cxx14::vector<int, Alloc> __v;
+  cxx14::vector<int, Alloc> __v; // NEG-LINE: 从 final 分配器派生（EBO）触发硬错误
   return 0;
 }
+

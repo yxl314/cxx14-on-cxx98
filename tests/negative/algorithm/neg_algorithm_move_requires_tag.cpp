@@ -6,6 +6,8 @@
 
 #include <cxx14/algorithm/algorithm.hpp>
 
+// NEG-EXPECT: no matching function|no match for .operator=|no viable overloaded
+
 struct PlainCopyable
 {
 	int v;
@@ -15,6 +17,7 @@ int main()
 {
 	PlainCopyable src[1];
 	PlainCopyable dst[1];
-	cxx14::move(src, src + 1, dst);
+	cxx14::move(src, src + 1, dst); // NEG-LINE: 无 tag 移动赋值的类类型不可 move
 	return 0;
 }
+

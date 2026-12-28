@@ -4,12 +4,14 @@
 // 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
+// NEG-EXPECT: no matching function|no matching constructor
 #include <cxx14/typeindex/typeindex.hpp>
 
 #include <typeinfo>
 
 void neg_typeindex_two_arg_constructor()
 {
-  cxx14::type_index value(typeid(int), typeid(double));
+  cxx14::type_index value(typeid(int), typeid(double)); // NEG-LINE: 两参构造不存在
   (void)value;
 }
+

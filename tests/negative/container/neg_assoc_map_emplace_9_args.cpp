@@ -14,6 +14,9 @@ struct Nine
 int main()
 {
   cxx14::map<int, Nine> values;
-  values.emplace(1, 2, 3, 4, 5, 6, 7, 8, 9);
+  values.emplace(1, 2, 3, 4, 5, 6, 7, 8, 9); // NEG-LINE: 超出 0~8 元定长上限
   return 0;
 }
+
+// NEG-EXPECT: no matching (function|member function)|no match for .call|no matching function for call|too many arguments
+

@@ -4,11 +4,15 @@
 // 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
+// 1.1.11 N2 依据：C++11 `piecewise_construct` 的 pair 构造属 utility 边界；C++98 不可表达，D 类不提供。保留；不改变 NEG-STD/NEG-EXPECT/NEG-LINE。
+
+// NEG-EXPECT: no matching function|no viable|no matching constructor
 #include <cxx14/tuple/tuple.hpp>
 
 void case_piecewise()
 {
   cxx14::tuple<int, int> t(cxx14::piecewise_construct, cxx14::tuple<int>(1),
-                           cxx14::tuple<int>(2));
+                           cxx14::tuple<int>(2)); // NEG-LINE
   (void)t;
 }
+

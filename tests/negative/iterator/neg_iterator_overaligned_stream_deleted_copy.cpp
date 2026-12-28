@@ -6,6 +6,7 @@
 
 #include <cxx14/iterator/iterator.hpp>
 #include <sstream>
+// NEG-EXPECT: deleted|call to deleted constructor
 
 struct alignas(64) PinnedNoCopy
 {
@@ -25,7 +26,9 @@ int main()
 {
 	std::istringstream in("1");
 	cxx14::istream_iterator<PinnedNoCopy> it(in);
+// NEG-LINE: 删除拷贝构造的 over-aligned 字面类型不可复制 istream_iterator
 	cxx14::istream_iterator<PinnedNoCopy> copy(it);
 	(void)copy;
 	return 0;
 }
+

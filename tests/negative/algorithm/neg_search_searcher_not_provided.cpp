@@ -5,6 +5,7 @@
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
 #include <cxx14/algorithm/algorithm.hpp>
+// NEG-EXPECT: no matching function|no match for
 
 struct Searcher
 {
@@ -16,6 +17,7 @@ int main()
 {
 	int a[5] = {1, 2, 3, 4, 5};
 	Searcher s;
-	cxx14::search(a, a + 5, s);
+	cxx14::search(a, a + 5, s); // NEG-LINE: C++17 searcher 重载不存在
 	return 0;
 }
+

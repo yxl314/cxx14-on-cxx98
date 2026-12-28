@@ -4,6 +4,7 @@
 // 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
+// CONFORMANCE: mode=run; expect=accept; target=cxx14; output=2
 #include <cxx14/cxx14.hpp>
 #include <iostream>
 int main() {
@@ -11,3 +12,4 @@ int main() {
     std::cout << cxx14::tuple_size<TL>::value << "\n";
     return 0;
 }
+

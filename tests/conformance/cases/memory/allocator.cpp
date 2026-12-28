@@ -4,6 +4,7 @@
 // 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
+// CONFORMANCE: mode=run; expect=accept
 #include "conformance_shim.hpp"
 int main() {
     cf::allocator<int> a;
@@ -13,3 +14,4 @@ int main() {
     a.deallocate(p, 1);
     return 0;
 }
+

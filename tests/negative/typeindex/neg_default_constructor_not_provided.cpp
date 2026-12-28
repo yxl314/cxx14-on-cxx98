@@ -6,8 +6,10 @@
 
 #include <cxx14/typeindex/typeindex.hpp>
 
+// NEG-EXPECT: no matching function for call|cannot be default-constructed|no default constructor|no matching constructor
 void ti_neg_default_ctor()
 {
-	cxx14::type_index ti;
+	cxx14::type_index ti; // NEG-LINE: 标准 type_index 无默认构造
 	(void)ti;
 }
+

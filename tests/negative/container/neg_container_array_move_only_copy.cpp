@@ -18,7 +18,10 @@ private:
 int main()
 {
   cxx14::array<PrivCopy, 2> a;
-  cxx14::array<PrivCopy, 2> b(a);
+  cxx14::array<PrivCopy, 2> b(a); // NEG-LINE: 元素不可拷贝 → array 拷贝失败
   (void)b;
   return 0;
 }
+
+// NEG-EXPECT: is private|within this context|calling a private|private constructor|inaccessible|cannot access|deleted|has private copy constructor
+

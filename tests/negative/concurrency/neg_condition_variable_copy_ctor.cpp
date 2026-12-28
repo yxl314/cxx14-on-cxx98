@@ -9,6 +9,8 @@
 int main()
 {
   cxx14::condition_variable a;
-  cxx14::condition_variable b(a);
+  cxx14::condition_variable b(a); // NEG-LINE
   return 0;
 }
+// NEG-EXPECT: private|cannot be copied|deleted
+

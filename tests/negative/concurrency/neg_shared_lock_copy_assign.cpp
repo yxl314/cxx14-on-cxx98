@@ -11,6 +11,8 @@ int main()
   cxx14::shared_timed_mutex m;
   cxx14::shared_lock<cxx14::shared_timed_mutex> a(m);
   cxx14::shared_lock<cxx14::shared_timed_mutex> b(m);
-  a = b;
+  a = b; // NEG-LINE
   return 0;
 }
+// NEG-EXPECT: private|cannot be copied|deleted
+

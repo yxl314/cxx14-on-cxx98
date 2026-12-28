@@ -8,6 +8,9 @@
 
 int main()
 {
+// NEG-EXPECT: (deleted|use of deleted function|call to deleted function)
+// NEG-LINE: cref(42) 命中 deleted 右值重载，不得把临时量交给 const _Tp& 重载
   cxx14::reference_wrapper<const int> __r = cxx14::cref(42);
   return __r.get();
 }
+

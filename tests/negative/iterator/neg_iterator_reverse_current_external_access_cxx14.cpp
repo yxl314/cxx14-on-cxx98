@@ -5,12 +5,14 @@
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
 #include <cxx14/iterator/iterator.hpp>
+// NEG-EXPECT: is protected|protected member|within this context
 
 int main()
 {
 	int values[2] = {1, 2};
 	cxx14::reverse_iterator<int*> rev(values + 2);
-	int* p = rev.current;
+	int* p = rev.current; // NEG-LINE: C++14 档外部访问 protected current 仍被拒绝
 	(void)p;
 	return 0;
 }
+

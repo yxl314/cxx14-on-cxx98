@@ -6,9 +6,12 @@
 
 #include <cxx14/bitset/bitset.hpp>
 
+// NEG-EXPECT: wrong number of template arguments|too few template arguments|template argument
+
 int main()
 {
-	cxx14::bitset<> b;
+	cxx14::bitset<> b; // NEG-LINE: _Nb 无默认实参，缺少模板实参
 	(void)b;
 	return 0;
 }
+

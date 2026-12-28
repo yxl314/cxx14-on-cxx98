@@ -8,7 +8,10 @@
 
 int main()
 {
-  cxx14::stack<int> s = cxx14::deque<int>();
+  cxx14::stack<int> s = cxx14::deque<int>(); // NEG-LINE: 底层容器构造 explicit
   (void)s;
   return 0;
 }
+
+// NEG-EXPECT: conversion from .* to non-scalar|no viable conversion|cannot convert|no matching (function|constructor)|no match for
+

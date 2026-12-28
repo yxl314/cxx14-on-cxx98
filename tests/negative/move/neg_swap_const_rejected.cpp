@@ -5,6 +5,7 @@
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
 #include <cxx14/move/move.hpp>
+// NEG-EXPECT: no matching function|no match for|cannot bind|discards qualifiers
 
 struct ConstSwapType
 {
@@ -17,6 +18,7 @@ int main()
 {
 	const ConstSwapType a(1);
 	const ConstSwapType b(2);
-	cxx14::swap(a, b);
+	cxx14::swap(a, b); // NEG-LINE: const 对象不参与 swap 重载
 	return 0;
 }
+

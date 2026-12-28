@@ -8,10 +8,12 @@
 
 #include <typeinfo>
 
+// NEG-EXPECT: no member named .before.|has no member named .before.
 void ti_neg_before_member()
 {
 	cxx14::type_index a(typeid(int));
 	cxx14::type_index b(typeid(double));
-	bool result = a.before(b);
+	bool result = a.before(b); // NEG-LINE: type_index 无 before 成员（应使用 operator<）
 	(void)result;
 }
+

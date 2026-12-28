@@ -6,5 +6,7 @@
 
 #include <cxx14/type_traits/type_traits.hpp>
 
+// NEG-EXPECT: wrong number of template arguments|too many template arguments
 typedef cxx14::aligned_union<1, int, long, char, short, unsigned int, float,
-                            double, long double, bool>::type tt_neg_use;
+                            double, long double, bool>::type tt_neg_use; // NEG-LINE: 9 元超出上限
+

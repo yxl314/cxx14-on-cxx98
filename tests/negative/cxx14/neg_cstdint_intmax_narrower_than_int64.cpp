@@ -4,7 +4,9 @@
 // 授权，并依 GCC Runtime Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
+// NEG-EXPECT: static assertion failed|static_assert failed|static_assertion<false>
 #include <cxx14/cstdint.hpp>
 
 static_assert(sizeof(cxx14::intmax_t) < sizeof(cxx14::int64_t),
-              "intmax_t must not be narrower than int64_t");
+              "intmax_t must not be narrower than int64_t"); // NEG-LINE
+

@@ -4,6 +4,8 @@
 // 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
+// NEG-EXPECT: no matching function|too many arguments
+
 #include <cxx14/smart_ptr/smart_ptr.hpp>
 
 enum legacy_order
@@ -16,7 +18,8 @@ int main()
 {
 	cxx14::shared_ptr<int> p(new int(1));
 	cxx14::shared_ptr<int> q =
-		cxx14::atomic_load(&p, legacy_seq_cst);
+		cxx14::atomic_load(&p, legacy_seq_cst); // NEG-LINE: atomic_load() 不接受 order 实参
 	(void)q;
 	return 0;
 }
+

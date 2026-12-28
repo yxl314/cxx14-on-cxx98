@@ -4,11 +4,12 @@
 // 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
+// NEG-EXPECT: marked .override.|does not override|did not override|but does not override
 #include <cxx14/iterator/iterator.hpp>
 
 struct neg_iterator_override_nonvirtual : cxx14::reverse_iterator<int*>
 {
-  int* base() const override { return 0; }
+  int* base() const override { return 0; } // NEG-LINE: base() 非虚函数，不得标 override
 };
 
 int main()
@@ -16,3 +17,4 @@ int main()
   neg_iterator_override_nonvirtual probe;
   return probe.base() == 0 ? 0 : 1;
 }
+

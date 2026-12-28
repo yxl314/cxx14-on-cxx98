@@ -4,7 +4,9 @@
 // 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
+// NEG-EXPECT: cannot derive from .final.|is marked .final.
 #include <cxx14/type_traits/type_traits.hpp>
 
 struct tt_neg_final_base final {};
-struct tt_neg_final_derived : tt_neg_final_base {};
+struct tt_neg_final_derived : tt_neg_final_base {}; // NEG-LINE: final 类不可作基类
+

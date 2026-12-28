@@ -4,12 +4,15 @@
 // 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
+// NEG-EXPECT: no matching function|deduced conflicting types|no match for
+
 #include <cxx14/algorithm/algorithm.hpp>
 
 int main()
 {
   int __a = 1;
   long __b = 2;
-  int __r = cxx14::min(__a, __b);
+  int __r = cxx14::min(__a, __b); // NEG-LINE: int 与 long 推导冲突
   return __r + static_cast<int>(cxx14::max(__a, __b));
 }
+

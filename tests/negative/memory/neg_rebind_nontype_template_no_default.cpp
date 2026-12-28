@@ -4,6 +4,7 @@
 // 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
+// NEG-EXPECT: no type named .type.|no class template named .rebind.|invalid use of incomplete type|no member named
 #include <cxx14/memory/memory.hpp>
 
 template <typename T, int Bucket>
@@ -19,4 +20,5 @@ struct NonTypeAlloc
 
 typedef cxx14::allocator_traits<NonTypeAlloc<int, 3> >::rebind_traits<char>
     bad_rebind;
-bad_rebind bad_instance;
+bad_rebind bad_instance; // NEG-LINE（实例化即要求完整类型，触发 Note A 无默认的硬错）
+

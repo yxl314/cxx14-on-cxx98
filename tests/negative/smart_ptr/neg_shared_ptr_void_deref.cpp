@@ -4,10 +4,12 @@
 // 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
+// NEG-EXPECT: void value not ignored|not a pointer-to-object|cannot initialize a variable of type 'int' with an rvalue of type
 #include <cxx14/smart_ptr/smart_ptr.hpp>
 int main()
 {
 	cxx14::shared_ptr<void> p;
-	int x = *p;
+	int x = *p; // NEG-LINE: void 不能被解引用
 	return x;
 }
+

@@ -8,6 +8,9 @@
 
 int main()
 {
+// NEG-EXPECT: (no matching function|no match for|candidate)
+// NEG-LINE: bind() 无零实参重载
   cxx14::bind();
   return 0;
 }
+

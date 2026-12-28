@@ -4,10 +4,12 @@
 // 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
+// NEG-EXPECT: is not a member|has not been declared|no member named|no matching|no type named
 #include <cxx14/memory/memory.hpp>
 
 void case_destroy_at()
 {
   int x = 1;
-  cxx14::destroy_at(&x);
+  cxx14::destroy_at(&x); // NEG-LINE
 }
+

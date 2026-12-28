@@ -4,6 +4,7 @@
 // 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
+// NEG-EXPECT: use of deleted function|call to deleted constructor|deleted function
 #include <cxx14/memory/memory.hpp>
 
 struct move_only
@@ -27,5 +28,6 @@ void case_move_only_lvalue()
   cxx14::allocator<move_only> a;
   move_only *p = a.allocate(1);
   move_only x(5);
-  cxx14::allocator_traits<cxx14::allocator<move_only> >::construct(a, p, x);
+  cxx14::allocator_traits<cxx14::allocator<move_only> >::construct(a, p, x); // NEG-LINE
 }
+

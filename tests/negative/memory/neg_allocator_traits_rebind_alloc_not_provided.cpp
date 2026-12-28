@@ -4,7 +4,9 @@
 // 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
+// NEG-EXPECT: does not name a (template )?type|is not a member|has no member|no type named|no member named|too few template-parameter-lists|no template named
 #include <cxx14/memory/memory.hpp>
 
 typedef cxx14::allocator_traits<cxx14::allocator<int> >::rebind_alloc<char>
-    bad_rebind_alloc;
+    bad_rebind_alloc; // NEG-LINE
+

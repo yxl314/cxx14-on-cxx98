@@ -5,11 +5,13 @@
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
 #include <cxx14/iterator/iterator.hpp>
+// NEG-EXPECT: no matching function|too few arguments|candidate expects|requires [0-9]+ argument|not enough arguments
 
 int main()
 {
 	int __a[4] = {1, 2, 3, 4};
 	int* __p = __a;
-	cxx14::advance(__p);
+	cxx14::advance(__p); // NEG-LINE: advance 的 n 无默认实参，单参调用必须失败
 	return 0;
 }
+

@@ -4,6 +4,7 @@
 // 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
+// NEG-EXPECT: incomplete type|implicit instantiation of undefined template|undefined template|invalid application of
 #include <cxx14/smart_ptr/smart_ptr.hpp>
 
 struct alignas(512) Over512
@@ -13,6 +14,7 @@ struct alignas(512) Over512
 
 int main()
 {
-  cxx14::shared_ptr<Over512> p = cxx14::make_shared<Over512>(1);
+  cxx14::shared_ptr<Over512> p = cxx14::make_shared<Over512>(1); // NEG-LINE
   return p ? 0 : 1;
 }
+

@@ -4,6 +4,7 @@
 // 授权，并依 GNU Runtime Library Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
+// NEG-EXPECT: no matching function|no matching constructor
 #include <cxx14/container/container.hpp>
 #include <cxx14/memory/memory.hpp>
 
@@ -11,7 +12,8 @@ int main()
 {
   cxx14::allocator<int> __a;
   cxx14::deque<int> __s;
-  cxx14::queue<int> __q(__s, __a, 0);
+  cxx14::queue<int> __q(__s, __a, 0); // NEG-LINE: (seq, alloc, 0)
   cxx14::queue<int> __q2(__q, __a, 0);
   return 0;
 }
+

@@ -4,13 +4,16 @@
 // 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
+// NEG-EXPECT: is not a member|no member named|no matching function
+
 #include <cxx14/smart_ptr/smart_ptr.hpp>
 
 int main()
 {
 	cxx14::shared_ptr<int> p(new int(1));
 	cxx14::shared_ptr<int> q =
-		cxx14::atomic_load_explicit(&p, 0);
+		cxx14::atomic_load_explicit(&p, 0); // NEG-LINE: *_explicit 面已删除
 	(void)q;
 	return 0;
 }
+

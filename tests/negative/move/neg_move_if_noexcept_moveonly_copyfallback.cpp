@@ -5,6 +5,7 @@
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
 #include <cxx14/move/move.hpp>
+// NEG-EXPECT: is (private|protected)|within this context|no matching function|no match for|deleted|calling a private constructor
 
 struct MoveOnlyBoundary
 {
@@ -32,6 +33,7 @@ struct move_traits<MoveOnlyBoundary> : move_traits_base<MoveOnlyBoundary>
 int main()
 {
 	MoveOnlyBoundary x(1);
-	MoveOnlyBoundary y(cxx14::move_if_noexcept(x));
+	MoveOnlyBoundary y(cxx14::move_if_noexcept(x)); // NEG-LINE: 拷贝回退对 move-only 类型不可用
 	return y.v;
 }
+

@@ -4,6 +4,8 @@
 // 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
+// NEG-EXPECT: no matching function for call|no matching constructor|no default constructor|use of deleted function
+
 #include <cxx14/variadic/variadic.hpp>
 
 struct no_default_target {
@@ -14,6 +16,7 @@ struct no_default_target {
 void neg_variadic_thread_local_no_default_ctor()
 {
   thread_local no_default_target *value =
-      cxx14::variadic::construct<no_default_target, cxx14::null_type>::apply();
+      cxx14::variadic::construct<no_default_target, cxx14::null_type>::apply(); // NEG-LINE: TLS 不豁免 0 元 apply 的默认构造要求
   (void)value;
 }
+

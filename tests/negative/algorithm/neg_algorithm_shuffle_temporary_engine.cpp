@@ -15,6 +15,9 @@ struct Engine
 int main()
 {
   cxx14::vector<int> values(4, 7);
-  cxx14::shuffle(values.begin(), values.end(), Engine());
+  cxx14::shuffle(values.begin(), values.end(), Engine()); // NEG-LINE: 临时引擎不可绑定非 const 左值引用
   return 0;
 }
+
+// NEG-EXPECT: no matching (function|member function)|no match for .call|no matching function for call|cannot bind
+

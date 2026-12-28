@@ -6,8 +6,12 @@
 
 #include <cxx14/iterator/iterator.hpp>
 
+// NEG-EXPECT: initializer_list|has not been declared|is not a member
+
 int main()
 {
+// NEG-LINE: C++98 无 initializer_list 类型
 	cxx14::initializer_list<int> init;
 	return (int)cxx14::begin(init);
 }
+

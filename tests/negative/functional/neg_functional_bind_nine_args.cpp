@@ -10,6 +10,9 @@ int NegAdd(int __a, int __b) { return __a + __b; }
 
 int main()
 {
+// NEG-EXPECT: (no matching function|no match for|candidate)
+// NEG-LINE: 9 个绑定实参超出 bind 的定长重载上限
   cxx14::bind(&NegAdd, 1, 2, 3, 4, 5, 6, 7, 8, 9);
   return 0;
 }
+

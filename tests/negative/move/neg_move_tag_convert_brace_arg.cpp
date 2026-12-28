@@ -22,6 +22,8 @@ int main()
 {
 	derived d(3, 1);
 	cxx14::tag<derived> td(d);
-	cxx14::tag<base> t(td, {});
+	cxx14::tag<base> t(td, {}); // NEG-LINE
 	return t.get().value;
 }
+// NEG-EXPECT: private|no matching function|no matching constructor|no known conversion|cannot convert
+

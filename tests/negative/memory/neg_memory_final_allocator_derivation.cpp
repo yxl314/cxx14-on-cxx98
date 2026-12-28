@@ -4,6 +4,7 @@
 // 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
+// NEG-EXPECT: cannot derive from .final.|is marked .final.
 #include <cxx14/memory/memory.hpp>
 
 #include <cstddef>
@@ -49,7 +50,7 @@ struct FinalAlloc final
 
 typedef cxx14::allocator_traits<FinalAlloc<int> >::value_type ok_value_type;
 
-struct DerivedFromFinalAlloc : FinalAlloc<int> {};
+struct DerivedFromFinalAlloc : FinalAlloc<int> {}; // NEG-LINE: final 分配器不可作基类
 
 int main()
 {
@@ -57,3 +58,4 @@ int main()
   (void)__v;
   return 0;
 }
+

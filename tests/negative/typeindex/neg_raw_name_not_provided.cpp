@@ -8,8 +8,10 @@
 
 #include <typeinfo>
 
+// NEG-EXPECT: no member named .raw_name.|has no member named .raw_name.
 void ti_neg_raw_name()
 {
-	const char *raw = cxx14::type_index(typeid(int)).raw_name();
+	const char *raw = cxx14::type_index(typeid(int)).raw_name(); // NEG-LINE: raw_name 非公开接口
 	(void)raw;
 }
+

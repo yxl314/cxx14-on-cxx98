@@ -4,6 +4,7 @@
 // 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
+// NEG-EXPECT: use of deleted|deleted function|deleted constructor|no matching constructor|no matching function
 #include <cxx14/algorithm/algorithm.hpp>
 
 struct alignas(64) neg_overaligned_tls_deleted_copy
@@ -25,6 +26,7 @@ int main()
 {
   for (int i = 0; i < 4; ++i)
     g_neg_tls_values[i].key = 3 - i;
-  cxx14::stable_sort(g_neg_tls_values, g_neg_tls_values + 4);
+  cxx14::stable_sort(g_neg_tls_values, g_neg_tls_values + 4); // NEG-LINE: TLS 与对齐不豁免元素可构造/可赋值要求
   return 0;
 }
+

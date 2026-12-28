@@ -7,9 +7,12 @@
 #include <cxx14/algorithm/algorithm.hpp>
 #include <list>
 
+// NEG-EXPECT: no matching function|no match for .operator-|invalid operands
+
 int main()
 {
 	std::list<int> l(3, 1);
-	cxx14::sort(l.begin(), l.end());
+	cxx14::sort(l.begin(), l.end()); // NEG-LINE: sort 要求随机访问迭代器
 	return 0;
 }
+

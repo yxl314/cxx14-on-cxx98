@@ -4,6 +4,7 @@
 // 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
+// CONFORMANCE: mode=run; expect=accept
 #include "conformance_shim.hpp"
 int main() {
     int a[] = {1, 2, 3, 4};
@@ -12,3 +13,4 @@ int main() {
     std::cout << a[0] << a[1] << a[2] << a[3] << "\n";
     return 0;
 }
+

@@ -5,6 +5,7 @@
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
 #include <cxx14/iterator/iterator.hpp>
+// NEG-EXPECT: incomplete
 
 struct incomplete_element;
 
@@ -19,6 +20,7 @@ struct IncompleteReverseRange
 int main()
 {
 	IncompleteReverseRange r;
-	(void)cxx14::rbegin(r);
+	(void)cxx14::rbegin(r); // NEG-LINE: rbegin() 按值返回不完整类型 → 不可求值
 	return 0;
 }
+

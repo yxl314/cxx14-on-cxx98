@@ -4,10 +4,13 @@
 // 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
+// NEG-EXPECT，从而暴露“无多态类”契约回归。
+// NEG-EXPECT: not polymorphic
 #include <cxx14/cstddef.hpp>
 
 void neg_cstddef_max_align_t_not_polymorphic()
 {
   cxx14::max_align_t value = {};
-  (void)dynamic_cast<void *>(&value);
+  (void)dynamic_cast<void *>(&value); // NEG-LINE: 源类型 max_align_t* 非多态，须编译失败
 }
+

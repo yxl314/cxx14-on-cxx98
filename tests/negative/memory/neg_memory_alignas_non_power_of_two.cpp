@@ -4,8 +4,10 @@
 // 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
+// NEG-EXPECT: not a positive power of 2|not a power of 2|requested alignment.*power of 2
 #include <cxx14/memory/memory.hpp>
 
-struct alignas(3) BadAlignedType { cxx14::pointer_safety value; };
+struct alignas(3) BadAlignedType { cxx14::pointer_safety value; }; // NEG-LINE: alignas(3) 非 2 的幂，编译期拒绝
 
 int main() { return 0; }
+

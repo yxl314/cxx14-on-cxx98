@@ -6,9 +6,12 @@
 
 #include <cxx14/algorithm/algorithm.hpp>
 
+// NEG-EXPECT: is not a member of|no member named
+
 int main()
 {
 	int a[3] = {1, 2, 3};
-	int r = cxx14::reduce(a, a + 3);
+	int r = cxx14::reduce(a, a + 3); // NEG-LINE: reduce 为 C++17 名字，未提供
 	return r;
 }
+

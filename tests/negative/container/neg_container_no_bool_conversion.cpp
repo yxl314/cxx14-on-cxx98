@@ -9,6 +9,9 @@
 int main()
 {
   cxx14::vector<int> v;
-  if (v) { }
+  if (v) { } // NEG-LINE: 容器无 bool 转换
   return 0;
 }
+
+// NEG-EXPECT: could not convert|not contextually convertible|no viable conversion|cannot convert|no match for|invalid conversion
+

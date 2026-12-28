@@ -8,7 +8,10 @@
 
 int main()
 {
+// NEG-EXPECT: (is private|private within|no matching|no default|deleted|not declared|protect)|calling a private constructor
+// NEG-LINE: reference 无公开默认构造
   cxx14::bitset<8>::reference __r;
   __r = true;
   return 0;
 }
+

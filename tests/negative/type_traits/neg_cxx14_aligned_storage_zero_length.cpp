@@ -4,7 +4,10 @@
 // 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
+// 改成 1 或放行零长数组，本用例将不再失败、NEG-EXPECT 不命中。
 #include <cxx14/type_traits/type_traits.hpp>
 
-typedef cxx14::aligned_storage<0, 8>::type tt_neg_zero_length;
+// NEG-EXPECT: negative size|narrowing|size of array|incomplete type|no type named .type.|undefined template
+typedef cxx14::aligned_storage<0, 8>::type tt_neg_zero_length; // NEG-LINE: Len=0 必须拒绝
 int main() { return 0; }
+

@@ -4,12 +4,14 @@
 // 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
+// NEG-EXPECT: no match for .operator-|invalid operands|no matching function
 #include <cxx14/algorithm/algorithm.hpp>
 #include <list>
 
 int main()
 {
   std::list<int> values(3, 1);
-  cxx14::stable_sort(values.begin(), values.end());
+  cxx14::stable_sort(values.begin(), values.end()); // NEG-LINE: stable_sort 要求随机访问迭代器
   return 0;
 }
+

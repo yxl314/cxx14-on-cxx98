@@ -6,4 +6,6 @@
 
 #include <cxx14/type_traits/type_traits.hpp>
 
-typedef cxx14::enable_if<false, int>::type tt_neg_use;
+// NEG-EXPECT: does not name a type|no type named .type.
+typedef cxx14::enable_if<false, int>::type tt_neg_use; // NEG-LINE: enable_if<false> 不得有 type
+

@@ -9,6 +9,8 @@
 int main()
 {
   cxx14::promise<int> p;
-  cxx14::promise<int> q(p);
+  cxx14::promise<int> q(p); // NEG-LINE
   return 0;
 }
+// NEG-EXPECT: private|cannot be copied|deleted
+

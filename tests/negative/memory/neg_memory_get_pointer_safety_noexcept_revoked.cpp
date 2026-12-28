@@ -4,9 +4,11 @@
 // 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
+// NEG-EXPECT: static assertion failed|static_assert failed|static_assertion<false>
 #include <cxx14/memory/memory.hpp>
 
 static_assert(!noexcept(cxx14::get_pointer_safety()),
-              "get_pointer_safety must be noexcept (GCC 6.4 memory:147)");
+              "get_pointer_safety must be noexcept (GCC 6.4 memory:147)"); // NEG-LINE: 反命题必失败
 
 int main() { return 0; }
+

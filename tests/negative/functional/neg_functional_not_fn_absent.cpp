@@ -14,6 +14,9 @@ struct NegLess
 int main()
 {
   NegLess __less;
+// NEG-EXPECT: not_fn.*(not a member|no member|not declared)
+// NEG-LINE: cxx14 不提供 not_fn（[func.not_fn] 是 C++17 设施）
   bool __r = cxx14::not_fn(__less)(1, 2);
   return __r ? 0 : 1;
 }
+

@@ -8,7 +8,10 @@
 
 int main()
 {
+// NEG-EXPECT: (no type named|has no member|not a member|does not name a type)
+// NEG-LINE: function<int(int, long)> 只有 first/second_argument_type，无 argument_type
   typedef typename cxx14::function<int(int, long)>::argument_type __bad;
   (void)sizeof(__bad*);
   return 0;
 }
+

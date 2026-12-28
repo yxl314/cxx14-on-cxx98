@@ -4,12 +4,17 @@
 // 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
+// 1.1.11 N2 依据：C++98 错误形态边界：拷贝构造私有未定义（C++11+ 为 deleted，C++98 无 `=delete`）。保留；不改变 NEG-STD/NEG-EXPECT/NEG-LINE。
+
+// NEG-EXPECT: private|within this context|no matching constructor|cannot convert
+
 #include <cxx14/atomic/atomic.hpp>
 
 int main()
 {
 	cxx14::atomic<int> a(1);
-	cxx14::atomic<int> b(a);
+	cxx14::atomic<int> b(a); // NEG-LINE: 拷贝构造被封印
 	(void)b;
 	return 0;
 }
+

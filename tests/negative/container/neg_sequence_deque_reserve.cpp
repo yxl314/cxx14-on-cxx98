@@ -9,6 +9,9 @@
 int main()
 {
   cxx14::deque<int> d;
-  d.reserve(10);
+  d.reserve(10); // NEG-LINE: deque 标准无 reserve()
   return 0;
 }
+
+// NEG-EXPECT: has no member named .reserve.|no member named .reserve.|no matching function
+

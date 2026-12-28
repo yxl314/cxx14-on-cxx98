@@ -6,4 +6,6 @@
 
 #include <cxx14/type_traits/type_traits.hpp>
 
-int tt_neg_use = cxx14::has_trivial_default_constructor<int>::value;
+// NEG-EXPECT: is not a member|no member named|does not name a template type|no template named
+int tt_neg_use = cxx14::has_trivial_default_constructor<int>::value; // NEG-LINE: has_trivial_*（D 类）不提供
+

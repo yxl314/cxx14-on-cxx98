@@ -18,7 +18,10 @@ struct derived : base
 int main()
 {
   cxx14::unique_ptr<derived[]> src(new derived[1]);
+// NEG-EXPECT: (no matching function|no matching constructor|no viable|cannot convert|no match for|no type named)
+// NEG-LINE: derived[] 不得转换为 base[] 的 unique_ptr（数组不协变）
   cxx14::unique_ptr<base[]> dst(cxx14::move(src));
   (void)dst;
   return 0;
 }
+

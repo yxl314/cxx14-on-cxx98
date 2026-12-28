@@ -6,4 +6,6 @@
 
 #include <cxx14/type_traits/type_traits.hpp>
 
-typedef cxx14::underlying_type<int>::type tt_neg_use;
+// NEG-EXPECT: not an enumeration type|does not name a type|no type named .type.|only enumeration types have underlying types
+typedef cxx14::underlying_type<int>::type tt_neg_use; // NEG-LINE: 非枚举必须拒绝
+

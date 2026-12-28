@@ -4,6 +4,7 @@
 // 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
+// NEG-EXPECT: is private|within this context|private constructor|cannot access
 #include <cxx14/algorithm/algorithm.hpp>
 
 struct alignas(64) neg_overaligned_private_copy
@@ -26,6 +27,7 @@ int main()
   alignas(64) neg_overaligned_private_copy values[4];
   for (int i = 0; i < 4; ++i)
     values[i].key = 3 - i;
-  cxx14::stable_sort(values, values + 4);
+  cxx14::stable_sort(values, values + 4); // NEG-LINE: over-aligned 缓冲区仍须构造/赋值元素，不得字节拷贝绕过私有拷贝
   return 0;
 }
+

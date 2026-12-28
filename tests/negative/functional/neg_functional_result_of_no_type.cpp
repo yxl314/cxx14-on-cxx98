@@ -14,6 +14,9 @@ struct NegNoResult
 int main()
 {
   typedef cxx14::functional_contract::result_of<NegNoResult(int)> __res;
+// NEG-EXPECT: (no type named|'type' in|is not a member|no member)
+// NEG-LINE: 无 result_type 的可调用体没有 result_of::type
   typename __res::type __v = 0;
   return (int)__v;
 }
+

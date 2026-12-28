@@ -4,11 +4,13 @@
 // 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
+// NEG-EXPECT: conflicts with a previous declaration|typedef redefinition with different types|redefinition of
 #include <cxx14/cstdint.hpp>
 
 namespace cxx14
 {
 
-typedef long int32_t;
+typedef long int32_t; // NEG-LINE: cxx14::int32_t 已是宿主 int32_t 的 using 转发，不得重声明为 long
 
 }
+

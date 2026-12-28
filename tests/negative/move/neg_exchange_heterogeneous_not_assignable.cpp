@@ -6,6 +6,8 @@
 
 #include <cxx14/move/move.hpp>
 
+// NEG-EXPECT: no match for|no viable overloaded|no matching function
+
 struct copy_only_target
 {
 	int value;
@@ -18,6 +20,7 @@ struct copy_only_target
 int main()
 {
 	copy_only_target target;
-	cxx14::exchange(target, 5);
+	cxx14::exchange(target, 5); // NEG-LINE: 5 不能赋给纯拷贝目标
 	return target.value;
 }
+

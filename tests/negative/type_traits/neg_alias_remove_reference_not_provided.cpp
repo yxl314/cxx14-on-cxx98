@@ -4,6 +4,13 @@
 // 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
+/* 负向用例：remove_reference_t 不提供（C 类：C++98 无 alias template）
+ *
+ * 契约：C++14 的 23 个 `_t` 别名模板是 C 类（不可诚实模拟）；等价写法是 `typename X<T>::type`。
+ * 判据：本 TU 必须编译失败，且 error 诊断命中 NEG-EXPECT（措辞无关正则）。
+ */
 #include <cxx14/type_traits/type_traits.hpp>
 
-typedef cxx14::remove_reference_t<int> tt_neg_use;
+// NEG-EXPECT: does not name a template type|is not a member|no member named|expected initializer before|no template named
+typedef cxx14::remove_reference_t<int> tt_neg_use; // NEG-LINE: remove_reference_t 别名不提供
+

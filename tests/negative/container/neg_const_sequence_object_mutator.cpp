@@ -10,6 +10,9 @@ int main()
 {
   cxx14::vector<int> v(3, 1);
   const cxx14::vector<int> &cv = v;
-  cv.push_back(2);
+  cv.push_back(2); // NEG-LINE: const 对象不得修改容器（push_back 非 const 成员）
   return 0;
 }
+
+// NEG-EXPECT: discards qualifiers|no matching (member )?function|no match for|cannot bind|not viable
+

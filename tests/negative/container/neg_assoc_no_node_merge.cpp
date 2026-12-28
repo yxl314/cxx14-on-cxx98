@@ -4,11 +4,13 @@
 // 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
+// NEG-EXPECT: merge|extract
 #include <cxx14/container/container.hpp>
 
 int main()
 {
   cxx14::set<int> a, b;
-  a.merge(b);
+  a.merge(b); // NEG-LINE
   return 0;
 }
+

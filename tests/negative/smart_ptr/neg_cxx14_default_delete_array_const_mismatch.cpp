@@ -9,7 +9,10 @@
 int main()
 {
   cxx14::default_delete<const int[]> src;
+// NEG-EXPECT: (no matching function|no matching constructor|no viable|cannot convert|no match for|no type named)
+// NEG-LINE: `default_delete<int[]>` 不得接受 `const int[]` 删除器（数组去 const 反向）
   cxx14::default_delete<int[]> dst(src);
   (void)dst;
   return 0;
 }
+

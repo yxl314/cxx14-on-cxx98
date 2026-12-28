@@ -6,8 +6,10 @@
 
 #include <cxx14/concurrency/concurrency.hpp>
 
+// NEG-EXPECT: incomplete type|invalid use of incomplete|aggregate|implicit instantiation of undefined template
 int main()
 {
-  cxx14::packaged_task<int(int, int, int, int, int, int, int, int, int)> t;
+  cxx14::packaged_task<int(int, int, int, int, int, int, int, int, int)> t; // NEG-LINE
   return t.valid() ? 1 : 0;
 }
+

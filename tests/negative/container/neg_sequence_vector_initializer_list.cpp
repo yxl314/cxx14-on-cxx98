@@ -8,7 +8,10 @@
 
 int main()
 {
-  cxx14::vector<int> v(cxx14::initializer_list<int>());
+  cxx14::vector<int> v(cxx14::initializer_list<int>()); // NEG-LINE: C 类接口不存在
   (void)v;
   return 0;
 }
+
+// NEG-EXPECT: is not a member|no type named|does not name a type|has not been declared|no member named
+

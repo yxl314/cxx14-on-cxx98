@@ -18,5 +18,8 @@ int main()
   NegNineCallable __c;
   cxx14::reference_wrapper<NegNineCallable> __w(__c);
   int __a = 1;
+// NEG-EXPECT: (no match for call|no matching function|candidate)
+// NEG-LINE: 9 元调用实参超出 reference_wrapper::operator() 的定长重载上限
   return __w(__a, __a, __a, __a, __a, __a, __a, __a, __a);
 }
+

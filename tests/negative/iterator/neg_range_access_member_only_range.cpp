@@ -5,6 +5,7 @@
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
 #include <cxx14/iterator/iterator.hpp>
+// NEG-EXPECT: no matching function|no type named|no member named|is not a member|has no member
 
 struct BeginOnlyRange
 {
@@ -15,7 +16,8 @@ struct BeginOnlyRange
 int main()
 {
 	BeginOnlyRange r;
-	int* last = cxx14::end(r);
+	int* last = cxx14::end(r); // NEG-LINE: 成员-only range 缺 end 成员 → end 无匹配重载
 	(void)last;
 	return 0;
 }
+

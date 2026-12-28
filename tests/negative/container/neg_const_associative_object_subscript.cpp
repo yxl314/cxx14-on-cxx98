@@ -10,6 +10,9 @@ int main()
 {
   cxx14::map<int, int> m;
   const cxx14::map<int, int> &cm = m;
-  cm[0] = 1;
+  cm[0] = 1; // NEG-LINE: const map 无 operator[]（非 const 成员）
   return 0;
 }
+
+// NEG-EXPECT: discards qualifiers|no viable overloaded|no match for|cannot bind|no matching
+

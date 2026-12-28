@@ -5,11 +5,13 @@
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
 #include <cxx14/move/move.hpp>
+// NEG-EXPECT: no matching function|no match for
 
 int main()
 {
 	int a = 1;
 	int b = 2;
-	cxx14::swap(a, b);
+	cxx14::swap(a, b); // NEG-LINE: 标量不在 cxx14::swap 重载面内（用 std::swap）
 	return a + b;
 }
+

@@ -4,10 +4,12 @@
 // 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
+// NEG-EXPECT: operator==|no match for|invalid operands to binary expression
 #include <cxx14/container/container.hpp>
 
 int main()
 {
   cxx14::priority_queue<int> a, b;
-  return (a == b) ? 1 : 0;
+  return (a == b) ? 1 : 0; // NEG-LINE
 }
+

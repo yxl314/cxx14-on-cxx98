@@ -9,6 +9,9 @@
 int main()
 {
   cxx14::stack<int> s;
-  (void)s.c;
+  (void)s.c; // NEG-LINE: 适配器底层容器 protected，外部不可访问
   return 0;
 }
+
+// NEG-EXPECT: inaccessible|protected|private|within this context|cannot access
+

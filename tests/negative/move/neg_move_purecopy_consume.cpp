@@ -5,6 +5,7 @@
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
 #include <cxx14/move/move.hpp>
+// NEG-EXPECT: no matching function|no match for|no viable conversion|cannot convert|no matching constructor
 
 struct PureCopy
 {
@@ -16,6 +17,7 @@ struct PureCopy
 int main()
 {
 	PureCopy x(1);
-	PureCopy y(cxx14::move(x));
+	PureCopy y(cxx14::move(x)); // NEG-LINE: 纯拷贝类型无 tag 消费入口（不会静默拷贝）
 	return y.v;
 }
+

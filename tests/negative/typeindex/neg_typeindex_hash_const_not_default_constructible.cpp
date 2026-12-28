@@ -4,10 +4,12 @@
 // 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
+// NEG-EXPECT: deleted function|implicitly-deleted|use of deleted
 #include <cxx14/typeindex/typeindex.hpp>
 
 void neg_typeindex_hash_const_not_default_constructible()
 {
-  cxx14::hash<const cxx14::type_index> hasher;
+  cxx14::hash<const cxx14::type_index> hasher; // NEG-LINE: hash<const type_index> 不可默认构造（主模板）
   (void)hasher;
 }
+

@@ -8,7 +8,10 @@
 
 int main()
 {
-  cxx14::vector<int> v = cxx14::vector<int>::allocator_type();
+  cxx14::vector<int> v = cxx14::vector<int>::allocator_type(); // NEG-LINE: allocator 构造 explicit
   (void)v;
   return 0;
 }
+
+// NEG-EXPECT: conversion from .* to non-scalar|no viable conversion|cannot convert|no matching (function|constructor)|no match for
+

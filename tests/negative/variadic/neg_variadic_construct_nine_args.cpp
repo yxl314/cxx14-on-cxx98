@@ -27,7 +27,10 @@ typedef cxx14::typelist<
 
 int main()
 {
+// NEG-EXPECT: (incomplete|no member|invalid use|implicit instantiation|no matching)
+// NEG-LINE: 9 元类型表的 construct 无特化，必须编译失败
   cxx14::variadic::construct<NegNineTarget, nine>::apply(1, 2, 3, 4, 5, 6, 7,
                                                          8, 9);
   return 0;
 }
+

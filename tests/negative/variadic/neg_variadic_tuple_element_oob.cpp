@@ -9,6 +9,9 @@
 int main()
 {
   typedef CXX14_TYPELIST(int, char) tl;
+// NEG-EXPECT: (incomplete|no type named|invalid use|implicit instantiation)
+// NEG-LINE: tuple_element 越界必须编译失败
   typedef cxx14::tuple_element<2, tl>::type oob;
   return sizeof(oob) != 0 ? 0 : 1;
 }
+

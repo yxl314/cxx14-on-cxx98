@@ -6,4 +6,6 @@
 
 #include <cxx14/type_traits/type_traits.hpp>
 
-typedef cxx14::add_cv_t<int> tt_neg_use;
+// NEG-EXPECT: does not name a template type|is not a member|no member named|expected initializer before|no template named
+typedef cxx14::add_cv_t<int> tt_neg_use; // NEG-LINE: add_cv_t 别名不提供
+

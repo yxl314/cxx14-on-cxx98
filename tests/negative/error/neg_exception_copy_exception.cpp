@@ -4,10 +4,14 @@
 // 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
+// 1.1.11 N2 依据：`std::copy_exception` 是 C++11 期设施（C++14 标准不要求，GCC 6.4 亦无公开名）；C++98 不可表达，沿用 C 类不提供。替代：`std::make_exception_ptr`（C++11）/`throw_with_nested` 手工包装。保留；不改变 NEG-STD/NEG-EXPECT/NEG-LINE。
+
 #include <cxx14/error/error.hpp>
 
 int main()
 {
-	cxx14::exception_ptr p = cxx14::copy_exception(1);
+	cxx14::exception_ptr p = cxx14::copy_exception(1); // NEG-LINE
 	return p ? 1 : 0;
 }
+// NEG-EXPECT: is not a member of|has not been declared|no member named
+

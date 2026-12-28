@@ -6,8 +6,11 @@
 
 #include <cxx14/algorithm/algorithm.hpp>
 
+// NEG-EXPECT: is not a member of|no member named
+
 int main()
 {
-	int v = cxx14::clamp(5, 1, 3);
+	int v = cxx14::clamp(5, 1, 3); // NEG-LINE: clamp 为 C++17 名字，未提供
 	return v;
 }
+

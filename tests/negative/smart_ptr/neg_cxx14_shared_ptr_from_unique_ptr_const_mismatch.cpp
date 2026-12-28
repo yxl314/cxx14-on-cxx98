@@ -9,6 +9,9 @@
 int main()
 {
   cxx14::unique_ptr<const int> __u(new int(2));
+// NEG-EXPECT: (no matching function|no matching constructor|no viable|cannot convert|no match for|no type named)
+// NEG-LINE: const int* 不可转 int*，shared_ptr<int> 不得接受 tag<unique_ptr<const int>>
   cxx14::shared_ptr<int> __sp(cxx14::move(__u));
   return __sp.use_count();
 }
+

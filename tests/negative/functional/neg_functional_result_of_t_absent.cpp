@@ -14,8 +14,10 @@ struct NegResultFunctor
 
 int main()
 {
-  typedef cxx14::result_of_t<NegResultFunctor()> __res;
+// NEG-EXPECT: result_of_t.*(not a member|no member|not declared)|no template named
+  typedef cxx14::result_of_t<NegResultFunctor()> __res; // NEG-LINE
   __res::type *__p = 0;
   (void)__p;
   return 0;
 }
+

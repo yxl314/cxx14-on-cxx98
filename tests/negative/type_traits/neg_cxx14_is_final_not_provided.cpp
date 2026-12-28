@@ -4,6 +4,8 @@
 // 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
+// NEG-EXPECT: is not a member|no member named
 #include <cxx14/type_traits/type_traits.hpp>
 
-int tt_neg_cxx14_is_final_use = cxx14::is_final<int>::value;
+int tt_neg_cxx14_is_final_use = cxx14::is_final<int>::value; // NEG-LINE: C++14 档同样不提供公开 is_final
+

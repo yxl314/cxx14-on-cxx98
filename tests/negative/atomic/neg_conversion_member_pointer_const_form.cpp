@@ -4,11 +4,16 @@
 // 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
+// 1.1.11 N2 依据：C++98 兼容面边界：成员指针 const 形态转换；C++14 合法但纯 C++98 不可表达。保留；不改变 NEG-STD/NEG-EXPECT/NEG-LINE。
+
+// NEG-EXPECT: cannot convert|cannot initialize|incompatible
+
 #include <cxx14/atomic/atomic.hpp>
 
 int main()
 {
-	int (cxx14::atomic<int>::*p)() const = &cxx14::atomic<int>::operator int;
+	int (cxx14::atomic<int>::*p)() const = &cxx14::atomic<int>::operator int; // NEG-LINE: 仅有 const volatile 形态（B2）
 	(void)p;
 	return 0;
 }
+

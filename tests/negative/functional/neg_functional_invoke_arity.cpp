@@ -14,6 +14,9 @@ struct NegWidget
 int main()
 {
   NegWidget __w;
+// NEG-EXPECT: (too few arguments|no matching function|no match)
+// NEG-LINE: add 需要 2 个实参，这里只给对象没有实参
   int __r = cxx14::invoke(&NegWidget::add, __w);
   return __r;
 }
+

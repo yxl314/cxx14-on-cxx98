@@ -4,6 +4,7 @@
 // 授权，并依 GNU Runtime Library Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
+// NEG-EXPECT: incomplete type|no type named .type.|implicit instantiation of undefined template|undefined template
 #include <cxx14/container/container.hpp>
 
 #include <cstddef>
@@ -27,7 +28,8 @@ struct OverAligned512Hash
 
 int main()
 {
-  cxx14::unordered_set<OverAligned512, OverAligned512Hash> __us;
+  cxx14::unordered_set<OverAligned512, OverAligned512Hash> __us; // NEG-LINE: 节点存储的 aligned_storage 对齐桶超限（>256）
   __us.insert(OverAligned512(1));
   return 0;
 }
+

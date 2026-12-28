@@ -10,6 +10,9 @@ int main()
 {
   cxx14::forward_list<int> fl;
   fl.push_front(1);
-  (void)fl.rbegin();
+  (void)fl.rbegin(); // NEG-LINE: forward_list 标准无 rbegin
   return 0;
 }
+
+// NEG-EXPECT: has no member named .rbegin.|no member named .rbegin.|no matching function
+

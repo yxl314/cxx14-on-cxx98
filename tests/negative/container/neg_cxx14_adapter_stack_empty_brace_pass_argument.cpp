@@ -4,15 +4,17 @@
 // 授权，并依 GNU Runtime Library Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
+// NEG-EXPECT: private|no matching function|no matching constructor|calling a private|is private
 #include <cxx14/container/container.hpp>
 
 int main()
 {
   cxx14::container::allocator<int> __a;
   cxx14::deque<int> __d;
-  cxx14::stack<int> __s0(__a, {});
+  cxx14::stack<int> __s0(__a, {}); // NEG-LINE: (alloc, {}) 越权
   cxx14::stack<int> __s1(__d, __a, {});
   cxx14::stack<int> __s2(__s0, __a, {});
   (void)__s0; (void)__s1; (void)__s2;
   return 0;
 }
+

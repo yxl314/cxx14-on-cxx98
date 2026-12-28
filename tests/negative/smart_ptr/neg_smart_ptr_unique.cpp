@@ -4,13 +4,16 @@
 // 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
+// NEG-EXPECT: no member named|has no member|is not a member
+
 #include <cxx14/smart_ptr/smart_ptr.hpp>
 
 int main()
 {
 	cxx14::shared_ptr<int> p(new int(1));
-	bool u = p.unique();
+	bool u = p.unique(); // NEG-LINE: shared_ptr::unique() 不提供
 	(void)u;
 	(void)p;
 	return 0;
 }
+

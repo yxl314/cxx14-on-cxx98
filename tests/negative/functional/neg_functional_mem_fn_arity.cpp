@@ -15,6 +15,9 @@ int main()
 {
   NegWidget __w;
   int __a = 1;
+// NEG-EXPECT: (no match|no matching function|too few arguments)
+// NEG-LINE: add 需要 2 个实参，这里只给 1 个
   int __r = cxx14::mem_fn(&NegWidget::add)(__w, __a);
   return __r;
 }
+

@@ -4,6 +4,8 @@
 // 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
+// 1.1.11 N1 依据：C++14 明确禁止/标准行为；GCC 6.4 与宿主 std（`-std=c++14`）同拒，保留并补依据。保留；不改变 NEG-STD/NEG-EXPECT/NEG-LINE。
+
 #include <cxx14/chrono/chrono.hpp>
 
 namespace
@@ -12,11 +14,13 @@ const cxx14::intmax_t k_max = cxx14::intmax_t(cxx14::uint64_t(-1) >> 1);
 const cxx14::intmax_t k_near = k_max - 1;
 }
 
+// NEG-EXPECT: incomplete type|invalid use of incomplete|implicit instantiation of undefined template
 int main()
 {
 	typedef cxx14::ratio_add<cxx14::ratio<1, k_max>,
-				 cxx14::ratio<1, k_near> > bad_t;
+				 cxx14::ratio<1, k_near> > bad_t; // NEG-LINE
 	bad_t b;
 	(void)b;
 	return 0;
 }
+

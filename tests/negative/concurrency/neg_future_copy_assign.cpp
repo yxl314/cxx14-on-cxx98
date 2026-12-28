@@ -10,6 +10,8 @@ int main()
 {
   cxx14::future<int> f;
   cxx14::future<int> g;
-  f = g;
+  f = g; // NEG-LINE
   return 0;
 }
+// NEG-EXPECT: private|cannot be copied|deleted
+

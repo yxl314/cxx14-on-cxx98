@@ -4,10 +4,12 @@
 // 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
+// NEG-EXPECT: no matching function for call|no matching constructor|cannot be default-constructed|no default constructor
 #include <cxx14/typeindex/typeindex.hpp>
 
 void neg_typeindex_thread_local_no_default_ctor()
 {
-  thread_local cxx14::type_index value;
+  thread_local cxx14::type_index value; // NEG-LINE: thread_local 不改变「无默认构造」契约
   (void)value;
 }
+

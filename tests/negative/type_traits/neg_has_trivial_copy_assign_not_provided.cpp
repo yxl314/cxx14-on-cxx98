@@ -6,4 +6,6 @@
 
 #include <cxx14/type_traits/type_traits.hpp>
 
-int tt_neg_use = cxx14::has_trivial_copy_assign<int>::value;
+// NEG-EXPECT: is not a member|no member named|does not name a template type
+int tt_neg_use = cxx14::has_trivial_copy_assign<int>::value; // NEG-LINE: has_trivial_*（D 类）不提供
+

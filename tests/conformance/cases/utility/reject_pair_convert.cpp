@@ -4,6 +4,7 @@
 // 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
+// CONFORMANCE: mode=compile; expect=reject
 #include "conformance_shim.hpp"
 int main() {
     cf::pair<int, int> p = cf::make_pair(1, 2);
@@ -11,3 +12,4 @@ int main() {
     (void)q;
     return 0;
 }
+

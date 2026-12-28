@@ -10,6 +10,8 @@ int main()
 {
   cxx14::mutex m;
   cxx14::unique_lock<cxx14::mutex> a(m);
-  cxx14::unique_lock<cxx14::mutex> b(a);
+  cxx14::unique_lock<cxx14::mutex> b(a); // NEG-LINE
   return 0;
 }
+// NEG-EXPECT: private|cannot be copied|deleted
+

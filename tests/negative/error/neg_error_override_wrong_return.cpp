@@ -4,12 +4,16 @@
 // 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
+// 1.1.11 N1 依据：C++14 [class.virtual] override 返回型不协变，ill-formed；宿主 std 同拒。保留；不改变 NEG-STD/NEG-EXPECT/NEG-LINE。
+
+// NEG-EXPECT: conflicting return type|different return type|not covariant|return type.*differ
 #include <cxx14/error/error.hpp>
 
 class neg_override_wrong_return : public cxx14::error_category
 {
  public:
   const char *name() const noexcept override { return "neg"; }
-  int message(int) const override
+  int message(int) const override // NEG-LINE: 返回型须为 ::std::string，而非 int
   { return 0; }
 };
+

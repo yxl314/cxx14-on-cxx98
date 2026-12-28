@@ -8,7 +8,10 @@
 
 int main()
 {
-  cxx14::vector<int> v = 3;
+  cxx14::vector<int> v = 3; // NEG-LINE: size 构造 explicit，copy-init 必须失败
   (void)v;
   return 0;
 }
+
+// NEG-EXPECT: conversion from .* to non-scalar|no viable conversion|cannot convert|no matching (function|constructor)|no match for
+

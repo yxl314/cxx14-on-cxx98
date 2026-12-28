@@ -4,11 +4,13 @@
 // 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
+// NEG-EXPECT: no matching function|no matching constructor
 #include <cxx14/smart_ptr/smart_ptr.hpp>
 int main()
 {
 	int* raw = new int(1);
-	cxx14::weak_ptr<int> w(raw);
+	cxx14::weak_ptr<int> w(raw); // NEG-LINE: weak_ptr 没有裸指针构造
 	delete raw;
 	return 0;
 }
+

@@ -43,10 +43,13 @@ struct ProxyIt
 	bool operator<(const ProxyIt &__o) const { return p < __o.p; }
 };
 
+// NEG-EXPECT: cannot bind non-const lvalue reference|invalid initialization of non-const reference|from a temporary|no matching function|no matching constructor|no viable|cannot convert
+
 int main()
 {
 	int a[3] = {1, 2, 3};
 	cxx14::reverse_iterator<ProxyIt> r(ProxyIt(a + 3));
-	int *p = r.operator->();
+	int *p = r.operator->(); // NEG-LINE: 代理引用 + 自定义 operator-> 取临时地址硬错误
 	return p ? *p : 0;
 }
+

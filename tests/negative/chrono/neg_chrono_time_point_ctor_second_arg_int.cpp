@@ -4,15 +4,19 @@
 // 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
+// 1.1.11 N1 依据：C++14 明确禁止/标准行为；GCC 6.4 与宿主 std（`-std=c++14`）同拒，保留并补依据。保留；不改变 NEG-STD/NEG-EXPECT/NEG-LINE。
+
 #include <cxx14/chrono/chrono.hpp>
 
+// NEG-EXPECT: no matching function|no matching constructor|no viable constructor|cannot convert
 int main()
 {
 	typedef cxx14::chrono::time_point<cxx14::chrono::system_clock,
 	                                  cxx14::chrono::seconds> tp_seconds;
 	typedef cxx14::chrono::time_point<cxx14::chrono::system_clock,
 	                                  cxx14::chrono::milliseconds> tp_milliseconds;
-	tp_milliseconds tp(tp_seconds(cxx14::chrono::seconds(1)), 0);
+	tp_milliseconds tp(tp_seconds(cxx14::chrono::seconds(1)), 0); // NEG-LINE
 	(void)tp;
 	return 0;
 }
+

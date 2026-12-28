@@ -4,6 +4,7 @@
 // 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
+// NEG-EXPECT: static assertion failed|static_assert failed|static_assertion<false>
 #include <cxx14/cstddef.hpp>
 
 namespace
@@ -23,5 +24,6 @@ struct same_type<A, A>
 
 typedef decltype(static_cast<int *>(0) - static_cast<int *>(0)) host_ptrdiff;
 
-static_assert(!same_type<cxx14::ptrdiff_t, host_ptrdiff>::value,
+static_assert(!same_type<cxx14::ptrdiff_t, host_ptrdiff>::value, // NEG-LINE: ptrdiff_t 必须与宿主 ptrdiff_t 同型，本断言必失败
               "cxx14::ptrdiff_t must name the host ptrdiff_t type");
+

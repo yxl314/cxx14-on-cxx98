@@ -4,6 +4,7 @@
 // 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
+// NEG-EXPECT: marked .override.|does not override|did not override|override specifier
 #include <cxx14/type_traits/type_traits.hpp>
 
 struct tt_neg_override_sig_base
@@ -14,5 +15,6 @@ struct tt_neg_override_sig_base
 
 struct tt_neg_override_sig_derived : tt_neg_override_sig_base
 {
-  int value() override { return 2; }
+  int value() override { return 2; } // NEG-LINE: 缺 const，签名不匹配
 };
+

@@ -4,9 +4,11 @@
 // 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
+// NEG-EXPECT: conversion from .*int\*|no viable conversion|cannot convert
 #include <cxx14/smart_ptr/smart_ptr.hpp>
 int main()
 {
-	cxx14::unique_ptr<int[]> p = new int[3];
+	cxx14::unique_ptr<int[]> p = new int[3]; // NEG-LINE: explicit 构造拒绝 copy-init
 	return 0;
 }
+

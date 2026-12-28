@@ -11,7 +11,9 @@ struct C { void add(int) { } };
 int main()
 {
   C c;
-  cxx14::thread t(&C::add, &c);
+  cxx14::thread t(&C::add, &c); // NEG-LINE: 缺 int 实参
   t.join();
   return 0;
 }
+// NEG-EXPECT: no match|no matching function|cannot be used as a function|invalid conversion|too few arguments|wrong number of arguments
+

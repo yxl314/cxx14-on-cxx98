@@ -4,10 +4,12 @@
 // 授权，并依 GCC Runtime Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
+// NEG-EXPECT: cannot derive from .final.|is marked .final.
 #include <cxx14/cxx14.hpp>
 
 struct umbrella_neg_final_nested final : cxx14::nested_exception
 {
 };
 
-struct umbrella_neg_derived_nested : umbrella_neg_final_nested {};
+struct umbrella_neg_derived_nested : umbrella_neg_final_nested {}; // NEG-LINE: final 类不可再派生
+

@@ -9,6 +9,8 @@
 int main()
 {
   cxx14::once_flag a;
-  cxx14::once_flag b(a);
+  cxx14::once_flag b(a); // NEG-LINE
   return 0;
 }
+// NEG-EXPECT: deleted|cannot be copied|private
+

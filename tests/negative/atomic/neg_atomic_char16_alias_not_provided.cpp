@@ -4,11 +4,16 @@
 // 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
+// 1.1.11 N2 依据：C++11 `char16_t`/别名设施；C++98 不可表达，C 类不提供。保留；不改变 NEG-STD/NEG-EXPECT/NEG-LINE。
+
+// NEG-EXPECT: not declared|not a member|no member named|undeclared identifier
+
 #include <cxx14/atomic/atomic.hpp>
 
 int main()
 {
-	cxx14::atomic_char16_t c(0);
+	cxx14::atomic_char16_t c(0); // NEG-LINE: C++98 无 char16_t 底座类型
 	(void)c;
 	return 0;
 }
+

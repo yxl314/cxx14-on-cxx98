@@ -4,6 +4,7 @@
 // 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
+// NEG-EXPECT: is not a member|has not been declared|no member named|no matching
 #include <cxx14/memory/memory.hpp>
 
 struct UaType
@@ -13,6 +14,7 @@ struct UaType
 
 void case_uses_allocator_construction_args()
 {
-  cxx14::uses_allocator_construction_args<UaType>(
+  cxx14::uses_allocator_construction_args<UaType>( // NEG-LINE
       cxx14::allocator<int>());
 }
+

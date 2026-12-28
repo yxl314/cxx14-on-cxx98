@@ -5,6 +5,7 @@
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
 #include <cxx14/move/move.hpp>
+// NEG-EXPECT: no match for|cannot convert|no viable conversion|invalid initialization|explicit|conversion from
 
 struct ImplicitType
 {
@@ -16,7 +17,8 @@ struct ImplicitType
 int main()
 {
 	ImplicitType x(1);
-	cxx14::tag<ImplicitType> t = x;
+	cxx14::tag<ImplicitType> t = x; // NEG-LINE: tag 构造 explicit，普通左值不能隐式转换
 	(void)t;
 	return 0;
 }
+

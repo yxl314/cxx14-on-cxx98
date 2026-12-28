@@ -19,6 +19,9 @@ int main()
 {
   cxx14::vector<MoveOnly> v;
   MoveOnly x(1);
-  v.push_back(x);
+  v.push_back(x); // NEG-LINE: 拷贝入口对 move-only 类型必须被拒绝
   return 0;
 }
+
+// NEG-EXPECT: is private|within this context|cannot access|no matching function|calling a private constructor
+

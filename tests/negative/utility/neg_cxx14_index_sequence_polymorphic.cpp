@@ -4,10 +4,14 @@
 // 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
+// 1.1.11 N1 依据：C++14 明确禁止/标准行为；GCC 6.4 与宿主 std（`-std=c++14`）同拒，保留并补依据。保留；不改变 NEG-STD/NEG-EXPECT/NEG-LINE。
+
+// NEG-EXPECT: not polymorphic
 #include <cxx14/utility/utility.hpp>
 
 void case_index_sequence_polymorphic()
 {
 	cxx14::index_sequence<cxx14::make_index_sequence<3>::type> value;
-	(void)dynamic_cast<void*>(&value);
+	(void)dynamic_cast<void*>(&value); // NEG-LINE
 }
+

@@ -24,6 +24,8 @@ int main()
 {
 	derived d(3, 1);
 	cxx14::tag<derived> td(d);
-	cxx14::tag<base> t(td, static_cast<std::nullptr_t>(0));
+	cxx14::tag<base> t(td, static_cast<std::nullptr_t>(0)); // NEG-LINE
 	return t.get().value;
 }
+// NEG-EXPECT: no matching function|no matching constructor|no known conversion|cannot convert
+

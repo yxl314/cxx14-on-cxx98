@@ -4,11 +4,13 @@
 // 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
+// NEG-EXPECT: static_assertion<false>|incomplete type|no type named .type.|invalid use of incomplete
 #include <cxx14/smart_ptr/smart_ptr.hpp>
 
 int main()
 {
-	cxx14::shared_ptr<void> p((void*)0);
+	cxx14::shared_ptr<void> p((void*)0); // NEG-LINE: void* 裸指针不能构造 shared_ptr
 	(void)p;
 	return 0;
 }
+

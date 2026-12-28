@@ -4,11 +4,16 @@
 // 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
+// 1.1.11 N2 依据：C++11 `atomic_init` 自由函数在 C++98 兼容面不提供；替代为构造/赋值。保留；不改变 NEG-STD/NEG-EXPECT/NEG-LINE。
+
+// NEG-EXPECT: not declared|not a member|no member named|undeclared identifier
+
 #include <cxx14/atomic/atomic.hpp>
 
 int main()
 {
 	cxx14::atomic<int> a;
-	cxx14::atomic_init(&a, 1);
+	cxx14::atomic_init(&a, 1); // NEG-LINE: C++20 已移除（D 类不提供）
 	return 0;
 }
+
