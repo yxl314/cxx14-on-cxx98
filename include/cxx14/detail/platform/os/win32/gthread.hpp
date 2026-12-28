@@ -50,9 +50,6 @@ namespace concurrency
 
 #define CXX14_GTHREAD_ONCE_INIT { 0 }
 
-#define CXX14_GTHREAD_MUTEX_INIT SRWLOCK_INIT
-#define CXX14_GTHREAD_COND_INIT CONDITION_VARIABLE_INIT
-
 typedef struct timespec __gthread_time_t;
 
 #define CXX14_GTHREAD_HAS_RWLOCK_TIMED 1

@@ -54,8 +54,6 @@ typedef int __gthread_t;
 typedef int __gthread_time_t;
 
 #define CXX14_GTHREAD_ONCE_INIT 0
-#define CXX14_GTHREAD_MUTEX_INIT 0
-#define CXX14_GTHREAD_COND_INIT 0
 #define CXX14_GTHREAD_RECURSIVE_MUTEX_INIT 0
 #define CXX14_GTHREAD_RECURSIVE_MUTEX_INIT_FUNCTION(mx) do {} while (0)
 
