@@ -81,6 +81,7 @@ PROF = profile.load()
 
 EXPECT_RE = re.compile(r"^[ \t]*//[ \t]*NEG-EXPECT:[ \t]*(.+?)[ \t]*$", re.MULTILINE)
 NEGLINE_RE = re.compile(r"//[ \t]*NEG-LINE\b")
+REQ_RE = re.compile(r"^[ \t]*//[ \t]*NEG-REQ:[ \t]*(.+?)[ \t]*$", re.MULTILINE)
 ALLOWLINE_RE = re.compile(
     r"^[ \t]*//[ \t]*NEG-ALLOW-LINE:[ \t]*([0-9][0-9, \t]*?)[ \t]*$",
     re.MULTILINE)
@@ -105,8 +106,31 @@ COMPILED = "COMPILED"
 WRONG_REASON = "WRONG-REASON"
 MISCONFIG = "MISCONFIG"
 TIMEOUT = "TIMEOUT"
+UNSUPPORTED = "UNSUPPORTED"
 
-KLASS = {COMPILED: "A", WRONG_REASON: "A"}
+KLASS = {COMPILED: "A", WRONG_REASON: "A", UNSUPPORTED: "C"}
+
+# NEG-REQ 能力指令：用例可声明所需编译器能力；当前 --cxx 不满足时整案判
+# UNSUPPORTED（C 类客观未验证，不计 FAIL）。探测源用与真实用例一致的
+# -std=c++98 编译（gcc 系对 final/override/noexcept 的 c++98 扩展接受度
+# 即判定口径），编译 rc=0 视为满足。
+REQ_PROBES = {
+    "cxx11-class-specifiers": (
+        "struct __nrq_final final {\n"
+        "  virtual void f() noexcept;\n"
+        "};\n"
+        "struct __nrq_derived : __nrq_final {\n"
+        "  void f() noexcept override;\n"
+        "};\n"
+        "int main() { return 0; }\n"),
+    "ctor-probe-builtin": (
+        "int __nrq_v = __is_constructible(int) ? 1 : 0;\n"),
+    # 反向能力（宿主/编译器「不提供」某成员）：探测源编译「失败」才算满足。
+    "host-type-info-lacks-hash-code": (
+        "#include <typeinfo>\n"
+        "void __nrq_p(std::type_info const &__i) { (void)__i.hash_code(); }\n"),
+}
+REQ_PROBES_ABSENT = {"host-type-info-lacks-hash-code"}
 
 LINE_WINDOW = 3
 MAX_ALLOW_LINES = 4
@@ -196,6 +220,19 @@ def _allow_problems(text):
     return allow, []
 
 
+def _req_problems(text):
+    """NEG-REQ 能力指令；返回 (要求列表, 问题列表)。"""
+    reqs = [m.strip() for m in REQ_RE.findall(text)]
+    problems = []
+    if len(set(reqs)) != len(reqs):
+        problems.append("声明了重复的 // NEG-REQ")
+    unknown = sorted(set(r for r in reqs if r not in REQ_PROBES))
+    if unknown:
+        problems.append("NEG-REQ 未知能力项 %r（可选：%s）"
+                        % (unknown, "|".join(sorted(REQ_PROBES))))
+    return reqs, problems
+
+
 def parse_case(path, rel):
     """读取并校验一个用例，返回 case dict（problem 非 None 即配置错误）。
 
@@ -205,7 +242,7 @@ def parse_case(path, rel):
         text = read_text(path)
     except OSError as exc:
         return {"path": path, "rel": rel, "expect": None, "negline": None,
-                "allow": [],
+                "allow": [], "reqs": [],
                 "problem": "用例文件不可读：%s" % exc}
 
     expect, problems = _expect_problems(text)
@@ -215,8 +252,10 @@ def parse_case(path, rel):
         problems.extend(_lint_problems(expect))
     allow, allow_problems = _allow_problems(text)
     problems.extend(allow_problems)
+    reqs, req_problems = _req_problems(text)
+    problems.extend(req_problems)
     return {"path": path, "rel": rel, "expect": expect, "negline": negline,
-            "allow": allow,
+            "allow": allow, "reqs": reqs,
             "problem": "；".join(problems) if problems else None}
 
 
@@ -337,11 +376,44 @@ def _linked_to_negline(case, matched, all_errs, diag, ctx):
                             window_errs, window_ctx) for m in matched)
 
 
+_REQ_CACHE = {}
+
+
+def _supports_req(ctx, req):
+    """NEG-REQ 能力探测（按 (cxx, flags, req) 缓存）；返回 (bool, 探测输出)。"""
+    key = (ctx["cxx"], tuple(ctx["flags"]), req)
+    if key in _REQ_CACHE:
+        return _REQ_CACHE[key]
+    base = tempfile.mkdtemp(prefix="neg_req_probe_")
+    try:
+        src = os.path.join(base, req + ".cpp")
+        write_text(src, REQ_PROBES[req])
+        rc, out = _spawn([ctx["cxx"], "-std=c++98"] + ctx["flags"]
+                         + ["-c", src, "-o", os.devnull], ctx)
+        if req in REQ_PROBES_ABSENT:
+            # 反向探测：rc=1（诊断性失败）= 成员确实缺失 = 能力满足；
+            # rc=0（成员存在）或异常 rc（无法执行等）均不满足。
+            result = (rc == 1, out or "")
+        else:
+            result = (rc == 0, out or "")
+    finally:
+        shutil.rmtree(base, ignore_errors=True)
+    _REQ_CACHE[key] = result
+    return result
+
+
 def run_case(case, ctx):
     """执行一个用例，返回 {rel, status, detail}。MISCONFIG 不进入编译。"""
     rel = case["rel"]
     if case["problem"]:
         return {"rel": rel, "status": MISCONFIG, "detail": case["problem"]}
+
+    for req in case["reqs"]:
+        supported, probe_out = _supports_req(ctx, req)
+        if not supported:
+            return {"rel": rel, "status": UNSUPPORTED,
+                    "detail": "NEG-REQ=%s 未满足（编译器不支持该能力；探测首行：%s）"
+                              % (req, _first_line(probe_out))}
 
     cxx, inc, flags = ctx["cxx"], ctx["include"], ctx["flags"]
     path = case["path"]
@@ -506,6 +578,26 @@ def _fixture_sources(pkg):
          "// NEG-LINE\n"
          "int main() { return 0; }\n",
          MISCONFIG, "平铺在 negative 根下（旧布局）"),
+        ("demo/req_unknown.cpp",
+         "// NEG-REQ: quantum-tunneling\n"
+         "// NEG-EXPECT: no matching\n"
+         "int main() { return 0; } // NEG-LINE\n",
+         MISCONFIG, "NEG-REQ 未知能力项 → 配置错误"),
+        ("demo/req_cxx11.cpp",
+         "// NEG-REQ: cxx11-class-specifiers\n"
+         "// NEG-EXPECT: cannot convert|invalid conversion\n"
+         "int __req_v = \"str\"; // NEG-LINE\n"
+         "int main() { return __req_v != 0; }\n",
+         (PASS, UNSUPPORTED),
+         "NEG-REQ 支持→照常判定；不支持→C 类 UNSUPPORTED（两态皆合法）"),
+        ("demo/req_absent.cpp",
+         "// NEG-REQ: host-type-info-lacks-hash-code\n"
+         "// NEG-EXPECT: no member named|has no member|is not a member of\n"
+         "#include <typeinfo>\n"
+         "int main() { std::type_info const *__t = 0; "
+         "return (int)__t->hash_code_absent_probe(); } // NEG-LINE\n",
+         (PASS, UNSUPPORTED),
+         "反向 NEG-REQ：宿主缺成员→判定；宿主有（libc++ 扩展）→C 类"),
     ]
 
 
@@ -543,13 +635,14 @@ def _fixture_failures(fixtures, got):
     for rel, _text, want, label in fixtures:
         row = got.get(rel)
         status = row["status"] if row else "<缺失>"
-        ok = row is not None and status == want
+        wanted = want if isinstance(want, tuple) else (want,)
+        ok = row is not None and status in wanted
         print("  [%s] %-28s → %-13s（期望 %s）%s"
-              % ("PASS" if ok else "FAIL", rel, status, want,
+              % ("PASS" if ok else "FAIL", rel, status, "|".join(wanted),
                  "" if ok else "  " + label))
         if not ok:
             failures.append("%s：期望 %s，实际 %s%s"
-                            % (rel, want, status,
+                            % (rel, "|".join(wanted), status,
                                "" if not row else "（%s）" % row["detail"]))
     return failures
 
