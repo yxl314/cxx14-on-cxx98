@@ -1,7 +1,7 @@
 # std ↔ cxx14 对照测试（conformance）
 
 1.1.12 起，`tests/conformance/` 用**同一份 case 源文件**分别编译 C++14 std oracle 与
-C++98 + `include/cxx14` 目标，对拍 ACCEPT/REJECT、运行输出与诊断类别。
+C++98 + `include/cxx14` 目标，只做**运行时效果一致性**对拍（ACCEPT/REJECT 与运行输出必须一致，诊断类别仅记录供分析，不做编译期属性对拍）。
 
 ## 目录
 
