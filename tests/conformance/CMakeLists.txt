@@ -13,4 +13,6 @@ add_test(
 
 set_tests_properties(cxx14_conformance PROPERTIES
   LABELS "cxx14_conformance"
-  TIMEOUT 1800)
+  # 2.0.0 P5：macarm 实测 -j3 下 >1800s（本机 73s / win11 246s），600→1800
+  # 仍超时；按最慢机 2 倍余量放宽到 3600。
+  TIMEOUT 3600)
