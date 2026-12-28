@@ -365,7 +365,6 @@ using std::size_t;
 		     "constructed with null function pointer deleter"); }
 
       template<typename _Up>
-
 	unique_ptr(_Up,
 		   typename detail::smart_ptr::_Nullptr_ctor_enable<_Up>::type
 		   = detail::smart_ptr::_Nullptr_ctor_tag())
@@ -519,18 +518,6 @@ using std::size_t;
       __tuple_type                                      _M_t;
       typedef detail::smart_ptr::_Unique_ptr_ops<typename _Pointer::type, _Dp> _Ops;
 
-      template<typename _Up>
-	struct __rm_cv
-	{ typedef typename remove_cv<_Up>::type type; };
-
-      template<typename _Up>
-	struct __is_derived_Tp
-	  : __and_< is_base_of<_Tp, _Up>,
-		    __not_<is_same<typename __rm_cv<_Tp>::type,
-				   typename __rm_cv<_Up>::type> > >
-	{ };
-
-
     public:
       typedef typename _Pointer::type	pointer;
       typedef _Tp		 	element_type;
@@ -587,7 +574,6 @@ using std::size_t;
 		      "constructed with null function pointer deleter"); }
 
       template<typename _Up>
-
 	unique_ptr(_Up,
 		   typename detail::smart_ptr::_Nullptr_ctor_enable<_Up>::type
 		   = detail::smart_ptr::_Nullptr_ctor_tag())

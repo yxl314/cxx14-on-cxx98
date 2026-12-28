@@ -44,12 +44,6 @@ using detail::uintmax_t;
 using detail::int64_t;
 using detail::uint64_t;
 
-# if CXX14_COMPILER_KNOWN
-#  pragma push_macro("constexpr")
-# endif
-# undef constexpr
-# define constexpr constexpr
-
 static const intmax_t __ratio_max = intmax_t(uintmax_t(-1) >> 1);
 static const uintmax_t __ratio_umax = uintmax_t(__ratio_max);
 static const intmax_t __ratio_min = -__ratio_max - 1;
@@ -580,11 +574,5 @@ struct __ratio_assert_in_range<true>
   typedef ratio<      1000000000000000000, 1> exa;
 
 }
-
-# if CXX14_COMPILER_KNOWN
-#  pragma pop_macro("constexpr")
-# else
-#  undef constexpr
-# endif
 
 #endif

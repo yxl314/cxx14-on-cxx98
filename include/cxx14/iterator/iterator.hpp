@@ -1241,11 +1241,6 @@ __addressof(_Tp &__r)
   {
   struct __range_probe_yes { char _M_pad[2]; };
   struct __range_probe_no { char _M_pad; };
-  template <typename _Tp>
-  struct __range_probe_yes_of
-  {
-    typedef __range_probe_yes type;
-  };
 
   template <typename _U>
   _U &__range_declval();

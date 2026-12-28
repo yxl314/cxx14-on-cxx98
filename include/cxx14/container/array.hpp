@@ -187,19 +187,19 @@ struct array
 		return const_reverse_iterator(begin());
 	}
 
- size_type
+	size_type
 	size() const throw()
 	{
 		return _Nm;
 	}
 
- size_type
+	size_type
 	max_size() const throw()
 	{
 		return _Nm;
 	}
 
- bool
+	bool
 	empty() const throw()
 	{
 		return size() == 0;
@@ -211,7 +211,7 @@ struct array
 		return _AT_Type::_S_ref(_M_elems, __n);
 	}
 
- const_reference
+	const_reference
 	operator[](size_type __n) const throw()
 	{
 		return _AT_Type::_S_ref(_M_elems, __n);
@@ -225,7 +225,7 @@ struct array
 		return _AT_Type::_S_ref(_M_elems, __n);
 	}
 
- const_reference
+	const_reference
 	at(size_type __n) const
 	{
 		if (__n >= _Nm)
@@ -239,7 +239,7 @@ struct array
 		return _AT_Type::_S_ref(_M_elems, 0);
 	}
 
- const_reference
+	const_reference
 	front() const throw()
 	{
 		return _AT_Type::_S_ref(_M_elems, 0);
@@ -251,7 +251,7 @@ struct array
 		return _AT_Type::_S_ref(_M_elems, _Nm - 1);
 	}
 
- const_reference
+	const_reference
 	back() const throw()
 	{
 		return _AT_Type::_S_ref(_M_elems, _Nm - 1);

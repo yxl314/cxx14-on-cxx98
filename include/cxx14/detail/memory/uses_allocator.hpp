@@ -90,9 +90,6 @@ struct __uses_alloc0 : __uses_alloc_base
 };
 
 template<typename _Alloc>
-struct __uses_alloc1 : __uses_alloc_base { const _Alloc* _M_a; };
-
-template<typename _Alloc>
 struct __uses_alloc2 : __uses_alloc_base { const _Alloc* _M_a; };
 
 template<bool _Uses, typename _Tp, typename _Alloc>

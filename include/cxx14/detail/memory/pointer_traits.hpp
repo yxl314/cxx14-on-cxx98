@@ -64,10 +64,6 @@ template<typename _Tp>
 struct __pointer_difference<_Tp, true>
 { typedef typename _Tp::difference_type type; };
 
-template<typename _Ptr, typename _Up, bool = true>
-struct __pointer_rebind
-{ };
-
 template<typename _Ptr>
 struct pointer_traits
 {
