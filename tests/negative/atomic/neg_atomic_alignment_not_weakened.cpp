@@ -4,10 +4,8 @@
 // 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
-// 1.1.11 N1 依据：C++14 明确禁止/标准行为；GCC 6.4 与宿主 std（`-std=c++14`）同拒。保留；不改变 NEG-STD/NEG-EXPECT/NEG-LINE。
-// NEG-EXPECT: static assertion failed|static_assert failed|static_assertion<false>
+// 1.1.11 N1 依据：C++14 明确禁止/标准行为；GCC 6.4 与宿主 std 同拒。保留；2.0.0 纯 C++98 收敛：static_assert 改负数组 tripwire、alignof 改 __alignof__（判定不变，不弱化对齐）。
+// NEG-EXPECT: is negative|negative size|size of array
 #include <cxx14/atomic/atomic.hpp>
 
-static_assert(alignof(cxx14::atomic<long long>) < (sizeof(long long) > alignof(long long) ? sizeof(long long) : alignof(long long)), // NEG-LINE: 原子对齐不得弱于 GCC 6.4 _S_alignment
-              "atomic<long long> alignment must satisfy GCC 6.4 _S_alignment = max(sizeof, alignof)");
-
+typedef char neg_tripwire[((__alignof__(cxx14::atomic<long long>) < (sizeof(long long) > __alignof__(long long) ? sizeof(long long) : __alignof__(long long))) ? 1 : -1)]; // NEG-LINE: 原子对齐不得弱于 GCC 6.4 _S_alignment，本 tripwire 必触发

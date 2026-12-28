@@ -4,16 +4,22 @@
 // 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
-// 1.1.11 N1 依据：C++14 [class.virtual] override 缺 const 不覆盖基类虚函数，ill-formed；宿主 std 同拒。保留；不改变 NEG-STD/NEG-EXPECT/NEG-LINE。
+// 1.1.11 N1 依据：C++14 [class.virtual] 缺 const 不覆盖基类虚函数，派生类仍是抽象类，定义其对象 ill-formed；宿主 std 同拒。保留；2.0.0 纯 C++98 收敛：纯 C++98 无 override 关键字，改以「未覆盖纯虚函数的派生类仍抽象、定义对象必被拒」表达同一判定。
 
-// NEG-EXPECT: marked .override|does not override|hides virtual member|did not override
+// NEG-EXPECT: abstract type|cannot declare variable|does not override|hides virtual member
 #include <cxx14/error/error.hpp>
 
-class neg_override_missing_const : public cxx14::error_category
+class neg_missing_const_override : public cxx14::error_category
 {
  public:
-  const char *name() noexcept override // NEG-LINE: 缺 const，与基类 name() const 不一致
+  const char *name() // 缺 const：与基类 name() const 不同签名，未覆盖纯虚函数
   { return "neg"; }
-  ::std::string message(int) const override { return "neg"; }
+  ::std::string message(int) const { return "neg"; }
 };
 
+int main()
+{
+  neg_missing_const_override category; // NEG-LINE: 未覆盖 name() 纯虚函数，派生类仍抽象，不可定义对象
+  (void)category;
+  return 0;
+}

@@ -4,7 +4,7 @@
 // 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
-// NEG-EXPECT: static assertion failed|static_assert failed|static_assertion<false>
+// NEG-EXPECT: is negative|negative size|size of array
 #include <cxx14/cstddef.hpp>
 
 namespace
@@ -22,6 +22,4 @@ struct same_type<A, A>
 };
 }
 
-static_assert(!same_type<cxx14::size_t, decltype(sizeof(0))>::value, // NEG-LINE: size_t 必须与宿主 size_t 同型，本断言必失败
-              "cxx14::size_t must name the host size_t type");
-
+typedef char neg_tripwire[((!same_type<cxx14::size_t, __typeof__(sizeof(0))>::value) ? 1 : -1)]; // NEG-LINE: size_t 必须与宿主 size_t 同型，本 tripwire 必触发

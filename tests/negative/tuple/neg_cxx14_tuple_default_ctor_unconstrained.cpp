@@ -4,20 +4,24 @@
 // 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
-// 1.1.11 N1 依据：C++14 明确禁止/标准行为；GCC 6.4 与宿主 std（`-std=c++14`）同拒，保留并补依据。保留；不改变 NEG-STD/NEG-EXPECT/NEG-LINE。
+// 1.1.11 N1 依据：C++14 明确禁止/标准行为；GCC 6.4 与宿主 std 同拒，保留并补依据。2.0.0 纯 C++98 收敛：=delete 非 C++98，元素改私有默认构造函数表达「默认构造受元素约束」。
 
-// NEG-EXPECT: no matching constructor|no matching function|use of deleted function|deleted|no default constructor|not viable
+// NEG-EXPECT: is private|private within this context|no matching|cannot access
 #include <cxx14/tuple/tuple.hpp>
 
 struct no_default
 {
-  no_default() = delete;
+ private:
+  no_default();
+
+ public:
+  explicit no_default(int __v) : v(__v) {}
+  int v;
 };
 
 int main()
 {
-  cxx14::tuple<no_default> t; // NEG-LINE
+  cxx14::tuple<no_default> t; // NEG-LINE: 元素默认构造私有，tuple 默认构造不得无约束放行
   (void)t;
   return 0;
 }
-
