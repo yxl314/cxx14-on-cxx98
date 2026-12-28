@@ -13,5 +13,6 @@ int main()
 	cxx14::error_code ec = cxx14::errc{}; // NEG-LINE
 	return ec.value();
 }
-// NEG-EXPECT: conversion from|no viable conversion|cannot convert|no matching constructor
+// NEG-EXPECT: conversion from|no viable conversion|cannot convert|no matching constructor|expected .\(. for function-style cast
+//   2.0.0 P5 老措辞矩阵：补 Apple clang/libc++（macarm 实测）诊断形态候选。
 

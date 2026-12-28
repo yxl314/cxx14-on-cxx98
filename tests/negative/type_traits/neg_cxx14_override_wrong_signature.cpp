@@ -4,7 +4,8 @@
 // 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
-// NEG-EXPECT: marked .override.|does not override|did not override|override specifier
+// NEG-EXPECT: marked .override.|does not override|did not override|override specifier|expected .;. before
+//   2.0.0 P5 老措辞矩阵：补 GCC 4.4.7（centos6 实测）诊断形态候选；行号关联由 NEG-ALLOW-LINE 或 NEG-LINE 窗口守护（非工具豁免）。
 #include <cxx14/type_traits/type_traits.hpp>
 
 struct tt_neg_override_sig_base

@@ -5,7 +5,8 @@
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
 // 1.1.11 N1 依据：C++14 明确禁止/标准行为；GCC 6.4 与宿主 std 同拒。保留；2.0.0 纯 C++98 收敛：删除 thread_local/alignas/=delete（非 C++98），改以静态存储期数组 + 私有拷贝构造/赋值元素表达同一约束。
-// NEG-EXPECT: is private|private within this context|no matching|cannot access
+// NEG-EXPECT: is private|private within this context|no matching|cannot access|calling a private constructor
+//   2.0.0 P5 老措辞矩阵：补 Apple clang/libc++（macarm 实测）诊断形态候选。
 #include <cxx14/algorithm/algorithm.hpp>
 
 struct neg_static_private_copy_elem

@@ -7,7 +7,8 @@
 // 通过、NEG-EXPECT 不命中。
 #include <cxx14/bitset/bitset.hpp>
 
-// NEG-EXPECT: no matching|too many initializers|excess elements|could not convert|cannot convert|conversion
+// NEG-EXPECT: no matching|too many initializers|excess elements|could not convert|cannot convert|conversion|cannot be initialized with an initializer list
+//   2.0.0 P5 老措辞矩阵：补 Apple clang/libc++（macarm 实测）诊断形态候选。
 
 int main()
 {

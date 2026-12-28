@@ -19,5 +19,6 @@ int main()
   return 0;
 }
 
-// NEG-EXPECT: no matching (function|member function)|no match for .call|no matching function for call|cannot bind
+// NEG-EXPECT: no matching (function|member function)|no match for .call|no matching function for call|cannot bind|invalid initialization of non-const reference
+//   // 2.0.0 P5 老措辞矩阵：补 GCC 4.4.7（centos6 实测）诊断形态候选；行号关联由 NEG-ALLOW-LINE 或 NEG-LINE 窗口守护（非工具豁免）。
 

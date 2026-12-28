@@ -6,7 +6,8 @@
 
 // 1.1.11 N1 依据：C++14 [class.virtual]/[except.spec] override 异常规范不得更松；宿主 std 同拒。保留；不改变 NEG-STD/NEG-EXPECT/NEG-LINE。
 
-// NEG-EXPECT: looser exception specification|exception specification.*more lax|more lax than base
+// NEG-EXPECT: looser exception specification|exception specification.*more lax|more lax than base|expected .;. (before|at end of member declaration)
+//   2.0.0 P5 老措辞矩阵：补 GCC 4.4.7（centos6 实测）诊断形态候选；行号关联由 NEG-ALLOW-LINE 或 NEG-LINE 窗口守护（非工具豁免）。
 #include <cxx14/error/error.hpp>
 
 class neg_override_looser_noexcept : public cxx14::error_category

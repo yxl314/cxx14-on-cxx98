@@ -8,7 +8,8 @@
 
 int main()
 {
-// NEG-EXPECT: (deleted|no matching function|no match for|no matching constructor|implicitly-deleted)
+// NEG-EXPECT: (deleted|no matching function|no match for|no matching constructor|implicitly-deleted)|must explicitly initialize
+//   2.0.0 P5 老措辞矩阵：补 Apple clang/libc++（macarm 实测）诊断形态候选。
 // NEG-LINE: hash<const int> 不得启用（非 cv 显式特化才提供整型哈希）
   cxx14::hash<const int> __h;
   return static_cast<int>(__h(1));

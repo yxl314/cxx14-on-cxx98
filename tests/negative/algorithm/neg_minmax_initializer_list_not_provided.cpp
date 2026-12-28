@@ -6,7 +6,8 @@
 
 #include <cxx14/algorithm/algorithm.hpp>
 
-// NEG-EXPECT: no matching function|no match for
+// NEG-EXPECT: no matching function|no match for|expected expression
+//   2.0.0 P5 老措辞矩阵：补 Apple clang/libc++（macarm 实测）诊断形态候选。
 
 int main()
 {

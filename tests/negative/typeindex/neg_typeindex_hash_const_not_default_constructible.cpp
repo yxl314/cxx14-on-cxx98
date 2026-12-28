@@ -4,7 +4,8 @@
 // 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
-// NEG-EXPECT: no matching function|is private
+// NEG-EXPECT: no matching function|is private|must explicitly initialize
+//   2.0.0 P5 老措辞矩阵：补 Apple clang/libc++（macarm 实测）诊断形态候选。
 #include <cxx14/typeindex/typeindex.hpp>
 
 void neg_typeindex_hash_const_not_default_constructible()

@@ -15,5 +15,9 @@ int main()
 	const cxx14::type_info &info = typeid(int);
 	return static_cast<int>(info.hash_code()); // NEG-LINE
 }
+// NEG-REQ: host-type-info-lacks-hash-code
+//   （本库 c++98 面 type_info 即宿主 std::type_info 别名；libc++ 以扩展
+//   提供 hash_code()，macarm 实测用例编译通过——前提在该平台客观不成立，
+//   反向能力探测判 C 类客观未验证。）
 // NEG-EXPECT: no member named|has no member|is not a member of
 

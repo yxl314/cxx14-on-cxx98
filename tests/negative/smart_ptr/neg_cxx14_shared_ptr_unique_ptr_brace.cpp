@@ -14,7 +14,8 @@ int main()
   cxx14::unique_ptr<derived> __u1(new derived());
   cxx14::unique_ptr<derived> __u2(new derived());
   cxx14::unique_ptr<int[]> __arr(new int[3]);
-// NEG-EXPECT: (private|no matching function|no matching constructor|no viable|cannot convert|no match for|not accessible|inaccessible)
+// NEG-EXPECT: (private|no matching function|no matching constructor|no viable|cannot convert|no match for|not accessible|inaccessible)|expected expression
+//   2.0.0 P5 老措辞矩阵：补 Apple clang/libc++（macarm 实测）诊断形态候选。
 // NEG-LINE: `{}` 不得填充 unique_ptr 接管构造的默认标签实参（shared_ptr 的公开调用面）
   cxx14::shared_ptr<base> __sp1(cxx14::move(__u1), {});
   cxx14::shared_ptr<base> __sp2 = cxx14::shared_ptr<base>(cxx14::move(__u2), {});

@@ -6,7 +6,8 @@
 
 // 1.1.11 N1 依据：C++14 明确禁止/标准行为；GCC 6.4 与宿主 std 同拒，保留并补依据。2.0.0 纯 C++98 收敛：=delete 非 C++98，元素改私有默认构造函数表达「默认构造受元素约束」。
 
-// NEG-EXPECT: is private|private within this context|no matching|cannot access
+// NEG-EXPECT: is private|private within this context|no matching|cannot access|has private default constructor
+//   2.0.0 P5 老措辞矩阵：补 Apple clang/libc++（macarm 实测）诊断形态候选。
 #include <cxx14/tuple/tuple.hpp>
 
 struct no_default

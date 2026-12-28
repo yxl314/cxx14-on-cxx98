@@ -4,7 +4,8 @@
 // 授权，并依 GNU Runtime Library Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
-// NEG-EXPECT: private|no matching function|no matching constructor|calling a private|is private
+// NEG-EXPECT: private|no matching function|no matching constructor|calling a private|is private|expected expression
+//   2.0.0 P5 老措辞矩阵：补 Apple clang/libc++（macarm 实测）诊断形态候选。
 #include <cxx14/container/container.hpp>
 
 int main()

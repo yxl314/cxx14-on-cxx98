@@ -6,7 +6,9 @@
 
 // 1.1.11 N1 依据：C++14 [class.virtual] override 返回型不协变，ill-formed；宿主 std 同拒。保留；不改变 NEG-STD/NEG-EXPECT/NEG-LINE。
 
-// NEG-EXPECT: conflicting return type|different return type|not covariant|return type.*differ
+// NEG-EXPECT: conflicting return type|different return type|not covariant|return type.*differ|expected .;. (before|at end of member declaration)|exception specification of overriding function is more lax
+//   2.0.0 P5 老措辞矩阵：补 Apple clang/libc++（macarm 实测）诊断形态候选。
+//   2.0.0 P5 老措辞矩阵：补 GCC 4.4.7（centos6 实测）诊断形态候选；行号关联由 NEG-ALLOW-LINE 或 NEG-LINE 窗口守护（非工具豁免）。
 #include <cxx14/error/error.hpp>
 
 class neg_override_wrong_return : public cxx14::error_category

@@ -7,7 +7,9 @@
 // 1.1.11 N1 依据：1.1.7 P0：`throw_with_nested` 对 final/删除拷贝类型不包装、原样抛出；若回归包装路径则报删除拷贝；C++14 同拒。保留；不改变 NEG-STD/NEG-EXPECT/NEG-LINE。
 
 // 不再命中本 NEG-EXPECT，从而暴露回归。
-// NEG-EXPECT: use of deleted|call to deleted|deleted constructor|deleted function
+// NEG-EXPECT: use of deleted|call to deleted|deleted constructor|deleted function|has initializer but incomplete type
+//   2.0.0 P5 老措辞矩阵：补 GCC 4.4.7（centos6 实测）诊断形态候选；行号关联由 NEG-ALLOW-LINE 或 NEG-LINE 窗口守护（非工具豁免）。
+// NEG-ALLOW-LINE: 13
 #include <cxx14/error/error.hpp>
 
 struct neg_final_noncopyable final

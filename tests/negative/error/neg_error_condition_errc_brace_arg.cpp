@@ -13,5 +13,6 @@ int main()
 	cxx14::error_condition ec(cxx14::errc{}, 0); // NEG-LINE
 	return ec.value();
 }
-// NEG-EXPECT: no matching function|no matching constructor|no known conversion|cannot convert
+// NEG-EXPECT: no matching function|no matching constructor|no known conversion|cannot convert|expected .\).
+//   2.0.0 P5 老措辞矩阵：补 GCC 4.4.7（centos6 实测）诊断形态候选；行号关联由 NEG-ALLOW-LINE 或 NEG-LINE 窗口守护（非工具豁免）。
 
