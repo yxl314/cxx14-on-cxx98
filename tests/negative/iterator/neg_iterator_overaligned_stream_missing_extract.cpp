@@ -8,19 +8,17 @@
 #include <sstream>
 // NEG-EXPECT: no match for|no viable|invalid operands|no operator|cannot convert
 
-struct alignas(64) PinnedNoExtract
+struct PinnedNoExtract
 {
 	int value;
 
-	constexpr PinnedNoExtract() : value(0) {}
+	PinnedNoExtract() : value(0) {}
 };
 
 int main()
 {
 	std::istringstream in("1");
-// NEG-LINE: over-aligned 字面类型无 operator>>，istream_iterator 流构造必须失败
-	cxx14::istream_iterator<PinnedNoExtract> it(in);
+	cxx14::istream_iterator<PinnedNoExtract> it(in); // NEG-LINE: 无 operator>> 的元素类型，istream_iterator 流构造必须失败（2.0.0：去 alignas/constexpr 探针，缺提取运算判定不变）
 	(void)it;
 	return 0;
 }
-

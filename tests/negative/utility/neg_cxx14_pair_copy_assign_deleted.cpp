@@ -4,15 +4,14 @@
 // 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
-// 1.1.11 N1 依据：C++14 明确禁止/标准行为；GCC 6.4 与宿主 std（`-std=c++14`）同拒，保留并补依据。保留；不改变 NEG-STD/NEG-EXPECT/NEG-LINE。
+// 1.1.11 N1 依据：C++14 明确禁止/标准行为；GCC 6.4 与宿主 std（-std=c++14）同拒，保留并补依据。措辞按本库 C++98 载体的真实诊断收敛：const 成员令默认拷贝赋值不可用。
 
-// NEG-EXPECT: use of deleted function|implicitly deleted|implicitly-deleted|cannot be assigned because its copy assignment operator|no match for .operator=|no viable overloaded|no matching
+// NEG-EXPECT: cannot use default assignment|non-static const member|implicitly deleted|use of deleted function
 #include <cxx14/utility/utility.hpp>
 
 void case_const_pair_copy_assign()
 {
 	cxx14::pair<const int, int> a(1, 2);
 	cxx14::pair<const int, int> b(3, 4);
-	a = b; // NEG-LINE
+	a = b; // NEG-LINE: first 为 const，pair 拷贝赋值必须被拒
 }
-

@@ -4,12 +4,12 @@
 // 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
+// 1.1.11 N1 依据：type_index 无默认构造；宿主 std 同拒。保留；2.0.0 纯 C++98 收敛：纯 C++98 无 thread_local，改以普通局部对象表达「无默认构造」。
 // NEG-EXPECT: no matching function for call|no matching constructor|cannot be default-constructed|no default constructor
 #include <cxx14/typeindex/typeindex.hpp>
 
-void neg_typeindex_thread_local_no_default_ctor()
+void neg_typeindex_no_default_ctor()
 {
-  thread_local cxx14::type_index value; // NEG-LINE: thread_local 不改变「无默认构造」契约
+  cxx14::type_index value; // NEG-LINE: 载体不改变「无默认构造」契约
   (void)value;
 }
-

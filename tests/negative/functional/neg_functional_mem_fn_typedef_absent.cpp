@@ -14,9 +14,8 @@ struct S
 int main()
 {
 // NEG-EXPECT: (no type named|has no member|not a member|does not name a type)
-// NEG-LINE: 1 元成员函数经 mem_fn 只有 first/second_argument_type，无 argument_type
-  typedef typename decltype(cxx14::mem_fn(&S::f))::argument_type __bad;
-  (void)sizeof(__bad*);
+  typedef __typeof__(cxx14::mem_fn(&S::f)) neg_mf_type;
+  typedef neg_mf_type::argument_type neg_bad_type; // NEG-LINE: 1 元成员函数经 mem_fn 只有 first/second_argument_type，无 argument_type
+  (void)sizeof(neg_bad_type*);
   return 0;
 }
-

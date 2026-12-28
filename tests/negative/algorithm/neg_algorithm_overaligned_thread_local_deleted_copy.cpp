@@ -4,29 +4,29 @@
 // 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
-// NEG-EXPECT: use of deleted|deleted function|deleted constructor|no matching constructor|no matching function
+// 1.1.11 N1 依据：C++14 明确禁止/标准行为；GCC 6.4 与宿主 std 同拒。保留；2.0.0 纯 C++98 收敛：删除 thread_local/alignas/=delete（非 C++98），改以静态存储期数组 + 私有拷贝构造/赋值元素表达同一约束。
+// NEG-EXPECT: is private|private within this context|no matching|cannot access
 #include <cxx14/algorithm/algorithm.hpp>
 
-struct alignas(64) neg_overaligned_tls_deleted_copy
+struct neg_static_private_copy_elem
 {
   int key;
-  neg_overaligned_tls_deleted_copy() : key(0) {}
-  neg_overaligned_tls_deleted_copy(const neg_overaligned_tls_deleted_copy&) = delete;
-  neg_overaligned_tls_deleted_copy& operator=(
-      const neg_overaligned_tls_deleted_copy&) = delete;
-  bool operator<(const neg_overaligned_tls_deleted_copy& other) const
+  neg_static_private_copy_elem() : key(0) {}
+  bool operator<(const neg_static_private_copy_elem& other) const
   {
     return key < other.key;
   }
-};
 
-thread_local neg_overaligned_tls_deleted_copy g_neg_tls_values[4];
+ private:
+  neg_static_private_copy_elem(const neg_static_private_copy_elem&);
+  neg_static_private_copy_elem& operator=(const neg_static_private_copy_elem&);
+};
 
 int main()
 {
+  static neg_static_private_copy_elem values[4];
   for (int i = 0; i < 4; ++i)
-    g_neg_tls_values[i].key = 3 - i;
-  cxx14::stable_sort(g_neg_tls_values, g_neg_tls_values + 4); // NEG-LINE: TLS 与对齐不豁免元素可构造/可赋值要求
+    values[i].key = 3 - i;
+  cxx14::stable_sort(values, values + 4); // NEG-LINE: 静态存储期数组不豁免元素可构造/可赋值要求，私有拷贝仍须被拒绝
   return 0;
 }
-

@@ -4,14 +4,13 @@
 // 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
-// 1.1.11 N2 依据：B #61 边界：cv 限定 rep 的 `duration` 在本库兼容构造器下不可用；C++14 合法但 C++98 载体限制，B 类登记。保留；不改变 NEG-STD/NEG-EXPECT/NEG-LINE。
+// 1.1.11 N2 依据：B #61 边界：cv 限定 rep 的 `duration` 在本库兼容构造器下可用；C++14 宿主 std 收紧而本库不收紧，B 类登记。2.0.0 纯 C++98 收敛：static_assert 改负数组 tripwire（is_default_constructible 用本库 traits）。
 
 #include <cxx14/chrono/chrono.hpp>
 #include <cxx14/type_traits/type_traits.hpp>
 
-// NEG-EXPECT: static assertion failed|static_assert failed|static_assertion<false>
+// NEG-EXPECT: is negative|negative size|size of array
 
-static_assert(!cxx14::is_default_constructible<cxx14::chrono::duration<const int> >::value, "B #61: duration<const int> must stay default-constructible in this library; std-strict tightening trips this tripwire"); // NEG-LINE
+typedef char neg_tripwire[((!cxx14::is_default_constructible<cxx14::chrono::duration<const int> >::value) ? 1 : -1)]; // NEG-LINE: B #61：duration<const int> 在本库保持可默认构造，若按 std-strict 收紧则本 tripwire 反向触发
 
 int main() { return 0; }
-

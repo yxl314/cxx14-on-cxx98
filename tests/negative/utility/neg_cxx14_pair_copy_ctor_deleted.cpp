@@ -4,21 +4,22 @@
 // 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
-// 1.1.11 N1 依据：C++14 明确禁止/标准行为；GCC 6.4 与宿主 std（`-std=c++14`）同拒，保留并补依据。保留；不改变 NEG-STD/NEG-EXPECT/NEG-LINE。
+// 1.1.11 N1 依据：C++14 明确禁止/标准行为；GCC 6.4 与宿主 std（-std=c++14）同拒，保留并补依据。2.0.0 纯 C++98 收敛：=delete 非 C++98，元素改私有拷贝构造表达「不可拷贝」。
 
-// NEG-EXPECT: use of deleted function|implicitly-deleted copy constructor|call to deleted constructor|implicitly deleted|no matching|no match
+// NEG-EXPECT: is private|private within this context|no matching|cannot access
 #include <cxx14/utility/utility.hpp>
 
 struct non_copyable_element
 {
 	non_copyable_element() {}
-	non_copyable_element(const non_copyable_element &) = delete;
-	non_copyable_element &operator=(const non_copyable_element &) = delete;
+	non_copyable_element& operator=(const non_copyable_element&);
+
+ private:
+	non_copyable_element(const non_copyable_element&);
 };
 
 void case_noncopyable_pair_copy_ctor()
 {
 	cxx14::pair<non_copyable_element, int> a;
-	cxx14::pair<non_copyable_element, int> b(a); // NEG-LINE
+	cxx14::pair<non_copyable_element, int> b(a); // NEG-LINE: 元素拷贝构造私有，pair 拷贝构造必须被拒
 }
-

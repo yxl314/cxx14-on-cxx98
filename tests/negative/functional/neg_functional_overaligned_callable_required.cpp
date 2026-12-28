@@ -4,26 +4,24 @@
 // 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
-// NEG-EXPECT: (no match|no matching function|no matching constructor|invalid|no viable|too many arguments|no type named|candidate template ignored|enable_if)
+// NEG-EXPECT: no matching function.*function<|no type named .type.
 #include <cxx14/functional/functional.hpp>
 
 namespace
 {
 
-struct alignas(64) over_aligned_noncallable
+struct noncallable_probe
 {
   int value;
 
-  explicit over_aligned_noncallable(int __v = 0) : value(__v) {}
+  explicit noncallable_probe(int __v = 0) : value(__v) {}
 };
 
 }
 
 int main()
 {
-  over_aligned_noncallable __n(1);
-// NEG-LINE: alignas(64) 普通数据体不可调用，不得被 function<int()> 接受
-  cxx14::function<int()> __fn(__n);
+  noncallable_probe __n(1);
+  cxx14::function<int()> __fn(__n); // NEG-LINE: 普通数据体不可调用，不得被 function<int()> 接受（2.0.0：去 alignas 探针，非可调用判定不变）
   return __fn ? 1 : 0;
 }
-

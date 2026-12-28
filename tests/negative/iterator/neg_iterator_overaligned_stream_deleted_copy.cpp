@@ -6,15 +6,17 @@
 
 #include <cxx14/iterator/iterator.hpp>
 #include <sstream>
-// NEG-EXPECT: deleted|call to deleted constructor
+// NEG-EXPECT: is private|call to deleted constructor|use of deleted function
 
-struct alignas(64) PinnedNoCopy
+struct PinnedNoCopy
 {
 	int value;
 
-	constexpr PinnedNoCopy() : value(0) {}
-	PinnedNoCopy(const PinnedNoCopy &) = delete;
-	PinnedNoCopy &operator=(const PinnedNoCopy &) = delete;
+	PinnedNoCopy() : value(0) {}
+
+private:
+	PinnedNoCopy(const PinnedNoCopy&);
+	PinnedNoCopy& operator=(const PinnedNoCopy&);
 };
 
 std::istream &operator>>(std::istream &in, PinnedNoCopy &value)
@@ -26,9 +28,7 @@ int main()
 {
 	std::istringstream in("1");
 	cxx14::istream_iterator<PinnedNoCopy> it(in);
-// NEG-LINE: 删除拷贝构造的 over-aligned 字面类型不可复制 istream_iterator
-	cxx14::istream_iterator<PinnedNoCopy> copy(it);
+	cxx14::istream_iterator<PinnedNoCopy> copy(it); // NEG-LINE: 拷贝构造私有的元素类型不可复制 istream_iterator（2.0.0：原 alignas/=delete 非 C++98，改私有拷贝构造表达同一约束）
 	(void)copy;
 	return 0;
 }
-

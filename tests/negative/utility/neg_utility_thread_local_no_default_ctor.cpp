@@ -4,7 +4,7 @@
 // 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
-// 1.1.11 N2 依据：B3/K1 边界：TLS 载体不豁免 pair 元素默认构造；C++14 合法 TLS 用法但本库 C++98 载体限制，保留 B。保留；不改变 NEG-STD/NEG-EXPECT/NEG-LINE。
+// 1.1.11 N2 依据：B3/K1 边界：TLS 载体不豁免 pair 元素默认构造；C++14 合法 TLS 用法但本库 C++98 载体限制，保留 B。2.0.0 纯 C++98 收敛：纯 C++98 无 thread_local，改以普通局部对象表达「元素默认构造要求」。
 // NEG-EXPECT: no matching function for call|no matching constructor|no default constructor|use of deleted function
 #include <cxx14/utility/utility.hpp>
 
@@ -13,9 +13,8 @@ struct no_default_element {
   int value;
 };
 
-void neg_utility_thread_local_no_default_ctor()
+void neg_utility_no_default_ctor()
 {
-  thread_local cxx14::pair<no_default_element, int> value; // NEG-LINE: thread_local 不豁免元素默认构造要求
+  cxx14::pair<no_default_element, int> value; // NEG-LINE: 载体不豁免元素默认构造要求
   (void)value;
 }
-

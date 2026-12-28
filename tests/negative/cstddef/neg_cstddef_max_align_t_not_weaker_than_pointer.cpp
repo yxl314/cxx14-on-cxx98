@@ -4,9 +4,7 @@
 // 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
-// NEG-EXPECT: static assertion failed|static_assert failed|static_assertion<false>
+// NEG-EXPECT: is negative|negative size|size of array
 #include <cxx14/cstddef.hpp>
 
-static_assert(alignof(cxx14::max_align_t) < alignof(void *), // NEG-LINE: max_align_t 必须覆盖指针对齐，本断言必失败
-              "max_align_t must be at least as aligned as void*");
-
+typedef char neg_tripwire[((__alignof__(cxx14::max_align_t) < __alignof__(void *)) ? 1 : -1)]; // NEG-LINE: max_align_t 必须覆盖指针对齐，本 tripwire 必触发

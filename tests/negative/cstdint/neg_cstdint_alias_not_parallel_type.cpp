@@ -4,7 +4,7 @@
 // 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
-// NEG-EXPECT: static assertion failed|static_assert failed|static_assertion<false>
+// NEG-EXPECT: is negative|negative size|size of array
 #include <cxx14/cstdint.hpp>
 
 namespace
@@ -24,6 +24,4 @@ struct same_type<A, A>
 
 }
 
-static_assert(!same_type<cxx14::int32_t, ::int32_t>::value, // NEG-LINE: 别名与宿主 typedef 同型，不得为平行类型
-              "cxx14::int32_t must be the same type as host ::int32_t");
-
+typedef char neg_tripwire[((!same_type<cxx14::int32_t, ::int32_t>::value) ? 1 : -1)]; // NEG-LINE: 别名与宿主 typedef 同型，不得为平行类型，本 tripwire 必触发

@@ -4,30 +4,29 @@
 // 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
-// NEG-EXPECT: is private|within this context|private constructor|cannot access
+// 1.1.11 N1 依据：C++14 明确禁止/标准行为；GCC 6.4 与宿主 std 同拒。保留；2.0.0 纯 C++98 收敛：删除 alignas 探针与 =default 声明（两者非 C++98），改以私有拷贝构造/赋值元素表达「stable_sort 不得字节拷贝绕过元素类型约束」。
+// NEG-EXPECT: is private|private within this context|no matching|cannot access
 #include <cxx14/algorithm/algorithm.hpp>
 
-struct alignas(64) neg_overaligned_private_copy
+struct neg_private_copy_elem
 {
   int key;
-  neg_overaligned_private_copy() : key(0) {}
-  bool operator<(const neg_overaligned_private_copy& other) const
+  neg_private_copy_elem() : key(0) {}
+  bool operator<(const neg_private_copy_elem& other) const
   {
     return key < other.key;
   }
 
  private:
-  neg_overaligned_private_copy(const neg_overaligned_private_copy&) = default;
-  neg_overaligned_private_copy& operator=(
-      const neg_overaligned_private_copy&) = default;
+  neg_private_copy_elem(const neg_private_copy_elem&);
+  neg_private_copy_elem& operator=(const neg_private_copy_elem&);
 };
 
 int main()
 {
-  alignas(64) neg_overaligned_private_copy values[4];
+  neg_private_copy_elem values[4];
   for (int i = 0; i < 4; ++i)
     values[i].key = 3 - i;
-  cxx14::stable_sort(values, values + 4); // NEG-LINE: over-aligned 缓冲区仍须构造/赋值元素，不得字节拷贝绕过私有拷贝
+  cxx14::stable_sort(values, values + 4); // NEG-LINE: 元素拷贝构造/赋值私有，排序缓冲区搬运必须经构造/赋值，不得字节拷贝绕过
   return 0;
 }
-

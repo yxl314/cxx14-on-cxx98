@@ -4,17 +4,8 @@
 // 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
-// 1.1.11 N2 依据：B2 边界：`pair<T1,T2>` 自然对齐 == max(元素对齐)，1..256 over-aligned 存储边界；C++14 合法但本库不支持的 B 类边界，保留并写替代。保留；不改变 NEG-STD/NEG-EXPECT/NEG-LINE。
-// NEG-EXPECT: static assertion failed|static_assert failed|static_assertion<false>
+// 1.1.11 N2 依据：B2 边界：`pair<T1,T2>` 自然对齐 == max(元素对齐)；C++14 合法但本库不支持的 B 类边界，保留并写替代。2.0.0 纯 C++98 收敛：alignas 探针非 C++98，改以 long double 自然对齐基准做负数组 tripwire。
+// NEG-EXPECT: is negative|negative size|size of array
 #include <cxx14/utility/utility.hpp>
 
-struct over_aligned_probe {
-  int value;
-};
-struct alignas(32) aligned_probe_32 {
-  int value;
-};
-
-static_assert(alignof(cxx14::pair<int, int>) > alignof(aligned_probe_32), // NEG-LINE: 自然对齐远小于 32，本断言必失败
-              "pair<int,int> must not be over-aligned: natural element alignment only");
-
+typedef char neg_tripwire[((__alignof__(cxx14::pair<int, int>) > __alignof__(long double)) ? 1 : -1)]; // NEG-LINE: pair<int,int> 仅元素自然对齐、不过对齐，本 tripwire 必触发
