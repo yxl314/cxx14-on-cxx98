@@ -365,7 +365,6 @@ using std::size_t;
 		     "constructed with null function pointer deleter"); }
 
       template<typename _Up>
-
 	unique_ptr(_Up,
 		   typename detail::smart_ptr::_Nullptr_ctor_enable<_Up>::type
 		   = detail::smart_ptr::_Nullptr_ctor_tag())
@@ -587,7 +586,6 @@ using std::size_t;
 		      "constructed with null function pointer deleter"); }
 
       template<typename _Up>
-
 	unique_ptr(_Up,
 		   typename detail::smart_ptr::_Nullptr_ctor_enable<_Up>::type
 		   = detail::smart_ptr::_Nullptr_ctor_tag())

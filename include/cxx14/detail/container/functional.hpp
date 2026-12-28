@@ -38,7 +38,7 @@ struct less
 	typedef _Tp second_argument_type;
 	typedef bool result_type;
 
- bool
+	bool
 	operator()(const _Tp &__x, const _Tp &__y) const
 	{
 		return __x < __y;
@@ -57,7 +57,7 @@ struct plus
 	typedef _Tp second_argument_type;
 	typedef _Tp result_type;
 
- _Tp
+	_Tp
 	operator()(const _Tp &__x, const _Tp &__y) const
 	{
 		return __x + __y;
@@ -71,7 +71,7 @@ struct minus
 	typedef _Tp second_argument_type;
 	typedef _Tp result_type;
 
- _Tp
+	_Tp
 	operator()(const _Tp &__x, const _Tp &__y) const
 	{
 		return __x - __y;
@@ -85,7 +85,7 @@ struct multiplies
 	typedef _Tp second_argument_type;
 	typedef _Tp result_type;
 
- _Tp
+	_Tp
 	operator()(const _Tp &__x, const _Tp &__y) const
 	{
 		return __x * __y;
@@ -99,7 +99,7 @@ struct divides
 	typedef _Tp second_argument_type;
 	typedef _Tp result_type;
 
- _Tp
+	_Tp
 	operator()(const _Tp &__x, const _Tp &__y) const
 	{
 		return __x / __y;
@@ -113,7 +113,7 @@ struct modulus
 	typedef _Tp second_argument_type;
 	typedef _Tp result_type;
 
- _Tp
+	_Tp
 	operator()(const _Tp &__x, const _Tp &__y) const
 	{
 		return __x % __y;
@@ -126,7 +126,7 @@ struct negate
 	typedef _Tp argument_type;
 	typedef _Tp result_type;
 
- _Tp
+	_Tp
 	operator()(const _Tp &__x) const
 	{
 		return -__x;
@@ -142,7 +142,7 @@ struct greater
 	typedef _Tp second_argument_type;
 	typedef bool result_type;
 
- bool
+	bool
 	operator()(const _Tp &__x, const _Tp &__y) const
 	{
 		return __x > __y;
@@ -156,7 +156,7 @@ struct equal_to
 	typedef _Tp second_argument_type;
 	typedef bool result_type;
 
- bool
+	bool
 	operator()(const _Tp &__x, const _Tp &__y) const
 	{
 		return __x == __y;
@@ -170,7 +170,7 @@ struct not_equal_to
 	typedef _Tp second_argument_type;
 	typedef bool result_type;
 
- bool
+	bool
 	operator()(const _Tp &__x, const _Tp &__y) const
 	{
 		return __x != __y;
@@ -184,7 +184,7 @@ struct greater_equal
 	typedef _Tp second_argument_type;
 	typedef bool result_type;
 
- bool
+	bool
 	operator()(const _Tp &__x, const _Tp &__y) const
 	{
 		return __x >= __y;
@@ -198,7 +198,7 @@ struct less_equal
 	typedef _Tp second_argument_type;
 	typedef bool result_type;
 
- bool
+	bool
 	operator()(const _Tp &__x, const _Tp &__y) const
 	{
 		return __x <= __y;
@@ -212,7 +212,7 @@ struct logical_and
 	typedef _Tp second_argument_type;
 	typedef bool result_type;
 
- bool
+	bool
 	operator()(const _Tp &__x, const _Tp &__y) const
 	{
 		return __x && __y;
@@ -226,7 +226,7 @@ struct logical_or
 	typedef _Tp second_argument_type;
 	typedef bool result_type;
 
- bool
+	bool
 	operator()(const _Tp &__x, const _Tp &__y) const
 	{
 		return __x || __y;
@@ -239,7 +239,7 @@ struct logical_not
 	typedef _Tp argument_type;
 	typedef bool result_type;
 
- bool
+	bool
 	operator()(const _Tp &__x) const
 	{
 		return !__x;
@@ -253,7 +253,7 @@ struct bit_and
 	typedef _Tp second_argument_type;
 	typedef _Tp result_type;
 
- _Tp
+	_Tp
 	operator()(const _Tp &__x, const _Tp &__y) const
 	{
 		return __x & __y;
@@ -267,7 +267,7 @@ struct bit_or
 	typedef _Tp second_argument_type;
 	typedef _Tp result_type;
 
- _Tp
+	_Tp
 	operator()(const _Tp &__x, const _Tp &__y) const
 	{
 		return __x | __y;
@@ -281,7 +281,7 @@ struct bit_xor
 	typedef _Tp second_argument_type;
 	typedef _Tp result_type;
 
- _Tp
+	_Tp
 	operator()(const _Tp &__x, const _Tp &__y) const
 	{
 		return __x ^ __y;
@@ -294,7 +294,7 @@ struct bit_not
 	typedef _Tp argument_type;
 	typedef _Tp result_type;
 
- _Tp
+	_Tp
 	operator()(const _Tp &__x) const
 	{
 		return ~__x;
@@ -307,7 +307,7 @@ struct identity
 	typedef _Tp argument_type;
 	typedef _Tp result_type;
 
- const _Tp &
+	const _Tp &
 	operator()(const _Tp &__x) const
 	{
 		return __x;
@@ -322,7 +322,7 @@ struct greater<void>
 	typedef __is_transparent is_transparent;
 
 	template <typename _Tp, typename _Up>
- bool
+	bool
 	operator()(const _Tp &__t, const _Up &__u) const
 	{
 		return __t > __u;
@@ -335,7 +335,7 @@ struct equal_to<void>
 	typedef __is_transparent is_transparent;
 
 	template <typename _Tp, typename _Up>
- bool
+	bool
 	operator()(const _Tp &__t, const _Up &__u) const
 	{
 		return __t == __u;
@@ -348,7 +348,7 @@ struct not_equal_to<void>
 	typedef __is_transparent is_transparent;
 
 	template <typename _Tp, typename _Up>
- bool
+	bool
 	operator()(const _Tp &__t, const _Up &__u) const
 	{
 		return __t != __u;
@@ -361,7 +361,7 @@ struct less_equal<void>
 	typedef __is_transparent is_transparent;
 
 	template <typename _Tp, typename _Up>
- bool
+	bool
 	operator()(const _Tp &__t, const _Up &__u) const
 	{
 		return __t <= __u;
@@ -374,7 +374,7 @@ struct greater_equal<void>
 	typedef __is_transparent is_transparent;
 
 	template <typename _Tp, typename _Up>
- bool
+	bool
 	operator()(const _Tp &__t, const _Up &__u) const
 	{
 		return __t >= __u;
@@ -387,7 +387,7 @@ struct logical_and<void>
 	typedef __is_transparent is_transparent;
 
 	template <typename _Tp, typename _Up>
- bool
+	bool
 	operator()(const _Tp &__t, const _Up &__u) const
 	{
 		return __t && __u;
@@ -400,7 +400,7 @@ struct logical_or<void>
 	typedef __is_transparent is_transparent;
 
 	template <typename _Tp, typename _Up>
- bool
+	bool
 	operator()(const _Tp &__t, const _Up &__u) const
 	{
 		return __t || __u;
@@ -413,7 +413,7 @@ struct logical_not<void>
 	typedef __is_transparent is_transparent;
 
 	template <typename _Tp>
- bool
+	bool
 	operator()(const _Tp &__t) const
 	{
 		return !__t;
@@ -429,7 +429,7 @@ struct less<void>
 	typedef detail::container::__is_transparent is_transparent;
 
 	template <typename _Tp, typename _Up>
- bool
+	bool
 	operator()(const _Tp &__t, const _Up &__u) const
 	{
 		return __t < __u;

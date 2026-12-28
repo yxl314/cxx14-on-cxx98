@@ -50,15 +50,6 @@ CXX14_SYSTEM_HEADER
 # error "steady_clock: 当前平台没有单调时钟源，无法诚实提供（CXX14_CHRONO_HAS_STEADY_CLOCK=1 无实现）"
 #endif
 
-# if CXX14_COMPILER_KNOWN
-#  pragma push_macro("constexpr")
-#  pragma push_macro("noexcept")
-# endif
-# undef constexpr
-# undef noexcept
-# define constexpr constexpr
-# define noexcept throw()
-
 namespace cxx14
 {
 
@@ -331,7 +322,7 @@ namespace chrono
 	typedef typename __chrono_assert_period_positive<
 	  (_Period::num > 0)>::type			__period_positive_check;
 
- duration() : __r() { }
+	duration() : __r() { }
 
 	template<typename _Rep2>
 	  explicit duration(const _Rep2& __rep,
@@ -351,15 +342,15 @@ namespace chrono
 	      !treat_as_floating_point<_Rep2>::value>::value>::type* = 0)
 	  : __r(duration_cast<duration>(__d).count()) { }
 
- rep
+	rep
 	count() const
 	{ return __r; }
 
- duration
+	duration
 	operator+() const
 	{ return *this; }
 
- duration
+	duration
 	operator-() const
 	{ return duration(-__r); }
 
@@ -623,10 +614,10 @@ namespace chrono
 	typedef typename duration::rep	  			rep;
 	typedef typename duration::period			period;
 
- time_point() : __d(duration::zero())
+	time_point() : __d(duration::zero())
 	{ }
 
- explicit time_point(const duration& __dur)
+	explicit time_point(const duration& __dur)
 	: __d(__dur)
 	{ }
 
@@ -637,7 +628,7 @@ namespace chrono
 	  : __d(__t.time_since_epoch())
 	  { }
 
- duration
+	duration
 	time_since_epoch() const
 	{ return __d; }
 
@@ -782,17 +773,17 @@ namespace chrono
 	is_signed<rep>::value>::type			__min_check;
 
       static time_point
-      now() noexcept;
+      now() throw();
 
       static ::std::time_t
-      to_time_t(const time_point& __t) noexcept
+      to_time_t(const time_point& __t) throw()
       {
 	return ::std::time_t(duration_cast<chrono::seconds>
 			   (__t.time_since_epoch()).count());
       }
 
       static time_point
-      from_time_t(::std::time_t __t) noexcept
+      from_time_t(::std::time_t __t) throw()
       {
 	typedef chrono::time_point<system_clock, seconds>	__from;
 	return time_point_cast<system_clock::duration>
@@ -811,7 +802,7 @@ namespace chrono
       typedef chrono::time_point<steady_clock, duration> 	time_point;
 
       static time_point
-      now() noexcept;
+      now() throw();
     };
 #endif
 
@@ -819,7 +810,7 @@ namespace chrono
     typedef system_clock high_resolution_clock;
 
   inline system_clock::time_point
-  system_clock::now() noexcept
+  system_clock::now() throw()
   {
     typedef system_clock::duration __dur;
     return time_point(__dur(static_cast<__dur::rep>(
@@ -828,7 +819,7 @@ namespace chrono
 
 #if CXX14_CHRONO_HAS_STEADY_CLOCK
   inline steady_clock::time_point
-  steady_clock::now() noexcept
+  steady_clock::now() throw()
   {
     typedef steady_clock::duration __dur;
     return time_point(__dur(static_cast<__dur::rep>(
@@ -1082,13 +1073,5 @@ namespace chrono
 						 _Dur8>::type> type;
     };
 }
-
-# if CXX14_COMPILER_KNOWN
-#  pragma pop_macro("noexcept")
-#  pragma pop_macro("constexpr")
-# else
-#  undef noexcept
-#  undef constexpr
-# endif
 
 #endif

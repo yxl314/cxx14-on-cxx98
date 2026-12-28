@@ -263,9 +263,9 @@ class __normal_iterator
 	typedef typename _Traits::reference reference;
 	typedef typename _Traits::pointer pointer;
 
- __normal_iterator() : _M_current(_Iterator()) {}
+	__normal_iterator() : _M_current(_Iterator()) {}
 
- explicit __normal_iterator(const _Iterator &__i)
+	explicit __normal_iterator(const _Iterator &__i)
 		: _M_current(__i)
 	{
 	}
@@ -409,9 +409,9 @@ class __normal_iterator<const _Tp *, _Container>
 	typedef typename _Traits::reference reference;
 	typedef typename _Traits::pointer pointer;
 
- __normal_iterator() : _M_current(0) {}
+	__normal_iterator() : _M_current(0) {}
 
- explicit __normal_iterator(const _Tp *__i)
+	explicit __normal_iterator(const _Tp *__i)
 		: _M_current(__i)
 	{
 	}
