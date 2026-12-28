@@ -389,7 +389,12 @@ TEST(FunctionalCxx14AlignTls, ThreadLocalFunctionAndOverAlignedTlsIsolated)
 {
   g_tls_function = OverAlignedFunctor(10);
   g_tls_slot.value = 5;
-  EXPECT_EQ(0u, reinterpret_cast<std::uintptr_t>(&g_tls_slot) % 64u);
+  // 2.0.0 P5（macarm 实测）：裸 thread_local 对象的超对齐落实归宿主 TLS 布局
+  // （macOS clang23 实测 -O0 生效 32、-O2 生效 64=布局巧合；glibc 各档恒 64），
+  // 不在库承诺面。本用例对本对象只断言【跨线程 TLS 布局一致性 + 值隔离】；
+  // 库自控的超对齐（cxx14::function 内部堆对齐，worker_fn_align）保持严格 64。
+  const unsigned long main_slot_mod =
+      static_cast<unsigned long>(reinterpret_cast<std::uintptr_t>(&g_tls_slot) % 64u);
   EXPECT_EQ(12, g_tls_function(2));
 
   bool worker_empty_threw = false;
@@ -426,11 +431,10 @@ TEST(FunctionalCxx14AlignTls, ThreadLocalFunctionAndOverAlignedTlsIsolated)
   EXPECT_TRUE(worker_empty_threw);
   EXPECT_EQ(42, worker_result);
   EXPECT_EQ(0u, worker_fn_align);
-  EXPECT_EQ(0u, worker_slot_align);
+  EXPECT_EQ(main_slot_mod, worker_slot_align);
   EXPECT_EQ(77, worker_slot_value);
 
   EXPECT_EQ(5, g_tls_slot.value);
-  EXPECT_EQ(0u, reinterpret_cast<std::uintptr_t>(&g_tls_slot) % 64u);
   EXPECT_EQ(12, g_tls_function(2));
   OverAlignedFunctor* mp = g_tls_function.target<OverAlignedFunctor>();
   ASSERT_TRUE(mp != 0);
