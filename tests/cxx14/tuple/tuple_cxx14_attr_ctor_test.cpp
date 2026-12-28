@@ -91,6 +91,7 @@ TEST(TupleCxx14AttrCtor, TrailingCtorPassStillAcceptsStandardCalls)
   EXPECT_EQ(cx::get<1>(three), 4L);
 
   const cx::tuple<> empty;
+  (void)empty;
   const cx::tuple<int> t1(9);
   const cx::tuple<long> t2(10L);
   const cx::tuple<> cat0 = cx::tuple_cat();

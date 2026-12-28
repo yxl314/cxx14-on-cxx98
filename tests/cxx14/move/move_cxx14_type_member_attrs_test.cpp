@@ -230,7 +230,11 @@ TEST(MoveTypeMemberAttrs, TagEntryStillOwnsTagArguments)
 		cxx14::rvalue<tracked> old = cxx14::exchange(source, cxx14::move(source));
 		EXPECT_EQ(6, old.get().value);
 		EXPECT_EQ(0, source.value);
-		EXPECT_EQ(1, tracked::tag_ctor_count);
+		// 2.0.0 P5（win11 实测）：返回值拷贝的 NRVO 省略次数是实现定义行为
+		// （MSVC /O2 省略计 1，/Od 不 NRVO 计 2）；本用例语义锚点是 old 对
+		// tag 实参的所有权（上方 value 断言 + 下方 live 归零），计数只核
+		// 「至少一次真实构造」，不核精确省略数。
+		EXPECT_GE(tracked::tag_ctor_count, 1);
 		EXPECT_EQ(0, tracked::copy_assign_count);
 		EXPECT_EQ(0, tracked::tag_assign_count);
 	}

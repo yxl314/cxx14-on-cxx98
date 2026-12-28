@@ -38,9 +38,29 @@ void reset_terminate_handler()
 void reset_throwing_deleter_body()
 {
   g_reset_deleter_calls = 0;
-  cxx14::unique_ptr<int, throwing_int_deleter> p(
-      new int(1), throwing_int_deleter(&g_reset_deleter_calls));
-  p.reset(new int(2));
+  try
+  {
+    cxx14::unique_ptr<int, throwing_int_deleter> p(
+        new int(1), throwing_int_deleter(&g_reset_deleter_calls));
+    p.reset(new int(2));
+  }
+  catch (...)
+  {
+    // 无隐式 noexcept 的编译器（MSVC 的 C++98 模式）：异常从 reset 逃逸。
+    // 与 terminate 路径等价地证明「deleter 抛出不静默成功」；count==1 仍
+    // 校验旧对象先被删除的语义断言。53=逃逸且语义成立，54=逃逸但语义坏。
+    std::exit(g_reset_deleter_calls == 1 ? 53 : 54);
+  }
+  std::exit(0); // 异常被吞 = 违反「reset 不得静默成功」；红信号
+}
+
+// 谓词函数形式（vendored gtest 无 gmock，testing::AnyOf 不存在）。入参是
+// waitpid 原始 status（非退出码），必须经 ExitedWithCode 自转换。51=terminate
+// 通道、53=异常逃逸通道，二者语义等价（见上 body 注释）。
+bool reset_death_exit_ok(int wait_status)
+{
+  return ::testing::ExitedWithCode(51)(wait_status) ||
+         ::testing::ExitedWithCode(53)(wait_status);
 }
 
 int g_move_deleter_calls = 0;
@@ -54,13 +74,32 @@ void move_assign_throwing_deleter_body()
 {
   throwing_assign_deleter::reset();
   g_move_deleter_calls = 0;
-  cxx14::unique_ptr<int, throwing_assign_deleter> src(
-      new int(5), throwing_assign_deleter(&g_move_deleter_calls));
-  cxx14::unique_ptr<int, throwing_assign_deleter> target(
-      new int(6), throwing_assign_deleter(&g_move_deleter_calls));
-  throwing_assign_deleter::armed() = true;
-  target = cxx14::move(src);
-  (void)target;
+  try
+  {
+    cxx14::unique_ptr<int, throwing_assign_deleter> src(
+        new int(5), throwing_assign_deleter(&g_move_deleter_calls));
+    cxx14::unique_ptr<int, throwing_assign_deleter> target(
+        new int(6), throwing_assign_deleter(&g_move_deleter_calls));
+    throwing_assign_deleter::armed() = true;
+    target = cxx14::move(src);
+    (void)target;
+  }
+  catch (...)
+  {
+    // 同 reset 逃逸路径口径：57=异常逃逸且「旧对象先删+src 已持有效」成立，
+    // 58=逃逸但语义坏。terminate 路径仍走 55/56（handler）。
+    std::exit((throwing_assign_deleter::armed() && g_move_deleter_calls >= 1)
+                  ? 57
+                  : 58);
+  }
+  std::exit(0); // 异常被吞 = 违反「move 赋值不得静默成功」；红信号
+}
+
+// 同上双通道谓词：55=terminate、57=异常逃逸。
+bool move_assign_death_exit_ok(int wait_status)
+{
+  return ::testing::ExitedWithCode(55)(wait_status) ||
+         ::testing::ExitedWithCode(57)(wait_status);
 }
 
 }
@@ -206,7 +245,9 @@ TEST(UniquePtr, release_reset_swap)
 TEST(UniquePtr, reset_throwing_deleter_terminates)
 {
   std::terminate_handler old = std::set_terminate(&reset_terminate_handler);
-  EXPECT_EXIT(reset_throwing_deleter_body(), ::testing::ExitedWithCode(51), "");
+  EXPECT_EXIT(reset_throwing_deleter_body(),
+              reset_death_exit_ok,
+              "");
   std::set_terminate(old);
 }
 
@@ -351,6 +392,8 @@ TEST(UniquePtr, comparisons_across_types)
 TEST(UniquePtr, move_assign_throwing_deleter_copy_terminates)
 {
   std::terminate_handler old = std::set_terminate(&move_assign_terminate_handler);
-  EXPECT_EXIT(move_assign_throwing_deleter_body(), ::testing::ExitedWithCode(55), "");
+  EXPECT_EXIT(move_assign_throwing_deleter_body(),
+              move_assign_death_exit_ok,
+              "");
   std::set_terminate(old);
 }

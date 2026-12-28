@@ -79,6 +79,7 @@ TEST(FunctionalNoexcept, FunctionNonNoexceptControls)
   nullary_function f;
   nullary_function g;
   Nullary n;
+  (void)n;
 
   nullary_function from_function_pointer(gfun);
   EXPECT_EQ(11, from_function_pointer());

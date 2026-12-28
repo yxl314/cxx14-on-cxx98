@@ -88,9 +88,11 @@ EXPECT_EQ(static_cast<int>(cxx14::pointer_safety::relaxed),
 TEST(MemoryNoexcept, AllocatorTraitsMaxSize)
 {
   MinA ma;
+  (void)ma;
   MaxAlloc xa;
   ThrowMaxAlloc ta;
   NotThrowAlloc na;
+  (void)na;
 EXPECT_EQ(1000u, cxx14::allocator_traits<MaxAlloc>::max_size(xa));
   EXPECT_EQ(1000u, cxx14::allocator_traits<ThrowMaxAlloc>::max_size(ta));
 int* ptr = 0;

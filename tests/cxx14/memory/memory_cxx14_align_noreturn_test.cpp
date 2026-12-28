@@ -225,6 +225,7 @@ EXPECT_EQ(cxx14::pointer_traits<int*>::pointer_to(x), &x);
   cxx14::allocator<OverAligned64> oa;
   cxx14::new_allocator<OverAligned64> ona;
   cxx14::allocator_traits<cxx14::allocator<OverAligned64> > otr;
+  (void)otr;
 cxx14::declare_reachable(&reachable);
   int* same = cxx14::undeclare_reachable(&reachable);
   EXPECT_EQ(same, &reachable);

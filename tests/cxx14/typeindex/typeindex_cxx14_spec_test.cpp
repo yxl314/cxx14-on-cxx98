@@ -49,6 +49,7 @@ TEST(TypeIndexCxx14Spec, TenNoexceptExpressionsMatchStd)
   const std_ti sc(long_info);
   const cxx14_ti_hash h;
   const std_ti_hash sh;
+  (void)sh;
 
 EXPECT_EQ(a == b, sa == sb);
   EXPECT_EQ(a != c, sa != sc);
