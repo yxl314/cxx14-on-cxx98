@@ -143,8 +143,12 @@ TEST(CstddefRef, MaxAlignAggregateAndPointerForms)
   EXPECT_EQ(&array[0], pointer);
   EXPECT_EQ(&array[2], pointer + 2);
 
-  EXPECT_GE(offsetof(align_holder, value), sizeof(long double));
-  EXPECT_GE(offsetof(align_holder, value), sizeof(void*));
+  // 2.0.0 P5（centos6 -m32 实测）：max_align_t 的口径是【对齐】下限，与
+  // long double 的 12 字节【尺寸】无关（i386 align=4/size=12，旧断言必红，
+  // 64 位通过属 16>=16 巧合）；正确比较对象是标量对齐需求（三编译器通用
+  // 内建 __alignof）。同前 cstddef_const_test 的 MaxAlign 修复同一批。
+  EXPECT_GE(offsetof(align_holder, value), __alignof(long double));
+  EXPECT_GE(offsetof(align_holder, value), __alignof(void*));
 }
 
 TEST(CstddefRef, OffsetofResultValueCategories)

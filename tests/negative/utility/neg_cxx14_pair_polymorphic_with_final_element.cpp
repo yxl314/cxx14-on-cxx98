@@ -8,7 +8,7 @@
 
 // NEG-EXPECT: not polymorphic|expected initializer before
 //   2.0.0 P5 老措辞矩阵：补 GCC 4.4.7（centos6 实测）诊断形态候选；行号关联由 NEG-ALLOW-LINE 或 NEG-LINE 窗口守护（非工具豁免）。
-// NEG-ALLOW-LINE: 18  // GCC 4.4.7 指关键词/声明行（同源关联，非豁免）
+// NEG-ALLOW-LINE: 20  // GCC 4.4.7 指关键词/声明行（同源关联，非豁免）
 #include <cxx14/utility/utility.hpp>
 
 struct neg_final_poly_base

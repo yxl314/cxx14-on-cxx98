@@ -9,7 +9,7 @@
 // 不再命中本 NEG-EXPECT，从而暴露回归。
 // NEG-EXPECT: use of deleted|call to deleted|deleted constructor|deleted function|has initializer but incomplete type
 //   2.0.0 P5 老措辞矩阵：补 GCC 4.4.7（centos6 实测）诊断形态候选；行号关联由 NEG-ALLOW-LINE 或 NEG-LINE 窗口守护（非工具豁免）。
-// NEG-ALLOW-LINE: 13
+// NEG-ALLOW-LINE: 15
 #include <cxx14/error/error.hpp>
 
 struct neg_final_noncopyable final
