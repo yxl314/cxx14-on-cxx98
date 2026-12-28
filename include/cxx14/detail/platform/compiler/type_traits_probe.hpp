@@ -56,7 +56,12 @@
 #if __has_builtin(__is_trivially_constructible)
 #define CXX14_DETAIL_TRIVIALLY_CONSTRUCTIBLE 1
 #endif
-#if __has_builtin(__is_convertible)
+/* 2.0.0 P5（win11 clang 实测 macro-redefined）：clang×MSVC-ABI 目标同时置位
+   _MSC_VER 与 __has_builtin，上方 MSVC 能力块与下方探测链都会定义本函数式宏，
+   token 序列不同触发重定义告警且后者静默覆盖前者（对象式 =1 的同 token 重复
+   定义按标准被静默允许，故本宏是唯一显形项）。前文已定义时保持
+   __is_convertible_to 口径——两内建在 clang/cl 语义等价。 */
+#if !defined(CXX14_DETAIL_IS_CONVERTIBLE) && __has_builtin(__is_convertible)
 #define CXX14_DETAIL_IS_CONVERTIBLE(From, To) __is_convertible(From, To)
 #endif
 #if __has_builtin(__is_assignable)
