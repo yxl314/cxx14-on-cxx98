@@ -1,6 +1,6 @@
 ## 2.0.0（2026-12-28）
 
-> 状态：**源码收口定稿（本机终验全绿）**；三机（`centos6` / `win11` / `macos`）复验未执行，登记为后续事项。`include/cxx14/version.hpp` = `2.0.0` / `20000`。计划书 `docs/2.0.0任务计划书.md`。
+> 状态：**源码收口定稿（本机终验全绿）；P5 四机严格验证进行中**（`centos6` / `win11` / `macarm` / 本机；修复批次见下节，矩阵数据以各机 logs 归档为准）。`include/cxx14/version.hpp` = `2.0.0` / `20000`。计划书 `docs/2.0.0任务计划书.md`。
 
 纯 C++98 收敛版本：删除全库一切非 C++98 语言模式编译分支，测试口径收窄为**运行时效果一致性对拍**（唯一对 std 负责的行为面），放弃编译期属性面（constexpr / noexcept / `=delete` / override / final / alignas）对拍。
 
@@ -25,6 +25,20 @@
 
 - 全量构建 FAILED=0；ctest **493/493**（含 `cxx14_conformance` 50 case）；负向门禁 **446 项 0 FAIL**（selftest 8/8）；门禁 pytest **749 passed**；许可头 1315 文件 bad=0；红线 grep（`__cplusplus` / `_MSVC_LANG` / `CXX14_TT_` / `= delete` 于 include/src）全零；公开头 `-std=c++98 -pedantic-errors -Wall -Wextra -Werror` 烟测全绿。
 - **未执行**：三机复验；老编译器（GCC 4.x/5.x、MSVC、clang）负向诊断措辞矩阵与 `__alignof__`/`__typeof__` 载体回扫 → P5。
+
+### P5 四机验证修复批次（2026-12-28）
+
+四机首轮数据（win11 MSVC 锚点 501/504、macarm 锚点 build 红、centos6 负向 30 红 + 32 位矩阵 2 红、本机全绿）triage 后的落盘修复：
+
+- **库缺陷 ×3**：① `platform/abi/itanium.hpp` 删除零引用的 `__cxa_throw` 死声明——与 libc++ `<cxxabi.h>` 的 `[[__noreturn__]]` 首声明规则冲突，clang 21+/23 在 macarm 实测 build 红；② `platform/compiler/stdint.hpp` 增补 C99 极限/常量宏**兜底块**——用户 TU 的第三方链（gtest）先以无 `__STDC_LIMIT_MACROS` 拉入系统 `<stdint.h>` 时，include guard 挡住带宏二次包含致 `INT*/UINT*_MAX` 族与 `*_C` 族全部缺失（centos6 gcc 4.4.7 `-m32` 实测 `cstdint_const/conv_test` 编译红）；兜底值表按 C99 常数 + least/fast/intptr/intmax 走**真实 stdint typedef** 口径（不用 `__*_TYPE__` 预定义：gcc 4.4.7 无此族、clang x86-64 的 `__INT_FAST16_TYPE__` 与 glibc 分歧），并以 `(UT)(-1)` 取模式规避整型提升；③ `platform/compiler/stddef.hpp` 的 `max_align_t` 去裸 `__attribute__((aligned))`——其取值不可控（clang 3.4 `-m32` 给 16，超 i386 分配器 8 字节保证，centos6 实测运行期地址断言红），对齐改由成员自然导出与 glibc 口径一致。
+- **负向门禁机制**：runner 新增 `// NEG-REQ:` 编译器能力指令（正向/反向探测，缓存复用；不满足判 `UNSUPPORTED`＝C 类客观未验证，不计 FAIL）；selftest 11/11。centos6 GCC 4.4.7 30 条 + macarm clang 23 24 条诊断措辞候选扩展与 `NEG-ALLOW-LINE` 行号关联（同源守护不放松；候选正则须带闭引号通配，如 `expected .;. before`）。`error/neg_error_type_info_hash_code` 的 mac「编译通过」定性为 libc++ `hash_code()` 扩展——反向 `NEG-REQ: host-type-info-lacks-hash-code` 收口。
+- **测试跨编译器化**：`unique_ptr_test` 两个 throwing-deleter death test 改**双通道**（terminate 路径 51/55 与异常逃逸路径 53/57 语义等价，坏路径 52/54/56/58，静默成功 exit(0) 必红）——MSVC C++98 模式无隐式 noexcept，win11 实测原 terminate 断言红；`move_cxx14_type_member_attrs_test` 的 tag 构造计数断言从 `EXPECT_EQ(1,…)` 放宽为 `EXPECT_GE(…,1)`（返回值 NRVO 省略次数是实现定义行为，win11 `/Od` 实测 2、`/O2` 实测 1，语义锚点为所有权断言）。
+- **告警与门禁工程**：win11 `/W4` C4101×6 以 `(void)` 消音；`CXX14_GATE_CXX` cache 变量允许 MSVC 主树把 `negative_tests`/`std_deps_guard` 切到 GCC 风格编译器（win11 用 LLVM clang MSVC-target 驱动）；`negative_tests` TIMEOUT 900→2400、`cxx14_conformance` 600→1800（macarm 实测超时守卫）。
+- **验证脚本**（非被测物）：`matrix_unix.sh` 32 位档补 `-DCMAKE_C_FLAGS="$M"`（C ABI 探测编译 x86-64 产物配 `-m32` 链接必红，本机/mac/centos6 三机同现同修）。
+
+### P5 修复后本机复验
+
+- 负向门禁 **g++ 446/0 且 clang++ 446/0**（双措辞族矩阵）；selftest 11/11；兜底宏强制触发探针（`#undef` 全部系统宏后重建）g++/clang × 64/32 **四组合编译+运行全过**；centos6 真机以 gcc 4.4.7/clang 3.4 复编 `cstdint_const/conv_test` `-m32` **PASS**、max_align 运行期探针四组合 **PASS**。
 
 ## 1.1.12（2026-12-25）
 
