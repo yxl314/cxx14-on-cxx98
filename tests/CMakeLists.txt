@@ -211,9 +211,11 @@ cxx14_python_gate_env(CXX14_PY_GATE_ENV)
 
 # gates 专用编译器（默认 = 本次构建的 CMAKE_CXX_COMPILER）。用途：主树编译器
 # 命令行风格与 gates 不兼容时，把 negative_tests / std_deps_guard 切到兼容
-# 驱动（二者按 -std=c++98/-Wall 族构造命令行；win11 实测传同 ABI 目标的
-# LLVM 驱动即可，保持两门禁全量执行而非跳过）。R15 口径：本注释块刻意
-# 不含编译器身份词与旗标字样。
+# 驱动（二者按 -std=c++98/-Wall 族构造命令行）。兼容驱动须同时满足两条
+# （win11 实测口径）：① 接受上述旗标风格；② 其配套宿主标准库头组可按
+# C++98 方言解析——同 ABI 目标的 LLVM 驱动满足①但宿主头组不满足②，整门
+# 禁会伪红；改传本机 MinGW 驱动可两门禁全量执行而非跳过。R15 口径：本注释
+# 块刻意不含编译器身份词与旗标字样。
 set(CXX14_GATE_CXX "" CACHE FILEPATH "负向/std_deps 门禁用编译器（默认 CMAKE_CXX_COMPILER）")
 if(CXX14_GATE_CXX)
   set(_cxx14_gate_cxx "${CXX14_GATE_CXX}")

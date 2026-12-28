@@ -54,7 +54,8 @@ from gate.proc import run as _run
 from gate.results import CLASS_LABEL
 from gate.results import Results as Result
 from gate.source import (COMMENT_RE, STRING_RE, parse_includes,
-                         iter_files, read_text, rel_posix, strip_code)
+                         iter_files, read_text, rel_posix, strip_code,
+                         write_text)
 
 PROF = profile.load()
 
@@ -488,7 +489,7 @@ def classify_link_symbols(uniq, mingw):
 def link_check(repo_root, cxx, results, tmpdir):
     inc = os.path.join(repo_root, "include")
     tu = os.path.join(tmpdir, "std_deps_link.cpp")
-    open(tu, "w").write("#include <cxx14/cxx14.hpp>\nint main() { return 0; }\n")
+    write_text(tu, "#include <cxx14/cxx14.hpp>\nint main() { return 0; }\n")
     obj = os.path.join(tmpdir, "std_deps_link.o")
     rc, out = run([cxx, "-std=c++98", "-O2", "-I", inc, "-c", tu, "-o", obj])
     if rc != 0:
@@ -515,7 +516,7 @@ def link_check(repo_root, cxx, results, tmpdir):
 
 def detect_libstdcxx(cxx, tmpdir):
     tu = os.path.join(tmpdir, "detect.cpp")
-    open(tu, "w").write("#include <string>\nint main() { return 0; }\n")
+    write_text(tu, "#include <string>\nint main() { return 0; }\n")
     obj = os.path.join(tmpdir, "detect.o")
     rc, out = run([cxx, "-std=c++98", "-c", tu, "-o", obj])
     if rc != 0:
@@ -524,7 +525,7 @@ def detect_libstdcxx(cxx, tmpdir):
     if rc == 0 and ("_ZNSs" in out or "_ZNSt" in out or "__cxx" in out):
         return True
     tu2 = os.path.join(tmpdir, "detect2.cpp")
-    open(tu2, "w").write(
+    write_text(tu2,
         "#include <string>\n"
         "#if defined(__GLIBCXX__)\n"
         "int libstdcxx_marker = 1;\n"
@@ -555,7 +556,7 @@ def hostile_check(repo_root, cxx, results, tmpdir):
                     "int main() { return 0; }\n" % inc_name) if order == "before" \
                 else ("#include <cxx14/cxx14.hpp>\n#include <%s>\n"
                       "int main() { return 0; }\n" % inc_name)
-            open(tu, "w").write(body)
+            write_text(tu, body)
             obj = os.path.join(tmpdir, name + ".o")
             rc, out = run([cxx, "-std=c++98", "-Wall", "-Wextra", "-pedantic",
                            "-I", inc, "-c", tu, "-o", obj])
@@ -666,7 +667,7 @@ def _s12_negatives(cxx, inc, tmpdir):
     neg_bad = []
     for name, body, hints in S12_NEGATIVES:
         tu = os.path.join(tmpdir, "s12_neg_%d.cpp" % len(neg_bad))
-        open(tu, "w").write(body)
+        write_text(tu, body)
         rc, out = run([cxx, "-std=c++98", "-fsyntax-only", "-I", inc, tu])
         reason = _s12_negative_reason(name, rc, out, hints)
         if reason:
@@ -677,7 +678,7 @@ def _s12_negatives(cxx, inc, tmpdir):
 def _s12_positive(cxx, inc, tmpdir, results):
     """S12c：新 API 正向冒烟（编译+链接+运行）。"""
     src = os.path.join(tmpdir, "s12_positive.cpp")
-    open(src, "w").write(S12_POSITIVE_SOURCE)
+    write_text(src, S12_POSITIVE_SOURCE)
     exe = os.path.join(tmpdir, "s12_positive")
     rc, out = run([cxx, "-std=c++98", "-I", inc, src, "-o", exe, "-pthread"])
     if rc != 0:
@@ -1092,7 +1093,7 @@ def _find_libcxx_libdir(root):
 def _libcxx_run_smoke(results, label, cxx, inc, libdir, tmpdir):
     """S10：编译并运行 libc++ 交叉冒烟程序（含 exception_ptr/mutex/vector）。"""
     src = os.path.join(tmpdir, "libcxx_cross.cpp")
-    open(src, "w").write(LIBCXX_SMOKE_SOURCE)
+    write_text(src, LIBCXX_SMOKE_SOURCE)
     exe = os.path.join(tmpdir, "libcxx_cross")
     repo_inc = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(
         os.path.abspath(__file__)))), "include")
