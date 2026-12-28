@@ -40,12 +40,12 @@ struct Twice
 
 TEST(UmbrellaVersionAttrs, VersionFunctionTypeAndMacrosInCxx98)
 {
-  version_fn_type fn = &cxx14::smart_ptr_module_version;
+  version_fn_type fn = &cxx14::cxx14_module_version;
   ASSERT_TRUE(fn != 0);
   const char* version = fn();
   ASSERT_TRUE(version != 0);
   EXPECT_NE(std::string::npos, std::string(version).find(CXX14_VERSION_STRING));
-  EXPECT_TRUE(version == cxx14::smart_ptr_module_version());
+  EXPECT_TRUE(version == cxx14::cxx14_module_version());
 
   EXPECT_EQ(sizeof(CXX14_VERSION_STRING), sizeof("2" "." "0" "." "0"));
 

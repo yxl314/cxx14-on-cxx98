@@ -34,11 +34,11 @@ struct esft_object : public cxx14::enable_shared_from_this<esft_object>
 
 TEST(UmbrellaSpecialMembers, VersionSurfaceFreeFunctionAndMacros)
 {
-  const char *version = cxx14::smart_ptr_module_version();
+  const char *version = cxx14::cxx14_module_version();
   ASSERT_TRUE(version != 0);
-  const char *const &version_reference = cxx14::smart_ptr_module_version();
+  const char *const &version_reference = cxx14::cxx14_module_version();
   EXPECT_STREQ(version, version_reference);
-  EXPECT_STREQ("cxx14::smart_ptr " CXX14_VERSION_STRING
+  EXPECT_STREQ("cxx14 " CXX14_VERSION_STRING
                " (pure C++98, ported from GCC 6.4 libstdc++)",
                version);
 
@@ -290,9 +290,9 @@ TEST(UmbrellaSpecialMembers, SpecialMemberSemanticsAfterModuleFirstAndRepeatedIn
   EXPECT_EQ(CXX14_VERSION, CXX14_VERSION_ENCODE(CXX14_VERSION_MAJOR,
                                                 CXX14_VERSION_MINOR,
                                                 CXX14_VERSION_PATCH));
-  const char *version = cxx14::smart_ptr_module_version();
+  const char *version = cxx14::cxx14_module_version();
   ASSERT_TRUE(version != 0);
-  EXPECT_STREQ("cxx14::smart_ptr " CXX14_VERSION_STRING
+  EXPECT_STREQ("cxx14 " CXX14_VERSION_STRING
                " (pure C++98, ported from GCC 6.4 libstdc++)",
                version);
 

@@ -117,7 +117,7 @@ def _write_install_tree(root):
     for rel in ("include/cxx14/container/vector.hpp",
                 "include/cxx14/detail/container/tree.hpp"):
         _write(os.path.join(root, rel), DERIVED_TEXT)
-    _write(os.path.join(root, "lib", "libcxx14_smart_ptr.a"), "")
+    _write(os.path.join(root, "lib", "libcxx14.a"), "")
     cfg = os.path.join(root, "lib", "cmake", "cxx14")
     _write(os.path.join(cfg, "cxx14Targets.cmake"),
            "add_library(cxx14::cxx14 STATIC IMPORTED)\n"

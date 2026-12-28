@@ -19,6 +19,7 @@
 - **构建**：tests 源文件 GLOB 加 `CONFIGURE_DEPENDS`（CMake ≥ 3.12；增删用例不再需要手动重跑 configure）。
 - **工具修复**：负向 selftest 假编译器补 `cxx98_default.cpp` 分支（D4 遗留 2 个基线红）。
 - **conformance**：50 case 零改动全绿；`umbrella-version/version.cpp` 元数据同步 `output=2.0.0 20000`；口径句改「运行时效果一致性对拍」。
+- **全库版本入口正名**：新增 `cxx14::cxx14_module_version()`（返回 `"cxx14 <版本> (pure C++98, ported from GCC 6.4 libstdc++)"`，不再以单一模块名代表整库）；1.x 历史名 `smart_ptr_module_version()` 保留为恒转发（单测锁输出一致）。CMake 内部目标 `cxx14_smart_ptr`→`cxx14`（安装名 `libcxx14.a/.lib`；对外 `find_package` 的 `cxx14::cxx14`、17 个 `cxx14::<module>` 与 `cxx14::smart_ptr` 兼容别名全部不变），安装包消费门禁与全部测试同步。
 
 ### 验证（本机 g++ 15.2 / CMake 4.2.3）
 

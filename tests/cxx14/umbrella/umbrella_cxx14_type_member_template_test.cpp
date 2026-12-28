@@ -51,12 +51,12 @@ typedef cxx14::exception_ptr EPtr;
 
 TEST(UmbrellaCxx14TypeMemberTemplate, VersionMacroTypesAndFunctionAttributes)
 {
-const char* version = ::cxx14::smart_ptr_module_version();
+const char* version = ::cxx14::cxx14_module_version();
   ASSERT_TRUE(version != 0);
   EXPECT_EQ(std::string(UMBRELLA_ATTR_VERSION_TEXT_),
             std::string(CXX14_VERSION_STRING));
   EXPECT_NE(std::string::npos, std::string(version).find(CXX14_VERSION_STRING));
-  EXPECT_EQ(version, ::cxx14::smart_ptr_module_version());
+  EXPECT_EQ(version, ::cxx14::cxx14_module_version());
   EXPECT_EQ(10203, CXX14_VERSION_ENCODE(1, 2, 3));
   EXPECT_TRUE(CXX14_VERSION_ATLEAST(1, 1, 9));
   EXPECT_TRUE(CXX14_VERSION == CXX14_VERSION_ENCODE(

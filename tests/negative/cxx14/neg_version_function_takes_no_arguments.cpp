@@ -10,6 +10,6 @@
 
 void probe()
 {
-  (void)cxx14::smart_ptr_module_version(1); // NEG-LINE: 零参函数传 1 个实参须编译失败
+  (void)cxx14::cxx14_module_version(1); // NEG-LINE: 零参函数传 1 个实参须编译失败
 }
 

@@ -441,7 +441,7 @@ def _write_install_skeleton(prefix, unique_ptr_text):
                         "unique_ptr.hpp"), unique_ptr_text)
     for rel in ieg.DERIVED_PROBE_FILES[1:]:
         _write(os.path.join(prefix, rel), ieg.DERIVED_TEXT)
-    _write(os.path.join(prefix, "lib", "libcxx14_smart_ptr.a"), "")
+    _write(os.path.join(prefix, "lib", "libcxx14.a"), "")
     cfg = os.path.join(prefix, "lib", "cmake", "cxx14")
     _write(os.path.join(cfg, "cxx14Targets.cmake"), ieg.GOOD_TARGETS)
     _write(os.path.join(cfg, "cxx14-config.cmake"), ieg.GOOD_CONFIG)
@@ -484,13 +484,13 @@ def test_verify_install_tree_derived_header_variants(make_guard, tmp_path):
 
 
 @pytest.mark.parametrize("lib_rel", [
-    "lib/cxx14_smart_ptr.lib",
-    "lib/whatever_cxx14_smart_ptr_x.lib",
+    "lib/cxx14.lib",
+    "lib/whatever_cxx14_x.lib",
 ])
 def test_verify_install_tree_library_fallbacks(make_guard, prefix_factory,
                                                lib_rel):
     prefix = prefix_factory()
-    os.remove(os.path.join(prefix, "lib", "libcxx14_smart_ptr.a"))
+    os.remove(os.path.join(prefix, "lib", "libcxx14.a"))
     _write(os.path.join(prefix, lib_rel), "")
     guard = make_guard()
     guard.verify_install_tree(prefix)
@@ -499,7 +499,7 @@ def test_verify_install_tree_library_fallbacks(make_guard, prefix_factory,
 
 def test_verify_install_tree_missing_library(make_guard, prefix_factory):
     prefix = prefix_factory()
-    os.remove(os.path.join(prefix, "lib", "libcxx14_smart_ptr.a"))
+    os.remove(os.path.join(prefix, "lib", "libcxx14.a"))
     guard = make_guard()
     guard.verify_install_tree(prefix)
     assert any("缺 cxx14 静态库" in v for v in guard.violations)
@@ -607,7 +607,7 @@ def test_run_consumer_run_failure_and_wrong_output(make_guard, monkeypatch):
     text = "\n".join(guard.violations)
     assert "下游运行失败" in text
     assert "编译期版本号与 version.hpp 不一致" in text
-    assert "未取到 smart_ptr_module_version" in text
+    assert "未取到 cxx14_module_version" in text
 
 
 def test_run_consumer_version_mismatch_only(make_guard, monkeypatch):

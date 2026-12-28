@@ -57,10 +57,10 @@ TEST(UmbrellaVersion, CompileTimeVersionMacrosAreConsistent)
 
 TEST(UmbrellaVersion, RuntimeVersionFunctionReflectsCompileTimeVersion)
 {
-  const char *version = cxx14::smart_ptr_module_version();
+  const char *version = cxx14::cxx14_module_version();
   ASSERT_TRUE(version != 0);
   EXPECT_TRUE(version[0] != '\0');
-  EXPECT_STREQ("cxx14::smart_ptr " CXX14_VERSION_STRING
+  EXPECT_STREQ("cxx14 " CXX14_VERSION_STRING
                " (pure C++98, ported from GCC 6.4 libstdc++)",
                version);
 }

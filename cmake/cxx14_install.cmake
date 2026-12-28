@@ -18,9 +18,9 @@ else()
   endforeach()
   unset(_cxx14_mod_target)
 
-  if(NOT TARGET cxx14_smart_ptr)
+  if(NOT TARGET cxx14)
     message(FATAL_ERROR
-      "库目标缺失：cxx14_smart_ptr（应由 src/CMakeLists.txt 定义）")
+      "库目标缺失：cxx14（应由 src/CMakeLists.txt 定义）")
   endif()
 
   install(DIRECTORY "${CXX14_INCLUDE_DIR}/cxx14"

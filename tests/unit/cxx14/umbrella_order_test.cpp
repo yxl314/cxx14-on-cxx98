@@ -56,7 +56,7 @@ TEST(UmbrellaOrder, SameObservablesAcrossFourIncludeOrders)
   ASSERT_TRUE(version != 0);
   EXPECT_STREQ(version, cxx14_test_order::reverse_version());
   EXPECT_STREQ(version, cxx14_test_order::umbrella_middle_version());
-  EXPECT_STREQ(version, cxx14::smart_ptr_module_version());
+  EXPECT_STREQ(version, cxx14::cxx14_module_version());
 }
 
 TEST(UmbrellaOrder, PairTagPathAvailableUnderUmbrellaFirstOrder)
@@ -119,7 +119,7 @@ TEST(UmbrellaOrder, CrossTranslationUnitTypeIdentityAndHash)
 
   const char *version = cxx14_test_order::forward_version();
   ASSERT_TRUE(version != 0);
-  EXPECT_STREQ("cxx14::smart_ptr " CXX14_VERSION_STRING
+  EXPECT_STREQ("cxx14 " CXX14_VERSION_STRING
                " (pure C++98, ported from GCC 6.4 libstdc++)",
                version);
 }

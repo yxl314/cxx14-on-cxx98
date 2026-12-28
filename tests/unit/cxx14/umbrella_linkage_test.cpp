@@ -20,14 +20,17 @@ TEST(UmbrellaLinkage, VersionFunctionHasSingleExternalAddressAcrossTUs)
 {
   using namespace cxx14_test_umbrella_linkage;
 
-  const version_fn_type __main_fn = &::cxx14::smart_ptr_module_version;
+  const version_fn_type __main_fn = &::cxx14::cxx14_module_version;
   EXPECT_TRUE(__main_fn == platform_only_version_function());
   EXPECT_TRUE(__main_fn == error_tu_version_function());
 
   const ::std::string __expected =
-    ::std::string("cxx14::smart_ptr ") + CXX14_VERSION_STRING
+    ::std::string("cxx14 ") + CXX14_VERSION_STRING
     + " (pure C++98, ported from GCC 6.4 libstdc++)";
-  EXPECT_EQ(__expected, ::std::string(::cxx14::smart_ptr_module_version()));
+  EXPECT_EQ(__expected, ::std::string(::cxx14::cxx14_module_version()));
+  // 1.x 历史名必须恒转发新名（同一字符串，兼容承诺）。
+  EXPECT_STREQ(::std::string(::cxx14::cxx14_module_version()).c_str(),
+               ::std::string(::cxx14::smart_ptr_module_version()).c_str());
   EXPECT_EQ(::std::string(CXX14_VERSION_STRING),
 	    ::std::string(platform_only_version_string()));
 

@@ -74,15 +74,15 @@ TEST(UmbrellaConst, VersionMacrosUsableInConstContexts)
 
 TEST(UmbrellaConst, VersionFunctionReturnsConstCString)
 {
-  const char *version = cxx14::smart_ptr_module_version();
+  const char *version = cxx14::cxx14_module_version();
   ASSERT_TRUE(version != 0);
   EXPECT_TRUE(version[0] != '\0');
-  EXPECT_STREQ("cxx14::smart_ptr " CXX14_VERSION_STRING
+  EXPECT_STREQ("cxx14 " CXX14_VERSION_STRING
                " (pure C++98, ported from GCC 6.4 libstdc++)",
                version);
 
   const char *const const_version = version;
-  EXPECT_STREQ(const_version, cxx14::smart_ptr_module_version());
+  EXPECT_STREQ(const_version, cxx14::cxx14_module_version());
   EXPECT_TRUE(std::string(const_version).find(CXX14_VERSION_STRING)
               != std::string::npos);
 }
@@ -210,9 +210,9 @@ TEST(UmbrellaConst, RepeatedUmbrellaIncludeKeepsConstSemantics)
 {
   EXPECT_EQ(CXX14_VERSION, version_namespace_const);
   EXPECT_EQ(CXX14_VERSION, version_static_holder::value);
-  const char *version = cxx14::smart_ptr_module_version();
+  const char *version = cxx14::cxx14_module_version();
   ASSERT_TRUE(version != 0);
-  EXPECT_STREQ("cxx14::smart_ptr " CXX14_VERSION_STRING
+  EXPECT_STREQ("cxx14 " CXX14_VERSION_STRING
                " (pure C++98, ported from GCC 6.4 libstdc++)",
                version);
   const cxx14::shared_ptr<const int> const_shared(new int(4));

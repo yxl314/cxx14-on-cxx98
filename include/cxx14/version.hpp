@@ -26,6 +26,12 @@
 namespace cxx14
 {
 
+// 全库版本标识（2.0.0 起的正名入口）：返回 "cxx14 <version> (pure C++98,
+// ported from GCC 6.4 libstdc++)"。定义在唯一实现 TU src/libs.cpp。
+const char *cxx14_module_version();
+
+// 1.x 历史名（项目早期只有 smart_ptr 面）。保留向后兼容：恒转发
+// cxx14_module_version()，返回同一字符串。新代码请用 cxx14_module_version()。
 const char *smart_ptr_module_version();
 
 }

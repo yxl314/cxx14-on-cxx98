@@ -14,7 +14,7 @@ typedef const char *(*version_fn_type)(void);
 
 version_fn_type platform_only_version_function()
 {
-  return &::cxx14::smart_ptr_module_version;
+  return &::cxx14::cxx14_module_version;
 }
 
 const char *platform_only_version_string()

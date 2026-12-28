@@ -43,8 +43,9 @@ find_package(cxx14 CONFIG REQUIRED)
 target_link_libraries(app PRIVATE cxx14::cxx14)     # 整库；或按模块 cxx14::container
 ```
 
-库主体为 header-only，`src/libs.cpp` 是唯一实现 TU，提供版本标识
-`cxx14::smart_ptr_module_version()` 与标准要求的 `cxx14::placeholders::_1.._29`
+库主体为 header-only，`src/libs.cpp` 是唯一实现 TU，提供全库版本标识
+`cxx14::cxx14_module_version()`（1.x 历史名 `cxx14::smart_ptr_module_version()`
+保留为恒转发）与标准要求的 `cxx14::placeholders::_1.._29`
 外部链接定义（使用 placeholders 的下游须链接库目标，如 `cxx14::cxx14`）；
 17 个模块各导出接口目标 `cxx14::<module>`（单库多模块头，不拆二进制）。
 

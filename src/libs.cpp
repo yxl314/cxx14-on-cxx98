@@ -7,14 +7,28 @@
 #include <cxx14/version.hpp>
 #include <cxx14/functional/functional.hpp>
 
+// 本库唯一实现 TU：header-only 库的两个链接期锚点——
+// 1) 全库版本标识 cxx14_module_version()（旧名 smart_ptr_module_version()
+//    为 1.x 历史兼容转发，两者返回同一字符串）；
+// 2) cxx14::placeholders::_1.._29 的外部链接定义（标准 [func.support]/
+//    引用要求的对象定义，此前声明在 functional 头中，使用 placeholders 的
+//    下游必须链接本库目标）。
+
 namespace cxx14
 {
 
 const char *
+cxx14_module_version()
+{
+  return "cxx14 " CXX14_VERSION_STRING
+         " (pure C++98, ported from GCC 6.4 libstdc++)";
+}
+
+// 1.x 历史名（见 version.hpp 注释）：恒转发，返回同一字符串。
+const char *
 smart_ptr_module_version()
 {
-  return "cxx14::smart_ptr " CXX14_VERSION_STRING
-         " (pure C++98, ported from GCC 6.4 libstdc++)";
+  return cxx14_module_version();
 }
 
 namespace placeholders

@@ -12,30 +12,30 @@ if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR AND NOT CXX14_ROOT_BOOTSTR
   return()
 endif()
 
-add_library(cxx14_smart_ptr STATIC "${CMAKE_CURRENT_SOURCE_DIR}/libs.cpp")
+add_library(cxx14 STATIC "${CMAKE_CURRENT_SOURCE_DIR}/libs.cpp")
 if(NOT CXX14_OLD_CMAKE)
-  add_library(cxx14::smart_ptr ALIAS cxx14_smart_ptr)
-  add_library(cxx14::cxx14 ALIAS cxx14_smart_ptr)
+  add_library(cxx14::smart_ptr ALIAS cxx14)
+  add_library(cxx14::cxx14 ALIAS cxx14)
 endif()
-cxx14_set_cxx_standard(cxx14_smart_ptr 98)
-set_target_properties(cxx14_smart_ptr PROPERTIES EXPORT_NAME cxx14)
+cxx14_set_cxx_standard(cxx14 98)
+set_target_properties(cxx14 PROPERTIES EXPORT_NAME cxx14)
 
-target_include_directories(cxx14_smart_ptr PUBLIC
+target_include_directories(cxx14 PUBLIC
   $<BUILD_INTERFACE:${CXX14_INCLUDE_DIR}>
   $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>)
 if(MSVC)
-  cxx14_target_compile_options(cxx14_smart_ptr /W4)
+  cxx14_target_compile_options(cxx14 /W4)
 else()
-  cxx14_target_compile_options(cxx14_smart_ptr -Wall -Wextra -pedantic)
+  cxx14_target_compile_options(cxx14 -Wall -Wextra -pedantic)
 endif()
 if(NOT CXX14_OLD_CMAKE)
-  target_compile_options(cxx14_smart_ptr INTERFACE
+  target_compile_options(cxx14 INTERFACE
     "$<$<CXX_COMPILER_ID:MSVC>:/utf-8>")
 endif()
-cxx14_link_threads(cxx14_smart_ptr)
+cxx14_link_threads(cxx14)
 
 if(CXX14_ENABLE_INSTALL AND NOT CXX14_OLD_CMAKE)
-  install(TARGETS cxx14_smart_ptr EXPORT cxx14Targets
+  install(TARGETS cxx14 EXPORT cxx14Targets
     ARCHIVE DESTINATION "${CMAKE_INSTALL_LIBDIR}"
     LIBRARY DESTINATION "${CMAKE_INSTALL_LIBDIR}"
     RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}")
@@ -83,8 +83,8 @@ int main() {
   if(NOT CXX14_ATOMIC_LOCK_FREE_LINKS)
     check_library_exists(atomic __atomic_is_lock_free "" CXX14_HAVE_LIBATOMIC)
     if(CXX14_HAVE_LIBATOMIC OR CXX14_ATOMIC_LOCK_FREE_LINKS_WITH_LIBATOMIC)
-      target_link_libraries(cxx14_smart_ptr PUBLIC atomic)
-      message(STATUS "AUD-001: is_lock_free 需要 libatomic（clang≤18 库调用 / 32 位目标），已为 cxx14_smart_ptr 追加 PUBLIC 链接")
+      target_link_libraries(cxx14 PUBLIC atomic)
+      message(STATUS "AUD-001: is_lock_free 需要 libatomic（clang≤18 库调用 / 32 位目标），已为 cxx14 追加 PUBLIC 链接")
     else()
       message(WARNING "AUD-001: atomic<T>::is_lock_free() 链接不自足且未找到 libatomic（clang≤18 需要，g++/clang22 不需要）")
     endif()
@@ -99,5 +99,5 @@ if(APPLE AND CMAKE_CXX_COMPILER_ID MATCHES "Clang")
   if(NOT CXX14_CXXABI_LIBRARY)
     message(FATAL_ERROR "macOS/libc++ 构建需要 libc++abi（未找到 c++abi）")
   endif()
-  target_link_libraries(cxx14_smart_ptr PUBLIC ${CXX14_CXXABI_LIBRARY})
+  target_link_libraries(cxx14 PUBLIC ${CXX14_CXXABI_LIBRARY})
 endif()

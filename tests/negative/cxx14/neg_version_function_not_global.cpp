@@ -10,6 +10,6 @@
 
 void probe()
 {
-  (void)::smart_ptr_module_version(); // NEG-LINE: 版本函数不在全局命名空间
+  (void)::cxx14_module_version(); // NEG-LINE: 版本函数不在全局命名空间
 }
 

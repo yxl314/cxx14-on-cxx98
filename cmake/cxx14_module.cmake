@@ -27,7 +27,7 @@ function(cxx14_add_header_module module)
   target_include_directories(${_cxx14_target} INTERFACE
     $<BUILD_INTERFACE:${CXX14_INCLUDE_DIR}>
     $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>)
-  target_link_libraries(${_cxx14_target} INTERFACE cxx14_smart_ptr)
+  target_link_libraries(${_cxx14_target} INTERFACE cxx14)
   set_target_properties(${_cxx14_target} PROPERTIES EXPORT_NAME ${module})
 
   if(CXX14_ENABLE_INSTALL AND NOT CXX14_OLD_CMAKE AND NOT _cxx14_internal)

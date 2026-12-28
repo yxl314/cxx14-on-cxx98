@@ -10,7 +10,7 @@
 
 void probe()
 {
-  char* mutable_version = cxx14::smart_ptr_module_version(); // NEG-LINE: const char* 不可隐式转 char*
+  char* mutable_version = cxx14::cxx14_module_version(); // NEG-LINE: const char* 不可隐式转 char*
   (void)mutable_version;
 }
 

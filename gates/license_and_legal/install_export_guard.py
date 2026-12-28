@@ -54,7 +54,7 @@ CONSUMER_MAIN = r'''#include <cxx14/cxx14.hpp>
 
 int main()
 {
-  const char *__v = cxx14::smart_ptr_module_version();
+  const char *__v = cxx14::cxx14_module_version();
   if (!__v)
     return 1;
 
@@ -238,7 +238,7 @@ class Guard(Checker):
         rc, out = self.run_cmd(cmd, cwd=cwd)
         if rc != 0:
             return False, "临时 configure 失败（rc=%d）：%s" % (rc, out[-600:])
-        build_cmd = [cmake, "--build", tmp, "--target", "cxx14_smart_ptr"]
+        build_cmd = [cmake, "--build", tmp, "--target", "cxx14"]
         if self.cmake_version() >= (3, 12):
             build_cmd += ["-j", "4"]
         rc, out = self.run_cmd(build_cmd)
@@ -267,10 +267,10 @@ class Guard(Checker):
         inc = os.path.join(prefix, "include", "cxx14", "cxx14.hpp")
         self.check(os.path.isfile(inc), "安装树缺 include/cxx14/cxx14.hpp")
         self.verify_include_headers_only(prefix)
-        lib = (self.find_one(prefix, "**/libcxx14_smart_ptr.a") or
-               self.find_one(prefix, "**/cxx14_smart_ptr.lib") or
-               self.find_one(prefix, "**/*cxx14_smart_ptr*.lib"))
-        self.check(bool(lib), "安装树缺 cxx14 静态库（libcxx14_smart_ptr.a/.lib）")
+        lib = (self.find_one(prefix, "**/libcxx14.a") or
+               self.find_one(prefix, "**/cxx14.lib") or
+               self.find_one(prefix, "**/*cxx14*.lib"))
+        self.check(bool(lib), "安装树缺 cxx14 静态库（libcxx14.a/.lib）")
         self._verify_cmake_package(prefix)
         self._verify_licenses(prefix)
         self._verify_derived_headers(prefix)
@@ -411,7 +411,7 @@ class Guard(Checker):
                    "下游读到的编译期版本号与 version.hpp 不一致（输出：%s）"
                    % out.strip()[:200])
         self.check("cxx14-module-string=" in out,
-                   "下游未取到 smart_ptr_module_version()（输出：%s）"
+                   "下游未取到 cxx14_module_version()（输出：%s）"
                    % out.strip()[:200])
 
     def run_version_mismatch(self, prefix):
@@ -492,7 +492,7 @@ def make_prefix(base, name, *, drop_module_target=False, drop_license=False,
                "# 源码分发元数据，不应进安装树\n")
         _write(os.path.join(prefix, "include", "cxx14", "detail", "platform",
                             "CMakeLists.txt"), "# 不应进安装树\n")
-    _write(os.path.join(prefix, "lib", "libcxx14_smart_ptr.a"), "")
+    _write(os.path.join(prefix, "lib", "libcxx14.a"), "")
     cfg = os.path.join(prefix, "lib", "cmake", "cxx14")
     targets = GOOD_TARGETS
     if drop_module_target:

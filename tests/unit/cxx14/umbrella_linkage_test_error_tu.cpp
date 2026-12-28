@@ -15,7 +15,7 @@ namespace cxx14_test_umbrella_linkage
 
 version_fn_type error_tu_version_function()
 {
-  return &::cxx14::smart_ptr_module_version;
+  return &::cxx14::cxx14_module_version;
 }
 
 const void *error_tu_placeholder_1_addr()

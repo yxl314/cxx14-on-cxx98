@@ -51,16 +51,16 @@ TEST(UmbrellaRef, VersionMacrosInRefAndConstContexts)
 
 TEST(UmbrellaRef, VersionFunctionPointerConstAndRefBinding)
 {
-  const char *text = cxx14::smart_ptr_module_version();
+  const char *text = cxx14::cxx14_module_version();
   ASSERT_TRUE(text != 0);
   const char *const const_pointer = text;
-  const char *const &pointer_reference = cxx14::smart_ptr_module_version();
+  const char *const &pointer_reference = cxx14::cxx14_module_version();
   EXPECT_STREQ(const_pointer, pointer_reference);
-  EXPECT_STREQ("cxx14::smart_ptr " CXX14_VERSION_STRING
+  EXPECT_STREQ("cxx14 " CXX14_VERSION_STRING
                " (pure C++98, ported from GCC 6.4 libstdc++)",
                pointer_reference);
-  EXPECT_TRUE(cxx14::smart_ptr_module_version()
-              == cxx14::smart_ptr_module_version());
+  EXPECT_TRUE(cxx14::cxx14_module_version()
+              == cxx14::cxx14_module_version());
 }
 
 TEST(UmbrellaRef, UmbrellaMoveLvalueRefBoundaries)
@@ -194,9 +194,9 @@ TEST(UmbrellaRef, RefSemanticsAfterModuleFirstAndRepeatedInclude)
   EXPECT_EQ(CXX14_VERSION, CXX14_VERSION_ENCODE(CXX14_VERSION_MAJOR,
                                                 CXX14_VERSION_MINOR,
                                                 CXX14_VERSION_PATCH));
-  const char *version = cxx14::smart_ptr_module_version();
+  const char *version = cxx14::cxx14_module_version();
   ASSERT_TRUE(version != 0);
-  EXPECT_STREQ("cxx14::smart_ptr " CXX14_VERSION_STRING
+  EXPECT_STREQ("cxx14 " CXX14_VERSION_STRING
                " (pure C++98, ported from GCC 6.4 libstdc++)",
                version);
 

@@ -45,7 +45,7 @@ const std::type_info *reverse_vector_type()
 
 const char *reverse_version()
 {
-  return cxx14::smart_ptr_module_version();
+  return cxx14::cxx14_module_version();
 }
 
 }
