@@ -112,7 +112,7 @@ struct __pair_direct_init
 {
 };
 
-#if defined(CXX14_TT_DIRECT_INIT_EXPR_SFINAE)
+#if defined(CXX14_DETAIL_DIRECT_INIT_EXPR_SFINAE)
 template <typename _To, typename _Arg>
 struct __pair_direct_init<_To, _Arg, true>
 {
@@ -247,7 +247,7 @@ __pair_swap_one(_Tp &__a, _Tp &__b)
 
 template <typename _Tp>
 struct __pair_has_tag_assign
-#if defined(CXX14_TT_ASSIGNABLE)
+#if defined(CXX14_DETAIL_ASSIGNABLE)
     : is_assignable<_Tp &, const tag<_Tp> &>
 {
 };

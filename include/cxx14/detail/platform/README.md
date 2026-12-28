@@ -8,11 +8,11 @@
 
 | 路径 | 职责 | 允许原始宏/系统头/属性/asm |
 |---|---|---|
-| `detect.hpp` | 唯一探测边界：原始宏 → 归一化能力宏/平台 ID（不含系统头）；语言标准版本探测的唯一例外在 `compiler/type_traits_language.hpp`（见 R5 政策例外） | 是（唯一探测点） |
+| `detect.hpp` | 唯一探测边界：原始宏 → 归一化能力宏/平台 ID（不含系统头）；2.0.0 起语言标准版本探测整体移除，只探测编译器/OS 能力 | 是（唯一探测点） |
 | `platform.hpp` | 总伞头：detect + select/* + compiler 聚合 + os/backend glue | 否（经条件 include 带当前 OS 后端系统头） |
 | `select/` | 平台 ID 枚举、`platform_traits<id>` 能力查询、`platform_backend<id>` 后端类型、`exception_ptr_ops<id>` ABI 操作分发 | 否（只消费归一化宏/ID） |
 | `support/` | 无模块 owner 的基础设施头（addressof、aligned_buffer、callable_store、traits_minimal、pre47_compat 等）；模块头不得直连 | 是（平台层内部头） |
-| `compiler/` | 编译器族/版本、能力宏（traits）、语言标准档与 constexpr/noexcept 映射（`type_traits_language.hpp`、`constexpr_spec.hpp`、`noexcept_spec.hpp`）、属性/语法扩展、内建、类型 trait 探测、原子后端探测、诊断 pragma、C++98 扩展类型 | 是 |
+| `compiler/` | 编译器族/版本、能力宏、属性/语法扩展、内建、trait 编译期能力探测（`type_traits_probe.hpp`，`CXX14_DETAIL_*`）、原子后端探测、诊断 pragma、C++98 扩展类型 | 是 |
 | `os/{posix,win32,single}/` | gthread 线程原语、clock 时钟原语、wait_address 地址等待原语 | 是 |
 | `os/backend.hpp` | 当前 OS 后端 glue：`backend_clock` / `backend_wait_address`、时钟源单值 ID、`CXX14_CHRONO_HAS_MONOTONIC_CLOCK` | 否（只做 include 选择/派生） |
 | `arch/` | cache line / 原子宽度判定 | 是 |
@@ -59,7 +59,7 @@
    `_MSC_VER` / `__EXCEPTIONS` / `__has_builtin` / 架构宏等。业务头零容忍（R1）。
 2. **归一化层**：
    - 能力宏 `CXX14_HAS_<CAP>` / `CXX14_COMPILER_HAS_<CAP>` /
-     `CXX14_COMPILER_<FAMILY>_{BEFORE,AT_LEAST}_<VER>` / `CXX14_TT_*` /
+     `CXX14_COMPILER_<FAMILY>_{BEFORE,AT_LEAST}_<VER>` /
      `CXX14_CHRONO_HAS_*`（公共业务头只允许这一类进条件分支；白名单集中在
      `platform_guard.BUSINESS_ALLOWED_CAPABILITY_PATTERNS`）。
    - 单值选择 `CXX14_<AXIS>_ID`（每个宏只有一个定义文件，R6）。
@@ -69,38 +69,22 @@
    `CXX14_DETAIL_CONSTEXPR` / `CXX14_DETAIL_NOEXCEPT` 等「声明修饰宏」是持久宏
    （随每个声明保留、不 `#undef`，逐声明被消费），不属于窗口宏/R7 死宏。
 
-## 语言标准档与 constexpr/noexcept 映射（1.1.6）
+## 语言模式口径（2.0.0 起：纯 C++98 单档）
 
-语言标准档只在 `compiler/type_traits_language.hpp` 探测一次（R5 政策例外，唯一
-允许原始 `__cplusplus` / `_MSVC_LANG` 的库头），再由 `constexpr_spec.hpp` /
-`noexcept_spec.hpp` 映射为声明修饰宏：
+1.x 的「语言标准档探测 + 声明修饰宏映射」已整体移除：
+`type_traits_language.hpp`、`constexpr_spec.hpp`、`noexcept_spec.hpp` 均已删除，
+全库不存在任何 `__cplusplus` / `_MSVC_LANG` / 标准档位宏分支。现行口径：
 
-| 宏 | 定义文件 | C++98 | C++11 | C++14+ | MSVC（VS2015+） |
-|---|---|---|---|---|---|
-| `CXX14_TT_CXX11` | `compiler/type_traits_language.hpp` | 0 | 1 | 1 | `_MSVC_LANG >= 201103L` 或 MSVC 兜底 1 |
-| `CXX14_TT_CXX14` | 同上 | 0 | 0 | 1 | `_MSVC_LANG >= 201402L` 或 MSVC 兜底 1 |
-| `CXX14_TT_CXX11_EXPR_PROBE` | 同上 | 0 | GCC ≥ 4.7 且非 Clang 为 1 | 同 C++11 | 0 |
-| `CXX14_TT_CXX11_CONSTEXPR` | 同上 | 空 | `constexpr` | `constexpr` | `constexpr`（B5：仅 `integral_constant` 用） |
-| `CXX14_DETAIL_CONSTEXPR` | `compiler/constexpr_spec.hpp` | 空 | 空 | `constexpr` | `constexpr` |
-| `CXX14_DETAIL_NOEXCEPT` | `compiler/noexcept_spec.hpp` | `throw()`（GCC/Clang） | `noexcept` | `noexcept` | `noexcept` |
-
-判定口径：
-
-- `CXX14_TT_CXX14` 优先 `_MSVC_LANG >= 201402L`（VS2015 Update 3+ 定义），MSVC 回退到
-  `CXX14_COMPILER_MSVC` 判定为 1（VS2015+ 无 `/std:c++98` 档，语言语义恒 C++14），
-  其余编译器按 `__cplusplus >= 201402L`；`CXX14_TT_CXX11` 同理用 201103L。
-- `CXX14_DETAIL_CONSTEXPR` 由 `CXX14_TT_CXX14` 驱动：C++14+ 展开 `constexpr`，
-  C++98/C++11 展开为空（C++11 常量表达式语义不承诺，登记 B 类边界；公共头不写
-  `#if __cplusplus`）。`CXX14_DETAIL_NOEXCEPT` 由 `CXX14_TT_CXX11` 驱动：C++11+
-  与 MSVC 展开 `noexcept`，纯 C++98 GCC/Clang 展开 `throw()`（MSVC 的 `throw()`
-  跨函数不强制 terminate，故走 `noexcept`）。
-- include 关系：`constexpr_spec.hpp` 只 include `type_traits_language.hpp`；
-  `noexcept_spec.hpp` include `type_traits_language.hpp` + `constexpr_spec.hpp`；
-  `platform.hpp` 聚合 compiler 子头时直接 include `compiler/constexpr_spec.hpp`，
-  不直接 include `noexcept_spec.hpp`（后者由各模块头与 abi/select/support 头按需
-  直接 include）。`CXX14_TT_CXX14` 另被 `concurrency/mutex.hpp` 的条件分支消费
-  （B#31 静态初始化/C++14 字面类型口径），`CXX14_TT_CXX11_CONSTEXPR` 被
-  `type_traits/type_traits.hpp` 的 `integral_constant` 消费。
+- 不写 `constexpr`（C++98 无此关键字，库不承诺常量求值）；
+- 不抛声明一律直写 `throw()`（不再经 `CXX14_DETAIL_NOEXCEPT` 宏映射）；
+- `override`/`final` 声明修饰不再出现；`CXX14_DETAIL_IS_FINAL(_Tp)`
+  （`compiler/override_spec.hpp`）保留——它是 GCC<4.7 回退的**编译器能力**探测，
+  不是语言标准档位；
+- trait 实现只有一条 C++98 路径；`compiler/type_traits_probe.hpp` 提供
+  `CXX14_DETAIL_{CLASSIC,TRIVIAL,TRIVIALLY_*,CONSTRUCTIBLE,ASSIGNABLE,
+  DESTRUCTIBLE,NOTHROW_*,IS_CONVERTIBLE,UNDERLYING_TYPE,...}` 等 `__is_*`
+  内建**可用性**能力宏（按编译器版本/`__has_builtin` 探测），可用则取高精度
+  实现，否则退化为 C++98 近似。
 
 ## 业务头纪律（platform_guard 机器校验）
 
@@ -108,15 +92,10 @@ R1 不得出现原始 OS/编译器/架构/ABI 宏；R2 不得包含平台系统�
 `__attribute__`/`__declspec`；R4 不得写内联汇编；R5 不得按语言标准版本分支
 （`__cplusplus`/`_MSVC_LANG`/`CXX14_LANG_VERSION` **默认全仓零容忍**）。
 
-**R5 政策例外（用户裁决 A1/A2/A3/A4/B5；1.1.6 扩为 C++14 档）**：type_traits 的
-platform 层允许标准版本分支，但**精确到唯一文件** `compiler/type_traits_language.hpp`
-（platform_guard 的 `tt_language` owner zone）；该文件把 `__cplusplus` / `_MSVC_LANG`
-归一化为 `CXX14_TT_CXX11`（`>= 201103L`）、`CXX14_TT_CXX14`（`>= 201402L`，MSVC
-`_MSVC_LANG` 优先、`CXX14_COMPILER_MSVC` 兜底）、`CXX14_TT_CXX11_CONSTEXPR`、
-`CXX14_TT_CXX11_EXPR_PROBE`。公共业务头只用平台层映射出的 `CXX14_DETAIL_CONSTEXPR` /
-`CXX14_DETAIL_NOEXCEPT`（声明修饰，不引入语言标准分支）与 `CXX14_TT_*` 平台宏，
-不写 `#if __cplusplus` / `#if _MSVC_LANG`；detect/其它后端轴/select/平台核心与其它
-16 个模块仍按「纯 C++98、零语言标准分支」零容忍。
+**R5 例外退役（2.0.0）**：1.x 的 `tt_language` owner zone（唯一允许标准版本分支的
+`compiler/type_traits_language.hpp`）连同该文件一起删除；`__cplusplus` /
+`_MSVC_LANG` / 标准档位宏在**全仓所有文件**恢复零容忍。公共业务头只使用
+归一化能力宏（`CXX14_HAS_*` / `CXX14_COMPILER_HAS_*` 等），不写语言标准分支。
 
 R5+ 公共业务头（`include/cxx14/<module>/**`，非 detail）条件分支**禁止**直接使用
 编译器身份/后端选择宏：`CXX14_COMPILER_{MSVC,GNU,CLANG,OTHER,VERSION}`、

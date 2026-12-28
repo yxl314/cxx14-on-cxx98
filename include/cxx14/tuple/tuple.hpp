@@ -197,7 +197,7 @@ struct tuple_arity
 {
 };
 
-#if defined(CXX14_TT_CONSTRUCTIBLE)
+#if defined(CXX14_DETAIL_CONSTRUCTIBLE)
 template <typename _To, typename _Arg>
 struct __tuple_direct_init : __pair_direct_init<_To, _Arg>
 {
@@ -241,7 +241,7 @@ struct __tuple_tag_constructible_from
 {
 };
 
-#if defined(CXX14_TT_ASSIGNABLE)
+#if defined(CXX14_DETAIL_ASSIGNABLE)
 template <typename _To, typename _From>
 struct __tuple_assignable_from : __pair_assignable_from<_To, _From>
 {
@@ -348,7 +348,7 @@ struct __tuple_assignable_list<typelist<_TH, _TT>, typelist<_SH, _ST> >
 {
 };
 
-#if defined(CXX14_TT_ASSIGNABLE)
+#if defined(CXX14_DETAIL_ASSIGNABLE)
 template <typename _To, typename _From, bool _IsRef = is_reference<_To>::value>
 struct __tuple_tag_assignable_elem
     : integral_constant<

@@ -145,7 +145,7 @@ using ::cxx14::detail::aligned_buffer;
 template<typename T>
 struct has_tag_ctor
 {
-#if defined(CXX14_TT_CONSTRUCTIBLE)
+#if defined(CXX14_DETAIL_CONSTRUCTIBLE)
 	enum { value = __is_constructible(T, const tag<T>&) ? 1 : 0 };
 #elif !CXX14_COMPILER_HAS_DEPENDENT_SFINAE_IN_PARAMETER
 	template<typename U>
@@ -169,7 +169,7 @@ struct has_tag_ctor
 template<typename T>
 struct has_tag_assign
 {
-#if defined(CXX14_TT_ASSIGNABLE)
+#if defined(CXX14_DETAIL_ASSIGNABLE)
 	enum { value = __is_assignable(T&, const tag<T>&) ? 1 : 0 };
 #else
 	template<typename U>
@@ -185,7 +185,7 @@ struct has_tag_assign
 template<typename T>
 struct has_copy_assign
 {
-#if defined(CXX14_TT_ASSIGNABLE)
+#if defined(CXX14_DETAIL_ASSIGNABLE)
 	enum { value = __is_assignable(T&, const T&) ? 1 : 0 };
 #else
 	template<typename U>

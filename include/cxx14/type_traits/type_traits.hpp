@@ -13,23 +13,7 @@
 
 #include <cxx14/detail/platform/platform.hpp>
 
-#include <cxx14/detail/platform/platform.hpp>
-
 #include <cxx14/type_traits/detail/variadic_pp_include.hpp>
-
-#if defined(CXX14_TT_CONSTRUCT_EXPR_SFINAE) \
-    || (defined(CXX14_TT_CLASSIC) && defined(CXX14_TT_CONSTRUCTIBLE) \
-        && !defined(CXX14_TT_IS_CONVERTIBLE))
-# define CXX14_TT_EXPR_SFINAE_SAFE 1
-#endif
-
-# define CXX14_TT_NOTHROW_EXPR_PROBE 0
-
-#if defined(CXX14_TT_CONSTRUCT_EXPR_SFINAE) && !CXX14_TT_CXX11
-# define CXX14_TT_TRIVIAL_COPY_LEGACY_CXX98 1
-#endif
-
-# define CXX14_TT_CXX11_NOEXCEPT
 
 namespace cxx14
 {
@@ -37,23 +21,23 @@ namespace cxx14
 template <typename T, T V>
 struct integral_constant
 {
-	static const CXX14_TT_CXX11_CONSTEXPR T value = V;
+	static const T value = V;
 	typedef T value_type;
 	typedef integral_constant<T, V> type;
 
-	CXX14_TT_CXX11_CONSTEXPR operator value_type() const CXX14_TT_CXX11_NOEXCEPT
+	operator value_type() const
 	{
 		return value;
 	}
 
-	CXX14_TT_CXX11_CONSTEXPR value_type operator()() const CXX14_TT_CXX11_NOEXCEPT
+	value_type operator()() const
 	{
 		return value;
 	}
 };
 
 template <typename T, T V>
-const CXX14_TT_CXX11_CONSTEXPR T integral_constant<T, V>::value;
+const T integral_constant<T, V>::value;
 
 typedef integral_constant<bool, true> true_type;
 typedef integral_constant<bool, false> false_type;
@@ -598,29 +582,15 @@ struct is_same : integral_constant<bool, detail::minimal::is_same<T, U>::value>
 {
 };
 
-#if CXX14_TT_BUILTIN_IS_CONST
-template <typename T>
-struct is_const : integral_constant<bool, __is_const(T)>
-{
-};
-#else
 template <typename T>
 struct is_const : integral_constant<bool, detail::minimal::is_const<T>::value>
 {
 };
-#endif
 
-#if CXX14_TT_BUILTIN_IS_VOLATILE
-template <typename T>
-struct is_volatile : integral_constant<bool, __is_volatile(T)>
-{
-};
-#else
 template <typename T>
 struct is_volatile : integral_constant<bool, detail::minimal::is_volatile<T>::value>
 {
 };
-#endif
 
 template <typename T>
 struct remove_const : detail::minimal::remove_const<T>
@@ -768,27 +738,12 @@ struct is_pointer_impl<T *> : true_type
 };
 }
 
-#if CXX14_TT_BUILTIN_IS_POINTER
-template <typename T>
-struct is_pointer
-	: integral_constant<bool,
-	    __is_pointer(typename remove_cv<T>::type)>
-{
-};
-#else
 template <typename T>
 struct is_pointer
 	: integral_constant<bool, detail::is_pointer_impl<typename remove_cv<T>::type>::value>
 {
 };
-#endif
 
-#if CXX14_TT_BUILTIN_IS_REFERENCE
-template <typename T>
-struct is_reference : integral_constant<bool, __is_reference(T)>
-{
-};
-#else
 template <typename T>
 struct is_reference : false_type
 {
@@ -799,14 +754,7 @@ struct is_reference<T &> : true_type
 {
 };
 
-#endif
 
-#if CXX14_TT_BUILTIN_IS_ARRAY
-template <typename T>
-struct is_array : integral_constant<bool, __is_array(T)>
-{
-};
-#else
 template <typename T>
 struct is_array : false_type
 {
@@ -821,20 +769,12 @@ template <typename T, ::std::size_t N>
 struct is_array<T[N]> : true_type
 {
 };
-#endif
 
-#if CXX14_TT_BUILTIN_IS_VOID
-template <typename T>
-struct is_void : integral_constant<bool, __is_void(T)>
-{
-};
-#else
 template <typename T>
 struct is_void
 	: integral_constant<bool, is_same<typename remove_cv<T>::type, void>::value>
 {
 };
-#endif
 
 namespace detail
 {
@@ -910,21 +850,12 @@ struct is_integral_impl<platform::compiler::unsigned_long_long> : true_type
 
 }
 
-#if CXX14_TT_BUILTIN_IS_INTEGRAL
-template <typename T>
-struct is_integral
-	: integral_constant<bool,
-	    __is_integral(typename remove_cv<T>::type)>
-{
-};
-#else
 template <typename T>
 struct is_integral
 	: integral_constant<bool, 
 		  detail::is_integral_impl<typename remove_cv<T>::type>::value>
 {
 };
-#endif
 
 namespace detail
 {
@@ -949,48 +880,25 @@ struct is_floating_point_impl<long double> : true_type
 };
 }
 
-#if CXX14_TT_BUILTIN_IS_FLOATING_POINT
-template <typename T>
-struct is_floating_point
-	: integral_constant<bool,
-	    __is_floating_point(typename remove_cv<T>::type)>
-{
-};
-#else
 template <typename T>
 struct is_floating_point
 	: integral_constant<bool, 
 		  detail::is_floating_point_impl<typename remove_cv<T>::type>::value>
 {
 };
-#endif
 
 
-#if CXX14_TT_BUILTIN_IS_ARITHMETIC
-template <typename T>
-struct is_arithmetic : integral_constant<bool, __is_arithmetic(T)>
-{
-};
-#else
 template <typename T>
 struct is_arithmetic
 	: integral_constant<bool, is_integral<T>::value || is_floating_point<T>::value>
 {
 };
-#endif
 
-#if CXX14_TT_BUILTIN_IS_FUNDAMENTAL
-template <typename T>
-struct is_fundamental : integral_constant<bool, __is_fundamental(T)>
-{
-};
-#else
 template <typename T>
 struct is_fundamental
 	: integral_constant<bool, is_arithmetic<T>::value || is_void<T>::value>
 {
 };
-#endif
 
 namespace detail
 {
@@ -1035,12 +943,6 @@ struct is_signed_impl<wchar_t> : integral_constant<bool, ((wchar_t)-1 < 0)>
 };
 }
 
-#if CXX14_TT_BUILTIN_IS_SIGNED
-template <typename T>
-struct is_signed : integral_constant<bool, __is_signed(T)>
-{
-};
-#else
 template <typename T>
 struct is_signed
 	: integral_constant<bool, is_floating_point<T>::value
@@ -1048,66 +950,22 @@ struct is_signed
 	                       typename remove_cv<T>::type>::value>
 {
 };
-#endif
 
-#if CXX14_TT_BUILTIN_IS_UNSIGNED
-template <typename T>
-struct is_unsigned : integral_constant<bool, __is_unsigned(T)>
-{
-};
-#else
 template <typename T>
 struct is_unsigned
 	: integral_constant<bool, is_integral<T>::value && !is_signed<T>::value>
 {
 };
-#endif
 
-#if CXX14_TT_BUILTIN_IS_LVALUE_REFERENCE
-template <typename T>
-struct is_lvalue_reference
-	: integral_constant<bool, __is_lvalue_reference(T)>
-{
-};
-#elif CXX14_TT_CXX11
-template <typename T>
-struct is_lvalue_reference : false_type
-{
-};
-
-template <typename T>
-struct is_lvalue_reference<T &> : true_type
-{
-};
-#else
 template <typename T>
 struct is_lvalue_reference : is_reference<T>
 {
 };
-#endif
 
-#if CXX14_TT_BUILTIN_IS_RVALUE_REFERENCE
-template <typename T>
-struct is_rvalue_reference
-	: integral_constant<bool, __is_rvalue_reference(T)>
-{
-};
-#elif CXX14_TT_CXX11
 template <typename T>
 struct is_rvalue_reference : false_type
 {
 };
-
-template <typename T>
-struct is_rvalue_reference<T &&> : true_type
-{
-};
-#else
-template <typename T>
-struct is_rvalue_reference : false_type
-{
-};
-#endif
 
 template <typename T>
 struct remove_extent
@@ -1181,7 +1039,7 @@ struct rank<T[]> : integral_constant< ::std::size_t, 1 + rank<T>::value>
 
 namespace detail
 {
-#if defined(CXX14_TT_FUNCTION_SIZE_PROBE)
+#if defined(CXX14_DETAIL_FUNCTION_SIZE_PROBE)
 template <typename T>
 struct is_function_size_probe
 {
@@ -1229,12 +1087,6 @@ struct is_function_shape_dispatch<T, true> : true_type
 };
 }
 
-#if CXX14_TT_BUILTIN_IS_FUNCTION
-template <typename T>
-struct is_function : integral_constant<bool, __is_function(T)>
-{
-};
-#else
 template <typename T>
 struct is_function
 	: integral_constant<bool, !is_reference<T>::value && !is_void<T>::value
@@ -1242,7 +1094,6 @@ struct is_function
 	                && detail::is_function_shape_dispatch<T>::value>
 {
 };
-#endif
 
 namespace detail
 {
@@ -1268,67 +1119,33 @@ struct is_member_function_pointer_impl<M C::*>
 };
 }
 
-#if CXX14_TT_BUILTIN_IS_MEMBER_POINTER
-template <typename T>
-struct is_member_pointer
-	: integral_constant<bool,
-	    __is_member_pointer(typename remove_cv<T>::type)>
-{
-};
-#else
 template <typename T>
 struct is_member_pointer
 	: integral_constant<bool, 
 		  detail::is_member_pointer_impl<typename remove_cv<T>::type>::value>
 {
 };
-#endif
 
-#if CXX14_TT_BUILTIN_IS_MEMBER_FUNCTION_POINTER
-template <typename T>
-struct is_member_function_pointer
-	: integral_constant<bool,
-	    __is_member_function_pointer(typename remove_cv<T>::type)>
-{
-};
-#else
 template <typename T>
 struct is_member_function_pointer
 	: integral_constant<bool, detail::is_member_function_pointer_impl<
 		  typename remove_cv<T>::type>::value>
 {
 };
-#endif
 
-#if CXX14_TT_BUILTIN_IS_MEMBER_OBJECT_POINTER
-template <typename T>
-struct is_member_object_pointer
-	: integral_constant<bool,
-	    __is_member_object_pointer(typename remove_cv<T>::type)>
-{
-};
-#else
 template <typename T>
 struct is_member_object_pointer
 	: integral_constant<bool, is_member_pointer<T>::value
 					&& !is_member_function_pointer<T>::value>
 {
 };
-#endif
 
-#if CXX14_TT_BUILTIN_IS_OBJECT
-template <typename T>
-struct is_object : integral_constant<bool, __is_object(T)>
-{
-};
-#else
 template <typename T>
 struct is_object
 	: integral_constant<bool, !is_function<T>::value && !is_reference<T>::value
 					&& !is_void<T>::value>
 {
 };
-#endif
 
 namespace detail
 {
@@ -1538,7 +1355,7 @@ struct make_signed_dispatch : make_signed_impl<T>
 {
 };
 
-#if defined(CXX14_TT_UNDERLYING_TYPE)
+#if defined(CXX14_DETAIL_UNDERLYING_TYPE)
 template <typename T>
 struct make_signed_dispatch<T, true> : make_signed_impl<__underlying_type(T)>
 {
@@ -1550,7 +1367,7 @@ struct make_unsigned_dispatch : make_unsigned_impl<T>
 {
 };
 
-#if defined(CXX14_TT_UNDERLYING_TYPE)
+#if defined(CXX14_DETAIL_UNDERLYING_TYPE)
 template <typename T>
 struct make_unsigned_dispatch<T, true>
 	: make_unsigned_impl<__underlying_type(T)>
@@ -1768,34 +1585,12 @@ namespace detail
 namespace type_traits
 {
 template <typename T>
-struct constructible1_expr_id
-{
-	typedef T type;
-};
-
-template <typename T>
 struct copy_construct_probe
-#if defined(CXX14_TT_EXPR_SFINAE_SAFE)
-{
-	template <typename T2>
-	static char test(typename constructible1_expr_id<
-	                     __typeof__(T2(*(const T2 *)0))>::type *);
-
-	template <typename T2>
-	static char (&test(...))[2];
-
-	static const bool value = (sizeof(test<T>(0)) == 1);
-};
-
-template <typename T>
-const bool copy_construct_probe<T>::value;
-#else
 	: true_type
 {
 };
-#endif
 
-#if defined(CXX14_TT_CLASSIC)
+#if defined(CXX14_DETAIL_CLASSIC)
 template <typename B, typename D,
           bool = is_class<B>::value && is_class<D>::value>
 struct is_base_of_access_agnostic : false_type
@@ -1858,126 +1653,6 @@ struct constructible_ref_probe_safe<From, To, true> : false_type
 {
 };
 
-template <typename To>
-void implicit_conversion_sink(To);
-
-template <typename From, bool = is_lvalue_reference<From>::value>
-struct probe_source_expr
-{
-	static From &make();
-};
-
-template <typename From>
-struct probe_source_expr<From, true>
-{
-	static From make();
-};
-
-#if defined(CXX14_TT_EXPR_SFINAE_SAFE)
-template <typename From, typename To>
-struct constructible1_direct_init_expr_impl
-{
-	template <typename F, typename T2>
-	static char test(typename constructible1_expr_id<
-	                     __typeof__(T2(probe_source_expr<F>::make()))>::type *);
-
-	template <typename F, typename T2>
-	static char (&test(...))[2];
-
-	static const bool value = (sizeof(test<From, To>(0)) == 1);
-};
-
-template <typename From, typename To>
-const bool constructible1_direct_init_expr_impl<From, To>::value;
-
-template <typename From, typename To>
-struct is_convertible_implicit_expr_impl
-{
-	template <typename F, typename T2>
-	static char test(typename constructible1_expr_id<
-	                     __typeof__(implicit_conversion_sink<T2>(
-	                         probe_source_expr<F>::make()))>::type *);
-
-	template <typename F, typename T2>
-	static char (&test(...))[2];
-
-	static const bool value = (sizeof(test<From, To>(0)) == 1);
-};
-
-template <typename From, typename To>
-const bool is_convertible_implicit_expr_impl<From, To>::value;
-
-template <typename From, typename To>
-struct static_cast_expr_probe
-{
-	template <typename F, typename T2>
-	static char test(typename constructible1_expr_id<
-	                     __typeof__(static_cast<T2>(
-	                         probe_source_expr<F>::make()))>::type *);
-
-	template <typename F, typename T2>
-	static char (&test(...))[2];
-
-	static const bool value = (sizeof(test<From, To>(0)) == 1);
-};
-
-template <typename From, typename To>
-const bool static_cast_expr_probe<From, To>::value;
-
-template <typename From, typename To,
-          bool = is_abominable_function<From>::value || is_void<From>::value
-                 || (is_enum<To>::value
-                     && !(is_class<typename remove_cv<
-                              typename remove_reference<From>::type>::type>::value
-                          || is_union<typename remove_cv<
-                              typename remove_reference<From>::type>::type>::value))>
-struct constructible_target_expr_select
-	: static_cast_expr_probe<From, To>
-{
-};
-
-template <typename From, typename To>
-struct constructible_target_expr_select<From, To, true>
-	: integral_constant<bool, is_convertible<From, To>::value>
-{
-};
-#else
-template <typename From, typename To>
-struct constructible1_direct_init_expr_impl
-	: constructible_ref_probe_safe<From, To>
-{
-};
-
-template <typename From, typename To>
-struct is_convertible_implicit_expr_impl
-	: constructible_ref_probe_safe<From, To>
-{
-};
-#endif
-
-template <typename From, typename To,
-          bool = is_abominable_function<From>::value || is_void<From>::value>
-struct constructible1_direct_init_expr
-	: constructible1_direct_init_expr_impl<From, To>
-{
-};
-
-template <typename From, typename To>
-struct constructible1_direct_init_expr<From, To, true> : false_type
-{
-};
-
-template <typename From, typename To,
-          bool = is_abominable_function<From>::value || is_void<From>::value>
-struct is_convertible_implicit_expr
-	: is_convertible_implicit_expr_impl<From, To>
-{
-};
-
-template <typename From, typename To>
-struct is_convertible_implicit_expr<From, To, true> : false_type
-{
-};
 }
 }
 
@@ -2036,7 +1711,7 @@ struct is_convertible_prvalue_probe
 template <typename T, typename To>
 const bool is_convertible_prvalue_probe<T, To>::value;
 
-#if defined(CXX14_TT_CLASSIC)
+#if defined(CXX14_DETAIL_CLASSIC)
 template <typename From, bool = is_reference<From>::value>
 struct is_convertible_rvalue_category_ref : integral_constant<int, 3>
 {
@@ -2089,18 +1764,10 @@ struct is_convertible_rvalue_dispatch<From, To, 3>
 };
 #endif
 
-#if defined(CXX14_TT_EXPR_SFINAE_SAFE)
-template <typename From, typename To>
-struct is_convertible_value_probe
-	: detail::type_traits::is_convertible_implicit_expr<From, To>
-{
-};
-#else
 template <typename From, typename To>
 struct is_convertible_value_probe : is_convertible_probe_safe<From, To>
 {
 };
-#endif
 
 template <typename From, typename To,
           bool = is_convertible_needs_rvalue_probe<From, To>::value>
@@ -2108,7 +1775,7 @@ struct is_convertible_probe_select : is_convertible_value_probe<From, To>
 {
 };
 
-#if defined(CXX14_TT_CLASSIC)
+#if defined(CXX14_DETAIL_CLASSIC)
 template <typename From, typename To>
 struct is_convertible_probe_select<From, To, true>
 	: is_convertible_rvalue_dispatch<From, To>
@@ -2133,20 +1800,6 @@ struct is_convertible_class_impl : is_convertible_probe_select<From, To>
 {
 };
 
-#if defined(CXX14_TT_EXPR_SFINAE_SAFE)
-template <typename From, typename To,
-          bool = detail::type_traits::constructible1_same_source<To, From>::value>
-struct is_convertible_class_same_source_impl
-	: detail::type_traits::is_convertible_implicit_expr<From, typename remove_cv<To>::type>
-{
-};
-
-template <typename From, typename To>
-struct is_convertible_class_same_source_impl<From, To, true>
-	: detail::type_traits::is_convertible_implicit_expr<From, typename remove_cv<To>::type>
-{
-};
-#else
 template <typename From, typename To,
           bool = detail::type_traits::constructible1_same_source<To, From>::value>
 struct is_convertible_class_same_source_impl
@@ -2159,7 +1812,6 @@ struct is_convertible_class_same_source_impl<From, To, true>
 	: detail::type_traits::copy_construct_probe<typename remove_cv<To>::type>
 {
 };
-#endif
 
 template <typename From, typename To>
 struct is_convertible_class_impl<From, To, true>
@@ -2198,12 +1850,12 @@ using detail::none;
 
 namespace detail
 {
-#if defined(CXX14_TT_IS_CONVERTIBLE)
+#if defined(CXX14_DETAIL_IS_CONVERTIBLE)
 template <typename From, typename To,
           bool = is_abominable_function<From>::value ||
                  is_abominable_function<To>::value>
 struct is_convertible_builtin_select
-	: integral_constant<bool, CXX14_TT_IS_CONVERTIBLE(From, To)>
+	: integral_constant<bool, CXX14_DETAIL_IS_CONVERTIBLE(From, To)>
 {
 };
 
@@ -2237,7 +1889,7 @@ struct is_convertible_access_risk_shape
 	};
 };
 
-#if defined(CXX14_TT_CLASSIC)
+#if defined(CXX14_DETAIL_CLASSIC)
 template <typename From, typename To,
           int = is_convertible_access_risk_shape<From, To>::value>
 struct is_convertible_access_risk : false_type
@@ -2299,7 +1951,7 @@ struct is_convertible : detail::is_convertible_builtin_select<From, To>
 
 namespace detail
 {
-#if defined(CXX14_TT_CLASSIC)
+#if defined(CXX14_DETAIL_CLASSIC)
 template <typename T>
 struct is_class_impl : integral_constant<bool, __is_class(T)>
 {
@@ -2340,7 +1992,7 @@ struct is_union : detail::is_union_impl<typename remove_cv<T>::type>
 
 namespace detail
 {
-#if defined(CXX14_TT_CLASSIC)
+#if defined(CXX14_DETAIL_CLASSIC)
 template <typename T>
 struct is_enum_impl : integral_constant<bool, __is_enum(T)>
 {
@@ -2362,32 +2014,18 @@ struct is_enum : detail::is_enum_impl<typename remove_cv<T>::type>
 {
 };
 
-#if CXX14_TT_BUILTIN_IS_SCALAR
-template <typename T>
-struct is_scalar : integral_constant<bool, __is_scalar(T)>
-{
-};
-#else
 template <typename T>
 struct is_scalar
 	: integral_constant<bool, is_arithmetic<T>::value || is_enum<T>::value
 					|| is_pointer<T>::value || is_member_pointer<T>::value>
 {
 };
-#endif
 
-#if CXX14_TT_BUILTIN_IS_COMPOUND
-template <typename T>
-struct is_compound : integral_constant<bool, __is_compound(T)>
-{
-};
-#else
 template <typename T>
 struct is_compound
 	: integral_constant<bool, !is_fundamental<T>::value && !is_void<T>::value>
 {
 };
-#endif
 
 namespace detail
 {
@@ -2439,7 +2077,7 @@ struct is_complete_class_probe
 template <typename T>
 const bool is_complete_class_probe<T>::value;
 
-#if defined(CXX14_TT_CLASSIC)
+#if defined(CXX14_DETAIL_CLASSIC)
 template <typename B, typename D,
           bool = is_class<B>::value && is_class<D>::value
                  && is_complete_class_probe<B>::value
@@ -2477,7 +2115,7 @@ struct is_base_of
 
 namespace detail
 {
-#if defined(CXX14_TT_CLASSIC)
+#if defined(CXX14_DETAIL_CLASSIC)
 template <typename T>
 struct is_empty_impl : integral_constant<bool, __is_empty(T)>
 {
@@ -2502,7 +2140,7 @@ struct is_empty : detail::is_empty_impl<typename remove_cv<T>::type>
 
 namespace detail
 {
-#if defined(CXX14_TT_CLASSIC)
+#if defined(CXX14_DETAIL_CLASSIC)
 template <typename T>
 struct is_polymorphic_impl : integral_constant<bool, __is_polymorphic(T)>
 {
@@ -2596,7 +2234,7 @@ struct lref_arg<T, true>
 	typedef typename remove_reference<T>::type &type;
 };
 
-#if !defined(CXX14_TT_CONSTRUCTIBLE)
+#if !defined(CXX14_DETAIL_CONSTRUCTIBLE)
 template <typename T, bool = is_class<T>::value || is_union<T>::value>
 struct default_constructible_approx_impl
 	: integral_constant<bool, is_scalar<T>::value>
@@ -2605,7 +2243,7 @@ struct default_constructible_approx_impl
 
 template <typename T>
 struct default_constructible_approx_impl<T, true>
-#if defined(CXX14_TT_CLASSIC)
+#if defined(CXX14_DETAIL_CLASSIC)
 	: integral_constant<bool, __is_pod(T) || __has_trivial_constructor(T)>
 #else
 	: false_type
@@ -2623,20 +2261,6 @@ struct default_constructible_approx<T, true> : false_type
 {
 };
 
-#if defined(CXX14_TT_EXPR_SFINAE_SAFE)
-template <typename T, typename A1,
-          bool = detail::type_traits::constructible1_same_source<T, A1>::value>
-struct constructible1_class_approx
-	: detail::type_traits::constructible1_direct_init_expr<A1, typename remove_cv<T>::type>
-{
-};
-
-template <typename T, typename A1>
-struct constructible1_class_approx<T, A1, true>
-	: detail::type_traits::constructible1_direct_init_expr<A1, typename remove_cv<T>::type>
-{
-};
-#else
 template <typename T, typename A1,
           bool = detail::type_traits::constructible1_same_source<T, A1>::value>
 struct constructible1_class_approx
@@ -2649,7 +2273,6 @@ struct constructible1_class_approx<T, A1, true>
 	: detail::type_traits::copy_construct_probe<typename remove_cv<T>::type>
 {
 };
-#endif
 
 template <typename T, typename A1,
           bool = is_class<T>::value || is_union<T>::value>
@@ -2657,19 +2280,11 @@ struct constructible1_target_approx : constructible1_class_approx<T, A1>
 {
 };
 
-#if defined(CXX14_TT_EXPR_SFINAE_SAFE)
-template <typename T, typename A1>
-struct constructible1_target_approx<T, A1, false>
-	: detail::type_traits::constructible_target_expr_select<A1, T>
-{
-};
-#else
 template <typename T, typename A1>
 struct constructible1_target_approx<T, A1, false>
 	: integral_constant<bool, is_convertible<A1, T>::value>
 {
 };
-#endif
 
 template <typename T, typename A1,
           bool = is_void<T>::value || is_function<T>::value
@@ -2685,14 +2300,12 @@ struct constructible1_approx<T, A1, false>
 };
 #endif
 
-#if defined(CXX14_TT_TRIVIALLY_CONSTRUCTIBLE) \
-	&& (!defined(CXX14_TT_TRIVIALLY_CONSTRUCTIBLE_0ARG_UNSAFE) \
-	    || CXX14_TT_CXX11)
+#if defined(CXX14_DETAIL_TRIVIALLY_CONSTRUCTIBLE)  	&& !defined(CXX14_DETAIL_TRIVIALLY_CONSTRUCTIBLE_0ARG_UNSAFE)
 template <typename T>
 struct trivial_default_ctor_impl : integral_constant<bool, __is_trivially_constructible(T)>
 {
 };
-#elif defined(CXX14_TT_TRIVIALLY_CONSTRUCTIBLE)
+#elif defined(CXX14_DETAIL_TRIVIALLY_CONSTRUCTIBLE)
 template <typename T,
           bool = is_class<T>::value || is_union<T>::value>
 struct trivial_default_ctor_unsafe_impl
@@ -2702,7 +2315,7 @@ struct trivial_default_ctor_unsafe_impl
 
 template <typename T>
 struct trivial_default_ctor_unsafe_impl<T, true>
-#if defined(CXX14_TT_TRIVIAL)
+#if defined(CXX14_DETAIL_TRIVIAL)
 	: integral_constant<bool, __is_trivial(T)>
 #else
 	: false_type
@@ -2714,7 +2327,7 @@ template <typename T>
 struct trivial_default_ctor_impl : trivial_default_ctor_unsafe_impl<T>
 {
 };
-#elif defined(CXX14_TT_CLASSIC)
+#elif defined(CXX14_DETAIL_CLASSIC)
 template <typename T>
 struct trivial_default_ctor_impl : integral_constant<bool, __has_trivial_constructor(T)>
 {
@@ -2731,19 +2344,14 @@ struct trivial_copy_ctor_impl : false_type
 {
 };
 
-#if defined(CXX14_TT_TRIVIALLY_CONSTRUCTIBLE)
+#if defined(CXX14_DETAIL_TRIVIALLY_CONSTRUCTIBLE)
 template <typename T>
 struct trivial_copy_ctor_impl<T, true>
-#if defined(CXX14_TT_TRIVIAL_COPY_LEGACY_CXX98)
-	: integral_constant<bool, __has_trivial_copy(T)
-	                && is_destructible<T>::value>
-#else
 	: integral_constant<bool, __is_trivially_constructible(
 		  T, typename copy_arg<T>::type)>
-#endif
 {
 };
-#elif defined(CXX14_TT_CLASSIC)
+#elif defined(CXX14_DETAIL_CLASSIC)
 template <typename T>
 struct trivial_copy_ctor_impl<T, true> : integral_constant<bool, __has_trivial_copy(T)>
 {
@@ -2755,14 +2363,14 @@ struct trivial_copy_assign_impl : false_type
 {
 };
 
-#if defined(CXX14_TT_TRIVIALLY_ASSIGNABLE)
+#if defined(CXX14_DETAIL_TRIVIALLY_ASSIGNABLE)
 template <typename T>
 struct trivial_copy_assign_impl<T, true>
 	: integral_constant<bool, __is_trivially_assignable(
 		  typename lref_arg<T>::type, typename copy_arg<T>::type)>
 {
 };
-#elif defined(CXX14_TT_CLASSIC)
+#elif defined(CXX14_DETAIL_CLASSIC)
 template <typename T>
 struct trivial_copy_assign_impl<T, true>
 	: integral_constant<bool, __has_trivial_assign(T)>
@@ -2770,7 +2378,7 @@ struct trivial_copy_assign_impl<T, true>
 };
 #endif
 
-#if defined(CXX14_TT_TRIVIALLY_DESTRUCTIBLE)
+#if defined(CXX14_DETAIL_TRIVIALLY_DESTRUCTIBLE)
 template <typename T>
 struct trivial_dtor_impl_base
 	: integral_constant<bool,
@@ -2779,7 +2387,7 @@ struct trivial_dtor_impl_base
 	    && __is_trivially_destructible(T)>
 {
 };
-#elif defined(CXX14_TT_CLASSIC)
+#elif defined(CXX14_DETAIL_CLASSIC)
 template <typename T>
 struct trivial_dtor_impl_base
 	: integral_constant<bool,
@@ -2810,128 +2418,13 @@ struct trivial_dtor_dispatch<T[], true> : true_type
 {
 };
 
-#if CXX14_TT_NOTHROW_EXPR_PROBE
-template <typename T>
-struct nothrow_declval_result
-{
-	typedef T &&type;
-};
 
-template <typename T>
-struct nothrow_declval_result<T &>
-{
-	typedef T &type;
-};
-
-template <>
-struct nothrow_declval_result<void>
-{
-	typedef void type;
-};
-
-template <>
-struct nothrow_declval_result<const void>
-{
-	typedef void type;
-};
-
-template <>
-struct nothrow_declval_result<volatile void>
-{
-	typedef void type;
-};
-
-template <>
-struct nothrow_declval_result<const volatile void>
-{
-	typedef void type;
-};
-
-template <typename T>
-typename nothrow_declval_result<T>::type nothrow_declval() throw();
-
-template <typename T>
-auto nothrow_ctor0_expr_test(int) -> decltype(
-	static_cast<void>(T()),
-	integral_constant<bool, noexcept(T())>());
-
-template <typename T>
-false_type nothrow_ctor0_expr_test(...);
-
-template <typename T, typename A1>
-auto nothrow_ctor1_expr_test(int) -> decltype(
-	static_cast<void>(static_cast<T>(nothrow_declval<A1>())),
-	integral_constant<bool, noexcept(static_cast<T>(nothrow_declval<A1>()))>());
-
-template <typename T, typename A1>
-false_type nothrow_ctor1_expr_test(...);
-
-template <typename T, typename A1, typename A2, typename... Rest>
-auto nothrow_ctor_multi_expr_test(int) -> decltype(
-	static_cast<void>(T(nothrow_declval<A1>(), nothrow_declval<A2>(),
-	                    nothrow_declval<Rest>()...)),
-	integral_constant<bool, noexcept(T(nothrow_declval<A1>(),
-	                                   nothrow_declval<A2>(),
-	                                   nothrow_declval<Rest>()...))>());
-
-template <typename T, typename A1, typename A2, typename... Rest>
-false_type nothrow_ctor_multi_expr_test(...);
-
-template <typename T, typename... Args>
-struct nothrow_ctor_expr_probe;
-
-template <typename T>
-struct nothrow_ctor_expr_probe<T> : decltype(nothrow_ctor0_expr_test<T>(0))
-{
-};
-
-template <typename T, typename A1>
-struct nothrow_ctor_expr_probe<T, A1>
-	: decltype(nothrow_ctor1_expr_test<T, A1>(0))
-{
-};
-
-template <typename T, typename A1, typename A2, typename... Rest>
-struct nothrow_ctor_expr_probe<T, A1, A2, Rest...>
-	: decltype(nothrow_ctor_multi_expr_test<T, A1, A2, Rest...>(0))
-{
-};
-
-template <typename T, ::std::size_t N>
-struct nothrow_ctor_expr_probe<T[N]> : nothrow_ctor_expr_probe<T>
-{
-};
-
-template <typename T>
-struct nothrow_ctor_expr_probe<T[]> : false_type
-{
-};
-
-template <typename T, typename U>
-auto nothrow_assign_expr_test(int) -> decltype(
-	static_cast<void>(nothrow_declval<T>() = nothrow_declval<U>()),
-	integral_constant<bool, noexcept(nothrow_declval<T>() = nothrow_declval<U>())>());
-
-template <typename T, typename U>
-false_type nothrow_assign_expr_test(...);
-
-template <typename T, typename U>
-struct nothrow_assign_expr_probe : decltype(nothrow_assign_expr_test<T, U>(0))
-{
-};
-#endif
-
-#if defined(CXX14_TT_NOTHROW_CONSTRUCTIBLE)
+#if defined(CXX14_DETAIL_NOTHROW_CONSTRUCTIBLE)
 template <typename T>
 struct nothrow_default_ctor_impl : integral_constant<bool, __is_nothrow_constructible(T)>
 {
 };
-#elif CXX14_TT_NOTHROW_EXPR_PROBE
-template <typename T>
-struct nothrow_default_ctor_impl : nothrow_ctor_expr_probe<T>
-{
-};
-#elif defined(CXX14_TT_CLASSIC)
+#elif defined(CXX14_DETAIL_CLASSIC)
 template <typename T>
 struct nothrow_default_ctor_impl
 	: integral_constant<bool, __has_nothrow_constructor(T)>
@@ -2949,20 +2442,14 @@ struct nothrow_copy_ctor_impl : false_type
 {
 };
 
-#if defined(CXX14_TT_NOTHROW_CONSTRUCTIBLE)
+#if defined(CXX14_DETAIL_NOTHROW_CONSTRUCTIBLE)
 template <typename T>
 struct nothrow_copy_ctor_impl<T, true>
 	: integral_constant<bool, __is_nothrow_constructible(
 		  T, typename copy_arg<T>::type)>
 {
 };
-#elif CXX14_TT_NOTHROW_EXPR_PROBE
-template <typename T>
-struct nothrow_copy_ctor_impl<T, true>
-	: nothrow_ctor_expr_probe<T, typename copy_arg<T>::type>
-{
-};
-#elif defined(CXX14_TT_CLASSIC)
+#elif defined(CXX14_DETAIL_CLASSIC)
 template <typename T>
 struct nothrow_copy_ctor_impl<T, true> : integral_constant<bool, __has_nothrow_copy(T)>
 {
@@ -2974,21 +2461,14 @@ struct nothrow_copy_assign_impl : false_type
 {
 };
 
-#if defined(CXX14_TT_NOTHROW_ASSIGNABLE)
+#if defined(CXX14_DETAIL_NOTHROW_ASSIGNABLE)
 template <typename T>
 struct nothrow_copy_assign_impl<T, true>
 	: integral_constant<bool, __is_nothrow_assignable(
 		  typename lref_arg<T>::type, typename copy_arg<T>::type)>
 {
 };
-#elif CXX14_TT_NOTHROW_EXPR_PROBE
-template <typename T>
-struct nothrow_copy_assign_impl<T, true>
-	: nothrow_assign_expr_probe<typename lref_arg<T>::type,
-	                            typename copy_arg<T>::type>
-{
-};
-#elif defined(CXX14_TT_CLASSIC)
+#elif defined(CXX14_DETAIL_CLASSIC)
 template <typename T>
 struct nothrow_copy_assign_impl<T, true>
 	: integral_constant<bool, __has_nothrow_assign(T)>
@@ -2997,17 +2477,12 @@ struct nothrow_copy_assign_impl<T, true>
 #endif
 
 
-#if defined(CXX14_TT_NOTHROW_DESTRUCTIBLE)
+#if defined(CXX14_DETAIL_NOTHROW_DESTRUCTIBLE)
 template <typename T>
 struct nothrow_dtor_impl_base : integral_constant<bool, __is_nothrow_destructible(T)>
 {
 };
-#elif CXX14_TT_CXX11_EXPR_PROBE
-template <typename T>
-struct nothrow_dtor_impl_base : detail::nothrow_dtor_cxx11_safe<T>
-{
-};
-#elif defined(CXX14_TT_CLASSIC)
+#elif defined(CXX14_DETAIL_CLASSIC)
 template <typename T>
 struct nothrow_dtor_impl_base
 	: integral_constant<bool, !is_void<T>::value && !is_function<T>::value
@@ -3024,17 +2499,12 @@ struct nothrow_dtor_impl_base
 };
 #endif
 
-#if defined(CXX14_TT_DESTRUCTIBLE)
+#if defined(CXX14_DETAIL_DESTRUCTIBLE)
 template <typename T>
 struct destructible_impl_base : integral_constant<bool, __is_destructible(T)>
 {
 };
-#elif CXX14_TT_CXX11_EXPR_PROBE
-template <typename T>
-struct destructible_impl_base : detail::destructible_cxx11_safe<T>
-{
-};
-#elif defined(CXX14_TT_CLASSIC)
+#elif defined(CXX14_DETAIL_CLASSIC)
 template <typename T>
 struct destructible_impl_base
 	: integral_constant<bool, !is_void<T>::value && !is_function<T>::value
@@ -3091,7 +2561,7 @@ struct nothrow_dtor_impl : nothrow_dtor_array_impl<T>
 {
 };
 
-#if !defined(CXX14_TT_TRIVIALLY_CONSTRUCTIBLE)
+#if !defined(CXX14_DETAIL_TRIVIALLY_CONSTRUCTIBLE)
 template <typename T, typename A1>
 struct trivial_construct1_approx
 	: integral_constant<bool, is_same<A1, typename copy_arg_safe<T>::type>::value
@@ -3100,78 +2570,30 @@ struct trivial_construct1_approx
 };
 #endif
 
-#if !defined(CXX14_TT_NOTHROW_CONSTRUCTIBLE)
-# if CXX14_TT_NOTHROW_EXPR_PROBE
-template <typename T, typename A1>
-struct nothrow_construct1_approx : nothrow_ctor_expr_probe<T, A1>
-{
-};
-# else
+#if !defined(CXX14_DETAIL_NOTHROW_CONSTRUCTIBLE)
 template <typename T, typename A1>
 struct nothrow_construct1_approx
 	: integral_constant<bool, is_same<A1, typename copy_arg_safe<T>::type>::value
 	                && nothrow_copy_ctor_impl<T>::value>
 {
 };
-# endif
 #endif
 
-#if defined(CXX14_TT_ASSIGNABLE)
+#if defined(CXX14_DETAIL_ASSIGNABLE)
 template <typename T, typename U>
 struct assign_impl : integral_constant<bool, __is_assignable(T, U)>
 {
 };
 #else
-template <typename U, bool = is_lvalue_reference<U>::value>
-struct assign_probe_source
-{
-	static typename remove_reference<U>::type &make();
-};
-
-template <typename U>
-struct assign_probe_source<U, true>
-{
-	static U make();
-};
-
-
 template <typename T, typename U,
           bool = is_void<U>::value || is_abominable_function<U>::value>
 struct assign_probe
-#if defined(CXX14_TT_EXPR_SFINAE_SAFE)
-{
-	template <typename T2, typename U2>
-	static char test(typename detail::type_traits::constructible1_expr_id<
-	                     __typeof__(*(T2 *)0
-	                                = assign_probe_source<U2>::make())>::type *);
-
-	template <typename T2, typename U2>
-	static char (&test(...))[2];
-
-	static const bool value = (sizeof(test<T, U>(0)) == 1);
-};
-
-template <typename T, typename U, bool B>
-const bool assign_probe<T, U, B>::value;
-#else
 	: false_type
 {
 };
-#endif
 
 template <typename T, typename U>
 struct assign_probe<T, U, true> : false_type
-{
-};
-
-template <typename T, typename U,
-          bool = is_void<U>::value || is_abominable_function<U>::value>
-struct assign_rvalue_probe : false_type
-{
-};
-
-template <typename T, typename U>
-struct assign_rvalue_probe<T, U, true> : false_type
 {
 };
 
@@ -3185,28 +2607,10 @@ struct assign_class_approx
 
 template <typename R, typename U>
 struct assign_class_approx<R, U, false, true>
-#if defined(CXX14_TT_EXPR_SFINAE_SAFE)
-	: assign_probe<R, U>
-#else
 	: true_type
-#endif
 {
 };
 
-#if defined(CXX14_TT_EXPR_SFINAE_SAFE)
-template <typename R, typename U,
-          bool = is_class<R>::value || is_union<R>::value>
-struct assign_referent_approx
-	: integral_constant<bool, is_convertible<U, R>::value>
-{
-};
-
-template <typename R, typename U>
-struct assign_referent_approx<R, U, true>
-	: assign_probe<R, U>
-{
-};
-#else
 template <typename R, typename U,
           bool = is_class<R>::value || is_union<R>::value>
 struct assign_referent_approx
@@ -3219,7 +2623,6 @@ struct assign_referent_approx<R, U, true>
 	: assign_class_approx<R, U>
 {
 };
-#endif
 
 template <typename R, typename U, bool = is_const<R>::value>
 struct assign_referent_const : false_type
@@ -3231,48 +2634,6 @@ struct assign_referent_const<R, U, false> : assign_referent_approx<R, U>
 {
 };
 
-#if defined(CXX14_TT_EXPR_SFINAE_SAFE)
-template <typename T, typename U,
-          bool = is_class<typename remove_cv<
-                     typename remove_reference<T>::type>::type>::value
-                 || is_union<typename remove_cv<
-                     typename remove_reference<T>::type>::type>::value>
-struct assign_rvalue_target_impl : false_type
-{
-};
-
-template <typename T, typename U>
-struct assign_rvalue_target_impl<T, U, true>
-	: assign_rvalue_probe<T, U>
-{
-};
-
-template <typename T, typename U,
-          int = is_reference<T>::value
-                  ? (is_lvalue_reference<T>::value ? 0 : 1)
-                  : 2>
-struct assign_impl : false_type
-{
-};
-
-template <typename T, typename U>
-struct assign_impl<T, U, 0>
-	: assign_referent_const<typename remove_reference<T>::type, U>
-{
-};
-
-template <typename T, typename U>
-struct assign_impl<T, U, 1>
-	: assign_rvalue_target_impl<T, U>
-{
-};
-
-template <typename T, typename U>
-struct assign_impl<T, U, 2>
-	: assign_rvalue_target_impl<T, U>
-{
-};
-#else
 template <typename T, typename U, bool = is_reference<T>::value>
 struct assign_impl : false_type
 {
@@ -3284,9 +2645,8 @@ struct assign_impl<T, U, true>
 {
 };
 #endif
-#endif
 
-#if defined(CXX14_TT_TRIVIALLY_ASSIGNABLE)
+#if defined(CXX14_DETAIL_TRIVIALLY_ASSIGNABLE)
 template <typename T, typename U>
 struct trivial_assign_impl : integral_constant<bool, __is_trivially_assignable(T, U)>
 {
@@ -3298,14 +2658,9 @@ struct trivial_assign_impl : false_type
 };
 #endif
 
-#if defined(CXX14_TT_NOTHROW_ASSIGNABLE)
+#if defined(CXX14_DETAIL_NOTHROW_ASSIGNABLE)
 template <typename T, typename U>
 struct nothrow_assign_impl : integral_constant<bool, __is_nothrow_assignable(T, U)>
-{
-};
-#elif CXX14_TT_NOTHROW_EXPR_PROBE
-template <typename T, typename U>
-struct nothrow_assign_impl : nothrow_assign_expr_probe<T, U>
 {
 };
 #else
@@ -3315,12 +2670,12 @@ struct nothrow_assign_impl : false_type
 };
 #endif
 
-#if defined(CXX14_TT_TRIVIAL)
+#if defined(CXX14_DETAIL_TRIVIAL)
 template <typename T>
 struct trivial_impl : integral_constant<bool, __is_trivial(T)>
 {
 };
-#elif defined(CXX14_TT_CLASSIC)
+#elif defined(CXX14_DETAIL_CLASSIC)
 template <typename T>
 struct trivial_impl : integral_constant<bool, __is_pod(T)>
 {
@@ -3332,12 +2687,12 @@ struct trivial_impl : false_type
 };
 #endif
 
-#if defined(CXX14_TT_TRIVIALLY_COPYABLE)
+#if defined(CXX14_DETAIL_TRIVIALLY_COPYABLE)
 template <typename T>
 struct trivially_copyable_impl : integral_constant<bool, __is_trivially_copyable(T)>
 {
 };
-#elif defined(CXX14_TT_CLASSIC)
+#elif defined(CXX14_DETAIL_CLASSIC)
 template <typename T>
 struct trivially_copyable_impl
 	: integral_constant<bool, __has_trivial_copy(T) && __has_trivial_assign(T)
@@ -3351,12 +2706,12 @@ struct trivially_copyable_impl : false_type
 };
 #endif
 
-#if defined(CXX14_TT_STANDARD_LAYOUT)
+#if defined(CXX14_DETAIL_STANDARD_LAYOUT)
 template <typename T>
 struct standard_layout_impl : integral_constant<bool, __is_standard_layout(T)>
 {
 };
-#elif defined(CXX14_TT_CLASSIC)
+#elif defined(CXX14_DETAIL_CLASSIC)
 template <typename T>
 struct standard_layout_impl : integral_constant<bool, __is_pod(T)>
 {
@@ -3435,13 +2790,12 @@ struct default_construct_probe_dispatch<T, true>
 
 template <typename T>
 struct construct_impl_0_dispatch
-#if defined(CXX14_TT_DEFAULT_CONSTRUCT_PROBE) \
-	&& defined(CXX14_TT_CONSTRUCTIBLE)
+#if defined(CXX14_DETAIL_DEFAULT_CONSTRUCT_PROBE)  	&& defined(CXX14_DETAIL_CONSTRUCTIBLE)
 	: integral_constant<bool,
 	    __is_constructible(T) && default_construct_probe_dispatch<T>::value>
-#elif defined(CXX14_TT_DEFAULT_CONSTRUCT_PROBE)
+#elif defined(CXX14_DETAIL_DEFAULT_CONSTRUCT_PROBE)
 	: integral_constant<bool, default_construct_probe_dispatch<T>::value>
-#elif defined(CXX14_TT_CONSTRUCTIBLE)
+#elif defined(CXX14_DETAIL_CONSTRUCTIBLE)
 	: integral_constant<bool, __is_constructible(T)>
 #else
 	: default_constructible_approx<T>
@@ -3456,7 +2810,7 @@ struct construct_impl_0 : construct_impl_0_dispatch<T>
 
 template <typename T, typename A1>
 struct construct_impl_1
-#if defined(CXX14_TT_CONSTRUCTIBLE)
+#if defined(CXX14_DETAIL_CONSTRUCTIBLE)
 	: integral_constant<bool, __is_constructible(T, A1)>
 #else
 	: constructible1_approx<T, A1>
@@ -3466,7 +2820,7 @@ struct construct_impl_1
 
 template <typename T, typename A1, typename A2>
 struct construct_impl_2
-#if defined(CXX14_TT_CONSTRUCTIBLE)
+#if defined(CXX14_DETAIL_CONSTRUCTIBLE)
 	: integral_constant<bool, __is_constructible(T, A1, A2)>
 #else
 	: false_type
@@ -3476,7 +2830,7 @@ struct construct_impl_2
 
 template <typename T, typename A1, typename A2, typename A3>
 struct construct_impl_3
-#if defined(CXX14_TT_CONSTRUCTIBLE)
+#if defined(CXX14_DETAIL_CONSTRUCTIBLE)
 	: integral_constant<bool, __is_constructible(T, A1, A2, A3)>
 #else
 	: false_type
@@ -3486,7 +2840,7 @@ struct construct_impl_3
 
 template <typename T, typename A1, typename A2, typename A3, typename A4>
 struct construct_impl_4
-#if defined(CXX14_TT_CONSTRUCTIBLE)
+#if defined(CXX14_DETAIL_CONSTRUCTIBLE)
 	: integral_constant<bool, __is_constructible(T, A1, A2, A3, A4)>
 #else
 	: false_type
@@ -3496,7 +2850,7 @@ struct construct_impl_4
 
 template <typename T, typename A1, typename A2, typename A3, typename A4, typename A5>
 struct construct_impl_5
-#if defined(CXX14_TT_CONSTRUCTIBLE)
+#if defined(CXX14_DETAIL_CONSTRUCTIBLE)
 	: integral_constant<bool, __is_constructible(T, A1, A2, A3, A4, A5)>
 #else
 	: false_type
@@ -3506,7 +2860,7 @@ struct construct_impl_5
 
 template <typename T, typename A1, typename A2, typename A3, typename A4, typename A5, typename A6>
 struct construct_impl_6
-#if defined(CXX14_TT_CONSTRUCTIBLE)
+#if defined(CXX14_DETAIL_CONSTRUCTIBLE)
 	: integral_constant<bool, __is_constructible(T, A1, A2, A3, A4, A5, A6)>
 #else
 	: false_type
@@ -3516,7 +2870,7 @@ struct construct_impl_6
 
 template <typename T, typename A1, typename A2, typename A3, typename A4, typename A5, typename A6, typename A7>
 struct construct_impl_7
-#if defined(CXX14_TT_CONSTRUCTIBLE)
+#if defined(CXX14_DETAIL_CONSTRUCTIBLE)
 	: integral_constant<bool, __is_constructible(T, A1, A2, A3, A4, A5, A6, A7)>
 #else
 	: false_type
@@ -3526,7 +2880,7 @@ struct construct_impl_7
 
 template <typename T, typename A1, typename A2, typename A3, typename A4, typename A5, typename A6, typename A7, typename A8>
 struct construct_impl_8
-#if defined(CXX14_TT_CONSTRUCTIBLE)
+#if defined(CXX14_DETAIL_CONSTRUCTIBLE)
 	: integral_constant<bool, __is_constructible(T, A1, A2, A3, A4, A5, A6, A7, A8)>
 #else
 	: false_type
@@ -3536,9 +2890,7 @@ struct construct_impl_8
 
 template <typename T>
 struct trivial_construct_impl_0
-#if defined(CXX14_TT_TRIVIALLY_CONSTRUCTIBLE) \
-	&& (!defined(CXX14_TT_TRIVIALLY_CONSTRUCTIBLE_0ARG_UNSAFE) \
-	    || CXX14_TT_CXX11)
+#if defined(CXX14_DETAIL_TRIVIALLY_CONSTRUCTIBLE)  	&& !defined(CXX14_DETAIL_TRIVIALLY_CONSTRUCTIBLE_0ARG_UNSAFE)
 	: integral_constant<bool, __is_trivially_constructible(T)>
 #else
 	: trivial_default_ctor_impl<T>
@@ -3600,37 +2952,16 @@ struct trivial_construct_impl_1_nonclass<T, A1, false>
 {
 };
 
-#if defined(CXX14_TT_TRIVIAL_COPY_LEGACY_CXX98)
-template <typename T, typename A1,
-          bool = detail::type_traits::constructible1_same_source<T, A1>::value>
-struct trivial_construct_impl_1_class
-	: integral_constant<bool, __is_trivially_constructible(T, A1)>
-{
-};
-
-template <typename T, typename A1>
-struct trivial_construct_impl_1_class<T, A1, true> : trivial_copy_ctor_impl<T>
-{
-};
-
 template <typename T, typename A1,
           bool = is_class<T>::value || is_union<T>::value>
 struct trivial_construct_impl_1_dispatch
-	: trivial_construct_impl_1_class<T, A1>
-{
-};
-#else
-template <typename T, typename A1,
-          bool = is_class<T>::value || is_union<T>::value>
-struct trivial_construct_impl_1_dispatch
-#if defined(CXX14_TT_TRIVIALLY_CONSTRUCTIBLE)
+#if defined(CXX14_DETAIL_TRIVIALLY_CONSTRUCTIBLE)
 	: integral_constant<bool, __is_trivially_constructible(T, A1)>
 #else
 	: trivial_construct1_approx<T, A1>
 #endif
 {
 };
-#endif
 
 template <typename T, typename A1>
 struct trivial_construct_impl_1_dispatch<T, A1, false>
@@ -3645,7 +2976,7 @@ struct trivial_construct_impl_1 : trivial_construct_impl_1_dispatch<T, A1>
 
 template <typename T, typename A1, typename A2>
 struct trivial_construct_impl_2
-#if defined(CXX14_TT_TRIVIALLY_CONSTRUCTIBLE)
+#if defined(CXX14_DETAIL_TRIVIALLY_CONSTRUCTIBLE)
 	: integral_constant<bool, __is_trivially_constructible(T, A1, A2)>
 #else
 	: false_type
@@ -3655,7 +2986,7 @@ struct trivial_construct_impl_2
 
 template <typename T, typename A1, typename A2, typename A3>
 struct trivial_construct_impl_3
-#if defined(CXX14_TT_TRIVIALLY_CONSTRUCTIBLE)
+#if defined(CXX14_DETAIL_TRIVIALLY_CONSTRUCTIBLE)
 	: integral_constant<bool, __is_trivially_constructible(T, A1, A2, A3)>
 #else
 	: false_type
@@ -3665,7 +2996,7 @@ struct trivial_construct_impl_3
 
 template <typename T, typename A1, typename A2, typename A3, typename A4>
 struct trivial_construct_impl_4
-#if defined(CXX14_TT_TRIVIALLY_CONSTRUCTIBLE)
+#if defined(CXX14_DETAIL_TRIVIALLY_CONSTRUCTIBLE)
 	: integral_constant<bool, __is_trivially_constructible(T, A1, A2, A3, A4)>
 #else
 	: false_type
@@ -3675,7 +3006,7 @@ struct trivial_construct_impl_4
 
 template <typename T, typename A1, typename A2, typename A3, typename A4, typename A5>
 struct trivial_construct_impl_5
-#if defined(CXX14_TT_TRIVIALLY_CONSTRUCTIBLE)
+#if defined(CXX14_DETAIL_TRIVIALLY_CONSTRUCTIBLE)
 	: integral_constant<bool, __is_trivially_constructible(T, A1, A2, A3, A4, A5)>
 #else
 	: false_type
@@ -3685,7 +3016,7 @@ struct trivial_construct_impl_5
 
 template <typename T, typename A1, typename A2, typename A3, typename A4, typename A5, typename A6>
 struct trivial_construct_impl_6
-#if defined(CXX14_TT_TRIVIALLY_CONSTRUCTIBLE)
+#if defined(CXX14_DETAIL_TRIVIALLY_CONSTRUCTIBLE)
 	: integral_constant<bool, __is_trivially_constructible(T, A1, A2, A3, A4, A5, A6)>
 #else
 	: false_type
@@ -3695,7 +3026,7 @@ struct trivial_construct_impl_6
 
 template <typename T, typename A1, typename A2, typename A3, typename A4, typename A5, typename A6, typename A7>
 struct trivial_construct_impl_7
-#if defined(CXX14_TT_TRIVIALLY_CONSTRUCTIBLE)
+#if defined(CXX14_DETAIL_TRIVIALLY_CONSTRUCTIBLE)
 	: integral_constant<bool, __is_trivially_constructible(T, A1, A2, A3, A4, A5, A6, A7)>
 #else
 	: false_type
@@ -3705,7 +3036,7 @@ struct trivial_construct_impl_7
 
 template <typename T, typename A1, typename A2, typename A3, typename A4, typename A5, typename A6, typename A7, typename A8>
 struct trivial_construct_impl_8
-#if defined(CXX14_TT_TRIVIALLY_CONSTRUCTIBLE)
+#if defined(CXX14_DETAIL_TRIVIALLY_CONSTRUCTIBLE)
 	: integral_constant<bool, __is_trivially_constructible(T, A1, A2, A3, A4, A5, A6, A7, A8)>
 #else
 	: false_type
@@ -3715,7 +3046,7 @@ struct trivial_construct_impl_8
 
 template <typename T>
 struct nothrow_construct_impl_0
-#if defined(CXX14_TT_NOTHROW_CONSTRUCTIBLE)
+#if defined(CXX14_DETAIL_NOTHROW_CONSTRUCTIBLE)
 	: integral_constant<bool, __is_nothrow_constructible(T)>
 #else
 	: nothrow_default_ctor_impl<T>
@@ -3725,7 +3056,7 @@ struct nothrow_construct_impl_0
 
 template <typename T, typename A1>
 struct nothrow_construct_impl_1
-#if defined(CXX14_TT_NOTHROW_CONSTRUCTIBLE)
+#if defined(CXX14_DETAIL_NOTHROW_CONSTRUCTIBLE)
 	: integral_constant<bool, __is_nothrow_constructible(T, A1)>
 #else
 	: nothrow_construct1_approx<T, A1>
@@ -3735,10 +3066,8 @@ struct nothrow_construct_impl_1
 
 template <typename T, typename A1, typename A2>
 struct nothrow_construct_impl_2
-#if defined(CXX14_TT_NOTHROW_CONSTRUCTIBLE)
+#if defined(CXX14_DETAIL_NOTHROW_CONSTRUCTIBLE)
 	: integral_constant<bool, __is_nothrow_constructible(T, A1, A2)>
-#elif CXX14_TT_NOTHROW_EXPR_PROBE
-	: nothrow_ctor_expr_probe<T, A1, A2>
 #else
 	: false_type
 #endif
@@ -3747,10 +3076,8 @@ struct nothrow_construct_impl_2
 
 template <typename T, typename A1, typename A2, typename A3>
 struct nothrow_construct_impl_3
-#if defined(CXX14_TT_NOTHROW_CONSTRUCTIBLE)
+#if defined(CXX14_DETAIL_NOTHROW_CONSTRUCTIBLE)
 	: integral_constant<bool, __is_nothrow_constructible(T, A1, A2, A3)>
-#elif CXX14_TT_NOTHROW_EXPR_PROBE
-	: nothrow_ctor_expr_probe<T, A1, A2, A3>
 #else
 	: false_type
 #endif
@@ -3759,10 +3086,8 @@ struct nothrow_construct_impl_3
 
 template <typename T, typename A1, typename A2, typename A3, typename A4>
 struct nothrow_construct_impl_4
-#if defined(CXX14_TT_NOTHROW_CONSTRUCTIBLE)
+#if defined(CXX14_DETAIL_NOTHROW_CONSTRUCTIBLE)
 	: integral_constant<bool, __is_nothrow_constructible(T, A1, A2, A3, A4)>
-#elif CXX14_TT_NOTHROW_EXPR_PROBE
-	: nothrow_ctor_expr_probe<T, A1, A2, A3, A4>
 #else
 	: false_type
 #endif
@@ -3771,10 +3096,8 @@ struct nothrow_construct_impl_4
 
 template <typename T, typename A1, typename A2, typename A3, typename A4, typename A5>
 struct nothrow_construct_impl_5
-#if defined(CXX14_TT_NOTHROW_CONSTRUCTIBLE)
+#if defined(CXX14_DETAIL_NOTHROW_CONSTRUCTIBLE)
 	: integral_constant<bool, __is_nothrow_constructible(T, A1, A2, A3, A4, A5)>
-#elif CXX14_TT_NOTHROW_EXPR_PROBE
-	: nothrow_ctor_expr_probe<T, A1, A2, A3, A4, A5>
 #else
 	: false_type
 #endif
@@ -3783,10 +3106,8 @@ struct nothrow_construct_impl_5
 
 template <typename T, typename A1, typename A2, typename A3, typename A4, typename A5, typename A6>
 struct nothrow_construct_impl_6
-#if defined(CXX14_TT_NOTHROW_CONSTRUCTIBLE)
+#if defined(CXX14_DETAIL_NOTHROW_CONSTRUCTIBLE)
 	: integral_constant<bool, __is_nothrow_constructible(T, A1, A2, A3, A4, A5, A6)>
-#elif CXX14_TT_NOTHROW_EXPR_PROBE
-	: nothrow_ctor_expr_probe<T, A1, A2, A3, A4, A5, A6>
 #else
 	: false_type
 #endif
@@ -3795,10 +3116,8 @@ struct nothrow_construct_impl_6
 
 template <typename T, typename A1, typename A2, typename A3, typename A4, typename A5, typename A6, typename A7>
 struct nothrow_construct_impl_7
-#if defined(CXX14_TT_NOTHROW_CONSTRUCTIBLE)
+#if defined(CXX14_DETAIL_NOTHROW_CONSTRUCTIBLE)
 	: integral_constant<bool, __is_nothrow_constructible(T, A1, A2, A3, A4, A5, A6, A7)>
-#elif CXX14_TT_NOTHROW_EXPR_PROBE
-	: nothrow_ctor_expr_probe<T, A1, A2, A3, A4, A5, A6, A7>
 #else
 	: false_type
 #endif
@@ -3807,10 +3126,8 @@ struct nothrow_construct_impl_7
 
 template <typename T, typename A1, typename A2, typename A3, typename A4, typename A5, typename A6, typename A7, typename A8>
 struct nothrow_construct_impl_8
-#if defined(CXX14_TT_NOTHROW_CONSTRUCTIBLE)
+#if defined(CXX14_DETAIL_NOTHROW_CONSTRUCTIBLE)
 	: integral_constant<bool, __is_nothrow_constructible(T, A1, A2, A3, A4, A5, A6, A7, A8)>
-#elif CXX14_TT_NOTHROW_EXPR_PROBE
-	: nothrow_ctor_expr_probe<T, A1, A2, A3, A4, A5, A6, A7, A8>
 #else
 	: false_type
 #endif
@@ -4144,7 +3461,7 @@ struct is_nothrow_destructible : detail::nothrow_dtor_impl<T>
 {
 };
 
-#if defined(CXX14_TT_UNDERLYING_TYPE)
+#if defined(CXX14_DETAIL_UNDERLYING_TYPE)
 template <typename T>
 struct underlying_type
 {
