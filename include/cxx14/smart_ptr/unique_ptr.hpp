@@ -419,7 +419,13 @@ using std::size_t;
       }
 
       unique_ptr&
-      operator=(const cxx14::tag<unique_ptr>& __u) throw()
+      // 2.0.0 v13（win11 matrix4 实证，与 v12 同族根因）：本赋值内部 reset/删旧
+      // 对象可同步调用 deleter——throw() 在 C++11 语义宿主=noexcept，终止形态随
+      // 宿主分裂（gcc 强制→terminate / msvc 忽略→逃逸 / clang-MSVC-ABI 坏）。与
+      // v12 reset 同理去规范：统一异常逃逸，「旧对象先删、deleter 抛出不静默」
+      // 承诺不变。~unique_ptr 维持 throw()：C++11 宿主析构隐式 noexcept=标准形，
+      // 与 std::unique_ptr 行为完全一致，无逃逸通道可言。
+      operator=(const cxx14::tag<unique_ptr>& __u)
       {
 	_Ops::assign_from(_M_t, __u.get()._M_t);
 	return *this;
@@ -431,14 +437,14 @@ using std::size_t;
           is_convertible<_Ep, deleter_type>
           >::value,
           unique_ptr&>::type
-	operator=(const cxx14::tag<unique_ptr<_Up, _Ep> >& __u) throw()
+	operator=(const cxx14::tag<unique_ptr<_Up, _Ep> >& __u)
 	{
 	  _Ops::adopt_from(_M_t, __u.get());
 	  return *this;
 	}
 
       unique_ptr&
-      operator=(detail::smart_ptr::nullptr_t) throw()
+      operator=(detail::smart_ptr::nullptr_t)
       {
 	reset();
 	return *this;
@@ -646,7 +652,7 @@ using std::size_t;
       }
 
       unique_ptr&
-      operator=(const cxx14::tag<unique_ptr>& __u) throw()
+      operator=(const cxx14::tag<unique_ptr>& __u)
       {
 	_Ops::assign_from(_M_t, __u.get()._M_t);
 	return *this;
@@ -658,14 +664,14 @@ using std::size_t;
                          is_convertible<_Ep, deleter_type>
                   >::value,
                   unique_ptr&>::type
-	operator=(const cxx14::tag<unique_ptr<_Up, _Ep> >& __u) throw()
+	operator=(const cxx14::tag<unique_ptr<_Up, _Ep> >& __u)
 	{
 	  _Ops::adopt_from(_M_t, __u.get());
 	  return *this;
 	}
 
       unique_ptr&
-      operator=(detail::smart_ptr::nullptr_t) throw()
+      operator=(detail::smart_ptr::nullptr_t)
       {
 	reset();
 	return *this;
