@@ -31,6 +31,9 @@
 #include <cxx14/detail/platform/compiler/attributes.hpp>
 
 #include <cstddef>
+#include <cstring>
+
+#include <float.h>
 
 #include <cxx14/type_traits/type_traits.hpp>
 
@@ -196,10 +199,30 @@ template <>
 struct hash<long double>
 	: public detail::container::__hash_base< ::std::size_t, long double>
 {
+	// 2.0.0 v14（c7 锚点实测非确定）：x86/x87 上 long double sizeof=16 而值表示仅
+	// 80 位，尾部填充字节未初始化即参与逐字节哈希——c7 gcc4.8.5 -O0 同一表达式两次
+	// 调用异值、本机 gcc15 -O0 同值异变量异值复现。归一化=显著字节+尾零填充；
+	// LDBL_MANT_DIG==64 且 sizeof==16 即 x87 扩展精度布局（10 显著字节）。
+	// ieee128（macOS，MANT_DIG=113）与 long double==double（MSVC x64）平台无填充，
+	// 走全长分支行为零变化。
+#if defined(LDBL_MANT_DIG) && (LDBL_MANT_DIG == 64)
+	/* x87 扩展精度值表示=80 位（i386 槽 12B、x86-64 槽 16B，均含未初始化填充）。 */
+	enum { __value_bytes = 10 };
+#else
+	/* ieee128（LDBL_MANT_DIG=113）、long double==double（53）等平台无填充，全长哈希。 */
+	enum { __value_bytes = sizeof(long double) };
+#endif
 	::std::size_t
 	operator()(long double __val) const throw()
 	{
-		return __val != 0.0L ? detail::container::_Hash_impl::hash(__val) : 0;
+		if (__val == 0.0L)
+			return 0;
+		unsigned char __buf[sizeof(long double)];
+		::std::memcpy(__buf, &__val, static_cast< ::std::size_t>(__value_bytes));
+		::std::memset(__buf + static_cast< ::std::size_t>(__value_bytes), 0,
+				 static_cast< ::std::size_t>(sizeof(__buf)) -
+				     static_cast< ::std::size_t>(__value_bytes));
+		return detail::container::_Hash_impl::hash(__buf, sizeof(__buf));
 	}
 };
 
