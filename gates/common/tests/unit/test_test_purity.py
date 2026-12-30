@@ -193,6 +193,29 @@ def test_check_platform_branch_clean_and_guard_forms():
 def test_check_platform_branch_guard_violations():
     no_define = "#ifndef X_HPP\n#endif\n"
     assert _violations(no_define, "R2", rel="tests/support/x.hpp") != []
+
+
+def test_r2_compat_errc_table_shape_exempt():
+    # v24 第二条兼容层豁免：严格 #ifdef EXXX…#endif 交替成对全免
+    src = ("#include <cerrno>\n"
+           "const int tbl[] = {\n"
+           "#ifdef EAFNOSUPPORT\n  1,\n#endif\n"
+           "#ifdef ELOOP\n  2,\n#endif\n"
+           "};\n")
+    assert _violations(src, "R2",
+                       rel="tests/unit/error/error_code_condition_test.cpp") == []
+
+
+def test_r2_compat_errc_shape_is_strict():
+    rel = "tests/unit/error/error_code_condition_test.cpp"
+    assert _violations("#ifdef ELOOP\n  x,\n#else\n  y,\n#endif\n",
+                       "R2", rel=rel) != []
+    assert _violations("#if defined(ELOOP)\n  x,\n#endif\n",
+                       "R2", rel=rel) != []
+    assert _violations("#ifdef FOO\n  x,\n#endif\n", "R2", rel=rel) != []
+    # 豁免仅限该文件：同形在他文件照报
+    assert _violations("#ifdef ELOOP\n  x,\n#endif\n", "R2",
+                       rel="tests/unit/other/x_test.cpp") != []
     wrong_define = "#ifndef X_HPP\n#define Y_HPP\n#endif\n"
     assert _violations(wrong_define, "R2", rel="tests/support/x.hpp") != []
     trailing = _GUARD_OK + "int after = 1;\n"

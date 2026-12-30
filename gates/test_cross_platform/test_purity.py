@@ -32,6 +32,14 @@
       **恰为** ``#if defined(_MSC_VER)`` / ``#else`` / ``#endif`` 的固定三条分支，
       用于全局 ``operator new`` 替换的异常规范（Clang 需要 ``throw(std::bad_alloc)``，
       MSVC /W4 对显式动态异常规范报 C4290；详见头内注释与 R16 报告）；
+      第二条兼容层豁免（2.0.0 v24，w7/c6/c7 老宿主实测驱动）：
+      ``tests/unit/error/error_code_condition_test.cpp`` 内的条件编译行
+      **必须全部**成对为 ``#ifdef EXXX`` … ``#endif``（errno 能力守卫，与
+      库头 system_error.hpp 的 errc 可选宏守卫同源同集）——老宿主
+      （mingw-w64 4.5.4-era 等）errno 宏集是能力子集，映射表行/期望推导
+      enum 必须随库枚举同收缩，否则该 TU 不可编译或恒红（w7 #147 一手）；
+      该豁免不含任何平台/编译器探测标识符（errno 宏存在性=宿主 C 库能力
+      事实，非编译器分档）。
   R3  禁系统/平台头（``<pthread.h>``/``<windows.h>``/``<unistd.h>``/``<sys/*>``
       等）；
   R4  禁相对/绝对路径 quoted include（``..``、``/`` 开头、Windows 盘符）；
@@ -222,6 +230,9 @@ STALE_DOC_TOKENS = tuple(PROF.test("stale_doc_tokens", (
 
 R2_COMPAT_ALLOC_HEADER = "tests/support/allocator_replacement_spec.hpp"
 R2_COMPAT_BRANCHES = ("#if defined(_MSC_VER)", "#else", "#endif")
+# v24 第二条兼容层豁免：errc 映射表的 errno 能力守卫（严格定形，见 docstring）
+R2_COMPAT_ERRC_TEST = "tests/unit/error/error_code_condition_test.cpp"
+R2_COMPAT_ERRC_IFDEF_RE = __import__("re").compile(r"^#ifdef E[A-Z0-9_]+$")
 BRANCH_RE = re.compile(
     r"^[ \t]*#[ \t]*(?:if|ifdef|ifndef|elif|else|endif)\b")
 DEFINE_RE = re.compile(r"^[ \t]*#[ \t]*define[ \t]+([A-Za-z_]\w*)(?:[ \t]+.*)?$")
@@ -543,6 +554,23 @@ def _last_nonempty_line(lines):
     return last_nonempty
 
 
+def _r2_compat_errc_shape_ok(dirs):
+    """v24：errc 映射表 TU 的兼容层形状——条件编译行必须**全部**为
+    ``#ifdef EXXX`` 行与紧随其后的 ``#endif`` 严格交替成对（无嵌套、无
+    其它形态分支）；任何偏离形态（#if/#elif/#else、非 E 宏、失配配对）
+    即豁免失效、整文件照报。"""
+    if not dirs or len(dirs) % 2 != 0:
+        return False
+    for i in range(0, len(dirs), 2):
+        if not R2_COMPAT_ERRC_IFDEF_RE.match(dirs[i][1].strip()):
+            return False
+        if dirs[i + 1][1].strip() != "#endif":
+            return False
+        if i + 2 < len(dirs) and dirs[i + 2][0] < dirs[i + 1][0]:
+            return False
+    return True
+
+
 def _r2_compat_shape_ok(stripped, lines, dirs):
     """兼容头必须恰好是 include guard + 三条固定分支（顺序固定）；"""
     if len(dirs) != len(R2_COMPAT_BRANCHES) + 2:
@@ -596,6 +624,8 @@ def check_platform_branch(res, rel, stripped):
     dirs = [(i + 1, l) for i, l in enumerate(lines) if BRANCH_RE.match(l)]
     compat = rel == R2_COMPAT_ALLOC_HEADER
     if compat and _r2_compat_shape_ok(stripped, lines, dirs):
+        dirs = []
+    if rel == R2_COMPAT_ERRC_TEST and _r2_compat_errc_shape_ok(dirs):
         dirs = []
     shim = rel == CONFORMANCE_SHIM and _conformance_shim_shape_ok(stripped)
     if shim:
