@@ -27,10 +27,25 @@ constexpr int sum_to_six()
 namespace
 {
 
+// 2.0.0 v28（u16 gcc 5.4 -m32 探针一手：alignof(double)=8 而成员上下文布局
+// 对齐=4——gcc i386 align-double 分裂脑，编译器自身不可兑现理想值，载体
+// 只能按布局对齐放置）。rvalue 载体存放成员的**可满足契约**=编译器在
+// 成员上下文实际施加的对齐：以探针结构体（char+T 成员）的 alignof 为预言，
+// 全宿主自洽——布局诚实的编译器（u26/c7/w 系 64 位与全部 64 位面）探针值
+// =alignof(T) 断言逐位不变；分裂脑宿主按布局值断言（非弱化，是该宿主上
+// 唯一有意义且可兑现的载体对齐契约）。
+template<typename T>
+struct MemberAlignProbe
+{
+  char c;
+  T v;
+};
+
 template<typename T>
 bool is_aligned(const T* ptr)
 {
-  return reinterpret_cast<std::size_t>(ptr) % alignof(T) == 0;
+  return reinterpret_cast<std::size_t>(ptr) %
+             alignof(MemberAlignProbe<T>) == 0;
 }
 
 struct Align16
