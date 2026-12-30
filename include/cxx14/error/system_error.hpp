@@ -323,7 +323,12 @@ struct errc
       value_too_large = 			EOVERFLOW,
 #endif
 
-      wrong_protocol_type = 			EPROTOTYPE
+#ifdef EPROTOTYPE
+      wrong_protocol_type = 			EPROTOTYPE,
+#endif
+      // v18：全部 errno 宏缺失的最小宿主下保证枚举非空（空枚举为 UB）。
+      // 原末项 EPROTOTYPE 尾逗号补齐（守卫化后枚举末项可变，尾逗号恒在=合法且必需）。
+      __cxx14_errc_no_host_errno_values = 0
     };
 };
 
