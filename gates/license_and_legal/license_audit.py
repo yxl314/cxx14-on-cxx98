@@ -77,7 +77,14 @@ for r, d, fs in os.walk(INC):
         if not f.endswith('.hpp'):
             continue
         p = os.path.join(r, f)
-        rel = os.path.relpath(p, INC).replace('cxx14/', '')
+        # 2.0.0 v29 候（w11 一手 FileNotFoundError 双 cxx14 拼接）：旧式
+        # replace('cxx14/','') 双坑——①Windows relpath 用 '\'，替换不命中，
+        # 行内再 join(INC,'cxx14',file) 拼出 cxx14\cxx14\...；②全局 replace
+        # 会把嵌套目录（include/cxx14/cxx14/ 伞头）二次出现的前缀也吞掉。
+        # 改为：分隔符归一 '/' + 仅去一次开头段；回读按段 join 跨平台复原。
+        rel = os.path.relpath(p, INC).replace(os.sep, '/')
+        if rel.startswith('cxx14/'):
+            rel = rel[len('cxx14/'):]
         txt = open(p, encoding='utf8', errors='replace').read()
         head = '\n'.join(txt.split('\n')[:45])
         decl = [m.group(0).strip().replace('\n', ' ')[:120] for m in STRICT.finditer(head)
