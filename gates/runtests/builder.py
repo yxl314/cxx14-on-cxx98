@@ -103,12 +103,19 @@ def infra_value(infra, cmake_ver):
 
 
 def cmake_args_for(combo, tc, infra="ON", generator=None,
-                   build_type="Release", extra=None):
-    """一格 configure 的参数列表（不含 cmake 程序与源目录）。"""
+                   build_type="Release", extra=None, plat=None):
+    """一格 configure 的参数列表（不含 cmake 程序与源目录）。
+
+    plat 是给 CRT 判定用的平台事实（win 的 clang 走 MSVC-ABI，见
+    toolchain 模块头 1）；不给就按当前主机 platform_name() 判定，绝不会
+    「忘了传」就静默丢掉三件套。GNU 原生面（linux/mac 的 clang、任何机器
+    的 g++）串逐字节不变。
+    """
     args = ["-DCMAKE_BUILD_TYPE=%s" % build_type,
             "-DCMAKE_CXX_COMPILER=%s" % tc.exe,
             "-DCMAKE_CXX_FLAGS_RELEASE=%s"
-            % toolchain.flags_release_san(tc.family, combo.opt, combo.san),
+            % toolchain.flags_release_san(tc.family, combo.opt, combo.san,
+                                          tc.exe, plat),
             "-DCXX14_ENABLE_INFRA_TESTS=%s" % infra]
     if generator:
         args += ["-G", generator]
@@ -195,8 +202,14 @@ def precheck_artifacts(bld):
     return (rc == 0 and len(names) > 0), names
 
 
-def make_state(combo, tc, cmake, generator, infra, extra, res, root):
-    """组装这一格的 state 字典（build 落盘、list/test 校验复用）。"""
+def make_state(combo, tc, cmake, generator, infra, extra, res, root,
+               plat=None):
+    """组装这一格的 state 字典（build 落盘、list/test 校验复用）。
+
+    `flags_release` 记的是**这一格真正下发的那一串**（含 clang×win 的
+    CRT 三件套），所以这里必须与 cmake_args_for 用同一个 plat，否则账本
+    会与实际命令行漂移，事后对账就成了猜谜。
+    """
     return {
         "combo": combo.name,
         "cxx": combo.cxx,
@@ -209,7 +222,7 @@ def make_state(combo, tc, cmake, generator, infra, extra, res, root):
         "cmake_version": "%d.%d" % cmake_version(cmake),
         "compiler_version_line": toolchain.compiler_version_line(tc.exe),
         "flags_release": toolchain.flags_release_san(tc.family, combo.opt,
-                                                     combo.san),
+                                                     combo.san, tc.exe, plat),
         "infra": infra,
         "extra_cmake_args": list(extra or []),
         "built_utc": state_mod.utc_stamp(),
@@ -280,7 +293,7 @@ def build_combo(combo, root, bld, logs, cmake, tc, infra="ON",
     """
     res = BuildResult(combo, bld, tc)
     args = cmake_args_for(combo, tc, infra=infra, generator=generator,
-                          extra=extra)
+                          extra=extra, plat=plat)
     cfg_cmd = configure_command(cmake, root, args)
     if cmake_ver is None:
         cmake_ver = cmake_version(cmake)
@@ -300,5 +313,6 @@ def build_combo(combo, root, bld, logs, cmake, tc, infra="ON",
     run_stages(res, cfg_cmd, bld_cmd, pre_hook, plat)
     check_artifacts(res, bld)
     state_mod.write_state(bld, make_state(combo, tc, cmake, generator,
-                                          infra, extra, res, root))
+                                          infra, extra, res, root,
+                                          plat=plat))
     return res

@@ -10,6 +10,14 @@
    「名义档位」因此有失真嫌疑。MSVC 覆盖 *_FLAGS_RELEASE 还必须自带 CRT
    运行时旗标（/MD），否则 clang×MSVC-ABI 会丢工具链注入的
    -D_DLL -D_MT --dependent-lib=msvcrt 导致整批链接失败（四机验证报告）。
+   同一颗地雷在 runtests 里的复发（w11 一手 build=1 四格）：LLVM 的
+   clang/clang++ 在 Windows 上是 MSVC-ABI，家族按 GNU 旗标走、落到
+   `-O<N> -DNDEBUG` 的覆盖式赋值，一样把 CMake 注入的 CRT 三件套剥掉，
+   lld-link 报 `undefined symbol: mainCRTStartup` + operator new 未定义
+   （= 老账本 v6 ctl4 教训的变体）。故 clang×win 分支自带三件套（见
+   msvc_crt_flags）；w11 当时的手工绕行透传串就是期望金样：
+       -O<N> -DNDEBUG -D_DLL -D_MT -Xclang --dependent-lib=msvcrt
+   GNU 原生面（linux/mac 的 clang、Windows 的 g++/MinGW）**零触碰**。
 2. 32 位是**双旗标**：-m32 同时进 CMAKE_C_FLAGS / CMAKE_CXX_FLAGS，且
    CMAKE_EXE_LINKER_FLAGS 一并带上，否则编译过链接炸。
 3. MSVC 的位数由 vcvars 环境决定（cl32 → x86），不靠命令行旗标；所以
@@ -148,10 +156,7 @@ def c_compiler_for(tc):
     gcc/g++ 与 cl 族返回 None（模块头铁律 6）：g++ 侧同族概率高、clang
     宿主的 gcc 有独立语义；cl 的 C 驱动由 vcvars 环境决定，命令行不该抢。
     """
-    name = os.path.basename(str(tc.exe or "")).lower()
-    if name.endswith(".exe"):
-        name = name[:-4]
-    target = CLANG_C_DRIVER.get(name)
+    target = CLANG_C_DRIVER.get(driver_name(tc.exe))
     if target is None:
         return None
     directory = os.path.dirname(str(tc.exe or ""))
@@ -182,6 +187,48 @@ def flags_release(family, opt):
         # 覆盖式赋值会清掉 CMake 注入的 CRT 旗标，必须自带 /MD（见模块头 1）
         return "/MD %s /DNDEBUG" % opt_flag(MSVC, opt)
     return "%s -DNDEBUG" % opt_flag(GNU, opt)
+
+
+# MSVC-ABI 运行库三件套（Release：msvcrt + /MD 语义的 -D_DLL -D_MT）。
+# 值取自 w11 的手工绕行透传串，逐字节照抄，不做「等价」改写。
+MSVC_CRT_FLAGS = "-D_DLL -D_MT -Xclang --dependent-lib=msvcrt"
+
+# 在 Windows 上按 MSVC-ABI 工作的 clang 驱动（basename，去 .exe、小写）。
+# clang-cl 不在此列：它归 MSVC 家族分支，那个分支已经自带 /MD。
+MSVC_ABI_CLANG = ("clang", "clang++")
+
+
+def driver_name(exe):
+    """驱动文件名归一：basename + 去 .exe + 小写（Windows 大小写不敏感）。"""
+    name = os.path.basename(str(exe or "").replace("\\", "/")).lower()
+    if name.endswith(".exe"):
+        name = name[:-4]
+    return name
+
+
+def msvc_crt_flags(family, exe, plat=None):
+    """clang×Windows（MSVC-ABI）需要补回 CRT 三件套；其余组合返回 ""。
+
+    判定只用两个事实，不猜环境：
+      * `plat == win`（调用方从 platform_name() 或 --pre-hook 面拿到的
+        平台事实，builder 已有 plat 并一路传进来）；
+      * 驱动 basename ∈ {clang, clang++} 且家族是 GNU 旗标族
+        （= standalone LLVM 跑在 MSVC-ABI 上；Windows 的 g++/MinGW 不在
+        这个集合里，linux/mac 的 clang 靠 plat 挡掉，clang-cl 属 MSVC 族
+        分支、那边已带 /MD）。
+    """
+    if family != GNU or (plat or platform_name()) != WIN:
+        return ""
+    if driver_name(exe) not in MSVC_ABI_CLANG:
+        return ""
+    return MSVC_CRT_FLAGS
+
+
+def flags_release_crt(family, opt, exe=None, plat=None):
+    """FLAGS_RELEASE 全值 + clang×win 的 CRT 三件套（旗标单一来源入口）。"""
+    base = flags_release(family, opt)
+    crt = msvc_crt_flags(family, exe, plat)
+    return "%s %s" % (base, crt) if crt else base
 
 
 def parse_san(text):
@@ -232,12 +279,17 @@ def san_msvc_error(alias=None):
             "请用 g++/clang++ 或去掉 --san" % where)
 
 
-def flags_release_san(family, opt, san=()):
-    """优化档 + sanitizer 的 FLAGS_RELEASE 全值（MSVC×san 直接抛错）。"""
+def flags_release_san(family, opt, san=(), exe=None, plat=None):
+    """优化档 + sanitizer 的 FLAGS_RELEASE 全值（MSVC×san 直接抛错）。
+
+    exe/plat 只用来判 clang×win 的 CRT 三件套（见 flags_release_crt）；
+    不给就按当前主机 platform_name() 判定；既有 3 参调用（exe 缺省）与
+    GNU 原生串逐字节不变。
+    """
     san = tuple(san or ())
     if san and family == MSVC:
         raise ValueError(san_msvc_error())
-    base = flags_release(family, opt)
+    base = flags_release_crt(family, opt, exe, plat)
     extra = san_compile_flags(san)
     return "%s %s" % (base, extra) if extra else base
 

@@ -32,6 +32,16 @@ def make_tc(alias="g++", exe="/usr/bin/g++", family=GNU, bits=64):
     return Toolchain(alias, exe, family, bits)
 
 
+def cli_args(argv):
+    """走真实 argparse 装配（含各子命令默认值），比手搓 Namespace 更真。
+
+    放在共享桩里而不是各测试文件各写一份：自家审计的 PMD-DUP-FUNC 会判
+    「同名同体函数跨文件重复」，测试助手本来就该只有一份实现。
+    """
+    from runtests import cli
+    return cli.build_parser().parse_args(list(argv))
+
+
 class FakeProc(object):
     """假子进程：Popen 返回它，rc/输出都在构造里给定。"""
 
@@ -106,6 +116,6 @@ def fake_popen_factory(results):
 
 
 __all__ = ["builder", "report", "runner", "Combo", "GNU", "Toolchain",
-           "make_combo", "make_tc", "FakeProc", "RecordingExecutor",
-           "FakeListCases", "fake_popen_factory",
+           "make_combo", "make_tc", "cli_args", "FakeProc",
+           "RecordingExecutor", "FakeListCases", "fake_popen_factory",
            "TESTS_DIR", "PKG_DIR", "GATES_DIR", "REPO_ROOT"]

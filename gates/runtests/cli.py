@@ -23,6 +23,11 @@ ASAN_OPTIONS 环境（见 runner 模块头）。
 运行库；`--cxx clang*` × Windows MSVC-ABI 需在 vcvars 环境内运行）写在
 builder 模块头，两处不重复维护。
 
+驱动的口径：目录名只带短别名，所以 `--combos` 点名复跑会按该格 state 的
+`cxx_path` 把原始驱动（绝对路径/wrapper）复原回来，cfg 行与实际
+`-DCMAKE_CXX_COMPILER=` 用的是同一支（见 recover_driver）；参数展开那条
+路（`--cxx`）以本次输入为准。
+
 退出码：0 全绿；1 有红格（fail-soft，红格不中断其它格）；2 用法/环境错误。
 """
 
@@ -276,12 +281,52 @@ BuildPlan = namedtuple("BuildPlan",
                        "infra plat jobs toolchains")
 
 
-def plan_toolchains(combos, san, pre_hook):
+def recover_driver(combo, tc, bld):
+    """点名复跑时按该格 state 复原**原始驱动**；返回 Toolchain（可能换 exe）。
+
+    成因：构建目录名只带短别名（combos.alias_for_spec 的产物），所以
+    `--combos g++-64-O2` 复跑只能按别名重解 → 拿到裸别名 `g++`。原始
+    `--cxx` 给的是绝对路径/wrapper 的机器（w11 注记）上，cfg 行与实际
+    `-DCMAKE_CXX_COMPILER=` 会一起从 `/path/to/g++` 退化成 `g++`：显示
+    口径失真只是表象，真下发给 cmake 的编译器也跟着换了。
+
+    复原只在三个条件同时成立时发生（三个都是事实核对，不猜）：
+      1. 本次是 **--combos 点名**（--cxx/--bits/--opt 那条链路上 spec 本来
+         就在，不需要复原；`--cxx` 的默认值是 g++，所以不能拿它是否为空来
+         判断「用户是否显式指定」）；
+      2. state 里的 cxx_path 是这台机器上真实存在的文件；
+      3. 它的短别名与这一格同名（防止目录被手工挪用过、换过编译器）。
+    与既有语义对齐：`--combos` 本来就**忽略** `--cxx/--bits/--opt`（见
+    help），所以点名时即使同时给了 --cxx 也照样按 state 复原。要换一支
+    编译器重跑同一格，走参数展开那条路（`--cxx X --bits --opt`），或先
+    删掉该格的 .rt-state.json。
+
+    命中时把说明挂到 Toolchain.notes（换编译器是矩阵里最需要被看见的事
+    之一），由 build_one 跟着自己那一格输出。
+    """
+    state = state_mod.read_state(bld)
+    if not state:
+        return tc
+    recorded = str(state.get("cxx_path") or "")
+    if not recorded or recorded == tc.exe or not os.path.isfile(recorded):
+        return tc
+    if (combos_mod.alias_for_spec(recorded)
+            != combos_mod.alias_for_spec(combo.cxx)):
+        return tc
+    note = "驱动按 state 复原 %s → %s" % (tc.exe, recorded)
+    return toolchain.Toolchain(tc.alias, recorded, tc.family, tc.bits,
+                               notes=tc.notes + [note])
+
+
+def plan_toolchains(combos, san, pre_hook, bld_root=None, from_names=False):
     """逐 combo 解析工具链；返回 ({combo 名: Toolchain}, 错误消息或 None)。
 
     先解析后执行的分工：别名冲突/路径不存在/san×cl 不支持都是**参数级**
     错误，必须在开跑前退码 2（否则矩阵跑到一半才炸出半串红格）；MSVC 缺
     pre-hook 只是**警告**，因为用户可能已经在 Developer 命令行里跑了。
+
+    bld_root + from_names 同时给出（= --combos 点名复跑）才做 state 驱动
+    复原，见 recover_driver；参数展开那条路不动，用户当场给的 spec 优先。
     """
     toolchains = {}
     for combo in combos:
@@ -291,6 +336,8 @@ def plan_toolchains(combos, san, pre_hook):
         if san and tc.is_msvc:
             # cl 的 sanitizer 不在承诺面：参数级拒绝，不进矩阵
             return None, toolchain.san_msvc_error(combo.name)
+        if bld_root and from_names:
+            tc = recover_driver(combo, tc, combo_dir(bld_root, combo))
         toolchains[combo.name] = tc
         if tc.is_msvc and not pre_hook:
             say("  ! %s: MSVC 需要 vcvars 环境，建议 --pre-hook "
@@ -329,7 +376,8 @@ def build_plan(args):
     except ValueError as exc:
         say("[runtests] 参数错误：%s" % exc)
         return None, EXIT_USAGE
-    toolchains, tc_err = plan_toolchains(combos, san, args.pre_hook)
+    toolchains, tc_err = plan_toolchains(combos, san, args.pre_hook, bld_root,
+                                         bool(args.combos))
     if tc_err:
         say("[runtests] 参数错误：%s" % tc_err)
         return None, EXIT_USAGE
@@ -372,6 +420,8 @@ def build_one(args, extra, plan, combo, rep):
                  or toolchain.pick_generator(
                      plan.toolchains[combo.name].family, plan.plat))
     say("- %s  [%s]" % (combo.name, generator))
+    for note in plan.toolchains[combo.name].notes:
+        say("  · %s: %s" % (combo.name, note))
     res = builder.build_combo(
         combo, plan.root, bld, plan.logs, plan.cmake,
         plan.toolchains[combo.name], infra=plan.infra, generator=generator,
