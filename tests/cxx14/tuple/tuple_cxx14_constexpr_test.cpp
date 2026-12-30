@@ -48,7 +48,10 @@ int g_mut_i = 0;
 long g_mut_l = 0L;
 cx::tuple<int, long> g_mut_tuple(0, 0L);
 
-const cx::tuple<> k_empty;
+// v31（u16 clang3.8 语法扫一手：attr_ctor 的 tuple<>（v30 修）同族移身位点；
+// k_default2/8 不报=本库 tuple 非空特化默认构造系用户显式，唯空 tuple 走
+// 隐式形。`= {}` 全标准合法零语义漂移）
+const cx::tuple<> k_empty = {};
 const cx::tuple<int, long> k_default2;
 const cx::tuple<int, long, char, short, unsigned, unsigned long, signed char, bool>
     k_default8;

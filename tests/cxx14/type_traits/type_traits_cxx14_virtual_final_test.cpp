@@ -172,7 +172,9 @@ TEST(Cxx14TypeTraitsVirtualFinal, OverrideSignaturesAndDispatchWork)
 
 TEST(Cxx14TypeTraitsVirtualFinal, PolymorphicDispatchThroughBaseAndMemberPointer)
 {
-  const final_poly leaf;
+  // v31（u16 clang3.8 语法扫一手×4：无状态 final 类 const 默认初始化同族，
+  // `= {}` 全标准合法零语义漂移）
+  const final_poly leaf = {};
   const poly_base& ref = leaf;
   const poly_base* ptr = &leaf;
   int (poly_base::*pmf)() const = &poly_base::id;
@@ -184,9 +186,9 @@ TEST(Cxx14TypeTraitsVirtualFinal, PolymorphicDispatchThroughBaseAndMemberPointer
   EXPECT_EQ((ref.*pmf)(), 3);
   EXPECT_TRUE(pmf == &poly_base::id);
 
-  const final_abstract leaf_abstract;
+  const final_abstract leaf_abstract = {};
   const abstract_base& abstract_ref = leaf_abstract;
-  const abstract_bridge bridge;
+  const abstract_bridge bridge = {};
   const abstract_base& bridge_ref = bridge;
   EXPECT_EQ(abstract_ref.compute(5), 25);
   EXPECT_EQ(bridge_ref.compute(5), 15);
@@ -204,7 +206,7 @@ TEST(Cxx14TypeTraitsVirtualFinal, VirtualDestructorRunsOnPolymorphicDelete)
 
 TEST(Cxx14TypeTraitsVirtualFinal, NoexceptVirtualOverrideAndHelpers)
 {
-  const final_noexcept leaf;
+  const final_noexcept leaf = {};
   const noexcept_base& ref = leaf;
   EXPECT_EQ(ref.run(4), 5);
 }

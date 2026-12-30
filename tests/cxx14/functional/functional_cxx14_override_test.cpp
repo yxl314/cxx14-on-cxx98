@@ -221,7 +221,9 @@ FinalSum sum(10);
   EXPECT_EQ(33, f_ref(1, 2));
   EXPECT_EQ(typeid(cxx14::reference_wrapper<FinalSum>), f_ref.target_type());
 
-  const FinalBinder binder;
+  // v31（u16 clang3.8 全量语法扫一手：const 默认初始化同族位点，v22/v27/v30
+  // 三轮扫描的幸存位点；FinalBinder 为无状态类，`= {}` 零语义漂移）
+  const FinalBinder binder = {};
   auto bound = cxx14::bind(binder, 7, 3);
   EXPECT_EQ(4, bound());
   EXPECT_EQ(4, cxx14::invoke(bound));

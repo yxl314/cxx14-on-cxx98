@@ -48,7 +48,7 @@ TEST(TypeIndexCxx14Spec, TenNoexceptExpressionsMatchStd)
   const std_ti sb(int_info);
   const std_ti sc(long_info);
   const cxx14_ti_hash h = {};  // v22：clang 3.8 系对 C++14 "constexpr 默认构造可默认初始化 const" 规则实现不全，显式 {} 全标准合法
-  const std_ti_hash sh;
+  const std_ti_hash sh = {};  // v31：v22 修 cxx14 侧时未带上 std 对拍镜像侧（u16 语法扫一手）
   (void)sh;
 
 EXPECT_EQ(a == b, sa == sb);
