@@ -6,7 +6,8 @@
   · 代码重合  = 去掉注释后与候选 libstdc++ 文件的 difflib 最长连续相同行 ≥5，或 ≥5 行相同块 ≥2
 候选 libstdc++ 文件由 token 倒排索引取 top-10，避免全量两两比对。
 """
-import os, re, json, difflib, collections, datetime
+import os
+import tempfile, re, json, difflib, collections, datetime
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 INC = os.path.join(ROOT, 'include')
@@ -102,7 +103,14 @@ for r, d, fs in os.walk(INC):
 
 order = {'A1': 0, 'A2': 1, 'A3': 2, 'B': 3}
 rows.sort(key=lambda x: (order[x['bucket']], x['file']))
-json.dump(rows, open('/tmp/opencode/buckets_final.json', 'w'), ensure_ascii=False, indent=1)
+# 2.0.0 v24（mac 干净机实测一手 rc=1 崩）：模块级硬编码 /tmp/opencode/ 在
+# 未预建该目录的机器直接 FileNotFoundError——审计产物落系统 temp 下的
+# 专属子目录，自动创建；可用 CXX14_AUDIT_OUT 覆盖输出目录。
+_audit_out = os.environ.get('CXX14_AUDIT_OUT') or os.path.join(
+    tempfile.gettempdir(), 'cxx14-license-audit')
+os.makedirs(_audit_out, exist_ok=True)
+json.dump(rows, open(os.path.join(_audit_out, 'buckets_final.json'),
+                     'w'), ensure_ascii=False, indent=1)
 
 buckets = collections.Counter(x['bucket'] for x in rows)
 boost = [
