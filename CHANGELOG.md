@@ -1,6 +1,6 @@
 ## 2.0.0（2026-12-28）
 
-> 状态：**源码收口定稿（本机终验全绿）；P5 四机严格验证进行中**（`centos6` / `win11` / `macarm` / 本机；修复批次见下节，矩阵数据以各机 logs 归档为准）。`include/cxx14/version.hpp` = `2.0.0` / `20000`。计划书 `docs/2.0.0任务计划书.md`。
+> 状态：**2.0.0 定稿（七机满版严格验证全通关）**。四机篇修复链 v1→v13（`docs/四机验证报告-2.0.0.md`），七机增补篇 v14→v33（`docs/七机验证报告-2.0.0.md`，新增 u16/w7/c7 机与 `gates/runtests` 驱动器满版复核）。`include/cxx14/version.hpp` = `2.0.0` / `20000`。计划书 `docs/2.0.0任务计划书.md`。
 
 纯 C++98 收敛版本：删除全库一切非 C++98 语言模式编译分支，测试口径收窄为**运行时效果一致性对拍**（唯一对 std 负责的行为面），放弃编译期属性面（constexpr / noexcept / `=delete` / override / final / alignas）对拍。
 
@@ -39,6 +39,21 @@
 ### P5 修复后本机复验
 
 - 负向门禁 **g++ 446/0 且 clang++ 446/0**（双措辞族矩阵）；selftest 11/11；兜底宏强制触发探针（`#undef` 全部系统宏后重建）g++/clang × 64/32 **四组合编译+运行全过**；centos6 真机以 gcc 4.4.7/clang 3.4 复编 `cstdint_const/conv_test` `-m32` **PASS**、max_align 运行期探针四组合 **PASS**。
+
+### P5 七机增补修复批次（v14→v33，2026-12-29 ~ 12-31）
+
+w7（Win7）/ c7（CentOS7）/ u16（Ubuntu16.04，gcc5.4+clang3.8+py3.5）三机加入 + `gates/runtests` 驱动器对 w11/u26 满版复核。库本体自 v22 后零新红；v23→v33 全部红项定性为测试资产/门禁/驱动器/环境面。全表见 `docs/七机验证报告-2.0.0.md` §1，此处按主线精简：
+
+- **w7 errc 三墙（v17 `f8f9940d` / v18 `50b529d5` 库；v19 `bf738203` / v20 `5d62d9f9` 测）**：errc 枚举 errno 宏统一 `#ifdef` 守卫×63（老 mingw 宿主缺 24 网络宏）；守卫化补漏尾逗号坑；映射表期望值改与守卫集同源推导（缺宏宿主恒红根修，宏存在主机逐位零漂移）。
+- **runtests 驱动器入库（v21 `be8a5ecb`；`--san` 通道 `ccb4aa2b`）**：十模块+142 单测；旗标单一来源、产物预检、-j 核预算、case 级混跑 2.89x、pre-hook 同 shell 链、`.rt-state.json` 防混版；asan/ubsan 双注入；cmake<3.8 并行分流（u16 cmake3.5.1 一手）。
+- **老编译器能力线批（v22 `3b730235` / v23 `542d55ac` / v24 `fe630999` 测+门）**：typeindex const hash `={}`×4（clang3.8 C++14 默认初始化实现缺口）；alignas/对齐断言一律改宿主**有效值**自洽；gcc5.4 extern-template 发射与 libstdc++5 `_Mem_fn` 歧义按铁面**无条件移除**——能力线差异不用编译器分档守卫；purity R2 豁免严格定形。
+- **w11 驱动/门禁弧（v25 `e8c3818a` / v26 `725cbfbe` / v29 `cbafa356`）**：PMD 复杂度五处拆解达标不走例外；clang 族同族钉 C（v29 补 `.exe` 后缀跟随，win 专属虫）；clang×MSVC-ABI CRT 三件套内置；INIT `/W4` 归一（D9025，附 `778027c7`）。驱动四枚 win 专属雷全部 w11 真机照出并销案。
+- **u16 矩阵批（v27 `30eed60a` / v28 `65cf8b61` / v30 `22dee733` / v31 `91a76e57` / v32 `2a525c56` / v33 `5f609e61` 测+门）**：alignas/max_size 宿主有效值；conformance runner py3.5 底线两坑（f-string×13、`subprocess` 3.6/3.7 关键字）与 **`-pthread` 缺失双红同根**（thread_atomic 链接败 + future std 参考臂 glibc 合并前弱引用运行期自炸，abort 原文在案；用例零改动）；NEG-REQ `cvrep-default-true` 前提探测（负向 chrono A→C 闭环）；gcc i386 align-double 成员上下文布局有效值（#444 与其剥洋葱三续点，v33 修到 `expect_union_one/two` helper 本体）；**const 默认初始化同族十一点全清**（v22/v27/v30 逐点剥洋葱后，v31 以 `-fsyntax-only` 全量语法扫一次定边界——方法论判例）；**断线案**（`CXX14_STD_ATOMIC_LIBRARY` 能力探测早已触发且 cfg 自证，tests 消费侧从未接线——clang≤3.8×libstdc++5 的 `__atomic_is_lock_free` 引用由此裸奔，一行接线根修）。
+- **不占版本位**：`7b0d8e31`（license_audit 硬编码 /tmp → 系统 temp）；`3fa2da33`（license_audit Windows 分隔符×嵌套伞头双坑根修 + v29 面溯源复算 A1=68/A2=0/A3=0/B=91 与 1.1.0 老账逐项一致）。维护工具不在验证面。
+
+### 七机终验总盘（2026-12-31 关单口径）
+
+c6 / c7 / mac / u26 / w11 **ALL GREEN**；w7 全案闭合（可验证面全绿 + 单变量取证 SKIP）；u16 **ALL GREEN（SKIP 立案 #359：clang3.8×i386 8 字节 `__atomic` lowering 崩于 libatomic 帧，纯 std 最小复现直证，非库红）**。七机合计矩阵 100+ 格、库用例 2 万+ 例次、负向 446×双载体多轮 FAIL 0、asan/ubsan 终面全绿。
 
 ## 1.1.12（2026-12-25）
 
