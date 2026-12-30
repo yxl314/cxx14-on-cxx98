@@ -155,6 +155,12 @@ def c_compiler_for(tc):
 
     gcc/g++ 与 cl 族返回 None（模块头铁律 6）：g++ 侧同族概率高、clang
     宿主的 gcc 有独立语义；cl 的 C 驱动由 vcvars 环境决定，命令行不该抢。
+
+    2.0.0 v29（w11 一手 cfg 红）：同目录派生必须跟随 CXX 的文件后缀——
+    Windows 上 `clang.exe` 旁边的 C 驱动是 `clang.exe` 而非裸名 `clang`
+    （posix 无后缀故六机 Linux 面零感、win 面必炸 CMake "not a full path
+    to an existing compiler tool"）。后缀取 os.path.splitext 事实，无后缀
+    （posix 原生名）保持原行为逐字节不变。
     """
     target = CLANG_C_DRIVER.get(driver_name(tc.exe))
     if target is None:
@@ -162,6 +168,11 @@ def c_compiler_for(tc):
     directory = os.path.dirname(str(tc.exe or ""))
     if not directory:
         return target                    # 裸别名：C 驱动同样交给 PATH 找
+    # 只随 .exe（大小写不敏感，保留原大小写）：win 的事实后缀；.cmd/.bat
+    # 等包装器后缀不随（旁边未必有同名 C 包装，随了反而更错）。
+    ext = os.path.splitext(os.path.basename(str(tc.exe)))[1]
+    if ext.lower() == ".exe":
+        target = target + ext
     return os.path.join(directory, target)
 
 

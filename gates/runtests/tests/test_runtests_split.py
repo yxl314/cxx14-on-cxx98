@@ -126,9 +126,28 @@ def test_clang_family_pin_keeps_the_directory_of_the_named_driver():
     tc = Toolchain("clang++", "/opt/llvm/bin/clang++", GNU, 64)
     assert toolchain.c_compiler_for(tc) == "/opt/llvm/bin/clang"
     # clang-cl 的 C/C++ 共用驱动（按后缀分派）；.exe 与大小写都要认
+    # v29 修正期望：带 .EXE 的驱动旁边就是 .EXE（w11 cfg 红一手——旧期望
+    # 的裸名在 win 上不存在，正是被钉死的 bug 本身）。
     cl = Toolchain("clang-cl", "/LLVM/bin/clang-cl.EXE", MSVC, 64)
     assert toolchain.c_compiler_for(cl) == os.path.join("/LLVM/bin",
-                                                        "clang-cl")
+                                                        "clang-cl.EXE")
+
+
+def test_clang_c_pin_carries_exe_suffix_on_windows_paths():
+    # v29（w11 一手）：C:/Program Files/LLVM/bin/clang++.exe 的旁邻是
+    # clang.exe——裸名 clang 在 win 上不存在，CMake 拒配。
+    tc = Toolchain("clang++", "C:/Program Files/LLVM/bin/clang++.exe",
+                   GNU, 64)
+    assert toolchain.c_compiler_for(tc) == os.path.join(
+        "C:/Program Files/LLVM/bin", "clang.exe")
+    up = Toolchain("clang++", "C:/LLVM/BIN/CLANG++.EXE", GNU, 64)
+    assert toolchain.c_compiler_for(up).endswith("clang.EXE")
+    # 不随的情形：posix 原生名保持旧行为逐字节不变；.cmd 包装器名不属
+    # clang 族（driver_name 只去 .exe），按 v25 既有语义不钉 C。
+    posix = Toolchain("clang++", "/usr/bin/clang++", GNU, 64)
+    assert toolchain.c_compiler_for(posix) == "/usr/bin/clang"
+    wrap = Toolchain("clang++", "/opt/wrap/clang++.cmd", GNU, 64)
+    assert toolchain.c_compiler_for(wrap) is None
 
 
 def test_non_clang_families_get_no_c_pin():
