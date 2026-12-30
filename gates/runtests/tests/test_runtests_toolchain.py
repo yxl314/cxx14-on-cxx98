@@ -166,3 +166,31 @@ def test_compiler_version_line_never_raises():
 def test_toolchain_is_msvc_flag():
     assert Toolchain("cl", "cl", MSVC, 64).is_msvc is True
     assert Toolchain("g++", "g++", GNU, 64).is_msvc is False
+
+
+# ---- cmake 版本分流：--build 并行形态（u16×cmake3.5.1 实测教训） ----
+
+def test_parallel_args_old_cmake_ninja_falls_back_to_dashdash_j():
+    """cmake<3.8 不认 `--build -jN`（`Unknown argument -j2` 全格 build
+    rc=1）：Ninja 退到原生透传尾段，与已验证的 Makefiles 分支同构。"""
+    assert toolchain.parallel_args("Ninja", 2, (3, 5, 1)) == ["--", "-j2"]
+    assert toolchain.parallel_args("Ninja", 4, (3, 7)) == ["--", "-j4"]
+    assert toolchain.parallel_args("Unix Makefiles", 2, (3, 5)) == \
+        ["--", "-j2"]
+    # nmake 无并行不假并行；msbuild 保持 -- /m:N（与版本无关）
+    assert toolchain.parallel_args("NMake Makefiles", 8, (3, 5)) == []
+    assert toolchain.parallel_args("Visual Studio 17 2022", 6, (3, 5)) == \
+        ["--", "/m:6"]
+
+
+def test_parallel_args_modern_cmake_keeps_native_j():
+    assert toolchain.parallel_args("Ninja", 2, (3, 8)) == ["-j2"]
+    assert toolchain.parallel_args("Ninja", 4, (4, 2)) == ["-j4"]
+    assert toolchain.parallel_args("Ninja", 4) == ["-j4"]   # 版本未知=现代面
+
+
+def test_build_command_threads_cmake_ver_to_build_tail():
+    assert toolchain.build_command("cmake", "Ninja", 2, "b", (3, 5, 1)) == \
+        ["cmake", "--build", ".", "--", "-j2"]
+    assert toolchain.build_command("cmake", "Ninja", 2, "b", (4, 2)) == \
+        ["cmake", "--build", ".", "-j2"]

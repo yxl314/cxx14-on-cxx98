@@ -25,8 +25,8 @@ STATE_FILE = ".rt-state.json"
 SRC_ID_FILE = ".rt-src-id"
 
 # 白名单：write_state 只落这些键（新增字段必须同步登记，否则会被静默丢掉）
-FIELDS = ("combo", "cxx", "cxx_path", "bits", "opt", "generator", "infra",
-          "src_id", "cmake_version", "compiler_version_line",
+FIELDS = ("combo", "cxx", "cxx_path", "bits", "opt", "san", "generator",
+          "infra", "src_id", "cmake_version", "compiler_version_line",
           "flags_release", "extra_cmake_args", "built_utc", "rc")
 
 

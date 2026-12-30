@@ -19,6 +19,9 @@ MATRIX 行 schema（追加到 <logs>/matrix.rt.log，一行一格）
                **全量注册数**（账本可比性优先），本轮实跑多少看 fails 与
                --json 里的 scheduled。
 
+MATRIX 行 schema **不含 san 位**（保持账本行格式跨工具稳定）：sanitizer
+格的区分度在 combo 名/目录名的 `-san` 后缀与 state.json 的 `san` 字段。
+
 退出码：0 = 全绿；1 = 有红项（fail-soft：红项不影响其它格继续跑完）。
 """
 
@@ -125,6 +128,7 @@ class ComboRow(object):
             "cxx_alias": combos.alias_for_spec(self.combo.cxx),
             "bits": self.combo.bits,
             "opt": self.combo.opt,
+            "san": list(self.combo.san),
             "bld": self.bld,
             "rc": {"cfg": self.rc_cfg, "build": self.rc_build,
                    "ctest": self.rc_ctest},

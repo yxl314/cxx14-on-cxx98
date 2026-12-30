@@ -24,8 +24,8 @@ from runtests.combos import Combo                     # noqa: E402
 from runtests.toolchain import GNU, Toolchain         # noqa: E402
 
 
-def make_combo(cxx="g++", bits=64, opt=2):
-    return Combo(cxx, bits, opt)
+def make_combo(cxx="g++", bits=64, opt=2, san=()):
+    return Combo(cxx, bits, opt, san)
 
 
 def make_tc(alias="g++", exe="/usr/bin/g++", family=GNU, bits=64):
@@ -47,18 +47,20 @@ class FakeProc(object):
 
 
 class RecordingExecutor(object):
-    """runner 的 executor 桩：记录每次 (cmd, cwd, log)，按用例名给 rc。
+    """runner 的 executor 桩：记录每次 (cmd, cwd, log, env)，按用例名给 rc。
 
     fail_cases 里的名字命中命令串 → rc=8（ctest 用例如期失败的口径），
-    其余 rc=0。用它断言「谁被跑了 / 从哪个目录跑的 / 红了几条」。
+    其余 rc=0。用它断言「谁被跑了 / 从哪个目录跑的 / 红了几条 / 注入了
+    什么 sanitizer 环境」。
     """
 
     def __init__(self, fail_cases=()):
         self.calls = []
         self.fail_cases = set(fail_cases)
 
-    def __call__(self, cmd, cwd, log, lock):
-        self.calls.append({"cmd": list(cmd), "cwd": cwd, "log": log})
+    def __call__(self, cmd, cwd, log, lock, env=None):
+        self.calls.append({"cmd": list(cmd), "cwd": cwd, "log": log,
+                           "env": env})
         joined = " ".join(cmd)
         rc = 8 if any(name in joined for name in self.fail_cases) else 0
         return rc, "fake output: %s" % joined

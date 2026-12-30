@@ -14,6 +14,13 @@
    CMAKE_EXE_LINKER_FLAGS 一并带上，否则编译过链接炸。
 3. MSVC 的位数由 vcvars 环境决定（cl32 → x86），不靠命令行旗标；所以
    cl/cl32 别名必须配 --pre-hook 走 vcvarsall。
+4. sanitizer 通道（--san）：编译段追加进 FLAGS_RELEASE（见
+   san_compile_flags），linker 必须**同步**注入同一条 -fsanitize 串
+   （见 san_linker_flags；asan 漏 linker 是经典坑）。cl 的 sanitizer
+   不在承诺面：MSVC 家族遇 --san 一律拒绝（san_msvc_error）。
+5. `cmake --build -jN` 是 **3.8 才引入**的（u16×cmake3.5.1 实测
+   `Unknown argument -j2` 全格 build rc=1）；cmake<3.8 的并行一律走
+   原生透传尾段 `cmake --build . -- -jN`（Ninja/make 都吃，2.8 起成立）。
 """
 
 from __future__ import absolute_import
@@ -42,6 +49,15 @@ CC_ALIASES = {
     "cl": ("cl", MSVC, 64),
     "cl32": ("cl", MSVC, 32),
 }
+
+# --san 通道词表：用户子集 → 编译器 -fsanitize 取值。拼接顺序固定按
+# SAN_ORDER（与书写顺序无关），保证同一子集的旗标串逐字节一致、可复跑
+# 对账；combo 名只带 `-san` 位，精确子集进 state.json 的 san 字段。
+SAN_ORDER = ("asan", "ubsan")
+SAN_FLAGS = {"asan": "address", "ubsan": "undefined"}
+
+# `cmake --build -jN` 的原生支持起点（u16 实测 3.5.1 不认，见模块头 5）
+NATIVE_BUILD_J_SINCE = (3, 8)
 
 WIN = "win"
 UNIX = "unix"
@@ -131,6 +147,64 @@ def flags_release(family, opt):
     return "%s -DNDEBUG" % opt_flag(GNU, opt)
 
 
+def parse_san(text):
+    """解析 `--san` 取值 → (规范化子集 tuple, 错误或 None)；默认空=关闭。
+
+    逗号子集（asan,ubsan），大小写不敏感、去重、恒按 SAN_ORDER 排序
+    （旗标串与目录后缀不随书写顺序漂移）。
+    """
+    raw = str(text or "").strip()
+    if not raw:
+        return (), None
+    picked = []
+    for token in raw.split(","):
+        key = token.strip().lower()
+        if not key:
+            continue
+        if key not in SAN_FLAGS:
+            return None, ("--san 取值 %r 不在允许集合 %s（逗号子集，"
+                          "空=关闭）" % (token.strip(), "/".join(SAN_ORDER)))
+        if key not in picked:
+            picked.append(key)
+    if not picked:
+        return None, "--san 给了空值（关闭请直接省略 --san）"
+    return tuple(k for k in SAN_ORDER if k in picked), None
+
+
+def san_compile_flags(san):
+    """FLAGS_RELEASE 追加段（子集空 → 空串；frame pointer 与 -g 保栈可读）。"""
+    san = tuple(san or ())
+    if not san:
+        return ""
+    return ("-fsanitize=%s -fno-omit-frame-pointer -g"
+            % ",".join(SAN_FLAGS[k] for k in san))
+
+
+def san_linker_flags(san):
+    """linker 注入值：**与编译段同一条 -fsanitize 串**（漏 linker 是经典坑）。"""
+    san = tuple(san or ())
+    if not san:
+        return ""
+    return "-fsanitize=%s" % ",".join(SAN_FLAGS[k] for k in san)
+
+
+def san_msvc_error(alias=None):
+    """MSVC 面 --san 的拒绝文案（中文，单一来源供 cli 与异常共用）。"""
+    where = ("（格 %s）" % alias) if alias else ""
+    return ("MSVC/cl 不支持 --san%s：cl 的 sanitizer 不在本工具承诺面，"
+            "请用 g++/clang++ 或去掉 --san" % where)
+
+
+def flags_release_san(family, opt, san=()):
+    """优化档 + sanitizer 的 FLAGS_RELEASE 全值（MSVC×san 直接抛错）。"""
+    san = tuple(san or ())
+    if san and family == MSVC:
+        raise ValueError(san_msvc_error())
+    base = flags_release(family, opt)
+    extra = san_compile_flags(san)
+    return "%s %s" % (base, extra) if extra else base
+
+
 def bits_defines(family, bits):
     """位数 → cmake 旗标 dict（值均为字符串，供 builder 拼 -D）。
 
@@ -176,16 +250,21 @@ def is_multi_config(generator):
             or "xcode" in low or ("nmake" in low and "makefiles" in low))
 
 
-def parallel_args(generator, jobs):
+def parallel_args(generator, jobs, cmake_ver=None):
     """构建工具并行参数（总核预算 N 在 combo 内的落地形式）。
 
-    Ninja → `-jN`；Unix Makefiles → `-- -jN`（透传给 make）；MSBuild →
-    `-- /m:N`；NMake/nmake 无并行 → 空（串行，不假装并行）。
+    cmake>=3.8（或调用方未给版本 None=按现代面）→ Ninja `-jN`、Unix
+    Makefiles `-- -jN`（透传给 make）、MSBuild `-- /m:N`、NMake 无并行
+    → 空（串行，不假装并行）。版本探测失败是 (0,0) → 走保守透传分支。
+    cmake<3.8 → `cmake --build -jN` 不被支持（3.8 才引入；u16 实测
+    `Unknown argument -j2`），Ninja 同样退到原生透传 `-- -jN`——该形态
+    2.8 起即成立，与已验证的 Makefiles 分支同构。
     """
     jobs = max(1, int(jobs))
     low = (generator or "").lower()
+    native_j = cmake_ver is None or cmake_ver >= NATIVE_BUILD_J_SINCE
     if "ninja" in low:
-        return ["-j%d" % jobs]
+        return (["-j%d" % jobs] if native_j else ["--", "-j%d" % jobs])
     if "visual studio" in low or "msbuild" in low:
         return ["--", "/m:%d" % jobs]
     if "nmake" in low:
@@ -193,12 +272,12 @@ def parallel_args(generator, jobs):
     return ["--", "-j%d" % jobs]
 
 
-def build_command(cmake, generator, jobs, build_dir):
+def build_command(cmake, generator, jobs, build_dir, cmake_ver=None):
     """cmake --build 命令（cwd 必须是构建目录，兼容 cmake 2.8.12）。"""
     cmd = [cmake, "--build", "."]
     if is_multi_config(generator):
         cmd += ["--config", "Release"]
-    cmd += parallel_args(generator, jobs)
+    cmd += parallel_args(generator, jobs, cmake_ver)
     return cmd
 
 

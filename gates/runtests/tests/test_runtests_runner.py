@@ -132,7 +132,7 @@ def test_run_tasks_respects_global_worker_budget(tmp_path):
     state = {"now": 0, "max": 0}
     lock = threading.Lock()
 
-    def counting_executor(cmd, cwd, log, lk):
+    def counting_executor(cmd, cwd, log, lk, env=None):
         lock.acquire()
         state["now"] += 1
         state["max"] = max(state["max"], state["now"])

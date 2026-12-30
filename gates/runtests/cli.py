@@ -11,6 +11,14 @@
 cmake configure 参数尾部（逃生口，如 `-DCMAKE_AR=...`）。本工具不解析、
 不校验其内容——这是刻意的：任何版本 cmake 的新旗标都不该被本工具挡住。
 
+`--san`：sanitizer 通道（build/test/run 通用），取值 `asan,ubsan` 逗号
+子集（默认空=关闭）。非空时 FLAGS_RELEASE 追加 `-fsanitize=…
+-fno-omit-frame-pointer -g` 且 **linker 同步注入**同一条 -fsanitize 串；
+combo 名加 `-san` 后缀（sanitizer 产物与普通格目录分开，混用会假绿/
+假红），精确子集记进 state.json 的 `san` 字段。MSVC/cl 面直接拒绝
+（cl sanitizer 不在承诺面）。test 阶段对 san 格注入 UBSAN_OPTIONS/
+ASAN_OPTIONS 环境（见 runner 模块头）。
+
 退出码：0 全绿；1 有红格（fail-soft，红格不中断其它格）；2 用法/环境错误。
 """
 
@@ -104,6 +112,21 @@ def _add_build_args(parser):
     return parser
 
 
+def _add_san_arg(parser):
+    """--san：build/test/run 共用（同一 parser 只挂一次，避免冲突）。"""
+    parser.add_argument("--san", default="",
+                        help="sanitizer 通道，逗号子集：asan,ubsan（默认"
+                             "空=关闭）。FLAGS_RELEASE 追加 -fsanitize=…"
+                             " -fno-omit-frame-pointer -g，并同步注入 "
+                             "-DCMAKE_EXE_LINKER_FLAGS=同一条 -fsanitize "
+                             "串；combo 名加 -san 后缀（sanitizer 产物与"
+                             "普通格目录分开），子集记入 state.json。"
+                             "MSVC/cl 不支持（直接拒绝退出码 2）。test "
+                             "侧 `--combos g++-64-O2 --san asan,ubsan` "
+                             "定位 san 格")
+    return parser
+
+
 def _add_test_args(parser):
     parser.add_argument("--all", action="store_true",
                         help="对 builddir 下所有带有效 state 的 combo 跑测试")
@@ -141,6 +164,7 @@ def build_parser():
 
     p_build = sub.add_parser("build", help="按参数编译各组合")
     _add_build_args(p_build)
+    _add_san_arg(p_build)
     p_build.add_argument("--fresh", action="store_true",
                          help="先删该 combo 的构建目录再重建（默认复用）")
     _add_report_args(p_build)
@@ -157,10 +181,12 @@ def build_parser():
     p_test.add_argument("-j", "--jobs", type=int, default=None,
                         help="**总核数预算**（默认=CPU 核数）")
     _add_test_args(p_test)
+    _add_san_arg(p_test)
     _add_report_args(p_test)
 
     p_run = sub.add_parser("run", help="build + test 一体（参数并集）")
     _add_build_args(p_run)
+    _add_san_arg(p_run)
     p_run.add_argument("--fresh", action="store_true",
                        help="先删该 combo 的构建目录再重建")
     _add_test_args(p_run)
@@ -243,9 +269,13 @@ def check_states(pairs, want_src_id, strict, rep):
 def do_build(args, extra):
     """build 阶段编排；返回 (Report, 退出码或 None)（None=继续跑 test）。"""
     root, bld_root, logs = resolve_paths(args)
+    san, san_err = toolchain.parse_san(getattr(args, "san", ""))
+    if san_err:
+        say("[runtests] 参数错误：%s" % san_err)
+        return None, EXIT_USAGE
     combos, err = combos_mod.resolve_combos(
         cxx=getattr(args, "cxx", None), bits=getattr(args, "bits", None),
-        opt=getattr(args, "opt", None), names=args.combos or None)
+        opt=getattr(args, "opt", None), names=args.combos or None, san=san)
     if err:
         say("[runtests] 参数错误：%s" % err)
         return None, EXIT_USAGE
@@ -273,6 +303,11 @@ def do_build(args, extra):
         if err:
             say("[runtests] 参数错误：%s" % err)
             return None, EXIT_USAGE
+        if san and tc.is_msvc:
+            # cl 的 sanitizer 不在承诺面：参数级错误直接退出码 2，不进矩阵
+            say("[runtests] 参数错误：%s" % toolchain.san_msvc_error(
+                combo.name))
+            return None, EXIT_USAGE
         toolchains[combo.name] = tc
         if tc.is_msvc and not args.pre_hook:
             say("  ! %s: MSVC 需要 vcvars 环境，建议 --pre-hook "
@@ -280,9 +315,10 @@ def do_build(args, extra):
                 % combo.name)
 
     rep = report_mod.Report(logs=logs)
-    say("runtests build：cmake=%s (%d.%d) infra=%s jobs=%d(总核预算) "
-        "平台=%s 源根=%s" % (cmake, cmake_ver[0], cmake_ver[1], infra, jobs,
-                              plat, root))
+    say("runtests build：cmake=%s (%d.%d) infra=%s san=%s jobs=%d(总核预算"
+        ") 平台=%s 源根=%s"
+        % (cmake, cmake_ver[0], cmake_ver[1], infra, ",".join(san) or "off",
+           jobs, plat, root))
     say("展开组合 %d 格：%s"
         % (len(combos), ", ".join(c.name for c in combos)))
     for combo in combos:
@@ -296,7 +332,7 @@ def do_build(args, extra):
             infra=infra, generator=generator, extra=extra,
             pre_hook=args.pre_hook or None, jobs=jobs,
             fresh=getattr(args, "fresh", False), dry=args.dry_run, say=say,
-            plat=plat)
+            plat=plat, cmake_ver=cmake_ver)
         if args.dry_run:
             continue
         row = rep.add_build_result(res)
@@ -319,14 +355,21 @@ def do_test(args, rep, root, bld_root, logs, extra, pairs=None):
     """test 阶段编排（rep 已有 build 行时在其上追加；test 子命令自建）。"""
     if pairs is None:
         names = args.combos or ""
+        san, san_err = toolchain.parse_san(getattr(args, "san", ""))
+        if san_err:
+            say("[runtests] 参数错误：%s" % san_err)
+            return rep, EXIT_USAGE
         if getattr(args, "all", False):
+            # --all 扫出来的格自带 san 开关位（-san 目录名），不需要 --san
             selected = discover_combos(bld_root)
             if not selected:
                 say("[runtests] %s 下没有带 state 的 combo（先 build 或给 "
                     "--combos）" % bld_root)
                 return rep, EXIT_USAGE
         else:
-            selected, err = combos_mod.parse_combo_names(names)
+            # 点名 + --san：套用到每格，定位 <combo>-san 目录（build 侧同一
+            # 拼接入口，两阶段不会漂）
+            selected, err = combos_mod.parse_combo_names(names, san=san)
             if err:
                 say("[runtests] 参数错误：test 需要 --combos A,B 或 --all"
                     "（%s）" % err)
@@ -403,16 +446,17 @@ def cmd_list(args):
     if not found:
         say("%s 下没有带 .rt-state.json 的 combo" % bld_root)
         return EXIT_OK
-    say("%-22s %-12s %-4s %-3s %-18s %-20s %-11s %s"
-        % ("combo", "src_id", "bits", "opt", "generator", "built_utc",
+    say("%-22s %-12s %-4s %-3s %-12s %-18s %-20s %-11s %s"
+        % ("combo", "src_id", "bits", "opt", "san", "generator", "built_utc",
            "rc(cfg/build)", "compiler"))
     for combo in found:
         bld = combo_dir(bld_root, combo)
         st = state_mod.read_state(bld) or {}
         rc = st.get("rc") or {}
-        say("%-22s %-12s %-4s %-3s %-18s %-20s %-11s %s"
+        say("%-22s %-12s %-4s %-3s %-12s %-18s %-20s %-11s %s"
             % (combo.name, (st.get("src_id") or "?")[:12], st.get("bits"),
-               st.get("opt"), (st.get("generator") or "?")[:16],
+               st.get("opt"), ",".join(st.get("san") or []) or "-",
+               (st.get("generator") or "?")[:16],
                st.get("built_utc"),
                "%s/%s" % (rc.get("cfg"), rc.get("build")),
                (st.get("compiler_version_line") or "?")))
@@ -470,7 +514,8 @@ def main(argv=None):
         if args.dry_run:
             built = combos_mod.resolve_combos(
                 cxx=args.cxx, bits=args.bits, opt=args.opt,
-                names=args.combos or None)[0] or []
+                names=args.combos or None,
+                san=toolchain.parse_san(getattr(args, "san", ""))[0])[0] or []
             pairs = [(c, combo_dir(bld_root, c)) for c in built]
             rep, code = do_test(args, rep, root, bld_root, logs, extra,
                                 pairs=pairs)

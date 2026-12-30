@@ -7,6 +7,10 @@
     * 优化档只经 `CMAKE_CXX_FLAGS_RELEASE` 下发（见 toolchain 模块头铁律
       1），并配合 `CMAKE_BUILD_TYPE=Release`；多配置生成器另带
       `--config Release`。
+    * --san 通道：FLAGS_RELEASE 追加 -fsanitize 串之外，**linker 同步
+      注入** `-DCMAKE_EXE_LINKER_FLAGS=<同一条 -fsanitize 串>`（asan 漏
+      linker 是经典坑）；与 32 位 -m32 的 EXE_LINKER 合并为单个 -D
+      （重复同名 -D 后者覆盖前者，-m32 会静默丢失 = 同坑变体）。
     * `-- <透传>` 尾段原样追加在 configure 参数末尾（用户逃生口，如
       -DCMAKE_AR=...）；本工具不解释其内容。
     * 产物存在性预检：build rc=0 后仍以 `ctest -N` 能列出用例为准；
@@ -93,12 +97,17 @@ def cmake_args_for(combo, tc, infra="ON", generator=None,
     args = ["-DCMAKE_BUILD_TYPE=%s" % build_type,
             "-DCMAKE_CXX_COMPILER=%s" % tc.exe,
             "-DCMAKE_CXX_FLAGS_RELEASE=%s"
-            % toolchain.flags_release(tc.family, combo.opt),
+            % toolchain.flags_release_san(tc.family, combo.opt, combo.san),
             "-DCXX14_ENABLE_INFRA_TESTS=%s" % infra]
     if generator:
         args += ["-G", generator]
-    for key, value in sorted(toolchain.bits_defines(tc.family,
-                                                    combo.bits).items()):
+    defines = dict(toolchain.bits_defines(tc.family, combo.bits))
+    san_link = toolchain.san_linker_flags(combo.san)
+    if san_link:
+        # sanitizer 链接段与 -m32 合并进同一个 -DCMAKE_EXE_LINKER_FLAGS
+        defines["CMAKE_EXE_LINKER_FLAGS"] = " ".join(
+            [defines.get("CMAKE_EXE_LINKER_FLAGS", ""), san_link]).strip()
+    for key, value in sorted(defines.items()):
         args.append("-D%s=%s" % (key, value))
     return args + list(extra or [])
 
@@ -177,11 +186,13 @@ def make_state(combo, tc, cmake, generator, infra, extra, res, root):
         "cxx_path": tc.exe,
         "bits": combo.bits,
         "opt": combo.opt,
+        "san": list(combo.san),
         "generator": generator or "",
         "src_id": state_mod.source_id(root),
         "cmake_version": "%d.%d" % cmake_version(cmake),
         "compiler_version_line": toolchain.compiler_version_line(tc.exe),
-        "flags_release": toolchain.flags_release(tc.family, combo.opt),
+        "flags_release": toolchain.flags_release_san(tc.family, combo.opt,
+                                                     combo.san),
         "infra": infra,
         "extra_cmake_args": list(extra or []),
         "built_utc": state_mod.utc_stamp(),
@@ -191,16 +202,22 @@ def make_state(combo, tc, cmake, generator, infra, extra, res, root):
 
 def build_combo(combo, root, bld, logs, cmake, tc, infra="ON",
                 generator=None, extra=None, pre_hook=None, jobs=1,
-                fresh=False, dry=False, say=None, plat=None):
+                fresh=False, dry=False, say=None, plat=None,
+                cmake_ver=None):
     """一格 configure+build（产物预检 + state 落盘）；返回 BuildResult。
 
     dry=True 只经 say 回调打印完整命令行，不创建目录、不执行任何东西。
+    cmake_ver=(major,minor) 决定 --build 并行形态（<3.8 走 `-- -jN` 透传，
+    u16×3.5.1 教训）；缺省时就近探测一次。
     """
     res = BuildResult(combo, bld, tc)
     args = cmake_args_for(combo, tc, infra=infra, generator=generator,
                           extra=extra)
     cfg_cmd = configure_command(cmake, root, args)
-    bld_cmd = toolchain.build_command(cmake, generator or "", jobs, bld)
+    if cmake_ver is None:
+        cmake_ver = cmake_version(cmake)
+    bld_cmd = toolchain.build_command(cmake, generator or "", jobs, bld,
+                                      cmake_ver=cmake_ver)
     if dry:
         res.notes.append("dry-run")
         # 打印的必须是**真正会执行的那一条**：带 pre-hook 时执行的是整串

@@ -17,11 +17,18 @@
     用户过滤（如 `-R unique_ptr`）先作用于 `ctest -N` 清单——过滤交给
     ctest 自己的正则方言，再对留下来的每个用例跑 `^<case>$`；两步合起来
     等价于「用户 pattern ∩ 单用例」，且避免我们自研正则与 ctest 不一致。
+
+--san 格的运行环境
+    sanitizer 报要能归因才有价值：UBSAN_OPTIONS=print_stacktrace=1（否则
+    UB 报只有一行没有栈）、ASAN_OPTIONS=detect_leaks=1（linux 上开
+    LeakSanitizer，本库零泄漏承诺要求默认查）。仅对 san 格、仅 linux
+    注入；用户外部已设的同名变量保留不覆盖（可加 suppressions 之类）。
 """
 
 from __future__ import absolute_import
 
 import os
+import sys
 import threading
 import time
 
@@ -72,6 +79,24 @@ def case_pattern(case):
     return "^%s$" % ere_escape(case)
 
 
+def san_env(san, env=None, plat=None):
+    """san 格的子进程环境注入；返回 None = 继承当前环境（不适用的场合）。
+
+    口径见模块头「--san 格的运行环境」。判定只看「san 非空」：combo
+    名携带的是开关位、精确子集以 state.json 为准，两个变量一并给足，
+    不按子集细分（不过度设计）。env 缺省以 os.environ 为底。
+    """
+    if not tuple(san or ()):
+        return None
+    plat = sys.platform if plat is None else plat
+    if not str(plat).startswith("linux"):
+        return None
+    out = dict(os.environ if env is None else env)
+    out.setdefault("ASAN_OPTIONS", "detect_leaks=1")
+    out.setdefault("UBSAN_OPTIONS", "print_stacktrace=1")
+    return out
+
+
 def split_ctest_args(text):
     """`--ctest-args` 串 → (选择类参数列表, 其余透传参数列表)。
 
@@ -110,17 +135,20 @@ def stamp(now=None):
                          int((now % 1) * 1000))
 
 
-def _default_executor(cmd, cwd, log, lock):
+def _default_executor(cmd, cwd, log, lock, env=None):
     """真执行：启动/完成时刻 + 输出**追加**进该 combo 的 ctest 日志。
 
     判据只认 rc（不经 shell，避免 $? 被中间命令覆盖的老坑）。
+    env=None 继承当前环境；san 格由 make_task/run_lanes 备好注入串
+    （见 san_env）。
     块头=启动时刻、块尾=完成时刻：把两份 combo 日志的时刻放到一条时间线上，
     就能直接读出两个组合的启动/完成交错——这就是「全局 N-worker 真混跑」
     的落地证据，不必另开调度跟踪文件。
     并发追加由 lock 串行化，块与块之间不会互相啃掉半行。
     """
     started = stamp()
-    rc, text = rtproc.capture(cmd, cwd=cwd, timeout=rtproc.case_timeout())
+    rc, text = rtproc.capture(cmd, cwd=cwd, timeout=rtproc.case_timeout(),
+                              env=env)
     block = "$ [%s] %s\n%s\nrc=%d done=[%s]\n\n" % (
         started, " ".join(cmd), text, rc, stamp())
     _append_locked(log, block, lock)
@@ -153,7 +181,8 @@ def make_task(combo, bld, logs, case, extra_args):
     cmd = (["ctest", "-R", case_pattern(case), "--output-on-failure"]
            + list(extra_args))
     return {"combo": combo, "case": case, "cwd": bld, "cmd": cmd,
-            "log": builder.log_path(logs, combo, CTEST_LOG)}
+            "log": builder.log_path(logs, combo, CTEST_LOG),
+            "env": san_env(combo.san)}
 
 
 def interleave(buckets):
@@ -235,7 +264,8 @@ def run_tasks(tasks, jobs=1, executor=None, say=None):
     def _one(task):
         lock = locks.get(task["log"])
         started = time.time()
-        rc, text = executor(task["cmd"], task["cwd"], task["log"], lock)
+        rc, text = executor(task["cmd"], task["cwd"], task["log"], lock,
+                            env=task.get("env"))
         return CaseResult(task["combo"].name, task["case"], rc,
                           time.time() - started, task["log"], text)
 
@@ -274,7 +304,7 @@ def run_lanes(combos, logs, jobs=1, ctest_args=None, executor=None, say=None):
                                             "--output-on-failure"]
                + list(extra))
         started = time.time()
-        rc, text = executor(cmd, bld, log, None)
+        rc, text = executor(cmd, bld, log, None, env=san_env(combo.san))
         results.append(CaseResult(combo.name, "<lane>", rc,
                                   time.time() - started, log, text))
         if say:

@@ -6,14 +6,20 @@
     ctest + 记账」，不做任何源码/门禁判定（那是 gates 其它子目录的职责）。
 
 模块划分
-    combos     组合模型：笛卡尔积展开、combo 名规范与反解析、区间语法
-    toolchain  编译器别名/位数旗标/生成器选择/pre-hook 环境钩子
+    combos     组合模型：笛卡尔积展开、combo 名规范与反解析、区间语法、
+               san 位（combo 名 -san 后缀）
+    toolchain  编译器别名/位数旗标/优化旗标/--san 旗标（单一来源）、
+               生成器选择、构建命令（含 cmake<3.8 并行形态分流）、
+               pre-hook 环境钩子
     rtproc     进程访问层（本包唯一碰子进程的模块，转 gates/common/gate.proc）
-    builder    configure/build 驱动（优化旗标单一来源、产物存在性预检）
-    runner     ctest 驱动（case 级全局核预算并发 / 每 combo 串行带）
-    state      构建目录 provenance（.rt-state.json，源标识校验）
-    report     MATRIX 行日志、人读 rc 表、退出码、--json 汇总
-    cli        子命令装配（build/test/run/list/clean）
+    builder    configure/build 驱动（优化旗标单一来源、san linker 同步注入、
+               产物存在性预检）
+    runner     ctest 驱动（case 级全局核预算并发 / 每 combo 串行带、
+               san 格 sanitizer env 注入）
+    state      构建目录 provenance（.rt-state.json 含 san 字段，源标识校验）
+    report     MATRIX 行日志（schema 不含 san：san 信息在 combo 名与 state）、
+               人读 rc 表、退出码、--json 汇总
+    cli        子命令装配（build/test/run/list/clean；--san 通道通用）
 
 兼容红线
     * 纯 stdlib，无第三方依赖。

@@ -216,3 +216,31 @@ def test_cmake_args_msvc_keeps_release_crt_flags():
     release = [a for a in args
                if a.startswith("-DCMAKE_CXX_FLAGS_RELEASE=")][0]
     assert "/MD" in release and "/O2" in release
+
+
+def test_build_combo_old_cmake_build_tail_is_dashdash_j(tmp_path,
+                                                        monkeypatch):
+    """cmake_ver=(3,5) 必须一路接到 `cmake --build . -- -jN`（u16 教训的
+    接线证据：cli 启动行已探到版本，build_combo 不许自行吞掉）。"""
+    calls = []
+
+    def fake_run_logged(cmd, cwd, log, **kw):
+        calls.append(list(cmd))
+        return 0, 1
+
+    monkeypatch.setattr(builder, "run_logged", fake_run_logged)
+    monkeypatch.setattr(builder, "precheck_artifacts",
+                        lambda path: (True, ["t1"]))
+    monkeypatch.setattr(state_mod, "source_id", lambda root: "g1")
+    res = builder.build_combo(make_combo(), str(tmp_path),
+                              str(tmp_path / "bld"), str(tmp_path / "logs"),
+                              "cmake", make_tc(), generator="Ninja", jobs=2,
+                              cmake_ver=(3, 5, 1))
+    assert res.ok
+    assert calls[1] == ["cmake", "--build", ".", "--", "-j2"]
+    # 现代面同参数直拼
+    calls[:] = []
+    builder.build_combo(make_combo(), str(tmp_path), str(tmp_path / "bld2"),
+                        str(tmp_path / "logs"), "cmake", make_tc(),
+                        generator="Ninja", jobs=2, cmake_ver=(3, 22))
+    assert calls[1] == ["cmake", "--build", ".", "-j2"]
