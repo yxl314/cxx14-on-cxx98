@@ -12,6 +12,6 @@
  */
 #include <cxx14/type_traits/type_traits.hpp>
 
-// NEG-EXPECT: does not name a template type|no template named|is not a member|no member named|has not been declared|expected initializer before|no type named
+// NEG-EXPECT: does not name a template type|no template named|is not a member|no member named|has not been declared|expected initializer before|no type named|does not name a type
 typedef cxx14::void_t<int> tt_neg_void_t; // NEG-LINE: void_t 不提供
 

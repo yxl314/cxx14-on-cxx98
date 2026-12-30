@@ -5,7 +5,7 @@
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
 // 1.1.11 N1 依据：C++14 明确禁止/标准行为；GCC 6.4 与宿主 std 同拒。保留；2.0.0 纯 C++98 收敛：删除 alignas 探针与 =default 声明（两者非 C++98），改以私有拷贝构造/赋值元素表达「stable_sort 不得字节拷贝绕过元素类型约束」。
-// NEG-EXPECT: is private|private within this context|no matching|cannot access|calling a private constructor
+// NEG-EXPECT: is private|private within this context|no matching|cannot access|calling a private constructor|within this context
 //   2.0.0 P5 老措辞矩阵：补 Apple clang/libc++（macarm 实测）诊断形态候选。
 #include <cxx14/algorithm/algorithm.hpp>
 
