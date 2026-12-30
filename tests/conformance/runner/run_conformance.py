@@ -50,14 +50,19 @@ def compile_one(case, compiler, mode, std, out, repo):
         cmd = [compiler, "-std=" + std, "-O2", "-Wall", "-Wextra", "-Werror",
                "-pedantic-errors", "-DCONFORMANCE_STD=" + ("1" if mode == "std" else "0"),
                *inc, str(case), "-o", str(out)]
-    p = subprocess.run(cmd, capture_output=True, text=True, errors="replace")
-    return p.returncode, p.stderr
+    # 2.0.0 v30（u16 py3.5.2 一手 TypeError）：capture_output/text/errors 三个
+    # 关键字均为 3.6+/3.7+ 新增，本 runner 自家底线=py3.5（v27 清了 f-string，
+    # 本轮 clang 面过关后才走到这行才显形）。改 3.5 原生形态+手动解码。
+    p = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    return p.returncode, p.stderr.decode("utf-8", "replace")
 
 
 def run_one(exe, timeout=30):
     try:
-        p = subprocess.run([str(exe)], capture_output=True, text=True, timeout=timeout, errors="replace")
-        return p.returncode, p.stdout, p.stderr
+        p = subprocess.run([str(exe)], stdout=subprocess.PIPE,
+                           stderr=subprocess.PIPE, timeout=timeout)
+        return (p.returncode, p.stdout.decode("utf-8", "replace"),
+                p.stderr.decode("utf-8", "replace"))
     except subprocess.TimeoutExpired:
         return -1, "", "timeout"
 

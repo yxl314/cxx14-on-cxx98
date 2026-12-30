@@ -145,7 +145,9 @@ TEST(TypeIndexCxx14TypeMemberTemplate, MemberAccessLayoutAndCvBinding) {
   EXPECT_TRUE((cvalue.*pm_eq)(cxx14_ti(typeid(int))));
   EXPECT_FALSE((cvalue.*pm_eq)(mvalue));
 
-  const cxx14_ti_hash hasher;
+  // 2.0.0 v30（u16 clang 3.8 一手，v22 typeindex ×4 的 typedef 别名漏网——
+  // 当年只扫 cxx14::hash 直书形态；`= {}` 全标准合法零语义漂移）
+  const cxx14_ti_hash hasher = {};
   EXPECT_EQ((hasher.*pm_call)(cvalue), cvalue.hash_code());
   EXPECT_EQ((cxx14_ti_hash().*pm_call)(cxx14_ti(typeid(int))), cvalue.hash_code());
 

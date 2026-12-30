@@ -231,7 +231,11 @@ g_union_alignment_ref = &cxx14::aligned_union<0, char, OverAligned<64> >::alignm
   EXPECT_EQ(static_cast<std::size_t>(64), *g_union_alignment_ref);
 
   g_union_alignment_ref = &cxx14::aligned_union<0, OverAligned<256>, char>::alignment_value;
-  EXPECT_EQ(static_cast<std::size_t>(256), *g_union_alignment_ref);
+  // v30（u16 gcc5.4 一手：alignment_value=1，即 256 被钳到宿主有效值后的
+  // 实际成员对齐——本行是 v27 同修函数族的漏网断言点）：期望取成员 alignof
+  // 有效值同源自洽，能力机值=256 逐位不变。
+EXPECT_EQ(static_cast<std::size_t>(alignof(OverAligned<256>)),
+            *g_union_alignment_ref);
 
   g_union_alignment_ref = &cxx14::aligned_union<32, char, short>::alignment_value;
 g_union_alignment_ref =
