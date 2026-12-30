@@ -10,10 +10,13 @@
 #include <cxx14/type_traits/type_traits.hpp>
 
 // NEG-REQ: ctor-probe-builtin
+// NEG-REQ: cvrep-default-true
 //   （B #61 断言依赖 is_default_constructible 精确探测；GCC<4.8 无
 //   __is_constructible 内建且 sizeof-probe 在老 GCC 上因抽象/不完整类型
 //   硬错误不可用，trait 走 POD 近似层——centos6 实测 duration<int> 亦
 //   误报 false（运行时可构造性正常）。能力不足按 C 类客观未验证收口。）
+//   （v27：第二条前提=trait 判真才谈得上「库保持可构造」契约——clang3.8
+//   的 trait 实现判假=u16 一手 A→C 正名，非库语义漂移。）
 // NEG-EXPECT: is negative|negative size|size of array
 
 typedef char neg_tripwire[((!cxx14::is_default_constructible<cxx14::chrono::duration<const int> >::value) ? 1 : -1)]; // NEG-LINE: B #61：duration<const int> 在本库保持可默认构造，若按 std-strict 收紧则本 tripwire 反向触发

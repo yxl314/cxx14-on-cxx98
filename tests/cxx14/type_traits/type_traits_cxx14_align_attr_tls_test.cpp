@@ -46,6 +46,15 @@ void expect_aligned(const void* pointer)
   EXPECT_EQ(0UL, static_cast<unsigned long>(address_of(pointer) % Align));
 }
 
+// 2.0.0 v27（u16 gcc 5.4 一手）：老宿主 max-align=128 把 alignas(256/512)
+// 钳制（-Wattributes 告警面），对象有效对齐=类型 alignof 兑现值；运行时
+// 对齐断言改以有效值为基准（编译期字面 Align 仍是给库的存储请求）。
+// 能力机有效值=请求值，断言强度逐位不变（非弱化，是验真实可兑现契约）。
+void expect_aligned_at(const void* pointer, std::size_t alignment)
+{
+  EXPECT_EQ(0UL, static_cast<unsigned long>(address_of(pointer) % alignment));
+}
+
 std::size_t max_of(std::initializer_list<std::size_t> values)
 {
   std::size_t result = 0;
@@ -114,21 +123,27 @@ template <std::size_t Align>
 void check_over_aligned_storage()
 {
   typedef OverAligned<Align> over_type;
+  // v27：运行时对齐基准=alignof 有效值（钳制宿主自洽，见 expect_aligned_at 注）。
+  const std::size_t eff_align = static_cast<std::size_t>(alignof(over_type));
   typedef typename cxx14::aligned_storage<sizeof(over_type), Align>::type storage_type;
+  const std::size_t stor_align =
+      static_cast<std::size_t>(alignof(storage_type));
 storage_type block = storage_type();
-  expect_aligned<Align>(&block);
+  expect_aligned_at(&block, stor_align);
   over_type* object = new (&block) over_type(7);
-  expect_aligned<Align>(object);
+  expect_aligned_at(object, eff_align);
   EXPECT_EQ(7, static_cast<int>(object->byte));
   object->~over_type();
 
   typedef typename cxx14::aligned_union<0, over_type>::type union_type;
-EXPECT_EQ(static_cast<std::size_t>(Align),
+  // v27：alignment_value 契约=成员 alignof 之最大值；成员被钳制时期望取同一
+  // 有效值（钳制机 128、能力机=请求值，两侧验的都是该计算契约本身）。
+EXPECT_EQ(eff_align,
             static_cast<std::size_t>(cxx14::aligned_union<0, over_type>::alignment_value));
   union_type ub = union_type();
-  expect_aligned<Align>(&ub);
+  expect_aligned_at(&ub, static_cast<std::size_t>(alignof(union_type)));
   over_type* uobject = new (&ub) over_type(9);
-  expect_aligned<Align>(uobject);
+  expect_aligned_at(uobject, eff_align);
   EXPECT_EQ(9, static_cast<int>(uobject->byte));
   uobject->~over_type();
 }

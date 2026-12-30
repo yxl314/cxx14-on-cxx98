@@ -94,15 +94,15 @@ def main():
                 if expect == "accept":
                     if cx_rc != 0:
                         ok = False
-                        detail = f"cxx14 compile failed: {cx_err[:500]!r}"
+                        detail = "cxx14 compile failed: %r" % (cx_err[:500],)
                     elif mode in ("run", "runtime"):
                         cr, co, ce = run_one(cx_exe)
                         exp = meta.get("output", "")
                         if cr != 0 or (exp and co.strip() != exp.strip()):
                             ok = False
-                            detail = f"cxx14 run rc={cr} out={co!r} expected={exp!r}"
+                            detail = "cxx14 run rc=%d out=%r expected=%r" % (cr, co, exp)
                         else:
-                            detail = f"cxx14-only rc={cr} out={co.strip()!r}"
+                            detail = "cxx14-only rc=%d out=%r" % (cr, co.strip())
                     else:
                         detail = "cxx14-only compile"
                 else:
@@ -110,35 +110,38 @@ def main():
                         ok = False
                         detail = "expected reject but cxx14 compiled"
                     else:
-                        detail = f"cxx14-only reject category={classify(cx_err)}"
+                        detail = "cxx14-only reject category=%s" % classify(cx_err)
             else:
                 std_rc, std_err = compile_one(case, a.compiler, "std", "c++14", std_exe, repo)
                 cx_rc, cx_err = compile_one(case, a.compiler, "cxx14", "c++98", cx_exe, repo)
                 if expect == "reject":
                     if std_rc == 0 or cx_rc == 0:
                         ok = False
-                        detail = f"expected reject, std_rc={std_rc} cxx14_rc={cx_rc}"
+                        detail = "expected reject, std_rc=%d cxx14_rc=%d" % (std_rc, cx_rc)
                     else:
                         sc, cc = classify(std_err), classify(cx_err)
-                        detail = f"reject categories std={sc} cxx14={cc}"
+                        detail = "reject categories std=%s cxx14=%s" % (sc, cc)
                 elif expect == "accept":
                     if std_rc != 0 or cx_rc != 0:
                         ok = False
-                        detail = (f"expected accept, std_rc={std_rc} cxx14_rc={cx_rc}; "
-                                  f"std_err={std_err[:300]!r}; cxx14_err={cx_err[:300]!r}")
+                        detail = ("expected accept, std_rc=%d cxx14_rc=%d; "
+                                   "std_err=%r; cxx14_err=%r"
+                                   % (std_rc, cx_rc, std_err[:300],
+                                      cx_err[:300]))
                     elif mode in ("run", "runtime"):
                         sr, so, se = run_one(std_exe)
                         cr, co, ce = run_one(cx_exe)
                         if sr != cr or so != co:
                             ok = False
-                            detail = f"runtime mismatch rc std={sr} cxx14={cr} out_std={so!r} out_cxx14={co!r}"
+                            detail = ("runtime mismatch rc std=%d cxx14=%d out_std=%r"
+                                      " out_cxx14=%r" % (sr, cr, so, co))
                         else:
-                            detail = f"runtime rc={sr} out={so.strip()!r}"
+                            detail = "runtime rc=%d out=%r" % (sr, so.strip())
                     else:
                         detail = "compile"
                 else:
                     ok = False
-                    detail = f"bad expect={expect}"
+                    detail = "bad expect=%s" % expect
             rows.append({"module": mod, "case": case.stem, "mode": mode, "expect": expect,
                          "target": target, "ok": ok, "detail": detail})
             if not ok:
@@ -152,10 +155,10 @@ def main():
             r["module"], r["case"], r["target"], r["mode"], r["expect"],
             "PASS" if r["ok"] else "FAIL", detail))
     report.write_text("\n".join(lines) + "\n", encoding="utf-8")
-    print(f"conformance cases={len(rows)} failures={failures}")
+    print("conformance cases=%d failures=%d" % (len(rows), failures))
     for r in rows:
         if not r["ok"]:
-            print(f"FAIL {r['module']}/{r['case']}: {r['detail']}")
+            print("FAIL %s/%s: %s" % (r["module"], r["case"], r["detail"]))
     return 1 if failures else 0
 
 

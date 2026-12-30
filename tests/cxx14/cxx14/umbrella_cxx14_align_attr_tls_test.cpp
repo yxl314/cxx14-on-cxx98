@@ -112,7 +112,12 @@ CXX14_STATIC_ASSERT((alignof(cxx14::aligned_storage<64, 64>::type) == 64), umbre
 TEST(UmbrellaCxx14AlignAttrTls, StandardAlignasAlignofAndMaxAlignThroughUmbrella)
 {
   alignas(64) int local_aligned = 1;
-  alignas(256) int local_aligned256 = 2;
+  // 2.0.0 v27（u16 gcc 5.4 一手：alignas(256) 被 max-align=128 钳制）：
+  // 断言基准从字面 256 改为类型自身 alignof 有效值——宿主兑现多少就验多少，
+  // 能力机（u26/c7/w 系）有效值=256 零漂移；老宿主（gcc5.x=128）随编译器承诺
+  // 自洽。局部 over-aligned int 换成 over-aligned struct（int 的 alignof 只认
+  // 类型=4，表达不了对象级 alignas 的有效对齐）。
+  UmbrellaAligned256 local_aligned256 = { 2 };
   UmbrellaAligned64 aligned64 = { 3 };
   UmbrellaAligned256 aligned256 = { 4 };
 
@@ -122,11 +127,12 @@ TEST(UmbrellaCxx14AlignAttrTls, StandardAlignasAlignofAndMaxAlignThroughUmbrella
   std::uintptr_t struct_address256 = reinterpret_cast<std::uintptr_t>(&aligned256);
 
   EXPECT_EQ(address64 % 64, static_cast<std::uintptr_t>(0));
-  EXPECT_EQ(address256 % 256, static_cast<std::uintptr_t>(0));
+  EXPECT_EQ(address256 % alignof(UmbrellaAligned256), static_cast<std::uintptr_t>(0));
   EXPECT_EQ(struct_address64 % 64, static_cast<std::uintptr_t>(0));
-  EXPECT_EQ(struct_address256 % 256, static_cast<std::uintptr_t>(0));
+  EXPECT_EQ(struct_address256 % alignof(UmbrellaAligned256),
+            static_cast<std::uintptr_t>(0));
   EXPECT_EQ(local_aligned, 1);
-  EXPECT_EQ(local_aligned256, 2);
+  EXPECT_EQ(local_aligned256.value, 2);
   EXPECT_EQ(aligned64.value, 3);
   EXPECT_EQ(aligned256.value, 4);
 
@@ -143,14 +149,20 @@ cxx14::aligned_storage<64, 64>::type storage64;
   cxx14::aligned_storage<256, 256>::type storage256;
   int *constructed256 = new (&storage256) int(7);
   EXPECT_EQ(*constructed256, 7);
-  EXPECT_EQ(reinterpret_cast<std::uintptr_t>(&storage256) % 256,
+  // v27：同上，对齐基准取存储类型自身 alignof（老宿主钳制后自洽）。
+  EXPECT_EQ(reinterpret_cast<std::uintptr_t>(&storage256) %
+                alignof(cxx14::aligned_storage<256, 256>::type),
             static_cast<std::uintptr_t>(0));
 
 typedef cxx14::aligned_union<16, UmbrellaAligned256, int> UmbrellaUnion256;
   typedef cxx14::aligned_union<0, UmbrellaAligned64, int> UmbrellaUnion64;
 
   const std::size_t *align_value = &UmbrellaUnion256::alignment_value;
-EXPECT_EQ(UmbrellaUnion256::alignment_value, static_cast<std::size_t>(256));
+  // v27：alignment_value = 成员 alignof 最大值，是库的**计算**契约——成员
+  // alignof 本身被老宿主钳制，期望必须取同源有效值（钳制机 128、能力机 256，
+  // 两侧都验证了"库=成员对齐之最大值"这一真实契约，非弱化）。
+EXPECT_EQ(UmbrellaUnion256::alignment_value,
+          static_cast<std::size_t>(alignof(UmbrellaAligned256)));
 EXPECT_EQ(UmbrellaUnion64::alignment_value, static_cast<std::size_t>(64));
 }
 

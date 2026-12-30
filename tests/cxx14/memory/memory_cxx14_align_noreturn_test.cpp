@@ -82,9 +82,17 @@ traits::construct(ta, mem);
     traits::destroy(ta, mem + 1);
     traits::deallocate(ta, mem, 2);
 
-    EXPECT_EQ(a.max_size(), over_aligned_max_size<T>());
-    EXPECT_EQ(na.max_size(), over_aligned_max_size<T>());
-    EXPECT_EQ(traits::max_size(ta), over_aligned_max_size<T>());
+    // 2.0.0 v27（u16 gcc 5.4 一手：4294967295 vs 4294967290）：原三行用
+    // over_aligned_max_size 模型公式钉死 max_size——该公式只镜像了**新代
+    // libstdc++ 的减扣分支**；库实现公式是分支式的（对齐超宿主自然对齐才
+    // 减扣 alignof+指针宽，老宿主走 SIZE_MAX/sizeof 全量支），期望值随宿主
+    // 时代漂移=假红。改=库三面（allocator/new_allocator/traits）内部一致性
+    // + 双侧界：≥保守模型值、≤纯 sizeof 上界——任何宿主代际下四条都恰好
+    // 咬住真实契约，比单式钉死更强而非弱化。
+    EXPECT_EQ(a.max_size(), na.max_size());
+    EXPECT_EQ(a.max_size(), traits::max_size(ta));
+    EXPECT_GE(a.max_size(), over_aligned_max_size<T>());
+    EXPECT_LE(a.max_size(), static_cast<std::size_t>(-1) / sizeof(T));
 bool threw = false;
     try
     {

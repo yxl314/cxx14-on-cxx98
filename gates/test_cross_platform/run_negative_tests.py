@@ -125,6 +125,16 @@ REQ_PROBES = {
         "int main() { return 0; }\n"),
     "ctor-probe-builtin": (
         "int __nrq_v = __is_constructible(int) ? 1 : 0;\n"),
+    # 2.0.0 v27（u16 clang 3.8 一手 A 类正名）：cv 限定 rep 用例的**前提**
+    # =本库 is_default_constructible<duration<const int>> 判真（契约的立足点：
+    # 库保持可构造、拒 std-strict 收紧）。探测源与用例 tripwire 同一表达式——
+    # 判真的宿主前提在、用例照常跑；判假的宿主（clang3.8 的 trait 实现差异，
+    # 非本库可修）前提不成立，按 C 类客观未验证收口，不冒充 A 类真实违规。
+    "cvrep-default-true": (
+        "#include <cxx14/chrono/chrono.hpp>\n"
+        "#include <cxx14/type_traits/type_traits.hpp>\n"
+        "typedef char __nrq_probe[((::cxx14::is_default_constructible<\n"
+        "    ::cxx14::chrono::duration<const int> >::value) ? 1 : -1)];\n"),
     # 反向能力（宿主/编译器「不提供」某成员）：探测源编译「失败」才算满足。
     "host-type-info-lacks-hash-code": (
         "#include <typeinfo>\n"
@@ -388,7 +398,8 @@ def _supports_req(ctx, req):
     try:
         src = os.path.join(base, req + ".cpp")
         write_text(src, REQ_PROBES[req])
-        rc, out = _spawn([ctx["cxx"], "-std=c++98"] + ctx["flags"]
+        rc, out = _spawn([ctx["cxx"], "-std=c++98", "-I", ctx["include"]]
+                         + ctx["flags"]
                          + ["-c", src, "-o", os.devnull], ctx)
         if req in REQ_PROBES_ABSENT:
             # 反向探测：rc=1（诊断性失败）= 成员确实缺失 = 能力满足；

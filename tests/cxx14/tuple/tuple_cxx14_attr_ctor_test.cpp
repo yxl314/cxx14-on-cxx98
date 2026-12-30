@@ -90,7 +90,10 @@ TEST(TupleCxx14AttrCtor, TrailingCtorPassStillAcceptsStandardCalls)
   EXPECT_EQ(cx::get<0>(three), 3);
   EXPECT_EQ(cx::get<1>(three), 4L);
 
-  const cx::tuple<> empty;
+  // 2.0.0 v27（u16 clang 3.8 一手）：clang 3.8 对 C++14「const 默认初始化不再
+  // 要求 user-provided 默认构造」的放宽未实现（v22 typeindex const hash 同族，
+  // 当时未扫全仓）。`= {}` 为全标准合法形态，语义逐位不变。
+  const cx::tuple<> empty = {};
   (void)empty;
   const cx::tuple<int> t1(9);
   const cx::tuple<long> t2(10L);
