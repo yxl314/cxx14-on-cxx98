@@ -199,7 +199,15 @@ TEST(FunctionalCxx14ReturnType, MemFnReturnTypesMatchStd)
   EXPECT_EQ(c.f(arg), cxx14::mem_fn(&C::f)(cxx14::ref(c), arg));
   EXPECT_EQ(c.f(arg), std::mem_fn(&C::f)(c, arg));
   EXPECT_EQ(c.f(arg), std::mem_fn(&C::f)(&c, arg));
+  // 2.0.0 v23（u16 gcc5.4 make -k 面第三签名）：libstdc++ 5.x 的 _Mem_fn 对
+  // reference_wrapper 对象实参存在歧义重载集（call of ... is ambiguous，
+  // 本行 202:58 一手），GCC 6 起修复——宿主 std 实现缺陷时代面。本行为
+  // 宿主 std 对拍线（上方 cxx14::mem_fn(ref) 对拍线不动），gcc<6 摘除对拍、
+  // 不损本库承诺面。
+#if !(defined(__GNUC__) && !defined(__clang__) && \
+      (__GNUC__ * 100 + __GNUC_MINOR__) < 600)
   EXPECT_EQ(c.f(arg), std::mem_fn(&C::f)(std::ref(c), arg));
+#endif
 
 const C& cc = c;
 EXPECT_EQ(&c.value, &cxx14::mem_fn(&C::rf)(c));
