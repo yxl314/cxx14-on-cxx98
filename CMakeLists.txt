@@ -108,6 +108,13 @@ endif()
 set(CXX14_BUILD_TESTS "${BUILD_TESTING}")
 
 if(MSVC)
+  # 2.0.0 v25（w11 一手：D9025 正在重写"/W3"(用"/W4") @libs.cpp，cl×4
+  # 全档复现）：CMake MSVC 的 CMAKE_CXX_FLAGS 缺省 INIT 含 /W3，与库目标
+  # cxx14 的 target 级 /W4（src/CMakeLists.txt）同命令行相撞。老账本
+  # 全串注入形态下面本来就统一 /W4（v11 warn=0 成果的隐含前提）；runtests
+  # 旗标单一来源（覆盖式 FLAGS_RELEASE，不动 INIT）把该缺省残留显形化。
+  # 归一=缺省串 /W3→/W4（与库自身告警等级一致，只严不松、单级无碰撞）。
+  string(REPLACE "/W3" "/W4" CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS}")
   set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} /utf-8 /EHsc /std:c++14")
 endif()
 
