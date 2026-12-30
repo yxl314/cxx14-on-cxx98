@@ -47,7 +47,7 @@ TEST(TypeIndexCxx14Spec, TenNoexceptExpressionsMatchStd)
   const std_ti sa(int_info);
   const std_ti sb(int_info);
   const std_ti sc(long_info);
-  const cxx14_ti_hash h;
+  const cxx14_ti_hash h = {};  // v22：clang 3.8 系对 C++14 "constexpr 默认构造可默认初始化 const" 规则实现不全，显式 {} 全标准合法
   const std_ti_hash sh;
   (void)sh;
 
@@ -77,7 +77,7 @@ TEST(TypeIndexCxx14Spec, ThrowSpecMemberPointersBindAndCall)
   const cxx14_ti a(typeid(int));
   const cxx14_ti b(typeid(int));
   const cxx14_ti c(typeid(double));
-  const cxx14_ti_hash h;
+  const cxx14_ti_hash h = {};  // v22：clang 3.8 系对 C++14 "constexpr 默认构造可默认初始化 const" 规则实现不全，显式 {} 全标准合法
 
   EXPECT_TRUE((a.*eq)(b));
   EXPECT_FALSE((a.*ne)(b));

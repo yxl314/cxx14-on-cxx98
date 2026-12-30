@@ -223,8 +223,12 @@ TEST(FunctionalRValueCall, ConstReferenceWrapperRvalueArguments)
 TEST(FunctionalRValueCall, ReferenceWrapperNonConstLvalueMutable)
 {
   int value = 1;
+  // 2.0.0 v22（u26 asan+ubsan 面实测）：原实现 `cxx14::ref(*(new InOutUnary()))`
+  // 无 delete，LeakSanitizer 确定性报 1 字节泄漏（O2 因优化吞掉分配而假绿）。
+  // reference_wrapper 非拥有语义不依赖堆——改栈对象，用例语义逐位保持、泄漏归零。
+  functional_test::InOutUnary target;
   cxx14::reference_wrapper<functional_test::InOutUnary> writer =
-      cxx14::ref(*(new functional_test::InOutUnary()));
+      cxx14::ref(target);
   EXPECT_EQ(6, writer(value));
   EXPECT_EQ(6, value);
 }

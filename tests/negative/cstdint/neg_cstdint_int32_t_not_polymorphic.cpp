@@ -6,7 +6,9 @@
 
 // 的用例将不再命中 NEG-EXPECT，从而暴露「标量别名无多态面」契约回归。
 // （因而不可能多态）」；NEG-EXPECT 用语义等价的措辞无关并集。
-// NEG-EXPECT: not a pointer to class|not a class type|not polymorphic
+// NEG-EXPECT: not a pointer to class|not a class type|not polymorphic|is not a class
+//   （v22：c6/c7 clang 3.4.2 与 u16 clang 3.8 措辞="'int' is not a class"，
+//   拒绝行=NEG-LINE、方向正确，系候选族缺该最老 clang 变体；g++ 系全过。）
 #include <cxx14/cstdint.hpp>
 
 void neg_cstdint_int32_t_not_polymorphic()

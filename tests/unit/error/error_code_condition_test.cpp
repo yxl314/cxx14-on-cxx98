@@ -259,7 +259,7 @@ struct is_error_condition_enum<condition_enum> : public true_type
 
 // 2.0.0 v20（w7 #147 实测）：期望值不得硬编码全主机表长——缺宏宿主表随
 // 守卫集收缩（v19），期望必须与表格行守卫同源推导，否则该断言在缺宏宿主恒红。
-enum
+enum errc_mapping_expected_count
 {
   k_expected_errc_mappings = 0
 #ifdef EAFNOSUPPORT
