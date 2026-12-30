@@ -24,6 +24,15 @@ target_link_libraries(cxx14_gtest_main PUBLIC cxx14_gtest)
 if(CXX14_ATOMIC_LIBRARY)
   link_libraries(${CXX14_ATOMIC_LIBRARY})
 endif()
+# 2.0.0 v33（u16 一手 clang++ 8 格 `undefined reference __atomic_is_lock_free`
+# 链接红）：顶层 CXX14_STD_ATOMIC_LIBRARY 探测（std::atomic oracle 侧 ×
+# -std=c++14，clang≤3.8 不常量折叠 libstdc++5 的 is_lock_free）在 u16 已触发，
+# cfg 原文自证"oracle 参考侧测试目标链接 libatomic（atomic）"——但消费侧从未
+# 接线：探测说了、没人做。补接线；与第一探测同库时去重（同库重复 link 虽
+# 无害，账面干净）。作用域=本目录其后的测试可执行目标，正是符号引用方。
+if(CXX14_STD_ATOMIC_LIBRARY AND NOT CXX14_STD_ATOMIC_LIBRARY STREQUAL CXX14_ATOMIC_LIBRARY)
+  link_libraries(${CXX14_STD_ATOMIC_LIBRARY})
+endif()
 
 set(CXX14_TIMING_SENSITIVE_TESTS
     "unit/concurrency/thread_test.cpp"

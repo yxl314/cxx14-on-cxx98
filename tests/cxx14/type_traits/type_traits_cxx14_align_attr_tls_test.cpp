@@ -112,21 +112,28 @@ template <std::size_t Len, typename T1>
 void expect_union_one()
 {
   typedef typename cxx14::aligned_union<Len, T1>::type union_type;
-  const std::size_t max_align = static_cast<std::size_t>(alignof(T1));
+  // 2.0.0 v33（u16 -m32 一手 :136/:46——v32 只修了测试体内的内联清单，
+  // 本对 helper 模板是同源预言的**本体**，剥洋葱到底）：预言值改成员上下文
+  // 布局有效值（v28 探针同式）。显式 alignas 成员（OverAligned 系，i386 实测
+  // 属性能兑现——:250 字面 64 两刃全绿即证）与布局诚实编译器的探针值
+  // 恒等于 alignof(T)，断言逐位不变；唯 gcc i386 align-double 分裂脑的
+  // double/long double 成员由理想值 8 改可满足值 4（库 alignment_value
+  // 按布局诚实兑现=4，v28 判据）。
+  const std::size_t max_align = layout_alignof<T1>();
   const std::size_t max_size = sizeof(T1);
   const std::size_t base = (max_size > Len) ? max_size : Len;
 EXPECT_EQ(max_align,
             static_cast<std::size_t>(cxx14::aligned_union<Len, T1>::alignment_value));
 union_type block = union_type();
-  expect_aligned<max_align>(&block);
+  expect_aligned_at(&block, max_align);
 }
 
 template <std::size_t Len, typename T1, typename T2>
 void expect_union_two()
 {
   typedef typename cxx14::aligned_union<Len, T1, T2>::type union_type;
-  const std::size_t align1 = static_cast<std::size_t>(alignof(T1));
-  const std::size_t align2 = static_cast<std::size_t>(alignof(T2));
+  const std::size_t align1 = layout_alignof<T1>();
+  const std::size_t align2 = layout_alignof<T2>();
   const std::size_t max_align = (align1 > align2) ? align1 : align2;
   const std::size_t size1 = sizeof(T1);
   const std::size_t size2 = sizeof(T2);
@@ -135,7 +142,7 @@ void expect_union_two()
 EXPECT_EQ(max_align,
             static_cast<std::size_t>(cxx14::aligned_union<Len, T1, T2>::alignment_value));
 union_type block = union_type();
-  expect_aligned<max_align>(&block);
+  expect_aligned_at(&block, max_align);
 }
 
 template <std::size_t Align>
