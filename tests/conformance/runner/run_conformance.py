@@ -47,7 +47,14 @@ def compile_one(case, compiler, mode, std, out, repo):
                "/DCONFORMANCE_STD=" + ("1" if mode == "std" else "0"),
                *inc, str(case), "/Fe:" + str(out)]
     else:
-        cmd = [compiler, "-std=" + std, "-O2", "-Wall", "-Wextra", "-Werror",
+        # 2.0.0 v32（u16 一手 493 双红同根=GNU 分支缺 -pthread）：
+        # ①thread_atomic 双臂 undefined reference pthread_create（模板在
+        #   用户 TU 具化，链接期直调）；②future std 臂运行时 std::system_error
+        #   (-1)→terminate（libstdc++5.x 对 libpthread 为弱引用，glibc 合并
+        #   前旧宿主可执行文件不链即运行期裸失败）。u26/mac 等 glibc≥2.34
+        #   主机 pthread 符号在 libc 内无感——又一枚"只有老机踩得响"。
+        #   -pthread 为 GNU 族通行链接旗标，新主机 no-op；用例零改动契约不破。
+        cmd = [compiler, "-std=" + std, "-O2", "-pthread", "-Wall", "-Wextra", "-Werror",
                "-pedantic-errors", "-DCONFORMANCE_STD=" + ("1" if mode == "std" else "0"),
                *inc, str(case), "-o", str(out)]
     # 2.0.0 v30（u16 py3.5.2 一手 TypeError）：capture_output/text/errors 三个

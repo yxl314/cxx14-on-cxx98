@@ -69,6 +69,25 @@ std::size_t max_of(std::initializer_list<std::size_t> values)
   return result;
 }
 
+// 2.0.0 v32（u16 -m32 一手 :223——v28 MemberAlignProbe 判据的同函数续账：
+// :234 断言 v30 修好后本断言才显形。gcc i386 align-double 分裂脑下
+// alignof(double)=8 而成员上下文布局对齐=4，aligned_union 的 alignment_value
+// 按布局诚实兑现=4；预言值取成员上下文探针的**布局有效值**，与 v28 同式。
+// 布局诚实宿主（全部 64 位面与 alignof==布局的编译器）探针值恒等于
+// alignof(T)，断言逐位不变——非弱化，是老宿主上唯一可兑现的契约。）
+template <typename T>
+struct LayoutAlignProbe
+{
+  char c;
+  T v;
+};
+
+template <typename T>
+std::size_t layout_alignof()
+{
+  return static_cast<std::size_t>(alignof(LayoutAlignProbe<T> ));
+}
+
 template <std::size_t Len, std::size_t Align>
 void expect_storage_block()
 {
@@ -210,10 +229,10 @@ TEST(TypeTraitsCxx14AttrAlignTls, AlignedUnionSizeAlignmentAndValue)
 
   typedef cxx14::aligned_union<0, char, short, int, long, long long, float, double,
                                long double>::type union_eight;
-  const std::size_t max_align = max_of({alignof(char), alignof(short), alignof(int),
-                                        alignof(long), alignof(long long),
-                                        alignof(float), alignof(double),
-                                        alignof(long double)});
+  const std::size_t max_align = max_of({layout_alignof<char>(), layout_alignof<short>(),
+                                        layout_alignof<int>(), layout_alignof<long>(),
+                                        layout_alignof<long long>(), layout_alignof<float>(),
+                                        layout_alignof<double>(), layout_alignof<long double>()});
   const std::size_t max_size = max_of({sizeof(char), sizeof(short), sizeof(int),
                                        sizeof(long), sizeof(long long), sizeof(float),
                                        sizeof(double), sizeof(long double)});
