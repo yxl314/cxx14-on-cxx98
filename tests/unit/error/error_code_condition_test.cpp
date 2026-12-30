@@ -56,11 +56,21 @@ const errc_mapping errc_mappings[] =
 #ifdef EISCONN
   { static_cast<int>(cxx14::errc::already_connected), EISCONN },
 #endif
+#ifdef E2BIG
   { static_cast<int>(cxx14::errc::argument_list_too_long), E2BIG },
+#endif
+#ifdef EDOM
   { static_cast<int>(cxx14::errc::argument_out_of_domain), EDOM },
+#endif
+#ifdef EFAULT
   { static_cast<int>(cxx14::errc::bad_address), EFAULT },
+#endif
+#ifdef EBADF
   { static_cast<int>(cxx14::errc::bad_file_descriptor), EBADF },
+#endif
+#ifdef EPIPE
   { static_cast<int>(cxx14::errc::broken_pipe), EPIPE },
+#endif
 #ifdef ECONNABORTED
   { static_cast<int>(cxx14::errc::connection_aborted), ECONNABORTED },
 #endif
@@ -73,27 +83,57 @@ const errc_mapping errc_mappings[] =
 #ifdef ECONNRESET
   { static_cast<int>(cxx14::errc::connection_reset), ECONNRESET },
 #endif
+#ifdef EXDEV
   { static_cast<int>(cxx14::errc::cross_device_link), EXDEV },
+#endif
 #ifdef EDESTADDRREQ
   { static_cast<int>(cxx14::errc::destination_address_required), EDESTADDRREQ },
 #endif
+#ifdef EBUSY
   { static_cast<int>(cxx14::errc::device_or_resource_busy), EBUSY },
+#endif
+#ifdef ENOTEMPTY
   { static_cast<int>(cxx14::errc::directory_not_empty), ENOTEMPTY },
+#endif
+#ifdef ENOEXEC
   { static_cast<int>(cxx14::errc::executable_format_error), ENOEXEC },
+#endif
+#ifdef EEXIST
   { static_cast<int>(cxx14::errc::file_exists), EEXIST },
+#endif
+#ifdef EFBIG
   { static_cast<int>(cxx14::errc::file_too_large), EFBIG },
+#endif
+#ifdef ENAMETOOLONG
   { static_cast<int>(cxx14::errc::filename_too_long), ENAMETOOLONG },
+#endif
+#ifdef ENOSYS
   { static_cast<int>(cxx14::errc::function_not_supported), ENOSYS },
+#endif
 #ifdef EHOSTUNREACH
   { static_cast<int>(cxx14::errc::host_unreachable), EHOSTUNREACH },
 #endif
+#ifdef EILSEQ
   { static_cast<int>(cxx14::errc::illegal_byte_sequence), EILSEQ },
+#endif
+#ifdef ENOTTY
   { static_cast<int>(cxx14::errc::inappropriate_io_control_operation), ENOTTY },
+#endif
+#ifdef EINTR
   { static_cast<int>(cxx14::errc::interrupted), EINTR },
+#endif
+#ifdef EINVAL
   { static_cast<int>(cxx14::errc::invalid_argument), EINVAL },
+#endif
+#ifdef ESPIPE
   { static_cast<int>(cxx14::errc::invalid_seek), ESPIPE },
+#endif
+#ifdef EIO
   { static_cast<int>(cxx14::errc::io_error), EIO },
+#endif
+#ifdef EISDIR
   { static_cast<int>(cxx14::errc::is_a_directory), EISDIR },
+#endif
 #ifdef EMSGSIZE
   { static_cast<int>(cxx14::errc::message_size), EMSGSIZE },
 #endif
@@ -109,49 +149,93 @@ const errc_mapping errc_mappings[] =
 #ifdef ENOBUFS
   { static_cast<int>(cxx14::errc::no_buffer_space), ENOBUFS },
 #endif
+#ifdef ECHILD
   { static_cast<int>(cxx14::errc::no_child_process), ECHILD },
+#endif
+#ifdef ENOLCK
   { static_cast<int>(cxx14::errc::no_lock_available), ENOLCK },
+#endif
+#ifdef ENOMSG
   { static_cast<int>(cxx14::errc::no_message), ENOMSG },
+#endif
 #ifdef ENOPROTOOPT
   { static_cast<int>(cxx14::errc::no_protocol_option), ENOPROTOOPT },
 #endif
+#ifdef ENOSPC
   { static_cast<int>(cxx14::errc::no_space_on_device), ENOSPC },
+#endif
+#ifdef ENXIO
   { static_cast<int>(cxx14::errc::no_such_device_or_address), ENXIO },
+#endif
+#ifdef ENODEV
   { static_cast<int>(cxx14::errc::no_such_device), ENODEV },
+#endif
+#ifdef ENOENT
   { static_cast<int>(cxx14::errc::no_such_file_or_directory), ENOENT },
+#endif
+#ifdef ESRCH
   { static_cast<int>(cxx14::errc::no_such_process), ESRCH },
+#endif
+#ifdef ENOTDIR
   { static_cast<int>(cxx14::errc::not_a_directory), ENOTDIR },
+#endif
 #ifdef ENOTSOCK
   { static_cast<int>(cxx14::errc::not_a_socket), ENOTSOCK },
 #endif
 #ifdef ENOTCONN
   { static_cast<int>(cxx14::errc::not_connected), ENOTCONN },
 #endif
+#ifdef ENOMEM
   { static_cast<int>(cxx14::errc::not_enough_memory), ENOMEM },
+#endif
 #ifdef EINPROGRESS
   { static_cast<int>(cxx14::errc::operation_in_progress), EINPROGRESS },
 #endif
+#ifdef EPERM
   { static_cast<int>(cxx14::errc::operation_not_permitted), EPERM },
+#endif
 #ifdef EOPNOTSUPP
   { static_cast<int>(cxx14::errc::operation_not_supported), EOPNOTSUPP },
 #endif
 #ifdef EWOULDBLOCK
   { static_cast<int>(cxx14::errc::operation_would_block), EWOULDBLOCK },
 #endif
+#ifdef EACCES
   { static_cast<int>(cxx14::errc::permission_denied), EACCES },
+#endif
 #ifdef EPROTONOSUPPORT
   { static_cast<int>(cxx14::errc::protocol_not_supported), EPROTONOSUPPORT },
 #endif
+#ifdef EROFS
   { static_cast<int>(cxx14::errc::read_only_file_system), EROFS },
+#endif
+#ifdef EDEADLK
   { static_cast<int>(cxx14::errc::resource_deadlock_would_occur), EDEADLK },
+#endif
+#ifdef EAGAIN
   { static_cast<int>(cxx14::errc::resource_unavailable_try_again), EAGAIN },
+#endif
+#ifdef ERANGE
   { static_cast<int>(cxx14::errc::result_out_of_range), ERANGE },
+#endif
+#ifdef ETIMEDOUT
   { static_cast<int>(cxx14::errc::timed_out), ETIMEDOUT },
+#endif
+#ifdef ENFILE
   { static_cast<int>(cxx14::errc::too_many_files_open_in_system), ENFILE },
+#endif
+#ifdef EMFILE
   { static_cast<int>(cxx14::errc::too_many_files_open), EMFILE },
+#endif
+#ifdef EMLINK
   { static_cast<int>(cxx14::errc::too_many_links), EMLINK },
+#endif
+#ifdef ELOOP
   { static_cast<int>(cxx14::errc::too_many_symbolic_link_levels), ELOOP },
+#endif
+#ifdef EPROTOTYPE
   { static_cast<int>(cxx14::errc::wrong_protocol_type), EPROTOTYPE }
+#endif
 };
 
 const int errc_mapping_count = static_cast<int>(sizeof(errc_mappings) / sizeof(errc_mappings[0]));
