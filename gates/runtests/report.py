@@ -188,8 +188,14 @@ class Report(object):
         plans = {combo 名: {"registered": 全量注册数, "scheduled": 本轮数}}
         （由 runner.plan_tasks 给出；缺省时按实跑结果反推）。
         """
-        plans = plans or {}
         by_name = dict((row.name, row) for row in self.rows)
+        seen = self._fold_cases(by_name, results)
+        self._fold_plans(by_name, plans or {}, seen)
+        self._seal_test_rc()
+        return self
+
+    def _fold_cases(self, by_name, results):
+        """逐用例累加实跑数/通过/失败/耗时/日志；返回「有结果」的 combo 名。"""
         seen = set()
         for res in results:
             row = by_name.get(res.combo)
@@ -203,6 +209,10 @@ class Report(object):
                 row.fails += 1
             row.sec += res.seconds
             row.logs.setdefault("ctest", res.log)
+        return seen
+
+    def _fold_plans(self, by_name, plans, seen):
+        """账本列：reg= 全量注册数；plan 说这格没用例可跑时留一条备注。"""
         for name in sorted(plans):
             row = by_name.get(name)
             if row is None:
@@ -211,13 +221,15 @@ class Report(object):
             row.reg = int(plan.get("registered", row.reg))
             if plan.get("scheduled") == 0 and name not in seen:
                 row.notes.append("ctest 无用例可跑")
+
+    def _seal_test_rc(self):
+        """收尾两列：reg 缺账时按实跑数记账；跑过的格有红=1、全绿=0。"""
         for row in self.rows:
             if row.scheduled and not row.reg:
                 row.reg = row.scheduled       # 无 plan 时按实跑数记账
             # 跑过用例的格：ctest 段 rc = 有红=1，全绿=0
             if row.scheduled:
                 row.rc_ctest = 1 if row.fails else 0
-        return self
 
     # ---- 渲染 ----
 

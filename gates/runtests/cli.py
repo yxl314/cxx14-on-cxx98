@@ -19,6 +19,10 @@ combo 名加 `-san` 后缀（sanitizer 产物与普通格目录分开，混用�
 （cl sanitizer 不在承诺面）。test 阶段对 san 格注入 UBSAN_OPTIONS/
 ASAN_OPTIONS 环境（见 runner 模块头）。
 
+宿主要件类的**已知局限**（`--san asan --bits 32` 需另装 32 位版 asan
+运行库；`--cxx clang*` × Windows MSVC-ABI 需在 vcvars 环境内运行）写在
+builder 模块头，两处不重复维护。
+
 退出码：0 全绿；1 有红格（fail-soft，红格不中断其它格）；2 用法/环境错误。
 """
 
@@ -28,6 +32,7 @@ import argparse
 import os
 import shutil
 import sys
+from collections import namedtuple
 
 from . import builder
 from . import combos as combos_mod
@@ -266,8 +271,40 @@ def check_states(pairs, want_src_id, strict, rep):
     return bad
 
 
-def do_build(args, extra):
-    """build 阶段编排；返回 (Report, 退出码或 None)（None=继续跑 test）。"""
+BuildPlan = namedtuple("BuildPlan",
+                       "root bld_root logs combos san cmake cmake_ver "
+                       "infra plat jobs toolchains")
+
+
+def plan_toolchains(combos, san, pre_hook):
+    """逐 combo 解析工具链；返回 ({combo 名: Toolchain}, 错误消息或 None)。
+
+    先解析后执行的分工：别名冲突/路径不存在/san×cl 不支持都是**参数级**
+    错误，必须在开跑前退码 2（否则矩阵跑到一半才炸出半串红格）；MSVC 缺
+    pre-hook 只是**警告**，因为用户可能已经在 Developer 命令行里跑了。
+    """
+    toolchains = {}
+    for combo in combos:
+        tc, err = toolchain.resolve_cxx(combo.cxx, combo.bits)
+        if err:
+            return None, err
+        if san and tc.is_msvc:
+            # cl 的 sanitizer 不在承诺面：参数级拒绝，不进矩阵
+            return None, toolchain.san_msvc_error(combo.name)
+        toolchains[combo.name] = tc
+        if tc.is_msvc and not pre_hook:
+            say("  ! %s: MSVC 需要 vcvars 环境，建议 --pre-hook "
+                "\"vcvarsall.bat x64|x86\"（否则大概率 configure 失败）"
+                % combo.name)
+    return toolchains, None
+
+
+def build_plan(args):
+    """算齐 build 的全部前置决定项；返回 (BuildPlan 或 None, 码或 None)。
+
+    所有**参数级/环境级**判定集中在这里：一旦进入执行阶段就该 fail-soft
+    跑完整张矩阵（红格不中断其它格），不该再因「参数写错」中途退出。
+    """
     root, bld_root, logs = resolve_paths(args)
     san, san_err = toolchain.parse_san(getattr(args, "san", ""))
     if san_err:
@@ -292,57 +329,71 @@ def do_build(args, extra):
     except ValueError as exc:
         say("[runtests] 参数错误：%s" % exc)
         return None, EXIT_USAGE
-    plat = toolchain.platform_name()
-    jobs = args.jobs or default_jobs()
+    toolchains, tc_err = plan_toolchains(combos, san, args.pre_hook)
+    if tc_err:
+        say("[runtests] 参数错误：%s" % tc_err)
+        return None, EXIT_USAGE
+    plan = BuildPlan(root=root, bld_root=bld_root, logs=logs, combos=combos,
+                     san=san, cmake=cmake, cmake_ver=cmake_ver, infra=infra,
+                     plat=toolchain.platform_name(),
+                     jobs=args.jobs or default_jobs(), toolchains=toolchains)
+    return plan, None
 
-    # 工具链解析先行：参数级错误（别名冲突/路径不存在）直接退出码 2，
-    # 不等到执行阶段才炸出半串红格。
-    toolchains = {}
-    for combo in combos:
-        tc, err = toolchain.resolve_cxx(combo.cxx, combo.bits)
-        if err:
-            say("[runtests] 参数错误：%s" % err)
-            return None, EXIT_USAGE
-        if san and tc.is_msvc:
-            # cl 的 sanitizer 不在承诺面：参数级错误直接退出码 2，不进矩阵
-            say("[runtests] 参数错误：%s" % toolchain.san_msvc_error(
-                combo.name))
-            return None, EXIT_USAGE
-        toolchains[combo.name] = tc
-        if tc.is_msvc and not args.pre_hook:
-            say("  ! %s: MSVC 需要 vcvars 环境，建议 --pre-hook "
-                "\"vcvarsall.bat x64|x86\"（否则大概率 configure 失败）"
-                % combo.name)
 
-    rep = report_mod.Report(logs=logs)
+def announce_build(plan):
+    """矩阵摘要两行：执行环境一行，本次展开的格子清单一行。"""
     say("runtests build：cmake=%s (%d.%d) infra=%s san=%s jobs=%d(总核预算"
         ") 平台=%s 源根=%s"
-        % (cmake, cmake_ver[0], cmake_ver[1], infra, ",".join(san) or "off",
-           jobs, plat, root))
+        % (plan.cmake, plan.cmake_ver[0], plan.cmake_ver[1], plan.infra,
+           ",".join(plan.san) or "off", plan.jobs, plan.plat, plan.root))
     say("展开组合 %d 格：%s"
-        % (len(combos), ", ".join(c.name for c in combos)))
-    for combo in combos:
-        bld = combo_dir(bld_root, combo)
-        generator = (args.generator
-                     or toolchain.pick_generator(
-                         toolchains[combo.name].family, plat))
-        say("- %s  [%s]" % (combo.name, generator))
-        res = builder.build_combo(
-            combo, root, bld, logs, cmake, toolchains[combo.name],
-            infra=infra, generator=generator, extra=extra,
-            pre_hook=args.pre_hook or None, jobs=jobs,
-            fresh=getattr(args, "fresh", False), dry=args.dry_run, say=say,
-            plat=plat, cmake_ver=cmake_ver)
-        if args.dry_run:
-            continue
-        row = rep.add_build_result(res)
-        say("  rc cfg=%s build=%s 产物预检=%s warn=%d sec=%d"
-            % (report_mod.rc_text(res.rc_cfg),
-               report_mod.rc_text(res.rc_build),
-               "ok" if res.artifacts_ok else "FAIL", row.warn,
-               int(round(res.seconds))))
-        for note in res.notes:
-            say("  · %s" % note)
+        % (len(plan.combos), ", ".join(c.name for c in plan.combos)))
+
+
+def report_build_row(res, row):
+    """一格 build 的记账行：三个 rc、产物预检、warn 计数、耗时 + 备注。"""
+    say("  rc cfg=%s build=%s 产物预检=%s warn=%d sec=%d"
+        % (report_mod.rc_text(res.rc_cfg),
+           report_mod.rc_text(res.rc_build),
+           "ok" if res.artifacts_ok else "FAIL", row.warn,
+           int(round(res.seconds))))
+    for note in res.notes:
+        say("  · %s" % note)
+
+
+def build_one(args, extra, plan, combo, rep):
+    """单格：选生成器 → builder.build_combo → 登记进 Report。
+
+    dry-run 不登记也不出记账行（没有 rc 与日志可记），返回 (res, None)；
+    命令行的展开由 builder.build_combo 的 say 回调负责。
+    """
+    bld = combo_dir(plan.bld_root, combo)
+    generator = (args.generator
+                 or toolchain.pick_generator(
+                     plan.toolchains[combo.name].family, plan.plat))
+    say("- %s  [%s]" % (combo.name, generator))
+    res = builder.build_combo(
+        combo, plan.root, bld, plan.logs, plan.cmake,
+        plan.toolchains[combo.name], infra=plan.infra, generator=generator,
+        extra=extra, pre_hook=args.pre_hook or None, jobs=plan.jobs,
+        fresh=getattr(args, "fresh", False), dry=args.dry_run, say=say,
+        plat=plan.plat, cmake_ver=plan.cmake_ver)
+    if args.dry_run:
+        return res, None
+    return res, rep.add_build_result(res)
+
+
+def do_build(args, extra):
+    """build 阶段编排；返回 (Report, 退出码或 None)（None=继续跑 test）。"""
+    plan, code = build_plan(args)
+    if code is not None:
+        return None, code
+    rep = report_mod.Report(logs=plan.logs)
+    announce_build(plan)
+    for combo in plan.combos:
+        res, row = build_one(args, extra, plan, combo, rep)
+        if row is not None:
+            report_build_row(res, row)
     if args.dry_run:
         if extra:
             say("透传 cmake 参数：%s" % " ".join(extra))
@@ -351,50 +402,84 @@ def do_build(args, extra):
     return rep, None
 
 
+def select_test_pairs(args, bld_root):
+    """test 子命令的选格：--all 扫盘 / --combos 点名；返回 (pairs, 码或None)。
+
+    点名 + --san 时把 san 开关位套到每格，定位 `<combo>-san` 目录（与
+    build 侧同一个拼接入口，两阶段不会漂）；--all 扫出来的目录名本身就带
+    `-san` 位，所以不需要再给 --san。
+    """
+    san, san_err = toolchain.parse_san(getattr(args, "san", ""))
+    if san_err:
+        say("[runtests] 参数错误：%s" % san_err)
+        return None, EXIT_USAGE
+    if getattr(args, "all", False):
+        selected = discover_combos(bld_root)
+        if not selected:
+            say("[runtests] %s 下没有带 state 的 combo（先 build 或给 "
+                "--combos）" % bld_root)
+            return None, EXIT_USAGE
+    else:
+        selected, err = combos_mod.parse_combo_names(args.combos or "",
+                                                     san=san)
+        if err:
+            say("[runtests] 参数错误：test 需要 --combos A,B 或 --all"
+                "（%s）" % err)
+            return None, EXIT_USAGE
+    return [(c, combo_dir(bld_root, c)) for c in selected], None
+
+
+def fill_row_from_state(row, state, logs, combo):
+    """把 state 里的历史 rc 与构建日志折进 ComboRow（test-only 复原）。"""
+    rc = state.get("rc") or {}
+    row.rc_cfg = rc.get("cfg")
+    row.rc_build = rc.get("build")
+    row.build_ok = (row.rc_cfg == 0 and row.rc_build == 0)
+    build_log = builder.log_path(logs, combo, builder.BUILD_LOG)
+    if os.path.isfile(build_log):
+        row.logs["build"] = build_log
+        row.warn = builder.count_warnings(build_log)
+
+
+def rows_from_states(pairs, logs):
+    """test-only：从各格 state 复原报告行（没构建成功就留 BUILD-FAILED 备注）。
+
+    没有 state = 这格从没 build 过；rc 不全 0 = 构建不可信。两种都在此
+    直接记 BUILD-FAILED，不让 ctest 去产生「N tests failed (Not Run)」。
+    """
+    rep = report_mod.Report(logs=logs)
+    for combo, bld in pairs:
+        row = report_mod.ComboRow(combo, bld)
+        state = state_mod.read_state(bld)
+        if state:
+            fill_row_from_state(row, state, logs, combo)
+        else:
+            row.notes.append("无 state（未 build 过？）")
+        if not row.build_ok:
+            row.notes.append("ctest 记 BUILD-FAILED（无成功构建产物）")
+        rep.add_row(row)
+    return rep
+
+
+def test_dry_run(args, runnable, logs, jobs):
+    """test 的 dry-run：把每个单用例任务的实际命令铺开给人看，一条不执行。"""
+    tasks, _plans, _problems = runner.plan_tasks(
+        runnable, logs, ctest_args=args.ctest_args or None, say=say)
+    say("展开单用例任务 %d 个（schedule=%s，全局并发=%d）；样例前 5 条："
+        % (len(tasks), args.schedule, jobs))
+    for task in tasks[:5]:
+        say("  cd %s && %s" % (task["cwd"], " ".join(task["cmd"])))
+    say("（dry-run：未执行任何命令）")
+
+
 def do_test(args, rep, root, bld_root, logs, extra, pairs=None):
     """test 阶段编排（rep 已有 build 行时在其上追加；test 子命令自建）。"""
     if pairs is None:
-        names = args.combos or ""
-        san, san_err = toolchain.parse_san(getattr(args, "san", ""))
-        if san_err:
-            say("[runtests] 参数错误：%s" % san_err)
-            return rep, EXIT_USAGE
-        if getattr(args, "all", False):
-            # --all 扫出来的格自带 san 开关位（-san 目录名），不需要 --san
-            selected = discover_combos(bld_root)
-            if not selected:
-                say("[runtests] %s 下没有带 state 的 combo（先 build 或给 "
-                    "--combos）" % bld_root)
-                return rep, EXIT_USAGE
-        else:
-            # 点名 + --san：套用到每格，定位 <combo>-san 目录（build 侧同一
-            # 拼接入口，两阶段不会漂）
-            selected, err = combos_mod.parse_combo_names(names, san=san)
-            if err:
-                say("[runtests] 参数错误：test 需要 --combos A,B 或 --all"
-                    "（%s）" % err)
-                return rep, EXIT_USAGE
-        pairs = [(c, combo_dir(bld_root, c)) for c in selected]
-
+        pairs, code = select_test_pairs(args, bld_root)
+        if code is not None:
+            return rep, code
     if rep is None:
-        rep = report_mod.Report(logs=logs)
-        for combo, bld in pairs:
-            row = report_mod.ComboRow(combo, bld)
-            state = state_mod.read_state(bld)
-            if state:
-                rc = state.get("rc") or {}
-                row.rc_cfg = rc.get("cfg")
-                row.rc_build = rc.get("build")
-                row.build_ok = (row.rc_cfg == 0 and row.rc_build == 0)
-                build_log = builder.log_path(logs, combo, builder.BUILD_LOG)
-                if os.path.isfile(build_log):
-                    row.logs["build"] = build_log
-                    row.warn = builder.count_warnings(build_log)
-            else:
-                row.notes.append("无 state（未 build 过？）")
-            if not row.build_ok:
-                row.notes.append("ctest 记 BUILD-FAILED（无成功构建产物）")
-            rep.add_row(row)
+        rep = rows_from_states(pairs, logs)
 
     jobs = args.jobs or default_jobs()
     src_id = state_mod.source_id(root)
@@ -407,13 +492,7 @@ def do_test(args, rep, root, bld_root, logs, extra, pairs=None):
         return rep, None              # 交给收尾：出表 + 按红格给退出码
 
     if args.dry_run:
-        tasks, _plans, _problems = runner.plan_tasks(
-            runnable, logs, ctest_args=args.ctest_args or None, say=say)
-        say("展开单用例任务 %d 个（schedule=%s，全局并发=%d）；样例前 5 条："
-            % (len(tasks), args.schedule, jobs))
-        for task in tasks[:5]:
-            say("  cd %s && %s" % (task["cwd"], " ".join(task["cmd"])))
-        say("（dry-run：未执行任何命令）")
+        test_dry_run(args, runnable, logs, jobs)
         return rep, EXIT_OK
 
     results, plans, problems = runner.run_combos(
@@ -440,7 +519,8 @@ def finish(args, rep, dry=False):
     return rep.exit_code()
 
 
-def cmd_list(args):
+def cmd_list(args, extra=None):
+    """`list` 子命令：扫 builddir 下各格的 state（extra 不用，签名统一）。"""
     _root, bld_root, _logs = resolve_paths(args)
     found = discover_combos(bld_root)
     if not found:
@@ -464,7 +544,8 @@ def cmd_list(args):
     return EXIT_OK
 
 
-def cmd_clean(args):
+def cmd_clean(args, extra=None):
+    """`clean` 子命令：删整个 builddir（必须 --yes，签名与其余处理器一致）。"""
     _root, bld_root, _logs = resolve_paths(args)
     if not args.yes:
         say("[runtests] 拒绝删除 %s：clean 必须显式加 --yes（防误删）"
@@ -478,7 +559,84 @@ def cmd_clean(args):
     return EXIT_OK
 
 
+def cmd_build(args, extra):
+    """`build` 处理器：只构建，出 rc 表与退出码。"""
+    rep, code = do_build(args, extra)
+    if code is not None:
+        return code
+    return finish(args, rep, dry=args.dry_run)
+
+
+def cmd_test(args, extra):
+    """`test` 处理器：只对已构建的格子跑 ctest（报告行从 state 复原）。"""
+    root, bld_root, logs = resolve_paths(args)
+    rep, code = do_test(args, None, root, bld_root, logs, extra)
+    if code is not None:
+        return code
+    return finish(args, rep, dry=args.dry_run)
+
+
+def tested_pairs(rep):
+    """run 的 test 段输入 = 构建成功的格；返回 (pairs, 被跳过的格名)。"""
+    return ([(row.combo, row.bld) for row in rep.rows if row.build_ok],
+            [row.name for row in rep.rows if not row.build_ok])
+
+
+def dry_run_pairs(args, bld_root):
+    """run --dry-run 的 test 段用哪几格：按同一套参数把 combo 名重算一遍。
+
+    dry-run 不留任何产物可扫，只能重新展开一次参数；参数级校验已由
+    do_build 判过，这里的重复解析不会再报错（错误位忽略是刻意的）。
+    """
+    built, _err = combos_mod.resolve_combos(
+        cxx=args.cxx, bits=args.bits, opt=args.opt,
+        names=args.combos or None,
+        san=toolchain.parse_san(getattr(args, "san", ""))[0])
+    return [(c, combo_dir(bld_root, c)) for c in (built or [])]
+
+
+def cmd_run(args, extra):
+    """`run` 处理器：build + test 一体（构建未通过的格不进 ctest）。"""
+    rep, code = do_build(args, extra)
+    if code is not None:
+        return code
+    root, bld_root, logs = resolve_paths(args)
+    if args.dry_run:
+        rep, code = do_test(args, rep, root, bld_root, logs, extra,
+                            pairs=dry_run_pairs(args, bld_root))
+        if code is not None:
+            return code
+        return finish(args, rep, dry=True)
+    pairs, skipped = tested_pairs(rep)
+    if skipped:
+        say("构建未通过的格跳过 ctest：%s" % ",".join(skipped))
+    if not pairs:
+        say("没有可测的格（全部构建失败）")
+        return finish(args, rep)
+    rep, code = do_test(args, rep, root, bld_root, logs, extra, pairs=pairs)
+    if code is not None:
+        return code
+    return finish(args, rep)
+
+
+# 子命令 → 处理器（统一签名 handler(args, extra)；extra = `--` 之后的透传段）
+CMD_HANDLERS = {
+    "build": cmd_build,
+    "test": cmd_test,
+    "run": cmd_run,
+    "list": cmd_list,
+    "clean": cmd_clean,
+}
+
+
 def main(argv=None):
+    """入口：`--` 透传自切 → 解析 → **表驱动**分发到子命令处理器。
+
+    表驱动而不是 if 分发链：子命令每多一个，if 链就多一个分支（自家审计
+    gates/common/tools_audit.py 的 PMD-COMPLEXITY 正是按分支计数）；处理器
+    统一成 `handler(args, extra)` 后，加子命令只是往 CMD_HANDLERS 添一行，
+    而透传切分与帮助入口仍然只有一处。
+    """
     argv = list(sys.argv[1:] if argv is None else argv)
     head, extra = split_passthrough(argv)
     parser = build_parser()
@@ -488,52 +646,8 @@ def main(argv=None):
         return EXIT_USAGE
     if extra:
         say("透传给 cmake 的尾段参数：%s" % " ".join(extra))
-
-    if args.cmd == "list":
-        return cmd_list(args)
-    if args.cmd == "clean":
-        return cmd_clean(args)
-
-    root, bld_root, logs = resolve_paths(args)
-    if args.cmd == "build":
-        rep, code = do_build(args, extra)
-        if code is not None:
-            return code
-        return finish(args, rep, dry=args.dry_run)
-
-    if args.cmd == "test":
-        rep, code = do_test(args, None, root, bld_root, logs, extra)
-        if code is not None:
-            return code
-        return finish(args, rep, dry=args.dry_run)
-
-    if args.cmd == "run":
-        rep, code = do_build(args, extra)
-        if code is not None:
-            return code
-        if args.dry_run:
-            built = combos_mod.resolve_combos(
-                cxx=args.cxx, bits=args.bits, opt=args.opt,
-                names=args.combos or None,
-                san=toolchain.parse_san(getattr(args, "san", ""))[0])[0] or []
-            pairs = [(c, combo_dir(bld_root, c)) for c in built]
-            rep, code = do_test(args, rep, root, bld_root, logs, extra,
-                                pairs=pairs)
-            if code is not None:
-                return code
-            return finish(args, rep, dry=True)
-        pairs = [(row.combo, row.bld) for row in rep.rows if row.build_ok]
-        skipped = [row.name for row in rep.rows if not row.build_ok]
-        if skipped:
-            say("构建未通过的格跳过 ctest：%s" % ",".join(skipped))
-        if not pairs:
-            say("没有可测的格（全部构建失败）")
-            return finish(args, rep)
-        rep, code = do_test(args, rep, root, bld_root, logs, extra,
-                            pairs=pairs)
-        if code is not None:
-            return code
-        return finish(args, rep)
-
-    say("[runtests] 未知子命令：%s" % args.cmd)   # pragma: no cover
-    return EXIT_USAGE                            # pragma: no cover
+    handler = CMD_HANDLERS.get(args.cmd)
+    if handler is None:
+        say("[runtests] 未知子命令：%s" % args.cmd)   # pragma: no cover
+        return EXIT_USAGE                            # pragma: no cover
+    return handler(args, extra)

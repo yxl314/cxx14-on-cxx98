@@ -13,6 +13,17 @@
       （重复同名 -D 后者覆盖前者，-m32 会静默丢失 = 同坑变体）。
     * `-- <透传>` 尾段原样追加在 configure 参数末尾（用户逃生口，如
       -DCMAKE_AR=...）；本工具不解释其内容。
+    * 已知局限（宿主要件类，报红先排这两条再怀疑矩阵）：
+      - `--san asan --bits 32`：asan 的 **32 位版**运行库要另装
+        （Debian/Ubuntu `lib32libasan-*`）。缺它时 32 位格在**链接期**报
+        `cannot find -lasan`；multilib 只保证 -m32 能编，编得过≠链得过。
+      - `--cxx clang*` × Windows MSVC-ABI：需在 **vcvars 环境内**运行
+        （standalone clang 的链接依赖 MSVC 的 LIB/LIBPATH：oldnames.lib、
+        msvcrtd.lib）；缺环境时 CMakeTestCCompiler 的 lld-link 一手报错
+        在案（w11 2026-12-30）。两形态都可用：`--pre-hook "vcvarsall.bat
+        x64"`，或直接在已初始化的 Developer 命令行里跑（父环境继承）。
+        本包钉 C 驱动（铁律 6）只解决「C 探到 MSVC cl 的混树」，不代替
+        环境初始化。
     * 产物存在性预检：build rc=0 后仍以 `ctest -N` 能列出用例为准；
       configure/build 失败或列不出用例 → 该格 ctest 记 BUILD-FAILED，
       绝不产生「N tests failed (Not Run)」的假象。
@@ -102,6 +113,12 @@ def cmake_args_for(combo, tc, infra="ON", generator=None,
     if generator:
         args += ["-G", generator]
     defines = dict(toolchain.bits_defines(tc.family, combo.bits))
+    c_pin = toolchain.c_compiler_for(tc)
+    if c_pin:
+        # clang 族同族钉 C 驱动（toolchain 模块头铁律 6，win11 混树一手
+        # 根修）。走 defines 字典 = 排在 extra 透传**之前**：用户显式给
+        # `-- -DCMAKE_C_COMPILER=…` 时靠 cmake 的 last-wins 覆盖内置值。
+        defines["CMAKE_C_COMPILER"] = c_pin
     san_link = toolchain.san_linker_flags(combo.san)
     if san_link:
         # sanitizer 链接段与 -m32 合并进同一个 -DCMAKE_EXE_LINKER_FLAGS
@@ -200,6 +217,57 @@ def make_state(combo, tc, cmake, generator, infra, extra, res, root):
     }
 
 
+def show_plan(bld, cfg_cmd, bld_cmd, pre_hook, plat, say):
+    """dry-run 的三行打印：cfg / build / state 落点（人工可整行复制复跑）。"""
+    # 打印的必须是**真正会执行的那一条**：带 pre-hook 时执行的是整串
+    # shell 链（hook && cmake），只打印内层 cmake 会误导人工复跑。
+    shown_cfg = (toolchain.shell_chain(pre_hook, cfg_cmd, plat)
+                 if pre_hook else cfg_cmd)
+    shown_bld = (toolchain.shell_chain(pre_hook, bld_cmd, plat)
+                 if pre_hook else bld_cmd)
+    say("  [cfg   ] cd %s && %s"
+        % (bld, toolchain.display_cmd(shown_cfg, plat)))
+    say("  [build ] cd %s && %s"
+        % (bld, toolchain.display_cmd(shown_bld, plat)))
+    say("  [state ] %s" % os.path.join(bld, state_mod.STATE_FILE))
+
+
+def ensure_dirs(*paths):
+    """目录就绪（构建目录 + 日志目录）；已存在则跳过。"""
+    for path in paths:
+        if not os.path.isdir(path):
+            os.makedirs(path)
+
+
+def run_stages(res, cfg_cmd, bld_cmd, pre_hook, plat):
+    """configure →（成功才）build；rc / 耗时 / 备注记在 res 上。
+
+    configure 非 0 就不进 build：构建文件都没生成出来时，build 的 rc 只是
+    噪音，还会把「一个参数写错」写成两条红。
+    """
+    res.rc_cfg, sec = run_logged(cfg_cmd, res.bld, res.log_cfg,
+                                 pre_hook=pre_hook, plat=plat)
+    res.seconds += sec
+    if res.rc_cfg != 0:
+        res.notes.append("configure 失败（rc=%d），未进入 build" % res.rc_cfg)
+        return res
+    res.rc_build, sec = run_logged(bld_cmd, res.bld, res.log_build,
+                                   pre_hook=pre_hook, plat=plat)
+    res.seconds += sec
+    if res.rc_build != 0:
+        res.notes.append("build 失败（rc=%d）" % res.rc_build)
+    return res
+
+
+def check_artifacts(res, bld):
+    """两阶段都 rc=0 才做产物预检（假象防线见模块头）；结果记在 res 上。"""
+    if res.rc_cfg == 0 and res.rc_build == 0:
+        res.artifacts_ok, res.cases = precheck_artifacts(bld)
+        if not res.artifacts_ok:
+            res.notes.append("产物预检未通过（ctest -N 列不出用例）")
+    return res
+
+
 def build_combo(combo, root, bld, logs, cmake, tc, infra="ON",
                 generator=None, extra=None, pre_hook=None, jobs=1,
                 fresh=False, dry=False, say=None, plat=None,
@@ -220,44 +288,17 @@ def build_combo(combo, root, bld, logs, cmake, tc, infra="ON",
                                       cmake_ver=cmake_ver)
     if dry:
         res.notes.append("dry-run")
-        # 打印的必须是**真正会执行的那一条**：带 pre-hook 时执行的是整串
-        # shell 链（hook && cmake），只打印内层 cmake 会误导人工复跑。
-        shown_cfg = (toolchain.shell_chain(pre_hook, cfg_cmd, plat)
-                     if pre_hook else cfg_cmd)
-        shown_bld = (toolchain.shell_chain(pre_hook, bld_cmd, plat)
-                     if pre_hook else bld_cmd)
         if say:
-            say("  [cfg   ] cd %s && %s"
-                % (bld, toolchain.display_cmd(shown_cfg, plat)))
-            say("  [build ] cd %s && %s"
-                % (bld, toolchain.display_cmd(shown_bld, plat)))
-            say("  [state ] %s" % os.path.join(bld, state_mod.STATE_FILE))
+            show_plan(bld, cfg_cmd, bld_cmd, pre_hook, plat, say)
         return res
 
     if fresh and os.path.isdir(bld):
         shutil.rmtree(bld, ignore_errors=True)
-    for path in (bld, logs):
-        if not os.path.isdir(path):
-            os.makedirs(path)
+    ensure_dirs(bld, logs)
     res.log_cfg = log_path(logs, combo, CFG_LOG)
     res.log_build = log_path(logs, combo, BUILD_LOG)
-
-    res.rc_cfg, sec = run_logged(cfg_cmd, bld, res.log_cfg,
-                                 pre_hook=pre_hook, plat=plat)
-    res.seconds += sec
-    if res.rc_cfg != 0:
-        res.notes.append("configure 失败（rc=%d），未进入 build" % res.rc_cfg)
-    else:
-        res.rc_build, sec = run_logged(bld_cmd, bld, res.log_build,
-                                       pre_hook=pre_hook, plat=plat)
-        res.seconds += sec
-        if res.rc_build != 0:
-            res.notes.append("build 失败（rc=%d）" % res.rc_build)
-
-    if res.rc_cfg == 0 and res.rc_build == 0:
-        res.artifacts_ok, res.cases = precheck_artifacts(bld)
-        if not res.artifacts_ok:
-            res.notes.append("产物预检未通过（ctest -N 列不出用例）")
+    run_stages(res, cfg_cmd, bld_cmd, pre_hook, plat)
+    check_artifacts(res, bld)
     state_mod.write_state(bld, make_state(combo, tc, cmake, generator,
                                           infra, extra, res, root))
     return res

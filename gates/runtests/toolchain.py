@@ -21,6 +21,13 @@
 5. `cmake --build -jN` 是 **3.8 才引入**的（u16×cmake3.5.1 实测
    `Unknown argument -j2` 全格 build rc=1）；cmake<3.8 的并行一律走
    原生透传尾段 `cmake --build . -- -jN`（Ninja/make 都吃，2.8 起成立）。
+6. clang 族必须**同族钉 C 驱动**：只给 `-DCMAKE_CXX_COMPILER=clang++`
+    时 CMake 会自己探一个 C 编译器，Windows 上 standalone LLVM 探到的是
+    MSVC 的 cl（MSVC-ABI 混树，win11 一手 cfg=1）；故 clang/clang++/
+    clang-cl 一律自动补 `-DCMAKE_C_COMPILER=<同目录同族 clang>`（见
+    c_compiler_for）。g++/cl 族**不内置**：gcc 族两侧同族概率高且 clang
+    宿主有自己的语义，cl 族的 C 驱动本来就归 vcvars 环境管。
+    用户 `-- -DCMAKE_C_COMPILER=…` 透传排在后面，last-wins 覆盖内置值。
 """
 
 from __future__ import absolute_import
@@ -121,6 +128,36 @@ def resolve_cxx(spec, bits):
         return Toolchain(spec, spec, _family_by_name(spec), int(bits)), None
     return None, ("未知编译器别名 %r（可用：%s；也可直接给可执行文件路径）"
                   % (spec, "/".join(sorted(CC_ALIASES))))
+
+
+# clang 族的同族 C 驱动名（键 = --cxx basename 去掉 .exe 后小写）。
+# clang-cl 的 C++/C 共用同一驱动（CMake 按文件后缀分派），故指向自身。
+CLANG_C_DRIVER = {"clang": "clang", "clang++": "clang",
+                  "clang-cl": "clang-cl"}
+
+
+def c_compiler_for(tc):
+    """clang 族要钉的同族 C 驱动（`-DCMAKE_C_COMPILER=` 的取值）；其余 None。
+
+    为什么只钉 clang 族：只给 CXX_COMPILER 时 CMake 自己去探 C 编译器，
+    Windows standalone LLVM 探到的是 MSVC 的 cl —— C++ 走 LLVM、C 走
+    MSVC 的混树在 win11 实测 configure 就红（ABI/运行库探测互相打脸）。
+    「同目录」是关键：机器上同时有系统 clang 与 LLVM 目录里的 clang++ 时，
+    必须用用户点名的那一份旁边的 clang，不能靠 PATH 再撞一次运气。
+
+    gcc/g++ 与 cl 族返回 None（模块头铁律 6）：g++ 侧同族概率高、clang
+    宿主的 gcc 有独立语义；cl 的 C 驱动由 vcvars 环境决定，命令行不该抢。
+    """
+    name = os.path.basename(str(tc.exe or "")).lower()
+    if name.endswith(".exe"):
+        name = name[:-4]
+    target = CLANG_C_DRIVER.get(name)
+    if target is None:
+        return None
+    directory = os.path.dirname(str(tc.exe or ""))
+    if not directory:
+        return target                    # 裸别名：C 驱动同样交给 PATH 找
+    return os.path.join(directory, target)
 
 
 def opt_flag(family, opt):
