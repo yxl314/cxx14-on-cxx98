@@ -58,88 +58,189 @@ struct is_error_condition_enum : public false_type
 {
 };
 
+// 2.0.0 v17（w7 mingw-w64 4.5.4-era 宿主头实测）：errno 宏按宿主能力可选提供——
+// 老 mingw-w64 头无网络族映射（EADDRINUSE 等 24 宏缺失即编译墙）。errc 枚举成员
+// 统一 #ifdef 守卫（原 EBADMSG/EPROTO/ETIME 等 10 项先例的推广）：宏存在的主机
+// 枚举集合与修复前逐位一致（零行为漂移），缺宏主机该成员不提供=能力子集降级，
+// 与 std 对宿主可选错误码的处理语义一致。枚举项文本与顺序保持不动。
 struct errc
 {
   enum _enum
     {
+#ifdef EAFNOSUPPORT
       address_family_not_supported = 		EAFNOSUPPORT,
+#endif
+#ifdef EADDRINUSE
       address_in_use = 				EADDRINUSE,
+#endif
+#ifdef EADDRNOTAVAIL
       address_not_available = 			EADDRNOTAVAIL,
+#endif
+#ifdef EISCONN
       already_connected = 			EISCONN,
+#endif
+#ifdef E2BIG
       argument_list_too_long = 			E2BIG,
+#endif
+#ifdef EDOM
       argument_out_of_domain = 			EDOM,
+#endif
+#ifdef EFAULT
       bad_address = 				EFAULT,
+#endif
+#ifdef EBADF
       bad_file_descriptor = 			EBADF,
+#endif
 
 #ifdef EBADMSG
       bad_message = 				EBADMSG,
 #endif
 
+#ifdef EPIPE
       broken_pipe = 				EPIPE,
+#endif
+#ifdef ECONNABORTED
       connection_aborted = 			ECONNABORTED,
+#endif
+#ifdef EALREADY
       connection_already_in_progress = 		EALREADY,
+#endif
+#ifdef ECONNREFUSED
       connection_refused = 			ECONNREFUSED,
+#endif
+#ifdef ECONNRESET
       connection_reset = 			ECONNRESET,
+#endif
+#ifdef EXDEV
       cross_device_link = 			EXDEV,
+#endif
+#ifdef EDESTADDRREQ
       destination_address_required = 		EDESTADDRREQ,
+#endif
+#ifdef EBUSY
       device_or_resource_busy = 		EBUSY,
+#endif
+#ifdef ENOTEMPTY
       directory_not_empty = 			ENOTEMPTY,
+#endif
+#ifdef ENOEXEC
       executable_format_error = 		ENOEXEC,
+#endif
+#ifdef EEXIST
       file_exists = 	       			EEXIST,
+#endif
+#ifdef EFBIG
       file_too_large = 				EFBIG,
+#endif
+#ifdef ENAMETOOLONG
       filename_too_long = 			ENAMETOOLONG,
+#endif
+#ifdef ENOSYS
       function_not_supported = 			ENOSYS,
+#endif
+#ifdef EHOSTUNREACH
       host_unreachable = 			EHOSTUNREACH,
+#endif
 
 #ifdef EIDRM
       identifier_removed = 			EIDRM,
 #endif
 
+#ifdef EILSEQ
       illegal_byte_sequence = 			EILSEQ,
+#endif
+#ifdef ENOTTY
       inappropriate_io_control_operation = 	ENOTTY,
+#endif
+#ifdef EINTR
       interrupted = 				EINTR,
+#endif
+#ifdef EINVAL
       invalid_argument = 			EINVAL,
+#endif
+#ifdef ESPIPE
       invalid_seek = 				ESPIPE,
+#endif
+#ifdef EIO
       io_error = 				EIO,
+#endif
+#ifdef EISDIR
       is_a_directory = 				EISDIR,
+#endif
+#ifdef EMSGSIZE
       message_size = 				EMSGSIZE,
+#endif
+#ifdef ENETDOWN
       network_down = 				ENETDOWN,
+#endif
+#ifdef ENETRESET
       network_reset = 				ENETRESET,
+#endif
+#ifdef ENETUNREACH
       network_unreachable = 			ENETUNREACH,
+#endif
+#ifdef ENOBUFS
       no_buffer_space = 			ENOBUFS,
+#endif
+#ifdef ECHILD
       no_child_process = 			ECHILD,
+#endif
 
 #ifdef ENOLINK
       no_link = 				ENOLINK,
 #endif
 
+#ifdef ENOLCK
       no_lock_available = 			ENOLCK,
+#endif
 
 #ifdef ENODATA
       no_message_available = 			ENODATA, 
 #endif
 
+#ifdef ENOMSG
       no_message = 				ENOMSG, 
+#endif
+#ifdef ENOPROTOOPT
       no_protocol_option = 			ENOPROTOOPT,
+#endif
+#ifdef ENOSPC
       no_space_on_device = 			ENOSPC,
+#endif
 
 #ifdef ENOSR
       no_stream_resources = 			ENOSR,
 #endif
 
+#ifdef ENXIO
       no_such_device_or_address = 		ENXIO,
+#endif
+#ifdef ENODEV
       no_such_device = 				ENODEV,
+#endif
+#ifdef ENOENT
       no_such_file_or_directory = 		ENOENT,
+#endif
+#ifdef ESRCH
       no_such_process = 			ESRCH,
+#endif
+#ifdef ENOTDIR
       not_a_directory = 			ENOTDIR,
+#endif
+#ifdef ENOTSOCK
       not_a_socket = 				ENOTSOCK,
+#endif
 
 #ifdef ENOSTR
       not_a_stream = 				ENOSTR,
 #endif
 
+#ifdef ENOTCONN
       not_connected = 				ENOTCONN,
+#endif
+#ifdef ENOMEM
       not_enough_memory = 			ENOMEM,
+#endif
 
 #ifdef ENOTSUP
       not_supported = 				ENOTSUP,
@@ -149,26 +250,46 @@ struct errc
       operation_canceled = 			ECANCELED,
 #endif
 
+#ifdef EINPROGRESS
       operation_in_progress = 			EINPROGRESS,
+#endif
+#ifdef EPERM
       operation_not_permitted = 		EPERM,
+#endif
+#ifdef EOPNOTSUPP
       operation_not_supported = 		EOPNOTSUPP,
+#endif
+#ifdef EWOULDBLOCK
       operation_would_block = 			EWOULDBLOCK,
+#endif
 
 #if defined(EOWNERDEAD)
       owner_dead = 				EOWNERDEAD,
 #endif
 
+#ifdef EACCES
       permission_denied = 			EACCES,
+#endif
 
 #if defined(EPROTO)
       protocol_error = 				EPROTO,
 #endif
 
+#ifdef EPROTONOSUPPORT
       protocol_not_supported = 			EPROTONOSUPPORT,
+#endif
+#ifdef EROFS
       read_only_file_system = 			EROFS,
+#endif
+#ifdef EDEADLK
       resource_deadlock_would_occur = 		EDEADLK,
+#endif
+#ifdef EAGAIN
       resource_unavailable_try_again = 		EAGAIN,
+#endif
+#ifdef ERANGE
       result_out_of_range = 			ERANGE,
+#endif
 
 #if defined(ENOTRECOVERABLE)
       state_not_recoverable = 			ENOTRECOVERABLE,
@@ -182,11 +303,21 @@ struct errc
       text_file_busy = 				ETXTBSY,
 #endif
 
+#ifdef ETIMEDOUT
       timed_out = 				ETIMEDOUT,
+#endif
+#ifdef ENFILE
       too_many_files_open_in_system = 		ENFILE,
+#endif
+#ifdef EMFILE
       too_many_files_open = 			EMFILE,
+#endif
+#ifdef EMLINK
       too_many_links = 				EMLINK,
+#endif
+#ifdef ELOOP
       too_many_symbolic_link_levels = 		ELOOP,
+#endif
 
 #ifdef EOVERFLOW
       value_too_large = 			EOVERFLOW,
