@@ -257,9 +257,208 @@ struct is_error_condition_enum<condition_enum> : public true_type
 
 }
 
+// 2.0.0 v20（w7 #147 实测）：期望值不得硬编码全主机表长——缺宏宿主表随
+// 守卫集收缩（v19），期望必须与表格行守卫同源推导，否则该断言在缺宏宿主恒红。
+enum
+{
+  k_expected_errc_mappings = 0
+#ifdef EAFNOSUPPORT
+  + 1
+#endif
+#ifdef EADDRINUSE
+  + 1
+#endif
+#ifdef EADDRNOTAVAIL
+  + 1
+#endif
+#ifdef EISCONN
+  + 1
+#endif
+#ifdef E2BIG
+  + 1
+#endif
+#ifdef EDOM
+  + 1
+#endif
+#ifdef EFAULT
+  + 1
+#endif
+#ifdef EBADF
+  + 1
+#endif
+#ifdef EPIPE
+  + 1
+#endif
+#ifdef ECONNABORTED
+  + 1
+#endif
+#ifdef EALREADY
+  + 1
+#endif
+#ifdef ECONNREFUSED
+  + 1
+#endif
+#ifdef ECONNRESET
+  + 1
+#endif
+#ifdef EXDEV
+  + 1
+#endif
+#ifdef EDESTADDRREQ
+  + 1
+#endif
+#ifdef EBUSY
+  + 1
+#endif
+#ifdef ENOTEMPTY
+  + 1
+#endif
+#ifdef ENOEXEC
+  + 1
+#endif
+#ifdef EEXIST
+  + 1
+#endif
+#ifdef EFBIG
+  + 1
+#endif
+#ifdef ENAMETOOLONG
+  + 1
+#endif
+#ifdef ENOSYS
+  + 1
+#endif
+#ifdef EHOSTUNREACH
+  + 1
+#endif
+#ifdef EILSEQ
+  + 1
+#endif
+#ifdef ENOTTY
+  + 1
+#endif
+#ifdef EINTR
+  + 1
+#endif
+#ifdef EINVAL
+  + 1
+#endif
+#ifdef ESPIPE
+  + 1
+#endif
+#ifdef EIO
+  + 1
+#endif
+#ifdef EISDIR
+  + 1
+#endif
+#ifdef EMSGSIZE
+  + 1
+#endif
+#ifdef ENETDOWN
+  + 1
+#endif
+#ifdef ENETRESET
+  + 1
+#endif
+#ifdef ENETUNREACH
+  + 1
+#endif
+#ifdef ENOBUFS
+  + 1
+#endif
+#ifdef ECHILD
+  + 1
+#endif
+#ifdef ENOLCK
+  + 1
+#endif
+#ifdef ENOMSG
+  + 1
+#endif
+#ifdef ENOPROTOOPT
+  + 1
+#endif
+#ifdef ENOSPC
+  + 1
+#endif
+#ifdef ENXIO
+  + 1
+#endif
+#ifdef ENODEV
+  + 1
+#endif
+#ifdef ENOENT
+  + 1
+#endif
+#ifdef ESRCH
+  + 1
+#endif
+#ifdef ENOTDIR
+  + 1
+#endif
+#ifdef ENOTSOCK
+  + 1
+#endif
+#ifdef ENOTCONN
+  + 1
+#endif
+#ifdef ENOMEM
+  + 1
+#endif
+#ifdef EINPROGRESS
+  + 1
+#endif
+#ifdef EPERM
+  + 1
+#endif
+#ifdef EOPNOTSUPP
+  + 1
+#endif
+#ifdef EWOULDBLOCK
+  + 1
+#endif
+#ifdef EACCES
+  + 1
+#endif
+#ifdef EPROTONOSUPPORT
+  + 1
+#endif
+#ifdef EROFS
+  + 1
+#endif
+#ifdef EDEADLK
+  + 1
+#endif
+#ifdef EAGAIN
+  + 1
+#endif
+#ifdef ERANGE
+  + 1
+#endif
+#ifdef ETIMEDOUT
+  + 1
+#endif
+#ifdef ENFILE
+  + 1
+#endif
+#ifdef EMFILE
+  + 1
+#endif
+#ifdef EMLINK
+  + 1
+#endif
+#ifdef ELOOP
+  + 1
+#endif
+#ifdef EPROTOTYPE
+  + 1
+#endif
+};
+
 TEST(ErrorCode, ErrcConstantsMatchErrno)
 {
-  EXPECT_EQ(64, errc_mapping_count);
+  EXPECT_EQ(k_expected_errc_mappings, errc_mapping_count);
   for (int i = 0; i < errc_mapping_count; ++i)
     {
       EXPECT_EQ(errc_mappings[i].errno_value, errc_mappings[i].errc_value);
