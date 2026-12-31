@@ -41,7 +41,8 @@
 
 ## 3. 本地修改记录
 
-本目录仅包含一项 clang 3.2 语法兼容补丁（上游 release-1.8.1 原文其余不变）：
+本目录仅包含一项 clang 3.2 语法兼容补丁（上游 release-1.8.1 原文其余不变），
+逐行差异见同目录 [`cxx14-local-changes.diff`](cxx14-local-changes.diff)：
 
 - `include/gtest/internal/gtest-internal.h`：两处默认实参
   `GenerateNames<DefaultNameGenerator, Types>()` 外层加括号为
