@@ -1,4 +1,4 @@
-// Copyright (C) 2026 yxl <yxl3.14@qq.com>
+﻿// Copyright (C) 2026 yxl <yxl3.14@qq.com>
 // SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
 // 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
 // 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
@@ -110,7 +110,9 @@ popcount32(unsigned int __x)
 
 #define CXX14_COMPILER_HAS_BUILTIN(x) CXX14_HAS_BUILTIN(x)
 
-#if CXX14_COMPILER_CLANG \
+#if CXX14_COMPILER_CLANG_BEFORE_3003
+# define CXX14_COMPILER_HAS_BUILTIN_IS_TRIVIALLY_DESTRUCTIBLE 0
+#elif CXX14_COMPILER_CLANG \
     && CXX14_COMPILER_HAS_BUILTIN(__is_trivially_destructible)
 # define CXX14_COMPILER_HAS_BUILTIN_IS_TRIVIALLY_DESTRUCTIBLE 1
 #else

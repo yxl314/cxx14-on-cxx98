@@ -1,4 +1,4 @@
-// 版权与许可 —— 本文件改造自 GCC 6.4 libstdc++ <utility> 的 C++14 分支，
+﻿// 版权与许可 —— 本文件改造自 GCC 6.4 libstdc++ <utility> 的 C++14 分支，
 // 属 GNU ISO C++ Library 的衍生作品，版权与许可随原文件：
 //
 // Copyright (C) 2001-2016 Free Software Foundation, Inc.

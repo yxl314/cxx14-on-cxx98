@@ -1,4 +1,4 @@
-// 原始版权与许可声明（GCC 原文，逐字保留）：
+﻿// 原始版权与许可声明（GCC 原文，逐字保留）：
 // unique_ptr implementation -*- C++ -*-
 // 版权与许可 —— 本文件改造自 GCC 6.4 libstdc++ <对应 GCC 6.4 libstdc++ 头>（third_party 只读参考），
 // 属 GNU ISO C++ Library 的衍生作品，版权与许可随原文件：

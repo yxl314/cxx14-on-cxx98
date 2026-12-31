@@ -1,4 +1,4 @@
-// Copyright (C) 2026 yxl <yxl3.14@qq.com>
+﻿// Copyright (C) 2026 yxl <yxl3.14@qq.com>
 // SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
 // 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
 // 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
@@ -34,7 +34,18 @@
 # define CXX14_DETAIL_UNDERLYING_TYPE 1
 # define CXX14_DETAIL_IS_CONVERTIBLE(From, To) __is_convertible_to(From, To)
 #endif
-#if defined(__has_builtin)
+#if CXX14_COMPILER_CLANG_BEFORE_3003
+/* clang 3.2 的 __has_builtin 尚属实验期实现，类型特征关键字实参会在预处理
+   阶段被拒；这里只声明 clang 3.2 直接支持的内建，其余能力走下方的可移植
+   SFINAE 回退。 */
+#define CXX14_DETAIL_TRIVIAL 1
+#define CXX14_DETAIL_STANDARD_LAYOUT 1
+#define CXX14_DETAIL_TRIVIALLY_COPYABLE 1
+#define CXX14_DETAIL_TRIVIALLY_CONSTRUCTIBLE 1
+#define CXX14_DETAIL_TRIVIALLY_ASSIGNABLE 1
+#define CXX14_DETAIL_IS_CONVERTIBLE(From, To) __is_convertible(From, To)
+#define CXX14_DETAIL_UNDERLYING_TYPE 1
+#elif defined(__has_builtin)
 #if __has_builtin(__is_class) && __has_builtin(__is_union)                       \
 	&& __has_builtin(__is_enum) && __has_builtin(__is_pod)                       \
 	&& __has_builtin(__is_empty) && __has_builtin(__is_polymorphic)              \

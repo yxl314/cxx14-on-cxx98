@@ -1,4 +1,4 @@
-// 版权与许可 —— 本文件改造自 GCC 6.4 libstdc++ bits/stl_iterator_base_types.h、bits/stl_iterator_base_funcs.h、bits/stl_iterator.h、bits/range_access.h（third_party 只读参考），
+﻿// 版权与许可 —— 本文件改造自 GCC 6.4 libstdc++ bits/stl_iterator_base_types.h、bits/stl_iterator_base_funcs.h、bits/stl_iterator.h、bits/range_access.h（third_party 只读参考），
 // 属 GNU ISO C++ Library 的衍生作品，版权与许可随原文件：
 //
 // Copyright (C) 2001-2016 Free Software Foundation, Inc.
