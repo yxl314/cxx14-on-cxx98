@@ -5,7 +5,6 @@
 （tmp_path）覆盖 PASS/FAIL/环境错误（退出 2）与 selftest。Checker 本身不做
 真实编译，故全部测试不依赖 cmake/编译器，快速且确定。
 """
-from __future__ import print_function
 
 import os
 import runpy
@@ -309,8 +308,7 @@ def test_main_guard_pass_path(tmp_path, monkeypatch):
     build = _mk_build(root, _registered(
         "cxx14_test_unit_demo_demo_smoke_test"))
     monkeypatch.setattr(sys, "argv", [
-        "fake_green_guard.py", "--repo", root, "--build-dir", build, "--gate",
-        "--no-compile"])
+        "fake_green_guard.py", "--repo", root, "--build-dir", build, "--gate"])
     assert fgg.main() == 0
 
 

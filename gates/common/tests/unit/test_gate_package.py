@@ -8,9 +8,8 @@ def test_package_version_is_exposed():
     assert gate.__version__ == "1.0.0"
 
 
-def test_package_docstring_lists_framework_modules():
+def test_package_docstring_describes_framework():
     doc = gate.__doc__ or ""
-    for module in ("gate.layout", "gate.source", "gate.configio", "gate.results",
-                   "gate.markdown", "gate.proc", "gate.cli", "gate.selftest",
-                   "gate.profile"):
-        assert module in doc
+    assert "门禁工具共享框架" in doc
+    assert "gate.profile" in doc
+    assert "__all__" in doc

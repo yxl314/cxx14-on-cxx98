@@ -1,15 +1,15 @@
-"""gates/test_cross_platform/test_purity.py 单元测试：R1–R15 规则、扫描范围、报告与 CLI 入口。
+"""gates/test_cross_platform/test_purity.py 单元测试：R1–R16 规则、扫描范围、报告与 CLI 入口。
 
-覆盖口径：直接导入 ``gates/test_cross_platform/test_purity.py``，逐规则构造合成源码文本/合成
-测试树（``tmp_path``），断言 R1–R15 的 PASS/FAIL 路径、``--module`` 过滤、
-``report`` 的 gate/verbose/json 路径、``--selftest`` 与 ``__main__`` 入口。
+用 ``tmp_path`` 合成源码文本与测试树，断言各规则 PASS/FAIL 路径、``--module``
+过滤、``report`` 的 verbose/json 输出、``--selftest`` 与 ``__main__`` 入口。
 """
 
-from __future__ import print_function
 
 import json
 import os
 import sys
+
+import pytest
 from support import run_script_as_main as _run_script_as_main
 from support import write_text as _write
 
@@ -196,7 +196,7 @@ def test_check_platform_branch_guard_violations():
 
 
 def test_r2_compat_errc_table_shape_exempt():
-    # v24 第二条兼容层豁免：严格 #ifdef EXXX…#endif 交替成对全免
+    # 兼容层豁免：error_code_condition_test.cpp 中严格交替成对的 #ifdef E…#endif 全免
     src = ("#include <cerrno>\n"
            "const int tbl[] = {\n"
            "#ifdef EAFNOSUPPORT\n  1,\n#endif\n"
@@ -560,20 +560,19 @@ def test_scan_std14_scope_and_deleted_support(tmp_path):
 def test_report_clean_verbose_and_violations(tmp_path, capsys):
     root = _clean(tmp_path)
     res = tp.scan(root, None)
-    rc = tp.report(root, res, gate_mode=True, verbose=True)
+    rc = tp.report(root, res, verbose=True)
     out = capsys.readouterr().out
     assert rc == tp.EXIT_OK
     assert "测试纯净度门禁（铁面规则；profile=" in out
     assert "扫描清单：" in out
     assert "[gtest" in out and "[aux" in out and "[header" in out
     assert "规则计数：R1=0" in out
-    assert "门禁模式：--gate" in out
+    assert "判定口径：违规退出 1" in out
     bad_res = tp.scan(_bad(tmp_path), None)
-    rc = tp.report(root, bad_res, gate_mode=False, verbose=False)
+    rc = tp.report(root, bad_res, verbose=False)
     out = capsys.readouterr().out
     assert rc == tp.EXIT_FAIL
     assert "违规明细" in out and "[R1]" in out and "[R15]" in out
-    assert "手工（同一判定口径）" in out
 
 
 def test_selftest_passes():
@@ -582,7 +581,7 @@ def test_selftest_passes():
 
 def test_main_clean_verbose_and_gate(tmp_path, monkeypatch, capsys):
     root = _clean(tmp_path)
-    rc = _run_main(monkeypatch, ["--repo", root, "--gate", "--verbose"])
+    rc = _run_main(monkeypatch, ["--repo", root, "--verbose"])
     out = capsys.readouterr().out
     assert rc == 0
     assert "测试纯净度门禁（铁面规则；profile=" in out
@@ -633,8 +632,15 @@ def test_main_selftest_flag(monkeypatch, capsys):
     assert "SELFTEST PASS" in out
 
 
+def test_removed_gate_flag_rejected(monkeypatch, capsys):
+    with pytest.raises(SystemExit) as exc:
+        _run_main(monkeypatch, ["--gate"])
+    assert exc.value.code == 2
+    assert "--gate" in capsys.readouterr().err
+
+
 def test_script_entry_point(tmp_path):
     root = _clean(tmp_path)
     code = _run_script_as_main(os.path.join(tp._HERE, "test_purity.py"),
-                               ["--repo", root, "--gate"])
+                               ["--repo", root])
     assert code == 0

@@ -1,31 +1,19 @@
 #!/usr/bin/env python3
-"""公开面布局守卫：检查 cxx14 头文件树是否保持「模块化两级公开面」。
+"""公开面布局守卫：检查 cxx14 头文件树是否保持两级公开面。
 
-背景
-    本库的头文件按模块组织（对齐参考工程 libs 的「两级公开面」纪律）：
+头文件布局：
+    <cxx14/cxx14.hpp>                      伞头（唯一推荐入口）
+      └─ <cxx14/<module>/<module>.hpp>     模块聚合头
+         └─ 细头 / <cxx14/detail/*.hpp>    模块内部实现
 
-        <cxx14/cxx14.hpp>                        伞头（唯一推荐入口）
-          └─ <cxx14/<module>/<module>.hpp>        每个模块目录一个聚合头（当前 17 个）
-             └─ 细头 / <cxx14/detail/*.hpp>      模块内部实现（不承诺兼容）
-
-    这条纪律如果只写在文档里，几次改动后就会漂移（有人直接 include 细头、
-    或者把新文件平铺到 include/cxx14/ 根下）。本脚本把它变成机器校验：
-    `ctest` 里作为独立 gate 用例 `layout_guard` 运行。
-
-检查项
-    L1 顶层布局：include/cxx14/ 根下只允许档案登记的基础公开头（伞头 cxx14.hpp、
-        version.hpp、cstdint.hpp、cstddef.hpp）+ 模块目录 + detail/，
-        不允许再平铺实现头。
-    L2 模块聚合头存在：每个模块目录下各有 <module>/<module>.hpp（模块清单以
-        gates/common/gate/profiles/cxx14.json 为准；当前 17 个）。
-    L3 伞头只聚合模块聚合头 + 顶层基础公开头，不得直接引用 detail/ 细头。
-    L4 细头（模块目录内非聚合头）只允许同模块的聚合头包含；不得被别的模块/
-       消费者直接包含。**例外**：container 模块内公共细头（vector.hpp 等六个
-       容器头）允许被同模块其它细头/聚合头互相包含（跨模块仍只允许聚合头）。
-    L5 detail/ 下的实现头只允许库头包含，测试不得包含。
-    L6 消费者（tests/、src/）只允许包含伞头或模块聚合头；
-       不允许包含旧平铺路径（如 <cxx14/move.hpp>）、细头或 detail/。
-    L7 所有 `#include <cxx14/...>` 的路径都真实存在（防止改名后悬空）。
+检查项：
+    L1 顶层布局：include/cxx14/ 根下只允许档案登记的基础公开头、模块目录与 detail/；
+    L2 模块聚合头：每个模块目录下存在 <module>/<module>.hpp（模块清单来自项目档案）；
+    L3 伞头只聚合顶层基础公开头与模块聚合头，且不漏掉必需入口；
+    L4 细头只允许同模块聚合头或同模块细头包含，跨模块包含违规；
+    L5 detail/ 实现头仅库内使用，测试/消费者不得包含（由 L6 校验）；
+    L6 消费者（档案 consumer_dirs）只允许包含伞头、顶层基础公开头或模块聚合头；
+    L7 所有 <cxx14/...> include 目标必须真实存在。
 
 用法
     python3 gates/header_invocation/check_layout.py [--repo .]
@@ -34,7 +22,6 @@
 退出码：0 = 全部通过；1 = 有违规。
 """
 
-from __future__ import print_function
 
 import argparse
 import os
@@ -116,7 +103,7 @@ def _check_module_aggregates(inc, pkg):
 def _check_umbrella(inc, pkg, headers):
     """L3：伞头只聚合模块聚合头 + 顶层公开头，且不得漏掉必需入口。
 
-    返回 (errors, 统计串)；伞头缺失时统计串为 None（与原报告口径一致）。
+    返回 (errors, 统计串)；伞头缺失时统计串为 None。
     """
     if UMBRELLA not in headers:
         return ["L3 缺少伞头 %s/%s" % (pkg, UMBRELLA)], None
@@ -131,7 +118,7 @@ def _check_umbrella(inc, pkg, headers):
 
 
 def _check_fine_headers(inc, pkg, headers):
-    """L4：细头只允许同模块聚合头/同模块细头包含（跨模块包含判违规）。"""
+    """L4：细头只允许同模块聚合头或同模块细头包含，跨模块包含违规。"""
     fine = {}
     for module in MODULES:
         prefix = module + "/"
@@ -298,7 +285,7 @@ def main():
     configure_stdio()
     ap = argparse.ArgumentParser(description="cxx14 头文件公开面布局守卫")
     ap.add_argument("--repo", default=DEFAULT_REPO,
-                    help="含 include/cxx14/、tests/、gates/ 的目录（默认 src/）")
+                    help="含 include/cxx14/、tests/、gates/ 的仓库根（默认本工具上一级）")
     ap.add_argument("--selftest", action="store_true",
                     help="运行合成树正例/反例自检")
     args = ap.parse_args()

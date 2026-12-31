@@ -1,18 +1,14 @@
-"""控制台输出编码安全（GBK/ASCII 终端不因非本编码字符崩溃）。
+"""控制台输出编码安全。
 
-Windows 中文控制台默认代码页 936（GBK）。门禁输出里只要出现一个 GBK 不可
-映射的字符（例如 `↔` U+2194），`print()` 就会抛 ``UnicodeEncodeError``，
-把「门禁判定」变成「输出崩溃」的假红（实测 win11 fake_green_guard）。
-这里统一两种防御，均不改变任何判定/退出码语义：
+Windows 中文控制台默认代码页 936（GBK），输出含不可映射字符（如 ``↔``）时
+``print()`` 会抛 ``UnicodeEncodeError``，使门禁判定变成输出崩溃。这里提供两种
+不改变判定与退出码的防御：
 
-* ``configure_stdio()``：入口处把 stdout/stderr 的**错误处理**改为
-  ``errors="replace"``，保留终端原编码（GBK 终端仍正常显示可映射的中文，
-  不可映射字符显示为 ``?``）；兼容 Python 3.5（无 ``reconfigure``）。
-* ``safe_print()``：逐条输出前先按当前 stdout 编码做一次可写性转换，供
-  ``gate/results.py`` / ``gate/selftest.py`` 这类被多个门禁复用的报告层使用，
-  即使调用方没走 ``configure_stdio()`` 也不会崩。
+* ``configure_stdio()``：入口处把 stdout/stderr 的错误处理设为 ``replace``，
+  保留终端原编码（可映射字符正常显示，不可映射字符显示为 ``?``）。
+* ``safe_print()``：输出前按当前 stdout 编码转换文本，供 results/selftest
+  等报告层使用，调用方未执行 ``configure_stdio()`` 时也不会崩溃。
 """
-from __future__ import print_function
 
 import sys
 
@@ -43,30 +39,17 @@ def safe_print(*args, **kwargs):
 
 
 def _reconfigure(stream):
-    """优先用 Python 3.7+ 的 reconfigure；3.5 用 buffer 包一层 TextIOWrapper。"""
+    """把流错误处理改为 replace；无该能力或已关闭时保持原样。"""
     if stream is None:
         return None
     try:
         stream.reconfigure(errors=_REPLACE)
-        return stream
     except (AttributeError, ValueError):
         pass
-    buffer = getattr(stream, "buffer", None)
-    if buffer is None:
-        return stream
-    try:
-        import io
-        encoding = getattr(stream, "encoding", None) or "utf-8"
-        return io.TextIOWrapper(buffer, encoding=encoding, errors=_REPLACE,
-                                line_buffering=True, write_through=True)
-    except (AttributeError, ValueError, OSError):
-        return stream
+    return stream
 
 
 def configure_stdio():
     """入口调用：把 stdout/stderr 的错误处理改成 replace（幂等）。"""
     for name in ("stdout", "stderr"):
-        stream = getattr(sys, name, None)
-        wrapped = _reconfigure(stream)
-        if wrapped is not None and wrapped is not stream:
-            setattr(sys, name, wrapped)
+        _reconfigure(getattr(sys, name, None))

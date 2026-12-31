@@ -29,7 +29,7 @@ def _search_codec(name):
 codecs.register(_search_codec)
 
 
-class _Reconfigurable(object):
+class _Reconfigurable:
     def __init__(self, fail=False):
         self.encoding = "utf-8"
         self.calls = []
@@ -39,18 +39,6 @@ class _Reconfigurable(object):
         self.calls.append(kwargs)
         if self.fail:
             raise ValueError("cannot reconfigure")
-
-
-class _BytesStream(object):
-    """无 reconfigure、只有 buffer 的旧式流（覆盖 TextIOWrapper 包装分支）。"""
-
-    def __init__(self, encoding="utf-8", buffer=None):
-        self.buffer = io.BytesIO() if buffer is None else buffer
-        if encoding is not None:
-            self.encoding = encoding
-
-    def flush(self):
-        pass
 
 
 class _AsciiCapture(io.StringIO):
@@ -115,68 +103,34 @@ def test_reconfigure_prefers_stream_reconfigure():
     assert stream.calls == [{"errors": "replace"}]
 
 
-def test_reconfigure_without_reconfigure_and_no_buffer_returns_stream():
+def test_reconfigure_without_reconfigure_returns_stream():
     stream = object()
     assert _reconfigure(stream) is stream
 
 
-def test_reconfigure_value_error_without_buffer_returns_stream():
-    class _NoBuffer(object):
+def test_reconfigure_value_error_returns_stream():
+    class _NoReconfigure:
         encoding = "utf-8"
 
         def reconfigure(self, **kwargs):
             raise ValueError("closed")
 
-    stream = _NoBuffer()
+    stream = _NoReconfigure()
     assert _reconfigure(stream) is stream
 
 
-def test_reconfigure_wraps_buffer_with_replace_errors():
-    stream = _BytesStream(encoding="ascii")
-    wrapped = _reconfigure(stream)
-    assert wrapped is not stream
-    assert isinstance(wrapped, io.TextIOWrapper)
-    assert wrapped.encoding == "ascii"
-    assert wrapped.errors == "replace"
-    wrapped.write("a☃b")
-    wrapped.flush()
-    assert stream.buffer.getvalue() == b"a?b"
-
-
-def test_reconfigure_defaults_to_utf8_when_stream_has_no_encoding():
-    stream = _BytesStream(encoding=None)
-    wrapped = _reconfigure(stream)
-    assert wrapped is not stream
-    assert wrapped.encoding == "utf-8"
-    wrapped.write("中文")
-    wrapped.flush()
-    assert stream.buffer.getvalue() == "中文".encode("utf-8")
-
-
-def test_reconfigure_wrap_failure_returns_original_stream():
-    closed = io.BytesIO()
-    closed.close()
-    stream = _BytesStream(encoding="utf-8", buffer=closed)
-    assert _reconfigure(stream) is stream
-
-
-def test_configure_stdio_replaces_only_reconfigured_streams(monkeypatch):
+def test_configure_stdio_reconfigures_stdout_and_stderr(monkeypatch):
     out = _Reconfigurable()
-    err = _Reconfigurable(fail=True)
-    err.encoding = "ascii"
-    err.buffer = io.BytesIO()
+    err = _Reconfigurable()
     monkeypatch.setattr(sys, "stdout", out)
     monkeypatch.setattr(sys, "stderr", err)
 
     configure_stdio()
 
     assert sys.stdout is out
+    assert sys.stderr is err
     assert out.calls == [{"errors": "replace"}]
-    assert sys.stderr is not err
-    assert isinstance(sys.stderr, io.TextIOWrapper)
-    sys.stderr.write("a☃b")
-    sys.stderr.flush()
-    assert err.buffer.getvalue() == b"a?b"
+    assert err.calls == [{"errors": "replace"}]
 
 
 def test_configure_stdio_tolerates_missing_streams(monkeypatch):

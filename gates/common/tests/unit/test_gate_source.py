@@ -1,7 +1,5 @@
 """gate.source：逻辑行/include 解析、去注释、文件遍历与读写。"""
 
-import os
-
 import pytest
 
 from gate.source import (iter_files, iter_headers, line_of, logical_lines,

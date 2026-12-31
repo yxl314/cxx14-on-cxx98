@@ -1,20 +1,18 @@
 """配置/规则 JSON 的定位、读取与字段校验。"""
-from __future__ import print_function
 
 import json
 import os
 
 
 def find_config(repo, name, explicit=None):
-    """在 repo、repo 的上一级目录（repo 为 src/ 的旧布局）与 repo/gates/common/config 下
-    找配置文件；都不存在时返回首选候选路径（由调用方判缺失）。"""
+    """在 repo 根与 repo/gates/common/config 下查找配置文件；均不存在时
+    返回首选候选路径，由调用方判定缺失。"""
     if explicit:
         return explicit
     base = os.path.abspath(repo)
-    candidates = [os.path.join(base, name),
-                  os.path.join(os.path.dirname(base), name)]
+    candidates = [os.path.join(base, name)]
     if not name.startswith("gates/"):
-        candidates.insert(1, os.path.join(
+        candidates.append(os.path.join(
             base, "gates", "common", "config", os.path.basename(name)))
     for path in candidates:
         if os.path.isfile(path):

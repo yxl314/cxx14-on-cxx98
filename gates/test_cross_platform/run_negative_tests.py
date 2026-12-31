@@ -3,11 +3,11 @@
 
 背景
     本库用 C++98 等价写法替代 C++14 的 = delete / explicit / 语义约束。
-    这类替代如果写错方向，往往会「静默地能编过」——比报错更危险。正向自测只能
-    证明「该能用的能用」，负向测试补上另一半：「该拒绝的必须拒绝，而且拒绝原因
-    要对」。本脚本是把这件事机器化的门禁，CTest 用例名 `negative_tests`。
+    这类替代写错方向往往会静默编过——比报错更危险。正向自测只能证明
+    「该能用的能用」，负向测试补上另一半：「该拒绝的必须拒绝，且拒绝原因要
+    对」。本脚本把这件事机器化，CTest 用例名 `negative_tests`。
 
-用例格式（tests/negative/<模块>/*.cpp，由项目档案 test.negative_dir 指定）
+用例格式（tests/negative/<模块>/*.cpp，目录由 profile test.negative_dir 指定）
     每个用例是一个独立 TU，必须携带：
 
         // NEG-EXPECT: <措辞无关正则>   （恰一条；只描述语言/标准库语义，
@@ -15,34 +15,32 @@
         // NEG-LINE: <说明>              （恰一处；可独立成行，也可行尾追加）
         // NEG-ALLOW-LINE: 12[,22]       （可选，≤4 个行号；声明处诊断豁免）
 
-    NEG-LINE 标记所在行即「出错语句行」；NEG-ALLOW-LINE 用于个别编译器把主
-    error 报在私有声明处而非调用处的场景（同源诊断按声明行放行，输出可审计）。
+    可选 `// NEG-REQ: <能力>` 声明所需编译器能力；当前编译器不满足时整案判
+    UNSUPPORTED（C 类未验证，不计 FAIL）。NEG-ALLOW-LINE 用于个别编译器把主
+    error 报在私有声明处而非调用处的场景（同源诊断按声明行放行）。
 
-判定（与旧单体实现语义一致）
+判定
     0. 预处理前置检查：-E 失败 / include 坏掉 → MISCONFIG（不进入「命中正则」
        判定，避免缺头级联成 not declared 的假绿）。
-    1. 编译（-std=c++98 -c -o <devnull> -I <repo>/include）通过 →
-       COMPILED（FAIL）。
-       注意：必须真实**编译到目标文件**而不是 -fsyntax-only —— 老 GCC
-       （实测 gcc 4.4.7 / 5.4.0）的 -fsyntax-only 不实例化函数模板体，
-       “本应因模板体约束失败”的负向用例会被误判为 COMPILED（矩阵 C-1/R28）；
-       -c -o <devnull> 不产生中间产物，但走完整语义分析/实例化。
-    2. 编译失败但 error 诊断不命中 NEG-EXPECT（只匹配 error/fatal error 行，
-       不匹配 warning/note/源码摘录）→ WRONG-REASON（FAIL）。
-    3. 命中正则的 error 必须与 NEG-LINE 相关：落在用例文件 NEG-LINE±3 行内、
-       或落在库头 include/ 内、或 NEG-LINE 窗口内有同源 error/实例化上下文帧、
-       或在 NEG-ALLOW-LINE 声明的行上；否则 WRONG-REASON（FAIL）。
-    4. 以上全部满足 → PASS。
-
-    诊断固定 LC_ALL=C/LANG=C（英文），保证同一份正则跨编译器/语言环境复用。
+    1. 编译（-std=c++98 -c -o <devnull> -I <repo>/include）通过 → COMPILED
+       （FAIL）。必须真实编译到目标文件而不是 -fsyntax-only：老 GCC 的
+       -fsyntax-only 不实例化函数模板体，模板体约束失败的负向用例会被误判为
+       COMPILED；-c -o <devnull> 不产生中间产物，但走完整语义分析与实例化。
+    2. 编译失败但 error/fatal error 诊断（不匹配 warning/note/源码摘录）不
+       命中 NEG-EXPECT → WRONG-REASON（FAIL）。
+    3. 命中正则的 error 必须与 NEG-LINE 同源：落在用例文件 NEG-LINE±3 行内、
+       库头 include/ 内、NEG-LINE 窗口内有同源上下文帧，或在 NEG-ALLOW-LINE
+       声明的行上；否则 WRONG-REASON（FAIL）。
+    4. 以上全部满足 → PASS。诊断固定 LC_ALL=C/LANG=C（英文），保证同一份正则
+       跨编译器/语言环境复用。
 
 设计约定
-    * 本脚本只做 CLI 装配与负向用例专有语义；去注释/文本读取、子进程执行、
-      PASS/FAIL 与统一小结、仓库布局定位全部复用 gates/common/gate/ 共享框架。
-    * 项目事实（用例目录、包名/include 位置）全部来自项目档案
+    * 只实现 CLI 装配与负向用例专有语义；去注释/文本读取、子进程执行、
+      PASS/FAIL 与统一小结、仓库布局定位复用 gates/common/gate/ 共享框架。
+    * 项目事实（用例目录、包名/include 位置）来自项目档案
       gates/common/gate/profiles/<name>.json；可用 CXXGATE_PROFILE 切换。
-    * 无内置 allowlist / 平台跳过：任何非 PASS 都会逐条列出并计 FAIL，不做静默
-      放行；NEG-ALLOW-LINE 只是在用例内部声明同源声明行，不属于工具豁免。
+    * 无内置 allowlist / 平台跳过：任何非 PASS 都会逐条列出并计 FAIL；
+      NEG-ALLOW-LINE 只是在用例内声明同源声明行，不属于工具豁免。
 
 用法
     python3 gates/test_cross_platform/run_negative_tests.py --repo . --cxx g++ --jobs 4
@@ -53,7 +51,6 @@
 TIMEOUT；2 = 用法/环境错误（找不到编译器、档案缺键等）。
 """
 
-from __future__ import print_function
 
 import argparse
 import concurrent.futures
@@ -110,10 +107,9 @@ UNSUPPORTED = "UNSUPPORTED"
 
 KLASS = {COMPILED: "A", WRONG_REASON: "A", UNSUPPORTED: "C"}
 
-# NEG-REQ 能力指令：用例可声明所需编译器能力；当前 --cxx 不满足时整案判
-# UNSUPPORTED（C 类客观未验证，不计 FAIL）。探测源用与真实用例一致的
-# -std=c++98 编译（gcc 系对 final/override/noexcept 的 c++98 扩展接受度
-# 即判定口径），编译 rc=0 视为满足。
+# NEG-REQ 能力指令：探测源按 -std=c++98 编译，rc=0 视为满足；不满足时整案
+# 判 UNSUPPORTED（C 类未验证，不计 FAIL）。gcc 系对 final/override/noexcept
+# 的 c++98 扩展接受度即此项判定口径。
 REQ_PROBES = {
     "cxx11-class-specifiers": (
         "struct __nrq_final final {\n"
@@ -125,11 +121,10 @@ REQ_PROBES = {
         "int main() { return 0; }\n"),
     "ctor-probe-builtin": (
         "int __nrq_v = __is_constructible(int) ? 1 : 0;\n"),
-    # 2.0.0 v27（u16 clang 3.8 一手 A 类正名）：cv 限定 rep 用例的**前提**
-    # =本库 is_default_constructible<duration<const int>> 判真（契约的立足点：
-    # 库保持可构造、拒 std-strict 收紧）。探测源与用例 tripwire 同一表达式——
-    # 判真的宿主前提在、用例照常跑；判假的宿主（clang3.8 的 trait 实现差异，
-    # 非本库可修）前提不成立，按 C 类客观未验证收口，不冒充 A 类真实违规。
+    # 正向能力前提：本库 is_default_constructible<duration<const int>> 须判真
+    # （库保持可构造、拒绝 std-strict 收紧）。探测源与用例 tripwire 使用同一
+    # 表达式：判真的宿主照常跑用例，判假（宿主 trait 实现差异，非本库可修）
+    # 按 C 类未验证收口。
     "cvrep-default-true": (
         "#include <cxx14/chrono/chrono.hpp>\n"
         "#include <cxx14/type_traits/type_traits.hpp>\n"
@@ -269,11 +264,11 @@ def parse_case(path, rel):
             "problem": "；".join(problems) if problems else None}
 
 
-def collect_cases(layout, filt=None, module=None):
+def collect_cases(layout, filt=None):
     """递归收集负向用例，按相对路径排序返回 (cases, neg_dir)。
 
-    平铺在 tests/negative/ 根下的 .cpp 属于旧布局，按 MISCONFIG 登记（与旧
-    实现一致）；--filter 按相对路径子串过滤，--module 兼容旧 CLI 的模块目录。
+    平铺在 tests/negative/ 根下的 .cpp 未按 <模块>/ 分目录，按 MISCONFIG 登记；
+    --filter 按相对路径子串过滤。
     """
     neg_dir = os.path.join(layout.root, negative_rel())
     if not os.path.isdir(neg_dir):
@@ -292,9 +287,6 @@ def collect_cases(layout, filt=None, module=None):
                 cases.append({"path": path, "rel": fn, "expect": None,
                               "negline": None, "allow": [],
                               "problem": flat_problem})
-                continue
-            mod = rel_dir.split("/")[0]
-            if module and mod != module:
                 continue
             rel = rel_posix(path, neg_dir)
             if filt and filt not in rel:
@@ -349,7 +341,7 @@ def _window_errs(all_errs, case_abs, negline, ctx):
 
 
 def _window_ctx(diag, case_abs, negline, ctx):
-    """NEG-LINE 窗口内同源上下文帧（老 GCC 的实例化/required from 回溯）。"""
+    """NEG-LINE 窗口内同源上下文帧（编译器实例化/required from 回溯）。"""
     out = []
     for raw in (diag or "").splitlines():
         m = CTX_RE.match(raw.strip())
@@ -604,7 +596,7 @@ def _fixture_sources(pkg):
          "// NEG-EXPECT: no matching\n"
          "// NEG-LINE\n"
          "int main() { return 0; }\n",
-         MISCONFIG, "平铺在 negative 根下（旧布局）"),
+         MISCONFIG, "平铺在 negative 根下（未按模块分目录）"),
         ("demo/req_unknown.cpp",
          "// NEG-REQ: quantum-tunneling\n"
          "// NEG-EXPECT: no matching\n"
@@ -634,7 +626,6 @@ def _selftest_tree(base):
     pkg = PROF.package
     write_text(os.path.join(root, "include", pkg, pkg + ".hpp"),
                "// synthetic umbrella header (selftest)\n")
-    os.makedirs(os.path.join(root, "cmake"))
     neg_dir = os.path.join(root, negative_rel())
     fixtures = _fixture_sources(pkg)
     for rel, text, _want, _label in fixtures:
@@ -721,22 +712,15 @@ def build_parser():
         description="负向（必须编译失败）测试运行器：编译必须失败，"
                     "且 error 诊断命中用例声明的 NEG-EXPECT 并与 NEG-LINE 同源")
     parser.add_argument("--repo", default=None,
-                        help="仓库根或 src 目录（默认：本工具上一级）")
+                        help="仓库根（默认：本工具上一级）")
     parser.add_argument("--cxx", default="g++", help="C++ 编译器（默认 g++）")
     parser.add_argument("--cxxflags", default="",
                         help="额外编译参数（空格分隔；默认空）")
     parser.add_argument("--jobs", type=int, default=4, help="并行度（默认 4）")
-    parser.add_argument("--out", default="",
-                        help="兼容保留（-c -o <devnull> 不产生中间产物）")
     parser.add_argument("--filter", default="",
                         help="只跑相对路径包含该子串的用例（调试用）")
-    parser.add_argument("--module", default="",
-                        help="只跑负向用例目录下 <模块>/ 子目录（兼容旧 CLI）")
     parser.add_argument("--list", action="store_true",
                         help="只列出用例与标记，不编译")
-    parser.add_argument("--gate", action="store_true",
-                        help="门禁模式（有违规退出 1；本运行器默认即 fail-closed，"
-                             "该参数保留与其它 gate 工具口径一致）")
     parser.add_argument("--selftest", action="store_true",
                         help="合成树自检（不扫描真实仓库）")
     return parser
@@ -774,23 +758,18 @@ def main(argv=None):
     if version is None:
         print("[run_negative_tests] ERROR: %s" % err)
         return EXIT_USAGE
-    if args.out:
-        print("提示：--out 为兼容保留参数；-c -o <devnull> 不产生中间产物。")
-
     layout, layout_err = _resolve_layout(args)
     if layout is None:
         print(layout_err)
         return EXIT_USAGE
 
-    cases, neg_dir = collect_cases(layout, args.filter or None,
-                                   args.module or None)
+    cases, neg_dir = collect_cases(layout, args.filter or None)
     print("负向测试运行器：每个用例必须编译失败，且 error 诊断命中 NEG-EXPECT "
           "并与 NEG-LINE 同源")
     print("项目档案: %s" % (PROF.path or PROF.name))
     print("仓库: %s（include: %s）" % (layout.root, layout.include))
     print("编译器: %s" % version)
-    print("门禁模式: %s（本运行器默认 fail-closed，有违规退出 1）"
-          % ("显式 --gate" if args.gate else "默认"))
+    print("判定模式: fail-closed（有违规退出 1）")
     print("编译参数: -std=c++98 -c -o %s -I %s%s"
           % (os.devnull, layout.include, (" " + " ".join(flags)) if flags else ""))
     print("豁免: 0 项（无内置 allowlist/平台跳过；NEG-ALLOW-LINE 仅为用例内"

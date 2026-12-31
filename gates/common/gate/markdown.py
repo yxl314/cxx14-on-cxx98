@@ -1,5 +1,4 @@
 """markdown 表格解析：契约/文档类门禁的公共口径。"""
-from __future__ import print_function
 
 import re
 

@@ -3,7 +3,6 @@
 Static checks run against synthetic trees; compile/link checks use fake
 ``g++`` / ``nm`` executables, so no real toolchain or libc++ is required.
 """
-from __future__ import print_function
 
 import json
 import os
@@ -65,7 +64,7 @@ def test_probe_std_deps_cli_clean_repo_passes(run_cli, tmp_path):
     out_json = str(tmp_path / "out.json")
     result = _run(run_cli, repo,
                   ["--no-degraded", "--no-selfcontained", "--no-single-order",
-                   "--json", out_json, "--gate"],
+                   "--json", out_json],
                   path=str(tmp_path / "empty-path"))
     assert result.returncode == 0, result.stderr + result.stdout
     assert "小结：8 项，FAIL 0 项" in result.stdout
@@ -84,7 +83,7 @@ def test_probe_std_deps_cli_violation_tree_fails(run_cli, tmp_path):
     out_json = str(tmp_path / "out.json")
     result = _run(run_cli, repo,
                   ["--no-degraded", "--no-selfcontained", "--no-single-order",
-                   "--json", out_json, "--gate"],
+                   "--json", out_json],
                   path=str(tmp_path / "empty-path"))
     assert result.returncode == 1
     payload = json.loads(open(out_json, encoding="utf-8").read())
@@ -100,7 +99,7 @@ def test_probe_std_deps_cli_link_check_with_fake_nm(run_cli, tmp_path):
     out_json = str(tmp_path / "out.json")
     result = _run(run_cli, repo,
                   ["--link-check", "--no-degraded", "--no-selfcontained",
-                   "--no-single-order", "--json", out_json, "--gate"],
+                   "--no-single-order", "--json", out_json],
                   path=fakebin)
     assert result.returncode == 1
     payload = json.loads(open(out_json, encoding="utf-8").read())
@@ -118,6 +117,14 @@ def test_probe_std_deps_cli_selftest(run_cli, tmp_path):
     assert "[probe_std_deps selftest] 头文件" in result.stdout
     assert "PASS 15/15" in result.stdout
     assert "无放行参数" in result.stdout
+
+
+def test_probe_std_deps_cli_rejects_removed_gate(run_cli, tmp_path):
+    repo = _synthetic_repo(tmp_path)
+    result = _run(run_cli, repo, ["--gate"],
+                  path=str(tmp_path / "empty-path"))
+    assert result.returncode == 2
+    assert "--gate" in result.stderr
 
 
 def test_probe_std_deps_cli_record_msvc_evidence_without_msvc(run_cli,

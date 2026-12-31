@@ -36,13 +36,11 @@ def test_gate_skip_script_default_exit_77(tmp_path):
     assert proc.stderr == ""
 
 
-def test_gate_skip_script_pass_exit_0(tmp_path):
+def test_gate_skip_script_rejects_removed_pass(tmp_path):
     proc = _run([GATE_SKIP_SCRIPT, "--gate", "legacy", "--reason", "r",
                  "--pass"], cwd=str(tmp_path))
-    assert proc.returncode == 0
-    lines = proc.stdout.splitlines()
-    assert lines[0] == "SKIP legacy: r"
-    assert "旧 CTest 无 SKIP_RETURN_CODE" in lines[1]
+    assert proc.returncode == 2
+    assert "--pass" in proc.stderr
 
 
 def test_gate_skip_script_unnamed_gate(tmp_path):
@@ -63,8 +61,9 @@ def test_gate_skip_script_help_exit_0(tmp_path):
     proc = _run([GATE_SKIP_SCRIPT, "--help"], cwd=str(tmp_path))
     assert proc.returncode == 0
     assert "usage:" in proc.stdout
-    for option in ("--gate", "--reason", "--pass"):
+    for option in ("--gate", "--reason"):
         assert option in proc.stdout
+    assert "--pass" not in proc.stdout
 
 
 DRIVER = '''# -*- coding: utf-8 -*-
@@ -73,7 +72,7 @@ import sys
 from gate.cli import guard_main
 
 
-class Guard(object):
+class Guard:
     def __init__(self, repo, args):
         self.repo = repo
         self.args = args

@@ -1,54 +1,26 @@
 #!/usr/bin/env python3
-"""反假绿自检门禁 fake_green_guard（新测试架构版）。
+"""反假绿门禁：核对 CTest 实际登记集合与 tests/ 源码期望集合。
 
-背景
-    「全绿」只有在门禁能证明自己真的在检查时才算数。旧版反假绿守卫围绕
-    oracle 双标准差分与 `-std=c++14` 真编译构建；新测试架构已删除 oracle/
-    api_probe/gcc/msvc 资产，测试只有三类：
+测试源（*_test.cpp 为用例，其余 .cpp 为辅助 TU）：
+    tests/unit/**、tests/integration/**、tests/regression/**；
+    tests/cxx14/** 仅在构建目录启用 C++14 标准模式测试时纳入。
 
-        tests/unit/<module>/<name>_test.cpp   → CTest cxx14_test_unit_<module>_<name>_test
-        tests/integration/<name>_test.cpp     → CTest cxx14_test_integration_<name>_test
-        tests/regression/<module>/<name>_test.cpp → CTest cxx14_test_regression_<module>_<name>_test
-        tests/negative/**/*.cpp               → 由 negative_tests 单例门禁覆盖
+检查项：
+    A 构建目录存在根 CTestTestfile.cmake 且登记用例数 > 0；
+    B 每个期望用例已登记 CTest（源存在但未登记 = FAIL）；
+    C 带测试前缀的登记目标必须在期望集合内（幽灵/陈旧登记 = FAIL）；
+    D infra 打开时 profile 的 infra 门禁用例必须登记；
+    E 源全归属：每个 .cpp 必须归属测试目标或同目录 <stem>_test.cpp 的辅助 TU，
+      孤立源或辅助 TU 前缀不匹配 = FAIL；
+    F CMakeCache 不得出现测试侧分档/能力注入变量。
 
-    因此本门禁只做两件事：从源码推导「应登记的用例集合」，与构建目录里
-    CTestTestfile.cmake 的真实登记集合对账——源在树里但没登记 = 被静默丢弃；
-    登记了不存在的目标 = 幽灵/陈旧登记。辅助 TU（`<stem>_<xxx>.cpp`，不匹配
-    `*_test.cpp`）会被链接进测试目标、不是独立用例，不得出现在期望集合里。
-
-检查项
-  A. 构建目录/登记数：构建目录必须有根 CTestTestfile.cmake；登记用例数 > 0。
-  B. 源 → 登记：每个单元/集成/回归 `*_test.cpp` 的期望目标必须已登记
-     （缺登记 FAIL；回归目录同样纳入，不允许成为被静默丢弃的「第五类」）。
-  C. 登记 → 源：登记集合中带项目测试前缀（profile `test.target_prefix`）的目标
-     必须在期望集合里（幽灵登记 FAIL）。
-  D. infra 打开时（CMakeCache `test.infra_cache_option`），profile
-     `test.infra_gate_tests`（negative_tests / test_purity_guard …）必须登记，
-     否则「检查被静默摘除」。
-  E. 源全归属：`tests/{unit,integration,regression}/**/*.cpp`（C++14 目录仅在
-     构建目录报告 C++14 已启用时纳入）每个源都必须归属测试目标：
-       - `*_test.cpp` = 用例（期望已登记，B）；
-       - 其它 `.cpp` 必须是同目录 `<stem>_test.cpp` 的辅助 TU（文件名以
-         `<stem>_test_` 开头）；目录无 `*_test.cpp` 或前缀不匹配 = 孤立源
-         FAIL（被构建静默忽略的测试代码）。
-  F. 禁测试侧注入：CMakeCache 不得出现 CXX14_TEST_*/CXX14_TT_*/
-     CXX14_EXPECT_TRAIT_*/CXX14_STD14_A*/MOVE_*/NOTHROW_*/VALUE_* 或
-     CXX14_CHRONO_HAS_*/CXX14_HAS_*/CXX14_GTHREAD_* 变量（测试侧分档/能力宏
-     注入已废除；C++14 注册只按语言能力，cache 只允许注册开关
-     `test.std14_cache_option`）。
-  G. 不再有 --exclude（不再容忍按 sanitizer/编译器裁剪测试 TU）；不再做
-     oracle 配对/`-std=c++14` 真编译检查（资产已删除）。
-
-CLI 契约（tests/CMakeLists.txt 调用）：--repo/--build-dir/--cxx/--gate/
---no-compile/--selftest 保持不变；--build-dir 缺省是环境错误（退出 2）——本工具
-不再自动临时 configure（构建目录由调用方提供，避免隐式网络/配置副作用）。
+--build-dir 缺失或构建目录无效按环境错误退出 2。
 
 用法
     python3 gates/anti_fake_green/fake_green_guard.py --repo . --build-dir build --cxx g++ --gate
     python3 gates/anti_fake_green/fake_green_guard.py --selftest
 退出码：0 = 通过；1 = 违规（--gate 下）；2 = 环境/用法错误。
 """
-from __future__ import print_function
 
 import glob
 import os
@@ -89,7 +61,7 @@ _GATE_MODE = True
 class Guard(Checker):
     """CTest 登记集合 ↔ 源码期望集合对账。"""
 
-    def __init__(self, repo, build_dir=None, cxx="g++", do_compile=True):
+    def __init__(self, repo, build_dir=None, cxx="g++"):
         Checker.__init__(self)
         layout = resolve_repo(repo, PROF.package, tool="fake_green_guard")
         self.repo_root = layout.root
@@ -97,7 +69,6 @@ class Guard(Checker):
         self.tests_root = os.path.join(layout.src, "tests")
         self.build_dir = os.path.abspath(build_dir) if build_dir else None
         self.cxx = cxx
-        self.do_compile = do_compile
         self.expected = set()
         self.registered = set()
         self.infra = False
@@ -108,8 +79,7 @@ class Guard(Checker):
     def target_name(rel_from_tests):
         """unit/demo/x_test.cpp → <prefix>unit_demo_x_test。
 
-        路径分隔符先规范化：CMake 2.8 的 GLOB_RECURSE 会产出双 `/`，目标名
-        推导必须与 tests/CMakeLists.txt 一致（矩阵 C-2/R29）。
+        路径分隔符先规范化，与 tests/CMakeLists.txt 生成的目标名一致。
         """
         name = re.sub(r"/+", "/", rel_from_tests).replace("/", "_")
         if name.endswith(".cpp"):
@@ -118,9 +88,8 @@ class Guard(Checker):
 
     def expected_targets(self):
         """从 tests/unit|integration|regression/** 的 *_test.cpp 推导期望集合；
-        tests/cxx14/** 仅在构建目录报告「已注册 C++14 标准模式测试」时纳入
-        （条件对账：旧编译器不注册本目录，源存在不算漏登记）。辅助 TU 不是
-        用例，不进期望集合。"""
+        tests/cxx14/** 仅在构建目录报告 C++14 标准模式测试已启用时纳入。
+        辅助 TU 不是用例，不进期望集合。"""
         out = set()
         subs = [UNIT_DIR, INTEGRATION_DIR, REGRESSION_DIR]
         if self.std14 and STD14_DIR:
@@ -135,12 +104,7 @@ class Guard(Checker):
         return out
 
     def stray_sources(self):
-        """源全归属：返回 (孤立目录/无匹配测试的辅助 TU, 无同目录测试的 .cpp)。
-
-        目录 = tests/{unit,integration,regression}（C++14 目录仅在
-        `self.std14` 为真时纳入）；`*_test.cpp` 是目标，其它 .cpp 必须名为
-        `<stem>_<xxx>.cpp` 且同目录存在 `<stem>_test.cpp`。
-        """
+        """返回无同目录 *_test.cpp 的源目录及前缀不匹配的辅助 TU。"""
         bad = []
         subs = [UNIT_DIR, INTEGRATION_DIR, REGRESSION_DIR]
         if self.std14 and STD14_DIR:
@@ -209,8 +173,7 @@ class Guard(Checker):
     def run(self):
         if not self.build_dir:
             return self._env_error(
-                "必须提供 --build-dir（本工具不再自动临时 configure；"
-                "构建目录由 tests/CMakeLists.txt 传入）")
+                "必须提供 --build-dir（构建目录由 tests/CMakeLists.txt 传入）")
         if not os.path.isdir(self.build_dir):
             return self._env_error("构建目录不存在：%s" % self.build_dir)
         if not os.path.isfile(os.path.join(self.build_dir,
@@ -229,8 +192,8 @@ class Guard(Checker):
             r"NOTHROW_|VALUE_)|CHRONO_HAS_|HAS_|GTHREAD_|ARCH_|PLATFORM_)"
             r"[A-Za-z0-9_]*):[A-Za-z]+=", self._cache_text)))
         self.check(not injected,
-                   "构建 cache 出现测试侧分档/能力/注入变量（已废除；C++14 注册"
-                   "只按语言能力）：seen=%s" % ", ".join(injected[:8]))
+                   "构建 cache 出现测试侧分档/能力注入变量：seen=%s"
+                   % ", ".join(injected[:8]))
         self.std14 = bool(self.read_cache_flag(STD14_CACHE_OPTION))
 
         self.registered = self.parse_ctest_files()
@@ -337,8 +300,7 @@ def _fixture(base, name, with_unit=True, register=True, testfile=True,
     C++14 标准模式用例）。
 
     register_regression / register_std14 为 None 时跟随 register；显式 False 用于
-    构造「源存在但未登记」的反例；std14（cache 开关）为 None 时不会写入 C++14
-    注册决策（旧构建目录兼容）。
+    构造「源存在但未登记」的反例；std14（cache 开关）为 None 时写入空 cache 开关。
     """
     root = os.path.join(base, name)
     _fixture_sources(root, with_unit, aux_tu, with_regression, with_std14)
@@ -449,7 +411,7 @@ def _selftest_std14(base, checks):
 
 def _selftest_isolated(base, checks):
     """源全归属：孤立源（目录无 *_test.cpp）与无匹配测试的辅助 TU 必须 FAIL；
-    测试侧宏注入 cache 变量必须 FAIL（不再有 --exclude 豁免）。"""
+    测试侧宏注入 cache 变量必须 FAIL。"""
     root, build = _fixture(base, "isolated_orphan")
     write_text(os.path.join(root, "tests/unit/demo/orphan_probe.cpp"),
                "int orphan = 0;\n")
@@ -494,26 +456,21 @@ def run_selftest():
         shutil.rmtree(base, ignore_errors=True)
     return checks.report("合规树 PASS；源未登记/回归用例未登记/幽灵登记/0 源/"
                          "infra 缺登记/C++14 标准模式条件对账/孤立源/辅助 TU 错"
-                         "前缀/cache 旧注入变量均真实判定；缺 build-dir/"
-                         "CTestTestfile 报 2；不再提供 --exclude 豁免")
+                         "前缀/cache 注入变量均真实判定；缺 build-dir/"
+                         "CTestTestfile 报 2")
 
 
 def main():
-    def setup(parser):
-        parser.add_argument("--no-compile", action="store_true",
-                            help="兼容保留：新架构不再做 oracle 真编译检查")
-
     def make_guard(repo, args):
         global _GATE_MODE
         _GATE_MODE = bool(args.gate)
-        return Guard(repo, args.build_dir, args.cxx,
-                     do_compile=not args.no_compile)
+        return Guard(repo, args.build_dir, args.cxx)
 
     return guard_main(
         "反假绿自检：构建目录 CTest 登记数 ↔ tests/unit|integration|regression|"
         "cxx14 测试源对账（源全归属；infra 打开时校验门禁用例已登记；禁测试侧"
         "注入变量）",
-        make_guard, run_selftest, setup)
+        make_guard, run_selftest)
 
 
 if __name__ == "__main__":

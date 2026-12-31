@@ -1,23 +1,21 @@
 #!/usr/bin/env python3
-"""layer_guard.py —— include 层叠方向守卫（零白名单，违规硬失败）。
+"""include 层叠方向守卫：按路径分层检查库头的 #include 方向。
 
-规则（gates/header_invocation/config/layer_rules.json）：
-    L8 公共模块头不得 include 具体平台后端/ABI/select 实现；
-    L9 平台 facade/select 不得反包含具体后端实现；但 owner 路径规则下，
-       facade 位于目标后端的 owner_root 内时（如 platform/os/ 内部 facade
-       → os/{win32,posix,single}/ 自身后端子目录）属于平台层内部委派，允许。
-    owner 路径是规则本身（按路径 owner 判定），不是 per-file 白名单/转发层；
-    跨 owner、公共模块/facade 外部直连具体后端一律违规。
+规则（config/layer_rules.json）：
+    L8 公共模块头不得 include 具体平台后端、ABI 或 select 实现；
+    L9 平台 facade 不得跨 owner 包含具体后端；facade 位于目标后端的
+       owner_root 内时（如 platform/os/ 内 facade 委派 os/{win32,posix,single}/）
+       属于平台层内部委派，允许。
+owner_root 是路径规则本身，不是逐文件豁免；跨 owner 与公共面直连后端均违规。
 
-扫描：遍历 include/<pkg>/**/*.hpp（包名来自项目档案），去注释/字符串后解析 #include，按路径分层套用
-deny 规则；未编译到的平台分支同样纳入检查（全分支一致）。悬空 include 也判 FAIL。
+扫描 include/<pkg>/**/*.hpp（包名来自项目档案），去注释后解析 #include，按路径分层
+套用 deny 规则；全部平台分支一致检查，悬空 include 同样 FAIL。
 
 用法：
     python3 gates/header_invocation/layer_guard.py --repo . [--json out.json] [--verbose]
     python3 gates/header_invocation/layer_guard.py --selftest
 退出码：0 = 无违规；1 = 有违规/悬空 include；2 = 用法/输入错误。
 """
-from __future__ import print_function
 
 import argparse
 import json
@@ -59,8 +57,8 @@ def iter_headers(inc_root):
 def parse_includes(text):
     """返回 [(lineno, target)]；注释已抹掉，字符串/引号 include 保留。
 
-    HUNT-R3：经 gate.source.parse_includes 解析（合并反斜杠续行），
-    防止 `#include \\` + 头名绕过层叠方向检查。
+    经 gate.source.parse_includes 解析（合并反斜杠续行与一级宏间接），
+    防止 ``#include \\`` + 头名绕过方向检查。
     """
     code = strip_comments(text)
     return [(ln, target.strip())
@@ -142,7 +140,7 @@ def scan_repo(inc_root, rules):
     return headers, edges, violations, missing, owner_allowed
 
 
-class ScanResult(object):
+class ScanResult:
     def __init__(self, headers, edges, violations, missing, rule_path,
                  owner_allowed=None):
         self.headers = headers
@@ -299,7 +297,7 @@ def _selftest_cases(violations, missing, owner_allowed, res, source_text):
                       "cxx14/detail/platform/os/thread_ops.hpp")
                       for v in violations)))
     cases.append(("owner 路径内部委派计数 = 3", len(owner_allowed) == 3))
-    cases.append(("owner 规则不是放行表（代码不读取白名单/转发层）",
+    cases.append(("owner 规则不是放行表（代码不读取白名单类配置）",
                   ("allow" + "list") not in source_text
                   and ("forward" + "ers") not in source_text))
     cases.append(("违规总数 = 6", len(violations) == 6))
@@ -311,7 +309,7 @@ def _selftest_cases(violations, missing, owner_allowed, res, source_text):
 def selftest(verbose=False):
     """合成 include 树：违规必须检出并 FAIL；owner 路径内部委派必须放行。
 
-    覆盖正反例（零白名单，规则由路径 owner 决定）：
+    覆盖正反例（规则由路径 owner 决定）：
       - 公共模块 include 平台 backend/ABI/select → L8 FAIL；
       - platform facade 跨 owner include 具体后端 → L9 FAIL；
       - platform owner 内部 facade → 自身后端子目录 → owner 路径规则允许；
@@ -355,13 +353,11 @@ def main():
         description=__doc__.split("\n")[0],
         formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--repo", default=None,
-                    help="仓库根或 src/ 目录（默认本工具的上一级仓库的 src/）")
+                    help="仓库根（默认本工具上一级仓库的根）")
     ap.add_argument("--rules", default=None,
                     help="规则 JSON（默认 <repo>/gates/header_invocation/config/layer_rules.json）")
     ap.add_argument("--profile", default=None,
                     help="项目档案名或 JSON 路径（默认 gate/profiles/cxx14.json）")
-    ap.add_argument("--gate", action="store_true",
-                    help="兼容参数；有违规/悬空 include 时始终退出 1")
     ap.add_argument("--json", default="", help="把结果写入 JSON 文件")
     ap.add_argument("--verbose", action="store_true", help="打印全部 include 边")
     ap.add_argument("--selftest", action="store_true",

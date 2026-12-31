@@ -4,7 +4,6 @@
 ``gates/common/gate/profiles/cxx14.json`` 的档案事实构建（不 import 工具模块）。
 """
 
-from __future__ import print_function
 
 import os
 from support import load_profile as _profile

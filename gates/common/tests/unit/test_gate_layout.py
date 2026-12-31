@@ -27,68 +27,47 @@ def test_default_repo_is_parent_of_tools_dir():
 
 def test_repo_path_joins_from_named_roots(tmp_path):
     root = str(tmp_path / "repo")
-    src = os.path.join(root, "src")
-    include = os.path.join(src, "include")
-    repo = Repo(root, src, include)
-    assert (repo.root, repo.src, repo.include) == (root, src, include)
+    include = os.path.join(root, "include")
+    repo = Repo(root, root, include)
+    assert (repo.root, repo.src, repo.include) == (root, root, include)
     assert repo.path("root", "a", "b") == os.path.join(root, "a", "b")
-    assert repo.path("src", "x.hpp") == os.path.join(src, "x.hpp")
+    assert repo.path("src", "x.hpp") == os.path.join(root, "x.hpp")
     assert repo.path("include", "pkg", "y.hpp") == os.path.join(
         include, "pkg", "y.hpp")
 
 
-def test_resolve_repo_old_layout(tmp_path):
-    root = tmp_path / "repo"
-    _mkdirs(root, "src", "include", "pkg")
-    repo = resolve_repo(str(root), "pkg")
-    assert repo.root == str(root)
-    assert repo.src == str(root / "src")
-    assert repo.include == str(root / "src" / "include")
-
-
-def test_resolve_repo_old_layout_accepts_src_dir(tmp_path):
-    root = tmp_path / "repo"
-    _mkdirs(root, "src", "include", "pkg")
-    repo = resolve_repo(str(root / "src"), "pkg")
-    assert (repo.root, repo.src, repo.include) == (
-        str(root), str(root / "src"), str(root / "src" / "include"))
-
-
-def test_resolve_repo_new_layout_with_marker(tmp_path):
+def test_resolve_repo_new_layout(tmp_path):
     root = tmp_path / "repo"
     _mkdirs(root, "include", "pkg")
-    (root / "cmake").mkdir()
     repo = resolve_repo(str(root), "pkg")
     assert (repo.root, repo.src, repo.include) == (
         str(root), str(root), str(root / "include"))
 
 
-def test_resolve_repo_new_layout_custom_marker_and_trailing_sep(tmp_path):
+def test_resolve_repo_trailing_sep(tmp_path):
     root = tmp_path / "repo"
     _mkdirs(root, "include", "pkg")
-    (root / "marker-dir").mkdir()
-    repo = resolve_repo(str(root) + os.sep, "pkg", marker="marker-dir")
+    repo = resolve_repo(str(root) + os.sep, "pkg")
     assert (repo.root, repo.src, repo.include) == (
         str(root), str(root), str(root / "include"))
-
-
-def test_resolve_repo_new_layout_without_marker_uses_parent(tmp_path):
-    root = tmp_path / "repo"
-    _mkdirs(root, "include", "pkg")
-    repo = resolve_repo(str(root), "pkg")
-    assert (repo.root, repo.src, repo.include) == (
-        str(tmp_path), str(root), str(root / "include"))
 
 
 def test_resolve_repo_uses_default_repo_when_path_missing(tmp_path, monkeypatch):
     root = tmp_path / "repo"
     _mkdirs(root, "include", "pkg")
-    (root / "cmake").mkdir()
     monkeypatch.setattr(layout, "default_repo", lambda: str(root))
     for path in (None, ""):
         repo = resolve_repo(path, "pkg")
         assert (repo.root, repo.src, repo.include) == (
             str(root), str(root), str(root / "include"))
+
+
+def test_resolve_repo_rejects_old_layout(tmp_path):
+    root = tmp_path / "repo"
+    _mkdirs(root, "src", "include", "pkg")
+    with pytest.raises(SystemExit) as exc:
+        resolve_repo(str(root), "pkg", tool="my_tool")
+    assert "无法定位仓库" in str(exc.value)
 
 
 def test_resolve_repo_missing_layout_exits_with_tool_name(tmp_path):

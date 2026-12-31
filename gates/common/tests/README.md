@@ -16,15 +16,15 @@ python3 -m pytest gates/common/tests -q
 python3 -m pytest gates/common/tests \
   --cov=gates --cov-branch --cov-report=term-missing \
   --cov-config=gates/common/tests/coverage.ini --cov-fail-under=100
-python3 gates/common/tools_audit.py --repo . --profile tests --gate
+python3 gates/common/tools_audit.py --repo . --profile tests
 ```
 
 覆盖口径：`gates/` 下所有 Python 源（不含 `gates/common/tests/`）；要求公开接口行覆盖与分支覆盖 100%。
 
-当前基线（API 工具族与契约门禁删除后实测）：**749 个测试**，`5632` statements / `2154` branches，TOTAL 98%；缺口全部在 `gates/test_cross_platform/test_purity.py`（行/分支 91%，未覆盖集中于 R2 include guard/兼容形态分析分支——该文件与其单测不在本轮删除集内，缺口系基线遗留，恢复 100% 口径待 lead 分派）。
+当前测试集以 `pytest --collect-only` 为准；修改门禁后请重新运行上面的覆盖率与 CPD/PMD 命令，不得依赖旧基线数字。
 
 此外测试代码本身与生产工具使用同一套 PMD/CPD 阈值（见下），由
-`tools_audit --profile tests --gate` 门禁固化；CTest 为 `tools_tests_audit_guard`。
+`tools_audit --profile tests` 门禁固化；CTest 为 `tools_tests_audit_guard`。
 
 ## 约定
 

@@ -1,23 +1,15 @@
-"""rtproc —— runtests 的外层进程访问层（本包唯一允许碰子进程的模块）。
+"""runtests 的进程访问层（本包唯一调用外部进程的模块）。
 
-为什么必须有这一层
-    仓库既有守卫 `gates/common/tests/unit/test_lowlevel_shield.py` 规定：
-    gates/ 下生产 .py **一律不得** `import subprocess` / `os.system`，外部
-    进程只能经 `gates/common/gate/proc.py`。本包所有 cmake / ctest / git /
-    编译器探测都从这里进出，别处只 import 本模块。
+gates/ 下生产代码不得直接使用 subprocess / os.system，外部进程统一经
+gates/common/gate/proc.py；本包的 cmake、ctest、git 与编译器探测都经由
+此模块。
 
-超时口径
-    gate.proc.run 默认 300s 是「脚本门禁」的量级，矩阵构建/跑测远长于此：
-      * configure/build → BUILD_TIMEOUT（默认 4 小时；交叉机全量构建实测
-        可超 30 分钟，误杀会把「机器慢」写成「构建红」）
-      * 单用例 ctest   → CASE_TIMEOUT（默认 1 小时；用例自身还有 CMake
-        侧 TIMEOUT 300s 属性先兜底）
-      * 探测类（版本/git）→ PROBE_TIMEOUT（60s，探测失败不阻断主流程）
-    均可用环境变量覆盖（RT_BUILD_TIMEOUT / RT_CASE_TIMEOUT），CI 上想收紧
-    就收紧，不必改代码。
+超时：
+  * configure/build → BUILD_TIMEOUT（默认 4 小时，RT_BUILD_TIMEOUT 可覆盖）
+  * 单用例 ctest → CASE_TIMEOUT（默认 1 小时，RT_CASE_TIMEOUT 可覆盖）
+  * 探测类（版本/git）→ PROBE_TIMEOUT（60 秒）
 """
 
-from __future__ import absolute_import
 
 import os
 import sys
@@ -66,7 +58,7 @@ def write_log(log, text, mode="wb"):
         return False
     try:
         handle = open(log, mode)
-    except (OSError, IOError):
+    except OSError:
         return False
     try:
         data = text if isinstance(text, bytes) else (text or "").encode(

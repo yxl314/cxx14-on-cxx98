@@ -3,50 +3,20 @@
 All external CPD tools (jscpd / pmd) are faked: the suite never depends on
 real binaries, network access or the real repository layout.
 """
-from __future__ import print_function
 
 import ast
 import io
 import json
-import os
 import runpy
 import sys
 import types
 
 import pytest
+from support import load_tool
 from support import write_text as _write
 
-_GATES_DIR = os.path.dirname(os.path.dirname(os.path.dirname(
-    os.path.dirname(os.path.abspath(__file__)))))
-_TOOLS_DIR = os.path.join(_GATES_DIR, "common")
-
-
-def _load_tool_module():
-    """Import ``gates/common/tools_audit.py`` under its mandated coverage source name.
-
-    ``pytest --cov=gates/common/tools_audit.py`` makes coverage.py treat the argument
-    as an *importable module name*.  Loading the file with exactly that
-    ``__name__`` is what lets the required coverage invocation record it
-    (``gates/common/tests/coverage.ini`` itself only declares ``source = gates``).
-    """
-    import importlib.util
-
-    path = os.path.join(_TOOLS_DIR, "tools_audit.py")
-    spec = importlib.util.spec_from_file_location("gates/common/tools_audit.py", path)
-    removed = [entry for entry in sys.path
-               if os.path.abspath(entry or os.curdir) == _TOOLS_DIR]
-    for entry in removed:
-        sys.path.remove(entry)
-    try:
-        module = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(module)
-    finally:
-        for entry in removed:
-            sys.path.insert(0, entry)
-    return module
-
-
-tools_audit = _load_tool_module()
+tools_audit = load_tool(
+    "tools_audit.py", "gates/common/tools_audit.py", isolate_dir=True)
 
 
 def _parse(source):
@@ -69,7 +39,6 @@ def _payload(**overrides):
         "violations": [],
         "excepted": [],
         "cpd": ("PASS", "jscpd：0 处重复块"),
-        "cpd_policy": {"missing_tool_exit_code": 77},
         "thresholds": dict(tools_audit.GATE_THRESHOLDS),
     }
     payload.update(overrides)
@@ -103,12 +72,9 @@ def test_iter_functions_includes_async_functions():
     assert names == ["sync", "coro"]
 
 
-def test_end_line_falls_back_when_end_lineno_missing():
+def test_func_length_uses_end_lineno():
     tree = _parse("def f():\n    x = 1\n    return x\n")
     node = tree.body[0]
-    assert tools_audit._end_line(node) == 3
-    node.end_lineno = None
-    assert tools_audit._end_line(node) == 3
     assert tools_audit.func_length(node) == 3
 
 
@@ -179,20 +145,6 @@ def test_is_docstring_variants():
     assert tools_audit._is_docstring(tree.body[1]) is False
     assert tools_audit._is_docstring(tree.body[2]) is False
     assert tools_audit._is_docstring(call_expr) is False
-
-
-def test_module_dump_python35_fallback(monkeypatch):
-    real_module = ast.Module
-    node = _parse("x = 1").body[0]
-
-    def _compat_module(body, type_ignores=None):
-        if type_ignores is not None:
-            raise TypeError("type_ignores unsupported")
-        return real_module(body=body)
-
-    monkeypatch.setattr(tools_audit.ast, "Module", _compat_module)
-    dumped = tools_audit._module_dump([node])
-    assert "Assign" in dumped
 
 
 def test_normalized_body_strips_docstring():
@@ -387,25 +339,6 @@ def test_load_exceptions(tmp_path):
     assert got[("b.py", "PMD-EVAL")] == ""
 
 
-def test_load_cpd_policy(tmp_path):
-    default = tools_audit.load_cpd_policy(str(tmp_path))
-    assert default["missing_tool_exit_code"] == tools_audit.EXIT_SKIP
-
-    _write(tmp_path / "gates" / "common" / "config" / "tools_audit.json", "{not json")
-    assert (tools_audit.load_cpd_policy(str(tmp_path))
-            ["missing_tool_exit_code"]) == tools_audit.EXIT_SKIP
-
-    _write(tmp_path / "gates" / "common" / "config" / "tools_audit.json",
-           json.dumps({"cpd": {"missing_tool_exit_code": "nope"}}))
-    assert (tools_audit.load_cpd_policy(str(tmp_path))
-            ["missing_tool_exit_code"]) == tools_audit.EXIT_SKIP
-
-    _write(tmp_path / "gates" / "common" / "config" / "tools_audit.json",
-           json.dumps({"cpd": {"missing_tool_exit_code": 5}}))
-    assert (tools_audit.load_cpd_policy(str(tmp_path))
-            ["missing_tool_exit_code"]) == 5
-
-
 def test_evaluate_report_and_gate(tmp_path, monkeypatch):
     tools = _tools_tree(tmp_path)
     _write(tools / "bad.py",
@@ -490,19 +423,12 @@ def test_print_report_fail_and_report_profile(capsys):
     assert tools_audit.print_report(report) == tools_audit.EXIT_OK
 
 
-def test_print_report_cpd_skip_exit_codes(capsys):
+def test_print_report_cpd_skip_exit_code(capsys):
     payload = _payload(cpd=("SKIP", "未找到外部 CPD 工具"))
     assert tools_audit.print_report(payload) == tools_audit.EXIT_SKIP
     out = capsys.readouterr().out
     assert "小结：SKIP" in out
-
-    assert tools_audit.print_report(payload, skip_exit_code=tools_audit.EXIT_OK) \
-        == tools_audit.EXIT_OK
-    out = capsys.readouterr().out
-    assert "--cpd-missing-ok" in out
-
-    no_policy = _payload(cpd=("SKIP", "missing"), cpd_policy={})
-    assert tools_audit.print_report(no_policy) == tools_audit.EXIT_SKIP
+    assert "退出码 77" in out
 
 
 def test_print_report_pass(capsys):
@@ -541,24 +467,21 @@ def test_main_runs_evaluate(monkeypatch, tmp_path):
     monkeypatch.setattr(tools_audit, "evaluate",
                         lambda root, profile: calls.setdefault(
                             "payload", _payload(profile=profile)))
-    captured = {}
-
-    def fake_print(payload, skip_exit_code=None):
-        captured["skip"] = skip_exit_code
-        return 7
-
-    monkeypatch.setattr(tools_audit, "print_report", fake_print)
+    monkeypatch.setattr(tools_audit, "print_report", lambda payload: 7)
 
     monkeypatch.setattr(sys, "argv",
                         ["tools_audit.py", "--repo", str(tmp_path),
-                         "--profile", "report", "--cpd-missing-ok"])
+                         "--profile", "report"])
     assert tools_audit.main() == 7
-    assert captured["skip"] == tools_audit.EXIT_OK
     assert calls["payload"]["profile"] == "report"
 
-    monkeypatch.setattr(sys, "argv", ["tools_audit.py", "--gate"])
+    monkeypatch.setattr(sys, "argv", ["tools_audit.py"])
     assert tools_audit.main() == 7
-    assert captured["skip"] is None
+
+    monkeypatch.setattr(sys, "argv", ["tools_audit.py", "--gate"])
+    with pytest.raises(SystemExit) as exc:
+        tools_audit.main()
+    assert exc.value.code == 2
 
 
 def test_module_main_entrypoint(monkeypatch, tmp_path):

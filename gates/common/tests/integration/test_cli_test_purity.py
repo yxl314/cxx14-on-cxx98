@@ -4,7 +4,6 @@
 机器可读输出与 ``--selftest``；全部使用 ``tmp_path`` 合成仓库，无网络。
 """
 
-from __future__ import print_function
 
 import json
 import os
@@ -29,12 +28,12 @@ def _clean_repo(tmp_path, prof, with_tests=True):
 def test_cli_clean_repo_passes(run_cli, tmp_path, repo_root):
     prof = _profile(repo_root)
     root = _clean_repo(tmp_path, prof)
-    result = run_cli(["gates/test_cross_platform/test_purity.py", "--repo", root, "--gate"])
+    result = run_cli(["gates/test_cross_platform/test_purity.py", "--repo", root])
     assert result.returncode == 0
     assert result.stderr == ""
     assert "测试纯净度门禁（铁面规则；profile=" in result.stdout
     assert "白名单：公开聚合头/标准头/gtest/本地 helper" in result.stdout
-    assert "门禁模式：--gate" in result.stdout
+    assert "判定口径：违规退出 1" in result.stdout
 
 
 def test_cli_violation_fails(run_cli, tmp_path, repo_root):

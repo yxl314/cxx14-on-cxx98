@@ -100,7 +100,7 @@
    定义/未指定行为）。
 4. 重新 `cmake` 后自动注册（GLOB）；本目录的口径就是运行时效果一致性对拍，
    不承载契约行覆盖率之类的编译期静态门禁口径。
-5. 运行 `python3 gates/test_cross_platform/test_purity.py --repo . --module <module> --gate` 与本
+5. 运行 `python3 gates/test_cross_platform/test_purity.py --repo . --module <module>` 与本
    目录用例目标，确认 R1–R16 全 PASS。
 
 ## 5. 与其它目录的分工

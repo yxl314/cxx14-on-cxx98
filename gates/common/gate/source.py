@@ -1,5 +1,4 @@
 """源码文本处理：去注释/字符串、include 解析、文件遍历、fixture 写文件。"""
-from __future__ import print_function
 
 import os
 import re
@@ -14,8 +13,8 @@ INCLUDE_LINE_ANY_RE = re.compile(
 def logical_lines(text):
     """把反斜杠续行合并为 (起始行号, 逻辑行文本) 序列。
 
-    动机（HUNT-R3）：``#include \\`` + 下一行头名的写法是合法预处理（行拼接
-    先于指令解析），按物理行扫描 include 的守卫会被静默绕过。
+    预处理在指令解析前先做行拼接，因此 ``#include \\`` 跨行写法必须先合并
+    再匹配，否则按物理行扫描会漏掉。
     """
     out, buf, start = [], [], None
     for ln, line in enumerate(text.splitlines(), 1):
@@ -42,9 +41,9 @@ DEFINE_HEADER_RE = re.compile(
 def parse_includes(text):
     """解析 include 行，返回 [(起始行号, header, quote)]。
 
-    HUNT-R3：除续行合并外，还解析一级宏间接形态
-    ``#define H <hdr>`` + ``#include H``（纯文本级近似，不做完整预处理；
-    拼接/条件化等更复杂形态仍是已知边界）。
+    在续行合并之外，还解析一级宏间接形态 ``#define H <hdr>`` +
+    ``#include H``（纯文本近似，不做完整预处理；拼接与条件化等复杂形态
+    不在覆盖范围）。
     """
     lines = logical_lines(text)
     defs = {}

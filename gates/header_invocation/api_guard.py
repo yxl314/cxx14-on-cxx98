@@ -1,58 +1,24 @@
 #!/usr/bin/env python3
-"""api_guard.py —— 底层 API 调用层守卫（零白名单，违规硬失败）。
+"""底层 API 调用层守卫：用 clang-query AST 检查公共头与业务代码是否直接调用底层 API。
 
-用 Clang AST（clang-query）检查公共头/业务代码是否直接调用底层 API：
-gettimeofday/clock_gettime/nanosleep、pthread_*/__gthread_*、__cxa_*、
-std::__addressof/__allocate_guarded、now_*_ns、__builtin_abort、Win32 时间 API。
-
-口径（零容忍）：
-  * 没有任何白名单 / 豁免 / 已知降级参数与分支；所有规则一律作为门禁规则。
-  * 所有权按**路径规则**表达：rule.owner_paths 是该底层 API 唯一允许出现的目录
-    子树（例如 detail/platform/os/**），不是 per-file 例外；命中不在 owner_paths
-    即违规，门禁退出码非 0。
-  * 宏展开归因：clang AST 的 `expanded from macro` 位置落在规则的 owner_paths
-    时，该命中按 owner 命中计（合法平台收口宏，例如 CXX14_BUILTIN_ABORT()）；
-    直接在非 owner 位置写 raw 调用/非 owner 宏展开仍违规。这是语义归因，不是
-    文件白名单/豁免。
-  * platform 限定的规则（如 Win32 符号）按 platforms 声明判定**平台适用性**：
-    非适用平台记 N/A（不计未覆盖，不判 FAIL）；适用平台必须由对应平台 job
-    实际执行并覆盖，无法证明覆盖时判 **未覆盖 = FAIL**，绝不 PASS。
-  * 缺少 clang-query 判 **环境失败（退出 2）**，不静默通过。
-  * `--selftest` 内置 win32_time_api 正向 fixture：公共模块直接 Sleep/
-    QueryPerformanceCounter/GetSystemTimeAsFileTime 必须违规，detail/platform/
-    os/win32/ owner 内必须 allowed；非适用平台记 N/A（不计未覆盖），适用平台
-    无法证明覆盖/缺工具必须 FAIL。
-
-平台契约（零 SKIP，平台适用性语义）：
-  * `--platform auto|posix|windows`（默认 auto=宿主平台）。
-  * 规则可用 `platforms` 声明**适用平台**（该底层 API 只在这些平台存在/可被
-    AST 覆盖）。规则缺省 platforms = 全平台适用。
-  * 判定分三类，互不混用：
-      - 适用且本次运行已证明覆盖：正常执行，命中不在 owner_paths 即违规；
-      - 非适用平台：记 **N/A（platform=...）**，不计入未覆盖、不判 FAIL；
-        N/A 必须由规则声明的 platforms 事实可证明（不是“看不到就跳过”）；
-      - 适用平台但本次运行**无法证明覆盖**（如 Windows 规则在非 Windows 目标
-        上执行、缺工具、预检失败）：判 **未覆盖 = FAIL（退出 1/2）**，绝不 PASS。
-  * `--platform windows` 必须在 Windows 目标上执行（`_WIN32` 预定义 +
-    Windows clang-query）；预检失败 = 未验证 = FAIL（退出 2）。Linux 上
-    Windows 专属规则是 N/A，不计未覆盖；但 Windows job 必须实际执行该规则，
-    其在 Windows 上未覆盖仍然 FAIL。
-  * `--compile-db <compile_commands.json>`：从 Windows TU 的编译命令提取
-    `-D/-U/-I/-isystem/-target/--target/-fms-*` 等标志，作为 probe 编译参数；
-    仍须通过 `_WIN32` 预检，否则未验证=FAIL。
-  * Windows job 入口（clang-query.exe 在 PATH）：
-        python gates/header_invocation/api_guard.py --repo . --platform windows
-            --json out/api_guard_windows.json
-  * 无 allowlist/baseline/skip/waiver 参数或放行分支。
+规则（config/api_rules.json）：
+  * 所有规则一律门禁硬失败，无白名单、豁免或降级分支；
+  * owner_paths 声明该底层 API 唯一允许出现的路径子树，命中不在 owner_paths 即违规；
+    宏展开位置落在 owner_paths 时按 owner 命中计（语义归因，用于平台收口宏）；
+  * platforms 声明规则的适用平台（缺省全平台）：非适用平台记 N/A，不计未覆盖；
+    适用平台必须由对应平台 job 实际执行并证明覆盖，否则判未覆盖 FAIL；
+  * 缺少 clang-query 判环境失败（退出 2）；
+  * --platform windows 需通过 _WIN32 预检，失败即未验证 FAIL；
+  * --compile-db 仅用于 Windows 模式，提取 -D/-U/-I/-isystem/-target/-fms-* 等
+    probe 编译标志。
 
 用法：
     python3 gates/header_invocation/api_guard.py --repo . [--json out.json] [--verbose]
     python3 gates/header_invocation/api_guard.py --repo . --platform windows
         [--compile-db compile_commands.json]
     python3 gates/header_invocation/api_guard.py --repo . --selftest
-退出码：0 = 无违规且平台覆盖完整；1 = 有违规/未覆盖平台；2 = 环境或用法错误。
+退出码：0 = 无违规且平台覆盖完整；1 = 有违规/未覆盖平台/查询错误；2 = 环境或用法错误。
 """
-from __future__ import print_function
 
 import argparse
 import json
@@ -104,7 +70,7 @@ _COMPILE_DB_PREFIXES = ("-D", "-U", "-I", "-isystem", "-iquote", "-idirafter",
 _COMPILE_DB_SEPARATE = ("-I", "-isystem", "-iquote", "-idirafter",
                         "-target", "--target")
 _SLASH_MAP = (("/D", "-D"), ("/U", "-U"), ("/I", "-I"),
-              ("/std:", "-std:"), ("/fms-", "-fms-"), ("/Fms-", "-fms-"))
+              ("/std:", "-std="), ("/fms-", "-fms-"), ("/Fms-", "-fms-"))
 
 
 def host_platform():
@@ -464,12 +430,9 @@ def _scan_rule(rule, probes, clang_query, include_dir, cwd, query_extra, std,
     results = []
     for query in rule["queries"]:
         for probe_name, probe in probes:
-            try:
-                hits, error = run_query(clang_query, probe, include_dir,
-                                        query["matcher"],
-                                        extra_args=query_extra, std=std)
-            except SystemExit:
-                raise
+            hits, error = run_query(clang_query, probe, include_dir,
+                                    query["matcher"],
+                                    extra_args=query_extra, std=std)
             if error:
                 _record_query_error(errors, seen_errors, rule, query,
                                     probe_name, error)
@@ -928,7 +891,7 @@ def _case_missing_tool(obs):
 
 
 def _selftest_cases(obs):
-    """自检用例（(name, ok) 列表）；顺序与历史输出保持一致。"""
+    """自检用例 [(name, ok)]。"""
     hits = obs["hits"]
     violations = obs["violations"]
     probe_macro = [h for h in hits
@@ -998,17 +961,14 @@ def selftest(clang_query, verbose=False):
 
 
 def _build_parser():
-    import argparse
     ap = argparse.ArgumentParser(
         description=__doc__.split("\n")[0],
         formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--repo", default=None,
-                    help="仓库根或 src/ 目录（默认本工具上一级仓库的 src/）")
+                    help="仓库根（默认本工具上一级仓库的根）")
     ap.add_argument("--rules", default=None,
                     help="规则 JSON（默认 <repo>/gates/header_invocation/config/api_rules.json）")
     ap.add_argument("--clang-query", default=None, help="clang-query 可执行路径")
-    ap.add_argument("--build", default=None,
-                    help="（可选）compile_commands.json 所在构建目录")
     ap.add_argument("--platform", default="auto", choices=PLATFORM_CHOICES,
                     help="门禁平台：auto(宿主)/posix/windows；规则 platforms "
                          "未覆盖即 FAIL")
@@ -1017,8 +977,6 @@ def _build_parser():
                          "等标志；预检失败=未验证 FAIL）")
     ap.add_argument("--tu", default="umbrella", choices=["umbrella", "modules"],
                     help="probe TU 集合：伞头/追加模块聚合头")
-    ap.add_argument("--gate", action="store_true",
-                    help="兼容参数；有违规/未覆盖平台时始终退出 1")
     ap.add_argument("--json", default="", help="结果 JSON 文件")
     ap.add_argument("--verbose", action="store_true", help="打印全部命中")
     ap.add_argument("--selftest", action="store_true", help="合成自检")

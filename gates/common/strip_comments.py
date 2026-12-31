@@ -1,9 +1,8 @@
 #!/usr/bin/env python3
-
 """移除仓库源码注释（默认排除 third_party/ 与 .git/ 等目录）。
 
-支持语言：C/C++、Python、CMake、Shell、YAML、MASM(.asm)、YAML(.yml/.yaml)。
-默认只预览不写回；确认后加 --apply。可用 --keep 指定需保留的注释正则。
+按扩展名/文件名识别 C/C++、Python、CMake、Shell、YAML、MASM(.asm)、Makefile 等语言。
+默认只预览；--apply 写回，--check 有改动时退出 1，--keep 指定保留的注释正则。
 """
 import argparse
 import codecs
@@ -18,8 +17,6 @@ C_EXTS = {
     ".c", ".cc", ".cpp", ".cxx", ".c++", ".h", ".hh", ".hpp", ".hxx",
     ".h++", ".inl", ".ipp", ".tcc",
 }
-SHELL_EXTS = {".sh", ".bash"}
-YAML_EXTS = {".yml", ".yaml"}
 SKIP_DIRS = {".git", ".hg", ".svn", "__pycache__", ".pytest_cache", ".cache"}
 DEFAULT_EXCLUDES = ("third_party/",)
 HEX_DIGITS = "0123456789abcdefABCDEF"
@@ -64,8 +61,6 @@ EXT_LANG.update({
     ".yml": "yaml", ".yaml": "yaml", ".asm": "masm", ".ini": "hash",
     ".sln": "hash",
 })
-for _ext in SHELL_EXTS:
-    EXT_LANG[_ext] = "shell"
 
 
 def _language_by_suffix(low, ext):
@@ -75,8 +70,6 @@ def _language_by_suffix(low, ext):
         return "shell"
     if low.endswith(".hpp.in") or low.endswith(".h.in"):
         return "c"
-    if ext in YAML_EXTS:
-        return "yaml"
     return None
 
 
@@ -96,6 +89,7 @@ def language_for(path):
     if not ext:
         return _guess_extensionless(path)
     return None
+
 
 def _compile_keep(patterns):
     if not patterns:
@@ -402,6 +396,13 @@ def _shell_comment_start(text, i):
     return True
 
 
+def _strip_line_comment(out, text, seg, i, keep_pat):
+    """截断行注释前段并移除注释；返回新的未刷新段起点。"""
+    out.append(text[seg:i])
+    keep_whole = i == 0 and text.startswith("#!")
+    return _remove_line(out, text, i, False, keep_pat, keep_whole)
+
+
 def strip_shell(text, keep_pat=None):
     out, seg, i, n = [], 0, 0, len(text)
     while i < n:
@@ -415,9 +416,7 @@ def strip_shell(text, keep_pat=None):
         elif ch == "`":
             i = _skip_shell_backtick(text, i + 1)
         elif ch == "#" and _shell_comment_start(text, i):
-            out.append(text[seg:i])
-            keep_whole = i == 0 and text.startswith("#!")
-            i = _remove_line(out, text, i, False, keep_pat, keep_whole)
+            i = _strip_line_comment(out, text, seg, i, keep_pat)
             seg = i
         else:
             i += 1
@@ -596,9 +595,7 @@ def strip_perl(text, keep_pat=None):
                              or (text[i - 1] == "m" and (i < 2 or not text[i - 2].isalnum()))):
             i = _skip_perl_regex(text, i)
         elif ch == "#":
-            out.append(text[seg:i])
-            keep_whole = i == 0 and text.startswith("#!")
-            i = _remove_line(out, text, i, False, keep_pat, keep_whole)
+            i = _strip_line_comment(out, text, seg, i, keep_pat)
             seg = i
         else:
             i += 1

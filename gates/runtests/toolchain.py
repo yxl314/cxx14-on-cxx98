@@ -1,58 +1,34 @@
-"""工具链：编译器别名、位数旗标、优化旗标（单一来源）、生成器与构建命令。
+"""工具链：编译器别名、位数旗标、优化旗标、生成器、构建命令与 shell 链。
 
-六机手工脚本沉淀的铁律（改本文件前必读）
-
-1. 优化旗标**单一来源**：只经
-       -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_FLAGS_RELEASE="<opt> -DNDEBUG"
-   下发。绝不做 `-DCMAKE_CXX_FLAGS="-O<N>"` 后置拼接——w7 实测被 Release
-   默认 -O3/-O2 后置覆盖（cl 报 D9025 overriding '/O2' warnings），unix 侧
-   同名拼接同样被 CMAKE_<LANG>_FLAGS_<CONFIG> 后置压制；历史上矩阵数据的
-   「名义档位」因此有失真嫌疑。MSVC 覆盖 *_FLAGS_RELEASE 还必须自带 CRT
-   运行时旗标（/MD），否则 clang×MSVC-ABI 会丢工具链注入的
-   -D_DLL -D_MT --dependent-lib=msvcrt 导致整批链接失败（四机验证报告）。
-   同一颗地雷在 runtests 里的复发（w11 一手 build=1 四格）：LLVM 的
-   clang/clang++ 在 Windows 上是 MSVC-ABI，家族按 GNU 旗标走、落到
-   `-O<N> -DNDEBUG` 的覆盖式赋值，一样把 CMake 注入的 CRT 三件套剥掉，
-   lld-link 报 `undefined symbol: mainCRTStartup` + operator new 未定义
-   （= 老账本 v6 ctl4 教训的变体）。故 clang×win 分支自带三件套（见
-   msvc_crt_flags）；w11 当时的手工绕行透传串就是期望金样：
-       -O<N> -DNDEBUG -D_DLL -D_MT -Xclang --dependent-lib=msvcrt
-   GNU 原生面（linux/mac 的 clang、Windows 的 g++/MinGW）**零触碰**。
-2. 32 位是**双旗标**：-m32 同时进 CMAKE_C_FLAGS / CMAKE_CXX_FLAGS，且
-   CMAKE_EXE_LINKER_FLAGS 一并带上，否则编译过链接炸。
-3. MSVC 的位数由 vcvars 环境决定（cl32 → x86），不靠命令行旗标；所以
-   cl/cl32 别名必须配 --pre-hook 走 vcvarsall。
-4. sanitizer 通道（--san）：编译段追加进 FLAGS_RELEASE（见
-   san_compile_flags），linker 必须**同步**注入同一条 -fsanitize 串
-   （见 san_linker_flags；asan 漏 linker 是经典坑）。cl 的 sanitizer
-   不在承诺面：MSVC 家族遇 --san 一律拒绝（san_msvc_error）。
-5. `cmake --build -jN` 是 **3.8 才引入**的（u16×cmake3.5.1 实测
-   `Unknown argument -j2` 全格 build rc=1）；cmake<3.8 的并行一律走
-   原生透传尾段 `cmake --build . -- -jN`（Ninja/make 都吃，2.8 起成立）。
-6. clang 族必须**同族钉 C 驱动**：只给 `-DCMAKE_CXX_COMPILER=clang++`
-    时 CMake 会自己探一个 C 编译器，Windows 上 standalone LLVM 探到的是
-    MSVC 的 cl（MSVC-ABI 混树，win11 一手 cfg=1）；故 clang/clang++/
-    clang-cl 一律自动补 `-DCMAKE_C_COMPILER=<同目录同族 clang>`（见
-    c_compiler_for）。g++/cl 族**不内置**：gcc 族两侧同族概率高且 clang
-    宿主有自己的语义，cl 族的 C 驱动本来就归 vcvars 环境管。
-    用户 `-- -DCMAKE_C_COMPILER=…` 透传排在后面，last-wins 覆盖内置值。
+旗标规则
+  1. 优化档只经 `-DCMAKE_BUILD_TYPE=Release` 与
+     `-DCMAKE_CXX_FLAGS_RELEASE="<opt> -DNDEBUG"` 下发，不拼接
+     `-DCMAKE_CXX_FLAGS=-O<N>`（后者会被 Release 配置旗标覆盖）。覆盖
+     FLAGS_RELEASE 会清掉 CMake 注入的运行时旗标，因此 MSVC 族自带 `/MD`；
+     Windows 上使用 MSVC-ABI 的 clang/clang++ 自带
+     `-D_DLL -D_MT -Xclang --dependent-lib=msvcrt`（msvc_crt_flags）。
+     GNU 原生面（Linux/macOS clang、g++/MinGW）不追加额外旗标。
+  2. 非 MSVC 的 32 位使用双旗标：`-m32` 同时写入 CFLAGS、CXXFLAGS 与
+     EXE_LINKER_FLAGS。
+  3. MSVC 位数由 vcvars 环境决定（cl=x64、cl32=x86），需配 --pre-hook。
+  4. sanitizer 编译段追加到 FLAGS_RELEASE，linker 同步注入同一条
+     `-fsanitize` 串；MSVC 族不支持 --san。
+  5. `cmake --build -jN` 需要 CMake >= 3.8；旧版用 `-- -jN` 透传给构建工具。
+  6. clang 族自动指定同目录同族的 C 编译器（c_compiler_for），避免 CMake
+     在 Windows 上探测到 MSVC cl 造成 C/C++ 混用；用户通过 `--` 透传的
+     `-DCMAKE_C_COMPILER=...` 排在后面并覆盖内置值。
 """
 
-from __future__ import absolute_import
 
 import os
 import re
 
 from . import rtproc
 
-try:                                   # py3 / py2.7.3+
-    from shlex import quote as shell_quote
-except ImportError:                    # pragma: no cover - 老 py2
-    from pipes import quote as shell_quote
+from shlex import quote as shell_quote
 
 GNU = "gnu"
 MSVC = "msvc"
-UNKNOWN = "unknown"
 
 # 编译器别名 → (驱动可执行名, 家族, 强制位数或 None)
 # 别名之外接受绝对/相对路径（wrapper 场景，如 ccache-g++ 或构建机包装脚本）。
@@ -66,19 +42,18 @@ CC_ALIASES = {
 }
 
 # --san 通道词表：用户子集 → 编译器 -fsanitize 取值。拼接顺序固定按
-# SAN_ORDER（与书写顺序无关），保证同一子集的旗标串逐字节一致、可复跑
-# 对账；combo 名只带 `-san` 位，精确子集进 state.json 的 san 字段。
+# SAN_ORDER，保证同一子集的旗标串逐字节一致。
 SAN_ORDER = ("asan", "ubsan")
 SAN_FLAGS = {"asan": "address", "ubsan": "undefined"}
 
-# `cmake --build -jN` 的原生支持起点（u16 实测 3.5.1 不认，见模块头 5）
+# `cmake --build -jN` 的原生支持起点
 NATIVE_BUILD_J_SINCE = (3, 8)
 
 WIN = "win"
 UNIX = "unix"
 
 
-class Toolchain(object):
+class Toolchain:
     """一个 combo 解析后的可执行工具链事实（驱动路径、家族、位数）。"""
 
     __slots__ = ("alias", "exe", "family", "bits", "notes")
@@ -145,22 +120,13 @@ CLANG_C_DRIVER = {"clang": "clang", "clang++": "clang",
 
 
 def c_compiler_for(tc):
-    """clang 族要钉的同族 C 驱动（`-DCMAKE_C_COMPILER=` 的取值）；其余 None。
+    """clang 族要指定的同族 C 驱动（`-DCMAKE_C_COMPILER=` 的取值）；其余 None。
 
-    为什么只钉 clang 族：只给 CXX_COMPILER 时 CMake 自己去探 C 编译器，
-    Windows standalone LLVM 探到的是 MSVC 的 cl —— C++ 走 LLVM、C 走
-    MSVC 的混树在 win11 实测 configure 就红（ABI/运行库探测互相打脸）。
-    「同目录」是关键：机器上同时有系统 clang 与 LLVM 目录里的 clang++ 时，
-    必须用用户点名的那一份旁边的 clang，不能靠 PATH 再撞一次运气。
-
-    gcc/g++ 与 cl 族返回 None（模块头铁律 6）：g++ 侧同族概率高、clang
-    宿主的 gcc 有独立语义；cl 的 C 驱动由 vcvars 环境决定，命令行不该抢。
-
-    2.0.0 v29（w11 一手 cfg 红）：同目录派生必须跟随 CXX 的文件后缀——
-    Windows 上 `clang.exe` 旁边的 C 驱动是 `clang.exe` 而非裸名 `clang`
-    （posix 无后缀故六机 Linux 面零感、win 面必炸 CMake "not a full path
-    to an existing compiler tool"）。后缀取 os.path.splitext 事实，无后缀
-    （posix 原生名）保持原行为逐字节不变。
+    只给 CXX_COMPILER 时 CMake 会自行探测 C 编译器，Windows 上的
+    standalone LLVM 可能探测到 MSVC 的 cl，造成 C/C++ 工具链混用。
+    同目录派生保证使用用户指定驱动旁边的 C 驱动；目标名沿用驱动的 `.exe`
+    后缀（大小写不敏感），无后缀时保持裸名。clang-cl 的 C/C++ 共用同一驱动。
+    gcc/g++ 与 MSVC cl 不注入：前者同族概率高，后者的 C 驱动由 vcvars 环境决定。
     """
     target = CLANG_C_DRIVER.get(driver_name(tc.exe))
     if target is None:
@@ -168,8 +134,7 @@ def c_compiler_for(tc):
     directory = os.path.dirname(str(tc.exe or ""))
     if not directory:
         return target                    # 裸别名：C 驱动同样交给 PATH 找
-    # 只随 .exe（大小写不敏感，保留原大小写）：win 的事实后缀；.cmd/.bat
-    # 等包装器后缀不随（旁边未必有同名 C 包装，随了反而更错）。
+    # 仅随 .exe（保留大小写）；其他包装器后缀（如 .cmd/.bat）不跟随。
     ext = os.path.splitext(os.path.basename(str(tc.exe)))[1]
     if ext.lower() == ".exe":
         target = target + ext
@@ -195,13 +160,12 @@ def opt_flag(family, opt):
 def flags_release(family, opt):
     """CMAKE_CXX_FLAGS_RELEASE 全值（**优化档唯一入口**，含 NDEBUG）。"""
     if family == MSVC:
-        # 覆盖式赋值会清掉 CMake 注入的 CRT 旗标，必须自带 /MD（见模块头 1）
+        # 覆盖式赋值会清掉 CMake 注入的 CRT 旗标，必须自带 /MD
         return "/MD %s /DNDEBUG" % opt_flag(MSVC, opt)
     return "%s -DNDEBUG" % opt_flag(GNU, opt)
 
 
-# MSVC-ABI 运行库三件套（Release：msvcrt + /MD 语义的 -D_DLL -D_MT）。
-# 值取自 w11 的手工绕行透传串，逐字节照抄，不做「等价」改写。
+# Windows clang×MSVC-ABI 所需的 CRT 旗标（msvcrt + /MD 语义）。
 MSVC_CRT_FLAGS = "-D_DLL -D_MT -Xclang --dependent-lib=msvcrt"
 
 # 在 Windows 上按 MSVC-ABI 工作的 clang 驱动（basename，去 .exe、小写）。
@@ -218,15 +182,11 @@ def driver_name(exe):
 
 
 def msvc_crt_flags(family, exe, plat=None):
-    """clang×Windows（MSVC-ABI）需要补回 CRT 三件套；其余组合返回 ""。
+    """clang×Windows（MSVC-ABI）需要补回 CRT 旗标；其余组合返回 ""。
 
-    判定只用两个事实，不猜环境：
-      * `plat == win`（调用方从 platform_name() 或 --pre-hook 面拿到的
-        平台事实，builder 已有 plat 并一路传进来）；
-      * 驱动 basename ∈ {clang, clang++} 且家族是 GNU 旗标族
-        （= standalone LLVM 跑在 MSVC-ABI 上；Windows 的 g++/MinGW 不在
-        这个集合里，linux/mac 的 clang 靠 plat 挡掉，clang-cl 属 MSVC 族
-        分支、那边已带 /MD）。
+    判定只依据两个事实：平台为 win，且驱动为 clang/clang++ 且家族属于 GNU
+    旗标族（clang-cl 归 MSVC 分支并自带 /MD，Windows 上的 g++/MinGW 不在
+    该集合，Linux/macOS clang 由平台挡掉）。
     """
     if family != GNU or (plat or platform_name()) != WIN:
         return ""
@@ -236,7 +196,7 @@ def msvc_crt_flags(family, exe, plat=None):
 
 
 def flags_release_crt(family, opt, exe=None, plat=None):
-    """FLAGS_RELEASE 全值 + clang×win 的 CRT 三件套（旗标单一来源入口）。"""
+    """FLAGS_RELEASE 全值 + clang×win 的 CRT 旗标（优化档唯一入口）。"""
     base = flags_release(family, opt)
     crt = msvc_crt_flags(family, exe, plat)
     return "%s %s" % (base, crt) if crt else base
@@ -276,7 +236,7 @@ def san_compile_flags(san):
 
 
 def san_linker_flags(san):
-    """linker 注入值：**与编译段同一条 -fsanitize 串**（漏 linker 是经典坑）。"""
+    """linker 注入值：与编译段使用同一条 -fsanitize 串。"""
     san = tuple(san or ())
     if not san:
         return ""
@@ -291,11 +251,9 @@ def san_msvc_error(alias=None):
 
 
 def flags_release_san(family, opt, san=(), exe=None, plat=None):
-    """优化档 + sanitizer 的 FLAGS_RELEASE 全值（MSVC×san 直接抛错）。
+    """优化档 + sanitizer 的 FLAGS_RELEASE 全值（MSVC×san 抛错）。
 
-    exe/plat 只用来判 clang×win 的 CRT 三件套（见 flags_release_crt）；
-    不给就按当前主机 platform_name() 判定；既有 3 参调用（exe 缺省）与
-    GNU 原生串逐字节不变。
+    exe/plat 用于判定 clang×win 的 CRT 旗标；缺省按当前主机平台判定。
     """
     san = tuple(san or ())
     if san and family == MSVC:
@@ -353,12 +311,9 @@ def is_multi_config(generator):
 def parallel_args(generator, jobs, cmake_ver=None):
     """构建工具并行参数（总核预算 N 在 combo 内的落地形式）。
 
-    cmake>=3.8（或调用方未给版本 None=按现代面）→ Ninja `-jN`、Unix
-    Makefiles `-- -jN`（透传给 make）、MSBuild `-- /m:N`、NMake 无并行
-    → 空（串行，不假装并行）。版本探测失败是 (0,0) → 走保守透传分支。
-    cmake<3.8 → `cmake --build -jN` 不被支持（3.8 才引入；u16 实测
-    `Unknown argument -j2`），Ninja 同样退到原生透传 `-- -jN`——该形态
-    2.8 起即成立，与已验证的 Makefiles 分支同构。
+    CMake >= 3.8（或未提供版本）时 Ninja 使用 `-jN`；CMake < 3.8 时
+    `cmake --build -jN` 不可用，Ninja 退回 `-- -jN` 透传。Unix Makefiles
+    使用 `-- -jN`，MSBuild 使用 `-- /m:N`，NMake 不支持并行返回空。
     """
     jobs = max(1, int(jobs))
     low = (generator or "").lower()

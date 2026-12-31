@@ -1,11 +1,9 @@
 """Integration CLI tests: gates/license_and_legal/install_export_guard.py（合成仓库 + 假 cmake）。
 
-用可执行的 fake cmake（Python 脚本）隔离真实 cmake/编译：fake `cmake` 负责
-`--version`、`-S/-B` configure、`--build` 与 `-P` install（从合成 install_tree
-拷贝到 prefix），下游消费者可执行文件由 fake build 生成。这样在真子进程里端到端
-验证 install 树校验 / find_package 下游 / 版本兼容负向用例 / 环境错误 / selftest。
+fake cmake 处理 ``--version``、``-S/-B`` configure、``--build`` 与 ``-P`` install，
+下游消费者可执行文件由 fake build 生成，从而在真子进程里验证安装树校验、
+find_package 下游、环境错误与 ``--selftest``。
 """
-from __future__ import print_function
 
 import os
 import shutil

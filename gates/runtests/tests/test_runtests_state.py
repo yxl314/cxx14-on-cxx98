@@ -1,8 +1,6 @@
 """state 单测：provenance 落盘/读取、源标识校验（默认只警告）。"""
 
-from __future__ import absolute_import
 
-import io
 import os
 
 from conftest import make_combo, make_tc
@@ -31,7 +29,7 @@ def test_write_then_read_roundtrip(tmp_path):
 
 def test_state_file_is_utf8_and_key_sorted(tmp_path):
     state_mod.write_state(str(tmp_path), _state(combo="格-64-O2"))
-    raw = io.open(state_mod.state_path(str(tmp_path)), encoding="utf-8")
+    raw = open(state_mod.state_path(str(tmp_path)), encoding="utf-8")
     text = raw.read()
     raw.close()
     assert "格-64-O2" in text                 # 中文不转 \uXXXX
@@ -44,14 +42,14 @@ def test_read_state_missing_is_none(tmp_path):
 
 def test_read_state_corrupt_is_none(tmp_path):
     path = state_mod.state_path(str(tmp_path))
-    io.open(path, "w", encoding="utf-8").write("{ not json")
+    open(path, "w", encoding="utf-8").write("{ not json")
     assert state_mod.read_state(str(tmp_path)) is None
 
 
 def test_source_id_uses_marker_without_git(tmp_path, monkeypatch):
     monkeypatch.setattr(state_mod, "_run_quiet", lambda cmd, cwd: None)
     assert state_mod.source_id(str(tmp_path)) == "unknown"
-    io.open(os.path.join(str(tmp_path), state_mod.SRC_ID_FILE), "w",
+    open(os.path.join(str(tmp_path), state_mod.SRC_ID_FILE), "w",
             encoding="utf-8").write("rev-2026-12-30\n")
     assert state_mod.source_id(str(tmp_path)) == "rev-2026-12-30"
 
@@ -101,9 +99,9 @@ def test_make_state_records_flags_release(tmp_path, monkeypatch):
 
 
 def test_write_state_keeps_whitelisted_fields_only(tmp_path):
-    """write_state 按 FIELDS 白名单落盘：漏登记的新字段会被静默丢掉。
+    """write_state 按 FIELDS 白名单落盘：漏登记的新字段会被丢弃。
 
-    这条测试钉住 infra 已登记（曾经的回归点），并验证未知键不入档。
+    验证 infra 在白名单内，未知键不落盘。
     """
     data = _state(infra="ON")
     data["unknown_key"] = "不应落盘"

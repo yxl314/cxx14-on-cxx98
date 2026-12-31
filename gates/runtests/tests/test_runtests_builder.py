@@ -1,6 +1,5 @@
 """builder 单测：cmake 参数面（旗标单一来源）、日志、产物预检、state 落盘。"""
 
-from __future__ import absolute_import
 
 import os
 
@@ -220,8 +219,7 @@ def test_cmake_args_msvc_keeps_release_crt_flags():
 
 def test_build_combo_old_cmake_build_tail_is_dashdash_j(tmp_path,
                                                         monkeypatch):
-    """cmake_ver=(3,5) 必须一路接到 `cmake --build . -- -jN`（u16 教训的
-    接线证据：cli 启动行已探到版本，build_combo 不许自行吞掉）。"""
+    """cmake_ver=(3,5) 需要传到 `cmake --build . -- -jN`（兼容 CMake < 3.8）。"""
     calls = []
 
     def fake_run_logged(cmd, cwd, log, **kw):

@@ -1,10 +1,8 @@
-"""platform_guard.py 单元测试。
+"""platform_guard.py 单元测试：单文件规则、身份/能力白名单、仓库级规则、
+报告与 CLI/``--selftest``。
 
-覆盖：R1–R5 单文件规则、R5+ 身份分支/能力白名单、R6 单 owner、R7 死宏、
-R9 重复条件、仓库扫描、报告与 CLI/--selftest。合成仓库全部建在
-``tmp_path`` 下，不依赖真实仓库头文件与外部工具。
+合成仓库均建在 ``tmp_path`` 下，不依赖真实仓库头文件或外部工具。
 """
-from __future__ import print_function
 
 import json
 import os
@@ -99,14 +97,6 @@ def test_matches_any():
     patterns = platform_guard.BUSINESS_ALLOWED_CAPABILITY_PATTERNS
     assert platform_guard._matches_any(patterns, "CXX14_HAS_RTTI")
     assert not platform_guard._matches_any(patterns, "CXX14_COMPILER_MSVC")
-
-
-def test_logical_lines_merges_continuations():
-    assert platform_guard._logical_lines(["a \\", "b", "c"]) == [
-        (1, "a  b"), (3, "c")]
-    assert platform_guard._logical_lines(["#include \\"]) == [
-        (1, "#include ")]
-    assert platform_guard._logical_lines([]) == []
 
 
 def test_owned_rules_by_zone():
@@ -598,19 +588,17 @@ def test_scan_by_rule_examples_capped():
                                       "examples": []}
 
 
-def test_resolve_scan_root_layouts(tmp_path):
-    new = tmp_path / "new"
-    (new / "include" / "cxx14").mkdir(parents=True)
-    (new / "cmake").mkdir()
-    src, inc = platform_guard.resolve_scan_root(str(new))
-    assert src == str(new)
-    assert inc == str(new / "include")
+def test_resolve_scan_root_layout(tmp_path):
+    root = tmp_path / "repo"
+    (root / "include" / "cxx14").mkdir(parents=True)
+    src, inc = platform_guard.resolve_scan_root(str(root))
+    assert src == str(root)
+    assert inc == str(root / "include")
 
     old = tmp_path / "old"
     (old / "src" / "include" / "cxx14").mkdir(parents=True)
-    src, inc = platform_guard.resolve_scan_root(str(old))
-    assert src == str(old / "src")
-    assert inc == str(old / "src" / "include")
+    with pytest.raises(SystemExit):
+        platform_guard.resolve_scan_root(str(old))
 
     with pytest.raises(SystemExit):
         platform_guard.resolve_scan_root(str(tmp_path / "empty"))
@@ -666,8 +654,7 @@ def test_main_repo_json(monkeypatch, tmp_path):
     out_json = str(tmp_path / "out.json")
     monkeypatch.setattr(platform_guard, "configure_stdio", lambda: None)
     monkeypatch.setattr(sys, "argv", [
-        "platform_guard.py", "--repo", repo, "--gate",
-        "--json", out_json])
+        "platform_guard.py", "--repo", repo, "--json", out_json])
     assert platform_guard.main() == 1
     with open(out_json, encoding="utf-8") as fh:
         payload = json.load(fh)

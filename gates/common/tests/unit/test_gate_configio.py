@@ -20,21 +20,18 @@ def test_find_config_explicit_path_wins(tmp_path):
     assert find_config(str(repo), "rules.json", explicit=explicit) == explicit
 
 
-def test_find_config_prefers_repo_root_over_tools_and_parent(tmp_path):
+def test_find_config_prefers_repo_root_over_tools(tmp_path):
     root = tmp_path / "repo"
     _write_json(root / "rules.json", {})
-    _write_json(tmp_path / "rules.json", {})
-    _write_json(root / "gates" / "rules.json", {})
+    _write_json(root / "gates" / "common" / "config" / "rules.json", {})
     assert find_config(str(root), "rules.json", explicit="") == str(
         root / "rules.json")
 
 
-def test_find_config_finds_parent_dir_when_repo_is_src(tmp_path):
+def test_find_config_does_not_search_parent_dir(tmp_path):
     root = tmp_path / "repo"
-    src = root / "src"
-    src.mkdir(parents=True)
-    _write_json(root / "rules.json", {})
-    assert find_config(str(src), "rules.json") == str(root / "rules.json")
+    _write_json(tmp_path / "rules.json", {})
+    assert find_config(str(root), "rules.json") == str(root / "rules.json")
 
 
 def test_find_config_finds_tools_dir_candidate(tmp_path):
@@ -49,7 +46,7 @@ def test_find_config_name_starting_with_tools_skips_tools_insert(tmp_path):
     name = "gates/header_invocation/config/rules.json"
     _write_json(root / "gates" / "common" / "config" / "rules.json",
                 {"decoy": True})
-    expected = _write_json(tmp_path / "gates" / "header_invocation" / "config"
+    expected = _write_json(root / "gates" / "header_invocation" / "config"
                            / "rules.json", {})
     assert find_config(str(root), name) == expected
 

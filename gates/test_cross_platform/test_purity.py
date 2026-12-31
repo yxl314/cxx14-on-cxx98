@@ -3,98 +3,77 @@
 
 口径：测试源码 = 测试内容；不得含平台/编译器/语言标准条件分支或探测宏、
 不得按编译器/能力裁剪/分档/注入宏、不得弱化断言、不得用宿主 std 作为被测
-语义的 oracle（非 ``tests/cxx14`` 或 ``tests/conformance`` 文件）；``tests/cxx14``
-是 C++14 标准模式对拍目录；``tests/conformance`` 是 1.1.12 起的 std↔cxx14
+语义的 oracle（非 ``tests/cxx14`` 或 ``tests/conformance`` 文件）。
+``tests/cxx14`` 是 C++14 标准模式对拍目录；``tests/conformance`` 是 std↔cxx14
 统一对照目录（允许 std 对拍；唯一 ``#if CONFORMANCE_STD`` 切换点固定在
 ``tests/conformance/conformance_shim.hpp``，case 内仍禁条件分支与测试侧宏）。
 
-范围：``tests/**/*.cpp`` 与 ``tests/**/*.hpp``（含负向、回归、支持/局部 helper、
-``tests/support`` 白名单头），以及测试规则文档与测试 CMake：
-  * 单元 ``tests/unit/<模块>/*_test.cpp``（gtest；``<stem>_<xxx>.cpp`` 为辅助 TU）；
-  * 集成 ``tests/integration/*_test.cpp``；
-  * 回归 ``tests/regression/<模块>/*_test.cpp``；
-  * C++14 标准模式 ``tests/cxx14/<模块>/*_test.cpp``；
-  * std↔cxx14 对照 ``tests/conformance/**``（唯一 shim 开关见上）；
-  * 负向 ``tests/negative/**/*.cpp``（必须编译失败，独立规格 R7）；
-  * 文档/构建规则：``tests/README.md``、``tests/cxx14/README.md``、
-    ``tests/CMakeLists.txt``、项目档案 ``gates/common/gate/profiles/<name>.json``。
+范围：``tests/**/*.cpp`` 与 ``tests/**/*.hpp``（unit/integration/regression/
+cxx14/conformance/negative/support 与本地 helper），以及 ``tests/README.md``、
+``tests/cxx14/README.md``、``tests/CMakeLists.txt``、项目档案
+``gates/common/gate/profiles/<name>.json``。
 
-规则（每条独立 PASS/FAIL，零测试侧白名单；数据/异常类型白名单在 profile 声明）：
-  R1  include 白名单：只许公开聚合头（伞头/顶层公开头/模块聚合头）、标准 C++
-      头、gtest 头、本地测试 helper（``tests`` 内 .hpp），``support/`` 仅档案
-      ``support_allowed_headers`` 白名单；禁 detail/细头、裸 ``<bits/*>``、
-      未知系统头；
-  R2  禁条件编译分支（唯一结构豁免：``#ifndef X`` + 次行 ``#define X`` + 文件末尾
-      ``#endif`` 的 include guard）、禁 ``#pragma``、禁平台/编译器/标准探测
-      标识符（``__cplusplus``/``_MSVC_LANG``/``_MSC_VER``/``__GNUC__``/
-      ``__clang__``/``__GLIBCXX__``/``__has_*``/``_WIN32``/``__linux__`` 等）。
-      唯一兼容层豁免：``tests/support/allocator_replacement_spec.hpp`` 内
-      **恰为** ``#if defined(_MSC_VER)`` / ``#else`` / ``#endif`` 的固定三条分支，
-      用于全局 ``operator new`` 替换的异常规范（Clang 需要 ``throw(std::bad_alloc)``，
-      MSVC /W4 对显式动态异常规范报 C4290；详见头内注释与 R16 报告）；
-      第二条兼容层豁免（2.0.0 v24，w7/c6/c7 老宿主实测驱动）：
-      ``tests/unit/error/error_code_condition_test.cpp`` 内的条件编译行
-      **必须全部**成对为 ``#ifdef EXXX`` … ``#endif``（errno 能力守卫，与
-      库头 system_error.hpp 的 errc 可选宏守卫同源同集）——老宿主
-      （mingw-w64 4.5.4-era 等）errno 宏集是能力子集，映射表行/期望推导
-      enum 必须随库枚举同收缩，否则该 TU 不可编译或恒红（w7 #147 一手）；
-      该豁免不含任何平台/编译器探测标识符（errno 宏存在性=宿主 C 库能力
-      事实，非编译器分档）。
-  R3  禁系统/平台头（``<pthread.h>``/``<windows.h>``/``<unistd.h>``/``<sys/*>``
-      等）；
-  R4  禁相对/绝对路径 quoted include（``..``、``/`` 开头、Windows 盘符）；
-  R5  gtest TU 禁自带 ``main()``、运行时跳过（``GTEST_SKIP``/``DISABLED_``/
-      跳过文案）、恒真/恒假断言；
-  R6  gtest TU 至少 1 个 ``TEST()/TEST_F()/TEST_P()``，且**每个** TEST 体内至少
-      1 条 gtest 断言（直接断言或经本地无条件断言 helper 函数/宏传递；空测试/
-      无断言测试 = 假 PASS）；
-  R7  负向用例：恰 1 条 ``NEG-EXPECT`` + 必有 ``NEG-LINE``，措辞无关（不绑定
-      编译器/诊断文案）；
-  R8  禁引用已删资产（api_probe/oracle/CONFORMANCE-ROW/已删支持头等）且已删
-      支持头不得重新出现；
-  R9  禁测试侧分档/能力/配置宏（``CXX14_TEST_*``/``CXX14_TT_*``/
-      ``CXX14_EXPECT_TRAIT_*``/``CXX14_STD14_*``/``CXX14_PLATFORM_*``/
-      ``CXX14_COMPILER_*``/``CXX14_ARCH_*``/``CXX14_CHRONO_HAS_*``/
-      ``CXX14_HAS_*``/``CXX14_GTHREAD_*``）与静默弱化（常量 ``if``、``|| true``/
-      ``&& false``/``&& true``、``!(...) ||``、空断言、空操作宏、宏内条件/跳过/
-      提前 ``return``、TEST 内提前 ``return``）；**无条件断言 helper 宏/函数合法**
-      （所有机器执行同一断言集、含真实断言、实参求值；见 R6），R9 判红的是借宏
-      隐藏条件执行/跳过/弱化；
-  R10 非 ``tests/cxx14`` 文件的断言语句（含续行/嵌套括号）禁 ``std::`` oracle：
-      ``std::`` 标识符仅允许 profile ``std_oracle_allowlist`` 的数据/异常类型
-      （如 string/vector/pair/exception 族/时间类型）；算法、trait、
-      ``std::move/swap/declval``、``std::less``、C 库函数等一律禁；
+规则（每条独立 PASS/FAIL，测试侧零白名单；数据/异常类型白名单在 profile）：
+  R1  include 白名单：公开聚合头、标准 C++ 头、gtest 头、tests 内 .hpp helper；
+      support/ 仅档案 ``support_allowed_headers``；禁 detail/细头、裸
+      ``<bits/*>``、未知系统头；
+  R2  禁条件编译分支（唯一结构豁免：include guard）、``#pragma``、平台/编译器/
+      标准探测标识符。两处库测试文件受控豁免：
+      * ``tests/support/allocator_replacement_spec.hpp`` 内恰为
+        ``#if defined(_MSC_VER)`` / ``#else`` / ``#endif`` 的固定三条分支：
+        全局 ``operator new`` 替换的异常规范（Clang 需要
+        ``throw(std::bad_alloc)``，MSVC /W4 对显式动态异常规范报 C4290）；
+      * ``tests/unit/error/error_code_condition_test.cpp`` 内条件编译行必须
+        全部成对为 ``#ifdef EXXX`` … ``#endif``（errno 能力守卫，与库头
+        system_error.hpp 的 errc 可选宏守卫同源同集）：宿主 C 库 errno 宏集
+        可能是子集，映射表行与期望推导 enum 须随库枚举同收缩，否则该 TU 不可
+        编译或恒红；不含任何平台/编译器探测标识符；
+  R3  禁系统/平台头（pthread.h/windows.h/unistd.h/sys/* 等）；
+  R4  禁相对/绝对路径 quoted include（..、/ 开头、Windows 盘符、~）；
+  R5  gtest TU 禁自带 main()、运行时跳过（GTEST_SKIP/DISABLED_/跳过文案）、
+      恒真/恒假断言；
+  R6  gtest TU 至少 1 个 TEST()/TEST_F()/TEST_P()，且每个 TEST 体内至少 1 条
+      gtest 断言（直接断言或经本地无条件断言 helper 传递；空/无断言 = 假 PASS）；
+  R7  负向用例：恰 1 条 NEG-EXPECT + 必有 NEG-LINE，措辞无关；
+  R8  禁引用已删资产（api_probe/oracle/CONFORMANCE-ROW/已删支持头等），且
+      已删支持头不得重新出现；
+  R9  禁测试侧分档/能力/配置宏（CXX14_TEST_*/CXX14_TT_*/CXX14_EXPECT_TRAIT_*/
+      CXX14_STD14_*/CXX14_PLATFORM_*/CXX14_COMPILER_*/CXX14_ARCH_*/
+      CXX14_CHRONO_HAS_*/CXX14_HAS_*/CXX14_GTHREAD_*）与静默弱化（常量 if/
+      while、|| true/&& false/&& true、!(...) ||、空断言、空操作宏、宏内
+      条件/跳过/提前 return、TEST 内提前 return）；无条件断言 helper 宏/函数
+      合法（所有机器执行同一断言集、含真实断言、实参求值；见 R6）；
+  R10 非 ``tests/cxx14`` 文件的断言语句禁 ``std::`` oracle：仅允许 profile
+      ``std_oracle_allowlist`` 的数据/异常类型；算法、trait、std::move/swap/
+      declval/less、C 库函数等一律禁；
   R11 非 ``tests/cxx14`` 文件禁 include oracle 标准头（档案 ``oracle_headers``：
       algorithm/functional/type_traits/numeric/chrono/thread/mutex/atomic/
       future/condition_variable/shared_mutex/tuple/bitset/memory 等）；
-  R12 禁 ``using namespace std``（任何文件）；非 ``tests/cxx14`` 文件禁
-      ``using std::X``（``X`` 不在数据/异常白名单即违规）；
-  R13 ``tests/README.md`` 与 ``tests/cxx14/README.md`` 不得残留旧的边界/分档/
-      注入/旧旗标措辞（档案 ``stale_doc_tokens``）；
+  R12 禁 using namespace std（任何文件）；非 ``tests/cxx14`` 文件禁
+      ``using std::X``（X 不在数据/异常白名单即违规）；
+  R13 ``tests/README.md`` 与 ``tests/cxx14/README.md`` 不得残留已废弃的边界/
+      分档/注入/旗标措辞（档案 ``stale_doc_tokens``）；
   R14 tests 不得引用内部实现：``CXX14_DETAIL_*`` 宏与 ``cxx14::detail::``
-      命名空间（``CXX14_DETAIL_NOEXCEPT`` 是库内部宏，不是测试 API）；
+      命名空间；
   R15 ``tests/CMakeLists.txt`` 禁编译器/平台条件、测试专用旗标与宏注入
       （MSVC/CMAKE_CXX_COMPILER_*/``/wd*``/``-Wno-*``/``-fno-*``/``-m32``/
       ``CXX14_TEST_*``/``CXX14_TT_*``/``CXX14_STD14_A*``/CMAKE_REQUIRED_FLAGS/
       check_cxx_source_compiles 等）；profile 不得含 ``purity_capability_guards``
-      或删除前的支持头/旧规则键；C++14 注册只允许语言能力门（构建层 helper）。
-      R15 审 ``tests/CMakeLists.txt`` 与 profile；R16 审
-      ``cmake/cxx14_cmake_compat.cmake``：测试目标不得施加任何按编译器/
-      版本的告警或优化基线旗标（``-Wno-*``、``/wd*``、``-fno-*``、``-m32/64``
-      及测试侧宏注入）；语言标准/能力探测只允许在构建层 helper。
+      或已删支持头/废弃规则键；C++14 注册只允许语言能力门（构建层 helper）；
+  R16 审 ``cmake/cxx14_cmake_compat.cmake``：测试目标不得施加按编译器/版本的
+      告警或优化基线旗标（``-Wno-*``、``/wd*``、``-fno-*``、``-m32/64``、
+      测试侧宏注入、apply_test_baseline）。
 
 设计约定：去注释/字符串、include 解析、文件遍历、PASS/FAIL 与统一小结复用
-``gates/common/gate/``；项目事实（目录/白名单/oracle 头/旧规则词表）全部来自
-``gates/common/gate/profiles/<name>.json``；测试侧零 allowlist（违规只能改测试）。
+``gates/common/gate/``；项目事实全部来自 profile；测试侧零 allowlist。
 
 用法：
-  python3 gates/test_cross_platform/test_purity.py --repo . --gate
-  python3 gates/test_cross_platform/test_purity.py --repo . --module typeindex --gate
+  python3 gates/test_cross_platform/test_purity.py --repo .
+  python3 gates/test_cross_platform/test_purity.py --repo . --module typeindex
   python3 gates/test_cross_platform/test_purity.py --repo . --json
   python3 gates/test_cross_platform/test_purity.py --selftest
 退出码：0 = 合规；1 = 有违规；2 = 用法/环境错误。
 """
-from __future__ import print_function
 
 import argparse
 import contextlib
@@ -230,9 +209,9 @@ STALE_DOC_TOKENS = tuple(PROF.test("stale_doc_tokens", (
 
 R2_COMPAT_ALLOC_HEADER = "tests/support/allocator_replacement_spec.hpp"
 R2_COMPAT_BRANCHES = ("#if defined(_MSC_VER)", "#else", "#endif")
-# v24 第二条兼容层豁免：errc 映射表的 errno 能力守卫（严格定形，见 docstring）
+# R2 第二条兼容层豁免：errc 映射表的 errno 能力守卫（严格定形，见模块 docstring）
 R2_COMPAT_ERRC_TEST = "tests/unit/error/error_code_condition_test.cpp"
-R2_COMPAT_ERRC_IFDEF_RE = __import__("re").compile(r"^#ifdef E[A-Z0-9_]+$")
+R2_COMPAT_ERRC_IFDEF_RE = re.compile(r"^#ifdef E[A-Z0-9_]+$")
 BRANCH_RE = re.compile(
     r"^[ \t]*#[ \t]*(?:if|ifdef|ifndef|elif|else|endif)\b")
 DEFINE_RE = re.compile(r"^[ \t]*#[ \t]*define[ \t]+([A-Za-z_]\w*)(?:[ \t]+.*)?$")
@@ -341,9 +320,6 @@ WEAK_BOOL_RE = re.compile(
     r"\|\|\s*true\b|&&\s*false\b|&&\s*true\b|!\s*\([^()\n]*\)\s*\|\|")
 EMPTY_ASSERT_RE = re.compile(
     r"\b(?:EXPECT|ASSERT)_[A-Z0-9_]+\s*\(\s*\)")
-DEFINE_STMT_RE = re.compile(
-    r"^[ \t]*#[ \t]*define[ \t]+([A-Za-z_]\w*)"
-    r"(?:\([^)\n]*\))?(.*)$", re.M)
 HIDDEN_ASSERT_RE = re.compile(
     r"\b(?:EXPECT|ASSERT)_[A-Z0-9_]+\b|\bstatic_assert\b|"
     r"\bADD_FAILURE\b|\bFAIL\s*\(|NEG-EXPECT")
@@ -412,7 +388,7 @@ PROFILE_REQUIRED_KEYS = ("support_allowed_headers", "oracle_headers",
                          "std_oracle_allowlist", "stale_doc_tokens")
 
 
-class ScanResult(object):
+class ScanResult:
     """一次扫描的登记簿：按规则分组的违规 + 各类被检文件清单。"""
 
     def __init__(self):
@@ -555,10 +531,9 @@ def _last_nonempty_line(lines):
 
 
 def _r2_compat_errc_shape_ok(dirs):
-    """v24：errc 映射表 TU 的兼容层形状——条件编译行必须**全部**为
-    ``#ifdef EXXX`` 行与紧随其后的 ``#endif`` 严格交替成对（无嵌套、无
-    其它形态分支）；任何偏离形态（#if/#elif/#else、非 E 宏、失配配对）
-    即豁免失效、整文件照报。"""
+    """errc 映射表 TU 的兼容层形状：条件编译行必须全部为 #ifdef EXXX 行与
+    紧随其后的 #endif 严格交替成对（无嵌套、无其它形态分支）；任何偏离形态
+    （#if/#elif/#else、非 E 宏、失配配对）即豁免失效、整文件照报。"""
     if not dirs or len(dirs) % 2 != 0:
         return False
     for i in range(0, len(dirs), 2):
@@ -619,7 +594,10 @@ def _conformance_shim_shape_ok(stripped):
 
 
 def check_platform_branch(res, rel, stripped):
-    """R2 条件编译分支（仅 include guard 豁免）、pragma/平台/编译器/标准标识符。"""
+    """R2 条件编译分支、pragma、平台/编译器/标准标识符。
+
+    仅豁免 include guard、conformance shim 的唯一 CONFORMANCE_STD 开关，以及
+    R2_COMPAT_ALLOC_HEADER / R2_COMPAT_ERRC_TEST 两个受控兼容头。"""
     lines = stripped.splitlines()
     dirs = [(i + 1, l) for i, l in enumerate(lines) if BRANCH_RE.match(l)]
     compat = rel == R2_COMPAT_ALLOC_HEADER
@@ -1080,14 +1058,14 @@ def check_negative(res, rel, raw):
 
 
 def check_deleted_assets(res, rel, raw):
-    """R8 不得引用已删除的旧测试资产/已删支持头。"""
+    """R8 不得引用已删除的测试资产与支持头。"""
     for pattern, why in DELETED_ASSETS:
         for m in pattern.finditer(raw):
             res.add("R8", rel, line_of(raw, m.start()), why)
 
 
 def check_docs(res, root):
-    """R13 README 不得残留旧边界/分档/注入/旧旗标规则措辞。"""
+    """R13 README 不得残留已废弃的边界/分档/注入/旗标规则措辞。"""
     for rel in README_FILES:
         path = os.path.join(root, rel)
         if not os.path.isfile(path):
@@ -1159,15 +1137,11 @@ def _check_compat_forbidden(res, root):
 
 
 def check_cmake_profile(res, root):
-    """R15 tests/CMakeLists.txt 与 profile 禁编译器条件/旗标/宏注入/旧键；
+    """R15 tests/CMakeLists.txt 与 profile 禁编译器条件/旗标/宏注入/废弃键；
     R16 构建层 compat helper 禁测试目标编译器/版本基线旗标。"""
     _check_cmake_forbidden(res, root)
     _check_profile(res, root)
     _check_compat_forbidden(res, root)
-
-
-def _walk_cpp(root):
-    return iter_files(root, (".cpp",)) if os.path.isdir(root) else []
 
 
 def _walk_tests(root):
@@ -1183,20 +1157,6 @@ def _in_scope(rel, modules):
                                         "cxx14") and parts[2] in modules:
         return True
     return len(parts) >= 3 and parts[1] == "support"
-
-
-def _scope_files(root, modules, kind):
-    """返回某个测试类别下待检的 .cpp 绝对路径（--module 过滤）。"""
-    sub = {"unit": UNIT_DIR, "integration": INTEGRATION_DIR,
-           "negative": NEGATIVE_DIR, "regression": REGRESSION_DIR,
-           "std14": STD14_DIR}[kind]
-    base = os.path.join(root, sub)
-    if modules and kind != "integration":
-        out = []
-        for module in modules:
-            out.extend(_walk_cpp(os.path.join(base, module)))
-        return sorted(out)
-    return _walk_cpp(base)
 
 
 def _is_oracle_dir(rel):
@@ -1274,7 +1234,7 @@ def scan(root, modules=None):
     return res
 
 
-def report(root, res, gate_mode=True, verbose=False):
+def report(root, res, verbose=False):
     """打印检查报告并返回进程退出码（违规 1 / 全绿 0）。"""
     total = res.total()
     print("== 测试纯净度门禁（铁面规则；profile=%s）" % PROF.name)
@@ -1309,8 +1269,7 @@ def report(root, res, gate_mode=True, verbose=False):
                     not bad, hint, klass=("A" if bad else None))
     print("\n   规则计数：%s" % "  ".join(
         "%s=%d" % (rid, len(res.violations[rid])) for rid in RULE_IDS))
-    print("   门禁模式：%s（违规退出 1，全绿退出 0）"
-          % ("--gate" if gate_mode else "手工（同一判定口径）"))
+    print("   判定口径：违规退出 1，全绿退出 0")
     rc = results.summary()
     return EXIT_OK if rc == 0 else EXIT_FAIL
 
@@ -1864,7 +1823,7 @@ def _std14_scope_checks(tmp, checks):
 
 
 def _selftest_clean_tree(tmp, checks):
-    """干净合成树：0 违规、文件计数、回归/C++14 纳入、模块过滤、--gate 退出 0。"""
+    """干净合成树：0 违规、文件计数、回归/C++14 纳入、模块过滤、退出 0。"""
     clean = os.path.join(tmp, "clean")
     _build_clean_tree(clean)
     clean_res = scan(clean, None)
@@ -1897,8 +1856,8 @@ def _selftest_clean_tree(tmp, checks):
                       [x for r in RULE_IDS
                        for x in module_res.violations[r]][:5]))
     with contextlib.redirect_stdout(io.StringIO()):
-        clean_rc = report(clean, clean_res, gate_mode=True)
-    checks.expect("干净合成树 --gate 退出 0", clean_rc == 0,
+        clean_rc = report(clean, clean_res)
+    checks.expect("干净合成树退出 0", clean_rc == 0,
                   "rc=%d" % clean_rc)
 
     _std14_scope_checks(tmp, checks)
@@ -1949,7 +1908,7 @@ def _selftest_bad_scan(bad, checks):
 
 
 def _selftest_bad_edges(bad, bad_res, checks):
-    """违规合成树：R11–R15、R1 续行、R7 文案、回归/辅助 TU、R8、--gate 退出码。"""
+    """违规合成树：R11–R16、R1 续行、R7 文案、回归/辅助 TU、R8、退出码。"""
     def v(rid):
         return "；".join(bad_res.violations[rid])
     checks.expect("R11 命中 oracle 头 <functional>（非 C++14）",
@@ -1979,8 +1938,8 @@ def _selftest_bad_edges(bad, bad_res, checks):
     checks.expect("R8 判已删支持头重新出现",
                   "cxx14_trait_exact" in v("R8"), v("R8")[:160])
     with contextlib.redirect_stdout(io.StringIO()):
-        bad_rc = report(bad, bad_res, gate_mode=True)
-    checks.expect("违规合成树 --gate 退出 1", bad_rc == 1, "rc=%d" % bad_rc)
+        bad_rc = report(bad, bad_res)
+    checks.expect("违规合成树退出 1", bad_rc == 1, "rc=%d" % bad_rc)
 
 
 def _selftest_bad_tree(tmp, checks):
@@ -2009,9 +1968,7 @@ def main():
         description="测试纯净度门禁（铁面规则：include 白名单/禁条件编译与探测宏/"
                     "禁测试侧宏与弱化/断言禁 std oracle/README/CMake/profile）")
     ap.add_argument("--repo", default=None,
-                    help="仓库根或 src 目录（默认：本工具上一级）")
-    ap.add_argument("--gate", action="store_true",
-                    help="门禁模式（CTest 契约：违规退出 1；判定口径与手工相同）")
+                    help="仓库根（默认：本工具上一级）")
     ap.add_argument("--module", default="",
                     help="只检查某个模块（tests/unit/<模块>/、"
                          "tests/regression/<模块>/、tests/cxx14/<模块>/、"
@@ -2077,7 +2034,7 @@ def main():
         }
         print(json.dumps(payload, ensure_ascii=False, indent=2))
         return rc
-    return report(root, res, gate_mode=args.gate, verbose=args.verbose)
+    return report(root, res, verbose=args.verbose)
 
 
 if __name__ == "__main__":

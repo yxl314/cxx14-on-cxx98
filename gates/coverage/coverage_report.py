@@ -1,32 +1,21 @@
 #!/usr/bin/env python3
-"""公开接口覆盖率报表与门禁（Phase 0 测试重写，task-45）。
+"""公开接口覆盖率报表与门禁。
 
-口径（与 lead 确认）
-  * 分母：只统计 `include/cxx14/<模块>/**.hpp`，**排除路径中任意 `detail/`**
-    （私有实现）；伞头 `cxx14/cxx14.hpp` 与 `cxx14/version.hpp` 不计入任何模块
-    （伞头契约由 cxx14 模块的导出/自足/宏哨兵测试负责，不靠行覆盖）。
-  * line：gcov 可执行行（DA 记录）；branch：gcov 分支记录（BRDA）。
-    注意 gcov 语义：**只统计真实编译过的行/分支**（模板未实例化的代码不会出现
-    在分母里）——这是行覆盖率的标准口径；「头是否被 include / 接口是否可编译」
-    由契约文件与 -fsyntax-only 类测试另管。
-  * 平台分支：gcov 只统计本平台编译过的行（未编译行无 DA 记录），因此
-    `--platform linux` 天然只算 Linux 可达分支；`--platform` 只做合法性校验 +
-    其它平台专属文件排除（不手工解析 #if；这是 lead 确认的最省事口径）。
-  * `--module <m>` 单模块模式：模块任务只需构建/运行本模块测试目标，然后
-    `coverage_report.py --build-dir <build> --module <m> --gate` 自查，不必跑全库。
-  * `--gate`：目标模块 line<100% 或 branch<100%（或该模块零覆盖率数据）→ 退出 1，
-    并打印未覆盖行/分支清单（`头文件:行号: 源码片段`）。非 gate 模式只报表。
-  * 零测试集（Phase 0 初始状态）：所有模块 0 数据 → 报表 0%，gate 退出 1 并
-    列出「无覆盖率数据」，这是**预期行为**，不是骨架坏了。
+口径：
+  * 分母：include/<pkg>/<模块>/** 的公开头，排除任意 detail/ 路径与顶层伞头/
+    基础头（伞头契约由导出/自足/宏哨兵测试负责）。
+  * line/branch：gcov 的 DA/BRDA 记录，只统计真实编译过的行/分支；模板分支臂
+    按行 × block × 臂序号归并。
+  * 平台：--platform 校验为本机平台，并按平台排除其它平台专属文件；不解析 #if。
+  * 例外：.coverage-exceptions 登记文档化不可达行/分支，按源码行锚点校验，
+    锚点失效即 FAIL。
+  * --module 单模块模式；--gate 要求目标模块 line/branch 100%，否则列出未覆盖项
+    并退出 1；无覆盖率数据同样 FAIL。
 
-数据来源（按优先级，`--backend auto` 自动选）
-  1. lcov 后端：`geninfo`（lcov 包内二进制；无 root 环境也支持 ~/.local 本地解包）
-     采集 `.info`，Python 直接解析 DA/BRDA 记录（比解析 genhtml 文本稳定）。
-  2. gcov 后端（降级，无需 lcov）：逐个 `.gcda` 跑 `gcov -b -c -j`，解析
-     `.gcov.json.gz`；同一头文件多个 TU 的数据按「任一执行即覆盖/分支计数取最大」
-     合并（lcov 后端在 info 层已完成同类合并，优先用它）。
-     当前沙箱无法 apt 安装 lcov（无 root/审批），本机用 `~/.local/lcov` 本地解包
-     lcov 2.0-1 验证 lcov 后端；无 lcov 环境自动走 gcov 后端。
+数据来源（--backend auto 依次尝试）：
+  1. lcov 后端：geninfo 采集 .info，直接解析 DA/BRDA；
+  2. gcov 后端：逐 .gcda 跑 gcov -b -c -j，解析 .gcov.json.gz，并按
+     「任一执行即覆盖 / 计数取最大」合并。
 
 用法
   python3 gates/coverage/coverage_report.py --build-dir build-cov
@@ -35,7 +24,6 @@
   python3 gates/coverage/coverage_report.py --build-dir build-cov --format json
 退出码：0 = 报表成功/gate 通过；1 = gate 未达 100%；2 = 用法/环境/数据错误。
 """
-from __future__ import print_function
 
 import argparse
 import glob
@@ -345,11 +333,8 @@ def check_module_zero_executable(repo, module):
 def line_anchor(text):
     """源码行锚点：规范化空白后取 sha1 前 12 位。
 
-    v8.3 起例外登记不再以「行号」为唯一身份（头文件上方插行会让行号漂移，
-    导致例外静默失效或误剔除真实未覆盖行）。登记项写成
-    `<file>:<line> sha=<anchor> [分类] 理由`，门禁逐条核对当前源码该行的
-    锚点：不一致 = 锚点失效 = FAIL（必须人工复核后重新登记），绝不允许
-    「登记了但早就不能对上」的静默失败。
+    例外登记项写成 ``<file>:<line> sha=<anchor> [分类] 理由``，门禁核对当前
+    源码该行的锚点；不一致表示源码已变，锚点失效 = FAIL，须人工复核后重新登记。
     """
     norm = re.sub(r"\s+", " ", (text or "").strip())
     return hashlib.sha1(norm.encode("utf-8", "replace")).hexdigest()[:12]
@@ -359,7 +344,7 @@ EXC_ENTRY_RE = re.compile(
     r"^(\S+?):(\d+)\s+sha=([0-9a-f]{12})(?:\s+\[([^\]]*)\])?(?:\s+(.*))?$")
 
 
-class _SourceCache(object):
+class _SourceCache:
     """按仓库相对路径缓存头文件源码行（同一份例外文件只读一次）。"""
 
     def __init__(self, repo):
@@ -381,11 +366,10 @@ class _SourceCache(object):
 
 
 def _exception_rel(raw_rel):
-    """登记路径 → 仓库相对 include 根的路径（兼容 include/ 前缀与反斜杠）。"""
+    """登记路径 → 相对 include 根的路径（反斜杠转 /，去掉 include/ 前缀）。"""
     rel = raw_rel.replace("\\", "/")
-    for prefix in ("include/", "include/"):
-        if rel.startswith(prefix):
-            return rel[len(prefix):]
+    if rel.startswith("include/"):
+        return rel[len("include/"):]
     return rel
 
 
@@ -540,16 +524,9 @@ def _arm_sort_key(a):
 def _branch_arms(cov, exc_keys, src_lines):
     """归并模板实例化产生的分支臂。
 
-    v1.3 模板实例化并集归并：同一行上不同 basic block（= 同一条件在
-    不同模板实例化下的副本，或 &&/|| 短路块）的分支臂按 arm 编号归并，
-    「该 arm 在任一 block 被取到」即算覆盖。否则 18 个模板头里同一
-    条件被多实例化会重复计入分母，branch 100% 在数学上不可达。
-    v1.4：按「行 × block × 臂序号」归并。gcov/lcov 的 branch 编号是
-    该 block 内出现的全局序号（不同实例化的 block 编号不连续、不对齐，
-    如 block0={0,2,3}、block1={0,2,4,5}）；v1.3 直接按编号并集会引入
-    「单实例化独有编号」的幽灵臂。这里改为：每个 block 内按臂出现顺序
-    归一化为序号 0..k-1，再跨 block 按序号并集——语义为「该行第 i 个
-    分支方向在任一实例化中被取到即算覆盖」。
+    同一行上不同 basic block 的分支臂按出现顺序归一化为 0..k-1，再跨 block
+    按序号并集：第 i 个分支方向在任一实例化中被取到即算覆盖，避免模板多次
+    实例化重复计入分母。只统计控制流决策点上的分支，其余计为 EH bookkeeping。
 
     返回 (branch_total, branch_covered, eh_bookkeeping)。
     """
@@ -607,7 +584,11 @@ def _function_body_follows(lines, lineno):
 
 
 def signature_continuation_lines(cov, src_lines):
-    """返回「未覆盖的函数签名续行」行号集合（gcov<=14 归一化，见上）。"""
+    """返回未覆盖的函数签名续行行号集合。
+
+    gcov<=14 会把未执行函数签名中的 throw()/noexcept 续行记为可执行 0 行，
+    这里识别紧邻函数体的此类签名续行并归一化剔除。
+    """
     out = set()
     if not src_lines:
         return out
@@ -783,7 +764,7 @@ def iter_uncovered(per_module, summary, repo, module, exceptions=None):
 
 
 def uncovered_items(per_module, summary, repo, module, max_items, exceptions=None):
-    """返回 [(file:line, kind, snippet)]；kind=line/uncovered-branch。"""
+    """返回 [(file:line, kind, snippet)]；kind=line/uncovered-branch/nodata。"""
     if summary[module]["line_total"] == 0:
         return [("", "无覆盖率数据",
                  "模块 %d 个公开头文件均未被任何测试 TU 编译/实例化" %
@@ -818,7 +799,7 @@ def uncovered_structured(per_module, summary, repo, module, exceptions=None):
 
 def _build_parser():
     ap = argparse.ArgumentParser(
-        description="公开接口覆盖率报表/门禁（Phase 0 测试重写，task-45）")
+        description="公开接口覆盖率报表/门禁")
     ap.add_argument("--repo", default=".", help="源码根（默认 .；新布局仓库根）")
     ap.add_argument("--build-dir", default="",
                     help="覆盖率构建目录（--info 复用时可不给）")
@@ -853,7 +834,8 @@ def _validate_args(args, build_dir):
         die("--build-dir 不存在：%s" % build_dir)
     platform = detect_platform(args.platform)
     if args.module and args.module not in PUBLIC_MODULES:
-        die("--module 必须是 17 个公开模块之一：%s" % " ".join(PUBLIC_MODULES))
+        die("--module 必须是 %d 个公开模块之一：%s"
+            % (len(PUBLIC_MODULES), " ".join(PUBLIC_MODULES)))
     return platform
 
 
@@ -890,8 +872,8 @@ def _load_one_exception_file(cand, repo, verbose, quiet=False):
     """读单份 .coverage-exceptions：有不可解析行即 die；非 quiet 时报告条数。"""
     exc, bad, directives = load_coverage_exceptions(cand, repo)
     if bad:
-        die("--exceptions 有 %d 行无法解析：%s（%s）" %
-            (len(bad), "；".join(bad[:3]), cand))
+        die("例外文件 %s 有 %d 行无法解析：%s" %
+            (cand, len(bad), "；".join(bad[:3])))
     if verbose and not quiet:
         print("[coverage] 例外登记：%s（%d 条）" %
               (cand, sum(len(v) for v in exc.values())))
@@ -906,11 +888,7 @@ def _load_module_exceptions(repo, module, verbose):
 
 
 def _load_full_exceptions(repo, verbose):
-    """[F5 修复] 全库模式按 17 个公开模块合并加载全部例外文件与指令。
-
-    全库门禁（无 --module）此前完全不加载任何 .coverage-exceptions，导致
-    「已登记例外仍计入分母」→ 13+ 模块假 FAIL。
-    """
+    """全库模式合并加载全部公开模块的例外文件与指令。"""
     merged = {}
     directive_modules = set()
     directives = {}
@@ -957,13 +935,7 @@ def _vacuum_modules(args, directives, repo):
 
 
 def _collect_summaries(args, files, repo, platform, exceptions):
-    """v8.3 收口：全库模式逐模块 aggregate + 逐模块例外（与 --module 同路径）。
-
-    全库模式此前把 17 个模块的例外合并成一个 dict 后一次性 summarize，导致
-    「某模块的例外被另一模块的文件覆盖/统计口径漂移」，出现同一份 gcov 数据
-    在 --module X 下 PASS、全库模式 FAIL 的不一致；逐模块汇总保证两种入口
-    判定一致。
-    """
+    """全库模式逐模块 aggregate + 逐模块例外，与 --module 使用同一判定路径。"""
     if args.module:
         per_module = aggregate(files, repo, args.module)
         return per_module, summarize(per_module, repo, platform, exceptions)

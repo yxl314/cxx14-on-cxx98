@@ -1,33 +1,28 @@
-"""报告：MATRIX 行日志（沿用六机现行格式）、人读 rc 表、退出码、--json。
+"""报告：MATRIX 行日志、人读 rc 表、退出码与 --json。
 
-MATRIX 行 schema（追加到 <logs>/matrix.rt.log，一行一格）
+MATRIX 行格式（追加到 <logs>/matrix.rt.log，一行一格）
 
     MATRIX cc=<alias> bits=<n> O=<opt> cfg=<rc> build=<rc> ctest=<rc> \\
            fails=<n> sec=<n> warn=<n> reg=<n>
     MATRIX-DONE tool=runtests
 
-字段口径（与六机账本对齐；w7 的 90/5600 是行计数探测的历史脚注，不承袭）
-    cfg/build  configure / build 的子进程 rc；该阶段未执行 → 字面 `SKIP`。
-    ctest      该格 ctest 汇总 rc（全 PASS=0，有红=1）；build/test 未跑 →
-               字面 `SKIP`；构建没成功时 → 字面 `BUILD-FAILED`（**关键**：
-               绝不落进「N tests failed (Not Run)」那种假象）。
-    fails      该格 **失败用例数**（账本的红项列，与 reg 分列不混用）。
+字段
+    cfg/build  configure / build 子进程 rc；未执行 → 字面 `SKIP`。
+    ctest      该格 ctest 汇总 rc（全 PASS=0，有失败=1）；未跑测试 → `SKIP`；
+               构建不可信 → `BUILD-FAILED`。
+    fails      该格失败用例数。
     sec        该格总耗时（build 阶段 + test 阶段）。
-    warn       build 日志里大小写敏感子串 `warning` 的出现次数。
-    reg        该格 **注册用例数** = `ctest -N` 的 Total Tests（六机账本
-               口径：c7=350、win11≈504）。带 --ctest-args 过滤时这里仍是
-               **全量注册数**（账本可比性优先），本轮实跑多少看 fails 与
-               --json 里的 scheduled。
+    warn       build 日志中大小写敏感子串 `warning` 的出现次数。
+    reg        注册用例数（`ctest -N` 的全量总数）；带 --ctest-args 过滤时
+               仍记录全量注册数，本轮实跑数见 --json 的 scheduled。
 
-MATRIX 行 schema **不含 san 位**（保持账本行格式跨工具稳定）：sanitizer
-格的区分度在 combo 名/目录名的 `-san` 后缀与 state.json 的 `san` 字段。
+MATRIX 行不包含 san 字段；sanitizer 格的区分见 combo 名/目录名的 `-san`
+后缀与 state.json 的 `san` 字段。
 
-退出码：0 = 全绿；1 = 有红项（fail-soft：红项不影响其它格继续跑完）。
+退出码：0 = 全绿；1 = 有失败项（fail-soft，其他格继续跑完）。
 """
 
-from __future__ import absolute_import
 
-import io
 import json
 import os
 
@@ -41,7 +36,7 @@ BUILD_FAILED = "BUILD-FAILED"
 
 
 def _tool_version():
-    """取包版本号（惰性 import 避开 __init__ 的循环导入）。"""
+    """取包版本号（惰性 import 避免循环导入）。"""
     try:
         from . import __version__ as ver
     except ImportError:                        # pragma: no cover
@@ -80,12 +75,12 @@ def ctest_token(row):
     return "%d" % int(row.rc_ctest)
 
 
-class ComboRow(object):
+class ComboRow:
     """一格（combo）的完整结果：构建 rc + 测试统计 + 日志路径。
 
-    计数字段口径（与 MATRIX 行一致，别混用）：
-      reg        注册用例数（ctest -N 的 Total Tests，全量）
-      scheduled  本轮进入任务池的用例数（--ctest-args 过滤后 ≤ reg）
+    计数字段：
+      reg        注册用例数（ctest -N 的全量总数）
+      scheduled  本轮进入任务池的用例数（--ctest-args 过滤后 <= reg）
       passed     其中通过数
       fails      其中失败数
     """
@@ -145,7 +140,7 @@ class ComboRow(object):
         }
 
 
-class Report(object):
+class Report:
     """一次 runtests 调用的结果集合（渲染 + 落盘 + 退出码）。"""
 
     def __init__(self, logs=None):
@@ -174,8 +169,7 @@ class Report(object):
             row.logs["build"] = res.log_build
         if res.log_cfg:
             row.logs["cfg"] = res.log_cfg
-        # 真跑过（dry-run 的 rc 全是 None）而构建不可信 → 这格 ctest 段
-        # 记 BUILD-FAILED，不给出「跑了 N 个用例全 Not Run」的假象。
+        # dry-run 时 rc 全为 None；实际构建不可信时 ctest 记 BUILD-FAILED。
         if res.rc_cfg is not None and not res.ok:
             row.notes.append("ctest 记 %s（configure/build 未成功或产物缺失）"
                              % BUILD_FAILED)
@@ -212,7 +206,7 @@ class Report(object):
         return seen
 
     def _fold_plans(self, by_name, plans, seen):
-        """账本列：reg= 全量注册数；plan 说这格没用例可跑时留一条备注。"""
+        """设置注册用例数；plan 显示无用例可跑且无结果时留备注。"""
         for name in sorted(plans):
             row = by_name.get(name)
             if row is None:
@@ -223,7 +217,7 @@ class Report(object):
                 row.notes.append("ctest 无用例可跑")
 
     def _seal_test_rc(self):
-        """收尾两列：reg 缺账时按实跑数记账；跑过的格有红=1、全绿=0。"""
+        """收尾：补齐注册数；跑过用例的格按失败数设置 ctest rc。"""
         for row in self.rows:
             if row.scheduled and not row.reg:
                 row.reg = row.scheduled       # 无 plan 时按实跑数记账
@@ -234,8 +228,8 @@ class Report(object):
     # ---- 渲染 ----
 
     def matrix_lines(self):
-        # cc= 用短别名（与 combo 名/目录名同源），账本才可按同一 key 对账；
-        # 原始 --cxx 取值（wrapper 全路径）在 state 与 --json 里留底。
+        # cc= 使用短别名（与 combo 名/目录名同源）；原始 --cxx 取值保留在
+        # state 与 --json 中。
         return [matrix_line(combos.alias_for_spec(row.combo.cxx),
                             row.combo.bits, row.combo.opt,
                             row.rc_cfg, row.rc_build, ctest_token(row),
@@ -251,7 +245,7 @@ class Report(object):
             os.makedirs(logs)
         path = os.path.join(logs, MATRIX_LOG)
         lines = self.matrix_lines() + [matrix_done_line()]
-        handle = io.open(path, "a", encoding="utf-8", newline="\n")
+        handle = open(path, "a", encoding="utf-8", newline="\n")
         try:
             for line in lines:
                 handle.write(line + "\n")
@@ -314,7 +308,7 @@ class Report(object):
         }
         text = json.dumps(payload, indent=2, sort_keys=True,
                           ensure_ascii=False) + "\n"
-        handle = io.open(path, "w", encoding="utf-8", newline="\n")
+        handle = open(path, "w", encoding="utf-8", newline="\n")
         try:
             handle.write(text)
         finally:

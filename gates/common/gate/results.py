@@ -1,22 +1,21 @@
-"""检查结果登记与报告（两种形态，供各门禁复用）。
+"""检查结果登记与报告。
 
-``Results``  —— 逐项 PASS/FAIL 行 + A/B/C 分类小结（probe_std_deps 口径）；
-``Checker``  —— 违规消息收集器（fake_green / install_export 口径）。
+``Results``：逐项 PASS/FAIL 行 + A/B/C 分类小结；
+``Checker``：违规消息收集器。
 
-A/B/C 分类（不参与判定的只做交接标注）：
-  A = 真实代码违规（必须修代码）；
+A/B/C 分类（仅用于标注与交接）：
+  A = 真实代码违规（需修代码）；
   B = 工具误报/owner 边界（按规则修正工具，不加白名单）；
-  C = 客观未验证（平台/交叉证据当前环境不可得）：默认登记、不计 FAIL，
-      带 strict_c 时恢复为门禁失败。
+  C = 客观未验证（当前环境不可得的平台/交叉证据）：默认登记、不计 FAIL，
+      带 strict_c 时计为门禁失败。
 """
-from __future__ import print_function
 
 from .console import safe_print
 
 CLASS_LABEL = {"A": "[A]", "B": "[B]", "C": "[C]"}
 
 
-class Results(object):
+class Results:
     """逐项登记检查；summary() 打印小结并返回进程退出码。"""
 
     def __init__(self, width=52):
@@ -61,7 +60,7 @@ class Results(object):
         return 0 if not hard else 1
 
 
-class Checker(object):
+class Checker:
     """违规消息收集器：check(cond, msg) 计数并登记违规；
     report() 打印统一小结并给出退出码。"""
 

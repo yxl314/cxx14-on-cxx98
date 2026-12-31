@@ -1,11 +1,9 @@
 """gates/header_invocation/check_layout.py 单元测试：L1–L7 每条规则的 PASS/FAIL 分支。
 
-覆盖口径：直接导入 ``gates/header_invocation/check_layout.py``，用 ``tmp_path`` 合成
-``include/cxx14/`` / ``tests/`` / ``src/`` 目录树，逐条断言扫描结果与
-CLI 输出；另含 ``--selftest`` 与作为 ``__main__`` 执行的入口分支。
+直接导入工具模块，用 ``tmp_path`` 合成仓库树断言扫描结果、CLI 输出、
+``--selftest`` 与 ``__main__`` 入口。
 """
 
-from __future__ import print_function
 
 import os
 import sys

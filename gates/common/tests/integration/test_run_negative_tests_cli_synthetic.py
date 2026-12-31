@@ -5,7 +5,6 @@
 WRONG-REASON / MISCONFIG、--list、--selftest 与用法错误。真实 g++ 的等价路径
 单列为 external（不受 fake 影响，环境缺 g++ 时跳过）。
 """
-from __future__ import print_function
 
 import os
 import shutil
@@ -77,9 +76,8 @@ if "-c" in args:
         _fail("%s:%d:5: error: invalid conversion from 'const char*' to "
               "'int'\n" % (src, negline))
     if "nullptr" in expect:
-        # 负向编译恒定 -std=c++98（2.0.0 起无 NEG-STD 分档）：nullptr 必须
-        # 报 not declared；非 c++98 档位则编过（→ COMPILED → selftest FAIL），
-        # 反向锁死「恒定 C++98」。
+        # 负向编译恒定 -std=c++98：nullptr 必须报 not declared；非 c++98
+        # 时放行使其编过，让 selftest 反向锁死该约定。
         if "-std=c++98" in args:
             _fail("%s:%d:14: error: 'nullptr' was not declared in this "
                   "scope\n" % (src, negline))
@@ -117,8 +115,7 @@ def _cli(run_cli, tools_dir, *args):
 
 def test_cli_pass_with_fake_compiler(run_cli, tools_dir, fake_cxx, tmp_path):
     repo = _mk_repo(tmp_path, [("demo/ok.cpp", GOOD_CASE)])
-    proc = _cli(run_cli, tools_dir, "--repo", repo, "--cxx", fake_cxx,
-                "--gate")
+    proc = _cli(run_cli, tools_dir, "--repo", repo, "--cxx", fake_cxx)
     assert proc.returncode == 0, proc.stdout + proc.stderr
     assert "PASS" in proc.stdout
     assert "fake-g++ 1.0" in proc.stdout
@@ -218,6 +215,6 @@ def test_cli_real_compiler_pass(run_cli, tools_dir, tmp_path):
         '  int __v = "not an int"; // NEG-LINE\n'
         "  return __v;\n"
         "}\n")])
-    proc = _cli(run_cli, tools_dir, "--repo", repo, "--cxx", cxx, "--gate")
+    proc = _cli(run_cli, tools_dir, "--repo", repo, "--cxx", cxx)
     assert proc.returncode == 0, proc.stdout + proc.stderr
     assert "PASS" in proc.stdout

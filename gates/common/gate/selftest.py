@@ -1,16 +1,14 @@
-"""门禁工具 `--selftest` 的公共断言收集器（合成树正/反例自证）。
+"""门禁工具 ``--selftest`` 的公共断言收集器（合成树正/反例自证）。
 
-各工具的自检结构一致：逐条登记 (label, ok, detail)，最后统一打印
-SELFTEST PASS/FAIL 并给出退出码。把这段重复逻辑放在共享框架层，避免每个
-入口脚本各写一份 `expect()` 闭包。
+各工具逐条登记 (label, ok, detail)，由 :class:`SelfChecks` 统一打印
+SELFTEST PASS/FAIL 并给出退出码。
 """
-from __future__ import print_function
 
 from .console import safe_print
 from .layout import EXIT_FAIL, EXIT_OK
 
 
-class SelfChecks(object):
+class SelfChecks:
     """收集自检用例；``report`` 打印统一小结并返回退出码。"""
 
     def __init__(self):

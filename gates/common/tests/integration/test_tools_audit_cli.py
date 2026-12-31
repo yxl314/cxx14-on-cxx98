@@ -3,7 +3,6 @@
 CPD external tools are fake executables; synthetic repos contain only small
 Python files, so the audit runs fast and deterministically.
 """
-from __future__ import print_function
 
 import os
 import sys
@@ -54,7 +53,7 @@ def _run(run_cli, repo, extra=(), path=""):
 def test_tools_audit_cli_clean_repo_passes(run_cli, tmp_path):
     repo = _synthetic_repo(tmp_path)
     fakebin = _fake_cpd(tmp_path)
-    result = _run(run_cli, repo, ["--gate"], path=fakebin)
+    result = _run(run_cli, repo, [], path=fakebin)
     assert result.returncode == 0, result.stderr + result.stdout
     assert "小结：PASS" in result.stdout
     assert "CPD 跨文件重复块" in result.stdout
@@ -63,7 +62,7 @@ def test_tools_audit_cli_clean_repo_passes(run_cli, tmp_path):
 def test_tools_audit_cli_pmd_violation_fails_gate(run_cli, tmp_path):
     repo = _synthetic_repo(tmp_path, bad=True)
     fakebin = _fake_cpd(tmp_path)
-    result = _run(run_cli, repo, ["--gate"], path=fakebin)
+    result = _run(run_cli, repo, [], path=fakebin)
     assert result.returncode == 1
     assert "PMD-BARE-EXCEPT" in result.stdout
     assert "PMD-LONG-LINE" in result.stdout
@@ -78,23 +77,25 @@ def test_tools_audit_cli_report_profile_does_not_fail(run_cli, tmp_path):
     assert "PMD-BARE-EXCEPT" in result.stdout
 
 
-def test_tools_audit_cli_cpd_missing_exit_codes(run_cli, tmp_path):
+def test_tools_audit_cli_cpd_missing_skips_and_rejects_removed_flag(
+        run_cli, tmp_path):
     repo = _synthetic_repo(tmp_path)
-    result = _run(run_cli, repo, ["--gate"],
+    result = _run(run_cli, repo, [],
                   path=str(tmp_path / "empty-path"))
     assert result.returncode == 77
     assert "小结：SKIP" in result.stdout
 
-    result = _run(run_cli, repo, ["--gate", "--cpd-missing-ok"],
-                  path=str(tmp_path / "empty-path"))
-    assert result.returncode == 0
-    assert "--cpd-missing-ok" in result.stdout
+    for removed in ("--cpd-missing-ok", "--gate"):
+        result = _run(run_cli, repo, [removed],
+                      path=str(tmp_path / "empty-path"))
+        assert result.returncode == 2
+        assert removed in result.stderr
 
 
 def test_tools_audit_cli_jscpd_clones_fail(run_cli, tmp_path):
     repo = _synthetic_repo(tmp_path)
     fakebin = _fake_cpd(tmp_path, mode="clones")
-    result = _run(run_cli, repo, ["--gate"], path=fakebin)
+    result = _run(run_cli, repo, [], path=fakebin)
     assert result.returncode == 1
     assert "jscpd 发现 2 处重复块" in result.stdout
 

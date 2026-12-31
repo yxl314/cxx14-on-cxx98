@@ -77,11 +77,8 @@ for r, d, fs in os.walk(INC):
         if not f.endswith('.hpp'):
             continue
         p = os.path.join(r, f)
-        # 2.0.0 v29 候（w11 一手 FileNotFoundError 双 cxx14 拼接）：旧式
-        # replace('cxx14/','') 双坑——①Windows relpath 用 '\'，替换不命中，
-        # 行内再 join(INC,'cxx14',file) 拼出 cxx14\cxx14\...；②全局 replace
-        # 会把嵌套目录（include/cxx14/cxx14/ 伞头）二次出现的前缀也吞掉。
-        # 改为：分隔符归一 '/' + 仅去一次开头段；回读按段 join 跨平台复原。
+        # 路径归一化为 / 并只去掉开头一次 cxx14/；回读时按相对 include 根的
+        # 路径拼接，避免 Windows 反斜杠和嵌套前缀重复。
         rel = os.path.relpath(p, INC).replace(os.sep, '/')
         if rel.startswith('cxx14/'):
             rel = rel[len('cxx14/'):]
@@ -110,9 +107,8 @@ for r, d, fs in os.walk(INC):
 
 order = {'A1': 0, 'A2': 1, 'A3': 2, 'B': 3}
 rows.sort(key=lambda x: (order[x['bucket']], x['file']))
-# 2.0.0 v24（mac 干净机实测一手 rc=1 崩）：模块级硬编码 /tmp/opencode/ 在
-# 未预建该目录的机器直接 FileNotFoundError——审计产物落系统 temp 下的
-# 专属子目录，自动创建；可用 CXX14_AUDIT_OUT 覆盖输出目录。
+# 中间 JSON 落到系统 temp 下的专属子目录并自动创建；可用 CXX14_AUDIT_OUT
+# 覆盖输出目录。
 _audit_out = os.environ.get('CXX14_AUDIT_OUT') or os.path.join(
     tempfile.gettempdir(), 'cxx14-license-audit')
 os.makedirs(_audit_out, exist_ok=True)

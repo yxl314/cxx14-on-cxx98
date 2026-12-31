@@ -1,11 +1,8 @@
-"""layer_guard.py 单元测试。
+"""layer_guard.py 单元测试：规则加载、include 解析、路径分层、owner 规则、
+扫描与报告、``--selftest`` 与 CLI 入口。
 
-覆盖：规则装载、include 解析（去注释/字符串/续行/宏间接）、目标解析、
-路径分层、owner 路径规则、仓库扫描、结果/报告、--selftest 与 CLI 入口。
-
-合成 include 树一律建在 ``tmp_path`` 下；不依赖真实仓库头文件与外部工具。
+合成 include 树均建在 ``tmp_path`` 下，不依赖真实仓库或外部工具。
 """
-from __future__ import print_function
 
 import json
 import os
@@ -341,7 +338,7 @@ def test_main_repo_with_json(monkeypatch, tmp_path, capsys):
     monkeypatch.setattr(layer_guard, "configure_stdio", lambda: None)
     monkeypatch.setattr(sys, "argv", [
         "layer_guard.py", "--repo", repo, "--rules", rules_path,
-        "--json", out_json, "--verbose", "--gate"])
+        "--json", out_json, "--verbose"])
     assert layer_guard.main() == 1
     assert os.path.isfile(out_json)
     with open(out_json, encoding="utf-8") as fh:

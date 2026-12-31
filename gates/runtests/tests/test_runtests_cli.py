@@ -1,6 +1,5 @@
 """cli 单测：参数装配、`--` 透传、dry-run 全展开、state 校验与 list/clean。"""
 
-from __future__ import absolute_import
 
 import os
 

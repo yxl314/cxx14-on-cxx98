@@ -1,11 +1,9 @@
-"""gates/header_invocation/check_test_includes.py 单元测试：允许头集合 + 测试 include 粒度规则。
+"""gates/header_invocation/check_test_includes.py 单元测试：允许头集合与测试 include 粒度规则。
 
-覆盖口径：直接导入 ``gates/header_invocation/check_test_includes.py``，用 ``tmp_path`` 合成
-``include/<pkg>`` 与 ``tests/`` 目录树，断言允许头集合、违规定位（含行号与
-detail/ 目录规则）、CLI PASS/FAIL 输出与 ``--selftest`` 入口。
+用 ``tmp_path`` 合成 ``include/<pkg>`` 与 ``tests/`` 目录树，断言允许头集合、
+违规定位（含行号与 detail/ 目录规则）、CLI 输出、``--selftest`` 与入口分支。
 """
 
-from __future__ import print_function
 
 import os
 import sys

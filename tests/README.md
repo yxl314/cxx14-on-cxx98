@@ -141,7 +141,7 @@ ctest --test-dir build -j1 --output-on-failure -L cxx14_timing
 | 门禁 | 作用 |
 | --- | --- |
 | `negative_tests` | `tests/negative/**` 必须编译失败 + NEG-EXPECT/NEG-LINE |
-| `test_purity_guard` | 本 README 的铁面规则 R1–R16（`gates/test_cross_platform/test_purity.py --gate`） |
+| `test_purity_guard` | 本 README 的铁面规则 R1–R16（`gates/test_cross_platform/test_purity.py`） |
 | `fake_green_guard` | CTest 登记 ↔ 测试源对账；源全归属；无测试侧注入变量 |
 | `test_include_guard` | 只许公开聚合头 |
 | `layout_guard` / `layer_guard` / `platform_guard` | 布局/层叠/平台隔离 |

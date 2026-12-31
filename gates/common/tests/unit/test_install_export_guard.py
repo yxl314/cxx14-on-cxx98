@@ -1,10 +1,8 @@
 """Unit tests for gates/license_and_legal/install_export_guard.py.
 
-目标：行/分支覆盖 100%。真实 cmake/编译器全部用 monkeypatch 假实现；安装树
-用合成 prefix（tmp_path）覆盖头文件/库/CMake 包/许可/派生头每个校验分支，
-selftest 与 CLI 装配也覆盖，不触发真实构建。
+真实 cmake/编译器均用 monkeypatch 假实现；合成安装树（tmp_path）覆盖头文件、
+库、CMake 包、许可与派生头校验分支，以及 selftest 与 CLI 装配。
 """
-from __future__ import print_function
 
 import os
 import runpy
@@ -796,7 +794,7 @@ def test_main_guard_path_with_stub(tmp_path, monkeypatch):
     repo = _mk_repo(tmp_path)
     record = {}
 
-    class _StubGuard(object):
+    class _StubGuard:
         def __init__(self, repo_arg, build_dir, cxx, do_build=True):
             record.update(repo=repo_arg, build_dir=build_dir, cxx=cxx,
                           do_build=do_build)
@@ -821,7 +819,7 @@ def test_main_guard_path_default_repo(monkeypatch, tmp_path):
     repo = _mk_repo(tmp_path)
     record = {}
 
-    class _StubGuard(object):
+    class _StubGuard:
         def __init__(self, repo_arg, build_dir, cxx, do_build=True):
             record.update(repo=repo_arg, do_build=do_build)
 

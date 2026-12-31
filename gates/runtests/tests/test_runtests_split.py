@@ -1,16 +1,12 @@
-"""拆解重构（PMD-COMPLEXITY 达标）与 clang 同族 C 钉定的专项单测。
+"""拆分出的辅助函数与 clang 同族 C 驱动钉定的专项单测。
 
-为什么单独成文件：本批的纪律是「现有 142+25 项单测零修改通过」，所以
-拆出的新函数一律在这里补钉，不去动既有测试文件的一个字。
-
-覆盖两块
-    1. 从 do_build / do_test / main / build_combo / apply_test_results 里
-       拆出来的每个函数各有一条最小行为钉（拆分的唯一前提是行为不变）。
-    2. `--cxx clang*` 自动补 `-DCMAKE_C_COMPILER=<同目录同族 clang>`：
-       自动注入形态 / 透传 last-wins 覆盖 / 非 clang 族不注入。
+覆盖：
+  1. 从 do_build / do_test / main / build_combo / apply_test_results 拆出的
+     辅助函数的最小行为验证。
+  2. `--cxx clang*` 自动补 `-DCMAKE_C_COMPILER=<同目录同族 clang>` 的
+     自动注入、透传覆盖与非 clang 族不注入。
 """
 
-from __future__ import absolute_import
 
 import os
 
@@ -125,25 +121,22 @@ def test_clang_family_pins_same_family_c_driver():
 def test_clang_family_pin_keeps_the_directory_of_the_named_driver():
     tc = Toolchain("clang++", "/opt/llvm/bin/clang++", GNU, 64)
     assert toolchain.c_compiler_for(tc) == "/opt/llvm/bin/clang"
-    # clang-cl 的 C/C++ 共用驱动（按后缀分派）；.exe 与大小写都要认
-    # v29 修正期望：带 .EXE 的驱动旁边就是 .EXE（w11 cfg 红一手——旧期望
-    # 的裸名在 win 上不存在，正是被钉死的 bug 本身）。
+    # clang-cl 的 C/C++ 共用驱动（按后缀分派）；同名 .EXE 保持后缀
     cl = Toolchain("clang-cl", "/LLVM/bin/clang-cl.EXE", MSVC, 64)
     assert toolchain.c_compiler_for(cl) == os.path.join("/LLVM/bin",
                                                         "clang-cl.EXE")
 
 
 def test_clang_c_pin_carries_exe_suffix_on_windows_paths():
-    # v29（w11 一手）：C:/Program Files/LLVM/bin/clang++.exe 的旁邻是
-    # clang.exe——裸名 clang 在 win 上不存在，CMake 拒配。
+    # Windows 路径下 C 驱动沿用 .exe 后缀（含路径中的空格）
     tc = Toolchain("clang++", "C:/Program Files/LLVM/bin/clang++.exe",
                    GNU, 64)
     assert toolchain.c_compiler_for(tc) == os.path.join(
         "C:/Program Files/LLVM/bin", "clang.exe")
     up = Toolchain("clang++", "C:/LLVM/BIN/CLANG++.EXE", GNU, 64)
     assert toolchain.c_compiler_for(up).endswith("clang.EXE")
-    # 不随的情形：posix 原生名保持旧行为逐字节不变；.cmd 包装器名不属
-    # clang 族（driver_name 只去 .exe），按 v25 既有语义不钉 C。
+    # POSIX 无后缀驱动保持裸名；其他后缀（如 .cmd 包装器）不匹配 clang 族，
+    # 不注入 C 驱动。
     posix = Toolchain("clang++", "/usr/bin/clang++", GNU, 64)
     assert toolchain.c_compiler_for(posix) == "/usr/bin/clang"
     wrap = Toolchain("clang++", "/opt/wrap/clang++.cmd", GNU, 64)

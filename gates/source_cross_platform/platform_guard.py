@@ -1,40 +1,31 @@
 #!/usr/bin/env python3
-"""platform_guard.py —— 平台差异边界静态扫描门禁（规则分层 + 小型显式例外表）。
+"""platform_guard.py —— 平台差异边界静态扫描门禁（按路径 owner 分层 + 显式例外表）。
 
 detail/platform/ 是唯一允许出现平台差异的地方；业务头只消费归一化能力宏 /
 platform_id / platform_traits / platform_backend。本工具用静态扫描把纪律变成门禁。
 
-规则（按路径分层，R1–R8 门禁；R9 建议级不 FAIL）：
-  R1 原始 OS/编译器/架构/ABI 宏；R2 平台/编译器系统头；R3 裸属性；
-  R4 内联汇编；R5 语言标准版本分支（CXX14_LANG_VERSION/__cplusplus/_MSVC_LANG）。
-     政策例外（用户裁决 A1/A2/A3/A4/B5）：type_traits 的 platform 层允许标准版本
-     分支，但**精确到唯一文件** cxx14/detail/platform/compiler/type_traits_language.hpp
-     （owner zone `tt_language`）；其余任何库头（detect/其它后端轴/业务头）仍禁止；
-  R5+（identity_branch）公共业务头（include/cxx14/<module>/** 非 detail）的条件
-     分支禁止直接使用编译器身份/后端选择宏：CXX14_COMPILER_{MSVC,GNU,CLANG,
-     OTHER,VERSION}、CXX14_GTHREAD_*、CXX14_ABI_*、CXX14_ATOMIC_BACKEND*、
-     CXX14_PLATFORM_*。只允许能力宏（CXX14_HAS_*、CXX14_CHRONO_HAS_*、CXX14_TT_*、
-     CXX14_COMPILER_HAS_*、CXX14_COMPILER_<FAMILY>_{BEFORE,AT_LEAST}_N 等，定义见常量
-     BUSINESS_ALLOWED_CAPABILITY_PATTERNS）。当前例外表只登记 atomic 模块公开头
-     的后端分派（文件+宏+理由，见 R5_IDENTITY_EXCEPTIONS），不做目录级白名单。
-  R6（single_owner）单 owner：选择宏（CXX14_GTHREAD_{PTHREAD,WIN32,SINGLE}、
-     CXX14_*_ID、CXX14_ATOMIC_BACKEND_ID[_*]、CXX14_CLOCK_SOURCE_*、
-     CXX14_EP_BACKEND* / CXX14_EP_LIBCXX_ABI_*）只允许一个文件 #define；
-     include-window 宏走显式例外表（当前为空，见 SINGLE_OWNER_WINDOW_EXCEPTIONS）。
-  R7（dead_macro）死宏：库头里 #define 后全仓零引用（不含注释/字符串）→ FAIL。
-     结构性排除：生成族（同 stem 的数字后缀族 / 宏拼接表）、窗口宏（同仓存在
-     #undef）、跨轴契约宏（见 DEAD_MACRO_CONTRACT_EXCEPTIONS，显式列出）。
-  R8（R9 实现）警告级：同一复合条件（含 &&/||）在 ≥3 个文件出现 → 只输出建议。
-分层（detect/compiler/os/arch/abi 后端轴按路径 owner 允许对应规则；select/ 与
-平台核心禁止；公共业务头按 R5+ 能力宏白名单；模块私有 detail/ 不在 R5+ 范围）。
-**按路径 owner 判定**，无 per-file 白名单；例外表只登记显式 (文件, 宏, 理由) 三元组。
+规则：
+  R1 原始 OS/编译器/架构/ABI 宏；R2 平台/编译器系统头；R3 裸属性；R4 内联汇编。
+  R5 语言标准版本分支（CXX14_LANG_VERSION/__cplusplus/_MSVC_LANG）：仅
+     type_traits 语言探测唯一 owner
+     cxx14/detail/platform/compiler/type_traits_language.hpp 允许，其余头禁止。
+  R5+ 公共业务头条件行/宏定义行禁编译器身份与后端选择宏，只允许能力宏
+      （见 BUSINESS_ALLOWED_CAPABILITY_PATTERNS）；atomic 公开头后端分派登记
+      在 R5_IDENTITY_EXCEPTIONS（文件+宏+理由），不做目录级白名单。
+  R6 选择宏只允许单文件 #define（include-window 例外见
+     SINGLE_OWNER_WINDOW_EXCEPTIONS）。
+  R7 库头 #define 后全仓代码零引用即死宏（生成族、窗口宏、显式契约例外排除）。
+  R9（警告级，不 FAIL）同一复合条件在 ≥3 个文件重复只输出建议。
+
+分层：detect/compiler/os/arch/abi 后端轴按路径 owner 放行对应规则；select/ 与
+平台核心禁止；模块私有 detail/ 不在 R5+ 范围。例外表只登记显式
+(文件, 宏, 理由) 三元组。
 
 用法：
   python3 gates/source_cross_platform/platform_guard.py --repo . [--json out.json]
   python3 gates/source_cross_platform/platform_guard.py --selftest
 退出码：0 = 无违规；1 = 有违规；2 = 用法/输入错误。
 """
-from __future__ import print_function
 
 import argparse
 import json
@@ -48,7 +39,7 @@ from gate.console import configure_stdio
 from gate import profile
 from gate.layout import resolve_repo
 from gate.results import Results as Result
-from gate.source import strip_comments, strip_code
+from gate.source import logical_lines, strip_comments, strip_code
 
 PROF = profile.load()
 
@@ -191,9 +182,9 @@ BUSINESS_ALLOWED_CAPABILITY_PATTERNS = tuple(re.compile(p) for p in (
 ))
 
 _R5_ATOMIC_REASON = (
-    "atomic 模块公开头即后端实现体（GCC 原文代码路径）：原子操作按 "
-    "CXX14_ATOMIC_BACKEND_ID 在同一 TU 内分派；选择事实仍由 "
-    "detail/platform/compiler/atomic_backend.hpp 唯一探测（单值 ID+能力宏）")
+    "atomic 模块公开头即后端实现体：原子操作按 CXX14_ATOMIC_BACKEND_ID 在同一 "
+    "TU 内分派；选择事实仍由 detail/platform/compiler/atomic_backend.hpp 唯一"
+    "探测（单值 ID + 能力宏）")
 R5_IDENTITY_EXCEPTIONS = tuple(
     ("cxx14/atomic/atomic.hpp", macro, _R5_ATOMIC_REASON)
     for macro in (
@@ -217,34 +208,16 @@ SINGLE_OWNER_WINDOW_EXCEPTIONS = (
 
 DEAD_MACRO_CONTRACT_EXCEPTIONS = (
     ("CXX14_ATOMIC_BACKEND_ATOMIC",
-     "旧名兼容族完整成员（前向映射到 CXX14_ATOMIC_BACKEND_ID_ATOMIC；"
-     "缺失会让 #if 比较静默按 0 展开）"),
+     "原子后端兼容别名族完整成员（映射到 CXX14_ATOMIC_BACKEND_ID_ATOMIC；"
+     "缺失会使 #if 比较按 0 展开）"),
     ("CXX14_ATOMIC_BACKEND_MSVC",
-     "旧名兼容族完整成员（前向映射到 CXX14_ATOMIC_BACKEND_ID_MSVC；"
-     "缺失会让 #if 比较静默按 0 展开）"),
+     "原子后端兼容别名族完整成员（映射到 CXX14_ATOMIC_BACKEND_ID_MSVC；"
+     "缺失会使 #if 比较按 0 展开）"),
 )
 
 
 def _matches_any(patterns, name):
     return any(p.match(name) for p in patterns)
-
-
-def _logical_lines(lines):
-    """把反斜杠续行合并为 (起始行号, 逻辑行文本) 序列。"""
-    out, buf, start = [], [], None
-    for ln, line in enumerate(lines, 1):
-        if start is None:
-            start = ln
-        stripped = line.rstrip()
-        if stripped.endswith("\\"):
-            buf.append(stripped[:-1])
-            continue
-        buf.append(line)
-        out.append((start, " ".join(buf)))
-        buf, start = [], None
-    if buf:
-        out.append((start, " ".join(buf)))
-    return out
 
 
 def _violation(rel, rule, lineno, token, snippet):
@@ -263,7 +236,7 @@ def _line_of(code, pos):
 
 
 def _line_text(lines, lineno):
-    """物理行文本；越界返回空串（与历史 snippet 口径一致）。"""
+    """物理行文本；越界返回空串。"""
     return lines[lineno - 1] if lineno <= len(lines) else ""
 
 
@@ -277,10 +250,10 @@ def _scan_code_tokens(rel, rule, regex, code, lines):
     return out
 
 
-def _scan_system_headers(rel, include_lines):
+def _scan_system_headers(rel, include_text):
     """R2：逻辑行上的系统头 include（`#include \\` 续行不得绕过）。"""
     out = []
-    for lineno, line in _logical_lines(include_lines):
+    for lineno, line in logical_lines(include_text):
         m = INCLUDE_LINE_RE.match(line)
         if m and is_system_header(m.group(1)):
             out.append(_violation(rel, "system_header", lineno,
@@ -370,7 +343,7 @@ def scan_header(rel, raw_text):
     """扫描单个头文件，返回违规列表（R1–R5 + R5+；仓库级规则见 scan_repo）。"""
     code = strip_code(raw_text)
     lines = code.splitlines()
-    include_lines = strip_comments(raw_text).splitlines()
+    include_text = strip_comments(raw_text)
     zone = classify_zone(rel)
     owned = _owned_rules(zone)
     violations = []
@@ -379,7 +352,7 @@ def scan_header(rel, raw_text):
         violations.extend(_scan_code_tokens(
             rel, "raw_macro", RAW_PLATFORM_MACRO_RE, code, lines))
     if "system_header" not in owned:
-        violations.extend(_scan_system_headers(rel, include_lines))
+        violations.extend(_scan_system_headers(rel, include_text))
     if "attribute" not in owned:
         violations.extend(_scan_code_tokens(
             rel, "attribute", ATTRIBUTE_RE, code, lines))
@@ -387,7 +360,7 @@ def scan_header(rel, raw_text):
         violations.extend(_scan_code_tokens(
             rel, "inline_asm", INLINE_ASM_RE, code, lines))
 
-    logical = _logical_lines(lines)
+    logical = logical_lines(code)
     if "dialect_if" not in owned:
         violations.extend(_scan_dialect_directives(rel, logical))
     if is_public_business(rel):
@@ -579,7 +552,7 @@ def scan_duplicate_conditions(header_texts):
     """R9（警告级）：同一复合条件在 ≥3 个文件重复 → 建议清单（不 FAIL）。"""
     groups = {}
     for rel, text in header_texts.items():
-        for _ln, textline in _logical_lines(strip_code(text).splitlines()):
+        for _ln, textline in logical_lines(strip_code(text)):
             m = CONDITIONAL_LINE_RE.match(textline)
             if not m:
                 continue
@@ -623,7 +596,7 @@ def read_text(path):
         return fh.read()
 
 
-class Scan(object):
+class Scan:
     def __init__(self, headers, violations, r9_suggestions=None):
         self.headers = headers
         self.violations = violations
@@ -640,7 +613,7 @@ class Scan(object):
 
 
 def resolve_scan_root(repo):
-    """接受「仓库根」或「src 目录」，返回 (src_root, include_root)。"""
+    """定位仓库根，返回 (src_root, include_root)。"""
     r = resolve_repo(repo, PROF.package, tool="platform_guard")
     return r.src, r.include
 
@@ -1061,9 +1034,7 @@ def main():
         description=__doc__.split("\n")[0],
         formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--repo", default=None,
-                    help="仓库根或 src 目录（默认本工具上一级）")
-    ap.add_argument("--gate", action="store_true",
-                    help="兼容参数；有违规时始终退出 1")
+                    help="仓库根（默认本工具上一级）")
     ap.add_argument("--selftest", action="store_true",
                     help="合成违规自检（不扫描真实仓库）")
     ap.add_argument("--json", default=None, help="写出 JSON 结果")

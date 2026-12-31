@@ -1,6 +1,5 @@
 """combos 组合模型单测：区间语法、笛卡尔积展开、combo 名反解析。"""
 
-from __future__ import absolute_import
 
 import pytest
 
@@ -41,8 +40,7 @@ def test_combo_name_is_single_source_format():
 
 
 def test_combo_name_flattens_absolute_path_for_directory_use():
-    # 绝对路径/wrapper 场景：名字要当目录名，绝不能带分隔符（否则拼出
-    # 绝对路径目录，实测曾炸在 /bin/false-64-O2 的 PermissionError 上）
+    # 绝对路径/wrapper 场景：名字用作目录名，不能带路径分隔符
     assert combos.combo_name("/bin/false", 64, 2) == "false-64-O2"
     assert combos.combo_name("C:\\tools\\g++.exe", 64, 0) == "g++-64-O0"
 

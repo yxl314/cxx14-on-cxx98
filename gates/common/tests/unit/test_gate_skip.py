@@ -1,39 +1,19 @@
 """gate_skip：显式 SKIP 占位工具的 _emit/main 与脚本入口。
 
-注意：任务规定的覆盖率命令写作 ``--cov=gates/common/gate_skip.py``，coverage 会把
-非目录的 source 当作**可导入模块名**（而不是文件路径）。为了让该命令能度量
-本文件，这里用同名模块名 ``gates/common/gate_skip.py`` 加载同一份源码（行为完全
-不变），脚本入口也用相同的 ``__spec__`` 执行，从而覆盖 ``__main__`` 块。
+以覆盖率模块名 ``gates/common/gate_skip.py`` 加载源码，并覆盖 ``__main__`` 入口。
 """
 
-import importlib.util
 import io
-import os
 import sys
 
 import pytest
 
-from support import run_as_main
+from support import load_tool, run_as_main
 
-GATE_SKIP_MODULE = "gates/common/gate_skip.py"
-REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__),
-                                         "..", "..", "..", ".."))
-GATE_SKIP_SCRIPT = os.path.join(REPO_ROOT, "gates", "common", "gate_skip.py")
+gate_skip = load_tool("gate_skip.py", "gates/common/gate_skip.py")
 
 
-def _load_gate_skip():
-    spec = importlib.util.spec_from_file_location(GATE_SKIP_MODULE,
-                                                  GATE_SKIP_SCRIPT)
-    module = importlib.util.module_from_spec(spec)
-    sys.modules[GATE_SKIP_MODULE] = module
-    spec.loader.exec_module(module)
-    return module
-
-
-gate_skip = _load_gate_skip()
-
-
-class _BinaryStdout(object):
+class _BinaryStdout:
     def __init__(self):
         self.buffer = io.BytesIO()
         self.flushed = 0
@@ -42,7 +22,7 @@ class _BinaryStdout(object):
         self.flushed += 1
 
 
-class _TextOnlyStdout(object):
+class _TextOnlyStdout:
     """无 binary buffer 的极端 stdout（覆盖 ASCII 转义回退分支）。"""
 
     def __init__(self):
@@ -94,15 +74,13 @@ def test_main_without_gate_name_uses_placeholder(monkeypatch):
     assert out == "SKIP (未命名): why\n"
 
 
-def test_main_pass_flag_exits_zero_with_legacy_note(monkeypatch):
-    rc, out = _capture_main(monkeypatch, [
-        "--gate", "legacy_case", "--reason", "旧平台", "--pass"])
-    assert rc == 0
-    assert out.splitlines() == [
-        "SKIP legacy_case: 旧平台",
-        "SKIP legacy_case: 旧 CTest 无 SKIP_RETURN_CODE，"
-        "按项目约定退出 0（显式原因可审计）",
-    ]
+def test_main_rejects_removed_pass_flag(monkeypatch, capsys):
+    monkeypatch.setattr(sys, "argv", [
+        "gate_skip.py", "--gate", "x", "--reason", "r", "--pass"])
+    with pytest.raises(SystemExit) as exc:
+        gate_skip.main()
+    assert exc.value.code == 2
+    assert "--pass" in capsys.readouterr().err
 
 
 def test_main_requires_reason(monkeypatch, capsys):

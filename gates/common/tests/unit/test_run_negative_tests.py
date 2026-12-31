@@ -1,10 +1,9 @@
 """Unit tests for gates/test_cross_platform/run_negative_tests.py.
 
-目标：行/分支覆盖 100%。编译器/子进程全部用 monkeypatch 假实现
-（不依赖 g++/真实编译），覆盖用例标记解析、收集、诊断判定、PASS/FAIL 各
-状态、selftest 正/反例与 CLI 装配分支；文件/仓库用 tmp_path 合成。
+编译器/子进程全部用 monkeypatch 假实现（不依赖 g++/真实编译），用 tmp_path
+合成文件与仓库，覆盖用例标记解析、收集、诊断判定、各运行状态、selftest 与
+CLI 装配分支。
 """
-from __future__ import print_function
 
 import os
 import re
@@ -73,7 +72,7 @@ def test_negative_rel_from_profile():
 
 
 def test_negative_rel_missing_profile_key(monkeypatch):
-    class _Prof(object):
+    class _Prof:
         path = "/tmp/p.json"
         name = "p"
 
@@ -114,7 +113,7 @@ def test_parse_case_valid_with_allow(tmp_path):
 
 
 def test_parse_case_valid_allow_trailing_comment(tmp_path):
-    """2.0.0 P5：NEG-ALLOW-LINE 行尾注释不得让指令静默失效（centos6 实测）。"""
+    """NEG-ALLOW-LINE 行尾注释不得让指令静默失效。"""
     path = _write(tmp_path / "tests/negative/demo/ok2.cpp",
                   "// NEG-EXPECT: invalid conversion\n"
                   "// NEG-ALLOW-LINE: 5  // GCC 4.4.7 指声明行（同源关联）\n"
@@ -200,10 +199,6 @@ def test_collect_cases_flat_nested_sorting_and_filters(tmp_path):
                     "flat_root.cpp", "other/thing.cpp"]
     flat = [c for c in cases if c["rel"] == "flat_root.cpp"][0]
     assert "子目录" in flat["problem"]
-    only_demo = rnt.collect_cases(layout, module="demo")[0]
-    assert {c["rel"] for c in only_demo} == {"demo/a_good.cpp",
-                                             "demo/b_good.cpp",
-                                             "flat_root.cpp"}
     filtered = rnt.collect_cases(layout, filt="b_good")[0]
     assert {c["rel"] for c in filtered} == {"demo/b_good.cpp",
                                             "flat_root.cpp"}
@@ -562,17 +557,16 @@ def _fake_selftest_spawn(cmd, ctx, timeout=None):
                    "this scope\n" % (path, line))
     if name in ("ctor-probe-builtin.cpp",
                 "host-type-info-lacks-hash-code.cpp"):
-        # NEG-REQ 探测源（2.0.0 P5）：正向恒满足（rc=0）；反向探测 rc=0 =
-        # 宿主【有】该成员 = 不满足 → req_absent 走 UNSUPPORTED（两态之一）。
+        # NEG-REQ 探测源：正向探测恒满足（rc=0）；反向探测 rc=0 表示宿主
+        # 具备该成员（不满足 req_absent），按 UNSUPPORTED 处理。
         return (0, "")
     if name == "req_cxx11.cpp":
         line = _line_with(path, "NEG-LINE")
         return (1, "%s:%d:5: error: invalid conversion from 'const char*' "
                    "to 'int'\n" % (path, line))
     if name == "cxx98_default.cpp":
-        # 负向编译恒定 -std=c++98（2.0.0 起无 NEG-STD 分档）：nullptr 必须
-        # 报 not declared；若哪天调用串不再是 c++98，这里让它编过 → 判
-        # COMPILED → selftest FAIL，反向锁死「恒定 C++98」。
+        # 负向编译恒定 -std=c++98：nullptr 必须报 not declared。若调用串
+        # 不再带 c++98，这里放行使其判为 COMPILED，让 selftest 反向锁死该约定。
         if "-std=c++98" not in cmd:
             return (0, "")
         line = _line_with(path, "NEG-LINE")
@@ -681,25 +675,30 @@ def test_main_normal_run_with_options(cli_env, tmp_path, capsys):
     root = _mk_repo(tmp_path, cases=[("demo/ok.cpp", GOOD_CASE)])
     cli_env.setattr(rnt, "run_cases", lambda cases, ctx, jobs: [
         {"rel": c["rel"], "status": rnt.PASS, "detail": ""} for c in cases])
-    rc = rnt.main(["--repo", root, "--gate", "--out", "ignored.o",
-                   "--filter", "ok", "--module", "demo"])
+    rc = rnt.main(["--repo", root, "--filter", "ok"])
     assert rc == rnt.EXIT_OK
     out = capsys.readouterr().out
-    assert "提示：--out" in out
-    assert "显式 --gate" in out
+    assert "判定模式: fail-closed" in out
     assert "编译参数: -std=c++98 -c -o" in out
     assert "豁免: 0 项" in out
 
 
-def test_main_normal_run_default_gate_and_no_out(cli_env, tmp_path, capsys):
+def test_main_normal_run_default_gate(cli_env, tmp_path, capsys):
     root = _mk_repo(tmp_path, cases=[("demo/ok.cpp", GOOD_CASE)])
     cli_env.setattr(rnt, "run_cases", lambda cases, ctx, jobs: [
         {"rel": c["rel"], "status": rnt.COMPILED, "detail": "通过"}
         for c in cases])
     assert rnt.main(["--repo", root]) == rnt.EXIT_FAIL
     out = capsys.readouterr().out
-    assert "门禁模式: 默认" in out
-    assert "提示：--out" not in out
+    assert "判定模式: fail-closed" in out
+
+
+def test_parser_rejects_removed_compat_flags(cli_env, capsys):
+    for flag in ("--out", "--module", "--gate"):
+        with pytest.raises(SystemExit) as exc:
+            rnt.main([flag, "x"])
+        assert exc.value.code == 2
+        assert flag in capsys.readouterr().err
 
 
 def test_main_cxxflags_used_in_context(cli_env, tmp_path, capsys):

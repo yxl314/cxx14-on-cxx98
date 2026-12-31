@@ -1,20 +1,16 @@
 #!/usr/bin/env python3
-"""测试包含粒度守卫：测试只允许包含伞头或模块聚合头（task-27 收紧）。
+"""测试包含粒度守卫：测试只允许包含伞头、顶层基础公开头或模块聚合头。
 
-规则（用户要求 + task-27；包名/伞头来自项目档案 gate/profiles）：
-  * 允许 ``<<pkg>/<pkg>.hpp>``（伞头，引入整个项目）；
-  * 允许顶层基础公开头 ``<<pkg>/<top_allowed_files 项>>``（version.hpp、
-    cstdint.hpp、cstddef.hpp 等公开类型/版本入口）；
-  * 允许 ``<<pkg>/<模块>/<模块>.hpp>``（模块级聚合头）；
-  * **禁止** ``<<pkg>/<模块>/<细头>.hpp>`` 与 ``<…detail/…>``（更细粒度头）；
-  * 禁止测试源码位于 ``detail/`` 目录（detail 测试一律不得存在）。
+规则（包名/伞头/顶层公开头来自项目档案）：
+  * 允许 <pkg>/<pkg>.hpp（伞头）、<pkg>/<top_allowed_files 项>（顶层基础公开头）、
+    <pkg>/<模块>/<模块>.hpp（模块聚合头）；
+  * 禁止模块细头与 <...detail/...>；
+  * 禁止测试源码位于 detail/ 目录。
+范围：tests/**/*.{cpp,hpp,in}。
 
-范围：tests/**/*.{cpp,hpp,in}（negative/regression 等测试目录同样适用）。
-
-用法：python3 gates/header_invocation/check_test_includes.py --repo . [--profile cxx14]
+用法：python3 gates/header_invocation/check_test_includes.py --repo .
 退出码：0 = 合规；1 = 有违规。
 """
-from __future__ import print_function
 
 import argparse
 import os
@@ -33,12 +29,7 @@ PROF = profile.load()
 
 
 def allowed_headers(include_root, pkg):
-    """伞头 + 顶层基础公开头 + 磁盘上真实存在的模块聚合头（<pkg>/<m>/<m>.hpp）。
-
-    顶层基础公开头（version.hpp / cstdint.hpp / cstddef.hpp）由项目档案
-    ``top_allowed_files`` 声明：它们与伞头同级、是公开面（不是 detail/ 细头），
-    测试可以直接包含。
-    """
+    """伞头 + 顶层基础公开头 + 磁盘上真实存在的模块聚合头（<pkg>/<m>/<m>.hpp）。"""
     allowed = {PROF.umbrella or "%s/%s.hpp" % (pkg, pkg)}
     allowed |= {"%s/%s" % (pkg, name) for name in PROF.top_allowed_files}
     mod_root = os.path.join(include_root, pkg)
@@ -96,9 +87,9 @@ def selftest():
         checks.expect("合规聚合头 include 放行（total=%d）" % total,
                        not any("ok_test" in r for r in files))
         checks.expect("细头 include 检出", any("bad_plain_test" in r for r in files))
-        checks.expect("续行 include 细头检出（HUNT-R3 回归）",
+        checks.expect("续行 include 细头检出",
                        any("bad_cont_test" in r for r in files))
-        checks.expect("一级宏间接 include 细头检出（HUNT-R3 回归）",
+        checks.expect("一级宏间接 include 细头检出",
                        any("bad_macro_test" in r for r in files))
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
@@ -108,7 +99,7 @@ def selftest():
 def main():
     configure_stdio()
     ap = argparse.ArgumentParser(description="测试包含粒度守卫")
-    ap.add_argument("--repo", default=".", help="源码根（默认 .；新布局仓库根）")
+    ap.add_argument("--repo", default=".", help="仓库根（默认当前目录）")
     ap.add_argument("--selftest", action="store_true",
                     help="运行合成树正例/反例自检")
     args = ap.parse_args()

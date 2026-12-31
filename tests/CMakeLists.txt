@@ -237,7 +237,7 @@ if(CXX14_ENABLE_INFRA_TESTS)
   if(CXX14_PY_GUARDS_OK AND EXISTS "${CXX14_GATES_DIR}/test_cross_platform/run_negative_tests.py")
     cxx14_add_test_command(negative_tests ${Python3_EXECUTABLE}
       "${CXX14_GATES_DIR}/test_cross_platform/run_negative_tests.py" --repo "${CXX14_REPO_ROOT}"
-      --cxx "${_cxx14_gate_cxx}" --jobs 3 --gate)
+      --cxx "${_cxx14_gate_cxx}" --jobs 3)
     set_tests_properties(negative_tests PROPERTIES TIMEOUT 2400
                          ENVIRONMENT "${CXX14_PY_GATE_ENV}")
     cxx14_set_test_labels(negative_tests "cxx14_infra")
@@ -257,7 +257,7 @@ if(CXX14_ENABLE_INFRA_TESTS)
 
   if(CXX14_PY_GUARDS_OK AND EXISTS "${CXX14_GATES_DIR}/test_cross_platform/test_purity.py")
     cxx14_add_test_command(test_purity_guard ${Python3_EXECUTABLE}
-      "${CXX14_GATES_DIR}/test_cross_platform/test_purity.py" --repo "${CXX14_REPO_ROOT}" --gate)
+      "${CXX14_GATES_DIR}/test_cross_platform/test_purity.py" --repo "${CXX14_REPO_ROOT}")
     cxx14_set_test_labels(test_purity_guard "cxx14_infra")
   endif()
 
@@ -271,20 +271,20 @@ if(CXX14_ENABLE_INFRA_TESTS)
 
   if(CXX14_PY_GUARDS_OK AND EXISTS "${CXX14_GATES_DIR}/source_cross_platform/platform_guard.py")
     cxx14_add_test_command(platform_guard ${Python3_EXECUTABLE}
-      "${CXX14_GATES_DIR}/source_cross_platform/platform_guard.py" --repo "${CXX14_REPO_ROOT}" --gate)
+      "${CXX14_GATES_DIR}/source_cross_platform/platform_guard.py" --repo "${CXX14_REPO_ROOT}")
     cxx14_set_test_labels(platform_guard "cxx14_infra")
   endif()
 
   if(CXX14_PY_GUARDS_OK AND EXISTS "${CXX14_GATES_DIR}/header_invocation/layer_guard.py")
     cxx14_add_test_command(layer_guard ${Python3_EXECUTABLE}
-      "${CXX14_GATES_DIR}/header_invocation/layer_guard.py" --repo "${CXX14_REPO_ROOT}" --gate)
+      "${CXX14_GATES_DIR}/header_invocation/layer_guard.py" --repo "${CXX14_REPO_ROOT}")
     cxx14_set_test_labels(layer_guard "cxx14_infra")
   endif()
 
   if(CXX14_PY_GUARDS_OK AND EXISTS "${CXX14_GATES_DIR}/source_cross_platform/probe_std_deps.py")
     cxx14_add_test_command(std_deps_guard ${Python3_EXECUTABLE}
       "${CXX14_GATES_DIR}/source_cross_platform/probe_std_deps.py" --repo "${CXX14_REPO_ROOT}"
-      --cxx "${_cxx14_gate_cxx}" --link-check --hostile --gate)
+      --cxx "${_cxx14_gate_cxx}" --link-check --hostile)
     set_tests_properties(std_deps_guard PROPERTIES TIMEOUT 3600
                          ENVIRONMENT "${CXX14_PY_GATE_ENV}")
     cxx14_set_test_labels(std_deps_guard "cxx14_infra")
@@ -300,12 +300,8 @@ if(CXX14_ENABLE_INFRA_TESTS)
   endif()
 
   if(CXX14_PY_GUARDS_OK AND EXISTS "${CXX14_GATES_DIR}/common/tools_audit.py")
-    set(_cxx14_tools_audit_args --repo "${CXX14_REPO_ROOT}" --gate)
-    if(CMAKE_VERSION VERSION_LESS "3.9")
-      list(APPEND _cxx14_tools_audit_args --cpd-missing-ok)
-    endif()
     cxx14_add_test_command(tools_audit_guard ${Python3_EXECUTABLE}
-      "${CXX14_GATES_DIR}/common/tools_audit.py" ${_cxx14_tools_audit_args})
+      "${CXX14_GATES_DIR}/common/tools_audit.py" --repo "${CXX14_REPO_ROOT}")
     set_tests_properties(tools_audit_guard PROPERTIES TIMEOUT 600)
     if(NOT CMAKE_VERSION VERSION_LESS "3.9")
       set_tests_properties(tools_audit_guard PROPERTIES SKIP_RETURN_CODE 77)
@@ -314,13 +310,9 @@ if(CXX14_ENABLE_INFRA_TESTS)
   endif()
 
   if(CXX14_PY_GUARDS_OK AND EXISTS "${CXX14_GATES_DIR}/common/tools_audit.py")
-    set(_cxx14_tools_tests_audit_args --repo "${CXX14_REPO_ROOT}"
-      --profile tests --gate)
-    if(CMAKE_VERSION VERSION_LESS "3.9")
-      list(APPEND _cxx14_tools_tests_audit_args --cpd-missing-ok)
-    endif()
     cxx14_add_test_command(tools_tests_audit_guard ${Python3_EXECUTABLE}
-      "${CXX14_GATES_DIR}/common/tools_audit.py" ${_cxx14_tools_tests_audit_args})
+      "${CXX14_GATES_DIR}/common/tools_audit.py" --repo "${CXX14_REPO_ROOT}"
+      --profile tests)
     set_tests_properties(tools_tests_audit_guard PROPERTIES TIMEOUT 600)
     if(NOT CMAKE_VERSION VERSION_LESS "3.9")
       set_tests_properties(tools_tests_audit_guard PROPERTIES SKIP_RETURN_CODE 77)
@@ -333,7 +325,7 @@ endif()
 if(CXX14_ENABLE_API_GUARD)
   if(CXX14_PY_GUARDS_OK AND EXISTS "${CXX14_GATES_DIR}/header_invocation/api_guard.py")
     cxx14_add_test_command(api_guard ${Python3_EXECUTABLE}
-      "${CXX14_GATES_DIR}/header_invocation/api_guard.py" --repo "${CXX14_REPO_ROOT}" --gate)
+      "${CXX14_GATES_DIR}/header_invocation/api_guard.py" --repo "${CXX14_REPO_ROOT}")
     set_tests_properties(api_guard PROPERTIES TIMEOUT 1200
                          ENVIRONMENT "${CXX14_PY_GATE_ENV}")
     cxx14_set_test_labels(api_guard "cxx14_infra")

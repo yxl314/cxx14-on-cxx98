@@ -6,7 +6,6 @@ tool discovery is monkeypatched.  The CLI (``main``) is driven in-process so
 coverage can see its branches; a few subprocess smoke tests cover the real
 entry point.
 """
-from __future__ import print_function
 
 import gzip
 import json
@@ -23,11 +22,9 @@ import coverage_report as cr
 
 @pytest.fixture(autouse=True)
 def _reset_statement_cache():
-    """_STMT_TEXT_CACHE is keyed by id(lines); clear it between tests.
+    """清空按 ``id(lines)`` 键控的语句缓存，避免跨测试复用旧条目。
 
-    NOTE: keying by ``id(lines)`` is a latent bug -- after a source-line list is
-    garbage-collected its id can be reused by a different file's list, making
-    is_decision_point() return a stale answer.  Reported, not fixed here.
+    缓存以对象 id 为键，源行列表回收后 id 可能被复用，测试前后都需清空。
     """
     cr._STMT_TEXT_CACHE.clear()
     yield
@@ -565,7 +562,7 @@ def test_load_coverage_exceptions_source_lines_branch_falsy_repo(tmp_path):
     exc_path = str(tmp_path / "exc.txt")
     write_file(exc_path, _header_entry("cxx14/mod/header.hpp", 1) + "\n")
 
-    class _FlakyRepo(object):
+    class _FlakyRepo:
         def __init__(self):
             self.calls = 0
 

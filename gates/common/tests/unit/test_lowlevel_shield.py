@@ -1,13 +1,10 @@
 """底层屏蔽测试：外部进程只能经 ``gates/common/gate/proc.py`` 访问。
 
-两部分：
-  * 扫描 gates 下生产 ``.py``（排除唯一的 ``gate/proc.py`` 与 ``gates/common/tests``），
-    断言没有直接 ``import subprocess`` / ``from subprocess`` / ``subprocess.*`` /
-    ``os.system`` / 直接 ``Popen``；
-  * 直接验证 ``gate.proc`` 新封装的关键分支：成功、超时、OSError、stdin 输入、
-    stderr 分离/合并、kill 后重取输出。
+* 扫描 gates/ 下生产 ``.py``（排除 ``gate/proc.py`` 与 ``gates/common/tests``），
+  禁止直接 import subprocess、访问 ``subprocess.*`` / ``os.system`` 或裸 Popen；
+* 验证 ``gate.proc`` 封装的进程启动、超时、OSError、stdin 输入与 stderr
+  分离/合并等分支。
 """
-from __future__ import print_function
 
 import ast
 import os

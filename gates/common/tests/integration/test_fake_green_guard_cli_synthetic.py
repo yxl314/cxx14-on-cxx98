@@ -3,7 +3,6 @@
 不运行 cmake/编译器：本门禁纯文本对账，合成 CTestTestfile.cmake + CMakeCache.txt
 即可端到端验证 PASS/FAIL/环境错误/--selftest 的 CLI 契约。
 """
-from __future__ import print_function
 
 import os
 from support import assert_selftest_passes, write_text as _write

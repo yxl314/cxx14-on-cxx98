@@ -1,8 +1,6 @@
 """report 单测：MATRIX 行 schema、SKIP/BUILD-FAILED 口径、表与 json、退出码。"""
 
-from __future__ import absolute_import
 
-import io
 import json
 import os
 
@@ -20,7 +18,7 @@ def _row(combo=None, cfg=0, build=0, ok=True, ctest=None, fails=0, reg=0,
     row.build_ok = ok
     row.rc_ctest = ctest
     row.fails = fails
-    row.reg = reg                      # 注册用例数（账本口径）
+    row.reg = reg                      # 注册用例数（MATRIX reg= 口径）
     row.sec = sec
     row.warn = warn
     return row
@@ -72,7 +70,7 @@ def test_report_matrix_lines_cover_every_row():
 
 
 def test_matrix_lines_use_short_alias_for_path_cxx():
-    # wrapper 全路径不进账本 key（与 combo 名/目录名同一个别名口径）
+    # wrapper 全路径不进入 MATRIX 的 cc= 字段
     rep = report.Report()
     rep.add_row(_row(make_combo(cxx="/opt/wr/g++-12.exe")))
     line = rep.matrix_lines()[0]
@@ -84,7 +82,7 @@ def test_write_matrix_log_appends_and_tags_done(tmp_path):
     rep = report.Report(logs=str(tmp_path))
     rep.add_row(_row())
     path = rep.write_matrix_log()
-    text = io.open(path, encoding="utf-8").read()
+    text = open(path, encoding="utf-8").read()
     assert os.path.basename(path) == report.MATRIX_LOG
     assert text.count("MATRIX cc=") == 1
     assert text.rstrip("\n").endswith("MATRIX-DONE tool=runtests")
@@ -95,7 +93,7 @@ def test_write_matrix_log_second_run_appends(tmp_path):
         rep = report.Report(logs=str(tmp_path))
         rep.add_row(_row())
         path = rep.write_matrix_log()
-    assert io.open(path, encoding="utf-8").read().count("MATRIX cc=") == 2
+    assert open(path, encoding="utf-8").read().count("MATRIX cc=") == 2
 
 
 def test_add_build_result_counts_warnings_from_build_log(tmp_path):
@@ -130,7 +128,7 @@ def test_apply_test_results_folds_counts():
     rep.apply_test_results(results, plans)
     assert row.scheduled == 3 and row.passed == 2
     assert row.fails == 1                     # 红用例数
-    assert row.reg == 493                     # 注册用例数（账本口径）
+    assert row.reg == 493                     # 注册用例数（全量）
     assert row.rc_ctest == 1                  # 有红 → 该格 ctest 段=1
 
 
@@ -167,7 +165,7 @@ def test_write_json_structure(tmp_path):
     row.scheduled, row.passed, row.reg = 4, 4, 493
     path = str(tmp_path / "sum.json")
     rep.write_json(path)
-    data = json.loads(io.open(path, encoding="utf-8").read())
+    data = json.loads(open(path, encoding="utf-8").read())
     assert data["tool"] == "runtests"
     assert data["rows"][0]["combo"] == "g++-64-O2"
     assert data["rows"][0]["rc"] == {"cfg": 0, "build": 0, "ctest": 0}

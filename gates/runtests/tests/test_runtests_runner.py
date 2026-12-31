@@ -1,6 +1,5 @@
 """runner 单测：正则转义、参数拆分、任务展开、全局核预算并发（全打桩）。"""
 
-from __future__ import absolute_import
 
 import re
 import threading
@@ -80,7 +79,7 @@ def test_plan_tasks_reports_empty_combo_as_build_failed(tmp_path):
 
 
 def test_plan_tasks_registered_count_ignores_filters(tmp_path):
-    """账本口径：--ctest-args 只改「跑哪些」，不改 reg= 的全量注册数。"""
+    """--ctest-args 只改变执行的用例，不改变 reg= 的全量注册数。"""
     def listing(bld, filters=None):
         return (["t1"], 0, "") if filters else (["t1", "t2", "t3"], 0, "")
 
@@ -107,7 +106,7 @@ def test_plan_tasks_passes_filters_to_listing(tmp_path):
                                       str(tmp_path),
                                       ctest_args="-R unique_ptr",
                                       list_cases=listing)
-    # 第一次带过滤（决定跑哪些），第二次不带（决定账本 reg= 的全量注册数）
+    # 第一次带过滤（决定执行哪些），第二次不带（取得全量注册数）
     assert listing.calls[0][1] == ["-R", "unique_ptr"]
     assert listing.calls[1][1] == []
     assert plans["g++-64-O2"] == {"registered": 1, "scheduled": 1}
@@ -146,8 +145,7 @@ def test_run_tasks_respects_global_worker_budget(tmp_path):
     results = runner.run_tasks(tasks, jobs=3, executor=counting_executor)
     assert len(results) == 9
     assert state["max"] <= 3
-    if runner.ThreadPoolExecutor is not None:
-        assert state["max"] > 1              # 真的并发了，不是串行
+    assert state["max"] > 1                  # 真的并发了，不是串行
 
 
 def test_run_tasks_single_job_is_serial(tmp_path):

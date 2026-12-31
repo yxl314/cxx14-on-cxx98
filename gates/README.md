@@ -23,7 +23,7 @@ gates/
 ├── coverage/                覆盖率模块（coverage_report）
 └── common/                  公共模块
     ├── gate/                共享框架层（通用，零项目专有名词）
-    │   ├── layout.py        仓库布局定位（新布局 include/<pkg>、旧布局 src/include/<pkg>）
+    │   ├── layout.py        仓库布局定位（include/<pkg>）
     │   ├── source.py        源码文本处理（strip 注释/字符串、include 正则、文件遍历/写文件）
     │   ├── configio.py      规则 JSON 定位/读取/字段校验
     │   ├── results.py       结果登记：Results（PASS/FAIL 行 + A/B/C 分类小结）、Checker
@@ -39,23 +39,23 @@ gates/
     └── tests/               门禁 pytest 测试套件（unit / integration / support）
 ```
 
-## 工具一览（新测试架构：tests/unit + tests/integration + tests/regression + tests/negative + tests/cxx14）
+## 工具一览（测试目录：tests/unit + tests/integration + tests/regression + tests/negative + tests/cxx14）
 
 | 脚本 | 检查 | 常用调用 |
 |---|---|---|
-| `tools_audit.py` | gates/ 自身质量：CPD 重复代码（jscpd/pmd cpd）+ PMD-lite（函数长度/复杂度/嵌套/裸 except/eval/通配 import/重复函数体/超长行）。CPD 外部工具缺失时显式 SKIP（退出 77，不判失败；`--cpd-missing-ok` 改为 0，供旧 CTest）；工具存在时严格判 FAIL。`--profile tests` 对 `gates/common/tests` 使用同阈值、无例外 | `--repo . --gate [--profile gate|report|tests] [--cpd-missing-ok] [--selftest]` |
-| `test_purity.py` | 测试纯净度（铁面规则机器化，详见 `docs/铁面测试规范.md` 与 `tests/README.md`）：R1 include 白名单（公开聚合头/标准头/gtest/本地 helper；`tests/support` 仅档案白名单）；R2 禁条件编译（仅 include guard 形态与 `allocator_replacement_spec.hpp` 固定 `_MSC_VER` 分配器兼容分支豁免）、`#pragma` 与平台/编译器/标准探测标识符；R3 禁系统/平台头；R4 禁相对/绝对 include；R5 gtest 纪律（无 main/跳过/恒真恒假断言）；R6 每个 gtest TU 至少 1 个 TEST 且每个 TEST 体内至少 1 条断言（直接断言或经本地无条件断言 helper 传递）；R7 负向用例 NEG-EXPECT/NEG-LINE 措辞无关；R8 禁已删资产；R9 禁测试侧分档/能力/配置宏与静默弱化（常量条件、弱化布尔、空断言/空操作宏、宏内条件/跳过/提前 return、TEST 内提前 return；无条件断言 helper 合法）；R10 非 `tests/cxx14` 断言禁 `std::` oracle（仅数据/异常类型白名单）；R11 非 `tests/cxx14` 禁 oracle 标准头；R12 using 规则；R13 测试 README 禁残留旧规则词；R14 禁内部实现引用（`CXX14_DETAIL_*`/`cxx14::detail::`）；R15 `tests/CMakeLists.txt` 禁编译器/平台条件、测试专用旗标/宏注入、探测辅助命令与已废裁剪开关，profile 禁旧键；R16 构建层测试参数：`cmake/cxx14_cmake_compat.cmake` 禁测试目标基线告警/优化/位宽旗标与测试侧宏注入。扫描 `tests/**/*.cpp`、`tests/**/*.hpp`（含 support/本地 helper）、`tests/unit|integration|regression|cxx14|negative`、`tests/CMakeLists.txt`、`tests/README.md`、`tests/cxx14/README.md`、compat helper 与 profile | `--repo . --gate [--module m] [--json] [--selftest]` |
-| `fake_green_guard.py` | 反假绿：构建目录 CTest 登记 ↔ 测试源预期集合（A 构建目录/登记数；B 源未登记 FAIL；C 幽灵登记 FAIL；D infra 门禁未登记 FAIL；E 源全归属——unit/integration/regression（及 C++14 启用时 cxx14）每个 `.cpp` 必须归属测试目标或同目录 `<stem>_test.cpp` 辅助 TU，孤立源 FAIL；F CMakeCache 禁 `CXX14_TEST_*`/`CXX14_TT_*`/`CXX14_EXPECT_TRAIT_*`/`CXX14_STD14_A*`/`MOVE_*`/`NOTHROW_*`/`VALUE_*`/`CXX14_CHRONO_HAS_*`/`CXX14_HAS_*`/`CXX14_GTHREAD_*` 测试侧注入；G 不再有 `--exclude`/按 sanitizer/编译器裁剪，不做 oracle 配对或真编译）。`tests/cxx14/**` 按构建目录内部 cache `CXX14_STD14_TESTS_ENABLED` **条件对账**（C++14 未启用时源存在不要求登记；启用时一对一，注册不一致均 FAIL） | `--repo . --build-dir <dir> --cxx <c++> --gate [--no-compile] [--selftest]` |
+| `tools_audit.py` | gates/ 自身质量：CPD 重复代码（jscpd/pmd cpd）+ PMD-lite（函数长度/复杂度/嵌套/裸 except/eval/通配 import/重复函数体/超长行）。CPD 外部工具缺失时显式 SKIP（退出 77，不判失败）；工具存在时严格判 FAIL。`--profile tests` 对 `gates/common/tests` 使用同阈值、无例外 | `--repo . [--profile gate|report|tests] [--selftest]` |
+| `test_purity.py` | 测试纯净度（铁面规则机器化，详见 `docs/铁面测试规范.md` 与 `tests/README.md`）：R1 include 白名单（公开聚合头/标准头/gtest/本地 helper；`tests/support` 仅档案白名单）；R2 禁条件编译（仅 include guard 形态与 `allocator_replacement_spec.hpp` 固定 `_MSC_VER` 分配器兼容分支豁免）、`#pragma` 与平台/编译器/标准探测标识符；R3 禁系统/平台头；R4 禁相对/绝对 include；R5 gtest 纪律（无 main/跳过/恒真恒假断言）；R6 每个 gtest TU 至少 1 个 TEST 且每个 TEST 体内至少 1 条断言（直接断言或经本地无条件断言 helper 传递）；R7 负向用例 NEG-EXPECT/NEG-LINE 措辞无关；R8 禁已删资产；R9 禁测试侧分档/能力/配置宏与静默弱化（常量条件、弱化布尔、空断言/空操作宏、宏内条件/跳过/提前 return、TEST 内提前 return；无条件断言 helper 合法）；R10 非 `tests/cxx14` 断言禁 `std::` oracle（仅数据/异常类型白名单）；R11 非 `tests/cxx14` 禁 oracle 标准头；R12 using 规则；R13 测试 README 禁残留旧规则词；R14 禁内部实现引用（`CXX14_DETAIL_*`/`cxx14::detail::`）；R15 `tests/CMakeLists.txt` 禁编译器/平台条件、测试专用旗标/宏注入、探测辅助命令与已废裁剪开关，profile 禁旧键；R16 构建层测试参数：`cmake/cxx14_cmake_compat.cmake` 禁测试目标基线告警/优化/位宽旗标与测试侧宏注入。扫描 `tests/**/*.cpp`、`tests/**/*.hpp`（含 support/本地 helper）、`tests/unit|integration|regression|cxx14|negative`、`tests/CMakeLists.txt`、`tests/README.md`、`tests/cxx14/README.md`、compat helper 与 profile | `--repo . [--module m] [--json] [--selftest]` |
+| `fake_green_guard.py` | 反假绿：构建目录 CTest 登记 ↔ 测试源预期集合（A 构建目录/登记数；B 源未登记 FAIL；C 幽灵登记 FAIL；D infra 门禁未登记 FAIL；E 源全归属——unit/integration/regression（及 C++14 启用时 cxx14）每个 `.cpp` 必须归属测试目标或同目录 `<stem>_test.cpp` 辅助 TU，孤立源 FAIL；F CMakeCache 禁 `CXX14_TEST_*`/`CXX14_TT_*`/`CXX14_EXPECT_TRAIT_*`/`CXX14_STD14_A*`/`MOVE_*`/`NOTHROW_*`/`VALUE_*`/`CXX14_CHRONO_HAS_*`/`CXX14_HAS_*`/`CXX14_GTHREAD_*` 测试侧注入；G 不再有 `--exclude`/按 sanitizer/编译器裁剪，不做 oracle 配对或真编译）。`tests/cxx14/**` 按构建目录内部 cache `CXX14_STD14_TESTS_ENABLED` **条件对账**（C++14 未启用时源存在不要求登记；启用时一对一，注册不一致均 FAIL） | `--repo . --build-dir <dir> --cxx <c++> --gate [--selftest]` |
 | `probe_std_deps.py` | S1–S12 标准库依赖/纯净度总扫。S7（`nm -u`）区分真实宿主符号泄漏（`__gnu_cxx`/`_GLIBCXX` 专有扩展，任何平台 FAIL[A]）与 MinGW 宿主 libstdc++ 实现差异（登记 FAIL[C] 未验证、默认不计 FAIL）；`--strict-c` 恢复 C 类计 FAIL | `--repo . [--strict-c] [--selftest]` |
-| `run_negative_tests.py` | 负向用例：必须编译失败 + `NEG-EXPECT`/`NEG-LINE`/`NEG-ALLOW-LINE` 规格；编译恒定 `-std=c++98`（纯 C++98 口径，2.0.0 起移除 NEG-STD 分档）。编译用 `-c -o <devnull>`（不是 `-fsyntax-only`）：老 GCC（4.4/5.4）的 `-fsyntax-only` 不实例化函数模板体，会把模板体内约束失败误判为 COMPILED | `--repo . --cxx <c++> --jobs N [--gate] [--selftest]` |
-| `layer_guard.py` | 头文件分层依赖规则（gates/header_invocation/config/layer_rules.json） | `--repo . --gate` |
-| `platform_guard.py` | 平台层 owner/宏/后端矩阵。R5 语言标准版本分支默认全仓零容忍；**政策例外**（用户裁决 A1/A2/A3/A4/B5）只放行 type_traits 的 platform 专属文件 `cxx14/detail/platform/compiler/type_traits_language.hpp`（owner zone `tt_language`，精确到单文件），detect/其它后端轴/业务头仍 FAIL；`--selftest` 含该档正/负例 | `--repo . --gate` |
+| `run_negative_tests.py` | 负向用例：必须编译失败 + `NEG-EXPECT`/`NEG-LINE`/`NEG-ALLOW-LINE` 规格；编译恒定 `-std=c++98`（纯 C++98 口径，2.0.0 起移除 NEG-STD 分档）。编译用 `-c -o <devnull>`（不是 `-fsyntax-only`）：老 GCC（4.4/5.4）的 `-fsyntax-only` 不实例化函数模板体，会把模板体内约束失败误判为 COMPILED | `--repo . --cxx <c++> --jobs N [--filter ...] [--list] [--selftest]` |
+| `layer_guard.py` | 头文件分层依赖规则（gates/header_invocation/config/layer_rules.json） | `--repo . [--json out.json] [--verbose] [--selftest]` |
+| `platform_guard.py` | 平台层 owner/宏/后端矩阵。R5 语言标准版本分支默认全仓零容忍；**政策例外**（用户裁决 A1/A2/A3/A4/B5）只放行 type_traits 的 platform 专属文件 `cxx14/detail/platform/compiler/type_traits_language.hpp`（owner zone `tt_language`，精确到单文件），detect/其它后端轴/业务头仍 FAIL；`--selftest` 含该档正/负例 | `--repo . [--json out.json] [--selftest]` |
 | `api_guard.py` | 底层 API 调用层（clang-query AST 规则；查询超时/解析失败硬 FAIL） | `--repo . [--selftest]` |
 | `check_layout.py` | 公开面两级布局（伞头→模块聚合头→细头；顶层基础公开头 `top_allowed_files`（version.hpp / cstdint.hpp / cstddef.hpp）与伞头同级；消费者扫描 `consumer_dirs`=tests/src，含 regression） | `--repo .` / `--selftest` |
 | `check_test_includes.py` | 测试只允许包含伞头/顶层基础公开头/模块聚合头（扫描整棵 `tests/**`，含 regression） | `--repo .` |
-| `coverage_report.py` | 公开接口行/分支覆盖率报表与 100% 门禁 | `--repo . --build-dir <cov>` |
+| `coverage_report.py` | 公开接口行/分支覆盖率报表与 100% 门禁 | `--repo . --build-dir <cov> [--gate]` |
 | `install_export_guard.py` | install/export 包端到端（下游 find_package 真编译） | `--repo . --gate` |
-| `gate_skip.py` | 显式 SKIP 占位（固定退出 77 = CTest SKIP） | `--reason ... --gate <id>` |
+| `gate_skip.py` | 显式 SKIP 占位（固定退出 77 = CTest SKIP） | `--gate <id> --reason ...` |
 
 > `api_guard.py` **默认不注册**到 CTest；显式
 > `-DCXX14_ENABLE_API_GUARD=ON` 会注册为 INFRA 测试 `api_guard`。开启后
@@ -63,22 +63,15 @@ gates/
 > （exit 1/2），**不静默 SKIP**；因此只应在确认装有 `clang-query` 的环境开启。
 > 手工用法：`python3 gates/header_invocation/api_guard.py --repo . [--selftest]`。
 >
-> 旧的 `conformance_guard.py` 已删除：它依赖的 `tests/api_probe/conformance.hpp`、
-> `// CONFORMANCE-ROW` 探针体系随测试重写一并移除。API 声明形态工具族
-> （`header_invocation/` 下的 libclang 清单/公开面抽取与对账脚本）与契约覆盖对账
-> 门禁已于 2.0.0 移除：前者核对的是「C++14 语言模式下 API 声明形态」，后者基于
-> `docs/test-contract/` 契约文档——两者前提在 2.0.0 口径（纯 C++98；tests/cxx14 与
-> conformance 仅做运行时效果一致性对拍）下均已消失；`header_invocation/` 仅保留
-> `api_guard.py`（底层平台 API 调用归属，与语言标准档位无关）。
+> `header_invocation/` 仅保留 `api_guard.py`（底层平台 API 调用归属）；旧的
+> conformance / API 声明形态与契约覆盖门禁已随测试体系重写移除。
 
 退出码约定：`0` 通过 / `1` 违规 / `2` 用法或环境错误 / `77` 显式跳过
 （CTest SKIP；`gate_skip.py` 或缺少外部审计工具时使用）。
 
 CTest 侧：CMake ≥ 3.9 用 `SKIP_RETURN_CODE 77` 把退出 77 记成 `Skipped`
-（既不算 Passed 也不算 Failed）；CMake < 3.9（2.8/3.5 等）没有该属性，
-`tests/CMakeLists.txt` 对 `tools_audit_guard` 传 `--cpd-missing-ok` 让它
-在 CPD 工具缺失时退出 0（输出仍显式打印 SKIP 原因），避免把“工具缺失”记成
-门禁失败（矩阵 C-4/R31）。
+（既不算 Passed 也不算 Failed）；更老的 CTest 没有该属性，非零退出会按失败
+处理（不会把“工具缺失”静默记为通过）。
 
 ## C++14 标准模式测试（`tests/cxx14/`）的门禁事实
 
@@ -139,11 +132,11 @@ C++14 标准模式」语言能力门决定是否注册：`-DCXX14_ENABLE_CXX14_T
    （`results.Results`）、markdown 表格（`markdown.split_cells`/`iter_tables`）、
    子进程（`proc.run`）、selftest 断言收集（`selftest.SelfChecks`）只允许包内
    一份实现，禁止脚本内复制。
-3. **仓库定位**统一走 `gate.layout.resolve_repo`（同时支持新旧布局）。
+3. **仓库定位**统一走 `gate.layout.resolve_repo`（布局固定为 `<repo>/include/<pkg>/`）。
 4. 每个工具保留 `--selftest`（合成树自证正/反例），入口脚本的 CLI 参数与
    退出码是对外契约，不得随意变更。
 5. **工具自身也受审**：新增/修改入口脚本后跑
-   `python3 gates/common/tools_audit.py --repo . --gate`；CPD 优先用外部 `jscpd`
+   `python3 gates/common/tools_audit.py --repo .`；CPD 优先用外部 `jscpd`
    （缺失时 `pmd cpd`，都缺失显式 SKIP 不算 PASS），PMD-lite 阈值
    （函数 >80 行 / 复杂度 >12 / 嵌套 >4 / 行长 >100）对修订文件硬性生效；
    存量超标工具只能在 `gates/common/config/tools_audit.json` 按「文件+规则」登记

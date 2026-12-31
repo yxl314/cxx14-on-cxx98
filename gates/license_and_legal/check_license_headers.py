@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """逐文件许可声明门禁（GPLv3 §5a）。
 
-扫描 include/**/*.hpp、src/*.cpp、tests/**/*.cpp、tests/**/*.hpp：
-每个文件必须含 SPDX-License-Identifier，且满足以下之一：
+扫描 include/、src/、tests/ 下的 *.hpp、*.cpp：每个文件必须含
+SPDX-License-Identifier，且满足以下之一：
   · 派生文件：含 FSF 版权声明 + GCC Runtime Library Exception 段落；
   · 自研文件：含 `Copyright (C) 2026 yxl`。
 退出码：0 = 全部合规；1 = 有缺失。

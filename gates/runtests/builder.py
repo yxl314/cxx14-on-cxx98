@@ -1,35 +1,21 @@
-"""configure / build 驱动（cmake 2.8.12 兼容：一律在构建目录内 `cmake <src>`）。
+"""configure / build 驱动（兼容 CMake 2.8.12）。
 
-命令面铁律
-    * **不使用** `-S/-B`（cmake < 3.13 没有）；configure 统一
-      `cwd=构建目录 + cmake <源目录> -D...`，这是 2.8.12 起就成立的
-      out-of-source 唯一通吃写法。
-    * 优化档只经 `CMAKE_CXX_FLAGS_RELEASE` 下发（见 toolchain 模块头铁律
-      1），并配合 `CMAKE_BUILD_TYPE=Release`；多配置生成器另带
-      `--config Release`。
-    * --san 通道：FLAGS_RELEASE 追加 -fsanitize 串之外，**linker 同步
-      注入** `-DCMAKE_EXE_LINKER_FLAGS=<同一条 -fsanitize 串>`（asan 漏
-      linker 是经典坑）；与 32 位 -m32 的 EXE_LINKER 合并为单个 -D
-      （重复同名 -D 后者覆盖前者，-m32 会静默丢失 = 同坑变体）。
-    * `-- <透传>` 尾段原样追加在 configure 参数末尾（用户逃生口，如
-      -DCMAKE_AR=...）；本工具不解释其内容。
-    * 已知局限（宿主要件类，报红先排这两条再怀疑矩阵）：
-      - `--san asan --bits 32`：asan 的 **32 位版**运行库要另装
-        （Debian/Ubuntu `lib32libasan-*`）。缺它时 32 位格在**链接期**报
-        `cannot find -lasan`；multilib 只保证 -m32 能编，编得过≠链得过。
-      - `--cxx clang*` × Windows MSVC-ABI：需在 **vcvars 环境内**运行
-        （standalone clang 的链接依赖 MSVC 的 LIB/LIBPATH：oldnames.lib、
-        msvcrtd.lib）；缺环境时 CMakeTestCCompiler 的 lld-link 一手报错
-        在案（w11 2026-12-30）。两形态都可用：`--pre-hook "vcvarsall.bat
-        x64"`，或直接在已初始化的 Developer 命令行里跑（父环境继承）。
-        本包钉 C 驱动（铁律 6）只解决「C 探到 MSVC cl 的混树」，不代替
-        环境初始化。
-    * 产物存在性预检：build rc=0 后仍以 `ctest -N` 能列出用例为准；
-      configure/build 失败或列不出用例 → 该格 ctest 记 BUILD-FAILED，
-      绝不产生「N tests failed (Not Run)」的假象。
+规则
+  1. configure 统一 `cwd=构建目录 + cmake <源目录> -D...`，不使用 `-S/-B`。
+  2. 优化档只经 `CMAKE_CXX_FLAGS_RELEASE` 下发（见 toolchain）；多配置
+     生成器构建时另加 `--config Release`。
+  3. `--san` 格除编译段外同步注入 `CMAKE_EXE_LINKER_FLAGS` 的
+     `-fsanitize` 串；与 32 位的 `-m32` 合并为同一个 `-D`，避免重复定义
+     相互覆盖。
+  4. `-- <透传>` 尾段原样追加在 configure 参数末尾，由用户自行负责。
+  5. 产物预检：configure/build 成功且 `ctest -N` 能列出用例才算构建可信；
+     否则该格 ctest 记为 BUILD-FAILED，不产生 Not Run 假象。
+
+已知环境限制
+  * `--san asan --bits 32` 需要安装 32 位 sanitizer 运行库。
+  * Windows 上 clang×MSVC-ABI 需在 vcvars 环境内运行（可用 --pre-hook）。
 """
 
-from __future__ import absolute_import
 
 import os
 import re
@@ -46,7 +32,7 @@ BUILD_LOG = "build"
 LIST_TIMEOUT = 600
 
 
-class BuildResult(object):
+class BuildResult:
     """一格构建的结果（rc 语义：0 成功；None 表示未执行/dry-run）。"""
 
     __slots__ = ("combo", "bld", "rc_cfg", "rc_build", "artifacts_ok",
@@ -90,7 +76,7 @@ def cmake_version(cmake=None):
 def infra_value(infra, cmake_ver):
     """--infra auto|on|off → CXX14_ENABLE_INFRA_TESTS 取值字符串。
 
-    auto：cmake < 3.5 时 infra 门禁（python 脚本类）不可靠 → OFF；否则 ON。
+    auto：CMake < 3.5 时 infra 脚本测试不可靠，置 OFF；否则 ON。
     """
     infra = (infra or "auto").lower()
     if infra == "on":
@@ -106,10 +92,7 @@ def cmake_args_for(combo, tc, infra="ON", generator=None,
                    build_type="Release", extra=None, plat=None):
     """一格 configure 的参数列表（不含 cmake 程序与源目录）。
 
-    plat 是给 CRT 判定用的平台事实（win 的 clang 走 MSVC-ABI，见
-    toolchain 模块头 1）；不给就按当前主机 platform_name() 判定，绝不会
-    「忘了传」就静默丢掉三件套。GNU 原生面（linux/mac 的 clang、任何机器
-    的 g++）串逐字节不变。
+    plat 用于判定 clang×win 的 CRT 旗标；缺省按当前主机平台判定。
     """
     args = ["-DCMAKE_BUILD_TYPE=%s" % build_type,
             "-DCMAKE_CXX_COMPILER=%s" % tc.exe,
@@ -122,9 +105,7 @@ def cmake_args_for(combo, tc, infra="ON", generator=None,
     defines = dict(toolchain.bits_defines(tc.family, combo.bits))
     c_pin = toolchain.c_compiler_for(tc)
     if c_pin:
-        # clang 族同族钉 C 驱动（toolchain 模块头铁律 6，win11 混树一手
-        # 根修）。走 defines 字典 = 排在 extra 透传**之前**：用户显式给
-        # `-- -DCMAKE_C_COMPILER=…` 时靠 cmake 的 last-wins 覆盖内置值。
+        # clang 族指定同族 C 驱动；放在 extra 之前，用户透传可用 last-wins 覆盖。
         defines["CMAKE_C_COMPILER"] = c_pin
     san_link = toolchain.san_linker_flags(combo.san)
     if san_link:
@@ -147,13 +128,11 @@ def log_path(logs, combo, kind):
 
 
 def run_logged(cmd, cwd, log, pre_hook=None, plat=None):
-    """执行命令并把合并输出**覆盖写**进日志文件；返回 (rc, 秒)。
+    """执行命令并把合并输出覆盖写入日志文件；返回 (rc, 秒)。
 
-    rc 与子进程一致（127=无法执行，原因也会落进日志）。超时用
-    rtproc.build_timeout()（默认 4 小时）：交叉机全量构建可超 30 分钟，
-    按脚本门禁的 300s 一刀切会把「机器慢」写成「构建红」。
-    pre-hook 与 cmake 必须同进程环境，故先编成一次 shell 调用再执行
-    （见 toolchain.shell_chain）。
+    rc 与子进程一致（127=无法执行，原因也会写入日志）。超时由
+    rtproc.build_timeout() 控制（默认 4 小时）。pre-hook 与 cmake 需在
+    同一进程环境中执行，故经 toolchain.shell_chain 编成一次 shell 调用。
     """
     if pre_hook:
         cmd = toolchain.shell_chain(pre_hook, cmd, plat)
@@ -161,18 +140,18 @@ def run_logged(cmd, cwd, log, pre_hook=None, plat=None):
 
 
 def count_warnings(log):
-    """build 日志 warning 计数（大小写敏感子串，与六机现行口径一致）。"""
+    """build 日志中大小写敏感子串 `warning` 的出现次数。"""
     if not log or not os.path.isfile(log):
         return 0
     total = 0
     try:
         handle = open(log, "rb")
-    except (OSError, IOError):
+    except OSError:
         return 0
     try:
         for raw in handle:
             total += raw.decode("utf-8", "replace").count("warning")
-    except (OSError, IOError):
+    except OSError:
         pass
     finally:
         handle.close()
@@ -183,7 +162,7 @@ CTEST_CASE_RE = re.compile(r"^\s*Test\s*#[0-9]+:\s*(.+?)\s*$", re.MULTILINE)
 
 
 def list_cases(bld, filters=None):
-    """`ctest -N [过滤]` 列用例名（不用 --test-dir，老 ctest 兼容靠 cwd）。
+    """`ctest -N [过滤]` 列用例名（靠 cwd 进构建目录，兼容旧版 ctest）。
 
     返回 (用例名列表, rc, 原始文本)。rc!=0 或一条都解析不到 = 产物不可信。
     """
@@ -195,8 +174,8 @@ def list_cases(bld, filters=None):
 def precheck_artifacts(bld):
     """产物存在性预检：`ctest -N` 能列出至少一条用例才算构建可信。
 
-    这是「假象防线」：cmake 生成成功但编译中断/目标缺失时直接跑 ctest，会
-    得到成片 Not Run 并计入 failed，把构建问题伪装成测试问题。
+    configure/build 失败或列不出用例时，该格 ctest 记为 BUILD-FAILED，
+    避免直接运行 ctest 产生成片 Not Run 的假象。
     """
     names, rc, _text = list_cases(bld)
     return (rc == 0 and len(names) > 0), names
@@ -206,9 +185,8 @@ def make_state(combo, tc, cmake, generator, infra, extra, res, root,
                plat=None):
     """组装这一格的 state 字典（build 落盘、list/test 校验复用）。
 
-    `flags_release` 记的是**这一格真正下发的那一串**（含 clang×win 的
-    CRT 三件套），所以这里必须与 cmake_args_for 用同一个 plat，否则账本
-    会与实际命令行漂移，事后对账就成了猜谜。
+    `flags_release` 记录实际下发的旗标串（含 clang×win 的 CRT 旗标），
+    必须与 cmake_args_for 使用相同的 plat。
     """
     return {
         "combo": combo.name,
@@ -231,9 +209,8 @@ def make_state(combo, tc, cmake, generator, infra, extra, res, root,
 
 
 def show_plan(bld, cfg_cmd, bld_cmd, pre_hook, plat, say):
-    """dry-run 的三行打印：cfg / build / state 落点（人工可整行复制复跑）。"""
-    # 打印的必须是**真正会执行的那一条**：带 pre-hook 时执行的是整串
-    # shell 链（hook && cmake），只打印内层 cmake 会误导人工复跑。
+    """dry-run 的三行打印：cfg / build / state 落点（可整行复制复跑）。"""
+    # 带 pre-hook 时实际执行的是整串 shell 链，打印时也展示完整命令。
     shown_cfg = (toolchain.shell_chain(pre_hook, cfg_cmd, plat)
                  if pre_hook else cfg_cmd)
     shown_bld = (toolchain.shell_chain(pre_hook, bld_cmd, plat)
@@ -273,7 +250,7 @@ def run_stages(res, cfg_cmd, bld_cmd, pre_hook, plat):
 
 
 def check_artifacts(res, bld):
-    """两阶段都 rc=0 才做产物预检（假象防线见模块头）；结果记在 res 上。"""
+    """两阶段都 rc=0 才做产物预检；结果记在 res 上。"""
     if res.rc_cfg == 0 and res.rc_build == 0:
         res.artifacts_ok, res.cases = precheck_artifacts(bld)
         if not res.artifacts_ok:
@@ -288,8 +265,8 @@ def build_combo(combo, root, bld, logs, cmake, tc, infra="ON",
     """一格 configure+build（产物预检 + state 落盘）；返回 BuildResult。
 
     dry=True 只经 say 回调打印完整命令行，不创建目录、不执行任何东西。
-    cmake_ver=(major,minor) 决定 --build 并行形态（<3.8 走 `-- -jN` 透传，
-    u16×3.5.1 教训）；缺省时就近探测一次。
+    cmake_ver=(major, minor) 决定 `cmake --build` 并行参数格式（<3.8 走
+    `-- -jN` 透传）；缺省时探测一次。
     """
     res = BuildResult(combo, bld, tc)
     args = cmake_args_for(combo, tc, infra=infra, generator=generator,

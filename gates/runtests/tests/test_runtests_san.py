@@ -1,9 +1,8 @@
 """--san 通道专项单测：旗标拼接、linker 注入、命名后缀、MSVC 拒绝、state、env 注入。
 
-覆盖 lead 任务书列出的六个口径点（+ cli 面），全部打桩不碰真编译器。
+全部打桩，不碰真编译器。
 """
 
-from __future__ import absolute_import
 
 import os
 

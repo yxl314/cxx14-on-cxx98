@@ -3,21 +3,18 @@
 combo 名规范（同时用作构建子目录名与日志前缀）：
 
     <cc 别名>-<bits>-O<opt>       例：g++-64-O2、cl32-32-O0
-    <cc 别名>-<bits>-O<opt>-san   （--san 非空时；sanitizer 产物与普通格
-                                    目录**必须分开**，混用会假绿/假红）
+    <cc 别名>-<bits>-O<opt>-san   （--san 非空时；sanitizer 目录必须与普通格
+                                    分开，混用会假绿/假红）
 
 要点
-    * `--cxx/--bits/--opt` 三段做笛卡尔积展开，别名保持大小写与 `+`；
-    * `--combos a,b,c` 点名时直接反解析 combo 名，不再做笛卡尔积；
-    * 数值段支持 `0-3` 区间语法（`--opt 0-2` == `--opt 0,1,2`）；
-    * combo 名只携带「san 开/关」一位；精确子集（asan/ubsan）落在
-      state.json 的 `san` 字段。反解析出的 -san 格子集按全集占位
-      （toolchain.SAN_ORDER）——目录定位与 sanitizer env 只依赖「非空」
-      语义，不需要子集细节；
-    * 不依赖 dict 迭代序：展开顺序固定为 cxx → bits → opt 三重循环。
+    * `--cxx/--bits/--opt` 三段按 cxx → bits → opt 展开，别名保持大小写与 `+`；
+    * `--combos a,b,c` 直接反解析 combo 名，忽略笛卡尔积参数；
+    * 数值段支持 `0-3` 闭区间语法；
+    * combo 名只携带 san 开关位，精确子集（asan/ubsan）记录在 state.json；
+      反解析出的 -san 格子集按 SAN_ORDER 全集占位，目录定位与 sanitizer env
+      只依赖「非空」语义。
 """
 
-from __future__ import absolute_import
 
 import re
 
@@ -35,12 +32,10 @@ _UNSAFE = re.compile(r"[^0-9A-Za-z._+\-]+")
 
 
 def alias_for_spec(spec):
-    """把 `--cxx` 取值收成可做目录名的短别名。
+    """把 `--cxx` 取值收敛为可作目录名的短别名。
 
-    wrapper/绝对路径场景（`/opt/wr/g++-12.exe`、`C:\\tools\\cl.exe`）如果
-    原样进 combo 名，拼出来的构建目录会变成**绝对路径**（实测炸在
-    `/bin/false-64-O2` 上，PermissionError 崩栈）。这里取 basename、去
-    `.exe`、把非法字符换成 `_`，并禁止前导点（防 `..` 越界）。
+    取 basename、去掉 `.exe`、非法字符替换为 `_` 并去掉前导点，避免路径
+    分隔符使构建目录逃出构建根。
     """
     text = str(spec or "").strip()
     base = text.replace("\\", "/").rsplit("/", 1)[-1]
@@ -51,12 +46,11 @@ def alias_for_spec(spec):
     return base or "cxx"
 
 
-class Combo(object):
+class Combo:
     """一个矩阵格：编译器别名 + 位数 + 优化档 + san 子集（纯规格，不含路径）。
 
-    san 为规范化子集 tuple（恒按 toolchain.SAN_ORDER 序；空 = 关闭）。
-    反解析的 -san 格无法从名字恢复子集，按 SAN_ORDER 全集占位，
-    真值以该格 state.json 的 san 字段为准。
+    san 为规范化子集 tuple（按 toolchain.SAN_ORDER 排序；空 = 关闭）。
+    反解析的 -san 格按 SAN_ORDER 全集占位，精确值以该格 state.json 为准。
     """
 
     __slots__ = ("cxx", "bits", "opt", "san")
@@ -91,10 +85,10 @@ class Combo(object):
 
 
 def combo_name(cxx, bits, opt, san=()):
-    """combo 规范名（唯一入口，禁止各处自行拼接）。
+    """combo 规范名（唯一入口）。
 
-    san 非空 → 追加 `-san` 后缀：同 cc/bits/opt 的 sanitizer 格与普通格
-    构建目录、日志名彻底分开（sanitizer 产物混用会假绿/假红）。
+    san 非空时追加 `-san` 后缀，使 sanitizer 格与普通格的构建目录、日志名
+    彼此分开。
     """
     name = "%s-%d-O%d" % (alias_for_spec(cxx), int(bits), int(opt))
     return name + "-san" if tuple(san or ()) else name
@@ -195,9 +189,8 @@ def parse_combo_names(text, san=()):
 def resolve_combos(cxx=None, bits=None, opt=None, names=None, san=()):
     """按 CLI 参数得到 combo 列表；返回 (combos 或 None, 错误或 None)。
 
-    规则：给了 names（--combos）则直接点名，忽略 cxx/bits/opt；否则三段
-    笛卡尔积，缺省用 cxx=g++、bits=64、opt=2。san 非空子集套用到每一格
-    （combo 名带 -san 后缀，与普通格目录分开）。
+    给了 names（--combos）则直接点名，忽略 cxx/bits/opt；否则三段展开，
+    缺省 cxx=g++、bits=64、opt=2。san 非空时套用到每一格。
     """
     if names:
         return parse_combo_names(names, san=san)

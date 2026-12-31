@@ -1,14 +1,9 @@
-"""gates/common/tests 共享 helper：源码加载、脚本执行、合成文件构造。
+"""gates/common/tests 共享 helper：源码加载、脚本执行与合成文件构造。
 
-单元/集成测试都从这里取同一份实现，避免每个测试文件复制 `_write`、
-`_load_tool`、`--selftest` 断言等样板代码；测试代码本身也因此落在与
-生产工具相同的 PMD/CPD 阈值内。
-
-coverage 口径：本文件位于 `gates/common/tests/`，被 `gates/common/tests/coverage.ini`
-的 omit 规则排除，不计入 `gates/` 生产代码覆盖率。
+位于 `gates/common/tests/`，受 `coverage.ini` 的 omit 规则排除，
+不计入 `gates/` 生产代码覆盖率。
 """
 
-from __future__ import print_function
 
 import importlib.util
 import json
@@ -47,18 +42,30 @@ def script_path(filename):
     return os.path.join(TOOLS_DIR, SCRIPT_MODULES.get(filename, ""), filename)
 
 
-def load_tool(filename, module_name):
-    """按 coverage 的 `--cov=gates/<file>.py` 模块名加载工具源码。
+def load_tool(filename, module_name, isolate_dir=False):
+    """按覆盖率模块名加载工具源码。
 
-    coverage 7.18 会把非目录的 --cov 值当作模块名；用该模块名加载后，
-    给定覆盖率命令才能匹配并统计到本文件。
+    coverage 将 ``--cov=gates/<file>.py`` 视为模块名；以该模块名加载后
+    覆盖率命令才能匹配并统计本文件。``isolate_dir=True`` 时在加载期间把
+    脚本目录移出 sys.path，以覆盖模块级 sys.path 引导分支。
     """
 
     path = script_path(filename)
     spec = importlib.util.spec_from_file_location(module_name, path)
     module = importlib.util.module_from_spec(spec)
     sys.modules[module_name] = module
-    spec.loader.exec_module(module)
+    removed = []
+    if isolate_dir:
+        tools_dir = os.path.dirname(path)
+        removed = [entry for entry in sys.path
+                   if os.path.abspath(entry or os.curdir) == tools_dir]
+        for entry in removed:
+            sys.path.remove(entry)
+    try:
+        spec.loader.exec_module(module)
+    finally:
+        for entry in removed:
+            sys.path.insert(0, entry)
     return module
 
 
@@ -70,11 +77,10 @@ def run_as_main(module):
 
 
 def run_script_as_main(script_path, argv=()):
-    """以 ``__main__`` 执行脚本（覆盖 __main__ 与 sys.path 引导分支）。
+    """以 ``__main__`` 执行脚本并返回退出码。
 
-    执行期间临时把脚本所在目录移出 ``sys.path``：脚本模块级
-    ``if _HERE not in sys.path`` 的 True 分支（把工具目录补进 sys.path）
-    也由此覆盖。gate 包已在导入本测试模块时缓存，删除 sys.path 项不影响。
+    执行期间临时把脚本所在目录移出 ``sys.path``，以覆盖模块级
+    ``if _HERE not in sys.path`` 的引导分支。
     """
     tools_dir = os.path.dirname(os.path.abspath(script_path))
     saved_path = list(sys.path)

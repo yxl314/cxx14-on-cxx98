@@ -1,32 +1,22 @@
 #!/usr/bin/env python3
-"""install/export 包门禁 install_export_guard（v8.1 吸收项：参考项目 CXX14 的
-「CMake install/export 包 + find_package(cxx14)」）。
+"""install/export 包端到端门禁。
 
-背景
-    本仓库长期只能被 add_subdirectory / 手工 -I 使用，是「能编译的测试仓库」而非
-    「可交付库」。v8.1 增加 install/export 包后，本门禁做**端到端**验证（不是
-    静态 grep）：
-      1. 从真实构建目录执行 install（不改构建、不重编）；
-      2. 校验安装树：头文件树、静态库、CMake 包配置/版本文件/导出目标、许可文件
-         （COPYING3 + COPYING.RUNTIME + LICENSE，随安装包分发）；
-      3. 写一个下游消费工程：find_package(cxx14 <major>.<minor> CONFIG REQUIRED)
-         + 链接 cxx14::cxx14 与 cxx14::<module>，**真实编译并运行**；
-      4. 版本兼容负向用例：find_package(cxx14 999.0) 必须失败（SameMajorVersion
-         版本文件说谎 = 红）；
-      5. 安装后的派生头文件仍带 GPLv3 + RLE 声明（防 install 规则漏文件/裁剪头）；
-      6. 安装树 `include/` 下**只允许头文件**（`.hpp`，兼容 `.h`）：源码树里的
-         `CMakeLists.txt` / `README.md` 属于源码分发元数据，必须被 install 规则
-         排除；出现任何非头文件即 FAIL 并列出路径（防 P1-3 类回归）。
-    没有构建目录时（run_all 自动发现场景）自动临时 configure + 只构建库目标。
+流程：
+  1. 从构建目录执行 install（或没有 --build-dir 时临时 configure 并只构建库目标）；
+  2. 校验安装树：头文件树（include/ 只允许头文件）、静态库、CMake 包配置/版本
+     文件/导出目标、许可文件（COPYING3 + COPYING.RUNTIME + LICENSE）；
+  3. 写一个下游消费工程，find_package(cxx14) 并链接 cxx14::cxx14 与模块目标，
+     真实编译并运行；
+  4. 负向检查 find_package(cxx14 999.0) 必须失败；
+  5. 安装后的派生头文件仍带 GPLv3 + RLE 许可声明。
 
 用法
-    python3 gates/license_and_legal/install_export_guard.py --repo . --build-dir build
-    python3 gates/license_and_legal/install_export_guard.py --repo . --gate     # 自动临时构建
+    python3 gates/license_and_legal/install_export_guard.py --repo . --build-dir build --gate
+    python3 gates/license_and_legal/install_export_guard.py --repo . --gate  # 无 --build-dir 时临时构建
     python3 gates/license_and_legal/install_export_guard.py --selftest
 退出码：0 = 端到端可用；1 = 违规（--gate 下）；2 = 环境/用法错误。
 """
 
-from __future__ import print_function
 
 import glob
 import os
@@ -125,7 +115,7 @@ def _read(path):
 
 
 def _parse_build_cache(cache):
-    """读取 CMakeCache 的 C/CXX 旗标与覆盖率开关；不可读返回 None。"""
+    """读取 CMakeCache 的 C/CXX 旗标与覆盖率开关；文件不可读返回 None。"""
     flags = {}
     coverage = False
     try:
@@ -181,11 +171,8 @@ class Guard(Checker):
         return "%s.%s.%s" % (vals["MAJOR"], vals["MINOR"], vals["PATCH"])
 
     def _read_build_cache_flags(self):
-        """从 --build-dir 的 CMakeCache.txt 读 C/CXX 编译旗标（含 -m32）。
-
-        返回可直接追加到下游 cmake 的 -D 参数列表；缓存缺失/无旗标时为空，
-        保持旧行为（单架构 CI 不变）。
-        """
+        """从 --build-dir 的 CMakeCache.txt 读取 C/CXX 编译旗标与覆盖率开关，
+        返回可直接追加到下游 cmake 的 -D 参数列表；缺失或无旗标时返回空列表。"""
         if not self.build_dir:
             return []
         cache = os.path.join(self.build_dir, "CMakeCache.txt")
@@ -333,13 +320,10 @@ class Guard(Checker):
                                % (mark, rel))
 
     def verify_include_headers_only(self, prefix):
-        """安装树 include/ 下只允许 .hpp（兼容 .h）；任何其它文件 → FAIL。
+        """安装树 include/ 下只允许 .hpp/.h，且至少有一个头文件。
 
-        源码树 include/ 内嵌 19 个 CMakeLists.txt 与 2 个 README.md 是**有意的
-        源码分发形态**（CMake < 3.13 的 install(TARGETS) 必须与目标定义同目录），
-        它们必须被 cmake/cxx14_install.cmake 的 PATTERN ... EXCLUDE 排除，不能
-        污染安装树/打包器资产。README.md / CMakeLists.txt / 其它扩展名都按违规
-        列出路径；同时要求至少有一个头文件，避免"空安装树也 PASS"。
+        源码树的 CMakeLists.txt/README.md 等分发元数据须由 install 规则排除；
+        安装树出现任何非头文件即 FAIL 并列出路径。
         """
         inc_root = os.path.join(prefix, "include")
         if not self.check(os.path.isdir(inc_root),
@@ -515,7 +499,7 @@ def make_prefix(base, name, *, drop_module_target=False, drop_license=False,
 def run_selftest():
     base = tempfile.mkdtemp(prefix="cxx14_install_export_selftest_")
     repo = os.path.join(base, "repo")
-    _write(os.path.join(repo, "src", "include", "cxx14", "version.hpp"),
+    _write(os.path.join(repo, "include", "cxx14", "version.hpp"),
            "#define CXX14_VERSION_MAJOR 8\n"
            "#define CXX14_VERSION_MINOR 1\n"
            "#define CXX14_VERSION_PATCH 0\n")

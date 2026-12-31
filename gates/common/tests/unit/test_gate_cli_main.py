@@ -7,7 +7,7 @@ import pytest
 from gate import cli
 
 
-class _Guard(object):
+class _Guard:
     def __init__(self, repo, args, run_result=0, run_error=None):
         self.repo = repo
         self.args = args

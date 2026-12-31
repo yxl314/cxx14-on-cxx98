@@ -5,7 +5,7 @@ import subprocess
 from gate import proc
 
 
-class _FakeProc(object):
+class _FakeProc:
     def __init__(self, returncode, stdout):
         self.returncode = returncode
         self.stdout = stdout

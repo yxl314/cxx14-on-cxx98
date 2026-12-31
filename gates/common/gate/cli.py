@@ -1,9 +1,7 @@
 """Guard 型门禁工具的共享 CLI 骨架。
 
-两个构建依赖型门禁（fake_green / install_export）的入口完全同构：
-公共参数 → --selftest 直返 → 定位仓库 → 构造 Guard → run()/cleanup()。
+流程：解析公共参数 → --selftest 直返 → 定位仓库 → 构造 Guard → run()/cleanup()。
 """
-from __future__ import print_function
 
 import argparse
 
@@ -20,9 +18,9 @@ def guard_main(description, make_guard, selftest, setup=None):
     configure_stdio()
     parser = argparse.ArgumentParser(description=description)
     parser.add_argument("--repo", default=None,
-                        help="仓库根或 src 目录（默认：本工具上一级）")
+                        help="仓库根（默认：本工具上一级）")
     parser.add_argument("--build-dir", default=None,
-                        help="已有构建目录（缺省自动临时 configure）")
+                        help="已有构建目录（缺省行为由具体工具决定）")
     parser.add_argument("--cxx", default="g++", help="C++ 编译器")
     parser.add_argument("--gate", action="store_true",
                         help="门禁模式（违规退出 1）")

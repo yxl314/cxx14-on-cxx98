@@ -1,40 +1,33 @@
 #!/usr/bin/env python3
 """probe_std_deps.py —— 「仅依赖 C++98 标准库 + 编译器内建」依赖画像与门禁。
 
-背景
-  cxx14_on_cxx98 的目标平台是「任意 C++98 编译器 + 任意 C++98 标准库实现」，
-  因此**不得**依赖 GNU libstdc++ 专有的头文件、宏、符号：
-    * 不得 #include <bits/...> / <ext/...> / <tr1/...> / <parallel/...>
-    * 不得 #include <cxxabi.h> / <unwind.h> 等 ABI/编译器专有头
-    * 不得定义或引用 _GLIBCXX_* / __GTHREAD_* / __gnu_cxx:: / std::__* 等
-      libstdc++ 专有名（本库自己的同名设施必须放在 namespace cxx14 内且用
-      CXX14_ 前缀的宏）
-    * 平台头（pthread/sys/windows/linux）只允许出现在平台 owner 目录里
-    * C++98 标准头（<string>/<vector>/<iostream>/...）与 C89 头允许使用
-    * 编译器内建（__builtin_* / __sync_* / __atomic_* / __attribute__ /
-      __asm__ / __extension__）允许使用
-    * C++ ABI 运行时符号（__cxa_* / _Unwind_* / __gxx_personality_v0 /
-      typeinfo vtable）由编译器运行时提供，允许存在，但**不得依赖 libstdc++
-      实现的专有符号**（如 __gnu_cxx::__exchange_and_add、std::__throw_*）
+目标平台是任意 C++98 编译器 + 任意 C++98 标准库实现，因此不得依赖 GNU
+libstdc++ 专有头、宏、符号：
+  * 禁 include <bits/...> / <ext/...> / <tr1/...> / <parallel/...>、
+    <cxxabi.h> / <unwind.h> 等 ABI/编译器专有头；平台头只允许出现在平台
+    owner 目录（detail/platform 后端）；
+  * 禁 _GLIBCXX_* / __GTHREAD_* / __gnu_cxx:: / std::__* 等 libstdc++ 专有名；
+    本库同名设施放在 namespace cxx14 内并使用 CXX14_ 前缀宏；
+  * C++98 标准头、C89 头、编译器内建（__builtin_* / __sync_* / __atomic_* /
+    __attribute__ / __asm__ 等）与编译器运行时 ABI 符号（__cxa_* / _Unwind_*）
+    允许；不得依赖 libstdc++ 实现的专有符号；
+  * public 头 #define 的宏必须全部以 CXX14_ 前缀（平台 owner、同文件 #undef
+    恢复、同名 #ifndef 宿主词汇回退按分类登记）。
 
-检查项
-  S1 头文件 include 分类（标准库/C89/自库/平台 owner 目录/编译器 ABI；
-     已登记的 MSVC 专属 C++11 标准头按 B 类登记，仅限确切的 (文件, 头) 对）
-  S2 头文件 token 分类（禁止 libstdc++ 专有宏/名字；内建宏单列）
-  S3 宏污染：本库 public 头里 #define 的宏必须全部以 CXX14_ 前缀
-  S4 （--link-check）编译一个只含伞头的 TU，`nm -u` 不得出现 libstdc++ 专有符号
-  S5 （--hostile）临时 TU 与宿主 libstdc++ 内部头（<bits/gthr.h>/<bitset>/
-     <ext/atomicity.h>/<tr1/memory>）双向共存编译，必须 0 警告 0 错误
-     （仅在检测到 libstdc++ 时执行；其它标准库实现自动跳过）
+检查项：
+  S1 include 分类（含已登记 MSVC 专属 C++11 标准头对）；S2 libstdc++ 专有
+  token；S3 public 宏前缀；S4 本库 GNU 风格设施；S5/S6 平台头与 C99 扩展头
+  owner 越界；S7 伞头 TU nm -u 符号（--link-check）与宿主 libstdc++ 内部头
+  双向共存（--hostile）；S8/S9 平台与特性退化编译；S10 libc++ 交叉冒烟；
+  S11 逐头自足与 mingw-w64/MSVC 专属头验证；S12 原子层单序 + volatile 冒烟。
 
-用法
+用法：
   python3 gates/source_cross_platform/probe_std_deps.py --repo .
   python3 gates/source_cross_platform/probe_std_deps.py --repo . --cxx g++ --link-check --hostile
-  python3 gates/source_cross_platform/probe_std_deps.py --repo . --json out.json --gate
-
+  python3 gates/source_cross_platform/probe_std_deps.py --repo . --json out.json
+  python3 gates/source_cross_platform/probe_std_deps.py --selftest
 退出码：0 = 通过；1 = 有 FAIL。
 """
-from __future__ import print_function
 
 import argparse
 import glob
@@ -51,11 +44,9 @@ from gate.console import configure_stdio
 from gate import profile
 from gate.layout import resolve_repo
 from gate.proc import run as _run
-from gate.results import CLASS_LABEL
 from gate.results import Results as Result
-from gate.source import (COMMENT_RE, STRING_RE, parse_includes,
-                         iter_files, read_text, rel_posix, strip_code,
-                         write_text)
+from gate.source import (parse_includes, iter_files, read_text,
+                         rel_posix, strip_code, write_text)
 
 PROF = profile.load()
 
@@ -177,15 +168,11 @@ def _guarded_allowed(records, self_defining):
 
 
 def guarded_define_names(code):
-    """返回处于“宿主词汇回退块”内的 #define 名字集合。
+    """返回处于宿主词汇回退块内的 #define 名字集合。
 
-    结构规则（不维护文件/宏名清单）：
-      * 回退块 = 仍处于 `#ifndef <G>` 的“未定义”分支，且该块内定义了 G 本身
-        （宿主已定义则不覆盖、宿主缺失才补的典型词汇兼容形态，如
-        `#ifndef __try` 内补 `__try/__catch/__throw_exception_again`）；
-      * 同一回退块内的同族词汇宏（如 __catch/__throw_exception_again 跟随
-        __try 一起补）一并视为 B 类宿主词汇回退，而不是宏泄漏。
-    `#else`/`#elif` 分支（宿主已定义路径）不享受该规则。
+    回退块 = 仍处于 `#ifndef <G>` 未定义分支、且块内定义了 G 自身（宿主已
+    定义则不覆盖、宿主缺失才补的典型词汇兼容形态）；同一回退块内的同族词汇
+    宏一并视为宿主词汇回退，而不是宏泄漏。`#else`/`#elif` 分支不享受该规则。
     """
     entries, records = _guarded_entries(code)
     return _guarded_allowed(records, _self_defining_guards(entries, records))
@@ -219,11 +206,8 @@ def classify_header(rel, name):
 
 
 def _locate_scan_root(repo_root):
-    """定位源码根下的 include/cxx14（兼容新/旧布局）。"""
-    inc_root = os.path.join(repo_root, "include", "cxx14")
-    if not os.path.isdir(inc_root):
-        inc_root = os.path.join(repo_root, "src", "include", "cxx14")
-    return inc_root
+    """定位源码根下的 include/cxx14。"""
+    return os.path.join(repo_root, "include", "cxx14")
 
 
 def _load_scan_units(inc_root):
@@ -257,7 +241,7 @@ def _scan_includes(units):
 
 
 def _scan_tokens(units):
-    """S2：libstdc++ 专有宏/名字（历史兼容层删除后全仓零容忍）。"""
+    """S2：libstdc++ 专有宏/名字（全仓零容忍）。"""
     bad_tok = []
     for rel, _raw, code in units:
         if rel in GNU_STYLE_OWNERS:
@@ -462,15 +446,12 @@ def _is_mingw(cxx):
 def classify_link_symbols(uniq, mingw):
     """S7 未定义符号分类：返回 (bad, klass, hint)。
 
-    区分「真实宿主符号泄漏」与「宿主标准库实现差异（C 类未验证）」：
-      * ``__gnu_cxx`` / ``_GLIBCXX`` 等 libstdc++ **专有扩展**符号：任何平台
-        都是真实违规（A，必须修代码）；
-      * 其它 ``_ZSt*`` / ``_ZNSt*`` 标准实现符号：Linux/gcc/clang 上伞头 TU
-        应为 0（出现即回归，A）；MinGW-w64 宿主 libstdc++ 的 <string> 内联
-        实例化口径不同（gcc16.2 实测：error 模块虚函数体里的 std::string
-        构造会引用 _ZNSt7__cxx11...basic_string::_M_create / _ZSt19__throw_
-        logic_error），属**宿主实现差异、当前环境无法交叉验证**，登记 C 类
-        未验证、不判门禁 FAIL（矩阵 C-6/R33）。
+    ``__gnu_cxx`` / ``_GLIBCXX`` 等 libstdc++ 专有扩展符号在任何平台都是真实
+    违规（A）；其它 ``_ZSt*`` / ``_ZNSt*`` 标准库实现符号在 Linux/gcc/clang 上
+    应为 0（出现即回归，A），MinGW-w64 宿主 libstdc++ 的 <string> 内联实例化
+    口径不同（如 std::string 构造会引用 _ZNSt7__cxx11...basic_string::_M_create
+    / _ZSt19__throw_logic_error），属宿主实现差异，登记 C 类未验证、不判门禁
+    FAIL。
     """
     banned = sorted(set(s for s in uniq if LINK_BANNED_RE.search(s)))
     stdimpl = sorted(set(s for s in uniq if LINK_STDIMPL_RE.search(s)))
@@ -694,10 +675,9 @@ def _s12_positive(cxx, inc, tmpdir, results):
 def single_order_check(repo_root, cxx, results, tmpdir):
     """S12：原子层「单一内存序 seq_cst + C++14 volatile 重载」政策门禁。
 
-    政策（用户 2026-12-01 决策 v1，1.1.4 补充 volatile）：原子模块只提供
-    seq_cst 语义，不提供 memory_order 类型/全部 order 形参/全部 *_explicit
-    函数/公开 fence；同时按 C++14 提供 volatile/const volatile 原子重载
-    （C++20 才废弃）。本检查三部分：
+    原子模块只提供 seq_cst 语义，不提供 memory_order 类型/order 形参/
+    *_explicit 函数/公开 fence；同时按 C++14 提供 volatile/const volatile
+    重载（C++20 才废弃）。检查三部分：
       1) 静态：头文件中不得出现 memory_order* 标识符、atomic_*_explicit 名称、
          atomic_thread_fence/atomic_signal_fence；
       2) 负向编译：传 order 实参 / explicit 函数 / fence 必须编译失败；
@@ -725,9 +705,9 @@ def single_order_check(repo_root, cxx, results, tmpdir):
 def header_selfcontained_check(repo_root, cxx, results, tmpdir):
     """S11：逐头自足性——每个 .hpp 单独 include 编译必须 0 警告 0 错误。
 
-    范围：include/cxx14/**/*.hpp（含 detail 内部头）。检查头是否漏包含
-    自己用到的依赖（历史上 condition_variable 漏 mutex、uses_allocator 漏
-    addressof 所在头，只有包含顺序正确时才编过；跨标准库/包含顺序变化即暴露）。
+    范围：include/cxx14/**/*.hpp（含 detail 内部头），确保头文件不依赖包含
+    顺序或隐式前置头。平台专属头命中 #error 守卫时登记 C 类未验证；Windows
+    专属头另由 S11b/S11c 交叉/原生验证。
     """
     inc_root = os.path.join(repo_root, "include", "cxx14")
     base = os.path.dirname(inc_root)
@@ -809,16 +789,12 @@ def _mingw_extra_flags():
 
 
 def _windows_cross_check(repo_root, results, tmpdir):
-    """S11b：用 mingw-w64 目标实际编译 3 个 Windows OS 专属头。
+    """S11b：用 mingw-w64 交叉编译 3 个 Windows OS 专属头。
 
-    （MSVC 编译器专属头 msvc_atomic.hpp 由 S11c 的 MSVC 原生验证负责：
-     mingw-w64 的 <intrin.h> 缺 `_InterlockedExchange8` 等 MSVC 内建，按设计无法编译它。）
-
-    真实结果分类（未验证=FAIL，不 PASS）：
-      * 编译通过且 0 告警：PASS；
-      * 编译通过但有告警：FAIL（记录告警原文）；
-      * 命中平台守卫 #error：未验证=FAIL；
-      * 无 mingw 编译器：未验证=FAIL（给出安装/环境变量契约）。
+    MSVC 专属头 msvc_atomic.hpp 由 S11c 负责：mingw-w64 的 <intrin.h> 缺
+    `_InterlockedExchange8` 等 MSVC 内建，按设计无法编译它。真实结果分类：
+    编译通过且 0 告警 PASS；有告警或错误 FAIL；命中平台守卫 #error 或缺少
+    mingw 编译器登记 C 类未验证（按 FAIL 记录，不 PASS）。
     """
     cxx = _find_mingw_cxx()
     label = "S11b Windows OS 专属头 mingw-w64 交叉编译（真实结果，未验证=FAIL）"
@@ -870,11 +846,10 @@ def _sha256_file(path):
 
 
 def _msvc_toolchain_usable(cxx, tmpdir):
-    """判断找到的 cl/clang-cl 是否具备**可用的 MSVC 标准库**。
+    """判断找到的 cl/clang-cl 是否具备可用的 MSVC 标准库。
 
-    Linux 上的 clang-cl（LLVM 自带）能识别 /nologo 但找不到 MSVC 的 <cstddef>，
-    用它验证 msvc_atomic 只会得到 "file not found" 的假失败 —— 必须视为不可用并
-    回落到原生证据路径，否则会把"环境缺头"误报成 A 类真实违规。
+    Linux 上的 clang-cl 能识别 /nologo 但找不到 MSVC 的 <cstddef>，用它验证
+    只会得到 "file not found" 的假失败，因此视为不可用并回落到原生证据路径。
     """
     tu = os.path.join(tmpdir, "msvc_usable.cpp")
     open(tu, "w", encoding="utf-8").write(
@@ -890,7 +865,7 @@ def _msvc_toolchain_usable(cxx, tmpdir):
 
 
 def _msvc_evidence_path(repo_root):
-    """证据文件与本脚本同目录（gates/），不依赖 --repo 的新/旧布局。"""
+    """证据文件固定在本脚本目录的 config/ 下，不依赖 --repo 布局。"""
     return os.path.join(os.path.dirname(os.path.abspath(__file__)),
                         MSVC_EVIDENCE_NAME)
 
@@ -1114,9 +1089,9 @@ def _libcxx_run_smoke(results, label, cxx, inc, libdir, tmpdir):
 def libcxx_cross_check(results, tmpdir):
     """S10：libc++/libc++abi 交叉验证（可选，CXX14_LIBCXX_ROOT 指定前缀）。
 
-    libc++ 头/库不是系统安装也能验证：把 libc++-dev / libc++1 的 .deb 用
-    dpkg-deb -x 解包到某前缀后，设置 CXX14_LIBCXX_ROOT=<前缀> 即可。
-    该检查用 clang++（唯一支持 -stdlib=libc++ 的驱动）编译一个冒烟程序并运行。
+    可将 libc++-dev / libc++1 的 .deb 用 dpkg-deb -x 解包到某前缀后设置
+    CXX14_LIBCXX_ROOT=<前缀>；用 clang++（唯一支持 -stdlib=libc++ 的驱动）
+    编译并运行冒烟程序。未验证登记 C 类。
     """
     label = "S10 libc++/libc++abi 交叉验证（真实结果，未验证=FAIL）"
     root = _find_libcxx_root()
@@ -1258,10 +1233,9 @@ def selftest():
 def main():
     configure_stdio()
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("--repo", default=None, help="仓库根或 src 目录")
+    ap.add_argument("--repo", default=None, help="仓库根")
     ap.add_argument("--cxx", default=None, help="编译器（默认自动探测）")
     ap.add_argument("--json", default=None, help="写出 JSON 结果")
-    ap.add_argument("--gate", action="store_true", help="门禁模式（退出码非 0 即失败）")
     ap.add_argument("--strict-c", dest="strict_c", action="store_true",
                     help="C 类纯环境未验证也计 FAIL（默认登记明细、不计 FAIL；"
                          "有完整交叉工具链的机器使用）")
@@ -1315,8 +1289,7 @@ def main():
     if args.json:
         open(args.json, "w", encoding="utf-8").write(
             json.dumps({"rows": results.rows}, ensure_ascii=False, indent=2))
-    rc = results.summary(strict_c=args.strict_c)
-    return rc if args.gate else rc
+    return results.summary(strict_c=args.strict_c)
 
 
 if __name__ == "__main__":

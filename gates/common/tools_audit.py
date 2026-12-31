@@ -1,47 +1,29 @@
 #!/usr/bin/env python3
 """gates/ 代码质量审计（CPD 重复代码 + PMD-lite 静态检查）。
 
-背景
-    门禁工具本身也是代码：散落的复制粘贴会随规则演进分叉，过长/过深/高复杂的
-    函数会让门禁难以复核。本工具对 `gates/*.py`（入口脚本；`gates/common/gate/` 是
-    有意的共享框架，不计入 CPD）做两类审计：
+审计范围：
+  * CPD：跨文件重复块。优先外部 ``jscpd``（阈值 --min-lines 8 --min-tokens 100），
+    其次 ``pmd cpd --language python``；均缺失时显式 SKIP（退出码 77），不算 PASS。
+    只检查入口脚本，不含 gate/ 共享框架。
+  * PMD-lite（Python AST）：函数长度（>80 行）、圈复杂度（>12）、控制流嵌套（>4）、
+    裸 ``except:``、``eval()``/``exec()``、通配 import、跨文件同名同体函数、
+    超长行（>100 字符）、语法错误。
 
-    CPD（Copy/Paste Detection）
-      优先调用外部 `jscpd`（跨文件重复块；阈值 `--min-lines 8 --min-tokens 100`）；
-      `jscpd` 缺失时尝试 `pmd cpd --language python`；都缺失时该子检查显式 SKIP
-      （不算 PASS；整体退出 77 = CTest SKIP）。
+例外：``gates/common/config/tools_audit.json`` 可按「文件 + 规则」登记可审计例外
+（必须写理由，仅 ``--profile gate`` 生效）。
 
-    PMD-lite（Python AST）
-      * PMD-FUNC-LEN    函数过长（> 80 行）；
-      * PMD-COMPLEXITY  圈复杂度高（if/for/while/except/bool-op 计数 > 12）；
-      * PMD-NESTING     控制流嵌套过深（> 4）；
-      * PMD-BARE-EXCEPT 裸 `except:`；
-      * PMD-EVAL        `eval()`/`exec()`；
-      * PMD-WILDCARD-IMPORT  `from x import *`；
-      * PMD-DUP-FUNC    完全同名同体的函数体跨文件重复；
-      * PMD-LONG-LINE   超长行（> 100 字符）；
-      * PMD-PARSE       Python 语法错误（无法审计）。
+profile：
+  * ``gate``（默认）：按阈值判定生产工具，应用例外；
+  * ``report``：打印全量清单（含例外项），违规不判失败；
+  * ``tests``：审计 ``gates/common/tests``，同一组阈值，无例外。
 
-例外口径
-    `gates/common/config/tools_audit.json` 可按「文件 + 规则」登记可审计例外（必须写
-    理由，只对 `--profile gate` 生效）。例外用于既有大工具的存量超标；本轮修订
-    过的工具必须修到通过（不得靠例外掩盖）。
+用法：
+  python3 gates/common/tools_audit.py --repo .
+  python3 gates/common/tools_audit.py --repo . --profile report
+  python3 gates/common/tools_audit.py --selftest
 
-profile
-    `--profile gate`（默认）按阈值判定生产 tools；`--profile report` 打印
-    全量清单（含例外项），不判定失败；`--profile tests` 用同一组阈值审计
-    `gates/common/tests`（测试代码门禁，无例外）。
-
-用法
-    python3 gates/common/tools_audit.py --repo . --gate
-    python3 gates/common/tools_audit.py --repo . --profile report
-    python3 gates/common/tools_audit.py --selftest
-退出码：0 = 通过；1 = 有违规；2 = 用法/环境错误；77 = CPD 工具缺失而 SKIP。
-CPD 外部工具（jscpd / pmd cpd）缺失时**不判失败**：显式打印 SKIP，退出码 77
-（CTest `SKIP_RETURN_CODE 77` → Skipped）；`--cpd-missing-ok` 时改回 0，供没有
-`SKIP_RETURN_CODE` 的旧 CTest（< 3.9）使用。工具存在时仍按重复块严格判 FAIL。
+退出码：0 通过；1 违规；2 用法/环境错误；77 CPD 工具缺失（SKIP）。
 """
-from __future__ import print_function
 
 import argparse
 import ast
@@ -115,21 +97,8 @@ def iter_functions(tree):
             yield node
 
 
-def _end_line(node):
-    """函数结束行号：Python 3.8+ 用 end_lineno；3.5/3.6/3.7 回退为子树最大行号。"""
-    end = getattr(node, "end_lineno", None)
-    if end:
-        return end
-    last = node.lineno
-    for sub in ast.walk(node):
-        line = getattr(sub, "lineno", None)
-        if line and line > last:
-            last = line
-    return last
-
-
 def func_length(node):
-    return _end_line(node) - node.lineno + 1
+    return node.end_lineno - node.lineno + 1
 
 
 def complexity(node):
@@ -171,29 +140,10 @@ def max_nesting(func):
 
 
 def _is_docstring(stmt):
-    """是否为字符串字面量语句（docstring）。
-
-    兼容三代 AST 形态：Python 3.5/3.6 的 ast.Str（3.8 起已废弃）、3.8+ 的
-    ast.Constant；ubuntu16 的 python3.5 没有 ast.Constant，直接引用会
-    AttributeError（C-5/R32）。
-    """
-    if not isinstance(stmt, ast.Expr):
-        return False
-    value = stmt.value
-    constant = getattr(ast, "Constant", None)
-    if constant is not None and isinstance(value, constant):
-        return isinstance(value.value, str)
-    str_node = getattr(ast, "Str", None)
-    return str_node is not None and isinstance(value, str_node)
-
-
-def _module_dump(body):
-    """函数体 AST 文本：兼容 Python 3.5（ast.Module 无 type_ignores 字段）。"""
-    try:
-        module = ast.Module(body=body, type_ignores=[])
-    except TypeError:
-        module = ast.Module(body=body)
-    return ast.dump(module)
+    """是否为字符串字面量语句（docstring）。"""
+    return (isinstance(stmt, ast.Expr)
+            and isinstance(stmt.value, ast.Constant)
+            and isinstance(stmt.value.value, str))
 
 
 def normalized_body(func):
@@ -201,7 +151,7 @@ def normalized_body(func):
     body = list(func.body)
     if body and _is_docstring(body[0]):
         body = body[1:]
-    return _module_dump(body)
+    return ast.dump(ast.Module(body=body, type_ignores=[]))
 
 
 def _function_rules(rel, tree, th):
@@ -334,7 +284,7 @@ def run_cpd(tools_dir, th, ignore_tests=True):
     pmd = _find_external(("pmd",))
     if pmd:
         return _cpd_pmd(pmd, tools_dir, th)
-    return "SKIP", "未找到外部 CPD 工具（jscpd / pmd cpd）：本轮不判定重复代码"
+    return "SKIP", "未找到外部 CPD 工具（jscpd / pmd cpd）：不判定重复代码"
 
 
 def load_exceptions(root):
@@ -348,25 +298,6 @@ def load_exceptions(root):
         for rule in item.get("rules", []):
             out[(item["path"], rule)] = item.get("reason", "")
     return out
-
-
-CPD_MISSING_EXIT_DEFAULT = EXIT_SKIP
-
-
-def load_cpd_policy(root):
-    """读取 CPD 缺失处置策略（gates/common/config/tools_audit.json 的 cpd 段）。"""
-    path = os.path.join(root, EXCEPTIONS_REL)
-    policy = {"missing_tool_exit_code": CPD_MISSING_EXIT_DEFAULT}
-    if not os.path.isfile(path):
-        return policy
-    try:
-        data = load_json(path)
-    except Exception:
-        return policy
-    cpd = data.get("cpd") or {}
-    if isinstance(cpd.get("missing_tool_exit_code"), int):
-        policy["missing_tool_exit_code"] = cpd["missing_tool_exit_code"]
-    return policy
 
 
 def evaluate(root, profile_name, do_cpd=True):
@@ -406,7 +337,6 @@ def evaluate(root, profile_name, do_cpd=True):
             "pmd_files": len(scan_files),
             "violations": violations,
             "excepted": excepted, "cpd": (cpd_state, cpd_detail),
-            "cpd_policy": load_cpd_policy(root),
             "thresholds": th}
 
 def _rule_label(rule, th):
@@ -452,12 +382,8 @@ def _report_cpd(payload):
     return 1
 
 
-def print_report(payload, skip_exit_code=None):
-    """打印 PASS/FAIL/SKIP 行与统一小结；返回退出码。
-
-    ``skip_exit_code``：CPD 工具缺失（SKIP）时的退出码；None = 用 config 的
-    ``cpd.missing_tool_exit_code``（默认 77）。
-    """
+def print_report(payload):
+    """打印 PASS/FAIL/SKIP 行与统一小结；返回退出码。"""
     print("== gates/ 质量审计（CPD + PMD-lite；profile=%s）" % payload["profile"])
     print("   审计目录：%s（%d 个入口脚本 + gate/ 共享框架 %d 个；"
           "CPD 只查入口脚本）"
@@ -479,15 +405,9 @@ def print_report(payload, skip_exit_code=None):
               % (len(payload["violations"]), len(payload["excepted"])))
         return EXIT_FAIL if payload["profile"] in ("gate", "tests") else EXIT_OK
     if payload["cpd"][0] == "SKIP":
-        if skip_exit_code is None:
-            skip_exit_code = payload.get("cpd_policy", {}).get(
-                "missing_tool_exit_code", CPD_MISSING_EXIT_DEFAULT)
         print("\n小结：SKIP（CPD 工具缺失，未判定重复代码；PMD-lite 0 违规）"
-              "；退出码 %d%s"
-              % (skip_exit_code,
-                 "" if skip_exit_code != EXIT_OK else
-                 "（--cpd-missing-ok：旧 CTest 无 SKIP_RETURN_CODE）"))
-        return skip_exit_code
+              "；退出码 %d" % EXIT_SKIP)
+        return EXIT_SKIP
     print("\n小结：PASS（PMD-lite 0 违规；CPD 无重复块；例外 %d 条）"
           % len(payload["excepted"]))
     return EXIT_OK
@@ -605,21 +525,17 @@ def _selftest_rules(checks):
 
 
 def _selftest_cpd_exit(checks):
-    """CPD 工具缺失的退出码契约：默认 77（SKIP），--cpd-missing-ok 时 0。"""
+    """CPD 工具缺失的退出码契约：固定 77（SKIP）。"""
     import contextlib
     import io
     payload = {"profile": "gate", "tools_dir": "gates", "files": 1,
                "pmd_files": 1, "violations": [], "excepted": [],
                "cpd": ("SKIP", "未找到外部 CPD 工具（jscpd / pmd cpd）"),
-               "cpd_policy": {"missing_tool_exit_code": EXIT_SKIP},
                "thresholds": GATE_THRESHOLDS}
     with contextlib.redirect_stdout(io.StringIO()):
         default_rc = print_report(payload)
-        ok_rc = print_report(payload, skip_exit_code=EXIT_OK)
-    checks.expect("CPD 工具缺失默认 SKIP 退出码 77", default_rc == EXIT_SKIP,
+    checks.expect("CPD 工具缺失 SKIP 退出码 77", default_rc == EXIT_SKIP,
                    "rc=%d" % default_rc)
-    checks.expect("CPD 工具缺失 --cpd-missing-ok 退出码 0",
-                   ok_rc == EXIT_OK, "rc=%d" % ok_rc)
 
 
 def run_selftest():
@@ -652,16 +568,10 @@ def main():
                     "通配 import/重复函数体/超长行）")
     ap.add_argument("--repo", default=None,
                     help="仓库根（默认：本工具上一级）")
-    ap.add_argument("--gate", action="store_true",
-                    help="门禁模式（违规退出 1；CPD 工具缺失退出 77）")
     ap.add_argument("--profile", choices=("gate", "report", "tests"),
                     default="gate",
                     help="gate：生产工具门禁；report：全量清单；"
                          "tests：gates/common/tests 测试代码门禁（无例外）")
-    ap.add_argument("--cpd-missing-ok", dest="cpd_missing_ok",
-                    action="store_true",
-                    help="CPD 外部工具缺失时退出 0（打印 SKIP），供无 "
-                         "SKIP_RETURN_CODE 的旧 CTest 使用；有工具时仍严格判定")
     ap.add_argument("--selftest", action="store_true",
                     help="合成树自检（不扫描真实仓库）")
     args = ap.parse_args()
@@ -669,8 +579,7 @@ def main():
         return run_selftest()
     layout = resolve_repo(args.repo or ".", PROF.package, tool="tools_audit")
     payload = evaluate(layout.root, args.profile)
-    skip_exit_code = EXIT_OK if args.cpd_missing_ok else None
-    return print_report(payload, skip_exit_code=skip_exit_code)
+    return print_report(payload)
 
 
 if __name__ == "__main__":

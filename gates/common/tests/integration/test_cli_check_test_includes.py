@@ -3,7 +3,6 @@
 只通过命令行入口验证退出码、违规明细定位（文件:行号）与 ``--selftest``。
 """
 
-from __future__ import print_function
 
 import os
 from support import load_profile as _profile

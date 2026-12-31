@@ -4,7 +4,6 @@ The clang-query / clang / compile_commands interactions are faked through
 ``gate.proc`` wrapper monkeypatching and ``tmp_path``: no real compiler is
 required.
 """
-from __future__ import print_function
 
 import json
 import os
@@ -14,33 +13,11 @@ import sys
 import types
 
 import pytest
+from support import load_tool
 from support import write_text as _write
 
-_GATES_DIR = os.path.dirname(os.path.dirname(os.path.dirname(
-    os.path.dirname(os.path.abspath(__file__)))))
-_TOOLS_DIR = os.path.join(_GATES_DIR, "header_invocation")
-
-
-def _load_tool_module():
-    """Import ``gates/header_invocation/api_guard.py`` under its mandated coverage source name."""
-    import importlib.util
-
-    path = os.path.join(_TOOLS_DIR, "api_guard.py")
-    spec = importlib.util.spec_from_file_location("gates/header_invocation/api_guard.py", path)
-    removed = [entry for entry in sys.path
-               if os.path.abspath(entry or os.curdir) == _TOOLS_DIR]
-    for entry in removed:
-        sys.path.remove(entry)
-    try:
-        module = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(module)
-    finally:
-        for entry in removed:
-            sys.path.insert(0, entry)
-    return module
-
-
-api_guard = _load_tool_module()
+api_guard = load_tool(
+    "api_guard.py", "gates/header_invocation/api_guard.py", isolate_dir=True)
 
 
 def _touch_executable(path):
@@ -49,7 +26,7 @@ def _touch_executable(path):
     return str(path)
 
 
-class _FakeProc(object):
+class _FakeProc:
     """Minimal ``gate.proc.Proc`` double (communicate / kill / returncode)."""
 
     def __init__(self, output=b"", returncode=0, communicate_error=None):
@@ -71,7 +48,7 @@ class _FakeProc(object):
         self.killed = True
 
 
-class _FakeStart(object):
+class _FakeStart:
     """``gate.proc.start`` replacement recording commands and returning a proc."""
 
     def __init__(self, proc_factory):
@@ -198,7 +175,7 @@ def test_parse_compile_db_clang_cl_command(tmp_path):
     flags, source = api_guard.parse_compile_db(path)
     assert source == "win.cpp"
     assert flags == [
-        "-D_WIN32", "-D_WIN64", "-I", "inc",
+        "-D_WIN32", "-D_WIN64", "-I", "inc", "-std=c++98",
         "-fms-compatibility", "-fms-another", "-U", "LEGACY",
         "-Iinline-inc", "-Dinline-def", "-Uinline-undef",
     ]
@@ -682,7 +659,7 @@ def test_write_creates_parent_dirs(tmp_path, monkeypatch):
 def test_rejects_unknown_allowlist(monkeypatch):
     assert api_guard._rejects_unknown_allowlist() is True
 
-    class _FakeParser(object):
+    class _FakeParser:
         def parse_args(self, argv):
             return types.SimpleNamespace()
 
@@ -851,7 +828,7 @@ def test_main_pipeline_pass(monkeypatch, tmp_path, capsys):
 
 
 def test_main_pipeline_violation(monkeypatch, tmp_path):
-    _main_argv(monkeypatch, ["--gate"])
+    _main_argv(monkeypatch, [])
     violation = {"rule": "r1", "query": "q", "probe": "u", "kind": "include",
                  "file": "cxx14/bad.hpp", "line": 1, "col": 2, "owned": False,
                  "expansions": [], "reason": "why"}

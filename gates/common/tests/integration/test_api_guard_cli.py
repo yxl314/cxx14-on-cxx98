@@ -3,7 +3,6 @@
 The synthetic repo contains no real headers; ``clang-query`` and the Windows
 ``clang`` driver are tiny fake executables, so no compiler is required.
 """
-from __future__ import print_function
 
 import json
 import os

@@ -1,18 +1,16 @@
 """项目档案（project profile）：工具与项目事实之间的唯一数据通道。
 
-包层（layout/source/results/...）保持零项目专有名词；工具需要的
-「包名/模块清单/目录名/测试命名前缀」等项目数据都从这里取。
+框架层保持零项目专有名词；工具所需的包名、模块清单、目录与测试约定均来自
+``gate/profiles/<name>.json``。
 
-解析顺序（``load``）：
-  1. 显式入参：档案名或 JSON 文件路径；
+加载顺序（``load``）：
+  1. 显式入参（档案名，或含路径分隔符/``.json`` 的路径）；
   2. 环境变量 ``CXXGATE_PROFILE``；
   3. ``<repo>/gates/common/gate/profiles/<name>.json``；
   4. 内置档案目录 ``gate/profiles/<name>.json``（默认 cxx14）。
 
-新项目接入：写一份自己的 ``profiles/<name>.json`` 并以 ``--profile``
-或环境变量指向它即可，不需要改工具代码。
+新项目写一份自己的 ``profiles/<name>.json``，通过档案名或环境变量指向即可。
 """
-from __future__ import print_function
 
 import os
 
@@ -37,7 +35,7 @@ _DEFAULTS = {
 }
 
 
-class Profile(object):
+class Profile:
     """只读项目档案；``get(key, default=None)`` 访问原始键。"""
 
     def __init__(self, name, data, path=""):
@@ -87,7 +85,7 @@ class Profile(object):
         return self._d["version_macro_prefix"]
 
     def test(self, key, default=None):
-        """test.* 子表（CTest 命名/登记等项目约定）。"""
+        """test.* 子表（测试目录/命名等项目约定）。"""
         return self._d["test"].get(key, default)
 
 

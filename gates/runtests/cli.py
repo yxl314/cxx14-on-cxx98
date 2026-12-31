@@ -1,37 +1,25 @@
-"""cli —— `python3 gates/runtests <子命令>` 的参数装配与流程编排。
+"""`python3 gates/runtests <子命令>` 的命令行装配与流程编排。
 
 子命令
-    build  按 组合 × 位数 × 优化档 编译（ combos 间串行、combo 内 -jN）
-    test   对已构建的 combos 跑 ctest（默认 case 级全局核预算并发）
+    build  按组合 × 位数 × 优化档编译（combo 间串行，combo 内 -jN）
+    test   对已构建的 combo 跑 ctest（默认 case 级全局并发）
     run    build + test 一体
-    list   列 builddir 下各 combo 的 state（源标识/编译器/时间/上次 rc）
-    clean  删 builddir（必须 --yes）
+    list   列出 builddir 下各 combo 的 state
+    clean  删除 builddir（必须 --yes）
 
-`-- <透传>`：命令行之后的第一个独立 `--` 之后的所有参数**原样**追加到
-cmake configure 参数尾部（逃生口，如 `-DCMAKE_AR=...`）。本工具不解析、
-不校验其内容——这是刻意的：任何版本 cmake 的新旗标都不该被本工具挡住。
+`-- <透传>`：第一个独立 `--` 之后的参数原样追加到 cmake configure 参数
+末尾，不解析、不校验。
 
-`--san`：sanitizer 通道（build/test/run 通用），取值 `asan,ubsan` 逗号
-子集（默认空=关闭）。非空时 FLAGS_RELEASE 追加 `-fsanitize=…
--fno-omit-frame-pointer -g` 且 **linker 同步注入**同一条 -fsanitize 串；
-combo 名加 `-san` 后缀（sanitizer 产物与普通格目录分开，混用会假绿/
-假红），精确子集记进 state.json 的 `san` 字段。MSVC/cl 面直接拒绝
-（cl sanitizer 不在承诺面）。test 阶段对 san 格注入 UBSAN_OPTIONS/
-ASAN_OPTIONS 环境（见 runner 模块头）。
+`--san`：build/test/run 通用的 sanitizer 通道，取值 asan/ubsan 逗号子集。
+非空时追加编译与 linker 旗标，combo 名加 `-san` 后缀，精确子集写入
+state.json；MSVC/cl 直接拒绝。运行环境注入见 runner 模块头。
 
-宿主要件类的**已知局限**（`--san asan --bits 32` 需另装 32 位版 asan
-运行库；`--cxx clang*` × Windows MSVC-ABI 需在 vcvars 环境内运行）写在
-builder 模块头，两处不重复维护。
+`--combos` 点名复跑时按该格 state 的 `cxx_path` 复原原始驱动
+（recover_driver）；参数展开路径以本次 --cxx 为准。
 
-驱动的口径：目录名只带短别名，所以 `--combos` 点名复跑会按该格 state 的
-`cxx_path` 把原始驱动（绝对路径/wrapper）复原回来，cfg 行与实际
-`-DCMAKE_CXX_COMPILER=` 用的是同一支（见 recover_driver）；参数展开那条
-路（`--cxx`）以本次输入为准。
-
-退出码：0 全绿；1 有红格（fail-soft，红格不中断其它格）；2 用法/环境错误。
+退出码：0 全绿；1 有失败格（fail-soft，失败格不中断其它格）；2 用法/环境错误。
 """
 
-from __future__ import absolute_import
 
 import argparse
 import os
@@ -60,7 +48,7 @@ def say(text):
 
 
 def default_jobs():
-    """默认总核预算 = CPU 核数（py2.7 用 multiprocessing.cpu_count）。"""
+    """默认总核预算 = CPU 核数。"""
     try:
         import multiprocessing
         return max(1, multiprocessing.cpu_count())
@@ -71,8 +59,7 @@ def default_jobs():
 def split_passthrough(argv):
     """把 argv 切成 (给 argparse 的部分, `--` 之后的透传部分)。
 
-    自己切而不用 argparse 的 REMAINDER：argparse 会把独立的 `--` 吃掉，
-    且不同 Python 版本对它处理不一致（py2.7 与 3.14 实测行为有别）。
+    自己切而不用 argparse 的 REMAINDER：argparse 会把独立的 `--` 吃掉。
     """
     argv = list(argv)
     if "--" in argv:
@@ -123,7 +110,7 @@ def _add_build_args(parser):
 
 
 def _add_san_arg(parser):
-    """--san：build/test/run 共用（同一 parser 只挂一次，避免冲突）。"""
+    """--san：build/test/run 共用。"""
     parser.add_argument("--san", default="",
                         help="sanitizer 通道，逗号子集：asan,ubsan（默认"
                              "空=关闭）。FLAGS_RELEASE 追加 -fsanitize=…"
@@ -227,10 +214,10 @@ def resolve_paths(args):
 
 
 def combo_dir(bld_root, combo):
-    """单个 combo 的构建目录（名即目录名，一一对应便于人工进目录排查）。
+    """单个 combo 的构建目录（combo 名即目录名）。
 
-    combo 名由 combos.combo_name 生成时已保证不含分隔符/前导点；这里再挡
-    一次（防御式：宁可收敛名字也不把目录建到构建根外面，clean 会整树删）。
+    combo 名通常已由 combos.combo_name 收敛；这里再防一次分隔符与前导点，
+    避免目录落到构建根之外（clean 会整树删除）。
     """
     name = combo.name
     seps = [os.sep] + ([os.altsep] if os.altsep else [])
@@ -256,10 +243,10 @@ def discover_combos(bld_root):
 
 
 def check_states(pairs, want_src_id, strict, rep):
-    """test 前的 state 校验：不一致默认只**警告**；--strict-state 才判红。
+    """test 前的 state 校验：不一致默认警告；--strict-state 才判红。
 
-    判红的方式是把该行标 blocked（不跑它的用例），而不是中途退出——
-    矩阵驱动器必须一次跑完给出全貌（fail-soft），红项集中在退出码与表里。
+    判红通过将行标为 blocked（跳过其用例），不中途退出，保证矩阵一次
+    跑完并给出全貌。
     """
     by_name = dict((row.name, row) for row in rep.rows)
     bad = []
@@ -282,27 +269,11 @@ BuildPlan = namedtuple("BuildPlan",
 
 
 def recover_driver(combo, tc, bld):
-    """点名复跑时按该格 state 复原**原始驱动**；返回 Toolchain（可能换 exe）。
+    """点名复跑时按该格 state 的 `cxx_path` 复原原始驱动；返回 Toolchain。
 
-    成因：构建目录名只带短别名（combos.alias_for_spec 的产物），所以
-    `--combos g++-64-O2` 复跑只能按别名重解 → 拿到裸别名 `g++`。原始
-    `--cxx` 给的是绝对路径/wrapper 的机器（w11 注记）上，cfg 行与实际
-    `-DCMAKE_CXX_COMPILER=` 会一起从 `/path/to/g++` 退化成 `g++`：显示
-    口径失真只是表象，真下发给 cmake 的编译器也跟着换了。
-
-    复原只在三个条件同时成立时发生（三个都是事实核对，不猜）：
-      1. 本次是 **--combos 点名**（--cxx/--bits/--opt 那条链路上 spec 本来
-         就在，不需要复原；`--cxx` 的默认值是 g++，所以不能拿它是否为空来
-         判断「用户是否显式指定」）；
-      2. state 里的 cxx_path 是这台机器上真实存在的文件；
-      3. 它的短别名与这一格同名（防止目录被手工挪用过、换过编译器）。
-    与既有语义对齐：`--combos` 本来就**忽略** `--cxx/--bits/--opt`（见
-    help），所以点名时即使同时给了 --cxx 也照样按 state 复原。要换一支
-    编译器重跑同一格，走参数展开那条路（`--cxx X --bits --opt`），或先
-    删掉该格的 .rt-state.json。
-
-    命中时把说明挂到 Toolchain.notes（换编译器是矩阵里最需要被看见的事
-    之一），由 build_one 跟着自己那一格输出。
+    构建目录名只含短别名，`--combos` 点名复跑若只按别名解析会退化为裸
+    命令名。当 state 记录的驱动路径存在，且其短别名与当前 combo 一致时，
+    改用该路径并附加说明；参数展开路径（--cxx/--bits/--opt）不调用此函数。
     """
     state = state_mod.read_state(bld)
     if not state:
@@ -321,12 +292,11 @@ def recover_driver(combo, tc, bld):
 def plan_toolchains(combos, san, pre_hook, bld_root=None, from_names=False):
     """逐 combo 解析工具链；返回 ({combo 名: Toolchain}, 错误消息或 None)。
 
-    先解析后执行的分工：别名冲突/路径不存在/san×cl 不支持都是**参数级**
-    错误，必须在开跑前退码 2（否则矩阵跑到一半才炸出半串红格）；MSVC 缺
-    pre-hook 只是**警告**，因为用户可能已经在 Developer 命令行里跑了。
+    参数级/环境级错误（别名冲突、路径不存在、san×cl 不支持、cmake 缺失）
+    在开跑前以退出码 2 返回；MSVC 缺 pre-hook 只警告，因为用户可能已在
+    Developer 命令行环境中运行。
 
-    bld_root + from_names 同时给出（= --combos 点名复跑）才做 state 驱动
-    复原，见 recover_driver；参数展开那条路不动，用户当场给的 spec 优先。
+    bld_root 与 from_names 同时给出（--combos 点名）时才做 state 驱动复原。
     """
     toolchains = {}
     for combo in combos:
@@ -349,8 +319,7 @@ def plan_toolchains(combos, san, pre_hook, bld_root=None, from_names=False):
 def build_plan(args):
     """算齐 build 的全部前置决定项；返回 (BuildPlan 或 None, 码或 None)。
 
-    所有**参数级/环境级**判定集中在这里：一旦进入执行阶段就该 fail-soft
-    跑完整张矩阵（红格不中断其它格），不该再因「参数写错」中途退出。
+    参数级/环境级判定集中在此；进入执行阶段后即按 fail-soft 跑完整张矩阵。
     """
     root, bld_root, logs = resolve_paths(args)
     san, san_err = toolchain.parse_san(getattr(args, "san", ""))
@@ -453,11 +422,10 @@ def do_build(args, extra):
 
 
 def select_test_pairs(args, bld_root):
-    """test 子命令的选格：--all 扫盘 / --combos 点名；返回 (pairs, 码或None)。
+    """test 子命令的选格：--all 扫盘 / --combos 点名；返回 (pairs, 码或 None)。
 
-    点名 + --san 时把 san 开关位套到每格，定位 `<combo>-san` 目录（与
-    build 侧同一个拼接入口，两阶段不会漂）；--all 扫出来的目录名本身就带
-    `-san` 位，所以不需要再给 --san。
+    点名 + --san 时把 san 开关位套到每格以定位 `<combo>-san` 目录；--all
+    扫出的目录名已带 -san 位，无需再给 --san。
     """
     san, san_err = toolchain.parse_san(getattr(args, "san", ""))
     if san_err:
@@ -480,7 +448,7 @@ def select_test_pairs(args, bld_root):
 
 
 def fill_row_from_state(row, state, logs, combo):
-    """把 state 里的历史 rc 与构建日志折进 ComboRow（test-only 复原）。"""
+    """把 state 中的 rc 与构建日志折进 ComboRow（test-only 复原）。"""
     rc = state.get("rc") or {}
     row.rc_cfg = rc.get("cfg")
     row.rc_build = rc.get("build")
@@ -492,10 +460,10 @@ def fill_row_from_state(row, state, logs, combo):
 
 
 def rows_from_states(pairs, logs):
-    """test-only：从各格 state 复原报告行（没构建成功就留 BUILD-FAILED 备注）。
+    """从各格 state 复原报告行（无 state 或构建失败都留 BUILD-FAILED 备注）。
 
-    没有 state = 这格从没 build 过；rc 不全 0 = 构建不可信。两种都在此
-    直接记 BUILD-FAILED，不让 ctest 去产生「N tests failed (Not Run)」。
+    无 state 表示这格未 build 过；rc 不全 0 表示构建不可信。两种情况都不
+    让 ctest 产生 Not Run 假象。
     """
     rep = report_mod.Report(logs=logs)
     for combo, bld in pairs:
@@ -570,7 +538,7 @@ def finish(args, rep, dry=False):
 
 
 def cmd_list(args, extra=None):
-    """`list` 子命令：扫 builddir 下各格的 state（extra 不用，签名统一）。"""
+    """`list` 子命令：列出 builddir 下各格的 state。"""
     _root, bld_root, _logs = resolve_paths(args)
     found = discover_combos(bld_root)
     if not found:
@@ -595,7 +563,7 @@ def cmd_list(args, extra=None):
 
 
 def cmd_clean(args, extra=None):
-    """`clean` 子命令：删整个 builddir（必须 --yes，签名与其余处理器一致）。"""
+    """`clean` 子命令：删除整个 builddir（必须 --yes）。"""
     _root, bld_root, _logs = resolve_paths(args)
     if not args.yes:
         say("[runtests] 拒绝删除 %s：clean 必须显式加 --yes（防误删）"
@@ -633,10 +601,9 @@ def tested_pairs(rep):
 
 
 def dry_run_pairs(args, bld_root):
-    """run --dry-run 的 test 段用哪几格：按同一套参数把 combo 名重算一遍。
+    """run --dry-run 的 test 段输入：按同一套参数重新展开 combo 名。
 
-    dry-run 不留任何产物可扫，只能重新展开一次参数；参数级校验已由
-    do_build 判过，这里的重复解析不会再报错（错误位忽略是刻意的）。
+    dry-run 不落盘，只能重新展开参数；参数级错误已由 do_build 检查过。
     """
     built, _err = combos_mod.resolve_combos(
         cxx=args.cxx, bits=args.bits, opt=args.opt,
@@ -680,13 +647,7 @@ CMD_HANDLERS = {
 
 
 def main(argv=None):
-    """入口：`--` 透传自切 → 解析 → **表驱动**分发到子命令处理器。
-
-    表驱动而不是 if 分发链：子命令每多一个，if 链就多一个分支（自家审计
-    gates/common/tools_audit.py 的 PMD-COMPLEXITY 正是按分支计数）；处理器
-    统一成 `handler(args, extra)` 后，加子命令只是往 CMD_HANDLERS 添一行，
-    而透传切分与帮助入口仍然只有一处。
-    """
+    """入口：切分 `--` 透传 → 解析参数 → 按 CMD_HANDLERS 表分发给子命令处理器。"""
     argv = list(sys.argv[1:] if argv is None else argv)
     head, extra = split_passthrough(argv)
     parser = build_parser()

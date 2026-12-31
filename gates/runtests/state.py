@@ -1,20 +1,13 @@
 """构建目录 provenance：`.rt-state.json` 读写与源标识校验。
 
-为什么要有 state
-    矩阵跑完隔天再 `test --combos ...` 时，构建目录可能是旧源 rev 编出来的；
-    直接跑 ctest 会把「旧二进制的结果」记到「当前源」头上。每个 combo 目录
-    落一份 state，test 阶段先比对 src_id，不一致就**警告**（默认继续跑，
-    因为交叉验证经常要在旧产物上复跑）；`--strict-state` 才判红阻断。
+每个 combo 目录记录构建时的源码标识（src_id）。test 前比对当前源，不一致
+默认只警告（允许在旧产物上复跑），`--strict-state` 才阻断。
 
-src_id 口径（低成本优先，不重算整树 md5）
-    1. git 仓库且 git 可用 → `git describe --always --dirty`（退回 rev-parse）
-    2. 否则读源根 `.rt-src-id` 文件（发布 tarball 里带一行即可）
-    3. 都没有 → "unknown"（校验降级为不比对，并提示）
+src_id 取值顺序：git describe --always --dirty → git rev-parse HEAD →
+源根 `.rt-src-id` 文件首行 → "unknown"（无法比对时跳过校验）。
 """
 
-from __future__ import absolute_import
 
-import io
 import json
 import os
 import time
@@ -41,7 +34,7 @@ def write_state(bld, state):
     ordered = dict((k, state.get(k)) for k in FIELDS if k in state)
     text = json.dumps(ordered, indent=2, sort_keys=True,
                       ensure_ascii=False) + "\n"
-    handle = io.open(tmp, "w", encoding="utf-8", newline="\n")
+    handle = open(tmp, "w", encoding="utf-8", newline="\n")
     try:
         handle.write(text)
     finally:
@@ -58,12 +51,12 @@ def read_state(bld):
     if not os.path.isfile(path):
         return None
     try:
-        handle = io.open(path, "r", encoding="utf-8")
+        handle = open(path, "r", encoding="utf-8")
         try:
             data = json.load(handle)
         finally:
             handle.close()
-    except (ValueError, OSError, IOError):
+    except (ValueError, OSError):
         return None
     if not isinstance(data, dict):
         return None
@@ -95,14 +88,14 @@ def source_id(root):
     marker = os.path.join(root, SRC_ID_FILE)
     if os.path.isfile(marker):
         try:
-            handle = io.open(marker, "r", encoding="utf-8")
+            handle = open(marker, "r", encoding="utf-8")
             try:
                 first = handle.read().strip().splitlines()
             finally:
                 handle.close()
             if first:
                 return first[0].strip()
-        except (OSError, IOError):
+        except OSError:
             pass
     return "unknown"
 

@@ -1,6 +1,5 @@
 """gates/common/tests shared fixtures."""
 
-from __future__ import print_function
 
 import os
 import shutil

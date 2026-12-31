@@ -2,7 +2,6 @@
 
 只使用 Python 标准库门禁，不依赖 clang/cmake 等真实外部工具。
 """
-from __future__ import print_function
 
 import json
 import os
@@ -92,7 +91,7 @@ def test_layer_guard_cli_fail_and_json(run_cli, tmp_path):
     repo, rules = make_layer_repo(tmp_path, bad=True)
     out_json = str(tmp_path / "layer.json")
     result = run_cli(["gates/header_invocation/layer_guard.py", "--repo", repo,
-                      "--rules", rules, "--gate", "--json", out_json])
+                      "--rules", rules, "--json", out_json])
     assert result.returncode == 1, result.stderr
     assert "L8_public_to_platform_internal" in result.stdout
     assert "L9_facade_to_backend" in result.stdout
@@ -142,7 +141,7 @@ def test_platform_guard_cli_fail_and_json(run_cli, tmp_path):
     repo = make_platform_repo(tmp_path, bad=True)
     out_json = str(tmp_path / "platform.json")
     result = run_cli(["gates/source_cross_platform/platform_guard.py", "--repo", repo,
-                      "--gate", "--json", out_json])
+                      "--json", out_json])
     assert result.returncode == 1, result.stderr
     assert "违规合计" in result.stdout
     assert "raw_macro" in result.stdout
@@ -177,11 +176,20 @@ def test_platform_guard_cli_missing_repo(run_cli, tmp_path):
     assert "platform_guard" in result.stderr
 
 
-def test_platform_guard_cli_old_layout(run_cli, tmp_path):
-    """旧布局 <repo>/src/include/<pkg> 也应能定位。"""
+def test_platform_guard_cli_old_layout_rejected(run_cli, tmp_path):
+    """旧布局 <repo>/src/include/<pkg> 应被拒绝。"""
     repo = tmp_path / "old-repo"
     _write(repo / "src" / "include" / "cxx14" / "demo" / "clean.hpp",
            "#include <cstddef>\n")
     result = run_cli(["gates/source_cross_platform/platform_guard.py", "--repo", str(repo)])
-    assert result.returncode == 0, result.stderr
-    assert os.path.join("src", "include") in result.stdout
+    assert result.returncode != 0
+    assert "无法定位仓库" in result.stderr
+
+
+def test_guard_clis_reject_removed_gate_flag(run_cli):
+    for tool in ("gates/header_invocation/layer_guard.py",
+                 "gates/header_invocation/api_guard.py",
+                 "gates/source_cross_platform/platform_guard.py"):
+        result = run_cli([tool, "--gate"])
+        assert result.returncode == 2, result.stdout + result.stderr
+        assert "--gate" in result.stderr

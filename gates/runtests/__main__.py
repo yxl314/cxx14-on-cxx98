@@ -1,11 +1,9 @@
-"""入口：`python3 gates/runtests <子命令> ...`（目录执行）或 `-m runtests`。
+"""入口：`python3 gates/runtests <子命令> ...` 或 `python3 -m runtests`。
 
-目录执行时 sys.path[0] 是本目录、包上下文为空，相对导入不可用；这里把
-包的**上一级**（gates/）插到 sys.path 再按绝对导入取 cli，两种入口
-（目录执行 / -m）共用同一段引导代码。
+目录执行时 sys.path[0] 是本目录，无法使用相对导入；这里把包的上一级
+（gates/）加入 sys.path，两种入口共用同一段引导代码。
 """
 
-from __future__ import absolute_import
 
 import os
 import sys

@@ -3,7 +3,6 @@
 All compilers, nm and cross toolchains are faked via ``monkeypatch``; tests
 use only temporary synthetic trees and never touch the network.
 """
-from __future__ import print_function
 
 import hashlib
 import io
@@ -14,6 +13,7 @@ import sys
 import types
 
 import pytest
+from support import load_tool
 from support import write_text as _write
 
 _GATES_DIR = os.path.dirname(os.path.dirname(os.path.dirname(
@@ -21,28 +21,9 @@ _GATES_DIR = os.path.dirname(os.path.dirname(os.path.dirname(
 _TOOLS_DIR = os.path.join(_GATES_DIR, "source_cross_platform")
 
 
-def _load_tool_module():
-    """Import ``gates/source_cross_platform/probe_std_deps.py`` under its coverage source name."""
-    import importlib.util
-
-    name = "gates/source_cross_platform/probe_std_deps.py"
-    path = os.path.join(_TOOLS_DIR, "probe_std_deps.py")
-    spec = importlib.util.spec_from_file_location(name, path)
-    removed = [entry for entry in sys.path
-               if os.path.abspath(entry or os.curdir) == _TOOLS_DIR]
-    for entry in removed:
-        sys.path.remove(entry)
-    try:
-        module = importlib.util.module_from_spec(spec)
-        sys.modules[name] = module
-        spec.loader.exec_module(module)
-    finally:
-        for entry in removed:
-            sys.path.insert(0, entry)
-    return module
-
-
-probe = _load_tool_module()
+probe = load_tool(
+    "probe_std_deps.py", "gates/source_cross_platform/probe_std_deps.py",
+    isolate_dir=True)
 
 
 def _router(handler):
@@ -96,14 +77,14 @@ def test_guarded_define_names_covers_directive_matrix():
 
 
 def test_guarded_define_names_unknown_directive_branch(monkeypatch):
-    class _Match(object):
+    class _Match:
         def __init__(self, kind):
             self.kind = kind
 
         def group(self, index):
             return self.kind if index == 1 else ""
 
-    class _Regex(object):
+    class _Regex:
         def match(self, line):
             if line.strip() == "#custom":
                 return _Match("custom")
@@ -232,11 +213,12 @@ def test_scan_both_layouts_and_all_findings(tmp_path, monkeypatch):
     assert s6["ok"] is False
     assert "cxx14/demo/bad.hpp" in s6["hint"]
 
-    src_root = tmp_path / "srcrepo"
-    _write(src_root / "src" / "include" / "cxx14" / "ok.hpp", "")
+    old_root = tmp_path / "oldrepo"
+    _write(old_root / "src" / "include" / "cxx14" / "ok.hpp", "")
     results = _results()
-    probe.scan(str(src_root), results)
-    assert _rows(results)["S1 include 分类（UNKNOWN/平台/ABI 头违规）"]["ok"] is True
+    assert probe.scan(str(old_root), results) is None
+    rows = _rows(results)
+    assert rows["S1 头文件扫描"]["ok"] is False
 
 
 def test_scan_missing_include_dirs(tmp_path):
@@ -1067,7 +1049,7 @@ def test_main_full_pipeline(monkeypatch, tmp_path, capsys):
     calls = _patch_main_pipeline(monkeypatch, tmp_path)
     json_path = tmp_path / "out.json"
     _main_argv(monkeypatch, ["--repo", str(tmp_path), "--cxx", "g++",
-                             "--link-check", "--json", str(json_path), "--gate"])
+                             "--link-check", "--json", str(json_path)])
     assert probe.main() == 0
     assert "hostile" not in calls
     assert json.loads(json_path.read_text())["rows"] == []

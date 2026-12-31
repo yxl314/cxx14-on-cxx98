@@ -1,17 +1,11 @@
-"""v26 批单测：clang×MSVC-ABI 的 CRT 三件套 + 点名复跑的驱动复原。
+"""clang×MSVC-ABI 的 CRT 旗标与点名复跑驱动复原单测。
 
-拆两个新面各成一组，全部只读事实、不碰真编译器：
-
-A. CRT 三件套（w11 一手 build=1 四格的根修）
-   判定面 = 「plat 是 win」× 「驱动 basename 属 clang 族且家族是 GNU」，
-   两个事实之外不许有猜测；GNU 原生面（linux/mac 的 clang、任何机器的
-   g++）必须逐字节不变。
-B. 驱动复原（w11 注记：cfg 行显示裸别名）
-   目录名只带短别名，`--combos` 点名复跑要能从该格 state 的 cxx_path
-   把原始驱动复原回来，且四个不该复原的边界都不许复原。
+A. CRT 旗标：仅平台为 win 且驱动为 clang/clang++（GNU 旗标族）时追加
+   三件套；GNU 原生面保持不变。
+B. 驱动复原：`--combos` 点名复跑按 state 的 cxx_path 复原原始驱动，
+   其余情况不复原。
 """
 
-from __future__ import absolute_import
 
 import os
 
@@ -23,7 +17,7 @@ from runtests.toolchain import (GNU, MSVC, MSVC_CRT_FLAGS, Toolchain,
                                 flags_release_crt, flags_release_san,
                                 msvc_crt_flags)
 
-# w11 当时的手工绕行透传串（一手取证）= 内置后的期望形态
+# Windows clang×MSVC-ABI 的 Release 期望旗标串
 W11_WORKAROUND = "-O%d -DNDEBUG -D_DLL -D_MT -Xclang --dependent-lib=msvcrt"
 
 
@@ -42,7 +36,7 @@ CLANG = lambda exe="clang++": Toolchain("clang++", exe, GNU, 64)
 # ───────────────────────────── A. CRT 三件套 ──────────────────────────────
 
 def test_win_clang_gets_full_crt_trio_matching_w11_workaround():
-    # 逐字节对齐 w11 的手工绕行串（2/1/0 三档各验一次）
+    # 各优化档都带完整 CRT 旗标
     for opt in (0, 1, 2, 3):
         got = release(combos.Combo("clang++", 64, opt), CLANG(), "win")
         assert got == W11_WORKAROUND % opt, (opt, got)
@@ -123,7 +117,7 @@ def test_flags_release_base_function_zero_drift_for_gnu_and_msvc():
 
 
 def test_state_records_the_string_actually_sent(monkeypatch):
-    # 账本与命令行必须同源：make_state 也吃 plat
+    # state 与命令行必须同源：make_state 也需要 plat
     _stub_probes(monkeypatch)
     combo, tc = combos.Combo("clang++", 64, 2), CLANG()
     res = builder.BuildResult(combo, "/b", tc)
@@ -226,7 +220,7 @@ def test_plan_toolchains_recovers_only_on_named_selection(tmp_path, capsys):
     got2, _err = cli.plan_toolchains([make_combo("g++")], (), None,
                                      str(tmp_path), False)
     assert got2["g++-64-O2"].exe == "g++"
-    # 没给 bld_root 同样不复原（老调用形态）
+    # 未提供 bld_root 同样不复原
     got3, _err = cli.plan_toolchains([make_combo("g++")], (), None)
     assert got3["g++-64-O2"].exe == "g++"
 
@@ -271,7 +265,7 @@ def _report():
 
 def test_cfg_line_shows_recovered_driver_end_to_end(monkeypatch, tmp_path,
                                                     capsys):
-    # w11 报的现象：点名复跑 cfg 行退化成裸别名。整链跑一遍证明已修
+    # 点名复跑时 configure 命令行必须显示并下发 state 记录的原始驱动
     driver = make_real_driver(tmp_path)
     write_grid(tmp_path, "g++-64-O2", driver)
     monkeypatch.setattr(builder, "find_cmake", lambda: "cmake")

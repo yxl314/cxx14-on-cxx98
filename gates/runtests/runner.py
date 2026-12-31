@@ -1,41 +1,31 @@
-"""ctest 驱动：case 级全局核预算调度（多 combo 真混跑）+ 兼容老 ctest。
+"""ctest 驱动：case 级全局并发调度，兼容旧版 ctest。
 
-为什么是 case 级并发
-    多组合矩阵里每个 ctest 用例都是独立小进程（单测 TU 几秒级）。若按
-    「每 combo 一条 ctest -j」串行带跑，短用例下先跑的组合会把核用不满；
-    把所有 (combo, case) 对子丢进同一个 N-worker 任务池，总并发正好
-    等于 N 核，且不同组合天然交错执行（日志时间戳可交叉验证）。
+并发模型
+    每个 (combo, case) 是独立任务，统一放入 jobs-worker 池，总并发等于
+    jobs；任务按 combo 轮转交错提交，短用例下也能填满核心并让多个 combo
+    交错执行。
 
-兼容与判据
-    * ctest < 3.20 无 `--test-dir`：一律用 `cwd=构建目录` 执行 `ctest ...`
-      （ctest 从 2.x 起就支持在当前目录跑），全版本通吃。
-    * 运行判据 = 子进程 rc（subprocess），不信 shell 解析期变量；
-      rc==0 记 PASS，其余记 FAIL（含超时/无法执行）。
-    * 单用例正则 = `^<case>$`（ERE 元字符按方括号转义，防用例名含 +/.）。
+兼容与判定
+  * ctest < 3.20 无 `--test-dir`，一律 `cwd=构建目录` 执行。
+  * 以子进程 rc 判定：0 为 PASS，其余为 FAIL（含超时/无法执行）。
+  * 单用例正则 `^<case>$`（ERE 元字符用方括号转义）。
 
---ctest-args 交集语义
-    用户过滤（如 `-R unique_ptr`）先作用于 `ctest -N` 清单——过滤交给
-    ctest 自己的正则方言，再对留下来的每个用例跑 `^<case>$`；两步合起来
-    等价于「用户 pattern ∩ 单用例」，且避免我们自研正则与 ctest 不一致。
+--ctest-args
+    选择类参数（-R/-E/-L/-LE）先交给 `ctest -N` 预筛，再对保留的用例逐个
+    精确运行；其余参数原样透传给每个单用例任务。
 
---san 格的运行环境
-    sanitizer 报要能归因才有价值：UBSAN_OPTIONS=print_stacktrace=1（否则
-    UB 报只有一行没有栈）、ASAN_OPTIONS=detect_leaks=1（linux 上开
-    LeakSanitizer，本库零泄漏承诺要求默认查）。仅对 san 格、仅 linux
-    注入；用户外部已设的同名变量保留不覆盖（可加 suppressions 之类）。
+--san 运行环境
+    仅 san 格、仅 Linux 注入 UBSAN_OPTIONS=print_stacktrace=1 与
+    ASAN_OPTIONS=detect_leaks=1；用户外部已设置的同名变量保留不覆盖。
 """
 
-from __future__ import absolute_import
 
 import os
 import sys
 import threading
 import time
 
-try:                                        # py3 内置；py2 需 futures 背port
-    from concurrent.futures import ThreadPoolExecutor
-except ImportError:                          # pragma: no cover
-    ThreadPoolExecutor = None
+from concurrent.futures import ThreadPoolExecutor
 
 from . import builder
 from . import rtproc
@@ -48,7 +38,7 @@ _FILTER_FLAGS = ("--tests-regex", "--exclude-regex",
                  "--label-regex", "--label-exclude")
 
 
-class CaseResult(object):
+class CaseResult:
     """一个 (combo, case) 任务的执行结果。"""
 
     __slots__ = ("combo", "case", "rc", "seconds", "log", "output")
@@ -80,11 +70,10 @@ def case_pattern(case):
 
 
 def san_env(san, env=None, plat=None):
-    """san 格的子进程环境注入；返回 None = 继承当前环境（不适用的场合）。
+    """san 格的子进程环境注入；返回 None = 继承当前环境。
 
-    口径见模块头「--san 格的运行环境」。判定只看「san 非空」：combo
-    名携带的是开关位、精确子集以 state.json 为准，两个变量一并给足，
-    不按子集细分（不过度设计）。env 缺省以 os.environ 为底。
+    只看 san 是否非空，Linux 上同时注入 ASAN_OPTIONS 与 UBSAN_OPTIONS；
+    env 缺省以 os.environ 为底，已存在的同名变量不覆盖。
     """
     if not tuple(san or ()):
         return None
@@ -126,8 +115,7 @@ def split_ctest_args(text):
 def stamp(now=None):
     """毫秒级 UTC 时刻串（如 `2026-12-30T11:29:10.482Z`）。
 
-    秒级不够用：短用例整格都在同一秒内跑完，秒级戳看不出两个组合的启动
-    交错；毫秒级就能直接从两份 combo 日志读出 A/B 交替。
+    毫秒级戳可区分同一秒内启动的短用例，便于从 combo 日志观察任务交错。
     """
     now = time.time() if now is None else now
     return "%s.%03dZ" % (time.strftime("%Y-%m-%dT%H:%M:%S",
@@ -136,15 +124,11 @@ def stamp(now=None):
 
 
 def _default_executor(cmd, cwd, log, lock, env=None):
-    """真执行：启动/完成时刻 + 输出**追加**进该 combo 的 ctest 日志。
+    """执行任务并把输出追加进该 combo 的 ctest 日志。
 
-    判据只认 rc（不经 shell，避免 $? 被中间命令覆盖的老坑）。
-    env=None 继承当前环境；san 格由 make_task/run_lanes 备好注入串
-    （见 san_env）。
-    块头=启动时刻、块尾=完成时刻：把两份 combo 日志的时刻放到一条时间线上，
-    就能直接读出两个组合的启动/完成交错——这就是「全局 N-worker 真混跑」
-    的落地证据，不必另开调度跟踪文件。
-    并发追加由 lock 串行化，块与块之间不会互相啃掉半行。
+    日志块记录启动与完成时刻，以便核对多个 combo 的交错执行；判据只看
+    子进程 rc。env=None 继承当前环境，san 格由 make_task 准备环境。
+    并发追加通过 lock 串行化。
     """
     started = stamp()
     rc, text = rtproc.capture(cmd, cwd=cwd, timeout=rtproc.case_timeout(),
@@ -165,7 +149,7 @@ def _append_locked(log, block, lock):
     try:
         try:
             handle = open(log, "ab")
-        except (OSError, IOError):
+        except OSError:
             return
         try:
             handle.write(data)
@@ -186,13 +170,10 @@ def make_task(combo, bld, logs, case, extra_args):
 
 
 def interleave(buckets):
-    """把每个 combo 的任务队列**轮转**合并（A1,B1,A2,B2,…，长的尾巴接尾）。
+    """把每个 combo 的任务队列轮转合并（A1,B1,A2,B2,…，长的尾巴接尾）。
 
-    为什么不能按 combo 首尾相接提交：worker 池按提交顺序取任务，本库用例
-    只有 20ms 量级，首尾相接会先把 A 组合几百个用例跑完才轮到 B——名义上
-    「全局 N-worker」，实测退化成 lane 串行带（日志时间戳可复现），既失去
-    混跑提效，也让「一格早红、另一格仍在跑」的观察窗口消失。轮转提交保证
-    任意时刻在飞的用例覆盖多个组合。
+    按 combo 首尾相接提交会让 worker 池先跑完 A 再跑 B，退化成交替失效的
+    串行带；轮转提交保证任意时刻在飞的任务覆盖多个 combo。
     """
     out, idx = [], 0
     while True:
@@ -210,12 +191,11 @@ def plan_tasks(combos, logs, ctest_args=None, list_cases=None, say=None):
     """按 (combo, case) 展开任务清单；返回 (tasks, plans, problems)。
 
     plans[combo 名] = {"registered": 全量注册用例数, "scheduled": 本轮进池数}。
-    registered 是 MATRIX 行 `reg=` 的口径（六机账本：c7=350 / win11≈504）；
-    带 --ctest-args 过滤时两者不同——过滤只影响跑哪些，不改账本数字，
-    所以过滤态下多问一次不带过滤的 `ctest -N`（一次清单枚举，成本可忽略）。
+    registered 是 MATRIX 行 `reg=` 的口径；带 --ctest-args 过滤时额外调用
+    一次不带过滤的 `ctest -N` 取得全量注册数。
 
-    list_cases 可注入（单测打桩 ctest -N）。某 combo 列不出用例 → 记问题
-    并跳过（该格由调用方按 BUILD-FAILED 处理，不给 Not Run 假象）。
+    list_cases 可注入（测试用）。某 combo 列不出用例时记入 problems 并跳过，
+    由调用方按 BUILD-FAILED 处理。
     """
     list_cases = list_cases or builder.list_cases
     tasks, plans, problems = [], {}, []
@@ -252,9 +232,8 @@ def plan_tasks(combos, logs, ctest_args=None, list_cases=None, say=None):
 def run_tasks(tasks, jobs=1, executor=None, say=None):
     """N-worker 全局任务池跑完所有 (combo,case)；返回 CaseResult 列表。
 
-    并发语义：全局 **总** 并发 = jobs（不是每 combo jobs）。无
-    concurrent.futures（py2 未装 futures 背port）时退化为串行并说明，
-    功能等价只是慢。
+    并发语义：全局 **总** 并发 = jobs（不是每 combo jobs）；jobs<=1
+    或单个任务时直接串行执行。
     """
     executor = executor or _default_executor
     # 每个 combo 一份 ctest 日志；并发追加同一文件时按日志加锁串行化。
@@ -269,7 +248,7 @@ def run_tasks(tasks, jobs=1, executor=None, say=None):
         return CaseResult(task["combo"].name, task["case"], rc,
                           time.time() - started, task["log"], text)
 
-    if ThreadPoolExecutor is None or jobs <= 1 or len(tasks) <= 1:
+    if jobs <= 1 or len(tasks) <= 1:
         for task in tasks:
             results.append(_one(task))
         return results
@@ -290,8 +269,7 @@ def lane_command(jobs, lanes):
 def run_lanes(combos, logs, jobs=1, ctest_args=None, executor=None, say=None):
     """lane 调度：每 combo 一条 `ctest -j ceil(N/lane数)`，带间串行。
 
-    保守备选（老 ctest/输出交叉难读时用）。返回 CaseResult 列表（每 combo
-    一条聚合结果，case 名记为 "<combo>(batch)"）。
+    保守备选。返回 CaseResult 列表（每 combo 一条聚合结果，case 名记为 "<lane>"）。
     """
     executor = executor or _default_executor
     filters, extra = split_ctest_args(ctest_args)

@@ -1,6 +1,5 @@
 """toolchain 单测：别名解析、位数/优化旗标单一来源、生成器与 shell 链。"""
 
-from __future__ import absolute_import
 
 import sys
 
@@ -62,7 +61,7 @@ def test_flags_release_unix_single_source():
 
 def test_flags_release_msvc_keeps_crt_flag():
     text = toolchain.flags_release(MSVC, 3)
-    # 覆盖 *_FLAGS_RELEASE 必须自带 CRT 运行时旗标（四机验证报告教训）
+    # 覆盖 *_FLAGS_RELEASE 必须保留 CRT 运行时旗标 /MD
     assert "/MD" in text and "/O2" in text and "/DNDEBUG" in text
 
 
@@ -144,8 +143,7 @@ def test_display_cmd_quotes_spaces():
 
 
 def test_shell_chain_msvc_hook_is_same_process_as_cmake():
-    # 关键不变式：hook 与 cmake 必须落在同一条 shell 串里（否则 vcvars
-    # 环境丢失，实测就是 w7/w11 上 cl 整批 configure 失败的根因）
+    # pre-hook 与 cmake 必须落在同一条 shell 串里，否则环境不会继承
     body = toolchain.shell_chain("h.bat", ["cmake", ".."], plat="win")[2]
     assert "&&" in body and body.index("h.bat") < body.index("cmake")
 
@@ -168,11 +166,11 @@ def test_toolchain_is_msvc_flag():
     assert Toolchain("g++", "g++", GNU, 64).is_msvc is False
 
 
-# ---- cmake 版本分流：--build 并行形态（u16×cmake3.5.1 实测教训） ----
+# ---- CMake 版本分流：--build 并行形态 ----
 
 def test_parallel_args_old_cmake_ninja_falls_back_to_dashdash_j():
-    """cmake<3.8 不认 `--build -jN`（`Unknown argument -j2` 全格 build
-    rc=1）：Ninja 退到原生透传尾段，与已验证的 Makefiles 分支同构。"""
+    """cmake<3.8 不支持 `cmake --build -jN`（`Unknown argument -j2`）：
+    Ninja 退到 `-- -jN` 透传，与 Makefiles 分支一致。"""
     assert toolchain.parallel_args("Ninja", 2, (3, 5, 1)) == ["--", "-j2"]
     assert toolchain.parallel_args("Ninja", 4, (3, 7)) == ["--", "-j4"]
     assert toolchain.parallel_args("Unix Makefiles", 2, (3, 5)) == \
