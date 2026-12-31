@@ -132,9 +132,15 @@ struct __always_equal_select<_Alloc, true>
 template<typename _Alloc>
 struct __has_select
 {
+#if CXX14_COMPILER_MSVC
+  template<typename _U>
+    static auto _S_test(int) -> decltype(((const _U*)0)
+      ->select_on_container_copy_construction(), char());
+#else
   template<typename _U>
     static char _S_test(char (*)[sizeof(((const _U*)0)
       ->select_on_container_copy_construction())]);
+#endif
   template<typename _U> static char (&_S_test(...))[2];
   enum { value = sizeof(_S_test<_Alloc>(0)) == 1 };
 };
@@ -154,7 +160,7 @@ struct __select_select<_Alloc, true>
 template<typename _Alloc, typename _Size, typename _Hint>
 struct __alloc_has_allocate_hint
 {
-#if CXX14_COMPILER_MSVC && !CXX14_COMPILER_MSVC_BEFORE_1900
+#if CXX14_COMPILER_MSVC
   template<typename _A>
     static auto
     _S_test(_A* __a, _Size* __n, _Hint* __h, ...)
@@ -176,7 +182,7 @@ struct __alloc_has_allocate_hint
 template<typename _Alloc>
 struct __alloc_has_max_size
 {
-#if CXX14_COMPILER_MSVC && !CXX14_COMPILER_MSVC_BEFORE_1900
+#if CXX14_COMPILER_MSVC
   template<typename _A>
     static auto
     _S_test(const _A* __a, ...) -> decltype((__a->max_size(), char()));

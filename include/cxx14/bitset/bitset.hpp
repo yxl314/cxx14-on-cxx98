@@ -783,18 +783,17 @@ struct __shift_position<0>
 	  _M_copy_from_string(__s, __position, __n, __zero, __one);
 	}
 
-      template<typename _CharT>
+template<typename _CharT>
         explicit
         bitset(const _CharT* __str,
-	       typename ::std::basic_string<_CharT>::size_type __n
-	       = ::std::basic_string<_CharT>::npos,
+	       ::std::size_t __n = static_cast<::std::size_t>(-1),
 	       _CharT __zero = _CharT('0'), _CharT __one = _CharT('1'))
         : _Base()
         {
 	  if (!__str)
 	    detail::bitset::__throw_logic_error(("bitset::bitset(const _CharT*, ...)"));
 
-	  if (__n == ::std::basic_string<_CharT>::npos)
+	  if (__n == static_cast<::std::size_t>(-1))
 	    __n = ::std::char_traits<_CharT>::length(__str);
 	  _M_copy_from_ptr<_CharT, ::std::char_traits<_CharT> >(__str, __n, 0,
 							     __n, __zero,

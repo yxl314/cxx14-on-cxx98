@@ -96,7 +96,7 @@ struct __has_tag_assign
   struct __tag_assign_yes { char _M_pad[2]; };
   struct __tag_assign_no { char _M_pad; };
 
-#if !CXX14_COMPILER_HAS_DEPENDENT_SFINAE_IN_PARAMETER && !CXX14_COMPILER_MSVC_BEFORE_1900
+#if !CXX14_COMPILER_HAS_DEPENDENT_SFINAE_IN_PARAMETER
   template <typename _Up>
   static auto test(int)
     -> decltype(*(_Up *)0 = *(const cxx14::tag<_Up> *)0, __tag_assign_yes());

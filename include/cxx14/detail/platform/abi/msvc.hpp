@@ -9,8 +9,8 @@
 
 
 
-#if defined(_MSC_VER) && (_MSC_VER < 1900)
-# error "cxx14 MSVC exception_ptr 后端要求 VS2015（_MSC_VER >= 1900）的 std::exception_ptr/vcruntime ABI"
+#if defined(_MSC_VER) && (_MSC_VER < 1600)
+# error "cxx14 MSVC exception_ptr 后端要求 VS2010（_MSC_VER >= 1600）的 std::exception_ptr/vcruntime ABI"
 #endif
 
 #if defined(_MSC_VER) && !defined(_CPPUNWIND)
@@ -72,7 +72,7 @@ struct exception_record
 {
   unsigned long exception_code;
   unsigned long exception_flags;
-  void *exception_record;
+  void *nested_exception_record;
   void *exception_address;
   unsigned long number_parameters;
   unsigned long reserved;
@@ -108,7 +108,7 @@ struct exception_record
 {
   unsigned long exception_code;
   unsigned long exception_flags;
-  void *exception_record;
+  void *nested_exception_record;
   void *exception_address;
   unsigned long number_parameters;
   eh_info_word information[3];
@@ -142,8 +142,13 @@ struct throw_info
 inline const ::std::type_info *
 exception_type_of(const ::std::exception_ptr &__ep) throw()
 {
+#if CXX14_COMPILER_MSVC_BEFORE_1900
+  if (__ep == ::std::exception_ptr())
+    return 0;
+#else
   if (!__ep)
     return 0;
+#endif
 
   host_exception_ptr __raw;
   ::std::memset(&__raw, 0, sizeof __raw);
@@ -281,8 +286,13 @@ exception_ptr_abi_equal(const void *__lhs, const void *__rhs) throw()
 inline bool
 exception_ptr_abi_to_bool(const void *__storage) throw()
 {
+#if CXX14_COMPILER_MSVC_BEFORE_1900
+  return !(*static_cast<const ::std::exception_ptr *>(__storage)
+           == ::std::exception_ptr());
+#else
   return static_cast<bool>(
     *static_cast<const ::std::exception_ptr *>(__storage));
+#endif
 }
 
 inline void

@@ -694,10 +694,23 @@ struct _Memfn_obj_cv_ok<2, _Obj>
       !is_const<_Obj>::value && !is_volatile<_Obj>::value;
 };
 
+template <typename _MemPtr,
+          bool = is_member_function_pointer<_MemPtr>::value>
+struct _Memfn_class
+{
+  typedef typename _Memobj_class<_MemPtr>::type type;
+};
+
+template <typename _MemPtr>
+struct _Memfn_class<_MemPtr, true>
+{
+  typedef typename _Mem_fn_traits<_MemPtr>::__class type;
+};
+
 template <int _Form, typename _MemFunPtr, typename _ObjT>
 struct _Memfn_form_ok
 {
-  typedef typename _Memobj_class<_MemFunPtr>::type _Class;
+  typedef typename _Memfn_class<_MemFunPtr>::type _Class;
   typedef _Memfn_obj_cat<_Class, _ObjT> _Cat;
 
   static const bool value =
@@ -1702,6 +1715,345 @@ private:
   _MemObjPtr _M_pm;
 };
 
+#if CXX14_COMPILER_MSVC_BEFORE_1900
+template <typename _Res, typename _Class>
+class _Mem_fn<_Res (_Class::*)() const>
+    : public _Mem_fn_base<_Res (_Class::*)() const, true>
+{
+ public:
+  explicit _Mem_fn(_Res (_Class::*__pm)() const) throw()
+      : _Mem_fn_base<_Res (_Class::*)() const, true>(__pm) { }
+};
+template <typename _Res, typename _Class, typename _A1>
+class _Mem_fn<_Res (_Class::*)(_A1) const>
+    : public _Mem_fn_base<_Res (_Class::*)(_A1) const, true>
+{
+ public:
+  explicit _Mem_fn(_Res (_Class::*__pm)(_A1) const) throw()
+      : _Mem_fn_base<_Res (_Class::*)(_A1) const, true>(__pm) { }
+};
+template <typename _Res, typename _Class, typename _A1, typename _A2>
+class _Mem_fn<_Res (_Class::*)(_A1, _A2) const>
+    : public _Mem_fn_base<_Res (_Class::*)(_A1, _A2) const, true>
+{
+ public:
+  explicit _Mem_fn(_Res (_Class::*__pm)(_A1, _A2) const) throw()
+      : _Mem_fn_base<_Res (_Class::*)(_A1, _A2) const, true>(__pm) { }
+};
+template <typename _Res, typename _Class, typename _A1, typename _A2, typename _A3>
+class _Mem_fn<_Res (_Class::*)(_A1, _A2, _A3) const>
+    : public _Mem_fn_base<_Res (_Class::*)(_A1, _A2, _A3) const, true>
+{
+ public:
+  explicit _Mem_fn(_Res (_Class::*__pm)(_A1, _A2, _A3) const) throw()
+      : _Mem_fn_base<_Res (_Class::*)(_A1, _A2, _A3) const, true>(__pm) { }
+};
+template <typename _Res, typename _Class, typename _A1, typename _A2, typename _A3, typename _A4>
+class _Mem_fn<_Res (_Class::*)(_A1, _A2, _A3, _A4) const>
+    : public _Mem_fn_base<_Res (_Class::*)(_A1, _A2, _A3, _A4) const, true>
+{
+ public:
+  explicit _Mem_fn(_Res (_Class::*__pm)(_A1, _A2, _A3, _A4) const) throw()
+      : _Mem_fn_base<_Res (_Class::*)(_A1, _A2, _A3, _A4) const, true>(__pm) { }
+};
+template <typename _Res, typename _Class, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
+class _Mem_fn<_Res (_Class::*)(_A1, _A2, _A3, _A4, _A5) const>
+    : public _Mem_fn_base<_Res (_Class::*)(_A1, _A2, _A3, _A4, _A5) const, true>
+{
+ public:
+  explicit _Mem_fn(_Res (_Class::*__pm)(_A1, _A2, _A3, _A4, _A5) const) throw()
+      : _Mem_fn_base<_Res (_Class::*)(_A1, _A2, _A3, _A4, _A5) const, true>(__pm) { }
+};
+template <typename _Res, typename _Class, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
+class _Mem_fn<_Res (_Class::*)(_A1, _A2, _A3, _A4, _A5, _A6) const>
+    : public _Mem_fn_base<_Res (_Class::*)(_A1, _A2, _A3, _A4, _A5, _A6) const, true>
+{
+ public:
+  explicit _Mem_fn(_Res (_Class::*__pm)(_A1, _A2, _A3, _A4, _A5, _A6) const) throw()
+      : _Mem_fn_base<_Res (_Class::*)(_A1, _A2, _A3, _A4, _A5, _A6) const, true>(__pm) { }
+};
+template <typename _Res, typename _Class, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
+class _Mem_fn<_Res (_Class::*)(_A1, _A2, _A3, _A4, _A5, _A6, _A7) const>
+    : public _Mem_fn_base<_Res (_Class::*)(_A1, _A2, _A3, _A4, _A5, _A6, _A7) const, true>
+{
+ public:
+  explicit _Mem_fn(_Res (_Class::*__pm)(_A1, _A2, _A3, _A4, _A5, _A6, _A7) const) throw()
+      : _Mem_fn_base<_Res (_Class::*)(_A1, _A2, _A3, _A4, _A5, _A6, _A7) const, true>(__pm) { }
+};
+template <typename _Res, typename _Class, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>
+class _Mem_fn<_Res (_Class::*)(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8) const>
+    : public _Mem_fn_base<_Res (_Class::*)(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8) const, true>
+{
+ public:
+  explicit _Mem_fn(_Res (_Class::*__pm)(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8) const) throw()
+      : _Mem_fn_base<_Res (_Class::*)(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8) const, true>(__pm) { }
+};
+template <typename _Res, typename _Class>
+class _Mem_fn<_Res (_Class::*)(...) const>
+    : public _Mem_fn_base<_Res (_Class::*)(...) const, true>
+{
+ public:
+  explicit _Mem_fn(_Res (_Class::*__pm)(...) const) throw()
+      : _Mem_fn_base<_Res (_Class::*)(...) const, true>(__pm) { }
+};
+template <typename _Res, typename _Class, typename _A1>
+class _Mem_fn<_Res (_Class::*)(_A1, ...) const>
+    : public _Mem_fn_base<_Res (_Class::*)(_A1, ...) const, true>
+{
+ public:
+  explicit _Mem_fn(_Res (_Class::*__pm)(_A1, ...) const) throw()
+      : _Mem_fn_base<_Res (_Class::*)(_A1, ...) const, true>(__pm) { }
+};
+template <typename _Res, typename _Class, typename _A1, typename _A2>
+class _Mem_fn<_Res (_Class::*)(_A1, _A2, ...) const>
+    : public _Mem_fn_base<_Res (_Class::*)(_A1, _A2, ...) const, true>
+{
+ public:
+  explicit _Mem_fn(_Res (_Class::*__pm)(_A1, _A2, ...) const) throw()
+      : _Mem_fn_base<_Res (_Class::*)(_A1, _A2, ...) const, true>(__pm) { }
+};
+template <typename _Res, typename _Class, typename _A1, typename _A2, typename _A3>
+class _Mem_fn<_Res (_Class::*)(_A1, _A2, _A3, ...) const>
+    : public _Mem_fn_base<_Res (_Class::*)(_A1, _A2, _A3, ...) const, true>
+{
+ public:
+  explicit _Mem_fn(_Res (_Class::*__pm)(_A1, _A2, _A3, ...) const) throw()
+      : _Mem_fn_base<_Res (_Class::*)(_A1, _A2, _A3, ...) const, true>(__pm) { }
+};
+template <typename _Res, typename _Class, typename _A1, typename _A2, typename _A3, typename _A4>
+class _Mem_fn<_Res (_Class::*)(_A1, _A2, _A3, _A4, ...) const>
+    : public _Mem_fn_base<_Res (_Class::*)(_A1, _A2, _A3, _A4, ...) const, true>
+{
+ public:
+  explicit _Mem_fn(_Res (_Class::*__pm)(_A1, _A2, _A3, _A4, ...) const) throw()
+      : _Mem_fn_base<_Res (_Class::*)(_A1, _A2, _A3, _A4, ...) const, true>(__pm) { }
+};
+template <typename _Res, typename _Class>
+class _Mem_fn<_Res (_Class::*)() volatile>
+    : public _Mem_fn_base<_Res (_Class::*)() volatile, true>
+{
+ public:
+  explicit _Mem_fn(_Res (_Class::*__pm)() volatile) throw()
+      : _Mem_fn_base<_Res (_Class::*)() volatile, true>(__pm) { }
+};
+template <typename _Res, typename _Class, typename _A1>
+class _Mem_fn<_Res (_Class::*)(_A1) volatile>
+    : public _Mem_fn_base<_Res (_Class::*)(_A1) volatile, true>
+{
+ public:
+  explicit _Mem_fn(_Res (_Class::*__pm)(_A1) volatile) throw()
+      : _Mem_fn_base<_Res (_Class::*)(_A1) volatile, true>(__pm) { }
+};
+template <typename _Res, typename _Class, typename _A1, typename _A2>
+class _Mem_fn<_Res (_Class::*)(_A1, _A2) volatile>
+    : public _Mem_fn_base<_Res (_Class::*)(_A1, _A2) volatile, true>
+{
+ public:
+  explicit _Mem_fn(_Res (_Class::*__pm)(_A1, _A2) volatile) throw()
+      : _Mem_fn_base<_Res (_Class::*)(_A1, _A2) volatile, true>(__pm) { }
+};
+template <typename _Res, typename _Class, typename _A1, typename _A2, typename _A3>
+class _Mem_fn<_Res (_Class::*)(_A1, _A2, _A3) volatile>
+    : public _Mem_fn_base<_Res (_Class::*)(_A1, _A2, _A3) volatile, true>
+{
+ public:
+  explicit _Mem_fn(_Res (_Class::*__pm)(_A1, _A2, _A3) volatile) throw()
+      : _Mem_fn_base<_Res (_Class::*)(_A1, _A2, _A3) volatile, true>(__pm) { }
+};
+template <typename _Res, typename _Class, typename _A1, typename _A2, typename _A3, typename _A4>
+class _Mem_fn<_Res (_Class::*)(_A1, _A2, _A3, _A4) volatile>
+    : public _Mem_fn_base<_Res (_Class::*)(_A1, _A2, _A3, _A4) volatile, true>
+{
+ public:
+  explicit _Mem_fn(_Res (_Class::*__pm)(_A1, _A2, _A3, _A4) volatile) throw()
+      : _Mem_fn_base<_Res (_Class::*)(_A1, _A2, _A3, _A4) volatile, true>(__pm) { }
+};
+template <typename _Res, typename _Class, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
+class _Mem_fn<_Res (_Class::*)(_A1, _A2, _A3, _A4, _A5) volatile>
+    : public _Mem_fn_base<_Res (_Class::*)(_A1, _A2, _A3, _A4, _A5) volatile, true>
+{
+ public:
+  explicit _Mem_fn(_Res (_Class::*__pm)(_A1, _A2, _A3, _A4, _A5) volatile) throw()
+      : _Mem_fn_base<_Res (_Class::*)(_A1, _A2, _A3, _A4, _A5) volatile, true>(__pm) { }
+};
+template <typename _Res, typename _Class, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
+class _Mem_fn<_Res (_Class::*)(_A1, _A2, _A3, _A4, _A5, _A6) volatile>
+    : public _Mem_fn_base<_Res (_Class::*)(_A1, _A2, _A3, _A4, _A5, _A6) volatile, true>
+{
+ public:
+  explicit _Mem_fn(_Res (_Class::*__pm)(_A1, _A2, _A3, _A4, _A5, _A6) volatile) throw()
+      : _Mem_fn_base<_Res (_Class::*)(_A1, _A2, _A3, _A4, _A5, _A6) volatile, true>(__pm) { }
+};
+template <typename _Res, typename _Class, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
+class _Mem_fn<_Res (_Class::*)(_A1, _A2, _A3, _A4, _A5, _A6, _A7) volatile>
+    : public _Mem_fn_base<_Res (_Class::*)(_A1, _A2, _A3, _A4, _A5, _A6, _A7) volatile, true>
+{
+ public:
+  explicit _Mem_fn(_Res (_Class::*__pm)(_A1, _A2, _A3, _A4, _A5, _A6, _A7) volatile) throw()
+      : _Mem_fn_base<_Res (_Class::*)(_A1, _A2, _A3, _A4, _A5, _A6, _A7) volatile, true>(__pm) { }
+};
+template <typename _Res, typename _Class, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>
+class _Mem_fn<_Res (_Class::*)(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8) volatile>
+    : public _Mem_fn_base<_Res (_Class::*)(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8) volatile, true>
+{
+ public:
+  explicit _Mem_fn(_Res (_Class::*__pm)(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8) volatile) throw()
+      : _Mem_fn_base<_Res (_Class::*)(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8) volatile, true>(__pm) { }
+};
+template <typename _Res, typename _Class>
+class _Mem_fn<_Res (_Class::*)(...) volatile>
+    : public _Mem_fn_base<_Res (_Class::*)(...) volatile, true>
+{
+ public:
+  explicit _Mem_fn(_Res (_Class::*__pm)(...) volatile) throw()
+      : _Mem_fn_base<_Res (_Class::*)(...) volatile, true>(__pm) { }
+};
+template <typename _Res, typename _Class, typename _A1>
+class _Mem_fn<_Res (_Class::*)(_A1, ...) volatile>
+    : public _Mem_fn_base<_Res (_Class::*)(_A1, ...) volatile, true>
+{
+ public:
+  explicit _Mem_fn(_Res (_Class::*__pm)(_A1, ...) volatile) throw()
+      : _Mem_fn_base<_Res (_Class::*)(_A1, ...) volatile, true>(__pm) { }
+};
+template <typename _Res, typename _Class, typename _A1, typename _A2>
+class _Mem_fn<_Res (_Class::*)(_A1, _A2, ...) volatile>
+    : public _Mem_fn_base<_Res (_Class::*)(_A1, _A2, ...) volatile, true>
+{
+ public:
+  explicit _Mem_fn(_Res (_Class::*__pm)(_A1, _A2, ...) volatile) throw()
+      : _Mem_fn_base<_Res (_Class::*)(_A1, _A2, ...) volatile, true>(__pm) { }
+};
+template <typename _Res, typename _Class, typename _A1, typename _A2, typename _A3>
+class _Mem_fn<_Res (_Class::*)(_A1, _A2, _A3, ...) volatile>
+    : public _Mem_fn_base<_Res (_Class::*)(_A1, _A2, _A3, ...) volatile, true>
+{
+ public:
+  explicit _Mem_fn(_Res (_Class::*__pm)(_A1, _A2, _A3, ...) volatile) throw()
+      : _Mem_fn_base<_Res (_Class::*)(_A1, _A2, _A3, ...) volatile, true>(__pm) { }
+};
+template <typename _Res, typename _Class, typename _A1, typename _A2, typename _A3, typename _A4>
+class _Mem_fn<_Res (_Class::*)(_A1, _A2, _A3, _A4, ...) volatile>
+    : public _Mem_fn_base<_Res (_Class::*)(_A1, _A2, _A3, _A4, ...) volatile, true>
+{
+ public:
+  explicit _Mem_fn(_Res (_Class::*__pm)(_A1, _A2, _A3, _A4, ...) volatile) throw()
+      : _Mem_fn_base<_Res (_Class::*)(_A1, _A2, _A3, _A4, ...) volatile, true>(__pm) { }
+};
+template <typename _Res, typename _Class>
+class _Mem_fn<_Res (_Class::*)() const volatile>
+    : public _Mem_fn_base<_Res (_Class::*)() const volatile, true>
+{
+ public:
+  explicit _Mem_fn(_Res (_Class::*__pm)() const volatile) throw()
+      : _Mem_fn_base<_Res (_Class::*)() const volatile, true>(__pm) { }
+};
+template <typename _Res, typename _Class, typename _A1>
+class _Mem_fn<_Res (_Class::*)(_A1) const volatile>
+    : public _Mem_fn_base<_Res (_Class::*)(_A1) const volatile, true>
+{
+ public:
+  explicit _Mem_fn(_Res (_Class::*__pm)(_A1) const volatile) throw()
+      : _Mem_fn_base<_Res (_Class::*)(_A1) const volatile, true>(__pm) { }
+};
+template <typename _Res, typename _Class, typename _A1, typename _A2>
+class _Mem_fn<_Res (_Class::*)(_A1, _A2) const volatile>
+    : public _Mem_fn_base<_Res (_Class::*)(_A1, _A2) const volatile, true>
+{
+ public:
+  explicit _Mem_fn(_Res (_Class::*__pm)(_A1, _A2) const volatile) throw()
+      : _Mem_fn_base<_Res (_Class::*)(_A1, _A2) const volatile, true>(__pm) { }
+};
+template <typename _Res, typename _Class, typename _A1, typename _A2, typename _A3>
+class _Mem_fn<_Res (_Class::*)(_A1, _A2, _A3) const volatile>
+    : public _Mem_fn_base<_Res (_Class::*)(_A1, _A2, _A3) const volatile, true>
+{
+ public:
+  explicit _Mem_fn(_Res (_Class::*__pm)(_A1, _A2, _A3) const volatile) throw()
+      : _Mem_fn_base<_Res (_Class::*)(_A1, _A2, _A3) const volatile, true>(__pm) { }
+};
+template <typename _Res, typename _Class, typename _A1, typename _A2, typename _A3, typename _A4>
+class _Mem_fn<_Res (_Class::*)(_A1, _A2, _A3, _A4) const volatile>
+    : public _Mem_fn_base<_Res (_Class::*)(_A1, _A2, _A3, _A4) const volatile, true>
+{
+ public:
+  explicit _Mem_fn(_Res (_Class::*__pm)(_A1, _A2, _A3, _A4) const volatile) throw()
+      : _Mem_fn_base<_Res (_Class::*)(_A1, _A2, _A3, _A4) const volatile, true>(__pm) { }
+};
+template <typename _Res, typename _Class, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
+class _Mem_fn<_Res (_Class::*)(_A1, _A2, _A3, _A4, _A5) const volatile>
+    : public _Mem_fn_base<_Res (_Class::*)(_A1, _A2, _A3, _A4, _A5) const volatile, true>
+{
+ public:
+  explicit _Mem_fn(_Res (_Class::*__pm)(_A1, _A2, _A3, _A4, _A5) const volatile) throw()
+      : _Mem_fn_base<_Res (_Class::*)(_A1, _A2, _A3, _A4, _A5) const volatile, true>(__pm) { }
+};
+template <typename _Res, typename _Class, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
+class _Mem_fn<_Res (_Class::*)(_A1, _A2, _A3, _A4, _A5, _A6) const volatile>
+    : public _Mem_fn_base<_Res (_Class::*)(_A1, _A2, _A3, _A4, _A5, _A6) const volatile, true>
+{
+ public:
+  explicit _Mem_fn(_Res (_Class::*__pm)(_A1, _A2, _A3, _A4, _A5, _A6) const volatile) throw()
+      : _Mem_fn_base<_Res (_Class::*)(_A1, _A2, _A3, _A4, _A5, _A6) const volatile, true>(__pm) { }
+};
+template <typename _Res, typename _Class, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
+class _Mem_fn<_Res (_Class::*)(_A1, _A2, _A3, _A4, _A5, _A6, _A7) const volatile>
+    : public _Mem_fn_base<_Res (_Class::*)(_A1, _A2, _A3, _A4, _A5, _A6, _A7) const volatile, true>
+{
+ public:
+  explicit _Mem_fn(_Res (_Class::*__pm)(_A1, _A2, _A3, _A4, _A5, _A6, _A7) const volatile) throw()
+      : _Mem_fn_base<_Res (_Class::*)(_A1, _A2, _A3, _A4, _A5, _A6, _A7) const volatile, true>(__pm) { }
+};
+template <typename _Res, typename _Class, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>
+class _Mem_fn<_Res (_Class::*)(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8) const volatile>
+    : public _Mem_fn_base<_Res (_Class::*)(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8) const volatile, true>
+{
+ public:
+  explicit _Mem_fn(_Res (_Class::*__pm)(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8) const volatile) throw()
+      : _Mem_fn_base<_Res (_Class::*)(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8) const volatile, true>(__pm) { }
+};
+template <typename _Res, typename _Class>
+class _Mem_fn<_Res (_Class::*)(...) const volatile>
+    : public _Mem_fn_base<_Res (_Class::*)(...) const volatile, true>
+{
+ public:
+  explicit _Mem_fn(_Res (_Class::*__pm)(...) const volatile) throw()
+      : _Mem_fn_base<_Res (_Class::*)(...) const volatile, true>(__pm) { }
+};
+template <typename _Res, typename _Class, typename _A1>
+class _Mem_fn<_Res (_Class::*)(_A1, ...) const volatile>
+    : public _Mem_fn_base<_Res (_Class::*)(_A1, ...) const volatile, true>
+{
+ public:
+  explicit _Mem_fn(_Res (_Class::*__pm)(_A1, ...) const volatile) throw()
+      : _Mem_fn_base<_Res (_Class::*)(_A1, ...) const volatile, true>(__pm) { }
+};
+template <typename _Res, typename _Class, typename _A1, typename _A2>
+class _Mem_fn<_Res (_Class::*)(_A1, _A2, ...) const volatile>
+    : public _Mem_fn_base<_Res (_Class::*)(_A1, _A2, ...) const volatile, true>
+{
+ public:
+  explicit _Mem_fn(_Res (_Class::*__pm)(_A1, _A2, ...) const volatile) throw()
+      : _Mem_fn_base<_Res (_Class::*)(_A1, _A2, ...) const volatile, true>(__pm) { }
+};
+template <typename _Res, typename _Class, typename _A1, typename _A2, typename _A3>
+class _Mem_fn<_Res (_Class::*)(_A1, _A2, _A3, ...) const volatile>
+    : public _Mem_fn_base<_Res (_Class::*)(_A1, _A2, _A3, ...) const volatile, true>
+{
+ public:
+  explicit _Mem_fn(_Res (_Class::*__pm)(_A1, _A2, _A3, ...) const volatile) throw()
+      : _Mem_fn_base<_Res (_Class::*)(_A1, _A2, _A3, ...) const volatile, true>(__pm) { }
+};
+template <typename _Res, typename _Class, typename _A1, typename _A2, typename _A3, typename _A4>
+class _Mem_fn<_Res (_Class::*)(_A1, _A2, _A3, _A4, ...) const volatile>
+    : public _Mem_fn_base<_Res (_Class::*)(_A1, _A2, _A3, _A4, ...) const volatile, true>
+{
+ public:
+  explicit _Mem_fn(_Res (_Class::*__pm)(_A1, _A2, _A3, _A4, ...) const volatile) throw()
+      : _Mem_fn_base<_Res (_Class::*)(_A1, _A2, _A3, _A4, ...) const volatile, true>(__pm) { }
+};
+#endif
+
 template <typename _Res, typename _Class>
 class _Mem_fn<_Res _Class::*> : public _Mem_fn_base<_Res _Class::*>
 {
@@ -1724,12 +2076,23 @@ class _Mem_fn<_Res _Class::*> : public _Mem_fn_base<_Res _Class::*>
 }
 }
 
+#if CXX14_COMPILER_MSVC_BEFORE_1900
+template <typename _MemberPointer>
+inline typename enable_if<
+    is_member_pointer<_MemberPointer>::value,
+    detail::functional::_Mem_fn<_MemberPointer> >::type
+mem_fn(_MemberPointer __pm) throw()
+{
+  return detail::functional::_Mem_fn<_MemberPointer>(__pm);
+}
+#else
 template <typename _Tp, typename _Class>
 inline detail::functional::_Mem_fn<_Tp _Class::*>
 mem_fn(_Tp _Class::*__pm) throw()
 {
   return detail::functional::_Mem_fn<_Tp _Class::*>(__pm);
 }
+#endif
 
 }
 

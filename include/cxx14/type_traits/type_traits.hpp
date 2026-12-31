@@ -1066,6 +1066,19 @@ struct is_function_dispatch
 {
 };
 #else
+#if CXX14_COMPILER_MSVC_BEFORE_1900
+template <typename T, bool = is_pointer_formable<T>::value>
+struct is_function_dispatch
+	: integral_constant<bool,
+	    !is_array<T>::value && !is_const<const T>::value>
+{
+};
+
+template <typename T>
+struct is_function_dispatch<T, false> : true_type
+{
+};
+#else
 template <typename T, bool = is_pointer_formable<T>::value>
 struct is_function_dispatch
 	: integral_constant<bool, !pointer_converts_to_voidp<T *>::value>
@@ -1076,6 +1089,7 @@ template <typename T>
 struct is_function_dispatch<T, false> : true_type
 {
 };
+#endif
 #endif
 
 template <typename T, bool = is_cv_function_probe<T>::value>
@@ -1099,6 +1113,140 @@ struct is_function
 
 namespace detail
 {
+#if CXX14_COMPILER_MSVC_BEFORE_1900
+template <typename T>
+struct _msvc_memfunptr_probe : false_type
+{
+};
+template <typename R, typename C>
+struct _msvc_memfunptr_probe<R (C::*)()> : true_type {};
+template <typename R, typename C, typename A1>
+struct _msvc_memfunptr_probe<R (C::*)(A1)> : true_type {};
+template <typename R, typename C, typename A1, typename A2>
+struct _msvc_memfunptr_probe<R (C::*)(A1, A2)> : true_type {};
+template <typename R, typename C, typename A1, typename A2, typename A3>
+struct _msvc_memfunptr_probe<R (C::*)(A1, A2, A3)> : true_type {};
+template <typename R, typename C, typename A1, typename A2, typename A3, typename A4>
+struct _msvc_memfunptr_probe<R (C::*)(A1, A2, A3, A4)> : true_type {};
+template <typename R, typename C, typename A1, typename A2, typename A3, typename A4, typename A5>
+struct _msvc_memfunptr_probe<R (C::*)(A1, A2, A3, A4, A5)> : true_type {};
+template <typename R, typename C, typename A1, typename A2, typename A3, typename A4, typename A5, typename A6>
+struct _msvc_memfunptr_probe<R (C::*)(A1, A2, A3, A4, A5, A6)> : true_type {};
+template <typename R, typename C, typename A1, typename A2, typename A3, typename A4, typename A5, typename A6, typename A7>
+struct _msvc_memfunptr_probe<R (C::*)(A1, A2, A3, A4, A5, A6, A7)> : true_type {};
+template <typename R, typename C, typename A1, typename A2, typename A3, typename A4, typename A5, typename A6, typename A7, typename A8>
+struct _msvc_memfunptr_probe<R (C::*)(A1, A2, A3, A4, A5, A6, A7, A8)> : true_type {};
+template <typename R, typename C>
+struct _msvc_memfunptr_probe<R (C::*)() const> : true_type {};
+template <typename R, typename C, typename A1>
+struct _msvc_memfunptr_probe<R (C::*)(A1) const> : true_type {};
+template <typename R, typename C, typename A1, typename A2>
+struct _msvc_memfunptr_probe<R (C::*)(A1, A2) const> : true_type {};
+template <typename R, typename C, typename A1, typename A2, typename A3>
+struct _msvc_memfunptr_probe<R (C::*)(A1, A2, A3) const> : true_type {};
+template <typename R, typename C, typename A1, typename A2, typename A3, typename A4>
+struct _msvc_memfunptr_probe<R (C::*)(A1, A2, A3, A4) const> : true_type {};
+template <typename R, typename C, typename A1, typename A2, typename A3, typename A4, typename A5>
+struct _msvc_memfunptr_probe<R (C::*)(A1, A2, A3, A4, A5) const> : true_type {};
+template <typename R, typename C, typename A1, typename A2, typename A3, typename A4, typename A5, typename A6>
+struct _msvc_memfunptr_probe<R (C::*)(A1, A2, A3, A4, A5, A6) const> : true_type {};
+template <typename R, typename C, typename A1, typename A2, typename A3, typename A4, typename A5, typename A6, typename A7>
+struct _msvc_memfunptr_probe<R (C::*)(A1, A2, A3, A4, A5, A6, A7) const> : true_type {};
+template <typename R, typename C, typename A1, typename A2, typename A3, typename A4, typename A5, typename A6, typename A7, typename A8>
+struct _msvc_memfunptr_probe<R (C::*)(A1, A2, A3, A4, A5, A6, A7, A8) const> : true_type {};
+template <typename R, typename C>
+struct _msvc_memfunptr_probe<R (C::*)() volatile> : true_type {};
+template <typename R, typename C, typename A1>
+struct _msvc_memfunptr_probe<R (C::*)(A1) volatile> : true_type {};
+template <typename R, typename C, typename A1, typename A2>
+struct _msvc_memfunptr_probe<R (C::*)(A1, A2) volatile> : true_type {};
+template <typename R, typename C, typename A1, typename A2, typename A3>
+struct _msvc_memfunptr_probe<R (C::*)(A1, A2, A3) volatile> : true_type {};
+template <typename R, typename C, typename A1, typename A2, typename A3, typename A4>
+struct _msvc_memfunptr_probe<R (C::*)(A1, A2, A3, A4) volatile> : true_type {};
+template <typename R, typename C, typename A1, typename A2, typename A3, typename A4, typename A5>
+struct _msvc_memfunptr_probe<R (C::*)(A1, A2, A3, A4, A5) volatile> : true_type {};
+template <typename R, typename C, typename A1, typename A2, typename A3, typename A4, typename A5, typename A6>
+struct _msvc_memfunptr_probe<R (C::*)(A1, A2, A3, A4, A5, A6) volatile> : true_type {};
+template <typename R, typename C, typename A1, typename A2, typename A3, typename A4, typename A5, typename A6, typename A7>
+struct _msvc_memfunptr_probe<R (C::*)(A1, A2, A3, A4, A5, A6, A7) volatile> : true_type {};
+template <typename R, typename C, typename A1, typename A2, typename A3, typename A4, typename A5, typename A6, typename A7, typename A8>
+struct _msvc_memfunptr_probe<R (C::*)(A1, A2, A3, A4, A5, A6, A7, A8) volatile> : true_type {};
+template <typename R, typename C>
+struct _msvc_memfunptr_probe<R (C::*)() const volatile> : true_type {};
+template <typename R, typename C, typename A1>
+struct _msvc_memfunptr_probe<R (C::*)(A1) const volatile> : true_type {};
+template <typename R, typename C, typename A1, typename A2>
+struct _msvc_memfunptr_probe<R (C::*)(A1, A2) const volatile> : true_type {};
+template <typename R, typename C, typename A1, typename A2, typename A3>
+struct _msvc_memfunptr_probe<R (C::*)(A1, A2, A3) const volatile> : true_type {};
+template <typename R, typename C, typename A1, typename A2, typename A3, typename A4>
+struct _msvc_memfunptr_probe<R (C::*)(A1, A2, A3, A4) const volatile> : true_type {};
+template <typename R, typename C, typename A1, typename A2, typename A3, typename A4, typename A5>
+struct _msvc_memfunptr_probe<R (C::*)(A1, A2, A3, A4, A5) const volatile> : true_type {};
+template <typename R, typename C, typename A1, typename A2, typename A3, typename A4, typename A5, typename A6>
+struct _msvc_memfunptr_probe<R (C::*)(A1, A2, A3, A4, A5, A6) const volatile> : true_type {};
+template <typename R, typename C, typename A1, typename A2, typename A3, typename A4, typename A5, typename A6, typename A7>
+struct _msvc_memfunptr_probe<R (C::*)(A1, A2, A3, A4, A5, A6, A7) const volatile> : true_type {};
+template <typename R, typename C, typename A1, typename A2, typename A3, typename A4, typename A5, typename A6, typename A7, typename A8>
+struct _msvc_memfunptr_probe<R (C::*)(A1, A2, A3, A4, A5, A6, A7, A8) const volatile> : true_type {};
+
+template <typename R, typename C>
+struct _msvc_memfunptr_probe<R (C::*)(...)> : true_type {};
+template <typename R, typename C, typename A1>
+struct _msvc_memfunptr_probe<R (C::*)(A1, ...)> : true_type {};
+template <typename R, typename C, typename A1, typename A2>
+struct _msvc_memfunptr_probe<R (C::*)(A1, A2, ...)> : true_type {};
+template <typename R, typename C, typename A1, typename A2, typename A3>
+struct _msvc_memfunptr_probe<R (C::*)(A1, A2, A3, ...)> : true_type {};
+template <typename R, typename C, typename A1, typename A2, typename A3, typename A4>
+struct _msvc_memfunptr_probe<R (C::*)(A1, A2, A3, A4, ...)> : true_type {};
+template <typename R, typename C>
+struct _msvc_memfunptr_probe<R (C::*)(...) const> : true_type {};
+template <typename R, typename C, typename A1>
+struct _msvc_memfunptr_probe<R (C::*)(A1, ...) const> : true_type {};
+template <typename R, typename C, typename A1, typename A2>
+struct _msvc_memfunptr_probe<R (C::*)(A1, A2, ...) const> : true_type {};
+template <typename R, typename C, typename A1, typename A2, typename A3>
+struct _msvc_memfunptr_probe<R (C::*)(A1, A2, A3, ...) const> : true_type {};
+template <typename R, typename C, typename A1, typename A2, typename A3, typename A4>
+struct _msvc_memfunptr_probe<R (C::*)(A1, A2, A3, A4, ...) const> : true_type {};
+template <typename R, typename C>
+struct _msvc_memfunptr_probe<R (C::*)(...) volatile> : true_type {};
+template <typename R, typename C, typename A1>
+struct _msvc_memfunptr_probe<R (C::*)(A1, ...) volatile> : true_type {};
+template <typename R, typename C, typename A1, typename A2>
+struct _msvc_memfunptr_probe<R (C::*)(A1, A2, ...) volatile> : true_type {};
+template <typename R, typename C, typename A1, typename A2, typename A3>
+struct _msvc_memfunptr_probe<R (C::*)(A1, A2, A3, ...) volatile> : true_type {};
+template <typename R, typename C, typename A1, typename A2, typename A3, typename A4>
+struct _msvc_memfunptr_probe<R (C::*)(A1, A2, A3, A4, ...) volatile> : true_type {};
+template <typename R, typename C>
+struct _msvc_memfunptr_probe<R (C::*)(...) const volatile> : true_type {};
+template <typename R, typename C, typename A1>
+struct _msvc_memfunptr_probe<R (C::*)(A1, ...) const volatile> : true_type {};
+template <typename R, typename C, typename A1, typename A2>
+struct _msvc_memfunptr_probe<R (C::*)(A1, A2, ...) const volatile> : true_type {};
+template <typename R, typename C, typename A1, typename A2, typename A3>
+struct _msvc_memfunptr_probe<R (C::*)(A1, A2, A3, ...) const volatile> : true_type {};
+template <typename R, typename C, typename A1, typename A2, typename A3, typename A4>
+struct _msvc_memfunptr_probe<R (C::*)(A1, A2, A3, A4, ...) const volatile> : true_type {};
+
+template <typename T>
+struct is_member_pointer_impl : _msvc_memfunptr_probe<T>
+{
+};
+
+template <typename M, typename C>
+struct is_member_pointer_impl<M C::*> : true_type
+{
+};
+
+template <typename T>
+struct is_member_function_pointer_impl : _msvc_memfunptr_probe<T>
+{
+};
+#else
 template <typename T>
 struct is_member_pointer_impl : false_type
 {
@@ -1119,6 +1267,7 @@ struct is_member_function_pointer_impl<M C::*>
 	: integral_constant<bool, is_function<M>::value>
 {
 };
+#endif
 }
 
 template <typename T>
@@ -2031,6 +2180,20 @@ struct is_compound
 
 namespace detail
 {
+template <typename T>
+struct _classic_pod_probe
+{
+	typedef typename remove_all_extents<T>::type _Base;
+
+	enum
+	{
+		value = (is_void<_Base>::value || is_scalar<_Base>::value
+		         || ((is_class<_Base>::value || is_union<_Base>::value)
+		             && __has_trivial_constructor(_Base)
+		             && __is_pod(_Base))) ? 1 : 0
+	};
+};
+
 template <typename B, typename D>
 struct is_base_relation_probe
 {
@@ -2331,7 +2494,9 @@ struct trivial_default_ctor_impl : trivial_default_ctor_unsafe_impl<T>
 };
 #elif defined(CXX14_DETAIL_CLASSIC)
 template <typename T>
-struct trivial_default_ctor_impl : integral_constant<bool, __has_trivial_constructor(T)>
+struct trivial_default_ctor_impl
+	: integral_constant<bool,
+	    _classic_pod_probe<T>::value || __has_trivial_constructor(T)>
 {
 };
 #else
@@ -2355,7 +2520,9 @@ struct trivial_copy_ctor_impl<T, true>
 };
 #elif defined(CXX14_DETAIL_CLASSIC)
 template <typename T>
-struct trivial_copy_ctor_impl<T, true> : integral_constant<bool, __has_trivial_copy(T)>
+struct trivial_copy_ctor_impl<T, true>
+	: integral_constant<bool,
+	    _classic_pod_probe<T>::value || __has_trivial_copy(T)>
 {
 };
 #endif
@@ -2375,7 +2542,8 @@ struct trivial_copy_assign_impl<T, true>
 #elif defined(CXX14_DETAIL_CLASSIC)
 template <typename T>
 struct trivial_copy_assign_impl<T, true>
-	: integral_constant<bool, __has_trivial_assign(T)>
+	: integral_constant<bool,
+	    _classic_pod_probe<T>::value || __has_trivial_assign(T)>
 {
 };
 #endif
@@ -2392,10 +2560,11 @@ struct trivial_dtor_impl_base
 #elif defined(CXX14_DETAIL_CLASSIC)
 template <typename T>
 struct trivial_dtor_impl_base
-	: integral_constant<bool,
-	    (!(is_class<T>::value || is_union<T>::value)
-	     || is_destructible<T>::value)
-	    && __has_trivial_destructor(T)>
+	: integral_constant<bool, !is_void<T>::value
+	    && (_classic_pod_probe<T>::value
+	        || ((!(is_class<T>::value || is_union<T>::value)
+	             || is_destructible<T>::value)
+	            && __has_trivial_destructor(T)))>
 {
 };
 #else
@@ -2429,7 +2598,8 @@ struct nothrow_default_ctor_impl : integral_constant<bool, __is_nothrow_construc
 #elif defined(CXX14_DETAIL_CLASSIC)
 template <typename T>
 struct nothrow_default_ctor_impl
-	: integral_constant<bool, __has_nothrow_constructor(T)>
+	: integral_constant<bool,
+	    _classic_pod_probe<T>::value || __has_nothrow_constructor(T)>
 {
 };
 #else
@@ -2453,7 +2623,9 @@ struct nothrow_copy_ctor_impl<T, true>
 };
 #elif defined(CXX14_DETAIL_CLASSIC)
 template <typename T>
-struct nothrow_copy_ctor_impl<T, true> : integral_constant<bool, __has_nothrow_copy(T)>
+struct nothrow_copy_ctor_impl<T, true>
+	: integral_constant<bool,
+	    _classic_pod_probe<T>::value || __has_nothrow_copy(T)>
 {
 };
 #endif
@@ -2473,7 +2645,8 @@ struct nothrow_copy_assign_impl<T, true>
 #elif defined(CXX14_DETAIL_CLASSIC)
 template <typename T>
 struct nothrow_copy_assign_impl<T, true>
-	: integral_constant<bool, __has_nothrow_assign(T)>
+	: integral_constant<bool,
+	    _classic_pod_probe<T>::value || __has_nothrow_assign(T)>
 {
 };
 #endif
@@ -2679,7 +2852,7 @@ struct trivial_impl : integral_constant<bool, __is_trivial(T)>
 };
 #elif defined(CXX14_DETAIL_CLASSIC)
 template <typename T>
-struct trivial_impl : integral_constant<bool, __is_pod(T)>
+struct trivial_impl : integral_constant<bool, _classic_pod_probe<T>::value>
 {
 };
 #else
@@ -2697,8 +2870,10 @@ struct trivially_copyable_impl : integral_constant<bool, __is_trivially_copyable
 #elif defined(CXX14_DETAIL_CLASSIC)
 template <typename T>
 struct trivially_copyable_impl
-	: integral_constant<bool, __has_trivial_copy(T) && __has_trivial_assign(T)
-	                && __has_trivial_destructor(T)>
+	: integral_constant<bool,
+	    _classic_pod_probe<T>::value
+	    || (__has_trivial_copy(T) && __has_trivial_assign(T)
+	        && __has_trivial_destructor(T))>
 {
 };
 #else
@@ -2715,7 +2890,8 @@ struct standard_layout_impl : integral_constant<bool, __is_standard_layout(T)>
 };
 #elif defined(CXX14_DETAIL_CLASSIC)
 template <typename T>
-struct standard_layout_impl : integral_constant<bool, __is_pod(T)>
+struct standard_layout_impl
+	: integral_constant<bool, _classic_pod_probe<T>::value>
 {
 };
 #else

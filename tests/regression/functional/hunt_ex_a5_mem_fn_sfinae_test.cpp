@@ -116,15 +116,15 @@ struct NoConv
   struct call_##n                                                              \
   {                                                                            \
     template <typename _U>                                                     \
-    static char _S_test(char (*)[sizeof(                                       \
-        (cxx14::declval<_U&>()(HUNT_A5_PROBE_ARGS_##n), 0))]);                \
+    static CXX14_TYPEOF((cxx14::declval<_U&>()(HUNT_A5_PROBE_ARGS_##n), 0))    \
+    _S_test(int);                                                              \
                                                                                \
     template <typename _U>                                                     \
-    static char (&_S_test(...))[2];                                            \
+    static char _S_test(...);                                                  \
                                                                                \
     enum value_type                                                            \
     {                                                                          \
-      value = sizeof(_S_test<_Fn>(0)) == 1                                     \
+      value = sizeof(_S_test<_Fn>(0)) == sizeof(int)                           \
     };                                                                         \
   };
 

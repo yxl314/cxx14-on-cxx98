@@ -50,6 +50,14 @@ namespace concurrency
 
 #define CXX14_GTHREAD_ONCE_INIT { 0 }
 
+#if CXX14_COMPILER_MSVC_BEFORE_1900
+struct timespec
+{
+  ::time_t tv_sec;
+  long tv_nsec;
+};
+#endif
+
 typedef struct timespec __gthread_time_t;
 
 #define CXX14_GTHREAD_HAS_RWLOCK_TIMED 1

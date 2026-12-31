@@ -212,7 +212,7 @@ struct _Bound_call<_Fn, null_type>
   _Bound_call (const _Fn &__f) : _M_fn (__f) { }
 
   void
-  _M_invoke () { _Invoke_discard<_Fn>::_M_call (_M_fn); }
+  _M_invoke () { _Invoke_discard<_Fn, is_member_pointer<_Fn>::value>::_M_call (_M_fn); }
 
   template <typename _Result>
   _Result
@@ -236,7 +236,7 @@ struct _Bound_call<_Fn, typelist<_A0, null_type> >
 
   void
   _M_invoke ()
-  { _Invoke_discard<_Fn>::_M_call (_M_fn, _Unwrap_arg<typename _Bind_store<_A0>::type>::_M_get (_M_a0)); }
+  { _Invoke_discard<_Fn, is_member_pointer<_Fn>::value>::_M_call (_M_fn, _Unwrap_arg<typename _Bind_store<_A0>::type>::_M_get (_M_a0)); }
 
   template <typename _Result>
   _Result
@@ -261,7 +261,7 @@ struct _Bound_call<_Fn, typelist<_A0, typelist<_A1, null_type> > >
 
   void
   _M_invoke ()
-  { _Invoke_discard<_Fn>::_M_call (_M_fn, _Unwrap_arg<typename _Bind_store<_A0>::type>::_M_get (_M_a0), _Unwrap_arg<typename _Bind_store<_A1>::type>::_M_get (_M_a1)); }
+  { _Invoke_discard<_Fn, is_member_pointer<_Fn>::value>::_M_call (_M_fn, _Unwrap_arg<typename _Bind_store<_A0>::type>::_M_get (_M_a0), _Unwrap_arg<typename _Bind_store<_A1>::type>::_M_get (_M_a1)); }
 
   template <typename _Result>
   _Result
@@ -287,7 +287,7 @@ struct _Bound_call<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, null_type> > >
 
   void
   _M_invoke ()
-  { _Invoke_discard<_Fn>::_M_call (_M_fn, _Unwrap_arg<typename _Bind_store<_A0>::type>::_M_get (_M_a0), _Unwrap_arg<typename _Bind_store<_A1>::type>::_M_get (_M_a1), _Unwrap_arg<typename _Bind_store<_A2>::type>::_M_get (_M_a2)); }
+  { _Invoke_discard<_Fn, is_member_pointer<_Fn>::value>::_M_call (_M_fn, _Unwrap_arg<typename _Bind_store<_A0>::type>::_M_get (_M_a0), _Unwrap_arg<typename _Bind_store<_A1>::type>::_M_get (_M_a1), _Unwrap_arg<typename _Bind_store<_A2>::type>::_M_get (_M_a2)); }
 
   template <typename _Result>
   _Result
@@ -314,7 +314,7 @@ struct _Bound_call<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, 
 
   void
   _M_invoke ()
-  { _Invoke_discard<_Fn>::_M_call (_M_fn, _Unwrap_arg<typename _Bind_store<_A0>::type>::_M_get (_M_a0), _Unwrap_arg<typename _Bind_store<_A1>::type>::_M_get (_M_a1), _Unwrap_arg<typename _Bind_store<_A2>::type>::_M_get (_M_a2), _Unwrap_arg<typename _Bind_store<_A3>::type>::_M_get (_M_a3)); }
+  { _Invoke_discard<_Fn, is_member_pointer<_Fn>::value>::_M_call (_M_fn, _Unwrap_arg<typename _Bind_store<_A0>::type>::_M_get (_M_a0), _Unwrap_arg<typename _Bind_store<_A1>::type>::_M_get (_M_a1), _Unwrap_arg<typename _Bind_store<_A2>::type>::_M_get (_M_a2), _Unwrap_arg<typename _Bind_store<_A3>::type>::_M_get (_M_a3)); }
 
   template <typename _Result>
   _Result
@@ -342,7 +342,7 @@ struct _Bound_call<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, 
 
   void
   _M_invoke ()
-  { _Invoke_discard<_Fn>::_M_call (_M_fn, _Unwrap_arg<typename _Bind_store<_A0>::type>::_M_get (_M_a0), _Unwrap_arg<typename _Bind_store<_A1>::type>::_M_get (_M_a1), _Unwrap_arg<typename _Bind_store<_A2>::type>::_M_get (_M_a2), _Unwrap_arg<typename _Bind_store<_A3>::type>::_M_get (_M_a3), _Unwrap_arg<typename _Bind_store<_A4>::type>::_M_get (_M_a4)); }
+  { _Invoke_discard<_Fn, is_member_pointer<_Fn>::value>::_M_call (_M_fn, _Unwrap_arg<typename _Bind_store<_A0>::type>::_M_get (_M_a0), _Unwrap_arg<typename _Bind_store<_A1>::type>::_M_get (_M_a1), _Unwrap_arg<typename _Bind_store<_A2>::type>::_M_get (_M_a2), _Unwrap_arg<typename _Bind_store<_A3>::type>::_M_get (_M_a3), _Unwrap_arg<typename _Bind_store<_A4>::type>::_M_get (_M_a4)); }
 
   template <typename _Result>
   _Result
@@ -371,7 +371,7 @@ struct _Bound_call<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, 
 
   void
   _M_invoke ()
-  { _Invoke_discard<_Fn>::_M_call (_M_fn, _Unwrap_arg<typename _Bind_store<_A0>::type>::_M_get (_M_a0), _Unwrap_arg<typename _Bind_store<_A1>::type>::_M_get (_M_a1), _Unwrap_arg<typename _Bind_store<_A2>::type>::_M_get (_M_a2), _Unwrap_arg<typename _Bind_store<_A3>::type>::_M_get (_M_a3), _Unwrap_arg<typename _Bind_store<_A4>::type>::_M_get (_M_a4), _Unwrap_arg<typename _Bind_store<_A5>::type>::_M_get (_M_a5)); }
+  { _Invoke_discard<_Fn, is_member_pointer<_Fn>::value>::_M_call (_M_fn, _Unwrap_arg<typename _Bind_store<_A0>::type>::_M_get (_M_a0), _Unwrap_arg<typename _Bind_store<_A1>::type>::_M_get (_M_a1), _Unwrap_arg<typename _Bind_store<_A2>::type>::_M_get (_M_a2), _Unwrap_arg<typename _Bind_store<_A3>::type>::_M_get (_M_a3), _Unwrap_arg<typename _Bind_store<_A4>::type>::_M_get (_M_a4), _Unwrap_arg<typename _Bind_store<_A5>::type>::_M_get (_M_a5)); }
 
   template <typename _Result>
   _Result
@@ -401,7 +401,7 @@ struct _Bound_call<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, 
 
   void
   _M_invoke ()
-  { _Invoke_discard<_Fn>::_M_call (_M_fn, _Unwrap_arg<typename _Bind_store<_A0>::type>::_M_get (_M_a0), _Unwrap_arg<typename _Bind_store<_A1>::type>::_M_get (_M_a1), _Unwrap_arg<typename _Bind_store<_A2>::type>::_M_get (_M_a2), _Unwrap_arg<typename _Bind_store<_A3>::type>::_M_get (_M_a3), _Unwrap_arg<typename _Bind_store<_A4>::type>::_M_get (_M_a4), _Unwrap_arg<typename _Bind_store<_A5>::type>::_M_get (_M_a5), _Unwrap_arg<typename _Bind_store<_A6>::type>::_M_get (_M_a6)); }
+  { _Invoke_discard<_Fn, is_member_pointer<_Fn>::value>::_M_call (_M_fn, _Unwrap_arg<typename _Bind_store<_A0>::type>::_M_get (_M_a0), _Unwrap_arg<typename _Bind_store<_A1>::type>::_M_get (_M_a1), _Unwrap_arg<typename _Bind_store<_A2>::type>::_M_get (_M_a2), _Unwrap_arg<typename _Bind_store<_A3>::type>::_M_get (_M_a3), _Unwrap_arg<typename _Bind_store<_A4>::type>::_M_get (_M_a4), _Unwrap_arg<typename _Bind_store<_A5>::type>::_M_get (_M_a5), _Unwrap_arg<typename _Bind_store<_A6>::type>::_M_get (_M_a6)); }
 
   template <typename _Result>
   _Result
@@ -432,7 +432,7 @@ struct _Bound_call<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, 
 
   void
   _M_invoke ()
-  { _Invoke_discard<_Fn>::_M_call (_M_fn, _Unwrap_arg<typename _Bind_store<_A0>::type>::_M_get (_M_a0), _Unwrap_arg<typename _Bind_store<_A1>::type>::_M_get (_M_a1), _Unwrap_arg<typename _Bind_store<_A2>::type>::_M_get (_M_a2), _Unwrap_arg<typename _Bind_store<_A3>::type>::_M_get (_M_a3), _Unwrap_arg<typename _Bind_store<_A4>::type>::_M_get (_M_a4), _Unwrap_arg<typename _Bind_store<_A5>::type>::_M_get (_M_a5), _Unwrap_arg<typename _Bind_store<_A6>::type>::_M_get (_M_a6), _Unwrap_arg<typename _Bind_store<_A7>::type>::_M_get (_M_a7)); }
+  { _Invoke_discard<_Fn, is_member_pointer<_Fn>::value>::_M_call (_M_fn, _Unwrap_arg<typename _Bind_store<_A0>::type>::_M_get (_M_a0), _Unwrap_arg<typename _Bind_store<_A1>::type>::_M_get (_M_a1), _Unwrap_arg<typename _Bind_store<_A2>::type>::_M_get (_M_a2), _Unwrap_arg<typename _Bind_store<_A3>::type>::_M_get (_M_a3), _Unwrap_arg<typename _Bind_store<_A4>::type>::_M_get (_M_a4), _Unwrap_arg<typename _Bind_store<_A5>::type>::_M_get (_M_a5), _Unwrap_arg<typename _Bind_store<_A6>::type>::_M_get (_M_a6), _Unwrap_arg<typename _Bind_store<_A7>::type>::_M_get (_M_a7)); }
 
   template <typename _Result>
   _Result

@@ -407,8 +407,14 @@ struct __ratio_assert_in_range<true>
     { };
 
   template<typename _R1, typename _R2>
+    struct __ratio_less_num
+    {
+      enum { value = (_R1::num < _R2::num) ? 1 : 0 };
+    };
+
+  template<typename _R1, typename _R2>
     struct __ratio_less_impl<_R1, _R2, true, false>
-    : integral_constant<bool, _R1::num < _R2::num>
+    : integral_constant<bool, (__ratio_less_num<_R1, _R2>::value != 0)>
     { };
 
   template<typename _R1, typename _R2>

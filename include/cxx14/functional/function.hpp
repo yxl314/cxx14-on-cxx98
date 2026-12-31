@@ -2655,6 +2655,40 @@ public:
   _Manager_type _M_manager;
 };
 
+#if CXX14_COMPILER_MSVC_BEFORE_1900
+template <typename _Tp, bool = is_member_pointer<_Tp>::value>
+struct _Function_wrap_functor
+{
+  typedef _Tp type;
+
+  static const _Tp& get(const _Tp& __x)
+  {
+    return __x;
+  }
+
+  static bool not_empty(const _Tp& __x)
+  {
+    return _Function_base::_Base_manager<_Tp>::_M_not_empty_function(__x);
+  }
+};
+
+template <typename _Tp>
+struct _Function_wrap_functor<_Tp, true>
+{
+  typedef detail::functional::_Mem_fn<_Tp> type;
+
+  static type get(const _Tp& __x)
+  {
+    return type(__x);
+  }
+
+  static bool not_empty(const _Tp& __x)
+  {
+    return __x != 0;
+  }
+};
+#endif
+
 template <typename _Signature, typename _Functor>
 class _Function_handler;
 
@@ -2696,10 +2730,18 @@ class function<_Res()>
   _M_init_functor(const _Functor& __f)
   {
     typedef typename decay<_Functor>::type _StoredFunctor;
+#if CXX14_COMPILER_MSVC_BEFORE_1900
+    typedef _Function_wrap_functor<_StoredFunctor, is_member_pointer<_StoredFunctor>::value> _Wrap_functor;
+    typedef _Function_handler<_Res(), typename _Wrap_functor::type> _My_handler;
+    if (_Wrap_functor::not_empty(__f))
+      {
+        _My_handler::_M_create(this->_M_functor, _Wrap_functor::get(__f));
+#else
     typedef _Function_handler<_Res(), _StoredFunctor> _My_handler;
     if (_My_handler::_M_not_empty_function(__f))
       {
         _My_handler::_M_create(this->_M_functor, __f);
+#endif
         this->_M_manager = &_My_handler::_M_manager;
         _M_invoker = &_My_handler::_M_invoke;
       }
@@ -2889,10 +2931,18 @@ class function<_Res(_A1)>
   _M_init_functor(const _Functor& __f)
   {
     typedef typename decay<_Functor>::type _StoredFunctor;
+#if CXX14_COMPILER_MSVC_BEFORE_1900
+    typedef _Function_wrap_functor<_StoredFunctor, is_member_pointer<_StoredFunctor>::value> _Wrap_functor;
+    typedef _Function_handler<_Res(_A1), typename _Wrap_functor::type> _My_handler;
+    if (_Wrap_functor::not_empty(__f))
+      {
+        _My_handler::_M_create(this->_M_functor, _Wrap_functor::get(__f));
+#else
     typedef _Function_handler<_Res(_A1), _StoredFunctor> _My_handler;
     if (_My_handler::_M_not_empty_function(__f))
       {
         _My_handler::_M_create(this->_M_functor, __f);
+#endif
         this->_M_manager = &_My_handler::_M_manager;
         _M_invoker = &_My_handler::_M_invoke;
       }
@@ -3083,10 +3133,18 @@ class function<_Res(_A1, _A2)>
   _M_init_functor(const _Functor& __f)
   {
     typedef typename decay<_Functor>::type _StoredFunctor;
+#if CXX14_COMPILER_MSVC_BEFORE_1900
+    typedef _Function_wrap_functor<_StoredFunctor, is_member_pointer<_StoredFunctor>::value> _Wrap_functor;
+    typedef _Function_handler<_Res(_A1, _A2), typename _Wrap_functor::type> _My_handler;
+    if (_Wrap_functor::not_empty(__f))
+      {
+        _My_handler::_M_create(this->_M_functor, _Wrap_functor::get(__f));
+#else
     typedef _Function_handler<_Res(_A1, _A2), _StoredFunctor> _My_handler;
     if (_My_handler::_M_not_empty_function(__f))
       {
         _My_handler::_M_create(this->_M_functor, __f);
+#endif
         this->_M_manager = &_My_handler::_M_manager;
         _M_invoker = &_My_handler::_M_invoke;
       }
@@ -3278,10 +3336,18 @@ class function<_Res(_A1, _A2, _A3)>
   _M_init_functor(const _Functor& __f)
   {
     typedef typename decay<_Functor>::type _StoredFunctor;
+#if CXX14_COMPILER_MSVC_BEFORE_1900
+    typedef _Function_wrap_functor<_StoredFunctor, is_member_pointer<_StoredFunctor>::value> _Wrap_functor;
+    typedef _Function_handler<_Res(_A1, _A2, _A3), typename _Wrap_functor::type> _My_handler;
+    if (_Wrap_functor::not_empty(__f))
+      {
+        _My_handler::_M_create(this->_M_functor, _Wrap_functor::get(__f));
+#else
     typedef _Function_handler<_Res(_A1, _A2, _A3), _StoredFunctor> _My_handler;
     if (_My_handler::_M_not_empty_function(__f))
       {
         _My_handler::_M_create(this->_M_functor, __f);
+#endif
         this->_M_manager = &_My_handler::_M_manager;
         _M_invoker = &_My_handler::_M_invoke;
       }
@@ -3471,10 +3537,18 @@ class function<_Res(_A1, _A2, _A3, _A4)>
   _M_init_functor(const _Functor& __f)
   {
     typedef typename decay<_Functor>::type _StoredFunctor;
+#if CXX14_COMPILER_MSVC_BEFORE_1900
+    typedef _Function_wrap_functor<_StoredFunctor, is_member_pointer<_StoredFunctor>::value> _Wrap_functor;
+    typedef _Function_handler<_Res(_A1, _A2, _A3, _A4), typename _Wrap_functor::type> _My_handler;
+    if (_Wrap_functor::not_empty(__f))
+      {
+        _My_handler::_M_create(this->_M_functor, _Wrap_functor::get(__f));
+#else
     typedef _Function_handler<_Res(_A1, _A2, _A3, _A4), _StoredFunctor> _My_handler;
     if (_My_handler::_M_not_empty_function(__f))
       {
         _My_handler::_M_create(this->_M_functor, __f);
+#endif
         this->_M_manager = &_My_handler::_M_manager;
         _M_invoker = &_My_handler::_M_invoke;
       }
@@ -3664,10 +3738,18 @@ class function<_Res(_A1, _A2, _A3, _A4, _A5)>
   _M_init_functor(const _Functor& __f)
   {
     typedef typename decay<_Functor>::type _StoredFunctor;
+#if CXX14_COMPILER_MSVC_BEFORE_1900
+    typedef _Function_wrap_functor<_StoredFunctor, is_member_pointer<_StoredFunctor>::value> _Wrap_functor;
+    typedef _Function_handler<_Res(_A1, _A2, _A3, _A4, _A5), typename _Wrap_functor::type> _My_handler;
+    if (_Wrap_functor::not_empty(__f))
+      {
+        _My_handler::_M_create(this->_M_functor, _Wrap_functor::get(__f));
+#else
     typedef _Function_handler<_Res(_A1, _A2, _A3, _A4, _A5), _StoredFunctor> _My_handler;
     if (_My_handler::_M_not_empty_function(__f))
       {
         _My_handler::_M_create(this->_M_functor, __f);
+#endif
         this->_M_manager = &_My_handler::_M_manager;
         _M_invoker = &_My_handler::_M_invoke;
       }
@@ -3857,10 +3939,18 @@ class function<_Res(_A1, _A2, _A3, _A4, _A5, _A6)>
   _M_init_functor(const _Functor& __f)
   {
     typedef typename decay<_Functor>::type _StoredFunctor;
+#if CXX14_COMPILER_MSVC_BEFORE_1900
+    typedef _Function_wrap_functor<_StoredFunctor, is_member_pointer<_StoredFunctor>::value> _Wrap_functor;
+    typedef _Function_handler<_Res(_A1, _A2, _A3, _A4, _A5, _A6), typename _Wrap_functor::type> _My_handler;
+    if (_Wrap_functor::not_empty(__f))
+      {
+        _My_handler::_M_create(this->_M_functor, _Wrap_functor::get(__f));
+#else
     typedef _Function_handler<_Res(_A1, _A2, _A3, _A4, _A5, _A6), _StoredFunctor> _My_handler;
     if (_My_handler::_M_not_empty_function(__f))
       {
         _My_handler::_M_create(this->_M_functor, __f);
+#endif
         this->_M_manager = &_My_handler::_M_manager;
         _M_invoker = &_My_handler::_M_invoke;
       }
@@ -4050,10 +4140,18 @@ class function<_Res(_A1, _A2, _A3, _A4, _A5, _A6, _A7)>
   _M_init_functor(const _Functor& __f)
   {
     typedef typename decay<_Functor>::type _StoredFunctor;
+#if CXX14_COMPILER_MSVC_BEFORE_1900
+    typedef _Function_wrap_functor<_StoredFunctor, is_member_pointer<_StoredFunctor>::value> _Wrap_functor;
+    typedef _Function_handler<_Res(_A1, _A2, _A3, _A4, _A5, _A6, _A7), typename _Wrap_functor::type> _My_handler;
+    if (_Wrap_functor::not_empty(__f))
+      {
+        _My_handler::_M_create(this->_M_functor, _Wrap_functor::get(__f));
+#else
     typedef _Function_handler<_Res(_A1, _A2, _A3, _A4, _A5, _A6, _A7), _StoredFunctor> _My_handler;
     if (_My_handler::_M_not_empty_function(__f))
       {
         _My_handler::_M_create(this->_M_functor, __f);
+#endif
         this->_M_manager = &_My_handler::_M_manager;
         _M_invoker = &_My_handler::_M_invoke;
       }
@@ -4243,10 +4341,18 @@ class function<_Res(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)>
   _M_init_functor(const _Functor& __f)
   {
     typedef typename decay<_Functor>::type _StoredFunctor;
+#if CXX14_COMPILER_MSVC_BEFORE_1900
+    typedef _Function_wrap_functor<_StoredFunctor, is_member_pointer<_StoredFunctor>::value> _Wrap_functor;
+    typedef _Function_handler<_Res(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8), typename _Wrap_functor::type> _My_handler;
+    if (_Wrap_functor::not_empty(__f))
+      {
+        _My_handler::_M_create(this->_M_functor, _Wrap_functor::get(__f));
+#else
     typedef _Function_handler<_Res(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8), _StoredFunctor> _My_handler;
     if (_My_handler::_M_not_empty_function(__f))
       {
         _My_handler::_M_create(this->_M_functor, __f);
+#endif
         this->_M_manager = &_My_handler::_M_manager;
         _M_invoker = &_My_handler::_M_invoke;
       }
@@ -5076,23 +5182,9 @@ public:
   }
 };
 
-template <typename _Member, typename _Class>
-class _Function_handler<void(), _Member _Class::*>
-    : public detail::functional::_Function_memfun_storage<_Member _Class::*>
-{
-public:
-  static void
-  _M_invoke(const _Any_data& __functor)
-  {
-    ::cxx14::mem_fn(
-        detail::functional::_Function_memfun_storage<
-            _Member _Class::*>::_M_get_pm(__functor))();
-  }
-};
-
 template <typename _Res, typename _Member, typename _Class>
 class _Function_handler<_Res(), _Member _Class::*>
-    : public _Function_handler<void(), _Member _Class::*>
+    : public detail::functional::_Function_memfun_storage<_Member _Class::*>
 {
 public:
   static _Res
@@ -5101,26 +5193,12 @@ public:
     return ::cxx14::mem_fn(
         detail::functional::_Function_memfun_storage<
             _Member _Class::*>::_M_get_pm(__functor))();
-  }
-};
-
-template <typename _Member, typename _Class, typename _A1>
-class _Function_handler<void(_A1), _Member _Class::*>
-    : public detail::functional::_Function_memfun_storage<_Member _Class::*>
-{
-public:
-  static void
-  _M_invoke(const _Any_data& __functor, typename detail::functional::_Fn_arg<_A1>::type __a1)
-  {
-    ::cxx14::mem_fn(
-        detail::functional::_Function_memfun_storage<
-            _Member _Class::*>::_M_get_pm(__functor))(__a1);
   }
 };
 
 template <typename _Res, typename _Member, typename _Class, typename _A1>
 class _Function_handler<_Res(_A1), _Member _Class::*>
-    : public _Function_handler<void(_A1), _Member _Class::*>
+    : public detail::functional::_Function_memfun_storage<_Member _Class::*>
 {
 public:
   static _Res
@@ -5132,23 +5210,9 @@ public:
   }
 };
 
-template <typename _Member, typename _Class, typename _A1, typename _A2>
-class _Function_handler<void(_A1, _A2), _Member _Class::*>
-    : public detail::functional::_Function_memfun_storage<_Member _Class::*>
-{
-public:
-  static void
-  _M_invoke(const _Any_data& __functor, typename detail::functional::_Fn_arg<_A1>::type __a1, typename detail::functional::_Fn_arg<_A2>::type __a2)
-  {
-    ::cxx14::mem_fn(
-        detail::functional::_Function_memfun_storage<
-            _Member _Class::*>::_M_get_pm(__functor))(__a1, __a2);
-  }
-};
-
 template <typename _Res, typename _Member, typename _Class, typename _A1, typename _A2>
 class _Function_handler<_Res(_A1, _A2), _Member _Class::*>
-    : public _Function_handler<void(_A1, _A2), _Member _Class::*>
+    : public detail::functional::_Function_memfun_storage<_Member _Class::*>
 {
 public:
   static _Res
@@ -5157,26 +5221,12 @@ public:
     return ::cxx14::mem_fn(
         detail::functional::_Function_memfun_storage<
             _Member _Class::*>::_M_get_pm(__functor))(__a1, __a2);
-  }
-};
-
-template <typename _Member, typename _Class, typename _A1, typename _A2, typename _A3>
-class _Function_handler<void(_A1, _A2, _A3), _Member _Class::*>
-    : public detail::functional::_Function_memfun_storage<_Member _Class::*>
-{
-public:
-  static void
-  _M_invoke(const _Any_data& __functor, typename detail::functional::_Fn_arg<_A1>::type __a1, typename detail::functional::_Fn_arg<_A2>::type __a2, typename detail::functional::_Fn_arg<_A3>::type __a3)
-  {
-    ::cxx14::mem_fn(
-        detail::functional::_Function_memfun_storage<
-            _Member _Class::*>::_M_get_pm(__functor))(__a1, __a2, __a3);
   }
 };
 
 template <typename _Res, typename _Member, typename _Class, typename _A1, typename _A2, typename _A3>
 class _Function_handler<_Res(_A1, _A2, _A3), _Member _Class::*>
-    : public _Function_handler<void(_A1, _A2, _A3), _Member _Class::*>
+    : public detail::functional::_Function_memfun_storage<_Member _Class::*>
 {
 public:
   static _Res
@@ -5188,23 +5238,9 @@ public:
   }
 };
 
-template <typename _Member, typename _Class, typename _A1, typename _A2, typename _A3, typename _A4>
-class _Function_handler<void(_A1, _A2, _A3, _A4), _Member _Class::*>
-    : public detail::functional::_Function_memfun_storage<_Member _Class::*>
-{
-public:
-  static void
-  _M_invoke(const _Any_data& __functor, typename detail::functional::_Fn_arg<_A1>::type __a1, typename detail::functional::_Fn_arg<_A2>::type __a2, typename detail::functional::_Fn_arg<_A3>::type __a3, typename detail::functional::_Fn_arg<_A4>::type __a4)
-  {
-    ::cxx14::mem_fn(
-        detail::functional::_Function_memfun_storage<
-            _Member _Class::*>::_M_get_pm(__functor))(__a1, __a2, __a3, __a4);
-  }
-};
-
 template <typename _Res, typename _Member, typename _Class, typename _A1, typename _A2, typename _A3, typename _A4>
 class _Function_handler<_Res(_A1, _A2, _A3, _A4), _Member _Class::*>
-    : public _Function_handler<void(_A1, _A2, _A3, _A4), _Member _Class::*>
+    : public detail::functional::_Function_memfun_storage<_Member _Class::*>
 {
 public:
   static _Res
@@ -5213,26 +5249,12 @@ public:
     return ::cxx14::mem_fn(
         detail::functional::_Function_memfun_storage<
             _Member _Class::*>::_M_get_pm(__functor))(__a1, __a2, __a3, __a4);
-  }
-};
-
-template <typename _Member, typename _Class, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
-class _Function_handler<void(_A1, _A2, _A3, _A4, _A5), _Member _Class::*>
-    : public detail::functional::_Function_memfun_storage<_Member _Class::*>
-{
-public:
-  static void
-  _M_invoke(const _Any_data& __functor, typename detail::functional::_Fn_arg<_A1>::type __a1, typename detail::functional::_Fn_arg<_A2>::type __a2, typename detail::functional::_Fn_arg<_A3>::type __a3, typename detail::functional::_Fn_arg<_A4>::type __a4, typename detail::functional::_Fn_arg<_A5>::type __a5)
-  {
-    ::cxx14::mem_fn(
-        detail::functional::_Function_memfun_storage<
-            _Member _Class::*>::_M_get_pm(__functor))(__a1, __a2, __a3, __a4, __a5);
   }
 };
 
 template <typename _Res, typename _Member, typename _Class, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
 class _Function_handler<_Res(_A1, _A2, _A3, _A4, _A5), _Member _Class::*>
-    : public _Function_handler<void(_A1, _A2, _A3, _A4, _A5), _Member _Class::*>
+    : public detail::functional::_Function_memfun_storage<_Member _Class::*>
 {
 public:
   static _Res
@@ -5244,23 +5266,9 @@ public:
   }
 };
 
-template <typename _Member, typename _Class, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
-class _Function_handler<void(_A1, _A2, _A3, _A4, _A5, _A6), _Member _Class::*>
-    : public detail::functional::_Function_memfun_storage<_Member _Class::*>
-{
-public:
-  static void
-  _M_invoke(const _Any_data& __functor, typename detail::functional::_Fn_arg<_A1>::type __a1, typename detail::functional::_Fn_arg<_A2>::type __a2, typename detail::functional::_Fn_arg<_A3>::type __a3, typename detail::functional::_Fn_arg<_A4>::type __a4, typename detail::functional::_Fn_arg<_A5>::type __a5, typename detail::functional::_Fn_arg<_A6>::type __a6)
-  {
-    ::cxx14::mem_fn(
-        detail::functional::_Function_memfun_storage<
-            _Member _Class::*>::_M_get_pm(__functor))(__a1, __a2, __a3, __a4, __a5, __a6);
-  }
-};
-
 template <typename _Res, typename _Member, typename _Class, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
 class _Function_handler<_Res(_A1, _A2, _A3, _A4, _A5, _A6), _Member _Class::*>
-    : public _Function_handler<void(_A1, _A2, _A3, _A4, _A5, _A6), _Member _Class::*>
+    : public detail::functional::_Function_memfun_storage<_Member _Class::*>
 {
 public:
   static _Res
@@ -5269,26 +5277,12 @@ public:
     return ::cxx14::mem_fn(
         detail::functional::_Function_memfun_storage<
             _Member _Class::*>::_M_get_pm(__functor))(__a1, __a2, __a3, __a4, __a5, __a6);
-  }
-};
-
-template <typename _Member, typename _Class, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
-class _Function_handler<void(_A1, _A2, _A3, _A4, _A5, _A6, _A7), _Member _Class::*>
-    : public detail::functional::_Function_memfun_storage<_Member _Class::*>
-{
-public:
-  static void
-  _M_invoke(const _Any_data& __functor, typename detail::functional::_Fn_arg<_A1>::type __a1, typename detail::functional::_Fn_arg<_A2>::type __a2, typename detail::functional::_Fn_arg<_A3>::type __a3, typename detail::functional::_Fn_arg<_A4>::type __a4, typename detail::functional::_Fn_arg<_A5>::type __a5, typename detail::functional::_Fn_arg<_A6>::type __a6, typename detail::functional::_Fn_arg<_A7>::type __a7)
-  {
-    ::cxx14::mem_fn(
-        detail::functional::_Function_memfun_storage<
-            _Member _Class::*>::_M_get_pm(__functor))(__a1, __a2, __a3, __a4, __a5, __a6, __a7);
   }
 };
 
 template <typename _Res, typename _Member, typename _Class, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
 class _Function_handler<_Res(_A1, _A2, _A3, _A4, _A5, _A6, _A7), _Member _Class::*>
-    : public _Function_handler<void(_A1, _A2, _A3, _A4, _A5, _A6, _A7), _Member _Class::*>
+    : public detail::functional::_Function_memfun_storage<_Member _Class::*>
 {
 public:
   static _Res
@@ -5300,23 +5294,9 @@ public:
   }
 };
 
-template <typename _Member, typename _Class, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>
-class _Function_handler<void(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8), _Member _Class::*>
-    : public detail::functional::_Function_memfun_storage<_Member _Class::*>
-{
-public:
-  static void
-  _M_invoke(const _Any_data& __functor, typename detail::functional::_Fn_arg<_A1>::type __a1, typename detail::functional::_Fn_arg<_A2>::type __a2, typename detail::functional::_Fn_arg<_A3>::type __a3, typename detail::functional::_Fn_arg<_A4>::type __a4, typename detail::functional::_Fn_arg<_A5>::type __a5, typename detail::functional::_Fn_arg<_A6>::type __a6, typename detail::functional::_Fn_arg<_A7>::type __a7, typename detail::functional::_Fn_arg<_A8>::type __a8)
-  {
-    ::cxx14::mem_fn(
-        detail::functional::_Function_memfun_storage<
-            _Member _Class::*>::_M_get_pm(__functor))(__a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8);
-  }
-};
-
 template <typename _Res, typename _Member, typename _Class, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>
 class _Function_handler<_Res(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8), _Member _Class::*>
-    : public _Function_handler<void(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8), _Member _Class::*>
+    : public detail::functional::_Function_memfun_storage<_Member _Class::*>
 {
 public:
   static _Res

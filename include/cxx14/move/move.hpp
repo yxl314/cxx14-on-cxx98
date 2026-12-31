@@ -142,6 +142,26 @@ struct tag_value<void>
 
 using ::cxx14::detail::aligned_buffer;
 
+#if CXX14_COMPILER_MSVC_BEFORE_1900
+template<typename T, bool = is_class_or_union<T>::value>
+struct has_tag_ctor_probe
+{
+	enum { value = 0 };
+};
+
+template<typename T>
+struct has_tag_ctor_probe<T, true>
+{
+	template<typename U>
+	static auto test(int) -> decltype(::new U(*(tag<U>*)0), yes_type());
+
+	template<typename U>
+	static no_type test(...);
+
+	enum { value = sizeof(test<T>(0)) == sizeof(yes_type) ? 1 : 0 };
+};
+#endif
+
 template<typename T>
 struct has_tag_ctor
 {
@@ -155,6 +175,8 @@ struct has_tag_ctor
 	static no_type test(...);
 
 	enum { value = sizeof(test<T>(0)) == sizeof(yes_type) };
+#elif CXX14_COMPILER_MSVC_BEFORE_1900
+	enum { value = has_tag_ctor_probe<T>::value };
 #else
 	template<typename U>
 	static yes_type test(char (*)[sizeof(U(*(tag<U>*)0))]);
@@ -166,30 +188,36 @@ struct has_tag_ctor
 #endif
 };
 
+#if CXX14_COMPILER_MSVC_BEFORE_1900
+template<typename T, bool = is_class_or_union<T>::value>
+struct has_tag_assign_probe
+{
+	enum { value = 0 };
+};
+
+template<typename T>
+struct has_tag_assign_probe<T, true>
+{
+	template<typename U>
+	static yes_type test(U& (U::*)(const tag<U>&));
+
+	template<typename U>
+	static no_type test(...);
+
+	enum { value = sizeof(test<T>(&T::operator=)) == sizeof(yes_type) ? 1 : 0 };
+};
+#endif
+
 template<typename T>
 struct has_tag_assign
 {
 #if defined(CXX14_DETAIL_ASSIGNABLE)
 	enum { value = __is_assignable(T&, const tag<T>&) ? 1 : 0 };
+#elif CXX14_COMPILER_MSVC_BEFORE_1900
+	enum { value = has_tag_assign_probe<T>::value };
 #else
 	template<typename U>
 	static yes_type test(char (*)[sizeof(*(U *)0 = *(const tag<U> *)0)]);
-
-	template<typename U>
-	static no_type test(...);
-
-	enum { value = sizeof(test<T>(0)) == sizeof(yes_type) };
-#endif
-};
-
-template<typename T>
-struct has_copy_assign
-{
-#if defined(CXX14_DETAIL_ASSIGNABLE)
-	enum { value = __is_assignable(T&, const T&) ? 1 : 0 };
-#else
-	template<typename U>
-	static yes_type test(char (*)[sizeof(*(U *)0 = *(const U *)0)]);
 
 	template<typename U>
 	static no_type test(...);
@@ -656,10 +684,18 @@ inline void swap_one(T& a, T& b)
 template<typename T>
 struct has_member_swap
 {
+#if CXX14_COMPILER_MSVC_BEFORE_1900
+	template<typename _U>
+	static auto _S_test(int) -> decltype(((_U *)0)->swap(*(_U *)0), char());
+
+	template<typename _U>
+	static char (&_S_test(...))[2];
+#else
 	template<typename _U>
 	static char _S_test(char (*)[sizeof(((_U *)0)->swap(*(_U *)0), 0)]);
 	template<typename _U>
 	static char (&_S_test(...))[2];
+#endif
 	enum { value = sizeof(_S_test<T>(0)) == 1 };
 };
 
@@ -681,7 +717,7 @@ using b::swap;
 template<typename T>
 struct test_impl
 {
-#if !CXX14_COMPILER_HAS_DEPENDENT_SFINAE_IN_PARAMETER && !CXX14_COMPILER_MSVC_BEFORE_1900
+#if !CXX14_COMPILER_HAS_DEPENDENT_SFINAE_IN_PARAMETER
 	template<typename U>
 	static auto test(int) -> decltype(swap(*(U *)0, *(U *)0), yes_type());
 
@@ -819,25 +855,6 @@ struct exchange_tag_apply<true>
 	{ obj = cxx14::move(new_value); }
 };
 
-template<bool _CopyAssignable>
-struct exchange_tag_copy_apply;
-
-template<>
-struct exchange_tag_copy_apply<true>
-{
-	template<typename T>
-	static void apply(T& obj, const tag<T>& new_value)
-	{ obj = new_value.get(); }
-};
-
-template<>
-struct exchange_tag_copy_apply<false>
-{
-	template<typename T>
-	static void apply(T& obj, const tag<T>& new_value)
-	{ obj = cxx14::move(new_value); }
-};
-
 template<bool _HasTagCtor>
 struct exchange_tag_ctor_apply;
 
@@ -846,9 +863,7 @@ struct exchange_tag_ctor_apply<true>
 {
 	template<typename T>
 	static void apply(T& obj, const tag<T>& new_value)
-	{
-		exchange_tag_copy_apply<has_copy_assign<T>::value>::apply(obj, new_value);
-	}
+	{ obj = new_value.get(); }
 };
 
 template<>

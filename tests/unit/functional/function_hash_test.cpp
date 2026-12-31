@@ -22,10 +22,11 @@ template <typename H, typename T>
 struct hash_is_callable
 {
   template <typename U>
-  static char probe(char (*)[sizeof(::cxx14::declval<U>()(::cxx14::declval<T>()))]);
+  static CXX14_TYPEOF((cxx14::declval<U>()(cxx14::declval<T>()), 0))
+  probe(int);
   template <typename U>
-  static long probe(...);
-  static const bool value = sizeof(probe<H>(0)) == 1;
+  static char probe(...);
+  static const bool value = sizeof(probe<H>(0)) == sizeof(int);
 };
 
 template <typename H, typename T>

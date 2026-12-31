@@ -108,9 +108,17 @@ using ::std::ptrdiff_t;
       return __distance_fw(__first, __last, _Tag());
     }
 
+  template<typename _Tp>
+    struct _Hashtable_use_ebo
+    {
+      enum
+      {
+	value = (!CXX14_DETAIL_IS_FINAL(_Tp) && cxx14::is_empty<_Tp>::value) ? 1 : 0
+      };
+    };
+
   template<int _Nm, typename _Tp,
-	   bool __use_ebo = !CXX14_DETAIL_IS_FINAL(_Tp)
-			    && cxx14::is_empty<_Tp>::value>
+	   bool __use_ebo = _Hashtable_use_ebo<_Tp>::value != 0>
     struct _Hashtable_ebo_helper;
 
   template<int _Nm, typename _Tp>
@@ -541,12 +549,12 @@ using ::std::ptrdiff_t;
   template<typename _Key, typename _Value, typename _ExtractKey,
 	   typename _H1, typename _H2, typename _Hash>
     struct _Hash_code_base<_Key, _Value, _ExtractKey, _H1, _H2, _Hash, false>
-    : CXX14_HASHTABLE_EBO_ACCESS _Hashtable_ebo_helper<0, _ExtractKey>,
-      CXX14_HASHTABLE_EBO_ACCESS _Hashtable_ebo_helper<1, _Hash>
+    : CXX14_HASHTABLE_EBO_ACCESS _Hashtable_ebo_helper<0, _ExtractKey, _Hashtable_use_ebo<_ExtractKey>::value != 0>,
+      CXX14_HASHTABLE_EBO_ACCESS _Hashtable_ebo_helper<1, _Hash, _Hashtable_use_ebo<_Hash>::value != 0>
     {
     private:
-      typedef _Hashtable_ebo_helper<0, _ExtractKey> __ebo_extract_key;
-      typedef _Hashtable_ebo_helper<1, _Hash> __ebo_hash;
+      typedef _Hashtable_ebo_helper<0, _ExtractKey, _Hashtable_use_ebo<_ExtractKey>::value != 0> __ebo_extract_key;
+      typedef _Hashtable_ebo_helper<1, _Hash, _Hashtable_use_ebo<_Hash>::value != 0> __ebo_hash;
 
     protected:
       typedef void* 					__hash_code;
@@ -610,14 +618,14 @@ using ::std::ptrdiff_t;
 	   typename _H1, typename _H2>
     struct _Hash_code_base<_Key, _Value, _ExtractKey, _H1, _H2,
 			   _Default_ranged_hash, false>
-    : CXX14_HASHTABLE_EBO_ACCESS _Hashtable_ebo_helper<0, _ExtractKey>,
-      CXX14_HASHTABLE_EBO_ACCESS _Hashtable_ebo_helper<1, _H1>,
-      CXX14_HASHTABLE_EBO_ACCESS _Hashtable_ebo_helper<2, _H2>
+    : CXX14_HASHTABLE_EBO_ACCESS _Hashtable_ebo_helper<0, _ExtractKey, _Hashtable_use_ebo<_ExtractKey>::value != 0>,
+      CXX14_HASHTABLE_EBO_ACCESS _Hashtable_ebo_helper<1, _H1, _Hashtable_use_ebo<_H1>::value != 0>,
+      CXX14_HASHTABLE_EBO_ACCESS _Hashtable_ebo_helper<2, _H2, _Hashtable_use_ebo<_H2>::value != 0>
     {
     private:
-      typedef _Hashtable_ebo_helper<0, _ExtractKey> __ebo_extract_key;
-      typedef _Hashtable_ebo_helper<1, _H1> __ebo_h1;
-      typedef _Hashtable_ebo_helper<2, _H2> __ebo_h2;
+      typedef _Hashtable_ebo_helper<0, _ExtractKey, _Hashtable_use_ebo<_ExtractKey>::value != 0> __ebo_extract_key;
+      typedef _Hashtable_ebo_helper<1, _H1, _Hashtable_use_ebo<_H1>::value != 0> __ebo_h1;
+      typedef _Hashtable_ebo_helper<2, _H2, _Hashtable_use_ebo<_H2>::value != 0> __ebo_h2;
 
       friend struct _Local_iterator_base<_Key, _Value, _ExtractKey, _H1, _H2,
 					 _Default_ranged_hash, false>;
@@ -692,17 +700,17 @@ using ::std::ptrdiff_t;
 	   typename _H1, typename _H2>
     struct _Hash_code_base<_Key, _Value, _ExtractKey, _H1, _H2,
 			   _Default_ranged_hash, true>
-    : CXX14_HASHTABLE_EBO_ACCESS _Hashtable_ebo_helper<0, _ExtractKey>,
-      CXX14_HASHTABLE_EBO_ACCESS _Hashtable_ebo_helper<1, _H1>,
-      CXX14_HASHTABLE_EBO_ACCESS _Hashtable_ebo_helper<2, _H2>
+    : CXX14_HASHTABLE_EBO_ACCESS _Hashtable_ebo_helper<0, _ExtractKey, _Hashtable_use_ebo<_ExtractKey>::value != 0>,
+      CXX14_HASHTABLE_EBO_ACCESS _Hashtable_ebo_helper<1, _H1, _Hashtable_use_ebo<_H1>::value != 0>,
+      CXX14_HASHTABLE_EBO_ACCESS _Hashtable_ebo_helper<2, _H2, _Hashtable_use_ebo<_H2>::value != 0>
     {
     private:
       friend struct _Local_iterator_base<_Key, _Value, _ExtractKey, _H1, _H2,
 					 _Default_ranged_hash, true>;
 
-      typedef _Hashtable_ebo_helper<0, _ExtractKey> __ebo_extract_key;
-      typedef _Hashtable_ebo_helper<1, _H1> __ebo_h1;
-      typedef _Hashtable_ebo_helper<2, _H2> __ebo_h2;
+      typedef _Hashtable_ebo_helper<0, _ExtractKey, _Hashtable_use_ebo<_ExtractKey>::value != 0> __ebo_extract_key;
+      typedef _Hashtable_ebo_helper<1, _H1, _Hashtable_use_ebo<_H1>::value != 0> __ebo_h1;
+      typedef _Hashtable_ebo_helper<2, _H2, _Hashtable_use_ebo<_H2>::value != 0> __ebo_h2;
 
     public:
       typedef _H1 					hasher;
@@ -831,10 +839,10 @@ using ::std::ptrdiff_t;
 	   typename _H1, typename _H2, typename _Hash>
     struct _Local_iterator_base<_Key, _Value, _ExtractKey,
 				_H1, _H2, _Hash, true>
-    : CXX14_HASHTABLE_EBO_ACCESS _Hashtable_ebo_helper<0, _H2>
+    : CXX14_HASHTABLE_EBO_ACCESS _Hashtable_ebo_helper<0, _H2, _Hashtable_use_ebo<_H2>::value != 0>
     {
     protected:
-      typedef _Hashtable_ebo_helper<0, _H2> __base_type;
+      typedef _Hashtable_ebo_helper<0, _H2, _Hashtable_use_ebo<_H2>::value != 0> __base_type;
       typedef _Hash_code_base<_Key, _Value, _ExtractKey,
 			      _H1, _H2, _Hash, true> __hash_code_base;
 
@@ -1103,7 +1111,7 @@ namespace __detail
 			   ::cxx14::detail::container::_Mod_range_hashing,
 			   ::cxx14::detail::container::_Default_ranged_hash,
 			   _Traits::__hash_cached::value>,
-    CXX14_HASHTABLE_EBO_ACCESS _Hashtable_ebo_helper<0, _Equal>
+    CXX14_HASHTABLE_EBO_ACCESS _Hashtable_ebo_helper<0, _Equal, _Hashtable_use_ebo<_Equal>::value != 0>
   {
   public:
     typedef ::cxx14::detail::container::_Mod_range_hashing _H2;
@@ -1151,7 +1159,7 @@ namespace __detail
 					 cxx14::pair<iterator, bool>,
 					 iterator>::type __ireturn_type;
   private:
-    typedef _Hashtable_ebo_helper<0, _Equal> _EqualEBO;
+    typedef _Hashtable_ebo_helper<0, _Equal, _Hashtable_use_ebo<_Equal>::value != 0> _EqualEBO;
     typedef _Equal_helper<_Key, _Value, _ExtractKey, _Equal,
 			  __hash_code, __hash_cached::value> _EqualHelper;
 
@@ -1185,10 +1193,10 @@ namespace __detail
   };
 
   template<typename _NodeAlloc>
-    struct _Hashtable_alloc : CXX14_HASHTABLE_EBO_ACCESS _Hashtable_ebo_helper<0, _NodeAlloc>
+    struct _Hashtable_alloc : CXX14_HASHTABLE_EBO_ACCESS _Hashtable_ebo_helper<0, _NodeAlloc, _Hashtable_use_ebo<_NodeAlloc>::value != 0>
     {
     private:
-      typedef _Hashtable_ebo_helper<0, _NodeAlloc> __ebo_node_alloc;
+      typedef _Hashtable_ebo_helper<0, _NodeAlloc, _Hashtable_use_ebo<_NodeAlloc>::value != 0> __ebo_node_alloc;
     public:
       typedef typename _NodeAlloc::value_type __node_type;
       typedef _NodeAlloc __node_alloc_type;

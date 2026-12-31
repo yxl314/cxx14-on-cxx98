@@ -1058,7 +1058,7 @@ struct _Call0 : _Callable_base
 {
   _Callable _M_f;
   explicit _Call0(const _Callable &__f) : _M_f(__f) { }
-  virtual void _M_run() { detail::callable::_Invoke_discard<_Callable>::_M_call(_M_f); }
+  virtual void _M_run() { detail::callable::_Invoke_discard<_Callable, is_member_pointer<_Callable>::value>::_M_call(_M_f); }
 };
 
 template <typename _Callable, typename _A1>
@@ -1067,7 +1067,7 @@ struct _Call1 : _Callable_base
   _Callable _M_f;
   _A1 &_M_a1;
   _Call1(const _Callable &__f, _A1 &__a1) : _M_f(__f), _M_a1(__a1) { }
-  virtual void _M_run() { detail::callable::_Invoke_discard<_Callable>::_M_call(_M_f, _M_a1); }
+  virtual void _M_run() { detail::callable::_Invoke_discard<_Callable, is_member_pointer<_Callable>::value>::_M_call(_M_f, _M_a1); }
 };
 
 template <typename _Callable, typename _A1, typename _A2>
@@ -1078,7 +1078,7 @@ struct _Call2 : _Callable_base
   _A2 &_M_a2;
   _Call2(const _Callable &__f, _A1 &__a1, _A2 &__a2)
     : _M_f(__f), _M_a1(__a1), _M_a2(__a2) { }
-  virtual void _M_run() { detail::callable::_Invoke_discard<_Callable>::_M_call(_M_f, _M_a1, _M_a2); }
+  virtual void _M_run() { detail::callable::_Invoke_discard<_Callable, is_member_pointer<_Callable>::value>::_M_call(_M_f, _M_a1, _M_a2); }
 };
 
 template <typename _Callable, typename _A1, typename _A2, typename _A3>
@@ -1090,7 +1090,7 @@ struct _Call3 : _Callable_base
   _A3 &_M_a3;
   _Call3(const _Callable &__f, _A1 &__a1, _A2 &__a2, _A3 &__a3)
     : _M_f(__f), _M_a1(__a1), _M_a2(__a2), _M_a3(__a3) { }
-  virtual void _M_run() { detail::callable::_Invoke_discard<_Callable>::_M_call(_M_f, _M_a1, _M_a2, _M_a3); }
+  virtual void _M_run() { detail::callable::_Invoke_discard<_Callable, is_member_pointer<_Callable>::value>::_M_call(_M_f, _M_a1, _M_a2, _M_a3); }
 };
 
 template <typename _Callable, typename _A1, typename _A2, typename _A3,
@@ -1104,7 +1104,7 @@ struct _Call4 : _Callable_base
   _A4 &_M_a4;
   _Call4(const _Callable &__f, _A1 &__a1, _A2 &__a2, _A3 &__a3, _A4 &__a4)
     : _M_f(__f), _M_a1(__a1), _M_a2(__a2), _M_a3(__a3), _M_a4(__a4) { }
-  virtual void _M_run() { detail::callable::_Invoke_discard<_Callable>::_M_call(_M_f, _M_a1, _M_a2, _M_a3, _M_a4); }
+  virtual void _M_run() { detail::callable::_Invoke_discard<_Callable, is_member_pointer<_Callable>::value>::_M_call(_M_f, _M_a1, _M_a2, _M_a3, _M_a4); }
 };
 
 template <typename _Callable, typename _A1, typename _A2, typename _A3,
@@ -1121,7 +1121,7 @@ struct _Call5 : _Callable_base
 	 _A5 &__a5)
     : _M_f(__f), _M_a1(__a1), _M_a2(__a2), _M_a3(__a3), _M_a4(__a4),
       _M_a5(__a5) { }
-  virtual void _M_run() { detail::callable::_Invoke_discard<_Callable>::_M_call(_M_f, _M_a1, _M_a2, _M_a3, _M_a4, _M_a5); }
+  virtual void _M_run() { detail::callable::_Invoke_discard<_Callable, is_member_pointer<_Callable>::value>::_M_call(_M_f, _M_a1, _M_a2, _M_a3, _M_a4, _M_a5); }
 };
 
 template <typename _Callable, typename _A1, typename _A2, typename _A3,
@@ -1140,7 +1140,7 @@ struct _Call6 : _Callable_base
     : _M_f(__f), _M_a1(__a1), _M_a2(__a2), _M_a3(__a3), _M_a4(__a4),
       _M_a5(__a5), _M_a6(__a6) { }
   virtual void _M_run()
-  { detail::callable::_Invoke_discard<_Callable>::_M_call(_M_f, _M_a1, _M_a2, _M_a3, _M_a4, _M_a5, _M_a6); }
+  { detail::callable::_Invoke_discard<_Callable, is_member_pointer<_Callable>::value>::_M_call(_M_f, _M_a1, _M_a2, _M_a3, _M_a4, _M_a5, _M_a6); }
 };
 
 template <typename _Callable, typename _A1, typename _A2, typename _A3,
@@ -1160,7 +1160,7 @@ struct _Call7 : _Callable_base
     : _M_f(__f), _M_a1(__a1), _M_a2(__a2), _M_a3(__a3), _M_a4(__a4),
       _M_a5(__a5), _M_a6(__a6), _M_a7(__a7) { }
   virtual void _M_run()
-  { detail::callable::_Invoke_discard<_Callable>::_M_call(_M_f, _M_a1, _M_a2, _M_a3, _M_a4, _M_a5, _M_a6, _M_a7); }
+  { detail::callable::_Invoke_discard<_Callable, is_member_pointer<_Callable>::value>::_M_call(_M_f, _M_a1, _M_a2, _M_a3, _M_a4, _M_a5, _M_a6, _M_a7); }
 };
 
 template <typename _Callable, typename _A1, typename _A2, typename _A3,
@@ -1182,7 +1182,7 @@ struct _Call8 : _Callable_base
     : _M_f(__f), _M_a1(__a1), _M_a2(__a2), _M_a3(__a3), _M_a4(__a4),
       _M_a5(__a5), _M_a6(__a6), _M_a7(__a7), _M_a8(__a8) { }
   virtual void _M_run()
-  { detail::callable::_Invoke_discard<_Callable>::_M_call(_M_f, _M_a1, _M_a2, _M_a3, _M_a4, _M_a5, _M_a6, _M_a7, _M_a8); }
+  { detail::callable::_Invoke_discard<_Callable, is_member_pointer<_Callable>::value>::_M_call(_M_f, _M_a1, _M_a2, _M_a3, _M_a4, _M_a5, _M_a6, _M_a7, _M_a8); }
 };
 
 }

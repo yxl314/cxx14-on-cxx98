@@ -370,9 +370,15 @@ template<typename _Alloc>
 template<typename _Alloc>
   struct __has_select
   {
+#if CXX14_COMPILER_MSVC
+    template<typename _U>
+      static auto _S_test(int) -> decltype(((const _U*)0)
+	->select_on_container_copy_construction(), char());
+#else
     template<typename _U>
       static char _S_test(char (*)[sizeof(((const _U*)0)
 	->select_on_container_copy_construction())]);
+#endif
     template<typename _U> static char (&_S_test(...))[2];
     enum { value = sizeof(_S_test<_Alloc>(0)) == 1 };
   };
@@ -453,7 +459,7 @@ template<typename _Alloc, typename _Up>
 template<typename _Alloc, typename _Tp>
   struct __alloc_has_construct0
   {
-#if CXX14_COMPILER_MSVC && !CXX14_COMPILER_MSVC_BEFORE_1900
+#if CXX14_COMPILER_MSVC
     template<typename _A, typename _T>
       static auto
       _S_test(_A* __a, _T* __p, ...) -> decltype((__a->construct(__p), char()));
@@ -474,7 +480,7 @@ template<typename _Alloc, typename _Tp>
 template<typename _Alloc, typename _Tp, typename _A1>
   struct __alloc_has_construct1
   {
-#if CXX14_COMPILER_MSVC && !CXX14_COMPILER_MSVC_BEFORE_1900
+#if CXX14_COMPILER_MSVC
     template<typename _A, typename _T, typename _B1>
       static auto
       _S_test(_A* __a, _T* __p, _B1* __b1, ...) -> decltype((__a->construct(__p, *__b1), char()));
@@ -495,7 +501,7 @@ template<typename _Alloc, typename _Tp, typename _A1>
 template<typename _Alloc, typename _Tp, typename _A1, typename _A2>
   struct __alloc_has_construct2
   {
-#if CXX14_COMPILER_MSVC && !CXX14_COMPILER_MSVC_BEFORE_1900
+#if CXX14_COMPILER_MSVC
     template<typename _A, typename _T, typename _B1, typename _B2>
       static auto
       _S_test(_A* __a, _T* __p, _B1* __b1, _B2* __b2, ...) -> decltype((__a->construct(__p, *__b1, *__b2), char()));
@@ -516,7 +522,7 @@ template<typename _Alloc, typename _Tp, typename _A1, typename _A2>
 template<typename _Alloc, typename _Tp, typename _A1, typename _A2, typename _A3>
   struct __alloc_has_construct3
   {
-#if CXX14_COMPILER_MSVC && !CXX14_COMPILER_MSVC_BEFORE_1900
+#if CXX14_COMPILER_MSVC
     template<typename _A, typename _T, typename _B1, typename _B2, typename _B3>
       static auto
       _S_test(_A* __a, _T* __p, _B1* __b1, _B2* __b2, _B3* __b3, ...) -> decltype((__a->construct(__p, *__b1, *__b2, *__b3), char()));
@@ -537,7 +543,7 @@ template<typename _Alloc, typename _Tp, typename _A1, typename _A2, typename _A3
 template<typename _Alloc, typename _Tp, typename _A1, typename _A2, typename _A3, typename _A4>
   struct __alloc_has_construct4
   {
-#if CXX14_COMPILER_MSVC && !CXX14_COMPILER_MSVC_BEFORE_1900
+#if CXX14_COMPILER_MSVC
     template<typename _A, typename _T, typename _B1, typename _B2, typename _B3, typename _B4>
       static auto
       _S_test(_A* __a, _T* __p, _B1* __b1, _B2* __b2, _B3* __b3, _B4* __b4, ...) -> decltype((__a->construct(__p, *__b1, *__b2, *__b3, *__b4), char()));
@@ -558,7 +564,7 @@ template<typename _Alloc, typename _Tp, typename _A1, typename _A2, typename _A3
 template<typename _Alloc, typename _Tp, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
   struct __alloc_has_construct5
   {
-#if CXX14_COMPILER_MSVC && !CXX14_COMPILER_MSVC_BEFORE_1900
+#if CXX14_COMPILER_MSVC
     template<typename _A, typename _T, typename _B1, typename _B2, typename _B3, typename _B4, typename _B5>
       static auto
       _S_test(_A* __a, _T* __p, _B1* __b1, _B2* __b2, _B3* __b3, _B4* __b4, _B5* __b5, ...) -> decltype((__a->construct(__p, *__b1, *__b2, *__b3, *__b4, *__b5), char()));
@@ -579,7 +585,7 @@ template<typename _Alloc, typename _Tp, typename _A1, typename _A2, typename _A3
 template<typename _Alloc, typename _Tp, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
   struct __alloc_has_construct6
   {
-#if CXX14_COMPILER_MSVC && !CXX14_COMPILER_MSVC_BEFORE_1900
+#if CXX14_COMPILER_MSVC
     template<typename _A, typename _T, typename _B1, typename _B2, typename _B3, typename _B4, typename _B5, typename _B6>
       static auto
       _S_test(_A* __a, _T* __p, _B1* __b1, _B2* __b2, _B3* __b3, _B4* __b4, _B5* __b5, _B6* __b6, ...) -> decltype((__a->construct(__p, *__b1, *__b2, *__b3, *__b4, *__b5, *__b6), char()));
@@ -600,7 +606,7 @@ template<typename _Alloc, typename _Tp, typename _A1, typename _A2, typename _A3
 template<typename _Alloc, typename _Tp, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
   struct __alloc_has_construct7
   {
-#if CXX14_COMPILER_MSVC && !CXX14_COMPILER_MSVC_BEFORE_1900
+#if CXX14_COMPILER_MSVC
     template<typename _A, typename _T, typename _B1, typename _B2, typename _B3, typename _B4, typename _B5, typename _B6, typename _B7>
       static auto
       _S_test(_A* __a, _T* __p, _B1* __b1, _B2* __b2, _B3* __b3, _B4* __b4, _B5* __b5, _B6* __b6, _B7* __b7, ...) -> decltype((__a->construct(__p, *__b1, *__b2, *__b3, *__b4, *__b5, *__b6, *__b7), char()));
@@ -621,7 +627,7 @@ template<typename _Alloc, typename _Tp, typename _A1, typename _A2, typename _A3
 template<typename _Alloc, typename _Tp, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>
   struct __alloc_has_construct8
   {
-#if CXX14_COMPILER_MSVC && !CXX14_COMPILER_MSVC_BEFORE_1900
+#if CXX14_COMPILER_MSVC
     template<typename _A, typename _T, typename _B1, typename _B2, typename _B3, typename _B4, typename _B5, typename _B6, typename _B7, typename _B8>
       static auto
       _S_test(_A* __a, _T* __p, _B1* __b1, _B2* __b2, _B3* __b3, _B4* __b4, _B5* __b5, _B6* __b6, _B7* __b7, _B8* __b8, ...) -> decltype((__a->construct(__p, *__b1, *__b2, *__b3, *__b4, *__b5, *__b6, *__b7, *__b8), char()));
@@ -657,7 +663,7 @@ template <typename _Tp>
 template<typename _Alloc, typename _Tp>
   struct __alloc_has_destroy
   {
-#if CXX14_COMPILER_MSVC && !CXX14_COMPILER_MSVC_BEFORE_1900
+#if CXX14_COMPILER_MSVC
     template<typename _A, typename _T>
       static auto
       _S_test(_A* __a, _T* __p, ...) -> decltype((__a->destroy(__p), char()));

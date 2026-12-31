@@ -18,40 +18,40 @@ template <typename _Fn>
 struct nullary_call
 {
   template <typename _U>
-  static char _S_test(char (*)[sizeof((cxx14::declval<_U&>()(), 0))]);
+  static CXX14_TYPEOF((cxx14::declval<_U&>()(), 0)) _S_test(int);
 
   template <typename _U>
-  static char (&_S_test(...))[2];
+  static char _S_test(...);
 
-  static const bool value = sizeof(_S_test<_Fn>(0)) == 1;
+  static const bool value = sizeof(_S_test<_Fn>(0)) == sizeof(int);
 };
 
 template <typename _Fn, typename _A1>
 struct unary_call
 {
   template <typename _U>
-  static char _S_test(
-      char (*)[sizeof((cxx14::declval<_U&>()(cxx14::declval<_A1>()), 0))]);
+  static CXX14_TYPEOF((cxx14::declval<_U&>()(cxx14::declval<_A1>()), 0))
+  _S_test(int);
 
   template <typename _U>
-  static char (&_S_test(...))[2];
+  static char _S_test(...);
 
-  static const bool value = sizeof(_S_test<_Fn>(0)) == 1;
+  static const bool value = sizeof(_S_test<_Fn>(0)) == sizeof(int);
 };
 
 template <typename _Fn, typename _A1, typename _A2>
 struct binary_call
 {
   template <typename _U>
-  static char _S_test(char (*)[sizeof((
-      cxx14::declval<_U&>()(cxx14::declval<_A1>(),
-                            cxx14::declval<_A2>()),
-      0))]);
+  static CXX14_TYPEOF((cxx14::declval<_U&>()(cxx14::declval<_A1>(),
+                                              cxx14::declval<_A2>()),
+                       0))
+  _S_test(int);
 
   template <typename _U>
-  static char (&_S_test(...))[2];
+  static char _S_test(...);
 
-  static const bool value = sizeof(_S_test<_Fn>(0)) == 1;
+  static const bool value = sizeof(_S_test<_Fn>(0)) == sizeof(int);
 };
 
 struct WidgetDerived : functional_test::Widget
@@ -62,16 +62,16 @@ template <typename _Fn, typename _A1, typename _A2, typename _A3>
 struct ternary_call
 {
   template <typename _U>
-  static char _S_test(char (*)[sizeof((
-      cxx14::declval<_U&>()(cxx14::declval<_A1>(),
-                            cxx14::declval<_A2>(),
-                            cxx14::declval<_A3>()),
-      0))]);
+  static CXX14_TYPEOF((cxx14::declval<_U&>()(cxx14::declval<_A1>(),
+                                              cxx14::declval<_A2>(),
+                                              cxx14::declval<_A3>()),
+                       0))
+  _S_test(int);
 
   template <typename _U>
-  static char (&_S_test(...))[2];
+  static char _S_test(...);
 
-  static const bool value = sizeof(_S_test<_Fn>(0)) == 1;
+  static const bool value = sizeof(_S_test<_Fn>(0)) == sizeof(int);
 };
 
 }

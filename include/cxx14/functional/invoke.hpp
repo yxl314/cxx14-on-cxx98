@@ -126,6 +126,219 @@ struct _Memobj_class<_R _C::*>
 {
   typedef _C type;
 };
+#if CXX14_COMPILER_MSVC_BEFORE_1900
+template <typename _R, typename _C>
+struct _Memobj_class<_R (_C::*)() const>
+{
+  typedef _C type;
+};
+template <typename _R, typename _C, typename _A1>
+struct _Memobj_class<_R (_C::*)(_A1) const>
+{
+  typedef _C type;
+};
+template <typename _R, typename _C, typename _A1, typename _A2>
+struct _Memobj_class<_R (_C::*)(_A1, _A2) const>
+{
+  typedef _C type;
+};
+template <typename _R, typename _C, typename _A1, typename _A2, typename _A3>
+struct _Memobj_class<_R (_C::*)(_A1, _A2, _A3) const>
+{
+  typedef _C type;
+};
+template <typename _R, typename _C, typename _A1, typename _A2, typename _A3, typename _A4>
+struct _Memobj_class<_R (_C::*)(_A1, _A2, _A3, _A4) const>
+{
+  typedef _C type;
+};
+template <typename _R, typename _C, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
+struct _Memobj_class<_R (_C::*)(_A1, _A2, _A3, _A4, _A5) const>
+{
+  typedef _C type;
+};
+template <typename _R, typename _C, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
+struct _Memobj_class<_R (_C::*)(_A1, _A2, _A3, _A4, _A5, _A6) const>
+{
+  typedef _C type;
+};
+template <typename _R, typename _C, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
+struct _Memobj_class<_R (_C::*)(_A1, _A2, _A3, _A4, _A5, _A6, _A7) const>
+{
+  typedef _C type;
+};
+template <typename _R, typename _C, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>
+struct _Memobj_class<_R (_C::*)(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8) const>
+{
+  typedef _C type;
+};
+template <typename _R, typename _C>
+struct _Memobj_class<_R (_C::*)(...) const>
+{
+  typedef _C type;
+};
+template <typename _R, typename _C, typename _A1>
+struct _Memobj_class<_R (_C::*)(_A1, ...) const>
+{
+  typedef _C type;
+};
+template <typename _R, typename _C, typename _A1, typename _A2>
+struct _Memobj_class<_R (_C::*)(_A1, _A2, ...) const>
+{
+  typedef _C type;
+};
+template <typename _R, typename _C, typename _A1, typename _A2, typename _A3>
+struct _Memobj_class<_R (_C::*)(_A1, _A2, _A3, ...) const>
+{
+  typedef _C type;
+};
+template <typename _R, typename _C, typename _A1, typename _A2, typename _A3, typename _A4>
+struct _Memobj_class<_R (_C::*)(_A1, _A2, _A3, _A4, ...) const>
+{
+  typedef _C type;
+};
+template <typename _R, typename _C>
+struct _Memobj_class<_R (_C::*)() volatile>
+{
+  typedef _C type;
+};
+template <typename _R, typename _C, typename _A1>
+struct _Memobj_class<_R (_C::*)(_A1) volatile>
+{
+  typedef _C type;
+};
+template <typename _R, typename _C, typename _A1, typename _A2>
+struct _Memobj_class<_R (_C::*)(_A1, _A2) volatile>
+{
+  typedef _C type;
+};
+template <typename _R, typename _C, typename _A1, typename _A2, typename _A3>
+struct _Memobj_class<_R (_C::*)(_A1, _A2, _A3) volatile>
+{
+  typedef _C type;
+};
+template <typename _R, typename _C, typename _A1, typename _A2, typename _A3, typename _A4>
+struct _Memobj_class<_R (_C::*)(_A1, _A2, _A3, _A4) volatile>
+{
+  typedef _C type;
+};
+template <typename _R, typename _C, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
+struct _Memobj_class<_R (_C::*)(_A1, _A2, _A3, _A4, _A5) volatile>
+{
+  typedef _C type;
+};
+template <typename _R, typename _C, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
+struct _Memobj_class<_R (_C::*)(_A1, _A2, _A3, _A4, _A5, _A6) volatile>
+{
+  typedef _C type;
+};
+template <typename _R, typename _C, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
+struct _Memobj_class<_R (_C::*)(_A1, _A2, _A3, _A4, _A5, _A6, _A7) volatile>
+{
+  typedef _C type;
+};
+template <typename _R, typename _C, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>
+struct _Memobj_class<_R (_C::*)(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8) volatile>
+{
+  typedef _C type;
+};
+template <typename _R, typename _C>
+struct _Memobj_class<_R (_C::*)(...) volatile>
+{
+  typedef _C type;
+};
+template <typename _R, typename _C, typename _A1>
+struct _Memobj_class<_R (_C::*)(_A1, ...) volatile>
+{
+  typedef _C type;
+};
+template <typename _R, typename _C, typename _A1, typename _A2>
+struct _Memobj_class<_R (_C::*)(_A1, _A2, ...) volatile>
+{
+  typedef _C type;
+};
+template <typename _R, typename _C, typename _A1, typename _A2, typename _A3>
+struct _Memobj_class<_R (_C::*)(_A1, _A2, _A3, ...) volatile>
+{
+  typedef _C type;
+};
+template <typename _R, typename _C, typename _A1, typename _A2, typename _A3, typename _A4>
+struct _Memobj_class<_R (_C::*)(_A1, _A2, _A3, _A4, ...) volatile>
+{
+  typedef _C type;
+};
+template <typename _R, typename _C>
+struct _Memobj_class<_R (_C::*)() const volatile>
+{
+  typedef _C type;
+};
+template <typename _R, typename _C, typename _A1>
+struct _Memobj_class<_R (_C::*)(_A1) const volatile>
+{
+  typedef _C type;
+};
+template <typename _R, typename _C, typename _A1, typename _A2>
+struct _Memobj_class<_R (_C::*)(_A1, _A2) const volatile>
+{
+  typedef _C type;
+};
+template <typename _R, typename _C, typename _A1, typename _A2, typename _A3>
+struct _Memobj_class<_R (_C::*)(_A1, _A2, _A3) const volatile>
+{
+  typedef _C type;
+};
+template <typename _R, typename _C, typename _A1, typename _A2, typename _A3, typename _A4>
+struct _Memobj_class<_R (_C::*)(_A1, _A2, _A3, _A4) const volatile>
+{
+  typedef _C type;
+};
+template <typename _R, typename _C, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
+struct _Memobj_class<_R (_C::*)(_A1, _A2, _A3, _A4, _A5) const volatile>
+{
+  typedef _C type;
+};
+template <typename _R, typename _C, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
+struct _Memobj_class<_R (_C::*)(_A1, _A2, _A3, _A4, _A5, _A6) const volatile>
+{
+  typedef _C type;
+};
+template <typename _R, typename _C, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
+struct _Memobj_class<_R (_C::*)(_A1, _A2, _A3, _A4, _A5, _A6, _A7) const volatile>
+{
+  typedef _C type;
+};
+template <typename _R, typename _C, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>
+struct _Memobj_class<_R (_C::*)(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8) const volatile>
+{
+  typedef _C type;
+};
+template <typename _R, typename _C>
+struct _Memobj_class<_R (_C::*)(...) const volatile>
+{
+  typedef _C type;
+};
+template <typename _R, typename _C, typename _A1>
+struct _Memobj_class<_R (_C::*)(_A1, ...) const volatile>
+{
+  typedef _C type;
+};
+template <typename _R, typename _C, typename _A1, typename _A2>
+struct _Memobj_class<_R (_C::*)(_A1, _A2, ...) const volatile>
+{
+  typedef _C type;
+};
+template <typename _R, typename _C, typename _A1, typename _A2, typename _A3>
+struct _Memobj_class<_R (_C::*)(_A1, _A2, _A3, ...) const volatile>
+{
+  typedef _C type;
+};
+template <typename _R, typename _C, typename _A1, typename _A2, typename _A3, typename _A4>
+struct _Memobj_class<_R (_C::*)(_A1, _A2, _A3, _A4, ...) const volatile>
+{
+  typedef _C type;
+};
+#endif
+
 
 template <typename _MemObjPtr, typename _Obj>
 struct _Memobj_ref;

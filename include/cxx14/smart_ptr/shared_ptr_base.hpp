@@ -534,8 +534,14 @@ template<typename _Alloc, typename _Up>
     inline void
     _Sp_counted_ptr<detail::smart_ptr::nullptr_t, _S_atomic>::_M_dispose() throw() { }
 
+  template<typename _Tp>
+    struct _Sp_use_ebo
+    {
+      enum { value = (!CXX14_DETAIL_IS_FINAL(_Tp) && __is_empty(_Tp)) ? 1 : 0 };
+    };
+
   template<int _Nm, typename _Tp,
-	   bool __use_ebo = !CXX14_DETAIL_IS_FINAL(_Tp) && __is_empty(_Tp)>
+	   bool __use_ebo = _Sp_use_ebo<_Tp>::value != 0>
     struct _Sp_ebo_helper;
 
   template<int _Nm, typename _Tp>
@@ -563,10 +569,11 @@ template<typename _Alloc, typename _Up>
   template<typename _Ptr, typename _Deleter, typename _Alloc, _Lock_policy _Lp>
     class _Sp_counted_deleter : public _Sp_counted_base<_Lp>
     {
-      class _Impl : _Sp_ebo_helper<0, _Deleter>, _Sp_ebo_helper<1, _Alloc>
+      class _Impl : _Sp_ebo_helper<0, _Deleter, _Sp_use_ebo<_Deleter>::value != 0>,
+                    _Sp_ebo_helper<1, _Alloc, _Sp_use_ebo<_Alloc>::value != 0>
       {
-	typedef _Sp_ebo_helper<0, _Deleter>	_Del_base;
-	typedef _Sp_ebo_helper<1, _Alloc>	_Alloc_base;
+	typedef _Sp_ebo_helper<0, _Deleter, _Sp_use_ebo<_Deleter>::value != 0>	_Del_base;
+	typedef _Sp_ebo_helper<1, _Alloc, _Sp_use_ebo<_Alloc>::value != 0>	_Alloc_base;
 
       public:
 	_Impl(_Ptr __p, _Deleter __d, const _Alloc& __a) throw()
@@ -624,9 +631,9 @@ template<typename _Alloc, typename _Up>
   template<typename _Tp, typename _Alloc, _Lock_policy _Lp>
     class _Sp_counted_ptr_inplace : public _Sp_counted_base<_Lp>
     {
-      class _Impl : _Sp_ebo_helper<0, _Alloc>
+      class _Impl : _Sp_ebo_helper<0, _Alloc, _Sp_use_ebo<_Alloc>::value != 0>
       {
-	typedef _Sp_ebo_helper<0, _Alloc>	_A_base;
+	typedef _Sp_ebo_helper<0, _Alloc, _Sp_use_ebo<_Alloc>::value != 0>	_A_base;
 
       public:
 	explicit _Impl(_Alloc __a) throw() : _A_base(__a) { }

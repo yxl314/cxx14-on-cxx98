@@ -1106,7 +1106,11 @@ using namespace atomic_builtin_shim;
       typedef _ITp 	__int_type;
       typedef detail::atomic_ops<detail::selected_backend<_ITp>::value, _ITp> _M_ops;
 
+#if CXX14_COMPILER_MSVC_BEFORE_1900
+      struct _M_aligner
+#else
       struct CXX14_ALIGNAS(sizeof(__int_type)) _M_aligner
+#endif
       {
 	char _M_pad[sizeof(__int_type)];
       };

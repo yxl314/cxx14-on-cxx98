@@ -124,6 +124,37 @@ struct is_reference_wrapper<reference_wrapper<_Tp> > : public true_type
 {
 };
 
+#if CXX14_COMPILER_MSVC_BEFORE_1900
+template <typename _Tp, bool = is_member_pointer<_Tp>::value>
+struct _Maybe_wrap_member_pointer_impl
+{
+  typedef _Tp type;
+
+  static const _Tp&
+  __do_wrap(const _Tp& __x)
+  {
+    return __x;
+  }
+};
+
+template <typename _Tp>
+struct _Maybe_wrap_member_pointer_impl<_Tp, true>
+{
+  typedef _Mem_fn<_Tp> type;
+
+  static type
+  __do_wrap(const _Tp& __pm)
+  {
+    return type(__pm);
+  }
+};
+
+template <typename _Tp>
+struct _Maybe_wrap_member_pointer
+    : public _Maybe_wrap_member_pointer_impl<_Tp>
+{
+};
+#else
 #if CXX14_COMPILER_HAS_MSVC_WARNING_PRAGMA
 # pragma warning(push)
 # pragma warning(disable: 4180)
@@ -154,6 +185,7 @@ struct _Maybe_wrap_member_pointer<_Tp _Class::*>
     return type(__pm);
   }
 };
+#endif
 
 template <>
 struct _Maybe_wrap_member_pointer<void>
