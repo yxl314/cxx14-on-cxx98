@@ -199,12 +199,13 @@ template<typename T>
 struct has_tag_assign_probe<T, true>
 {
 	template<typename U>
-	static yes_type test(U& (U::*)(const tag<U>&));
+	static CXX14_TYPEOF((::cxx14::declval<U&>().operator=(
+	                         ::cxx14::declval<const tag<U>&>()), 0)) test(int);
 
 	template<typename U>
-	static no_type test(...);
+	static char test(...);
 
-	enum { value = sizeof(test<T>(&T::operator=)) == sizeof(yes_type) ? 1 : 0 };
+	enum { value = sizeof(test<T>(0)) == sizeof(int) ? 1 : 0 };
 };
 #endif
 

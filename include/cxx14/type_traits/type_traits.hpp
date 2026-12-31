@@ -516,22 +516,6 @@ struct is_cv_function_probe<R(A1, A2, A3, A4, A5, A6, A7, A8, A9, A10, A11, A12,
 };
 #endif
 
-template <typename T, bool = is_cv_function_probe<T>::value>
-struct is_abominable_function_dispatch
-	: integral_constant<bool, !is_pointer_formable<T>::value
-	                && !is_void<T>::value && !is_reference<T>::value>
-{
-};
-
-template <typename T>
-struct is_abominable_function_dispatch<T, true> : true_type
-{
-};
-
-template <typename T>
-struct is_abominable_function : is_abominable_function_dispatch<T>
-{
-};
 
 template <typename P>
 struct pointer_converts_to_voidp
@@ -622,61 +606,6 @@ struct remove_reference<T &>
 };
 
 
-namespace detail
-{
-template <typename T, bool = is_abominable_function<T>::value>
-struct add_lvalue_reference_impl
-{
-	typedef T &type;
-};
-
-template <typename T>
-struct add_lvalue_reference_impl<T, true>
-{
-	typedef T type;
-};
-}
-
-template <typename T>
-struct add_lvalue_reference : detail::add_lvalue_reference_impl<T>
-{
-};
-
-template <typename T>
-struct add_lvalue_reference<T &>
-{
-	typedef T &type;
-};
-
-template <>
-struct add_lvalue_reference<void>
-{
-	typedef void type;
-};
-
-template <>
-struct add_lvalue_reference<const void>
-{
-	typedef const void type;
-};
-
-template <>
-struct add_lvalue_reference<volatile void>
-{
-	typedef volatile void type;
-};
-
-template <>
-struct add_lvalue_reference<const volatile void>
-{
-	typedef const volatile void type;
-};
-
-template <typename T>
-struct add_rvalue_reference : add_lvalue_reference<T>
-{
-};
-
 template <typename T>
 struct remove_pointer
 {
@@ -707,25 +636,6 @@ struct remove_pointer<T *const volatile>
 	typedef T type;
 };
 
-namespace detail
-{
-template <typename T, bool = is_abominable_function<T>::value>
-struct add_pointer_impl
-{
-	typedef typename remove_reference<T>::type *type;
-};
-
-template <typename T>
-struct add_pointer_impl<T, true>
-{
-	typedef T type;
-};
-}
-
-template <typename T>
-struct add_pointer : detail::add_pointer_impl<T>
-{
-};
 
 namespace detail
 {
@@ -1108,6 +1018,143 @@ struct is_function
 	: integral_constant<bool, !is_reference<T>::value && !is_void<T>::value
 	                && !is_member_pointer<T>::value
 	                && detail::is_function_shape_dispatch<T>::value>
+{
+};
+
+#if CXX14_COMPILER_MSVC_BEFORE_1900
+namespace detail
+{
+template <typename T>
+struct is_abominable_function : is_function<T>
+{
+};
+template <typename R>
+struct is_abominable_function<R()> : false_type {};
+template <typename R, typename A1>
+struct is_abominable_function<R(A1)> : false_type {};
+template <typename R, typename A1, typename A2>
+struct is_abominable_function<R(A1, A2)> : false_type {};
+template <typename R, typename A1, typename A2, typename A3>
+struct is_abominable_function<R(A1, A2, A3)> : false_type {};
+template <typename R, typename A1, typename A2, typename A3, typename A4>
+struct is_abominable_function<R(A1, A2, A3, A4)> : false_type {};
+template <typename R, typename A1, typename A2, typename A3, typename A4, typename A5>
+struct is_abominable_function<R(A1, A2, A3, A4, A5)> : false_type {};
+template <typename R, typename A1, typename A2, typename A3, typename A4, typename A5, typename A6>
+struct is_abominable_function<R(A1, A2, A3, A4, A5, A6)> : false_type {};
+template <typename R, typename A1, typename A2, typename A3, typename A4, typename A5, typename A6, typename A7>
+struct is_abominable_function<R(A1, A2, A3, A4, A5, A6, A7)> : false_type {};
+template <typename R, typename A1, typename A2, typename A3, typename A4, typename A5, typename A6, typename A7, typename A8>
+struct is_abominable_function<R(A1, A2, A3, A4, A5, A6, A7, A8)> : false_type {};
+template <typename R, typename A1, typename A2, typename A3, typename A4, typename A5, typename A6, typename A7, typename A8, typename A9>
+struct is_abominable_function<R(A1, A2, A3, A4, A5, A6, A7, A8, A9)> : false_type {};
+template <typename R, typename A1, typename A2, typename A3, typename A4, typename A5, typename A6, typename A7, typename A8, typename A9, typename A10>
+struct is_abominable_function<R(A1, A2, A3, A4, A5, A6, A7, A8, A9, A10)> : false_type {};
+template <typename R, typename A1, typename A2, typename A3, typename A4, typename A5, typename A6, typename A7, typename A8, typename A9, typename A10, typename A11>
+struct is_abominable_function<R(A1, A2, A3, A4, A5, A6, A7, A8, A9, A10, A11)> : false_type {};
+template <typename R, typename A1, typename A2, typename A3, typename A4, typename A5, typename A6, typename A7, typename A8, typename A9, typename A10, typename A11, typename A12>
+struct is_abominable_function<R(A1, A2, A3, A4, A5, A6, A7, A8, A9, A10, A11, A12)> : false_type {};
+template <typename R, typename A1, typename A2, typename A3, typename A4, typename A5, typename A6, typename A7, typename A8, typename A9, typename A10, typename A11, typename A12, typename A13>
+struct is_abominable_function<R(A1, A2, A3, A4, A5, A6, A7, A8, A9, A10, A11, A12, A13)> : false_type {};
+template <typename R, typename A1, typename A2, typename A3, typename A4, typename A5, typename A6, typename A7, typename A8, typename A9, typename A10, typename A11, typename A12, typename A13, typename A14>
+struct is_abominable_function<R(A1, A2, A3, A4, A5, A6, A7, A8, A9, A10, A11, A12, A13, A14)> : false_type {};
+template <typename R, typename A1, typename A2, typename A3, typename A4, typename A5, typename A6, typename A7, typename A8, typename A9, typename A10, typename A11, typename A12, typename A13, typename A14, typename A15>
+struct is_abominable_function<R(A1, A2, A3, A4, A5, A6, A7, A8, A9, A10, A11, A12, A13, A14, A15)> : false_type {};
+template <typename R, typename A1, typename A2, typename A3, typename A4, typename A5, typename A6, typename A7, typename A8, typename A9, typename A10, typename A11, typename A12, typename A13, typename A14, typename A15, typename A16>
+struct is_abominable_function<R(A1, A2, A3, A4, A5, A6, A7, A8, A9, A10, A11, A12, A13, A14, A15, A16)> : false_type {};
+template <typename R>
+struct is_abominable_function<R(...)> : false_type {};
+template <typename R, typename A1>
+struct is_abominable_function<R(A1, ...)> : false_type {};
+template <typename R, typename A1, typename A2>
+struct is_abominable_function<R(A1, A2, ...)> : false_type {};
+template <typename R, typename A1, typename A2, typename A3>
+struct is_abominable_function<R(A1, A2, A3, ...)> : false_type {};
+template <typename R, typename A1, typename A2, typename A3, typename A4>
+struct is_abominable_function<R(A1, A2, A3, A4, ...)> : false_type {};
+template <typename R, typename A1, typename A2, typename A3, typename A4, typename A5>
+struct is_abominable_function<R(A1, A2, A3, A4, A5, ...)> : false_type {};
+template <typename R, typename A1, typename A2, typename A3, typename A4, typename A5, typename A6>
+struct is_abominable_function<R(A1, A2, A3, A4, A5, A6, ...)> : false_type {};
+template <typename R, typename A1, typename A2, typename A3, typename A4, typename A5, typename A6, typename A7>
+struct is_abominable_function<R(A1, A2, A3, A4, A5, A6, A7, ...)> : false_type {};
+template <typename R, typename A1, typename A2, typename A3, typename A4, typename A5, typename A6, typename A7, typename A8>
+struct is_abominable_function<R(A1, A2, A3, A4, A5, A6, A7, A8, ...)> : false_type {};
+}
+#endif
+
+namespace detail
+{
+template <typename T, bool = is_abominable_function<T>::value>
+struct add_lvalue_reference_impl
+{
+	typedef T &type;
+};
+
+template <typename T>
+struct add_lvalue_reference_impl<T, true>
+{
+	typedef T type;
+};
+}
+
+template <typename T>
+struct add_lvalue_reference : detail::add_lvalue_reference_impl<T>
+{
+};
+
+template <typename T>
+struct add_lvalue_reference<T &>
+{
+	typedef T &type;
+};
+
+template <>
+struct add_lvalue_reference<void>
+{
+	typedef void type;
+};
+
+template <>
+struct add_lvalue_reference<const void>
+{
+	typedef const void type;
+};
+
+template <>
+struct add_lvalue_reference<volatile void>
+{
+	typedef volatile void type;
+};
+
+template <>
+struct add_lvalue_reference<const volatile void>
+{
+	typedef const volatile void type;
+};
+
+template <typename T>
+struct add_rvalue_reference : add_lvalue_reference<T>
+{
+};
+
+namespace detail
+{
+template <typename T, bool = is_abominable_function<T>::value>
+struct add_pointer_impl
+{
+	typedef typename remove_reference<T>::type *type;
+};
+
+template <typename T>
+struct add_pointer_impl<T, true>
+{
+	typedef T type;
+};
+}
+
+template <typename T>
+struct add_pointer : detail::add_pointer_impl<T>
 {
 };
 
@@ -2002,11 +2049,66 @@ using detail::none;
 namespace detail
 {
 #if defined(CXX14_DETAIL_IS_CONVERTIBLE)
+#if CXX14_COMPILER_MSVC_BEFORE_1900
+template <typename From, typename To,
+          bool = is_function<From>::value && is_pointer<To>::value &&
+                 is_function<typename remove_pointer<To>::type>::value>
+struct is_convertible_function_ptr_select : false_type
+{
+};
+
+template <typename From, typename To>
+struct is_convertible_function_ptr_select<From, To, true>
+	: integral_constant<bool,
+	    is_same<From, typename remove_pointer<To>::type>::value>
+{
+};
+
+template <typename From, typename To,
+          bool = is_function<From>::value || is_function<To>::value>
+struct is_convertible_builtin_select
+	: integral_constant<bool, CXX14_DETAIL_IS_CONVERTIBLE(From, To)>
+{
+};
+
+template <typename From, typename To>
+struct is_convertible_builtin_select<From, To, true>
+	: is_convertible_function_ptr_select<From, To>
+{
+};
+#else
+template <typename From, typename To, bool _Same>
+struct is_convertible_function_ptr_same
+	: integral_constant<bool, CXX14_DETAIL_IS_CONVERTIBLE(From, To)>
+{
+};
+
+template <typename From, typename To>
+struct is_convertible_function_ptr_same<From, To, false> : false_type
+{
+};
+
+template <typename From, typename To,
+          bool = is_function<From>::value && is_pointer<To>::value &&
+                 is_function<typename remove_pointer<To>::type>::value>
+struct is_convertible_function_ptr_select
+	: is_convertible_function_ptr_same<
+	      From, To,
+	      is_same<From, typename remove_pointer<To>::type>::value>
+{
+};
+
+template <typename From, typename To>
+struct is_convertible_function_ptr_select<From, To, false>
+	: integral_constant<bool, CXX14_DETAIL_IS_CONVERTIBLE(From, To)>
+{
+};
+
 template <typename From, typename To,
           bool = is_abominable_function<From>::value ||
                  is_abominable_function<To>::value>
 struct is_convertible_builtin_select
-	: integral_constant<bool, CXX14_DETAIL_IS_CONVERTIBLE(From, To)>
+	: is_convertible_function_ptr_select<From, To>
 {
 };
 
@@ -2014,6 +2116,7 @@ template <typename From, typename To>
 struct is_convertible_builtin_select<From, To, true> : false_type
 {
 };
+#endif
 #else
 template <typename From, typename To>
 struct is_convertible_access_risk_shape
@@ -2227,8 +2330,13 @@ struct is_base_of_impl<B, D, true>
 {
 };
 
+template <typename T, bool = (is_class<T>::value || is_union<T>::value)>
+struct is_complete_class_probe : false_type
+{
+};
+
 template <typename T>
-struct is_complete_class_probe
+struct is_complete_class_probe<T, true>
 {
 	template <typename U>
 	static char test(char (*)[sizeof(U)]);
@@ -2240,7 +2348,7 @@ struct is_complete_class_probe
 };
 
 template <typename T>
-const bool is_complete_class_probe<T>::value;
+const bool is_complete_class_probe<T, true>::value;
 
 #if defined(CXX14_DETAIL_CLASSIC)
 template <typename B, typename D,
@@ -2282,7 +2390,8 @@ namespace detail
 {
 #if defined(CXX14_DETAIL_CLASSIC)
 template <typename T>
-struct is_empty_impl : integral_constant<bool, __is_empty(T)>
+struct is_empty_impl
+	: integral_constant<bool, is_class<T>::value && __is_empty(T)>
 {
 };
 #else

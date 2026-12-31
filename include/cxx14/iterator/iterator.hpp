@@ -1245,27 +1245,35 @@ __addressof(_Tp &__r)
   template <typename _U>
   _U &__range_declval();
 
+# define CXX14_ITERATOR_RANGE_TYPEDEF_PROBE(_name, _type)                     \
+  template <typename _U>                                                      \
+  struct _name                                                                \
+  {                                                                           \
+    template <typename _V>                                                    \
+    static char test(typename _V::_type *);                                   \
+    template <typename _V>                                                    \
+    static char (&test(...))[2];                                              \
+    enum { value = sizeof(test<_U>(0)) == 1 };                                \
+  }
 # define CXX14_ITERATOR_RANGE_PROBE(_name, _expr)                             \
   template <typename _U>                                                      \
   struct _name                                                                \
   {                                                                           \
     template <typename _V>                                                    \
-    static __range_probe_yes test(char (*)[sizeof((_expr, 0))]);              \
+    static CXX14_TYPEOF((_expr, 0)) test(int);                              \
     template <typename _V>                                                    \
     static __range_probe_no test(...);                                        \
-    enum { value = sizeof(test<_U>(0)) == sizeof(__range_probe_yes) };        \
+    enum { value = sizeof(test<_U>(0)) == sizeof(int) };                      \
   }
 # define CXX14_ITERATOR_RANGE_RESULT_TYPE(_expr) CXX14_TYPEOF(_expr)
 
-  CXX14_ITERATOR_RANGE_PROBE(__range_has_iterator,
-                             (static_cast<typename _V::iterator *>(0)));
-  CXX14_ITERATOR_RANGE_PROBE(__range_has_const_iterator,
-                             (static_cast<typename _V::const_iterator *>(0)));
-  CXX14_ITERATOR_RANGE_PROBE(__range_has_reverse_iterator,
-                             (static_cast<typename _V::reverse_iterator *>(0)));
-  CXX14_ITERATOR_RANGE_PROBE(
-      __range_has_const_reverse_iterator,
-      (static_cast<typename _V::const_reverse_iterator *>(0)));
+  CXX14_ITERATOR_RANGE_TYPEDEF_PROBE(__range_has_iterator, iterator);
+  CXX14_ITERATOR_RANGE_TYPEDEF_PROBE(__range_has_const_iterator,
+                                     const_iterator);
+  CXX14_ITERATOR_RANGE_TYPEDEF_PROBE(__range_has_reverse_iterator,
+                                     reverse_iterator);
+  CXX14_ITERATOR_RANGE_TYPEDEF_PROBE(__range_has_const_reverse_iterator,
+                                     const_reverse_iterator);
 
   CXX14_ITERATOR_RANGE_PROBE(__range_has_begin, (__range_declval<_V>().begin()));
   CXX14_ITERATOR_RANGE_PROBE(__range_has_const_begin,
@@ -1281,6 +1289,7 @@ __addressof(_Tp &__r)
                              (__range_declval<const _V>().rend()));
 
 #undef CXX14_ITERATOR_RANGE_PROBE
+#undef CXX14_ITERATOR_RANGE_TYPEDEF_PROBE
 
 #define CXX14_ITERATOR_RANGE_RESULT(_name, _typedef_name, _probe_typedef,      \
                                     _probe_member, _member_expr)              \

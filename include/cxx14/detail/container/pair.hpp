@@ -126,6 +126,18 @@ struct __pair_direct_init<_To, _Arg, true>
 
     static const bool value = sizeof(test<_To, _Arg>(0)) == 1;
 };
+#elif CXX14_COMPILER_MSVC_BEFORE_1900
+template <typename _To, typename _Arg>
+struct __pair_direct_init<_To, _Arg, true>
+{
+    template <typename _T2, typename _A2>
+    static CXX14_TYPEOF((::new _T2(declval<_A2>()), 0)) test(int);
+
+    template <typename _T2, typename _A2>
+    static char test(...);
+
+    static const bool value = sizeof(test<_To, _Arg>(0)) == sizeof(int);
+};
 #endif
 
 template <typename _Tp>
@@ -250,6 +262,11 @@ struct __pair_has_tag_assign
 #if defined(CXX14_DETAIL_ASSIGNABLE)
     : is_assignable<_Tp &, const tag<_Tp> &>
 {
+};
+#elif CXX14_COMPILER_MSVC_BEFORE_1900
+{
+    enum { value = move_detail::has_tag_assign<_Tp>::value };
+    typedef integral_constant<bool, value> type;
 };
 #else
 {

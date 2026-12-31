@@ -35,6 +35,8 @@ typedef volatile int VolatileCvArray3[3];
 typedef const volatile int ConstVolatileCvArray3[3];
 
 typedef void CvFunction();
+typedef int ConstIntFunction() const;
+typedef int VolatileIntFunction() volatile;
 
 struct CvMemberHolder
 {
@@ -130,8 +132,8 @@ TEST(TypeTraitsCv, CvOnFunctionTypesIsNotTopLevelCv)
 {
   ttfix::static_check<!cxx14::is_const<CvFunction>::value>();
   ttfix::static_check<!cxx14::is_volatile<CvFunction>::value>();
-  ttfix::static_check<!cxx14::is_const<int() const>::value>();
-  ttfix::static_check<!cxx14::is_volatile<int() volatile>::value>();
+  ttfix::static_check<!cxx14::is_const<ConstIntFunction>::value>();
+  ttfix::static_check<!cxx14::is_volatile<VolatileIntFunction>::value>();
 
   ttfix::static_check<cxx14::is_member_function_pointer<
       ConstQualifiedMemberFunctionPtr>::value>();

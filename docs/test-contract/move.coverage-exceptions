@@ -5,4 +5,4 @@
 # 本文件共 1 条。
 
 ## cxx14/move/move.hpp
-cxx14/move/move.hpp:492 sha=c2b7df6201fd [EH] make_rvalue 返回 rvalue<T> 的 EH 清理落板收尾行：函数体行已覆盖，rvalue 构造无公开可抛点，gcov 将该闭合行记为可执行 EH 落板
+cxx14/move/move.hpp:493 sha=c2b7df6201fd [EH] make_rvalue 返回 rvalue<T> 的 EH 清理落板收尾行：函数体行已覆盖，rvalue 构造无公开可抛点，gcov 将该闭合行记为可执行 EH 落板

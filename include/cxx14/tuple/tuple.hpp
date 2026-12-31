@@ -79,6 +79,19 @@ struct _Head_base;
 template < ::std::size_t _Idx, typename _TL>
 struct _Tuple_impl;
 
+namespace detail
+{
+template <typename _Tp>
+struct __tuple_is_impl : false_type
+{
+};
+
+template < ::std::size_t _Idx, typename _TL>
+struct __tuple_is_impl<_Tuple_impl<_Idx, _TL> > : true_type
+{
+};
+}
+
 template <typename _T0 = null_type, typename _T1 = null_type,
           typename _T2 = null_type, typename _T3 = null_type,
           typename _T4 = null_type, typename _T5 = null_type,
@@ -814,7 +827,12 @@ struct _Head_base<_Idx, _Head, true> : public _Head
     _Head_base(const _Head &__h) : _Head(__h) {}
 
     template <typename _UHead>
-    _Head_base(const _UHead &__h) : _Head(__h)
+    _Head_base(const _UHead &__h,
+               typename cxx14::enable_if<
+                   !detail::__tuple_is_impl<_UHead>::value,
+                   detail::__tuple_ctor_pass>::type =
+                   detail::__tuple_ctor_pass())
+        : _Head(__h)
     {
     }
 
@@ -837,7 +855,12 @@ struct _Head_base<_Idx, _Head, false>
     _Head_base(typename detail::tuple_param<_Head>::type __h) : _M_head_impl(__h) {}
 
     template <typename _UHead>
-    _Head_base(const _UHead &__h) : _M_head_impl(__h)
+    _Head_base(const _UHead &__h,
+               typename cxx14::enable_if<
+                   !detail::__tuple_is_impl<_UHead>::value,
+                   detail::__tuple_ctor_pass>::type =
+                   detail::__tuple_ctor_pass())
+        : _M_head_impl(__h)
     {
     }
 
@@ -904,7 +927,11 @@ struct _Tuple_impl<_Idx, typelist<_T0, null_type > >
     }
 
     template <typename _A0>
-    _Tuple_impl(_A0 __a0)
+    _Tuple_impl(_A0 __a0,
+                typename cxx14::enable_if<
+                    !detail::__tuple_is_impl<_A0>::value,
+                    detail::__tuple_ctor_pass>::type =
+                    detail::__tuple_ctor_pass())
         : _Base(detail::tuple_forward<_A0>::get(__a0))
     {
     }
@@ -1656,6 +1683,7 @@ inline typename detail::tuple_ref<
                                         _T6, _T7> >::type>::type
 get(const tag<tuple<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7> > &__t) throw();
 
+#if !CXX14_COMPILER_MSVC_BEFORE_1900
 template <typename _Tp, typename _T0, typename _T1, typename _T2,
           typename _T3, typename _T4, typename _T5, typename _T6,
           typename _T7>
@@ -1673,6 +1701,7 @@ inline typename detail::__tuple_get_enable<
                                  _T7>::type,
     _Tp, typename detail::tuple_cref<_Tp>::type>::type
 get(const tuple<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7> &__t) throw();
+#endif
 
 template <typename _T0, typename _T1, typename _T2, typename _T3,
           typename _T4, typename _T5, typename _T6, typename _T7>

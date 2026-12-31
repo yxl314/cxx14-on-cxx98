@@ -5,5 +5,5 @@
 # 本文件共 2 条。
 
 ## cxx14/tuple/tuple.hpp
-cxx14/tuple/tuple.hpp:2905 sha=39bd2f4b28fc [measurement] 模板比较实例化 lcov 分支臂归并残留：至少一个 tuple 比较实例化两臂均覆盖（gcov json 核实），残余零臂来自其他实例化；异常传播语义已由 ThrowingComparisonPropagates 用例验证
-cxx14/tuple/tuple.hpp:2912 sha=9218e1790fa8 [measurement] 模板比较实例化 lcov 分支臂归并残留：至少一个 tuple 比较实例化两臂均覆盖（gcov json 核实），残余零臂来自其他实例化；异常传播语义已由 ThrowingComparisonPropagates 用例验证
+cxx14/tuple/tuple.hpp:2934 sha=39bd2f4b28fc [measurement] 模板比较实例化 lcov 分支臂归并残留：至少一个 tuple 比较实例化两臂均覆盖（gcov json 核实），残余零臂来自其他实例化；异常传播语义已由 ThrowingComparisonPropagates 用例验证
+cxx14/tuple/tuple.hpp:2941 sha=9218e1790fa8 [measurement] 模板比较实例化 lcov 分支臂归并残留：至少一个 tuple 比较实例化两臂均覆盖（gcov json 核实），残余零臂来自其他实例化；异常传播语义已由 ThrowingComparisonPropagates 用例验证

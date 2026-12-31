@@ -18,12 +18,12 @@ template <typename T>
 struct has_member_value
 {
   template <typename U>
-  static char test(char (*)[sizeof(cxx14::declval<U>().value)]);
+  static CXX14_TYPEOF((cxx14::declval<U>().value, 0)) test(int);
 
   template <typename U>
-  static char (&test(...))[2];
+  static char test(...);
 
-  enum { value = sizeof(test<T>(0)) == 1 };
+  enum { value = sizeof(test<T>(0)) == sizeof(int) };
 };
 
 }
