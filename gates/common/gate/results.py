@@ -77,16 +77,14 @@ class Checker:
             self.add(msg)
         return bool(cond)
 
-    def report(self, title, gate_mode, pass_extra="", env_error=False):
+    def report(self, title, pass_extra="", env_error=False):
         safe_print("%s：检查 %d 项" % (title, self.checks))
         if self.violations:
             safe_print("违规 %d 项：" % len(self.violations))
             for item in self.violations:
                 safe_print("  - %s" % item)
             safe_print("小结：FAIL（违规 %d）" % len(self.violations))
-            if env_error:
-                return 2
-            return 1 if gate_mode else 0
+            return 2 if env_error else 1
         safe_print("SUMMARY violations=0")
         safe_print("小结：PASS（%s）" % pass_extra)
         return 0

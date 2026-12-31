@@ -4,8 +4,8 @@
     build  按组合 × 位数 × 优化档编译（combo 间串行，combo 内 -jN）
     test   对已构建的 combo 跑 ctest（默认 case 级全局并发）
     run    build + test 一体
-    list   列出 builddir 下各 combo 的 state
-    clean  删除 builddir（必须 --yes）
+    list   列出 build_dir 下各 combo 的 state
+    clean  删除 build_dir（必须 --yes）
 
 `-- <透传>`：第一个独立 `--` 之后的参数原样追加到 cmake configure 参数
 末尾，不解析、不校验。
@@ -101,11 +101,11 @@ def _add_build_args(parser):
                              "<3.5 关，否则开（默认 auto）")
     parser.add_argument("--root", default=DEFAULT_ROOT,
                         help="源根（默认=本包上两级，即仓库根）")
-    parser.add_argument("--builddir", default="",
+    parser.add_argument("--build-dir", default="",
                         help="构建根（默认 <root>/bld-rt；每格子目录 "
-                             "<builddir>/<combo>）")
+                             "<build_dir>/<combo>）")
     parser.add_argument("--logs", default="",
-                        help="日志根（默认 <builddir>/logs-rt）")
+                        help="日志根（默认 <build_dir>/logs-rt）")
     return parser
 
 
@@ -126,7 +126,7 @@ def _add_san_arg(parser):
 
 def _add_test_args(parser):
     parser.add_argument("--all", action="store_true",
-                        help="对 builddir 下所有带有效 state 的 combo 跑测试")
+                        help="对 build_dir 下所有带有效 state 的 combo 跑测试")
     parser.add_argument("--schedule", default="case",
                         choices=("case", "lane"),
                         help="并发调度：case=所有 (combo,case) 进同一个 N"
@@ -169,12 +169,12 @@ def build_parser():
     p_test = sub.add_parser("test", help="对已构建组合跑 ctest（case 级并发）")
     p_test.add_argument("--combos", default="",
                         help="要测的 combo 名（逗号分隔，如 g++-64-O2）；"
-                             "或用 --all 扫 builddir")
+                             "或用 --all 扫 build_dir")
     p_test.add_argument("--root", default=DEFAULT_ROOT, help="源根")
-    p_test.add_argument("--builddir", default="", help="构建根（默认 "
+    p_test.add_argument("--build-dir", default="", help="构建根（默认 "
                         "<root>/bld-rt）")
     p_test.add_argument("--logs", default="",
-                        help="日志根（默认 <builddir>/logs-rt）")
+                        help="日志根（默认 <build_dir>/logs-rt）")
     p_test.add_argument("-j", "--jobs", type=int, default=None,
                         help="**总核数预算**（默认=CPU 核数）")
     _add_test_args(p_test)
@@ -189,14 +189,14 @@ def build_parser():
     _add_test_args(p_run)
     _add_report_args(p_run)
 
-    p_list = sub.add_parser("list", help="列 builddir 下各 combo 的 state")
+    p_list = sub.add_parser("list", help="列 build_dir 下各 combo 的 state")
     p_list.add_argument("--root", default=DEFAULT_ROOT, help="源根")
-    p_list.add_argument("--builddir", default="", help="构建根（默认 "
+    p_list.add_argument("--build-dir", default="", help="构建根（默认 "
                         "<root>/bld-rt）")
 
-    p_clean = sub.add_parser("clean", help="删 builddir（防误删：必须 --yes）")
+    p_clean = sub.add_parser("clean", help="删 build_dir（防误删：必须 --yes）")
     p_clean.add_argument("--root", default=DEFAULT_ROOT, help="源根")
-    p_clean.add_argument("--builddir", default="", help="构建根（默认 "
+    p_clean.add_argument("--build-dir", default="", help="构建根（默认 "
                         "<root>/bld-rt）")
     p_clean.add_argument("--yes", action="store_true",
                          help="确认删除（不给就拒绝，退出码 2）")
@@ -204,9 +204,9 @@ def build_parser():
 
 
 def resolve_paths(args):
-    """补齐 root/builddir/logs 三件套（绝对化）。"""
+    """补齐 root/build_dir/logs 三件套（绝对化）。"""
     root = os.path.abspath(args.root)
-    bld = os.path.abspath(args.builddir or os.path.join(root, "bld-rt"))
+    bld = os.path.abspath(args.build_dir or os.path.join(root, "bld-rt"))
     # list/clean 子命令没有 --logs 参数：缺失时用默认值即可
     logs = os.path.abspath(getattr(args, "logs", "")
                            or os.path.join(bld, "logs-rt"))
@@ -229,7 +229,7 @@ def combo_dir(bld_root, combo):
 
 
 def discover_combos(bld_root):
-    """扫 builddir 下带 .rt-state.json 的子目录 → [Combo]（按名排序）。"""
+    """扫 build_dir 下带 .rt-state.json 的子目录 → [Combo]（按名排序）。"""
     found = []
     if not os.path.isdir(bld_root):
         return found
@@ -538,7 +538,7 @@ def finish(args, rep, dry=False):
 
 
 def cmd_list(args, extra=None):
-    """`list` 子命令：列出 builddir 下各格的 state。"""
+    """`list` 子命令：列出 build_dir 下各格的 state。"""
     _root, bld_root, _logs = resolve_paths(args)
     found = discover_combos(bld_root)
     if not found:
@@ -563,7 +563,7 @@ def cmd_list(args, extra=None):
 
 
 def cmd_clean(args, extra=None):
-    """`clean` 子命令：删除整个 builddir（必须 --yes）。"""
+    """`clean` 子命令：删除整个 build_dir（必须 --yes）。"""
     _root, bld_root, _logs = resolve_paths(args)
     if not args.yes:
         say("[runtests] 拒绝删除 %s：clean 必须显式加 --yes（防误删）"

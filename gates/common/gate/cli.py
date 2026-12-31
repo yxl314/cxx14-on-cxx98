@@ -22,8 +22,6 @@ def guard_main(description, make_guard, selftest, setup=None):
     parser.add_argument("--build-dir", default=None,
                         help="已有构建目录（缺省行为由具体工具决定）")
     parser.add_argument("--cxx", default="g++", help="C++ 编译器")
-    parser.add_argument("--gate", action="store_true",
-                        help="门禁模式（违规退出 1）")
     parser.add_argument("--selftest", action="store_true",
                         help="合成树自检（不扫描真实仓库）")
     if setup:

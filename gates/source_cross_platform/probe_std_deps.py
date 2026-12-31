@@ -45,6 +45,7 @@ from gate import profile
 from gate.layout import resolve_repo
 from gate.proc import run as _run
 from gate.results import Results as Result
+from gate.selftest import SelfChecks
 from gate.source import (parse_includes, iter_files, read_text,
                          rel_posix, strip_code, write_text)
 
@@ -1220,12 +1221,11 @@ def selftest():
         results = Result()
         headers = scan(tmp, results)
         cases = _selftest_cases(results)
-        bad = [name for name, ok in cases if not ok]
+        checks = SelfChecks()
         for name, ok in cases:
             print("  %-58s %s" % (name, "PASS" if ok else "FAIL"))
-        print("\n[probe_std_deps selftest] 头文件 %d；PASS %d/%d"
-              % (len(headers), len(cases) - len(bad), len(cases)))
-        return 0 if not bad else 1
+            checks.expect(name, ok)
+        return checks.report("头文件 %d；无放行参数" % len(headers))
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 
@@ -1233,7 +1233,8 @@ def selftest():
 def main():
     configure_stdio()
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("--repo", default=None, help="仓库根")
+    ap.add_argument("--repo", default=None,
+                    help="仓库根（默认：本工具上一级）")
     ap.add_argument("--cxx", default=None, help="编译器（默认自动探测）")
     ap.add_argument("--json", default=None, help="写出 JSON 结果")
     ap.add_argument("--strict-c", dest="strict_c", action="store_true",

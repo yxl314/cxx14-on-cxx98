@@ -663,7 +663,6 @@ def test_run_version_mismatch_wrong_reason(make_guard, monkeypatch):
 def test_run_environment_error(make_guard, monkeypatch):
     guard = make_guard(do_build=True)
     monkeypatch.setattr(guard, "prepare_build", lambda: (False, "boom"))
-    monkeypatch.setattr(ieg, "_GATE_MODE", True)
     assert guard.run() == 2
     assert any("环境错误：boom" in v for v in guard.violations)
 
@@ -672,7 +671,6 @@ def test_run_install_failure(make_guard, monkeypatch):
     guard = make_guard(do_build=False)
     monkeypatch.setattr(guard, "prepare_build", lambda: (True, ""))
     monkeypatch.setattr(guard, "do_install", lambda prefix: (False, "install bad"))
-    monkeypatch.setattr(ieg, "_GATE_MODE", True)
     assert guard.run() == 1
     assert "install bad" in guard.violations
 
@@ -702,14 +700,11 @@ def test_run_full_build_steps(make_guard, monkeypatch):
     assert seen == ["consumer", "mismatch"]
 
 
-def test_finish_combinations(make_guard, monkeypatch):
+def test_finish_combinations(make_guard):
     guard = make_guard()
-    monkeypatch.setattr(ieg, "_GATE_MODE", True)
     assert guard.finish() == 0
     guard.add("违规")
     assert guard.finish() == 1
-    monkeypatch.setattr(ieg, "_GATE_MODE", False)
-    assert guard.finish() == 0
     assert guard.finish(env_error=True) == 2
 
 
@@ -809,7 +804,7 @@ def test_main_guard_path_with_stub(tmp_path, monkeypatch):
     monkeypatch.setattr(ieg, "Guard", _StubGuard)
     monkeypatch.setattr(sys, "argv", [
         "install_export_guard.py", "--repo", repo, "--build-dir", "/tmp/build",
-        "--cxx", "cl.exe", "--gate", "--no-build"])
+        "--cxx", "cl.exe", "--no-build"])
     assert ieg.main() == 7
     assert record == {"repo": repo, "build_dir": "/tmp/build", "cxx": "cl.exe",
                       "do_build": False, "ran": True, "cleaned": True}

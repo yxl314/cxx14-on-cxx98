@@ -193,9 +193,7 @@ def test_run_env_errors_exit_2(tmp_path, capsys, kind):
     assert "环境错误" in capsys.readouterr().out
 
 
-@pytest.mark.parametrize("gate", [True, False])
-def test_run_pass_with_aux_and_regression(tmp_path, capsys, gate, monkeypatch):
-    monkeypatch.setattr(fgg, "_GATE_MODE", gate)
+def test_run_pass_with_aux_and_regression(tmp_path, capsys):
     root = _mk_repo(tmp_path, regression=True, aux=True)
     build = _mk_build(root, _registered(
         "cxx14_test_unit_demo_demo_smoke_test",
@@ -259,17 +257,14 @@ def test_run_infra_gate_registration(tmp_path, registered_gates):
         assert any("门禁用例未登记" in v for v in guard.violations)
 
 
-def test_finish_combinations(tmp_path, capsys, monkeypatch):
+def test_finish_combinations(tmp_path, capsys):
     guard = fgg.Guard(_mk_repo(tmp_path))
     guard.infra = True
     guard.std14 = True
-    monkeypatch.setattr(fgg, "_GATE_MODE", True)
     assert guard.finish() == 0
     assert "infra=ON" in capsys.readouterr().out
     guard.add("违规")
     assert guard.finish() == 1
-    monkeypatch.setattr(fgg, "_GATE_MODE", False)
-    assert guard.finish() == 0
     assert guard.finish(env_error=True) == 2
     guard.cleanup()
 
@@ -308,17 +303,28 @@ def test_main_guard_pass_path(tmp_path, monkeypatch):
     build = _mk_build(root, _registered(
         "cxx14_test_unit_demo_demo_smoke_test"))
     monkeypatch.setattr(sys, "argv", [
-        "fake_green_guard.py", "--repo", root, "--build-dir", build, "--gate"])
+        "fake_green_guard.py", "--repo", root, "--build-dir", build])
     assert fgg.main() == 0
 
 
-def test_main_without_gate_mode_returns_zero_on_violation(tmp_path,
-                                                          monkeypatch):
+def test_main_returns_one_on_violation(tmp_path, monkeypatch):
     root = _mk_repo(tmp_path, unit=False)
     build = _mk_build(root, _registered("negative_tests"))
     monkeypatch.setattr(sys, "argv", [
         "fake_green_guard.py", "--repo", root, "--build-dir", build])
-    assert fgg.main() == 0
+    assert fgg.main() == 1
+
+
+def test_main_rejects_removed_gate_flag(tmp_path, monkeypatch, capsys):
+    root = _mk_repo(tmp_path)
+    build = _mk_build(root, _registered(
+        "cxx14_test_unit_demo_demo_smoke_test"))
+    monkeypatch.setattr(sys, "argv", [
+        "fake_green_guard.py", "--repo", root, "--build-dir", build, "--gate"])
+    with pytest.raises(SystemExit) as exc:
+        fgg.main()
+    assert exc.value.code == 2
+    assert "--gate" in capsys.readouterr().err
 
 
 def test_module_level_sys_path_bootstrap():

@@ -108,4 +108,4 @@ infra 构建（`-DCXX14_ENABLE_INFRA_TESTS=ON`）为 **237 项** = 226 + 11 个�
    回退点；
 3. 标记 `// REGRESSION: HUNT-...`（一行一个）；
 4. 重新 `cmake` 后跑 `ctest -L cxx14_regression`、`gates/test_cross_platform/test_purity.py`、
-   `gates/header_invocation/check_test_includes.py`、`gates/anti_fake_green/fake_green_guard.py --build-dir <build> --gate`。
+   `gates/header_invocation/check_test_includes.py`、`gates/anti_fake_green/fake_green_guard.py --build-dir <build>`。

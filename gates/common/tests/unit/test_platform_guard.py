@@ -639,8 +639,7 @@ def test_report_truncates_more_than_40(capsys):
 def test_selftest(capsys):
     assert platform_guard.selftest() == 0
     out = capsys.readouterr().out
-    assert "自检完成" in out
-    assert "FAIL 0 项" in out
+    assert "SELFTEST PASS" in out
 
 
 def test_main_selftest(monkeypatch):
@@ -712,4 +711,4 @@ def test_main_module_entrypoint(monkeypatch, capsys):
         assert exc.value.code == 0
     finally:
         sys.path[:] = saved_path
-    assert "自检完成" in capsys.readouterr().out
+    assert "SELFTEST PASS" in capsys.readouterr().out

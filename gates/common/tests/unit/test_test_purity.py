@@ -594,8 +594,9 @@ def test_main_violation_manual_and_json(tmp_path, monkeypatch, capsys):
     out = capsys.readouterr().out
     assert rc == 1
     assert "违规明细" in out and "[R10]" in out
-    rc = _run_main(monkeypatch, ["--repo", root, "--json"])
-    payload = json.loads(capsys.readouterr().out)
+    json_path = tmp_path / "purity.json"
+    rc = _run_main(monkeypatch, ["--repo", root, "--json", str(json_path)])
+    payload = json.loads(json_path.read_text(encoding="utf-8"))
     assert rc == 1
     assert payload["tool"] == "test_purity"
     assert payload["ok"] is False and payload["exit"] == 1
@@ -609,9 +610,10 @@ def test_main_violation_manual_and_json(tmp_path, monkeypatch, capsys):
 def test_main_module_filter_unknown_and_missing(tmp_path, monkeypatch,
                                                  capsys):
     root = _clean(tmp_path)
+    json_path = tmp_path / "purity.json"
     rc = _run_main(monkeypatch, ["--repo", root, "--module", "move",
-                                 "--json"])
-    payload = json.loads(capsys.readouterr().out)
+                                 "--json", str(json_path)])
+    payload = json.loads(json_path.read_text(encoding="utf-8"))
     assert rc == 0
     assert payload["scope"]["modules"] == ["move"]
     assert payload["scope"]["gtest_tus"] == 2

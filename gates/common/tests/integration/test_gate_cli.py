@@ -29,7 +29,7 @@ def _run(args, cwd=None, env=None, timeout=60):
 
 
 def test_gate_skip_script_default_exit_77(tmp_path):
-    proc = _run([GATE_SKIP_SCRIPT, "--gate", "ci_gate",
+    proc = _run([GATE_SKIP_SCRIPT, "--name", "ci_gate",
                  "--reason", "缺少外部工具（合成）"], cwd=str(tmp_path))
     assert proc.returncode == 77
     assert proc.stdout == "SKIP ci_gate: 缺少外部工具（合成）\n"
@@ -37,7 +37,7 @@ def test_gate_skip_script_default_exit_77(tmp_path):
 
 
 def test_gate_skip_script_rejects_removed_pass(tmp_path):
-    proc = _run([GATE_SKIP_SCRIPT, "--gate", "legacy", "--reason", "r",
+    proc = _run([GATE_SKIP_SCRIPT, "--name", "legacy", "--reason", "r",
                  "--pass"], cwd=str(tmp_path))
     assert proc.returncode == 2
     assert "--pass" in proc.stderr
@@ -51,7 +51,7 @@ def test_gate_skip_script_unnamed_gate(tmp_path):
 
 
 def test_gate_skip_script_missing_reason_exit_2(tmp_path):
-    proc = _run([GATE_SKIP_SCRIPT, "--gate", "x"], cwd=str(tmp_path))
+    proc = _run([GATE_SKIP_SCRIPT, "--name", "x"], cwd=str(tmp_path))
     assert proc.returncode == 2
     assert proc.stdout == ""
     assert "--reason" in proc.stderr
@@ -61,7 +61,7 @@ def test_gate_skip_script_help_exit_0(tmp_path):
     proc = _run([GATE_SKIP_SCRIPT, "--help"], cwd=str(tmp_path))
     assert proc.returncode == 0
     assert "usage:" in proc.stdout
-    for option in ("--gate", "--reason"):
+    for option in ("--name", "--reason"):
         assert option in proc.stdout
     assert "--pass" not in proc.stdout
 
@@ -78,9 +78,9 @@ class Guard:
         self.args = args
 
     def run(self):
-        print("RUN repo=%s cxx=%s build=%s gate=%s extra=%s"
+        print("RUN repo=%s cxx=%s build=%s extra=%s"
               % (self.repo, self.args.cxx, self.args.build_dir,
-                 self.args.gate, self.args.extra))
+                 self.args.extra))
         return 0
 
     def cleanup(self):
@@ -116,11 +116,11 @@ def test_guard_main_driver_runs_guard_and_cleanup(tmp_path):
     repo = tmp_path / "repo"
     repo.mkdir()
     proc = _run([script, "--repo", str(repo), "--build-dir", "b",
-                 "--cxx", "clang++", "--gate", "--extra", "zz"],
+                 "--cxx", "clang++", "--extra", "zz"],
                 cwd=str(tmp_path), env=_tool_env())
     assert proc.returncode == 0, proc.stderr
     assert proc.stdout.splitlines() == [
-        "RUN repo=%s cxx=clang++ build=b gate=True extra=zz" % repo,
+        "RUN repo=%s cxx=clang++ build=b extra=zz" % repo,
         "CLEANUP",
     ]
 
@@ -138,7 +138,7 @@ def test_guard_main_driver_default_repo(tmp_path):
     proc = _run([script], cwd=str(tmp_path), env=_tool_env())
     assert proc.returncode == 0, proc.stderr
     first = proc.stdout.splitlines()[0]
-    assert first == ("RUN repo=%s cxx=g++ build=None gate=False extra=none"
+    assert first == ("RUN repo=%s cxx=g++ build=None extra=none"
                      % REPO_ROOT)
 
 

@@ -30,7 +30,7 @@ def test_build_dry_run_prints_every_combo(tmp_path, capsys, monkeypatch):
     monkeypatch.setattr(builder, "cmake_version", lambda cmake=None: (3, 22))
     code = cli.main(["build", "--cxx", "g++,clang++", "--bits", "64",
                      "--opt", "1,2", "--dry-run", "--root", str(tmp_path),
-                     "--builddir", str(tmp_path / "bld")])
+                     "--build-dir", str(tmp_path / "bld")])
     out = capsys.readouterr().out
     assert code == 0
     for name in ("g++-64-O1", "g++-64-O2", "clang++-64-O1", "clang++-64-O2"):
@@ -44,7 +44,7 @@ def test_build_dry_run_shows_single_source_release_flags(tmp_path, capsys,
     monkeypatch.setattr(builder, "find_cmake", lambda: "cmake")
     monkeypatch.setattr(builder, "cmake_version", lambda cmake=None: (3, 22))
     cli.main(["build", "--cxx", "g++", "--opt", "3", "--dry-run",
-              "--root", str(tmp_path), "--builddir", str(tmp_path / "b")])
+              "--root", str(tmp_path), "--build-dir", str(tmp_path / "b")])
     out = capsys.readouterr().out
     # 打印出来的命令要能直接复制：整参数 shell 引用（POSIX 单引号）
     assert "'-DCMAKE_CXX_FLAGS_RELEASE=-O3 -DNDEBUG'" in out
@@ -55,7 +55,7 @@ def test_build_dry_run_shows_passthrough_tail(tmp_path, capsys, monkeypatch):
     monkeypatch.setattr(builder, "find_cmake", lambda: "cmake")
     monkeypatch.setattr(builder, "cmake_version", lambda cmake=None: (3, 22))
     cli.main(["build", "--cxx", "g++", "--dry-run", "--root", str(tmp_path),
-              "--builddir", str(tmp_path / "b"), "--",
+              "--build-dir", str(tmp_path / "b"), "--",
               "-DCMAKE_AR=/usr/bin/llvm-ar"])
     out = capsys.readouterr().out
     assert "-DCMAKE_AR=/usr/bin/llvm-ar" in out
@@ -70,15 +70,15 @@ def test_build_bad_cxx_alias_is_usage_error(tmp_path, capsys, monkeypatch):
     assert "未知编译器别名" in capsys.readouterr().out
 
 
-def test_build_with_path_cxx_keeps_build_dir_inside_builddir(tmp_path,
+def test_build_with_path_cxx_keeps_build_dir_inside_build_dir(tmp_path,
                                                              capsys,
                                                              monkeypatch):
-    # wrapper 场景：--cxx 给绝对路径时，构建目录必须仍落在 builddir 内
+    # wrapper 场景：--cxx 给绝对路径时，构建目录必须仍落在 build_dir 内
     import sys
     monkeypatch.setattr(builder, "find_cmake", lambda: "cmake")
     monkeypatch.setattr(builder, "cmake_version", lambda cmake=None: (3, 22))
     code = cli.main(["build", "--cxx", sys.executable, "--opt", "2",
-                     "--dry-run", "--root", str(tmp_path), "--builddir",
+                     "--dry-run", "--root", str(tmp_path), "--build-dir",
                      str(tmp_path / "bld")])
     out = capsys.readouterr().out
     assert code == 0
@@ -139,7 +139,7 @@ def test_test_dry_run_lists_case_tasks(tmp_path, capsys, monkeypatch):
     monkeypatch.setattr(builder, "list_cases",
                         lambda bld, filters=None: (["t1", "t2"], 0, ""))
     code = cli.main(["test", "--combos", "g++-64-O2", "--dry-run", "--root",
-                     str(tmp_path), "--builddir", str(tmp_path / "bld-rt")])
+                     str(tmp_path), "--build-dir", str(tmp_path / "bld-rt")])
     out = capsys.readouterr().out
     assert code == 0 and "展开单用例任务 2 个" in out
     assert "ctest -R ^t1$ --output-on-failure" in out
@@ -151,7 +151,7 @@ def test_test_state_mismatch_warns_by_default(tmp_path, capsys, monkeypatch):
     monkeypatch.setattr(builder, "list_cases",
                         lambda bld, filters=None: (["t1"], 0, ""))
     code = cli.main(["test", "--combos", "g++-64-O2", "--root",
-                     str(tmp_path), "--builddir", str(tmp_path / "bld-rt"),
+                     str(tmp_path), "--build-dir", str(tmp_path / "bld-rt"),
                      "-j1", "--logs", str(tmp_path / "logs")])
     out = capsys.readouterr().out
     assert "源标识不一致" in out              # 警告但不阻断
@@ -165,7 +165,7 @@ def test_test_strict_state_blocks_and_exits_1(tmp_path, capsys, monkeypatch):
     monkeypatch.setattr(runner, "list_cases", listing, raising=False)
     monkeypatch.setattr(builder, "list_cases", listing)
     code = cli.main(["test", "--combos", "g++-64-O2", "--strict-state",
-                     "--root", str(tmp_path), "--builddir",
+                     "--root", str(tmp_path), "--build-dir",
                      str(tmp_path / "bld-rt"), "-j1", "--logs",
                      str(tmp_path / "logs")])
     assert code == 1
@@ -179,7 +179,7 @@ def test_test_all_uses_discovered_combos(tmp_path, capsys, monkeypatch):
                         lambda bld, filters=None: (["t1"], 0, ""))
     ex = RecordingExecutor()
     monkeypatch.setattr(runner, "_default_executor", ex)
-    code = cli.main(["test", "--all", "--root", str(tmp_path), "--builddir",
+    code = cli.main(["test", "--all", "--root", str(tmp_path), "--build-dir",
                      str(tmp_path / "bld-rt"), "-j1", "--logs",
                      str(tmp_path / "logs")])
     assert code == 0

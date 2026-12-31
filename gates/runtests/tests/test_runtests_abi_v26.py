@@ -231,10 +231,10 @@ def test_build_plan_passes_selection_flag(monkeypatch, tmp_path):
     monkeypatch.setattr(builder, "find_cmake", lambda: "cmake")
     monkeypatch.setattr(builder, "cmake_version", lambda cmake=None: (3, 22))
     plan, code = cli.build_plan(cli_args(["build", "--combos", "g++-64-O2",
-                                       "--builddir", str(tmp_path)]))
+                                       "--build-dir", str(tmp_path)]))
     assert code is None and plan.toolchains["g++-64-O2"].exe == driver
     plan2, _c = cli.build_plan(cli_args(["build", "--cxx", "g++", "--opt", "2",
-                                      "--builddir", str(tmp_path)]))
+                                      "--build-dir", str(tmp_path)]))
     assert plan2.toolchains["g++-64-O2"].exe == "g++"
 
 
@@ -245,7 +245,7 @@ def test_build_one_prints_driver_note_next_to_its_grid(monkeypatch, tmp_path,
     monkeypatch.setattr(builder, "find_cmake", lambda: "cmake")
     monkeypatch.setattr(builder, "cmake_version", lambda cmake=None: (3, 22))
     args = cli_args(["build", "--combos", "g++-64-O2", "--dry-run", "--root",
-                  str(tmp_path), "--builddir", str(tmp_path)])
+                  str(tmp_path), "--build-dir", str(tmp_path)])
     plan, _code = cli.build_plan(args)
     rep = _report()
     _res, row = cli.build_one(args, [], plan, plan.combos[0], rep)
@@ -271,7 +271,7 @@ def test_cfg_line_shows_recovered_driver_end_to_end(monkeypatch, tmp_path,
     monkeypatch.setattr(builder, "find_cmake", lambda: "cmake")
     monkeypatch.setattr(builder, "cmake_version", lambda cmake=None: (3, 22))
     assert cli.main(["build", "--combos", "g++-64-O2", "--dry-run", "--root",
-                     str(tmp_path), "--builddir", str(tmp_path)]) == 0
+                     str(tmp_path), "--build-dir", str(tmp_path)]) == 0
     out = capsys.readouterr().out
     assert "-DCMAKE_CXX_COMPILER=%s" % driver in out
     assert "-DCMAKE_CXX_COMPILER=g++ " not in out
@@ -282,6 +282,6 @@ def test_named_selection_without_state_still_shows_alias(tmp_path, capsys,
     monkeypatch.setattr(builder, "find_cmake", lambda: "cmake")
     monkeypatch.setattr(builder, "cmake_version", lambda cmake=None: (3, 22))
     cli.main(["build", "--combos", "g++-64-O2", "--dry-run", "--root",
-              str(tmp_path), "--builddir", str(tmp_path / "空")])
+              str(tmp_path), "--build-dir", str(tmp_path / "空")])
     out = capsys.readouterr().out
     assert "-DCMAKE_CXX_COMPILER=g++ " in out and "复原" not in out

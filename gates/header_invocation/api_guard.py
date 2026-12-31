@@ -33,6 +33,7 @@ sys.path[:0] = [_HERE, os.path.join(_HERE, "..", "common")]
 from gate import proc as proc_mod
 from gate.console import configure_stdio
 from gate.configio import load_rules as _load_rules
+from gate.selftest import SelfChecks
 
 DEFAULT_RULES = "gates/header_invocation/config/api_rules.json"
 TIMEOUT_QUERY = 240
@@ -945,17 +946,16 @@ def selftest(clang_query, verbose=False):
                          obs["uncovered"], obs["na_posix"], rules,
                          "<selftest>", "selftest", verbose=False,
                          query_errors=obs["query_errors"])
-        bad = [name for name, ok in cases if not ok]
+        checks = SelfChecks()
         for name, ok in cases:
             print("  %-52s %s" % (name, "PASS" if ok else "FAIL"))
-        print("\n[api_guard selftest] 命中 %d 处，违规 %d，"
-              "Linux N/A %d/未覆盖 %d，Windows 未覆盖 %d；"
-              "Win32 fixture owner/违规 %d/%d；PASS %d/%d"
-              % (len(obs["hits"]), len(obs["violations"]),
-                 len(obs["na_posix"]), len(obs["uncovered"]),
-                 len(obs["win_uncovered"]), len(obs["win_ok"]),
-                 len(obs["win_bad"]), len(cases) - len(bad), len(cases)))
-        return 0 if not bad else 1
+            checks.expect(name, ok)
+        return checks.report(
+            "api_guard 合成违规：命中 %d 处，违规 %d；Linux N/A %d/未覆盖 %d；"
+            "Win32 owner/违规 %d/%d"
+            % (len(obs["hits"]), len(obs["violations"]),
+               len(obs["na_posix"]), len(obs["uncovered"]),
+               len(obs["win_ok"]), len(obs["win_bad"])))
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 
@@ -965,7 +965,7 @@ def _build_parser():
         description=__doc__.split("\n")[0],
         formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--repo", default=None,
-                    help="仓库根（默认本工具上一级仓库的根）")
+                    help="仓库根（默认：本工具上一级）")
     ap.add_argument("--rules", default=None,
                     help="规则 JSON（默认 <repo>/gates/header_invocation/config/api_rules.json）")
     ap.add_argument("--clang-query", default=None, help="clang-query 可执行路径")

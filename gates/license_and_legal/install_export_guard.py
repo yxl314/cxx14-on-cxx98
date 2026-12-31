@@ -11,10 +11,10 @@
   5. 安装后的派生头文件仍带 GPLv3 + RLE 许可声明。
 
 用法
-    python3 gates/license_and_legal/install_export_guard.py --repo . --build-dir build --gate
-    python3 gates/license_and_legal/install_export_guard.py --repo . --gate  # 无 --build-dir 时临时构建
+    python3 gates/license_and_legal/install_export_guard.py --repo . --build-dir build
+    python3 gates/license_and_legal/install_export_guard.py --repo .  # 无 --build-dir 时临时构建
     python3 gates/license_and_legal/install_export_guard.py --selftest
-退出码：0 = 端到端可用；1 = 违规（--gate 下）；2 = 环境/用法错误。
+退出码：0 = 端到端可用；1 = 违规；2 = 环境/用法错误。
 """
 
 
@@ -34,6 +34,7 @@ from gate.proc import (cmake_configure as _cmake_configure,
                        cmake_version as _cmake_version, find_cmake)
 from gate.proc import run as _run
 from gate.results import Checker
+from gate.selftest import SelfChecks
 from gate.source import read_text, write_text
 
 PROF = profile.load()
@@ -435,16 +436,12 @@ class Guard(Checker):
         return self.report(
             "install_export_guard（install 树/包配置/许可/"
             "下游 find_package+编译+运行/版本兼容）",
-            _GATE_MODE,
             "cxx14 %s 安装包 + find_package(cxx14) 下游真编译/真运行"
             % self.version,
             env_error=env_error)
 
     def cleanup(self):
         shutil.rmtree(self._tmp, ignore_errors=True)
-
-
-_GATE_MODE = True
 
 
 GOOD_TARGETS = ("# cxx14Targets.cmake\n"
@@ -505,16 +502,21 @@ def run_selftest():
            "#define CXX14_VERSION_PATCH 0\n")
     prefix_base = os.path.join(base, "prefixes")
     os.makedirs(prefix_base)
-    failures = []
+    checks = SelfChecks()
 
     def expect(prefix, want_fail, label):
         g = Guard(repo, do_build=False)
         g.verify_install_tree(prefix)
         v = g.violations
+        ok = bool(v) if want_fail else not v
         if want_fail and not v:
-            failures.append("安装树「%s」未被判 FAIL（假绿）" % label)
-        if not want_fail and v:
-            failures.append("合规安装树「%s」被误判 FAIL：%s" % (label, v[:3]))
+            detail = "未被判 FAIL（假绿）"
+        elif not want_fail and v:
+            detail = "被误判 FAIL：%s" % v[:3]
+        else:
+            detail = ""
+        checks.expect("安装树「%s」%s" % (
+            label, "应 FAIL" if want_fail else "应 PASS"), ok, detail)
 
     try:
         expect(make_prefix(prefix_base, "good"), False, "完整安装树")
@@ -525,28 +527,20 @@ def run_selftest():
                "缺许可文件")
         expect(make_prefix(prefix_base, "stripped", strip_derived=True), True,
                "安装后派生头丢许可声明")
-        expect(make_prefix(prefix_base, "no_version", drop_version_file=True), True,
-               "缺版本兼容文件")
+        expect(make_prefix(prefix_base, "no_version", drop_version_file=True),
+               True, "缺版本兼容文件")
         expect(make_prefix(prefix_base, "stray_non_header",
                            stray_non_header=True), True,
                "include/ 混入 README.md/CMakeLists.txt 等非头文件")
     finally:
         shutil.rmtree(base, ignore_errors=True)
-
-    if failures:
-        print("SELFTEST FAIL")
-        for item in failures:
-            print("  - %s" % item)
-        return 1
-    print("SELFTEST PASS（6/6：完整树 PASS；缺模块目标/缺许可/头文件剥声明/"
-          "缺版本文件/include 混入非头文件 均真实 FAIL）")
-    return 0
+    return checks.report(
+        "完整树 PASS；缺模块目标/缺许可/头文件剥声明/缺版本文件/"
+        "include 混入非头文件均真实 FAIL")
 
 
 def main():
     def make_guard(repo, args):
-        global _GATE_MODE
-        _GATE_MODE = bool(args.gate)
         return Guard(repo, args.build_dir, args.cxx,
                      do_build=not args.no_build)
 

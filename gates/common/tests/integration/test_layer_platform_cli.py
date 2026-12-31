@@ -78,7 +78,7 @@ def make_platform_repo(tmp_path, bad=True):
 def test_layer_guard_selftest(run_cli):
     result = run_cli(["gates/header_invocation/layer_guard.py", "--selftest"])
     assert result.returncode == 0, result.stderr
-    assert "PASS 15/15" in result.stdout
+    assert "SELFTEST PASS: 15/15" in result.stdout
 
 
 def test_layer_guard_selftest_verbose(run_cli):
@@ -133,8 +133,7 @@ def test_layer_guard_cli_missing_rules(run_cli, tmp_path):
 def test_platform_guard_selftest(run_cli):
     result = run_cli(["gates/source_cross_platform/platform_guard.py", "--selftest"])
     assert result.returncode == 0, result.stderr
-    assert "自检完成" in result.stdout
-    assert "FAIL 0 项" in result.stdout
+    assert "SELFTEST PASS" in result.stdout
 
 
 def test_platform_guard_cli_fail_and_json(run_cli, tmp_path):

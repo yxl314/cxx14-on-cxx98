@@ -41,6 +41,7 @@ sys.path[:0] = [_HERE, os.path.join(_HERE, "..", "common")]
 from gate import proc as proc_mod
 from gate.console import configure_stdio
 from gate import profile
+from gate.layout import default_repo
 
 PROF = profile.load()
 
@@ -800,7 +801,8 @@ def uncovered_structured(per_module, summary, repo, module, exceptions=None):
 def _build_parser():
     ap = argparse.ArgumentParser(
         description="公开接口覆盖率报表/门禁")
-    ap.add_argument("--repo", default=".", help="源码根（默认 .；新布局仓库根）")
+    ap.add_argument("--repo", default=None,
+                    help="仓库根（默认：本工具上一级）")
     ap.add_argument("--build-dir", default="",
                     help="覆盖率构建目录（--info 复用时可不给）")
     ap.add_argument("--format", choices=["text", "json"], default="text")
@@ -1098,7 +1100,7 @@ def _finish_gate(args, modules, summary, vacuum_modules, per_module, repo,
 def main():
     configure_stdio()
     args = _build_parser().parse_args()
-    repo = os.path.abspath(args.repo)
+    repo = os.path.abspath(args.repo or default_repo())
     build_dir = os.path.abspath(args.build_dir) if args.build_dir else ""
     platform = _validate_args(args, build_dir)
     files, backend = _capture_backend(args, repo, build_dir)

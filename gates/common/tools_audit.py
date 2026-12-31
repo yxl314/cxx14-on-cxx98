@@ -577,7 +577,7 @@ def main():
     args = ap.parse_args()
     if args.selftest:
         return run_selftest()
-    layout = resolve_repo(args.repo or ".", PROF.package, tool="tools_audit")
+    layout = resolve_repo(args.repo, PROF.package, tool="tools_audit")
     payload = evaluate(layout.root, args.profile)
     return print_report(payload)
 

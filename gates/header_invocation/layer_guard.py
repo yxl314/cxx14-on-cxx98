@@ -31,6 +31,7 @@ from gate.configio import load_rules as _load_rules
 from gate.source import (iter_headers as source_iter_headers,
                          write_text as _write)
 from gate.source import parse_includes as _source_parse_includes
+from gate.selftest import SelfChecks
 from gate.source import strip_comments
 
 DEFAULT_RULES = "gates/header_invocation/config/layer_rules.json"
@@ -330,19 +331,18 @@ def selftest(verbose=False):
         source_text = open(__file__, encoding="utf-8").read()
         cases, got = _selftest_cases(violations, missing, owner_allowed, res,
                                      source_text)
-        bad = [name for name, ok in cases if not ok]
+        checks = SelfChecks()
         for name, ok in cases:
             print("  %-58s %s" % (name, "PASS" if ok else "FAIL"))
-        print("\n[selftest] 合成违规 %d 处，期望 6 处；owner 内部委派 %d 处"
-              "（规则允许）；PASS %d/%d"
-              % (len(violations), len(owner_allowed), len(cases) - len(bad),
-                 len(cases)))
+            checks.expect(name, ok)
         if verbose:
             for item in got:
                 print("  ", item)
             for e in owner_allowed:
                 print("   owner:", e)
-        return 0 if not bad else 1
+        return checks.report(
+            "合成违规 %d 处，期望 6 处；owner 内部委派 %d 处（规则允许）"
+            % (len(violations), len(owner_allowed)))
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 
@@ -353,20 +353,14 @@ def main():
         description=__doc__.split("\n")[0],
         formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--repo", default=None,
-                    help="仓库根（默认本工具上一级仓库的根）")
+                    help="仓库根（默认：本工具上一级）")
     ap.add_argument("--rules", default=None,
                     help="规则 JSON（默认 <repo>/gates/header_invocation/config/layer_rules.json）")
-    ap.add_argument("--profile", default=None,
-                    help="项目档案名或 JSON 路径（默认 gate/profiles/cxx14.json）")
     ap.add_argument("--json", default="", help="把结果写入 JSON 文件")
     ap.add_argument("--verbose", action="store_true", help="打印全部 include 边")
     ap.add_argument("--selftest", action="store_true",
                     help="合成 include 树验证规则引擎（不依赖真实代码）")
     args = ap.parse_args()
-
-    global PROF
-    if args.profile:
-        PROF = profile.load(args.profile)
 
     if args.selftest:
         return selftest(args.verbose)

@@ -264,7 +264,7 @@ if(CXX14_ENABLE_INFRA_TESTS)
   if(CXX14_PY_GUARDS_OK AND EXISTS "${CXX14_GATES_DIR}/anti_fake_green/fake_green_guard.py")
     cxx14_add_test_command(fake_green_guard ${Python3_EXECUTABLE}
       "${CXX14_GATES_DIR}/anti_fake_green/fake_green_guard.py" --repo "${CXX14_REPO_ROOT}"
-      --build-dir "${CMAKE_BINARY_DIR}" --cxx ${CMAKE_CXX_COMPILER} --gate)
+      --build-dir "${CMAKE_BINARY_DIR}" --cxx ${CMAKE_CXX_COMPILER})
     set_tests_properties(fake_green_guard PROPERTIES TIMEOUT 1800)
     cxx14_set_test_labels(fake_green_guard "cxx14_infra")
   endif()
@@ -294,7 +294,7 @@ if(CXX14_ENABLE_INFRA_TESTS)
      AND EXISTS "${CXX14_GATES_DIR}/license_and_legal/install_export_guard.py")
     cxx14_add_test_command(install_export_guard ${Python3_EXECUTABLE}
       "${CXX14_GATES_DIR}/license_and_legal/install_export_guard.py" --repo "${CXX14_REPO_ROOT}"
-      --build-dir "${CMAKE_BINARY_DIR}" --cxx ${CMAKE_CXX_COMPILER} --gate)
+      --build-dir "${CMAKE_BINARY_DIR}" --cxx ${CMAKE_CXX_COMPILER})
     set_tests_properties(install_export_guard PROPERTIES TIMEOUT 900)
     cxx14_set_test_labels(install_export_guard "cxx14_infra")
   endif()

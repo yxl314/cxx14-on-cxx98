@@ -46,8 +46,7 @@ def test_cli_pass_synthetic_repo(run_cli, tools_dir, tmp_path):
         'add_test(cxx14_test_unit_demo_demo_smoke_test "x")',
         'add_test(cxx14_test_regression_demo_r1_test "x")',
     ])
-    proc = _cli(run_cli, tools_dir, "--repo", root, "--build-dir", build,
-                "--gate")
+    proc = _cli(run_cli, tools_dir, "--repo", root, "--build-dir", build)
     assert proc.returncode == 0, proc.stdout + proc.stderr
     assert "SUMMARY violations=0" in proc.stdout
     assert "PASS" in proc.stdout
@@ -56,8 +55,7 @@ def test_cli_pass_synthetic_repo(run_cli, tools_dir, tmp_path):
 def test_cli_unregistered_source_fails_gate(run_cli, tools_dir, tmp_path):
     root = _mk_repo(tmp_path)
     build = _mk_build(root, ['add_test(negative_tests "x")'])
-    proc = _cli(run_cli, tools_dir, "--repo", root, "--build-dir", build,
-                "--gate")
+    proc = _cli(run_cli, tools_dir, "--repo", root, "--build-dir", build)
     assert proc.returncode == 1
     assert "未登记" in proc.stdout
 
@@ -68,8 +66,7 @@ def test_cli_phantom_registration_fails_gate(run_cli, tools_dir, tmp_path):
         'add_test(cxx14_test_unit_demo_demo_smoke_test "x")',
         'add_test(cxx14_test_unit_demo_ghost_test "x")',
     ])
-    proc = _cli(run_cli, tools_dir, "--repo", root, "--build-dir", build,
-                "--gate")
+    proc = _cli(run_cli, tools_dir, "--repo", root, "--build-dir", build)
     assert proc.returncode == 1
     assert "幽灵" in proc.stdout
 
@@ -79,8 +76,7 @@ def test_cli_infra_gate_missing_fails(run_cli, tools_dir, tmp_path):
     build = _mk_build(root, [
         'add_test(cxx14_test_unit_demo_demo_smoke_test "x")',
     ], infra=True)
-    proc = _cli(run_cli, tools_dir, "--repo", root, "--build-dir", build,
-                "--gate")
+    proc = _cli(run_cli, tools_dir, "--repo", root, "--build-dir", build)
     assert proc.returncode == 1
     assert "门禁用例未登记" in proc.stdout
 
@@ -93,15 +89,14 @@ def test_cli_infra_gate_registered_passes(run_cli, tools_dir, tmp_path):
         'add_test(test_purity_guard "x")',
         'add_test(tools_audit_guard "x")',
     ], infra=True)
-    proc = _cli(run_cli, tools_dir, "--repo", root, "--build-dir", build,
-                "--gate")
+    proc = _cli(run_cli, tools_dir, "--repo", root, "--build-dir", build)
     assert proc.returncode == 0, proc.stdout
     assert "infra=ON" in proc.stdout
 
 
 def test_cli_env_error_without_build_dir(run_cli, tools_dir, tmp_path):
     root = _mk_repo(tmp_path)
-    proc = _cli(run_cli, tools_dir, "--repo", root, "--gate")
+    proc = _cli(run_cli, tools_dir, "--repo", root)
     assert proc.returncode == 2
     assert "环境错误" in proc.stdout
     assert "必须提供 --build-dir" in proc.stdout
@@ -110,16 +105,16 @@ def test_cli_env_error_without_build_dir(run_cli, tools_dir, tmp_path):
 def test_cli_env_error_missing_build_dir(run_cli, tools_dir, tmp_path):
     root = _mk_repo(tmp_path)
     proc = _cli(run_cli, tools_dir, "--repo", root, "--build-dir",
-                os.path.join(root, "absent"), "--gate")
+                os.path.join(root, "absent"))
     assert proc.returncode == 2
     assert "构建目录不存在" in proc.stdout
 
 
-def test_cli_no_gate_returns_zero_on_violation(run_cli, tools_dir, tmp_path):
+def test_cli_violation_fails_by_default(run_cli, tools_dir, tmp_path):
     root = _mk_repo(tmp_path, unit=False)
     build = _mk_build(root, ['add_test(negative_tests "x")'])
     proc = _cli(run_cli, tools_dir, "--repo", root, "--build-dir", build)
-    assert proc.returncode == 0
+    assert proc.returncode == 1
     assert "测试源为 0" in proc.stdout
 
 
@@ -135,8 +130,7 @@ def test_cli_cache_injection_and_isolated_source_fail(run_cli, tools_dir,
     build = _mk_build(
         root, ['add_test(cxx14_test_unit_demo_demo_smoke_test "x")'],
         cache_extra="CXX14_TEST_STD_LEVEL:INTERNAL=201402L\n")
-    proc = _cli(run_cli, tools_dir, "--repo", root, "--build-dir", build,
-                "--gate")
+    proc = _cli(run_cli, tools_dir, "--repo", root, "--build-dir", build)
     assert proc.returncode == 1
     assert "注入变量" in proc.stdout
     assert "未归属" in proc.stdout

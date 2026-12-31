@@ -39,6 +39,7 @@ from gate.console import configure_stdio
 from gate import profile
 from gate.layout import resolve_repo
 from gate.results import Results as Result
+from gate.selftest import SelfChecks
 from gate.source import logical_lines, strip_comments, strip_code
 
 PROF = profile.load()
@@ -819,20 +820,20 @@ def _selftest_boundary_cases(results):
                    "cxx14/demo/plain_use.hpp",
                    "inline int demo_arch() { return CXX14_ARCH_X86; }\n",
                    ())
-    _selftest_case(results, "R5+ 别名宏定义体内身份宏必须检出（HUNT-R3 回归）",
+    _selftest_case(results, "R5+ 别名宏定义体内身份宏必须检出",
                    "cxx14/demo/alias.hpp",
                    "#define DEMO_ALIAS CXX14_COMPILER_MSVC\n"
                    "#if DEMO_ALIAS\n#endif\n", ("identity_branch",))
-    _selftest_case(results, "R5+ 业务头定义身份宏必须检出（HUNT-R3 回归）",
+    _selftest_case(results, "R5+ 业务头定义身份宏必须检出",
                    "cxx14/demo/define_identity.hpp",
                    "#define CXX14_ARCH_X86 1\n", ("identity_branch",))
-    _selftest_case(results, "伞头身份分支必须检出（HUNT-R3 公共面硬化）",
+    _selftest_case(results, "伞头身份分支必须检出",
                    "cxx14/cxx14.hpp", "#if CXX14_ARCH_X86\n#endif\n",
                    ("identity_branch",))
-    _selftest_case(results, "顶层公开头身份分支必须检出（HUNT-R3 公共面硬化）",
+    _selftest_case(results, "顶层公开头身份分支必须检出",
                    "cxx14/version.hpp", "#if CXX14_COMPILER_MSVC\n#endif\n",
                    ("identity_branch",))
-    _selftest_case(results, "业务头续行 include 系统头必须检出（HUNT-R3 回归）",
+    _selftest_case(results, "业务头续行 include 系统头必须检出",
                    "cxx14/demo/cont_inc.hpp", "#include \\\n<windows.h>\n",
                    ("system_header",))
 
@@ -987,8 +988,10 @@ def selftest():
     _selftest_dead_macro_cases(results)
     _selftest_r9_cases(results)
     _selftest_fail_closed_cases(results)
-    print("\n[platform_guard] 自检完成：%d 项" % len(results.rows))
-    return results.summary()
+    checks = SelfChecks()
+    for row in results.rows:
+        checks.expect(row["item"], row["ok"], row["hint"])
+    return checks.report("platform_guard 合成违规自检")
 
 
 def report(scan, include_root):
@@ -1034,7 +1037,7 @@ def main():
         description=__doc__.split("\n")[0],
         formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--repo", default=None,
-                    help="仓库根（默认本工具上一级）")
+                    help="仓库根（默认：本工具上一级）")
     ap.add_argument("--selftest", action="store_true",
                     help="合成违规自检（不扫描真实仓库）")
     ap.add_argument("--json", default=None, help="写出 JSON 结果")

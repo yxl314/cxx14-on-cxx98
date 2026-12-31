@@ -1,6 +1,6 @@
 """gates/test_cross_platform/test_purity.py CLI 集成测试：真实子进程 + 合成仓库 ``--repo``。
 
-覆盖退出码约定（0 合规 / 1 违规 / 2 用法或环境错误）、人工报告、``--json``
+覆盖退出码约定（0 合规 / 1 违规 / 2 用法或环境错误）、人工报告、``--json <文件>``
 机器可读输出与 ``--selftest``；全部使用 ``tmp_path`` 合成仓库，无网络。
 """
 
@@ -54,10 +54,11 @@ def test_cli_violation_fails(run_cli, tmp_path, repo_root):
 def test_cli_json_output(run_cli, tmp_path, repo_root):
     prof = _profile(repo_root)
     root = _clean_repo(tmp_path, prof)
-    result = run_cli(["gates/test_cross_platform/test_purity.py", "--repo", root, "--json",
-                      "--module", prof["modules"][0]])
+    out_json = tmp_path / "purity.json"
+    result = run_cli(["gates/test_cross_platform/test_purity.py", "--repo", root,
+                      "--json", str(out_json), "--module", prof["modules"][0]])
     assert result.returncode == 0
-    payload = json.loads(result.stdout)
+    payload = json.loads(out_json.read_text(encoding="utf-8"))
     assert payload["tool"] == "test_purity"
     assert payload["ok"] is True
     assert payload["exit"] == 0

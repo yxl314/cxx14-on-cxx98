@@ -176,7 +176,7 @@ def test_cli_install_tree_pass(run_cli, tools_dir, fake_cmake, tmp_path):
     repo = _mk_repo(tmp_path)
     build = _mk_build(tmp_path)
     proc = _cli(run_cli, tools_dir, "--repo", repo, "--build-dir", build,
-                "--gate", "--no-build", env=_env(fake_cmake))
+                "--no-build", env=_env(fake_cmake))
     assert proc.returncode == 0, proc.stdout + proc.stderr
     assert "SUMMARY violations=0" in proc.stdout
     assert "install_export_guard" in proc.stdout
@@ -187,7 +187,7 @@ def test_cli_full_consumer_and_version_mismatch(run_cli, tools_dir, fake_cmake,
     repo = _mk_repo(tmp_path)
     build = _mk_build(tmp_path)
     proc = _cli(run_cli, tools_dir, "--repo", repo, "--build-dir", build,
-                "--gate", env=_env(fake_cmake))
+                env=_env(fake_cmake))
     assert proc.returncode == 0, proc.stdout + proc.stderr
     assert "SUMMARY violations=0" in proc.stdout
 
@@ -196,7 +196,7 @@ def test_cli_auto_temp_configure_path(run_cli, tools_dir, fake_cmake,
                                       tmp_path):
     """无 --build-dir：临时 configure + 构建库目标（fake cmake）。"""
     repo = _mk_repo(tmp_path, with_staging=True)
-    proc = _cli(run_cli, tools_dir, "--repo", repo, "--gate",
+    proc = _cli(run_cli, tools_dir, "--repo", repo,
                 env=_env(fake_cmake))
     assert proc.returncode == 0, proc.stdout + proc.stderr
     assert "SUMMARY violations=0" in proc.stdout
@@ -206,7 +206,7 @@ def test_cli_env_error_without_cmake(run_cli, tools_dir, tmp_path):
     repo = _mk_repo(tmp_path)
     empty_bin = str(tmp_path / "emptybin")
     os.makedirs(empty_bin)
-    proc = _cli(run_cli, tools_dir, "--repo", repo, "--gate",
+    proc = _cli(run_cli, tools_dir, "--repo", repo,
                 env={"PATH": empty_bin})
     assert proc.returncode == 2
     assert "环境错误" in proc.stdout
@@ -219,7 +219,7 @@ def test_cli_env_error_no_build_allowed(run_cli, tools_dir, fake_cmake,
     build = str(tmp_path / "build_without_install_script")
     os.makedirs(build)
     proc = _cli(run_cli, tools_dir, "--repo", repo, "--build-dir", build,
-                "--gate", "--no-build", env=_env(fake_cmake))
+                "--no-build", env=_env(fake_cmake))
     assert proc.returncode == 2
     assert "禁止临时构建" in proc.stdout
 
@@ -229,7 +229,7 @@ def test_cli_install_failure_is_gate_violation(run_cli, tools_dir, fake_cmake,
     repo = _mk_repo(tmp_path)
     build = _mk_build(tmp_path)
     proc = _cli(run_cli, tools_dir, "--repo", repo, "--build-dir", build,
-                "--gate", env=_env(fake_cmake,
+                env=_env(fake_cmake,
                                    {"FAKE_CMAKE_INSTALL_FAIL": "1"}))
     assert proc.returncode == 1
     assert "install 失败" in proc.stdout
@@ -241,7 +241,7 @@ def test_cli_broken_install_tree_fails(run_cli, tools_dir, fake_cmake,
     build = _mk_build(tmp_path)
     shutil.rmtree(os.path.join(build, "install_tree", "share"))
     proc = _cli(run_cli, tools_dir, "--repo", repo, "--build-dir", build,
-                "--gate", "--no-build", env=_env(fake_cmake))
+                "--no-build", env=_env(fake_cmake))
     assert proc.returncode == 1
     assert "缺许可文件" in proc.stdout
 

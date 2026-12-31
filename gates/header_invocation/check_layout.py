@@ -33,6 +33,7 @@ _HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [_HERE, os.path.join(_HERE, "..", "common")]
 from gate import profile
 from gate.console import configure_stdio
+from gate.layout import default_repo
 from gate.selftest import SelfChecks
 from gate.source import (parse_includes, read_text,
                          rel_posix, write_text)
@@ -40,7 +41,6 @@ from gate.source import (parse_includes, read_text,
 _write = write_text
 
 PROF = profile.load()
-DEFAULT_REPO = os.path.normpath(os.path.join(_HERE, "..", ".."))
 
 AGGREGATE = "{m}/{m}.hpp"
 
@@ -284,14 +284,14 @@ def selftest():
 def main():
     configure_stdio()
     ap = argparse.ArgumentParser(description="cxx14 头文件公开面布局守卫")
-    ap.add_argument("--repo", default=DEFAULT_REPO,
-                    help="含 include/cxx14/、tests/、gates/ 的仓库根（默认本工具上一级）")
+    ap.add_argument("--repo", default=None,
+                    help="仓库根（默认：本工具上一级）")
     ap.add_argument("--selftest", action="store_true",
                     help="运行合成树正例/反例自检")
     args = ap.parse_args()
     if args.selftest:
         return selftest()
-    repo = os.path.abspath(args.repo)
+    repo = os.path.abspath(args.repo or default_repo())
 
     errors, stats = scan(repo)
     print("布局守卫：%s" % os.path.join(repo, "include", "cxx14"))

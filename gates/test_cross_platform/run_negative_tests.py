@@ -685,7 +685,7 @@ def run_selftest(args):
     """合成树自证：真实调用同一套 parse/collect/run_case 判定逻辑。"""
     version, err = compiler_version(args.cxx)
     if version is None:
-        print("SELFTEST FAIL：%s" % err)
+        print("SELFTEST FAIL: %s" % err)
         return EXIT_FAIL
     print("selftest：合成树自证（真实编译 + 同一判定路径）")
     print("编译器: %s" % version)
@@ -697,12 +697,12 @@ def run_selftest(args):
     failures.extend(_selftest_exit_failures(rows, got))
 
     if failures:
-        print("\nSELFTEST FAIL（%d 项不符合预期）" % len(failures))
+        print("\nSELFTEST FAIL: %d 项不符合预期" % len(failures))
         for item in failures:
             print("  - %s" % item)
         return EXIT_FAIL
-    print("\nSELFTEST PASS（%d/%d：正常负向用例 PASS；编译通过/原因不符/行号"
-          "不符/缺标记/缺头/根目录布局 均按规格判 FAIL 并计失败）"
+    print("\nSELFTEST PASS: %d/%d 用例通过（正常负向用例 PASS；编译通过/"
+          "原因不符/行号不符/缺标记/缺头/根目录布局 均按规格判 FAIL）"
           % (len(fixtures), len(fixtures)))
     return EXIT_OK
 

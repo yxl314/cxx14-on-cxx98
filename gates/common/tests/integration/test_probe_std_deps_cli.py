@@ -114,8 +114,7 @@ def test_probe_std_deps_cli_selftest(run_cli, tmp_path):
     result = _run(run_cli, repo, ["--selftest"],
                   path=str(tmp_path / "empty-path"))
     assert result.returncode == 0, result.stderr + result.stdout
-    assert "[probe_std_deps selftest] 头文件" in result.stdout
-    assert "PASS 15/15" in result.stdout
+    assert "SELFTEST PASS: 15/15" in result.stdout
     assert "无放行参数" in result.stdout
 
 

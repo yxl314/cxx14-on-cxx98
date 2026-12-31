@@ -310,7 +310,7 @@ def test_print_report_fail_verbose(capsys):
 def test_selftest_runs(capsys):
     assert layer_guard.selftest() == 0
     out = capsys.readouterr().out
-    assert "PASS 15/15" in out
+    assert "SELFTEST PASS: 15/15" in out
 
 
 def test_selftest_verbose(capsys):
@@ -373,20 +373,15 @@ def test_main_repo_without_json(monkeypatch, tmp_path, capsys):
     assert "PASS" in out
 
 
-def test_main_profile_option(monkeypatch, tmp_path):
+def test_main_rejects_removed_profile_option(monkeypatch, tmp_path):
     repo, rules_path = build_repo(tmp_path)
-    profile_path = _write(tmp_path / "profile.json", json.dumps({
-        "name": "cxx14", "package": "cxx14",
-        "umbrella": "cxx14/cxx14.hpp",
-        "top_allowed_files": ["cxx14.hpp"],
-    }))
     monkeypatch.setattr(layer_guard, "configure_stdio", lambda: None)
-    monkeypatch.setattr(layer_guard, "PROF", layer_guard.PROF)
     monkeypatch.setattr(sys, "argv", [
         "layer_guard.py", "--repo", repo, "--rules", rules_path,
-        "--profile", profile_path])
-    assert layer_guard.main() == 1
-    assert layer_guard.PROF.package == "cxx14"
+        "--profile", "other.json"])
+    with pytest.raises(SystemExit) as exc:
+        layer_guard.main()
+    assert exc.value.code == 2
 
 
 def test_main_default_repo(monkeypatch, tmp_path):
@@ -417,4 +412,4 @@ def test_main_module_entrypoint(monkeypatch, capsys):
         assert exc.value.code == 0
     finally:
         sys.path[:] = saved_path
-    assert "PASS 15/15" in capsys.readouterr().out
+    assert "SELFTEST PASS: 15/15" in capsys.readouterr().out

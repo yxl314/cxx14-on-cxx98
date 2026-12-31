@@ -26,10 +26,10 @@ def _emit(text: str) -> None:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description="显式 SKIP 占位用例（退出码 77）")
-    ap.add_argument("--gate", default="", help="被跳过的门禁/用例名（仅用于打印）")
+    ap.add_argument("--name", default="", help="被跳过的门禁/用例名（仅用于打印）")
     ap.add_argument("--reason", required=True, help="可审计的跳过原因")
     args = ap.parse_args()
-    name = args.gate or "(未命名)"
+    name = args.name or "(未命名)"
     _emit("SKIP %s: %s" % (name, args.reason))
     return 77
 

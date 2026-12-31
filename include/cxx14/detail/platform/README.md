@@ -132,11 +132,11 @@ ctest --test-dir build-infra --output-on-failure -j6          # 含门禁 416 �
 门禁（infra 组，也可手工跑）：
 
 ```bash
-python3 gates/source_cross_platform/platform_guard.py --repo . --gate && python3 gates/source_cross_platform/platform_guard.py --selftest
-python3 gates/header_invocation/layer_guard.py --repo . --gate
+python3 gates/source_cross_platform/platform_guard.py --repo . && python3 gates/source_cross_platform/platform_guard.py --selftest
+python3 gates/header_invocation/layer_guard.py --repo .
 python3 gates/source_cross_platform/probe_std_deps.py --repo .
-python3 gates/license_and_legal/install_export_guard.py --repo . --gate
-python3 gates/anti_fake_green/fake_green_guard.py --repo . --build-dir build-infra --cxx g++ --gate
+python3 gates/license_and_legal/install_export_guard.py --repo .
+python3 gates/anti_fake_green/fake_green_guard.py --repo . --build-dir build-infra --cxx g++
 python3 gates/header_invocation/check_layout.py --repo . && python3 gates/header_invocation/check_test_includes.py --repo .
 python3 gates/test_cross_platform/check_contract_refs.py --repo . && python3 gates/test_cross_platform/test_purity.py --repo .
 python3 gates/test_cross_platform/run_negative_tests.py --repo . --cxx g++ --jobs 4

@@ -255,7 +255,7 @@ def test_build_plan_collects_every_decision(monkeypatch, tmp_path):
     monkeypatch.setattr(builder, "find_cmake", lambda: "cmake")
     monkeypatch.setattr(builder, "cmake_version", lambda cmake=None: (3, 22))
     args = parse(["build", "--cxx", "g++", "--opt", "2", "--infra", "off",
-                  "--builddir", str(tmp_path / "b"), "--root", str(tmp_path)])
+                  "--build-dir", str(tmp_path / "b"), "--root", str(tmp_path)])
     plan, code = cli.build_plan(args)
     assert code is None
     assert plan.cmake == "cmake" and plan.cmake_ver == (3, 22)
@@ -272,7 +272,7 @@ def test_build_plan_reports_usage_errors(monkeypatch, tmp_path, capsys):
            ["build", "--cxx", "nope"],
            ["build", "--root", str(tmp_path / "不存在")]]
     for argv in bad:
-        plan, code = cli.build_plan(parse(argv + ["--builddir",
+        plan, code = cli.build_plan(parse(argv + ["--build-dir",
                                                   str(tmp_path / "b")]))
         assert plan is None and code == 2, argv
     assert "参数错误" in capsys.readouterr().out
@@ -313,7 +313,7 @@ def test_build_one_dry_returns_no_row(monkeypatch, tmp_path, capsys):
     monkeypatch.setattr(builder, "find_cmake", lambda: "cmake")
     monkeypatch.setattr(builder, "cmake_version", lambda cmake=None: (3, 22))
     args = parse(["build", "--cxx", "g++", "--opt", "2", "--dry-run",
-                  "--root", str(tmp_path), "--builddir", str(tmp_path / "b")])
+                  "--root", str(tmp_path), "--build-dir", str(tmp_path / "b")])
     plan, _code = cli.build_plan(args)
     rep = report.Report(logs=plan.logs)
     res, got = cli.build_one(args, ["-DX=1"], plan, plan.combos[0], rep)
@@ -336,7 +336,7 @@ def test_build_one_registers_row_and_uses_generator(tmp_path, monkeypatch):
     monkeypatch.setattr(builder, "find_cmake", lambda: "cmake")
     monkeypatch.setattr(builder, "cmake_version", lambda cmake=None: (3, 22))
     args = parse(["build", "--cxx", "g++", "--opt", "2", "--generator",
-                  "Ninja", "--root", str(tmp_path), "--builddir",
+                  "Ninja", "--root", str(tmp_path), "--build-dir",
                   str(tmp_path / "b")])
     plan, _code = cli.build_plan(args)
     rep = report.Report(logs=plan.logs)
@@ -348,7 +348,7 @@ def test_build_one_registers_row_and_uses_generator(tmp_path, monkeypatch):
 
 def test_select_test_pairs_by_names_and_san(tmp_path):
     args = parse(["test", "--combos", "g++-64-O2", "--san", "asan",
-                  "--builddir", str(tmp_path)])
+                  "--build-dir", str(tmp_path)])
     pairs, code = cli.select_test_pairs(args, str(tmp_path))
     assert code is None and len(pairs) == 1
     name, bld = pairs[0]
@@ -356,14 +356,14 @@ def test_select_test_pairs_by_names_and_san(tmp_path):
 
 
 def test_select_test_pairs_rejects_bad_selection(tmp_path, capsys):
-    pairs, code = cli.select_test_pairs(parse(["test", "--builddir",
+    pairs, code = cli.select_test_pairs(parse(["test", "--build-dir",
                                                str(tmp_path)]), str(tmp_path))
     assert pairs is None and code == 2
     pairs, code = cli.select_test_pairs(parse(["test", "--combos", "g++-64-O2",
                                                "--san", "nope"]),
                                         str(tmp_path))
     assert pairs is None and code == 2
-    pairs, code = cli.select_test_pairs(parse(["test", "--all", "--builddir",
+    pairs, code = cli.select_test_pairs(parse(["test", "--all", "--build-dir",
                                                str(tmp_path)]), str(tmp_path))
     assert pairs is None and code == 2
     assert "没有带 state 的 combo" in capsys.readouterr().out
@@ -371,7 +371,7 @@ def test_select_test_pairs_rejects_bad_selection(tmp_path, capsys):
 
 def test_select_test_pairs_all_uses_discovery(tmp_path, monkeypatch):
     monkeypatch.setattr(cli, "discover_combos", lambda root: [make_combo()])
-    pairs, code = cli.select_test_pairs(parse(["test", "--all", "--builddir",
+    pairs, code = cli.select_test_pairs(parse(["test", "--all", "--build-dir",
                                                str(tmp_path)]), str(tmp_path))
     assert code is None and [p[0].name for p in pairs] == ["g++-64-O2"]
 
@@ -490,7 +490,7 @@ def test_cmd_build_and_cmd_test_pass_codes_through(monkeypatch, tmp_path):
 def test_cmd_run_dry_feeds_reexpanded_pairs(monkeypatch, tmp_path):
     rep = report.Report()
     args = parse(["run", "--cxx", "g++", "--opt", "2", "--dry-run", "--root",
-                  str(tmp_path), "--builddir", str(tmp_path / "b")])
+                  str(tmp_path), "--build-dir", str(tmp_path / "b")])
     log = _fake_pipeline(monkeypatch, rep)
     assert cli.cmd_run(args, []) == 0
     pairs = log[1][1]
@@ -540,15 +540,15 @@ def test_cmd_handlers_table_is_the_single_dispatch_point(monkeypatch,
     seen = []
     monkeypatch.setitem(cli.CMD_HANDLERS, "list",
                         lambda args, extra: seen.append(args.cmd) or 7)
-    assert cli.main(["list", "--builddir", str(tmp_path)]) == 7
+    assert cli.main(["list", "--build-dir", str(tmp_path)]) == 7
     assert seen == ["list"]
 
 
 def test_cmd_list_and_clean_share_handler_signature(tmp_path, capsys):
     # 表驱动要求统一签名 handler(args, extra)：多传透传段也不能炸
-    assert cli.cmd_list(parse(["list", "--builddir", str(tmp_path)]),
+    assert cli.cmd_list(parse(["list", "--build-dir", str(tmp_path)]),
                         ["-DX=1"]) == 0
-    assert cli.cmd_clean(parse(["clean", "--builddir", str(tmp_path)]),
+    assert cli.cmd_clean(parse(["clean", "--build-dir", str(tmp_path)]),
                          ["-DX=1"]) == 2       # 无 --yes 仍须拒绝
     assert "拒绝删除" in capsys.readouterr().out
 

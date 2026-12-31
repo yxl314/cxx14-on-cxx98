@@ -69,7 +69,6 @@ def test_guard_main_defaults_to_default_repo(monkeypatch, stdio_calls):
     assert guard.args.repo is None
     assert guard.args.build_dir is None
     assert guard.args.cxx == "g++"
-    assert guard.args.gate is False
     assert guard.args.selftest is False
     assert guard.run_calls == 1
     assert guard.cleanup_calls == 1
@@ -78,7 +77,7 @@ def test_guard_main_defaults_to_default_repo(monkeypatch, stdio_calls):
 def test_guard_main_custom_setup_and_explicit_args(monkeypatch, stdio_calls):
     monkeypatch.setattr(sys, "argv", [
         "guard-tool", "--repo", "/explicit/repo", "--build-dir", "/fake/build",
-        "--cxx", "clang++", "--gate", "--no-build"])
+        "--cxx", "clang++", "--no-build"])
     monkeypatch.setattr(cli, "default_repo", _fail_default_repo)
     guards = []
 
@@ -96,7 +95,6 @@ def test_guard_main_custom_setup_and_explicit_args(monkeypatch, stdio_calls):
     assert guard.args.repo == "/explicit/repo"
     assert guard.args.build_dir == "/fake/build"
     assert guard.args.cxx == "clang++"
-    assert guard.args.gate is True
     assert guard.args.no_build is True
     assert guard.run_calls == 1
     assert guard.cleanup_calls == 1
@@ -124,5 +122,6 @@ def test_guard_main_help_exits_zero(capsys, monkeypatch, stdio_calls):
     assert exc.value.code == 0
     out = capsys.readouterr().out
     assert "自定义描述文本" in out
-    for option in ("--repo", "--build-dir", "--cxx", "--gate", "--selftest"):
+    for option in ("--repo", "--build-dir", "--cxx", "--selftest"):
         assert option in out
+    assert "--gate" not in out

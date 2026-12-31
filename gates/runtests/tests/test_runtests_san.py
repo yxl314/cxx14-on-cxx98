@@ -206,7 +206,7 @@ def test_build_dry_run_san_cell_shows_everything(tmp_path, capsys,
     _stub_cmake(monkeypatch)
     code = cli.main(["build", "--cxx", "clang++", "--opt", "2", "--san",
                      "asan,ubsan", "--dry-run", "--root", str(tmp_path),
-                     "--builddir", str(tmp_path / "bld")])
+                     "--build-dir", str(tmp_path / "bld")])
     out = capsys.readouterr().out
     assert code == 0
     assert "san=asan,ubsan" in out                    # 启动行标注 san 通道
@@ -244,7 +244,7 @@ def test_test_combos_with_san_locates_san_dir(tmp_path, capsys, monkeypatch):
     monkeypatch.setattr(builder, "list_cases",
                         lambda bld_, filters=None: (["t1"], 0, ""))
     code = cli.main(["test", "--combos", "g++-64-O2", "--san", "asan,ubsan",
-                     "--dry-run", "--root", str(tmp_path), "--builddir",
+                     "--dry-run", "--root", str(tmp_path), "--build-dir",
                      str(tmp_path / "bld-rt")])
     out = capsys.readouterr().out
     assert code == 0

@@ -22,6 +22,7 @@ _HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [_HERE, os.path.join(_HERE, "..", "common")]
 from gate import profile
 from gate.console import configure_stdio
+from gate.layout import default_repo
 from gate.selftest import SelfChecks
 from gate.source import iter_files, parse_includes
 
@@ -99,13 +100,14 @@ def selftest():
 def main():
     configure_stdio()
     ap = argparse.ArgumentParser(description="测试包含粒度守卫")
-    ap.add_argument("--repo", default=".", help="仓库根（默认当前目录）")
+    ap.add_argument("--repo", default=None,
+                    help="仓库根（默认：本工具上一级）")
     ap.add_argument("--selftest", action="store_true",
                     help="运行合成树正例/反例自检")
     args = ap.parse_args()
     if args.selftest:
         return selftest()
-    root = os.path.abspath(args.repo)
+    root = os.path.abspath(args.repo or default_repo())
     bad, total, allowed = scan(root, os.path.join(root, "include"),
                                os.path.join(root, "tests"))
     print("== 测试包含粒度守卫：检查 %d 条 %s include，允许 %d 个头"

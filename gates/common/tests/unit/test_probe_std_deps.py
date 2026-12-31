@@ -1087,4 +1087,4 @@ def test_module_main_entrypoint(monkeypatch, tmp_path):
     with pytest.raises(SystemExit) as excinfo:
         runpy.run_path(probe.__file__, run_name="__main__")
     assert excinfo.value.code == 0
-    assert "selftest" in fake_out.getvalue()
+    assert "SELFTEST PASS" in fake_out.getvalue()

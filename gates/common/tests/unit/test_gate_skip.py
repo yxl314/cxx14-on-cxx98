@@ -63,7 +63,7 @@ def _capture_main(monkeypatch, argv):
 
 def test_main_default_skips_with_exit_77(monkeypatch):
     rc, out = _capture_main(monkeypatch,
-                            ["--gate", "ci_guard", "--reason", "缺工具"])
+                            ["--name", "ci_guard", "--reason", "缺工具"])
     assert rc == 77
     assert out == "SKIP ci_guard: 缺工具\n"
 
@@ -76,15 +76,24 @@ def test_main_without_gate_name_uses_placeholder(monkeypatch):
 
 def test_main_rejects_removed_pass_flag(monkeypatch, capsys):
     monkeypatch.setattr(sys, "argv", [
-        "gate_skip.py", "--gate", "x", "--reason", "r", "--pass"])
+        "gate_skip.py", "--name", "x", "--reason", "r", "--pass"])
     with pytest.raises(SystemExit) as exc:
         gate_skip.main()
     assert exc.value.code == 2
     assert "--pass" in capsys.readouterr().err
 
 
+def test_main_rejects_removed_gate_flag(monkeypatch, capsys):
+    monkeypatch.setattr(sys, "argv", [
+        "gate_skip.py", "--gate", "x", "--reason", "r"])
+    with pytest.raises(SystemExit) as exc:
+        gate_skip.main()
+    assert exc.value.code == 2
+    assert "--gate" in capsys.readouterr().err
+
+
 def test_main_requires_reason(monkeypatch, capsys):
-    monkeypatch.setattr(sys, "argv", ["gate_skip.py", "--gate", "x"])
+    monkeypatch.setattr(sys, "argv", ["gate_skip.py", "--name", "x"])
     with pytest.raises(SystemExit) as exc:
         gate_skip.main()
     assert exc.value.code == 2
@@ -94,7 +103,7 @@ def test_main_requires_reason(monkeypatch, capsys):
 def test_script_entrypoint_exits_with_skip_code(monkeypatch):
     stream = _BinaryStdout()
     monkeypatch.setattr(sys, "argv", [
-        "gate_skip.py", "--gate", "script_case", "--reason", "脚本入口"])
+        "gate_skip.py", "--name", "script_case", "--reason", "脚本入口"])
     monkeypatch.setattr(sys, "stdout", stream)
     code = run_as_main(gate_skip).code
     assert code == 77

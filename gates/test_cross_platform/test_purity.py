@@ -70,7 +70,7 @@ cxx14/conformance/negative/support 与本地 helper），以及 ``tests/README.m
 用法：
   python3 gates/test_cross_platform/test_purity.py --repo .
   python3 gates/test_cross_platform/test_purity.py --repo . --module typeindex
-  python3 gates/test_cross_platform/test_purity.py --repo . --json
+  python3 gates/test_cross_platform/test_purity.py --repo . --json out.json
   python3 gates/test_cross_platform/test_purity.py --selftest
 退出码：0 = 合规；1 = 有违规；2 = 用法/环境错误。
 """
@@ -1926,7 +1926,7 @@ def _selftest_bad_edges(bad, bad_res, checks):
                   and "purity_capability_guards" in v("R15"), v("R15")[:160])
     checks.expect("R16 命中构建层 compat 基线旗标（/wd/-Wno-/-fno-）",
                   "cmake/cxx14_cmake_compat.cmake" in v("R16"), v("R16")[:160])
-    checks.expect("R1 续行 include 细头不得绕过（HUNT-R3 回归）",
+    checks.expect("R1 续行 include 细头不得绕过",
                   "bad_cont_include" in v("R1"), v("R1")[:160])
     checks.expect("R7 绑定编译器文案被拒", "gcc" in v("R7"), v("R7")[:120])
     checks.expect("回归目录纳入 R1 检查（不是扫描盲区）",
@@ -1943,7 +1943,7 @@ def _selftest_bad_edges(bad, bad_res, checks):
 
 
 def _selftest_bad_tree(tmp, checks):
-    """违规合成树：R1–R16 全类命中、逐条规则断言、--gate 退出 1。"""
+    """违规合成树：R1–R16 全类命中、逐条规则断言、退出 1。"""
     bad = os.path.join(tmp, "bad")
     bad_res = _selftest_bad_scan(bad, checks)
     _selftest_bad_edges(bad, bad_res, checks)
@@ -1976,8 +1976,8 @@ def main():
                          "模块模式）")
     ap.add_argument("--selftest", action="store_true",
                     help="合成树正例/反例自检（不扫描真实仓库）")
-    ap.add_argument("--json", action="store_true",
-                    help="输出机器可读 JSON（不打印人工报告）")
+    ap.add_argument("--json", default="",
+                    help="把机器可读 JSON 写入该文件")
     ap.add_argument("--verbose", action="store_true",
                     help="打印被检文件清单")
     args = ap.parse_args()
@@ -1985,7 +1985,7 @@ def main():
     if args.selftest:
         return selftest()
 
-    layout = resolve_repo(args.repo or ".", PKG, tool="test_purity")
+    layout = resolve_repo(args.repo, PKG, tool="test_purity")
     root = layout.root
     modules = None
     if args.module:
@@ -2032,9 +2032,12 @@ def main():
             "ok": res.total() == 0,
             "exit": rc,
         }
-        print(json.dumps(payload, ensure_ascii=False, indent=2))
-        return rc
-    return report(root, res, verbose=args.verbose)
+        with open(args.json, "w", encoding="utf-8") as fh:
+            json.dump(payload, fh, ensure_ascii=False, indent=2)
+    rc = report(root, res, verbose=args.verbose)
+    if args.json:
+        print("JSON：%s" % args.json)
+    return rc
 
 
 if __name__ == "__main__":

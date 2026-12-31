@@ -17,9 +17,9 @@
 --build-dir 缺失或构建目录无效按环境错误退出 2。
 
 用法
-    python3 gates/anti_fake_green/fake_green_guard.py --repo . --build-dir build --cxx g++ --gate
+    python3 gates/anti_fake_green/fake_green_guard.py --repo . --build-dir build --cxx g++
     python3 gates/anti_fake_green/fake_green_guard.py --selftest
-退出码：0 = 通过；1 = 违规（--gate 下）；2 = 环境/用法错误。
+退出码：0 = 通过；1 = 违规；2 = 环境/用法错误。
 """
 
 import glob
@@ -54,9 +54,6 @@ GTEST_SUFFIX = "_test.cpp"
 ADD_TEST_RE = re.compile(r'add_test\(\s*(?:NAME\s+)?("?[^"\s()]+"?)', re.IGNORECASE)
 CACHE_INFRA_RE = re.compile(r"%s:BOOL=(\w+)" % re.escape(INFRA_CACHE_OPTION or
                                                        "CXX14_ENABLE_INFRA_TESTS"))
-
-_GATE_MODE = True
-
 
 class Guard(Checker):
     """CTest 登记集合 ↔ 源码期望集合对账。"""
@@ -236,7 +233,6 @@ class Guard(Checker):
         return self.report(
             "fake_green_guard（CTest 登记 ↔ 测试源对账；infra=%s；C++14 标准模式"
             "测试%s；源全归属/无测试侧注入）" % (inf, s14),
-            _GATE_MODE,
             "预期登记 %d / 实际登记 %d / 源对账一致"
             % (len(self.expected), len(self.registered)),
             env_error=env_error)
@@ -462,8 +458,6 @@ def run_selftest():
 
 def main():
     def make_guard(repo, args):
-        global _GATE_MODE
-        _GATE_MODE = bool(args.gate)
         return Guard(repo, args.build_dir, args.cxx)
 
     return guard_main(

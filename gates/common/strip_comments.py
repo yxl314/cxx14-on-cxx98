@@ -13,6 +13,11 @@ import re
 import sys
 import tokenize
 
+_HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path[:0] = [_HERE]
+from gate.layout import default_repo
+from gate.selftest import SelfChecks
+
 C_EXTS = {
     ".c", ".cc", ".cpp", ".cxx", ".c++", ".h", ".hh", ".hpp", ".hxx",
     ".h++", ".inl", ".ipp", ".tcc",
@@ -783,44 +788,62 @@ def process_file(path, keep_pat):
 
 
 def selftest():
-    assert strip_c_family('int a = 1; // x\n') == "int a = 1;\n"
-    assert strip_c_family('s = "// not"; /* c */\n') == 's = "// not";\n'
+    checks = SelfChecks()
+
+    def eq(label, got, want):
+        checks.expect(label, got == want, "got=%r want=%r" % (got, want))
+
+    eq("C 行注释", strip_c_family('int a = 1; // x\n'), "int a = 1;\n")
+    eq("字符串内注释符号", strip_c_family('s = "// not"; /* c */\n'),
+       's = "// not";\n')
     src = 'auto s = R"x(// raw /* x */)x"; // tail\n'
-    assert strip_c_family(src) == 'auto s = R"x(// raw /* x */)x";\n'
-    assert strip_c_family("int x = 1'000; // c\n") == "int x = 1'000;\n"
-    assert strip_c_family("a // c \\\nnext\nb\n") == "a\n\nb\n"
-    assert strip_c_family("a /* x\ny */ b\n") == "a\n b\n"
-    assert strip_python("# c\nx = '#'  # d\n") == "\nx = '#'\n"
-    assert strip_cmake("# c\nset(A \"#x\")\n") == '\nset(A "#x")\n'
-    assert strip_shell("#!/bin/sh\n# c\necho \"#x\" ${#A}\n") == (
-        "#!/bin/sh\n\necho \"#x\" ${#A}\n")
-    assert strip_yaml("# c\nk: v # d\n") == "\nk: v\n"
-    assert strip_masm("; c\nmov eax, 1\n") == "\nmov eax, 1\n"
-    assert strip_c_family("// SPDX\nint x; // c\n", re.compile("SPDX")) == (
-        "// SPDX\nint x;\n")
-    assert strip_c_family("#define M(x) \\\n  x /* a \\\n b */ \\\n  y\n") == (
-        "#define M(x) \\\n  x\\\n \\\n  y\n")
-    assert strip_hash_line("# c\nkey: v\n") == "\nkey: v\n"
-    assert strip_gas("sym#\n# 1 \"x\"\n// c\n") == "sym#\n\n\n"
-    assert strip_def("; c\n*foo*;\n") == "\n*foo*;\n"
-    assert strip_tex("% c\n50\\% ok\n") == "\n50\\% ok\n"
-    assert strip_perl("#!/usr/bin/perl\n# c\nm/^#x/; # d\n") == (
-        "#!/usr/bin/perl\n\nm/^#x/;\n")
-    assert strip_xml("<!-- c -->\n<a/>\n") == "\n<a/>\n"
-    assert _drop_emptied_lines("// c\nint x;\n", "\nint x;\n") == "int x;\n"
-    assert _drop_emptied_lines("a\n\nb\n", "a\n\nb\n") == "a\n\nb\n"
-    assert _drop_emptied_lines("a\n\n// c\n\nb\n",
-                               "a\n\n\n\nb\n") == "a\n\nb\n"
-    assert _drop_emptied_lines("// a\n\n// b\n\nint x;\n",
-                               "\n\n\n\nint x;\n") == "int x;\n"
-    assert strip_text("# c\nx = 1\n", "python", None) == "x = 1\n"
-    print("selftest: OK")
+    eq("C++ raw string", strip_c_family(src),
+       'auto s = R"x(// raw /* x */)x";\n')
+    eq("数字分隔符", strip_c_family("int x = 1'000; // c\n"),
+       "int x = 1'000;\n")
+    eq("续行注释", strip_c_family("a // c \\\nnext\nb\n"), "a\n\nb\n")
+    eq("块注释保留行号", strip_c_family("a /* x\ny */ b\n"), "a\n b\n")
+    eq("Python", strip_python("# c\nx = '#'  # d\n"), "\nx = '#'\n")
+    eq("CMake", strip_cmake("# c\nset(A \"#x\")\n"), '\nset(A "#x")\n')
+    eq("Shell", strip_shell("#!/bin/sh\n# c\necho \"#x\" ${#A}\n"),
+       "#!/bin/sh\n\necho \"#x\" ${#A}\n")
+    eq("YAML", strip_yaml("# c\nk: v # d\n"), "\nk: v\n")
+    eq("MASM", strip_masm("; c\nmov eax, 1\n"), "\nmov eax, 1\n")
+    eq("keep 正则", strip_c_family("// SPDX\nint x; // c\n",
+                                   re.compile("SPDX")), "// SPDX\nint x;\n")
+    eq("续行宏注释",
+       strip_c_family("#define M(x) \\\n  x /* a \\\n b */ \\\n  y\n"),
+       "#define M(x) \\\n  x\\\n \\\n  y\n")
+    eq("hash 行注释", strip_hash_line("# c\nkey: v\n"), "\nkey: v\n")
+    eq("gas", strip_gas("sym#\n# 1 \"x\"\n// c\n"), "sym#\n\n\n")
+    eq("def", strip_def("; c\n*foo*;\n"), "\n*foo*;\n")
+    eq("tex", strip_tex("% c\n50\\% ok\n"), "\n50\\% ok\n")
+    eq("perl", strip_perl("#!/usr/bin/perl\n# c\nm/^#x/; # d\n"),
+       "#!/usr/bin/perl\n\nm/^#x/;\n")
+    eq("xml", strip_xml("<!-- c -->\n<a/>\n"), "\n<a/>\n")
+    eq("drop emptied", _drop_emptied_lines("// c\nint x;\n", "\nint x;\n"),
+       "int x;\n")
+    eq("keep blank", _drop_emptied_lines("a\n\nb\n", "a\n\nb\n"),
+       "a\n\nb\n")
+    eq("drop comment block",
+       _drop_emptied_lines("a\n\n// c\n\nb\n", "a\n\n\n\nb\n"),
+       "a\n\nb\n")
+    eq("drop leading comments",
+       _drop_emptied_lines("// a\n\n// b\n\nint x;\n", "\n\n\n\nint x;\n"),
+       "int x;\n")
+    eq("strip_text", strip_text("# c\nx = 1\n", "python", None), "x = 1\n")
+    return checks.report("内建断言")
+
+
+def _resolve_root(repo):
+    return os.path.abspath(repo or default_repo())
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description="移除仓库源码注释")
     parser.add_argument("paths", nargs="*", help="指定文件或目录（默认整个仓库）")
-    parser.add_argument("--repo", default=".", help="仓库根目录（默认 .）")
+    parser.add_argument("--repo", default=None,
+                        help="仓库根（默认：本工具上一级）")
     parser.add_argument("--apply", action="store_true", help="写回文件（默认预览）")
     parser.add_argument("--check", action="store_true", help="只检查，有注释退出 1")
     parser.add_argument("--exclude", action="append", default=[],
@@ -830,9 +853,8 @@ def main(argv=None):
     parser.add_argument("--selftest", action="store_true", help="运行内建自检")
     args = parser.parse_args(argv)
     if args.selftest:
-        selftest()
-        return 0
-    root = os.path.abspath(args.repo)
+        return selftest()
+    root = _resolve_root(args.repo)
     excludes = list(DEFAULT_EXCLUDES) + args.exclude
     keep_pat = _compile_keep(args.keep)
     files = _collect(root, args.paths, excludes)

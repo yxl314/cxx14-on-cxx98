@@ -3,7 +3,7 @@
 本目录是 cxx14_on_cxx98 的唯一测试树：**测试只描述公开接口契约，不因编译器、
 平台、语言模式或运行时能力差异而改写、裁剪或跳过断言**。测试源码、CMake 与
 README 一律遵守 `docs/铁面测试规范.md`；机器门禁为 `gates/test_cross_platform/test_purity.py`
-（`--gate` / `--selftest`）。
+（默认即 fail-closed；`--selftest` 自检）。
 
 ## 1. 铁面规则（R1–R16，逐条对应门禁）
 

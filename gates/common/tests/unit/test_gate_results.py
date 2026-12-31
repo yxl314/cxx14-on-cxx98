@@ -108,18 +108,18 @@ def test_checker_check_and_add_record_violations():
 def test_checker_report_pass(capsys):
     checker = Checker()
     checker.check(True, "ok")
-    assert checker.report("MyGate", gate_mode=True, pass_extra="全部符合") == 0
+    assert checker.report("MyGate", pass_extra="全部符合") == 0
     out = capsys.readouterr().out
     assert "MyGate：检查 1 项" in out
     assert "SUMMARY violations=0" in out
     assert "小结：PASS（全部符合）" in out
-    assert checker.report("MyGate", gate_mode=True, env_error=True) == 0
+    assert checker.report("MyGate", env_error=True) == 0
     capsys.readouterr()
 
 
 def test_checker_report_pass_without_extra(capsys):
     checker = Checker()
-    assert checker.report("MyGate", gate_mode=False) == 0
+    assert checker.report("MyGate") == 0
     out = capsys.readouterr().out
     assert "MyGate：检查 0 项" in out
     assert "小结：PASS（）" in out
@@ -129,15 +129,11 @@ def test_checker_report_violations_exit_codes(capsys):
     checker = Checker()
     checker.add("v1")
     checker.add("v2")
-    assert checker.report("MyGate", gate_mode=False) == 0
+    assert checker.report("MyGate") == 1
     out = capsys.readouterr().out
     assert "违规 2 项：" in out
     assert "  - v1" in out and "  - v2" in out
     assert "小结：FAIL（违规 2）" in out
 
-    assert checker.report("MyGate", gate_mode=True) == 1
-    capsys.readouterr()
-    assert checker.report("MyGate", gate_mode=True, env_error=True) == 2
-    capsys.readouterr()
-    assert checker.report("MyGate", gate_mode=False, env_error=True) == 2
+    assert checker.report("MyGate", env_error=True) == 2
     capsys.readouterr()
