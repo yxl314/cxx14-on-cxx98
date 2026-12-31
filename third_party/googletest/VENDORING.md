@@ -41,12 +41,15 @@
 
 ## 3. 本地修改记录
 
-**无。** 本目录文件与上游 `release-1.8.1` 发行包一致，未做任何本地补丁：
+本目录仅包含一项 clang 3.2 语法兼容补丁（上游 release-1.8.1 原文其余不变）：
 
-- 未改 `src/`、`include/`、`cmake/`、`CMakeLists.txt` 等任何文件；
-- 未删除上游文件（快照完整）；
-- 本仓库对 gtest 的适配一律在 `tests/CMakeLists.txt` 完成（编译选项、
-  `SYSTEM` include、链接 Threads），不落到本目录。
+- `include/gtest/internal/gtest-internal.h`：两处默认实参
+  `GenerateNames<DefaultNameGenerator, Types>()` 外层加括号为
+  `(GenerateNames<DefaultNameGenerator, Types>())`。
+- 目的与上游行为：绕开 clang 3.2 在依赖模板函数调用默认实参上的解析缺陷
+  （`expected '>'` / `expected ')'`）；表达式语义不变，其他编译器行为不变。
+- 不能通过升级上游解决：release-1.8.1 是最后支持 C++98 的正式版本，且该
+  缺陷属于 clang 3.2 解析器自身问题。
 
 > 任何「本地修改」都必须在提交前登记到本节，写明文件名、目的、对应上游
 > 行为，并说明为何不能通过上游版本升级解决。

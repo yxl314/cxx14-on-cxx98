@@ -25,7 +25,7 @@ struct RuntimeValueNullary
   typedef int result_type;
   int value;
 
-  explicit RuntimeValueNullary(int __value) : value(__value) {}
+  explicit RuntimeValueNullary(int __cxx14_value) : value(__cxx14_value) {}
   int operator()() const { return this->value; }
 };
 

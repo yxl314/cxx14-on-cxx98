@@ -597,21 +597,21 @@ __addressof(_Tp &__r)
       : container(detail::iterator::__addressof(__x)) { }
 
       back_insert_iterator&
-      operator=(const typename _Container::value_type& __value)
+      operator=(const typename _Container::value_type& __cxx14_value)
       {
 #if CXX14_HAS_MSVC_X86_BACK_INSERT_ALIAS_BUG
-	typename _Container::value_type __cxx14_back_insert_tmp(__value);
+	typename _Container::value_type __cxx14_back_insert_tmp(__cxx14_value);
 	container->push_back(__cxx14_back_insert_tmp);
 #else
-	container->push_back(__value);
+	container->push_back(__cxx14_value);
 #endif
 	return *this;
       }
 
       back_insert_iterator&
-      operator=(const cxx14::tag<typename _Container::value_type>& __value)
+      operator=(const cxx14::tag<typename _Container::value_type>& __cxx14_value)
       {
-	container->push_back(__value);
+	container->push_back(__cxx14_value);
 	return *this;
       }
 
@@ -652,16 +652,16 @@ __addressof(_Tp &__r)
       : container(detail::iterator::__addressof(__x)) { }
 
       front_insert_iterator&
-      operator=(const typename _Container::value_type& __value)
+      operator=(const typename _Container::value_type& __cxx14_value)
       {
-	container->push_front(__value);
+	container->push_front(__cxx14_value);
 	return *this;
       }
 
       front_insert_iterator&
-      operator=(const cxx14::tag<typename _Container::value_type>& __value)
+      operator=(const cxx14::tag<typename _Container::value_type>& __cxx14_value)
       {
-	container->push_front(__value);
+	container->push_front(__cxx14_value);
 	return *this;
       }
 
@@ -703,17 +703,17 @@ __addressof(_Tp &__r)
       : container(detail::iterator::__addressof(__x)), iter(__i) {}
 
       insert_iterator&
-      operator=(const typename _Container::value_type& __value)
+      operator=(const typename _Container::value_type& __cxx14_value)
       {
-	iter = container->insert(iter, __value);
+	iter = container->insert(iter, __cxx14_value);
 	++iter;
 	return *this;
       }
 
       insert_iterator&
-      operator=(const cxx14::tag<typename _Container::value_type>& __value)
+      operator=(const cxx14::tag<typename _Container::value_type>& __cxx14_value)
       {
-	iter = container->insert(iter, __value);
+	iter = container->insert(iter, __cxx14_value);
 	++iter;
 	return *this;
       }
@@ -1046,10 +1046,10 @@ __addressof(_Tp &__r)
 
 
       ostream_iterator&
-      operator=(const _Tp& __value)
+      operator=(const _Tp& __cxx14_value)
       {
 	;
-	*_M_stream << __value;
+	*_M_stream << __cxx14_value;
 	if (_M_string) *_M_stream << _M_string;
 	return *this;
       }

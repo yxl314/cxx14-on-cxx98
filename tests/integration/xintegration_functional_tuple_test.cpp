@@ -17,7 +17,7 @@ struct Widget
 
   explicit Widget(int __base) : base(__base) { }
 
-  int add(int __value) const { return base + __value; }
+  int add(int __cxx14_value) const { return base + __cxx14_value; }
 };
 
 int free_add(int __lhs, int __rhs) { return __lhs + __rhs; }

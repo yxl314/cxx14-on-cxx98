@@ -65,9 +65,9 @@ int probe_throw_with_nested_class(const attr_plain_error &__err)
   ::cxx14::throw_with_nested(__err);
 }
 
-int probe_throw_with_nested_int(int __value)
+int probe_throw_with_nested_int(int __cxx14_value)
 {
-  ::cxx14::throw_with_nested(__value);
+  ::cxx14::throw_with_nested(__cxx14_value);
 }
 
 int probe_throw_system_error(int __ev)
@@ -101,15 +101,15 @@ int probe_throw_with_nested_attr(const attr_plain_error &__err)
 }
 
 template <typename T>
-void instantiate_nested_throw(const T &__value)
+void instantiate_nested_throw(const T &__cxx14_value)
 {
-  ::cxx14::throw_with_nested(__value);
+  ::cxx14::throw_with_nested(__cxx14_value);
 }
 
 template <typename T>
-void instantiate_make_exception_ptr(const T &__value)
+void instantiate_make_exception_ptr(const T &__cxx14_value)
 {
-  (void)::cxx14::make_exception_ptr(__value);
+  (void)::cxx14::make_exception_ptr(__cxx14_value);
 }
 
 bool is_aligned_to(const void *__p, ::std::size_t __alignment)

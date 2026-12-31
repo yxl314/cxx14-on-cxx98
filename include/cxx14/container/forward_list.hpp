@@ -848,10 +848,10 @@ CXX14_FWD_INSERT_8(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)
       : _Base(_Node_alloc_type(__al))
       { _M_default_initialize(__n); }
 
-      forward_list(size_type __n, const _Tp& __value,
+      forward_list(size_type __n, const _Tp& __cxx14_value,
                    const _Alloc& __al = _Alloc())
       : _Base(_Node_alloc_type(__al))
-      { _M_fill_initialize(__n, __value); }
+      { _M_fill_initialize(__n, __cxx14_value); }
 
       template<typename _InputIterator>
         forward_list(_InputIterator __first, _InputIterator __last,
@@ -1315,8 +1315,8 @@ CXX14_FWD_EMPLACE_AFTER_8(CXX14_EMPLACE_NC, _A1, _A2, _A3, _A4, _A5, _A6, _A7, _
     private:
 
       void
-      _M_initialize_dispatch(size_type __n, const _Tp& __value, cxx14::true_type)
-      { _M_fill_initialize(__n, __value); }
+      _M_initialize_dispatch(size_type __n, const _Tp& __cxx14_value, cxx14::true_type)
+      { _M_fill_initialize(__n, __cxx14_value); }
 
       template<typename _InputIterator>
         void
@@ -1355,7 +1355,7 @@ CXX14_FWD_EMPLACE_AFTER_8(CXX14_EMPLACE_NC, _A1, _A2, _A3, _A4, _A5, _A6, _A7, _
         _M_range_initialize(_InputIterator __first, _InputIterator __last);
 
       void
-      _M_fill_initialize(size_type __n, const value_type& __value);
+      _M_fill_initialize(size_type __n, const value_type& __cxx14_value);
 
       iterator
       _M_splice_after(const_iterator __pos, const_iterator __before,
@@ -1526,12 +1526,12 @@ namespace cxx14
   template<typename _Tp, typename _Alloc>
     void
     forward_list<_Tp, _Alloc>::
-    _M_fill_initialize(size_type __n, const value_type& __value)
+    _M_fill_initialize(size_type __n, const value_type& __cxx14_value)
     {
       _Node_base* __to = &this->_M_impl._M_head;
       for (; __n; --__n)
         {
-          __to->_M_next = this->_M_create_node(__value);
+          __to->_M_next = this->_M_create_node(__cxx14_value);
           __to = __to->_M_next;
         }
     }

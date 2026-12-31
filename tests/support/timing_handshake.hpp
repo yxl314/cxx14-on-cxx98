@@ -50,12 +50,12 @@ timing_flag_bounded(cxx14::mutex &__mutex, bool &__flag, long __bound_ms)
     = cxx14::chrono::steady_clock::now();
   for (;;)
     {
-      bool __value = false;
+      bool __cxx14_value = false;
       {
         cxx14::unique_lock<cxx14::mutex> __lk(__mutex);
-        __value = __flag;
+        __cxx14_value = __flag;
       }
-      if (__value)
+      if (__cxx14_value)
         return true;
       if (timing_bound_reached(__start, __bound_ms))
         return false;

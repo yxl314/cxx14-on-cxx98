@@ -128,7 +128,7 @@
 # define CXX14_DETAIL_ATOMIC_USE_COMPILER_LF_MACROS 1
 #endif
 
-#if defined(_MSC_VER)
+#if defined(_MSC_VER) && CXX14_COMPILER_MSVC_AT_LEAST_1700
 # include <atomic>
 # if defined(CXX14_FORCE_LOCK_BACKEND)
 #  undef ATOMIC_BOOL_LOCK_FREE

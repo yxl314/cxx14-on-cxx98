@@ -53,9 +53,9 @@ class user_error_category : public cxx14::error_category
 
   const char *name() const throw() { return "user-errc"; }
 
-  std::string message(int __value) const
+  std::string message(int __cxx14_value) const
   {
-    return __value == 7 ? std::string("user:7") : std::string("user-other");
+    return __cxx14_value == 7 ? std::string("user:7") : std::string("user-other");
   }
 
  private:

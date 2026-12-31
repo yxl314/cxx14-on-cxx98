@@ -26,20 +26,20 @@ struct umbrella_probe_category : cxx14::error_category
   const char *name() const noexcept override
   { return "umbrella_probe_category"; }
 
-  std::string message(int __value) const override
-  { return "umb:" + std::to_string(__value); }
+  std::string message(int __cxx14_value) const override
+  { return "umb:" + std::to_string(__cxx14_value); }
 
   cxx14::error_condition
-  default_error_condition(int __value) const noexcept override
-  { return cxx14::error_condition(__value + 100, *this); }
+  default_error_condition(int __cxx14_value) const noexcept override
+  { return cxx14::error_condition(__cxx14_value + 100, *this); }
 
-  bool equivalent(int __value,
+  bool equivalent(int __cxx14_value,
                   const cxx14::error_condition &__cond) const noexcept override
-  { return &__cond.category() == this && __cond.value() == __value + 100; }
+  { return &__cond.category() == this && __cond.value() == __cxx14_value + 100; }
 
   bool equivalent(const cxx14::error_code &__code,
-                  int __value) const noexcept override
-  { return &__code.category() == this && __code.value() == __value; }
+                  int __cxx14_value) const noexcept override
+  { return &__code.category() == this && __code.value() == __cxx14_value; }
 };
 
 struct umbrella_final_category final : cxx14::error_category
@@ -47,17 +47,17 @@ struct umbrella_final_category final : cxx14::error_category
   const char *name() const noexcept override
   { return "umbrella_final_category"; }
 
-  std::string message(int __value) const override
-  { return "umb-final:" + std::to_string(__value); }
+  std::string message(int __cxx14_value) const override
+  { return "umb-final:" + std::to_string(__cxx14_value); }
 };
 
 struct umbrella_probe_system_error : cxx14::system_error
 {
   int marker;
 
-  explicit umbrella_probe_system_error(int __value,
+  explicit umbrella_probe_system_error(int __cxx14_value,
                                        const cxx14::error_category &__cat)
-    : cxx14::system_error(__value, __cat), marker(17)
+    : cxx14::system_error(__cxx14_value, __cat), marker(17)
   { }
 
   const char *what() const noexcept override
@@ -112,8 +112,8 @@ struct umbrella_final_empty final
 
 struct umbrella_final_hash final
 {
-  std::size_t operator()(int __value) const noexcept
-  { return static_cast<std::size_t>(__value) * 7u; }
+  std::size_t operator()(int __cxx14_value) const noexcept
+  { return static_cast<std::size_t>(__cxx14_value) * 7u; }
 };
 
 struct umbrella_final_equal final

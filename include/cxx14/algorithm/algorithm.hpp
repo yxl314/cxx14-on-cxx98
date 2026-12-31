@@ -316,8 +316,8 @@ __return_temporary_buffer(_Tp* __p)
 
 template<typename _Tp>
 inline void
-__construct_copy(_Tp* __p, const _Tp& __value)
-{ ::new (static_cast<void*>(__p)) _Tp(__value); }
+__construct_copy(_Tp* __p, const _Tp& __cxx14_value)
+{ ::new (static_cast<void*>(__p)) _Tp(__cxx14_value); }
 
 template<typename _Tp>
 inline void
@@ -1009,14 +1009,14 @@ generate_n(_OutputIterator __first, _Size __n,
 
 template<typename _ForwardIterator, typename _Tp>
 _ForwardIterator
-remove(_ForwardIterator __first, _ForwardIterator __last, const _Tp& __value)
+remove(_ForwardIterator __first, _ForwardIterator __last, const _Tp& __cxx14_value)
 {
-  __first = cxx14::find(__first, __last, __value);
+  __first = cxx14::find(__first, __last, __cxx14_value);
   if (__first == __last) return __first;
   _ForwardIterator __result = __first;
   ++__first;
   for (; __first != __last; ++__first)
-    if (!(*__first == __value))
+    if (!(*__first == __cxx14_value))
       {
 	cxx14::__move_assign(*__result, *__first);
 	++__result;
@@ -1045,10 +1045,10 @@ remove_if(_ForwardIterator __first, _ForwardIterator __last,
 template<typename _InputIterator, typename _OutputIterator, typename _Tp>
 _OutputIterator
 remove_copy(_InputIterator __first, _InputIterator __last,
-	    _OutputIterator __result, const _Tp& __value)
+	    _OutputIterator __result, const _Tp& __cxx14_value)
 {
   for (; __first != __last; ++__first)
-    if (!(*__first == __value))
+    if (!(*__first == __cxx14_value))
       { *__result = *__first; ++__result; }
   return __result;
 }
@@ -1250,11 +1250,11 @@ unique_copy(_InputIterator __first, _InputIterator __last,
 {
   if (__first == __last) return __result;
   typedef typename iterator_traits<_InputIterator>::value_type _ValueType;
-  _ValueType __value = *__first;
-  *__result = __value;
+  _ValueType __cxx14_value = *__first;
+  *__result = __cxx14_value;
   while (++__first != __last)
-    if (!(__value == *__first))
-      { __value = *__first; ++__result; *__result = __value; }
+    if (!(__cxx14_value == *__first))
+      { __cxx14_value = *__first; ++__result; *__result = __cxx14_value; }
   ++__result;
   return __result;
 }
@@ -1267,11 +1267,11 @@ unique_copy(_InputIterator __first, _InputIterator __last,
 {
   if (__first == __last) return __result;
   typedef typename iterator_traits<_InputIterator>::value_type _ValueType;
-  _ValueType __value = *__first;
-  *__result = __value;
+  _ValueType __cxx14_value = *__first;
+  *__result = __cxx14_value;
   while (++__first != __last)
-    if (!__binary_pred(__value, *__first))
-      { __value = *__first; ++__result; *__result = __value; }
+    if (!__binary_pred(__cxx14_value, *__first))
+      { __cxx14_value = *__first; ++__result; *__result = __cxx14_value; }
   ++__result;
   return __result;
 }

@@ -86,7 +86,7 @@ struct NoResultNullary
 
 struct NoResultIncrement
 {
-  void operator()(int& __value) const { ++__value; }
+  void operator()(int& __cxx14_value) const { ++__cxx14_value; }
 };
 
 struct NoResultCounter0
@@ -242,7 +242,7 @@ struct Widget
   mutable int touches;
 
   Widget() : value(0), touches(0) {}
-  explicit Widget(int __value) : value(__value), touches(0) {}
+  explicit Widget(int __cxx14_value) : value(__cxx14_value), touches(0) {}
 
   int add(int __x) { ++touches; value += __x; return value; }
   int add_const(int __x) const { return value + __x; }
@@ -318,7 +318,7 @@ struct ConstData
 {
   const int value;
 
-  explicit ConstData(int __value) : value(__value) {}
+  explicit ConstData(int __cxx14_value) : value(__cxx14_value) {}
 };
 
 struct ArrayHolder
@@ -352,13 +352,13 @@ struct CopyCounting
 {
   static int& copies()
   {
-    static int __value = 0;
-    return __value;
+    static int __cxx14_value = 0;
+    return __cxx14_value;
   }
 
   int value;
 
-  explicit CopyCounting(int __value) : value(__value) {}
+  explicit CopyCounting(int __cxx14_value) : value(__cxx14_value) {}
   CopyCounting(const CopyCounting& __other) : value(__other.value)
   {
     ++copies();
@@ -376,37 +376,37 @@ struct CopyCounting
 
 inline int& bump_count()
 {
-  static int __value = 0;
-  return __value;
+  static int __cxx14_value = 0;
+  return __cxx14_value;
 }
 
 inline int& bump_last_argument()
 {
-  static int __value = -1;
-  return __value;
+  static int __cxx14_value = -1;
+  return __cxx14_value;
 }
 
 inline void free_bump() { ++bump_count(); }
 
-inline void free_bump_int(int __value)
+inline void free_bump_int(int __cxx14_value)
 {
   ++bump_count();
-  bump_last_argument() = __value;
+  bump_last_argument() = __cxx14_value;
 }
 
 struct ReferenceUnary
 {
   typedef int result_type;
-  int operator()(int& __value) const
+  int operator()(int& __cxx14_value) const
   {
-    ++__value;
-    return __value;
+    ++__cxx14_value;
+    return __cxx14_value;
   }
 };
 
-inline int free_copy_value(const CopyCounting& __value)
+inline int free_copy_value(const CopyCounting& __cxx14_value)
 {
-  return __value.value;
+  return __cxx14_value.value;
 }
 
 struct test_exception
@@ -417,14 +417,14 @@ struct ThrowingCopy
 {
   static bool& armed()
   {
-    static bool __value = false;
-    return __value;
+    static bool __cxx14_value = false;
+    return __cxx14_value;
   }
 
   int value;
 
   ThrowingCopy() : value(0) {}
-  explicit ThrowingCopy(int __value) : value(__value) {}
+  explicit ThrowingCopy(int __cxx14_value) : value(__cxx14_value) {}
   ThrowingCopy(const ThrowingCopy& __other) : value(__other.value)
   {
     if (armed())

@@ -147,7 +147,7 @@ struct has_tag_ctor
 {
 #if defined(CXX14_DETAIL_CONSTRUCTIBLE)
 	enum { value = __is_constructible(T, const tag<T>&) ? 1 : 0 };
-#elif !CXX14_COMPILER_HAS_DEPENDENT_SFINAE_IN_PARAMETER
+#elif !CXX14_COMPILER_HAS_DEPENDENT_SFINAE_IN_PARAMETER && !CXX14_COMPILER_MSVC_BEFORE_1900
 	template<typename U>
 	static auto test(int) -> decltype(U(*(tag<U>*)0), yes_type());
 
@@ -681,7 +681,7 @@ using b::swap;
 template<typename T>
 struct test_impl
 {
-#if !CXX14_COMPILER_HAS_DEPENDENT_SFINAE_IN_PARAMETER
+#if !CXX14_COMPILER_HAS_DEPENDENT_SFINAE_IN_PARAMETER && !CXX14_COMPILER_MSVC_BEFORE_1900
 	template<typename U>
 	static auto test(int) -> decltype(swap(*(U *)0, *(U *)0), yes_type());
 

@@ -81,13 +81,13 @@ partial_sum(_InputIterator __first, _InputIterator __last,
 {
   if (__first == __last) return __result;
   typedef typename iterator_traits<_InputIterator>::value_type _ValueType;
-  _ValueType __value = *__first;
-  *__result = __value;
+  _ValueType __cxx14_value = *__first;
+  *__result = __cxx14_value;
   while (++__first != __last)
     {
-      __value = __value + *__first;
+      __cxx14_value = __cxx14_value + *__first;
       ++__result;
-      *__result = __value;
+      *__result = __cxx14_value;
     }
   ++__result;
   return __result;
@@ -101,13 +101,13 @@ partial_sum(_InputIterator __first, _InputIterator __last,
 {
   if (__first == __last) return __result;
   typedef typename iterator_traits<_InputIterator>::value_type _ValueType;
-  _ValueType __value = *__first;
-  *__result = __value;
+  _ValueType __cxx14_value = *__first;
+  *__result = __cxx14_value;
   while (++__first != __last)
     {
-      __value = __binary_op(__value, *__first);
+      __cxx14_value = __binary_op(__cxx14_value, *__first);
       ++__result;
-      *__result = __value;
+      *__result = __cxx14_value;
     }
   ++__result;
   return __result;
@@ -120,15 +120,15 @@ adjacent_difference(_InputIterator __first, _InputIterator __last,
 {
   if (__first == __last) return __result;
   typedef typename iterator_traits<_InputIterator>::value_type _ValueType;
-  _ValueType __value = *__first;
-  *__result = __value;
+  _ValueType __cxx14_value = *__first;
+  *__result = __cxx14_value;
   while (++__first != __last)
     {
       _ValueType __tmp = *__first;
-      __value = __tmp - __value;
+      __cxx14_value = __tmp - __cxx14_value;
       ++__result;
-      *__result = __value;
-      __value = __tmp;
+      *__result = __cxx14_value;
+      __cxx14_value = __tmp;
     }
   ++__result;
   return __result;
@@ -142,15 +142,15 @@ adjacent_difference(_InputIterator __first, _InputIterator __last,
 {
   if (__first == __last) return __result;
   typedef typename iterator_traits<_InputIterator>::value_type _ValueType;
-  _ValueType __value = *__first;
-  *__result = __value;
+  _ValueType __cxx14_value = *__first;
+  *__result = __cxx14_value;
   while (++__first != __last)
     {
       _ValueType __tmp = *__first;
-      __value = __binary_op(__tmp, __value);
+      __cxx14_value = __binary_op(__tmp, __cxx14_value);
       ++__result;
-      *__result = __value;
-      __value = __tmp;
+      *__result = __cxx14_value;
+      __cxx14_value = __tmp;
     }
   ++__result;
   return __result;
@@ -158,13 +158,13 @@ adjacent_difference(_InputIterator __first, _InputIterator __last,
 
 template<typename _ForwardIterator, typename _Tp>
 void
-iota(_ForwardIterator __first, _ForwardIterator __last, _Tp __value)
+iota(_ForwardIterator __first, _ForwardIterator __last, _Tp __cxx14_value)
 {
   while (__first != __last)
     {
-      *__first = __value;
+      *__first = __cxx14_value;
       ++__first;
-      ++__value;
+      ++__cxx14_value;
     }
 }
 

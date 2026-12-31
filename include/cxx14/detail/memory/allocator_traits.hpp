@@ -154,7 +154,7 @@ struct __select_select<_Alloc, true>
 template<typename _Alloc, typename _Size, typename _Hint>
 struct __alloc_has_allocate_hint
 {
-#if CXX14_COMPILER_MSVC
+#if CXX14_COMPILER_MSVC && !CXX14_COMPILER_MSVC_BEFORE_1900
   template<typename _A>
     static auto
     _S_test(_A* __a, _Size* __n, _Hint* __h, ...)
@@ -176,7 +176,7 @@ struct __alloc_has_allocate_hint
 template<typename _Alloc>
 struct __alloc_has_max_size
 {
-#if CXX14_COMPILER_MSVC
+#if CXX14_COMPILER_MSVC && !CXX14_COMPILER_MSVC_BEFORE_1900
   template<typename _A>
     static auto
     _S_test(const _A* __a, ...) -> decltype((__a->max_size(), char()));

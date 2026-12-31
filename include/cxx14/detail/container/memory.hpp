@@ -54,9 +54,9 @@ _Construct(_T1 *__p)
 
 template <typename _T1, typename _T2>
 inline void
-_Construct(_T1 *__p, const _T2 &__value)
+_Construct(_T1 *__p, const _T2 &__cxx14_value)
 {
-	::new (static_cast<void *>(__p)) _T1(__value);
+	::new (static_cast<void *>(__p)) _T1(__cxx14_value);
 }
 
 template <typename _T1, typename _T2, typename _T3>

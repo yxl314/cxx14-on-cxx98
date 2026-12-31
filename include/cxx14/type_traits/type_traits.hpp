@@ -94,6 +94,7 @@ struct is_cv_function_probe : false_type
 {
 };
 
+#if !CXX14_COMPILER_MSVC_BEFORE_1900
 template <typename R>
 struct is_cv_function_probe<R() const> : true_type
 {
@@ -513,6 +514,7 @@ template <typename R, typename A1, typename A2, typename A3, typename A4, typena
 struct is_cv_function_probe<R(A1, A2, A3, A4, A5, A6, A7, A8, A9, A10, A11, A12, A13, A14, A15, A16, ...) const volatile> : true_type
 {
 };
+#endif
 
 template <typename T, bool = is_cv_function_probe<T>::value>
 struct is_abominable_function_dispatch
@@ -2723,6 +2725,7 @@ struct standard_layout_impl : false_type
 };
 #endif
 
+#if defined(CXX14_DETAIL_DEFAULT_CONSTRUCT_PROBE)
 template <typename T>
 struct is_bounded_array_probe
 {
@@ -2787,6 +2790,7 @@ struct default_construct_probe_dispatch<T, true>
 	: default_construct_array_dispatch<T>
 {
 };
+#endif
 
 template <typename T>
 struct construct_impl_0_dispatch

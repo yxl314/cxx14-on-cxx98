@@ -126,7 +126,7 @@ struct __vector_has_tag_assign
 	struct __tag_assign_yes { char _M_pad[2]; };
 	struct __tag_assign_no { char _M_pad; };
 
-#if !CXX14_COMPILER_HAS_DEPENDENT_SFINAE_IN_PARAMETER
+#if !CXX14_COMPILER_HAS_DEPENDENT_SFINAE_IN_PARAMETER && !CXX14_COMPILER_MSVC_BEFORE_1900
 	template <typename _Up>
 	static auto test(int)
 	  -> decltype(*(_Up *)0 = *(const cxx14::tag<_Up> *)0, __tag_assign_yes());
@@ -1418,10 +1418,10 @@ __vector_shrink_to_fit(_Vector &__v)
       erase(const_iterator __first, const_iterator __last)
       { return _M_erase(__first._M_const_cast(), __last._M_const_cast()); }
 
-      vector(size_type __n, const value_type& __value,
+      vector(size_type __n, const value_type& __cxx14_value,
 	     const allocator_type& __a = allocator_type())
       : _Base(__n, __a)
-      { _M_fill_initialize(__n, __value); }
+      { _M_fill_initialize(__n, __cxx14_value); }
 
       vector(const vector& __x)
       : _Base(__x.size(),
@@ -1682,12 +1682,12 @@ __vector_shrink_to_fit(_Vector &__v)
 
       template<typename _Integer>
         void
-        _M_initialize_dispatch(_Integer __n, _Integer __value, cxx14::true_type)
+        _M_initialize_dispatch(_Integer __n, _Integer __cxx14_value, cxx14::true_type)
         {
 	  this->_M_impl._M_start = _M_allocate(static_cast<size_type>(__n));
 	  this->_M_impl._M_end_of_storage =
 	    this->_M_impl._M_start + static_cast<size_type>(__n);
-	  _M_fill_initialize(static_cast<size_type>(__n), __value);
+	  _M_fill_initialize(static_cast<size_type>(__n), __cxx14_value);
 	}
 
       template<typename _InputIterator>
@@ -1724,10 +1724,10 @@ __vector_shrink_to_fit(_Vector &__v)
 	}
 
       void
-      _M_fill_initialize(size_type __n, const value_type& __value)
+      _M_fill_initialize(size_type __n, const value_type& __cxx14_value)
       {
 	this->_M_impl._M_finish =
-	  detail::container::__uninitialized_fill_n_a(this->_M_impl._M_start, __n, __value,
+	  detail::container::__uninitialized_fill_n_a(this->_M_impl._M_start, __n, __cxx14_value,
 					_M_get_Tp_allocator());
       }
 
@@ -2442,13 +2442,13 @@ template<typename _Alloc>
 	cxx14::copy(__x.begin(), __x.end(), begin());
       }
 
-    vector(size_type __n, const bool& __value,
+    vector(size_type __n, const bool& __cxx14_value,
 	   const allocator_type& __a = allocator_type())
     : _Base(__a)
     {
       _M_initialize(__n);
       cxx14::fill(this->_M_impl._M_start._M_p, this->_M_impl._M_end_addr(),
-		__value ? ~0 : 0);
+		__cxx14_value ? ~0 : 0);
     }
 
     vector(const vector& __x)

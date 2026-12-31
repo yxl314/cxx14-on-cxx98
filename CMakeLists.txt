@@ -115,7 +115,11 @@ if(MSVC)
   # 旗标单一来源（覆盖式 FLAGS_RELEASE，不动 INIT）把该缺省残留显形化。
   # 归一=缺省串 /W3→/W4（与库自身告警等级一致，只严不松、单级无碰撞）。
   string(REPLACE "/W3" "/W4" CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS}")
-  set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} /utf-8 /EHsc /std:c++14")
+  if(NOT MSVC_VERSION LESS 1900)
+    set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} /utf-8 /EHsc /std:c++14")
+  else()
+    set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} /EHsc")
+  endif()
 endif()
 
 if(CXX14_ENABLE_COVERAGE)

@@ -24,14 +24,14 @@ class overriding_category : public cxx14::error_category
 
   virtual std::string message(int) const { return std::string("overriding message"); }
 
-  virtual cxx14::error_condition default_error_condition(int __value) const throw()
-  { return cxx14::error_condition(__value + 1000, cxx14::generic_category()); }
+  virtual cxx14::error_condition default_error_condition(int __cxx14_value) const throw()
+  { return cxx14::error_condition(__cxx14_value + 1000, cxx14::generic_category()); }
 
-  virtual bool equivalent(int __value, const cxx14::error_condition &__condition) const throw()
-  { return __condition.value() == __value + 2000; }
+  virtual bool equivalent(int __cxx14_value, const cxx14::error_condition &__condition) const throw()
+  { return __condition.value() == __cxx14_value + 2000; }
 
-  virtual bool equivalent(const cxx14::error_code &__code, int __value) const throw()
-  { return __code.value() == __value + 3000; }
+  virtual bool equivalent(const cxx14::error_code &__code, int __cxx14_value) const throw()
+  { return __code.value() == __cxx14_value + 3000; }
 };
 
 struct tracked_category : public cxx14::error_category

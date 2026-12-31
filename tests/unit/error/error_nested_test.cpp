@@ -21,7 +21,7 @@ struct plain_value
   int value;
 
   plain_value() : value(0) { }
-  explicit plain_value(int __value) : value(__value) { }
+  explicit plain_value(int __cxx14_value) : value(__cxx14_value) { }
 };
 
 struct user_destructor

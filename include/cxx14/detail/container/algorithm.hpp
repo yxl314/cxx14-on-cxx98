@@ -213,18 +213,18 @@ copy_backward(_BidirectionalIterator1 __first, _BidirectionalIterator1 __last,
 
 template <typename _ForwardIterator, typename _Tp>
 inline void
-fill(_ForwardIterator __first, _ForwardIterator __last, const _Tp &__value)
+fill(_ForwardIterator __first, _ForwardIterator __last, const _Tp &__cxx14_value)
 {
 	for (; __first != __last; ++__first)
-		*__first = __value;
+		*__first = __cxx14_value;
 }
 
 template <typename _OutputIterator, typename _Size, typename _Tp>
 inline _OutputIterator
-fill_n(_OutputIterator __first, _Size __n, const _Tp &__value)
+fill_n(_OutputIterator __first, _Size __n, const _Tp &__cxx14_value)
 {
 	for (; __n > 0; --__n, ++__first)
-		*__first = __value;
+		*__first = __cxx14_value;
 	return __first;
 }
 
@@ -342,11 +342,11 @@ find_if(_InputIterator __first, _InputIterator __last, _Predicate __pred)
 
 template <typename _InputIterator, typename _Tp>
 inline typename iterator_traits<_InputIterator>::difference_type
-count(_InputIterator __first, _InputIterator __last, const _Tp &__value)
+count(_InputIterator __first, _InputIterator __last, const _Tp &__cxx14_value)
 {
 	typename iterator_traits<_InputIterator>::difference_type __n = 0;
 	for (; __first != __last; ++__first)
-		if (*__first == __value)
+		if (*__first == __cxx14_value)
 			++__n;
 	return __n;
 }
@@ -484,28 +484,28 @@ template <typename _RandomAccessIterator, typename _Distance, typename _Tp,
 		  typename _Compare>
 void
 __push_heap(_RandomAccessIterator __first, _Distance __holeIndex,
-			_Distance __topIndex, _Tp &__value, _Compare &__comp)
+			_Distance __topIndex, _Tp &__cxx14_value, _Compare &__comp)
 {
 	_Distance __parent = (__holeIndex - 1) / 2;
 	while (__holeIndex > __topIndex &&
-		   __comp(*(__first + __parent), __value))
+		   __comp(*(__first + __parent), __cxx14_value))
 	{
 		cxx14::__move_assign(*(__first + __holeIndex),
 							 *(__first + __parent));
 		__holeIndex = __parent;
 		__parent = (__holeIndex - 1) / 2;
 	}
-	cxx14::__move_assign(*(__first + __holeIndex), __value);
+	cxx14::__move_assign(*(__first + __holeIndex), __cxx14_value);
 }
 
 template <typename _RandomAccessIterator, typename _Distance, typename _Tp,
 		  typename _Compare>
 inline void
 __push_heap_aux(_RandomAccessIterator __first, _RandomAccessIterator __last,
-				_Distance *, _Tp &__value, _Compare &__comp)
+				_Distance *, _Tp &__cxx14_value, _Compare &__comp)
 {
 	cxx14::__push_heap(__first, _Distance((__last - __first) - 1), _Distance(0),
-					   __value, __comp);
+					   __cxx14_value, __comp);
 }
 
 template <typename _RandomAccessIterator, typename _Compare>
@@ -515,9 +515,9 @@ push_heap(_RandomAccessIterator __first, _RandomAccessIterator __last,
 {
 	typedef typename iterator_traits<_RandomAccessIterator>::value_type _ValueType;
 	typedef typename iterator_traits<_RandomAccessIterator>::difference_type _DistanceType;
-	_ValueType __value(cxx14::__move_value(__last - 1));
+	_ValueType __cxx14_value(cxx14::__move_value(__last - 1));
 	cxx14::__push_heap_aux(__first, __last,
-						   static_cast<_DistanceType *>(0), __value,
+						   static_cast<_DistanceType *>(0), __cxx14_value,
 						   __comp);
 }
 
@@ -534,7 +534,7 @@ template <typename _RandomAccessIterator, typename _Distance, typename _Tp,
 		  typename _Compare>
 void
 __adjust_heap(_RandomAccessIterator __first, _Distance __holeIndex,
-			  _Distance __len, _Tp &__value, _Compare __comp)
+			  _Distance __len, _Tp &__cxx14_value, _Compare __comp)
 {
 	const _Distance __topIndex = __holeIndex;
 	_Distance __secondChild = __holeIndex;
@@ -555,18 +555,18 @@ __adjust_heap(_RandomAccessIterator __first, _Distance __holeIndex,
 							 *(__first + (__secondChild - 1)));
 		__holeIndex = __secondChild - 1;
 	}
-	cxx14::__push_heap(__first, __holeIndex, __topIndex, __value, __comp);
+	cxx14::__push_heap(__first, __holeIndex, __topIndex, __cxx14_value, __comp);
 }
 
 template <typename _RandomAccessIterator, typename _Tp, typename _Compare>
 inline void
 __pop_heap(_RandomAccessIterator __first, _RandomAccessIterator __last,
-		   _RandomAccessIterator __result, _Tp &__value, _Compare &__comp)
+		   _RandomAccessIterator __result, _Tp &__cxx14_value, _Compare &__comp)
 {
 	typedef typename iterator_traits<_RandomAccessIterator>::difference_type _DistanceType;
 	cxx14::__move_assign(*__result, *__first);
 	cxx14::__adjust_heap(__first, _DistanceType(0),
-						 _DistanceType(__last - __first), __value, __comp);
+						 _DistanceType(__last - __first), __cxx14_value, __comp);
 }
 
 template <typename _RandomAccessIterator, typename _Compare>
@@ -578,8 +578,8 @@ pop_heap(_RandomAccessIterator __first, _RandomAccessIterator __last,
 	if (__last - __first > 1)
 	{
 		--__last;
-		_ValueType __value(cxx14::__move_value(__last));
-		cxx14::__pop_heap(__first, __last, __last, __value, __comp);
+		_ValueType __cxx14_value(cxx14::__move_value(__last));
+		cxx14::__pop_heap(__first, __last, __last, __cxx14_value, __comp);
 	}
 }
 
@@ -605,8 +605,8 @@ __make_heap(_RandomAccessIterator __first, _RandomAccessIterator __last,
 	_DistanceType __parent = (__len - 2) / 2;
 	while (true)
 	{
-		_ValueType __value(cxx14::__move_value(__first + __parent));
-		cxx14::__adjust_heap(__first, __parent, __len, __value, __comp);
+		_ValueType __cxx14_value(cxx14::__move_value(__first + __parent));
+		cxx14::__adjust_heap(__first, __parent, __len, __cxx14_value, __comp);
 		if (__parent == 0)
 			return;
 		__parent--;
@@ -639,8 +639,8 @@ __sort_heap(_RandomAccessIterator __first, _RandomAccessIterator __last,
 	while (__last - __first > 1)
 	{
 		--__last;
-		_ValueType __value(cxx14::__move_value(__last));
-		cxx14::__pop_heap(__first, __last, __last, __value, __comp);
+		_ValueType __cxx14_value(cxx14::__move_value(__last));
+		cxx14::__pop_heap(__first, __last, __last, __cxx14_value, __comp);
 	}
 }
 

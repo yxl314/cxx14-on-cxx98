@@ -142,6 +142,7 @@ struct _Reference_wrapper_base<_Res(_T1)>
   typedef _T1 argument_type;
 };
 
+#if !CXX14_COMPILER_MSVC_BEFORE_1900
 template <typename _Res, typename _T1>
 struct _Reference_wrapper_base<_Res(_T1) const>
 {
@@ -162,6 +163,7 @@ struct _Reference_wrapper_base<_Res(_T1) const volatile>
   typedef _Res result_type;
   typedef _T1 argument_type;
 };
+#endif
 
 template <typename _Res, typename _T1, typename _T2>
 struct _Reference_wrapper_base<_Res(_T1, _T2)>
@@ -171,6 +173,7 @@ struct _Reference_wrapper_base<_Res(_T1, _T2)>
   typedef _T2 second_argument_type;
 };
 
+#if !CXX14_COMPILER_MSVC_BEFORE_1900
 template <typename _Res, typename _T1, typename _T2>
 struct _Reference_wrapper_base<_Res(_T1, _T2) const>
 {
@@ -194,6 +197,7 @@ struct _Reference_wrapper_base<_Res(_T1, _T2) const volatile>
   typedef _T1 first_argument_type;
   typedef _T2 second_argument_type;
 };
+#endif
 
 template <typename _Res, typename _T1>
 struct _Reference_wrapper_base<_Res (*)(_T1)>

@@ -9,7 +9,7 @@
 
 #include <cxx14/detail/platform/compiler/version.hpp>
 
-#if CXX14_COMPILER_GNU_BEFORE_4007
+#if CXX14_COMPILER_GNU_BEFORE_4007 || CXX14_COMPILER_MSVC_BEFORE_1900
 #  define CXX14_DETAIL_IS_FINAL(_Tp) 0
 #else
 #  define CXX14_DETAIL_IS_FINAL(_Tp) __is_final(_Tp)

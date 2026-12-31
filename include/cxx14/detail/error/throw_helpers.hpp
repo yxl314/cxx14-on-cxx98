@@ -61,7 +61,11 @@ __throw_out_of_range_fmt(const char *__fmt, ...)
 	char __buf[256];
 	va_list __ap;
 	va_start(__ap, __fmt);
+#if CXX14_COMPILER_MSVC_BEFORE_1900
+	::_vsnprintf_s(__buf, sizeof(__buf), sizeof(__buf) - 1, __fmt, __ap);
+#else
 	::std::vsnprintf(__buf, sizeof(__buf), __fmt, __ap);
+#endif
 	va_end(__ap);
 	CXX14_DETAIL_ERROR_THROW(::std::out_of_range(__buf));
 }

@@ -776,10 +776,10 @@ CXX14_LIST_NODE_ARGS_8(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)
       : _Base(_Node_alloc_type(__a))
       { _M_default_initialize(__n); }
 
-      list(size_type __n, const value_type& __value,
+      list(size_type __n, const value_type& __cxx14_value,
 	   const allocator_type& __a = allocator_type())
       : _Base(_Node_alloc_type(__a))
-      { _M_fill_initialize(__n, __value); }
+      { _M_fill_initialize(__n, __cxx14_value); }
 
       list(const list& __x)
       : _Base(_Node_alloc_traits::_S_select_on_copy(
@@ -1360,7 +1360,7 @@ CXX14_LIST_EMPLACE_8(CXX14_EMPLACE_NC, _A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)
       }
 
       void
-      remove(const _Tp& __value);
+      remove(const _Tp& __cxx14_value);
 
       template<typename _Predicate>
         void
@@ -1761,7 +1761,7 @@ namespace cxx14
   template<typename _Tp, typename _Alloc>
     void
     list<_Tp, _Alloc>::
-    remove(const value_type& __value)
+    remove(const value_type& __cxx14_value)
     {
       iterator __first = begin();
       iterator __last = end();
@@ -1770,9 +1770,9 @@ namespace cxx14
 	{
 	  iterator __next = __first;
 	  ++__next;
-	  if (*__first == __value)
+	  if (*__first == __cxx14_value)
 	    {
-	      if (cxx14::addressof(*__first) != cxx14::addressof(__value))
+	      if (cxx14::addressof(*__first) != cxx14::addressof(__cxx14_value))
 		_M_erase(__first);
 	      else
 		__extra = __first;

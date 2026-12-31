@@ -148,14 +148,14 @@ g_stats.alloc_calls = 0;
 TEST(MemoryCxx14VirtualFinal, FinalPointerThroughPointerTraits)
 {
   typedef cxx14::pointer_traits<FinalPtr<int> > PT;
-int __value = 41;
-  PT::pointer __fp = PT::pointer_to(__value);
-  EXPECT_TRUE(__fp.ptr == &__value);
+int __cxx14_value = 41;
+  PT::pointer __fp = PT::pointer_to(__cxx14_value);
+  EXPECT_TRUE(__fp.ptr == &__cxx14_value);
   EXPECT_EQ(*__fp.ptr, 41);
 
-int* __ip = cxx14::pointer_traits<int*>::pointer_to(__value);
+int* __ip = cxx14::pointer_traits<int*>::pointer_to(__cxx14_value);
   EXPECT_EQ(*__ip, 41);
-  EXPECT_TRUE(__ip == &__value);
+  EXPECT_TRUE(__ip == &__cxx14_value);
 }
 
 TEST(MemoryCxx14VirtualFinal, AllocateSharedWithFinalAllocatorAndFinalTarget)

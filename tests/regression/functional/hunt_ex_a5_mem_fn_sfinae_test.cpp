@@ -27,7 +27,7 @@ struct Widget : Base
   mutable int touches;
 
   Widget() : value(0), touches(0) {}
-  explicit Widget(int __value) : value(__value), touches(0) {}
+  explicit Widget(int __cxx14_value) : value(__cxx14_value), touches(0) {}
 
   int f0() { return value; }
   int f0c() const { return value; }

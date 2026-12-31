@@ -24,10 +24,10 @@ class fixed_category : public cxx14::error_category
 
   virtual const char *name() const throw() { return _M_name; }
 
-  virtual std::string message(int __value) const
+  virtual std::string message(int __cxx14_value) const
   {
     std::ostringstream __os;
-    __os << _M_prefix << ':' << __value;
+    __os << _M_prefix << ':' << __cxx14_value;
     return __os.str();
   }
 

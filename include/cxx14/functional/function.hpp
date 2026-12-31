@@ -138,9 +138,9 @@ enum _Manager_operation
 template <typename _Tp>
 struct _Simple_type_wrapper
 {
-  _Simple_type_wrapper(_Tp __value) : __value(__value) { }
+  _Simple_type_wrapper(_Tp __cxx14_value) : __cxx14_value(__cxx14_value) { }
 
-  _Tp __value;
+  _Tp __cxx14_value;
 };
 
 template <typename _Tp>
@@ -604,8 +604,12 @@ template <typename _F, typename _R>
 struct _Lvalue_call_probe_0<0, _F, _R>
 {
   template <typename _U>
+#if CXX14_COMPILER_MSVC_BEFORE_1900
+  static auto _S_test(int) -> decltype((declval<_U &>()(), char()));
+#else
   static char
   _S_test(char (*)[sizeof((declval<_U &>()(), 0))]);
+#endif
   template <typename _U>
   static char (&_S_test(...))[2];
   static const bool value = sizeof(_S_test<_F>(0)) == 1;
@@ -630,8 +634,12 @@ template <typename _F, typename _R>
 struct _Lvalue_call_probe_0<2, _F, _R>
 {
   template <typename _U>
+#if CXX14_COMPILER_MSVC_BEFORE_1900
+  static auto _S_test(int) -> decltype((declval<_U &>().get()(), char()));
+#else
   static char
   _S_test(char (*)[sizeof((declval<_U &>().get()(), 0))]);
+#endif
   template <typename _U>
   static char (&_S_test(...))[2];
   static const bool value = sizeof(_S_test<_F>(0)) == 1;
@@ -1309,8 +1317,12 @@ template <typename _F, typename _R, typename _A1>
 struct _Lvalue_call_probe_1<0, _F, _R, _A1>
 {
   template <typename _U>
+#if CXX14_COMPILER_MSVC_BEFORE_1900
+  static auto _S_test(int) -> decltype((declval<_U &>()(declval<typename _Lvalue_arg_probe<_A1>::type>()), char()));
+#else
   static char
   _S_test(char (*)[sizeof((declval<_U &>()(declval<typename _Lvalue_arg_probe<_A1>::type>()), 0))]);
+#endif
   template <typename _U>
   static char (&_S_test(...))[2];
   static const bool value = sizeof(_S_test<_F>(0)) == 1;
@@ -1337,8 +1349,12 @@ template <typename _F, typename _R, typename _A1>
 struct _Lvalue_call_probe_1<2, _F, _R, _A1>
 {
   template <typename _U>
+#if CXX14_COMPILER_MSVC_BEFORE_1900
+  static auto _S_test(int) -> decltype((declval<_U &>().get()(declval<typename _Lvalue_arg_probe<_A1>::type>()), char()));
+#else
   static char
   _S_test(char (*)[sizeof((declval<_U &>().get()(declval<typename _Lvalue_arg_probe<_A1>::type>()), 0))]);
+#endif
   template <typename _U>
   static char (&_S_test(...))[2];
   static const bool value = sizeof(_S_test<_F>(0)) == 1;
@@ -1444,8 +1460,12 @@ template <typename _F, typename _R, typename _A1, typename _A2>
 struct _Lvalue_call_probe_2<0, _F, _R, _A1, _A2>
 {
   template <typename _U>
+#if CXX14_COMPILER_MSVC_BEFORE_1900
+  static auto _S_test(int) -> decltype((declval<_U &>()(declval<typename _Lvalue_arg_probe<_A1>::type>(), declval<typename _Lvalue_arg_probe<_A2>::type>()), char()));
+#else
   static char
   _S_test(char (*)[sizeof((declval<_U &>()(declval<typename _Lvalue_arg_probe<_A1>::type>(), declval<typename _Lvalue_arg_probe<_A2>::type>()), 0))]);
+#endif
   template <typename _U>
   static char (&_S_test(...))[2];
   static const bool value = sizeof(_S_test<_F>(0)) == 1;
@@ -1472,8 +1492,12 @@ template <typename _F, typename _R, typename _A1, typename _A2>
 struct _Lvalue_call_probe_2<2, _F, _R, _A1, _A2>
 {
   template <typename _U>
+#if CXX14_COMPILER_MSVC_BEFORE_1900
+  static auto _S_test(int) -> decltype((declval<_U &>().get()(declval<typename _Lvalue_arg_probe<_A1>::type>(), declval<typename _Lvalue_arg_probe<_A2>::type>()), char()));
+#else
   static char
   _S_test(char (*)[sizeof((declval<_U &>().get()(declval<typename _Lvalue_arg_probe<_A1>::type>(), declval<typename _Lvalue_arg_probe<_A2>::type>()), 0))]);
+#endif
   template <typename _U>
   static char (&_S_test(...))[2];
   static const bool value = sizeof(_S_test<_F>(0)) == 1;
@@ -1579,8 +1603,12 @@ template <typename _F, typename _R, typename _A1, typename _A2, typename _A3>
 struct _Lvalue_call_probe_3<0, _F, _R, _A1, _A2, _A3>
 {
   template <typename _U>
+#if CXX14_COMPILER_MSVC_BEFORE_1900
+  static auto _S_test(int) -> decltype((declval<_U &>()(declval<typename _Lvalue_arg_probe<_A1>::type>(), declval<typename _Lvalue_arg_probe<_A2>::type>(), declval<typename _Lvalue_arg_probe<_A3>::type>()), char()));
+#else
   static char
   _S_test(char (*)[sizeof((declval<_U &>()(declval<typename _Lvalue_arg_probe<_A1>::type>(), declval<typename _Lvalue_arg_probe<_A2>::type>(), declval<typename _Lvalue_arg_probe<_A3>::type>()), 0))]);
+#endif
   template <typename _U>
   static char (&_S_test(...))[2];
   static const bool value = sizeof(_S_test<_F>(0)) == 1;
@@ -1607,8 +1635,12 @@ template <typename _F, typename _R, typename _A1, typename _A2, typename _A3>
 struct _Lvalue_call_probe_3<2, _F, _R, _A1, _A2, _A3>
 {
   template <typename _U>
+#if CXX14_COMPILER_MSVC_BEFORE_1900
+  static auto _S_test(int) -> decltype((declval<_U &>().get()(declval<typename _Lvalue_arg_probe<_A1>::type>(), declval<typename _Lvalue_arg_probe<_A2>::type>(), declval<typename _Lvalue_arg_probe<_A3>::type>()), char()));
+#else
   static char
   _S_test(char (*)[sizeof((declval<_U &>().get()(declval<typename _Lvalue_arg_probe<_A1>::type>(), declval<typename _Lvalue_arg_probe<_A2>::type>(), declval<typename _Lvalue_arg_probe<_A3>::type>()), 0))]);
+#endif
   template <typename _U>
   static char (&_S_test(...))[2];
   static const bool value = sizeof(_S_test<_F>(0)) == 1;
@@ -1714,8 +1746,12 @@ template <typename _F, typename _R, typename _A1, typename _A2, typename _A3, ty
 struct _Lvalue_call_probe_4<0, _F, _R, _A1, _A2, _A3, _A4>
 {
   template <typename _U>
+#if CXX14_COMPILER_MSVC_BEFORE_1900
+  static auto _S_test(int) -> decltype((declval<_U &>()(declval<typename _Lvalue_arg_probe<_A1>::type>(), declval<typename _Lvalue_arg_probe<_A2>::type>(), declval<typename _Lvalue_arg_probe<_A3>::type>(), declval<typename _Lvalue_arg_probe<_A4>::type>()), char()));
+#else
   static char
   _S_test(char (*)[sizeof((declval<_U &>()(declval<typename _Lvalue_arg_probe<_A1>::type>(), declval<typename _Lvalue_arg_probe<_A2>::type>(), declval<typename _Lvalue_arg_probe<_A3>::type>(), declval<typename _Lvalue_arg_probe<_A4>::type>()), 0))]);
+#endif
   template <typename _U>
   static char (&_S_test(...))[2];
   static const bool value = sizeof(_S_test<_F>(0)) == 1;
@@ -1742,8 +1778,12 @@ template <typename _F, typename _R, typename _A1, typename _A2, typename _A3, ty
 struct _Lvalue_call_probe_4<2, _F, _R, _A1, _A2, _A3, _A4>
 {
   template <typename _U>
+#if CXX14_COMPILER_MSVC_BEFORE_1900
+  static auto _S_test(int) -> decltype((declval<_U &>().get()(declval<typename _Lvalue_arg_probe<_A1>::type>(), declval<typename _Lvalue_arg_probe<_A2>::type>(), declval<typename _Lvalue_arg_probe<_A3>::type>(), declval<typename _Lvalue_arg_probe<_A4>::type>()), char()));
+#else
   static char
   _S_test(char (*)[sizeof((declval<_U &>().get()(declval<typename _Lvalue_arg_probe<_A1>::type>(), declval<typename _Lvalue_arg_probe<_A2>::type>(), declval<typename _Lvalue_arg_probe<_A3>::type>(), declval<typename _Lvalue_arg_probe<_A4>::type>()), 0))]);
+#endif
   template <typename _U>
   static char (&_S_test(...))[2];
   static const bool value = sizeof(_S_test<_F>(0)) == 1;
@@ -1849,8 +1889,12 @@ template <typename _F, typename _R, typename _A1, typename _A2, typename _A3, ty
 struct _Lvalue_call_probe_5<0, _F, _R, _A1, _A2, _A3, _A4, _A5>
 {
   template <typename _U>
+#if CXX14_COMPILER_MSVC_BEFORE_1900
+  static auto _S_test(int) -> decltype((declval<_U &>()(declval<typename _Lvalue_arg_probe<_A1>::type>(), declval<typename _Lvalue_arg_probe<_A2>::type>(), declval<typename _Lvalue_arg_probe<_A3>::type>(), declval<typename _Lvalue_arg_probe<_A4>::type>(), declval<typename _Lvalue_arg_probe<_A5>::type>()), char()));
+#else
   static char
   _S_test(char (*)[sizeof((declval<_U &>()(declval<typename _Lvalue_arg_probe<_A1>::type>(), declval<typename _Lvalue_arg_probe<_A2>::type>(), declval<typename _Lvalue_arg_probe<_A3>::type>(), declval<typename _Lvalue_arg_probe<_A4>::type>(), declval<typename _Lvalue_arg_probe<_A5>::type>()), 0))]);
+#endif
   template <typename _U>
   static char (&_S_test(...))[2];
   static const bool value = sizeof(_S_test<_F>(0)) == 1;
@@ -1877,8 +1921,12 @@ template <typename _F, typename _R, typename _A1, typename _A2, typename _A3, ty
 struct _Lvalue_call_probe_5<2, _F, _R, _A1, _A2, _A3, _A4, _A5>
 {
   template <typename _U>
+#if CXX14_COMPILER_MSVC_BEFORE_1900
+  static auto _S_test(int) -> decltype((declval<_U &>().get()(declval<typename _Lvalue_arg_probe<_A1>::type>(), declval<typename _Lvalue_arg_probe<_A2>::type>(), declval<typename _Lvalue_arg_probe<_A3>::type>(), declval<typename _Lvalue_arg_probe<_A4>::type>(), declval<typename _Lvalue_arg_probe<_A5>::type>()), char()));
+#else
   static char
   _S_test(char (*)[sizeof((declval<_U &>().get()(declval<typename _Lvalue_arg_probe<_A1>::type>(), declval<typename _Lvalue_arg_probe<_A2>::type>(), declval<typename _Lvalue_arg_probe<_A3>::type>(), declval<typename _Lvalue_arg_probe<_A4>::type>(), declval<typename _Lvalue_arg_probe<_A5>::type>()), 0))]);
+#endif
   template <typename _U>
   static char (&_S_test(...))[2];
   static const bool value = sizeof(_S_test<_F>(0)) == 1;
@@ -1984,8 +2032,12 @@ template <typename _F, typename _R, typename _A1, typename _A2, typename _A3, ty
 struct _Lvalue_call_probe_6<0, _F, _R, _A1, _A2, _A3, _A4, _A5, _A6>
 {
   template <typename _U>
+#if CXX14_COMPILER_MSVC_BEFORE_1900
+  static auto _S_test(int) -> decltype((declval<_U &>()(declval<typename _Lvalue_arg_probe<_A1>::type>(), declval<typename _Lvalue_arg_probe<_A2>::type>(), declval<typename _Lvalue_arg_probe<_A3>::type>(), declval<typename _Lvalue_arg_probe<_A4>::type>(), declval<typename _Lvalue_arg_probe<_A5>::type>(), declval<typename _Lvalue_arg_probe<_A6>::type>()), char()));
+#else
   static char
   _S_test(char (*)[sizeof((declval<_U &>()(declval<typename _Lvalue_arg_probe<_A1>::type>(), declval<typename _Lvalue_arg_probe<_A2>::type>(), declval<typename _Lvalue_arg_probe<_A3>::type>(), declval<typename _Lvalue_arg_probe<_A4>::type>(), declval<typename _Lvalue_arg_probe<_A5>::type>(), declval<typename _Lvalue_arg_probe<_A6>::type>()), 0))]);
+#endif
   template <typename _U>
   static char (&_S_test(...))[2];
   static const bool value = sizeof(_S_test<_F>(0)) == 1;
@@ -2012,8 +2064,12 @@ template <typename _F, typename _R, typename _A1, typename _A2, typename _A3, ty
 struct _Lvalue_call_probe_6<2, _F, _R, _A1, _A2, _A3, _A4, _A5, _A6>
 {
   template <typename _U>
+#if CXX14_COMPILER_MSVC_BEFORE_1900
+  static auto _S_test(int) -> decltype((declval<_U &>().get()(declval<typename _Lvalue_arg_probe<_A1>::type>(), declval<typename _Lvalue_arg_probe<_A2>::type>(), declval<typename _Lvalue_arg_probe<_A3>::type>(), declval<typename _Lvalue_arg_probe<_A4>::type>(), declval<typename _Lvalue_arg_probe<_A5>::type>(), declval<typename _Lvalue_arg_probe<_A6>::type>()), char()));
+#else
   static char
   _S_test(char (*)[sizeof((declval<_U &>().get()(declval<typename _Lvalue_arg_probe<_A1>::type>(), declval<typename _Lvalue_arg_probe<_A2>::type>(), declval<typename _Lvalue_arg_probe<_A3>::type>(), declval<typename _Lvalue_arg_probe<_A4>::type>(), declval<typename _Lvalue_arg_probe<_A5>::type>(), declval<typename _Lvalue_arg_probe<_A6>::type>()), 0))]);
+#endif
   template <typename _U>
   static char (&_S_test(...))[2];
   static const bool value = sizeof(_S_test<_F>(0)) == 1;
@@ -2119,8 +2175,12 @@ template <typename _F, typename _R, typename _A1, typename _A2, typename _A3, ty
 struct _Lvalue_call_probe_7<0, _F, _R, _A1, _A2, _A3, _A4, _A5, _A6, _A7>
 {
   template <typename _U>
+#if CXX14_COMPILER_MSVC_BEFORE_1900
+  static auto _S_test(int) -> decltype((declval<_U &>()(declval<typename _Lvalue_arg_probe<_A1>::type>(), declval<typename _Lvalue_arg_probe<_A2>::type>(), declval<typename _Lvalue_arg_probe<_A3>::type>(), declval<typename _Lvalue_arg_probe<_A4>::type>(), declval<typename _Lvalue_arg_probe<_A5>::type>(), declval<typename _Lvalue_arg_probe<_A6>::type>(), declval<typename _Lvalue_arg_probe<_A7>::type>()), char()));
+#else
   static char
   _S_test(char (*)[sizeof((declval<_U &>()(declval<typename _Lvalue_arg_probe<_A1>::type>(), declval<typename _Lvalue_arg_probe<_A2>::type>(), declval<typename _Lvalue_arg_probe<_A3>::type>(), declval<typename _Lvalue_arg_probe<_A4>::type>(), declval<typename _Lvalue_arg_probe<_A5>::type>(), declval<typename _Lvalue_arg_probe<_A6>::type>(), declval<typename _Lvalue_arg_probe<_A7>::type>()), 0))]);
+#endif
   template <typename _U>
   static char (&_S_test(...))[2];
   static const bool value = sizeof(_S_test<_F>(0)) == 1;
@@ -2147,8 +2207,12 @@ template <typename _F, typename _R, typename _A1, typename _A2, typename _A3, ty
 struct _Lvalue_call_probe_7<2, _F, _R, _A1, _A2, _A3, _A4, _A5, _A6, _A7>
 {
   template <typename _U>
+#if CXX14_COMPILER_MSVC_BEFORE_1900
+  static auto _S_test(int) -> decltype((declval<_U &>().get()(declval<typename _Lvalue_arg_probe<_A1>::type>(), declval<typename _Lvalue_arg_probe<_A2>::type>(), declval<typename _Lvalue_arg_probe<_A3>::type>(), declval<typename _Lvalue_arg_probe<_A4>::type>(), declval<typename _Lvalue_arg_probe<_A5>::type>(), declval<typename _Lvalue_arg_probe<_A6>::type>(), declval<typename _Lvalue_arg_probe<_A7>::type>()), char()));
+#else
   static char
   _S_test(char (*)[sizeof((declval<_U &>().get()(declval<typename _Lvalue_arg_probe<_A1>::type>(), declval<typename _Lvalue_arg_probe<_A2>::type>(), declval<typename _Lvalue_arg_probe<_A3>::type>(), declval<typename _Lvalue_arg_probe<_A4>::type>(), declval<typename _Lvalue_arg_probe<_A5>::type>(), declval<typename _Lvalue_arg_probe<_A6>::type>(), declval<typename _Lvalue_arg_probe<_A7>::type>()), 0))]);
+#endif
   template <typename _U>
   static char (&_S_test(...))[2];
   static const bool value = sizeof(_S_test<_F>(0)) == 1;
@@ -2254,8 +2318,12 @@ template <typename _F, typename _R, typename _A1, typename _A2, typename _A3, ty
 struct _Lvalue_call_probe_8<0, _F, _R, _A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8>
 {
   template <typename _U>
+#if CXX14_COMPILER_MSVC_BEFORE_1900
+  static auto _S_test(int) -> decltype((declval<_U &>()(declval<typename _Lvalue_arg_probe<_A1>::type>(), declval<typename _Lvalue_arg_probe<_A2>::type>(), declval<typename _Lvalue_arg_probe<_A3>::type>(), declval<typename _Lvalue_arg_probe<_A4>::type>(), declval<typename _Lvalue_arg_probe<_A5>::type>(), declval<typename _Lvalue_arg_probe<_A6>::type>(), declval<typename _Lvalue_arg_probe<_A7>::type>(), declval<typename _Lvalue_arg_probe<_A8>::type>()), char()));
+#else
   static char
   _S_test(char (*)[sizeof((declval<_U &>()(declval<typename _Lvalue_arg_probe<_A1>::type>(), declval<typename _Lvalue_arg_probe<_A2>::type>(), declval<typename _Lvalue_arg_probe<_A3>::type>(), declval<typename _Lvalue_arg_probe<_A4>::type>(), declval<typename _Lvalue_arg_probe<_A5>::type>(), declval<typename _Lvalue_arg_probe<_A6>::type>(), declval<typename _Lvalue_arg_probe<_A7>::type>(), declval<typename _Lvalue_arg_probe<_A8>::type>()), 0))]);
+#endif
   template <typename _U>
   static char (&_S_test(...))[2];
   static const bool value = sizeof(_S_test<_F>(0)) == 1;
@@ -2282,8 +2350,12 @@ template <typename _F, typename _R, typename _A1, typename _A2, typename _A3, ty
 struct _Lvalue_call_probe_8<2, _F, _R, _A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8>
 {
   template <typename _U>
+#if CXX14_COMPILER_MSVC_BEFORE_1900
+  static auto _S_test(int) -> decltype((declval<_U &>().get()(declval<typename _Lvalue_arg_probe<_A1>::type>(), declval<typename _Lvalue_arg_probe<_A2>::type>(), declval<typename _Lvalue_arg_probe<_A3>::type>(), declval<typename _Lvalue_arg_probe<_A4>::type>(), declval<typename _Lvalue_arg_probe<_A5>::type>(), declval<typename _Lvalue_arg_probe<_A6>::type>(), declval<typename _Lvalue_arg_probe<_A7>::type>(), declval<typename _Lvalue_arg_probe<_A8>::type>()), char()));
+#else
   static char
   _S_test(char (*)[sizeof((declval<_U &>().get()(declval<typename _Lvalue_arg_probe<_A1>::type>(), declval<typename _Lvalue_arg_probe<_A2>::type>(), declval<typename _Lvalue_arg_probe<_A3>::type>(), declval<typename _Lvalue_arg_probe<_A4>::type>(), declval<typename _Lvalue_arg_probe<_A5>::type>(), declval<typename _Lvalue_arg_probe<_A6>::type>(), declval<typename _Lvalue_arg_probe<_A7>::type>(), declval<typename _Lvalue_arg_probe<_A8>::type>()), 0))]);
+#endif
   template <typename _U>
   static char (&_S_test(...))[2];
   static const bool value = sizeof(_S_test<_F>(0)) == 1;
@@ -4370,13 +4442,13 @@ public:
   static _Functor*
   _M_get_pmf(const _Any_data& __functor)
   {
-    return &_Base::_M_get_pointer(__functor)->__value;
+    return &_Base::_M_get_pointer(__functor)->__cxx14_value;
   }
 
   static _Functor
   _M_get_pm(const _Any_data& __functor)
   {
-    return _Base::_M_get_pointer(__functor)->__value;
+    return _Base::_M_get_pointer(__functor)->__cxx14_value;
   }
 };
 

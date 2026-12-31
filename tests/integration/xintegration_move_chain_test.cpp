@@ -75,7 +75,7 @@ struct Payload
 
   int value;
 
-  explicit Payload(int __value) : value(__value) { ++live; }
+  explicit Payload(int __cxx14_value) : value(__cxx14_value) { ++live; }
   ~Payload() { --live; }
 };
 

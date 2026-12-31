@@ -26,14 +26,14 @@ enum condition_enum
   condition_nine = 9
 };
 
-inline cxx14::error_code make_error_code(code_enum __value)
+inline cxx14::error_code make_error_code(code_enum __cxx14_value)
 {
-  return cxx14::error_code(static_cast<int>(__value), cxx14::generic_category());
+  return cxx14::error_code(static_cast<int>(__cxx14_value), cxx14::generic_category());
 }
 
-inline cxx14::error_condition make_error_condition(condition_enum __value)
+inline cxx14::error_condition make_error_condition(condition_enum __cxx14_value)
 {
-  return cxx14::error_condition(static_cast<int>(__value), cxx14::generic_category());
+  return cxx14::error_condition(static_cast<int>(__cxx14_value), cxx14::generic_category());
 }
 
 struct errc_mapping

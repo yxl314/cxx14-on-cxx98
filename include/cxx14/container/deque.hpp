@@ -96,7 +96,7 @@ struct __has_tag_assign
   struct __tag_assign_yes { char _M_pad[2]; };
   struct __tag_assign_no { char _M_pad; };
 
-#if !CXX14_COMPILER_HAS_DEPENDENT_SFINAE_IN_PARAMETER
+#if !CXX14_COMPILER_HAS_DEPENDENT_SFINAE_IN_PARAMETER && !CXX14_COMPILER_MSVC_BEFORE_1900
   template <typename _Up>
   static auto test(int)
     -> decltype(*(_Up *)0 = *(const cxx14::tag<_Up> *)0, __tag_assign_yes());
@@ -1170,10 +1170,10 @@ __alloc_on_swap(_Alloc& __one, _Alloc& __two)
       : _Base(__a, __n)
       { _M_default_initialize(); }
 
-      deque(size_type __n, const value_type& __value,
+      deque(size_type __n, const value_type& __cxx14_value,
 	    const allocator_type& __a = allocator_type())
       : _Base(__a, __n)
-      { _M_fill_initialize(__value); }
+      { _M_fill_initialize(__cxx14_value); }
 
       deque(const deque& __x)
       : _Base(_Alloc_traits::select_on_container_copy_construction(__x._M_get_Tp_allocator()),
@@ -2412,7 +2412,7 @@ __alloc_on_swap(_Alloc& __one, _Alloc& __two)
         _M_range_initialize(_ForwardIterator __first, _ForwardIterator __last,
 			    cxx14::forward_iterator_tag);
       void
-      _M_fill_initialize(const value_type& __value);
+      _M_fill_initialize(const value_type& __cxx14_value);
 
       void
       _M_default_initialize();
@@ -2929,7 +2929,7 @@ __alloc_on_swap(_Alloc& __one, _Alloc& __two)
   template <typename _Tp, typename _Alloc>
     void
     deque<_Tp, _Alloc>::
-    _M_fill_initialize(const value_type& __value)
+    _M_fill_initialize(const value_type& __cxx14_value)
     {
       _Map_pointer __cur;
       try
@@ -2938,10 +2938,10 @@ __alloc_on_swap(_Alloc& __one, _Alloc& __two)
 	       __cur < this->_M_impl._M_finish._M_node;
 	       ++__cur)
             __deque_detail::__uninitialized_fill_a(*__cur, *__cur + _S_buffer_size(),
-					__value, _M_get_Tp_allocator());
+					__cxx14_value, _M_get_Tp_allocator());
           __deque_detail::__uninitialized_fill_a(this->_M_impl._M_finish._M_first,
 				      this->_M_impl._M_finish._M_cur,
-				      __value, _M_get_Tp_allocator());
+				      __cxx14_value, _M_get_Tp_allocator());
         }
       catch(...)
         {
@@ -3542,21 +3542,21 @@ __alloc_on_swap(_Alloc& __one, _Alloc& __two)
   template<typename _Tp>
     void
     fill(const _Deque_iterator<_Tp, _Tp&, _Tp*>& __first,
-	 const _Deque_iterator<_Tp, _Tp&, _Tp*>& __last, const _Tp& __value)
+	 const _Deque_iterator<_Tp, _Tp&, _Tp*>& __last, const _Tp& __cxx14_value)
     {
       typedef typename _Deque_iterator<_Tp, _Tp&, _Tp*>::_Self _Self;
 
       for (typename _Self::_Map_pointer __node = __first._M_node + 1;
            __node < __last._M_node; ++__node)
-	cxx14::fill(*__node, *__node + _Self::_S_buffer_size(), __value);
+	cxx14::fill(*__node, *__node + _Self::_S_buffer_size(), __cxx14_value);
 
       if (__first._M_node != __last._M_node)
 	{
-	  cxx14::fill(__first._M_cur, __first._M_last, __value);
-	  cxx14::fill(__last._M_first, __last._M_cur, __value);
+	  cxx14::fill(__first._M_cur, __first._M_last, __cxx14_value);
+	  cxx14::fill(__last._M_first, __last._M_cur, __cxx14_value);
 	}
       else
-	cxx14::fill(__first._M_cur, __last._M_cur, __value);
+	cxx14::fill(__first._M_cur, __last._M_cur, __cxx14_value);
     }
 
   template<typename _Tp>

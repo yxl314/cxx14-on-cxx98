@@ -31,9 +31,9 @@ class counting_category : public cxx14::error_category
   virtual ~counting_category() throw() { ++derived_dtor_count(); }
 
   virtual const char *name() const throw() { return _M_name; }
-  virtual std::string message(int __value) const
+  virtual std::string message(int __cxx14_value) const
   {
-    return std::string("counting:") + char('0' + (__value % 10));
+    return std::string("counting:") + char('0' + (__cxx14_value % 10));
   }
 
  private:

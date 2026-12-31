@@ -188,8 +188,9 @@ struct width_ops<8>
 		return _v;
 #else
 		_ReadWriteBarrier();
-		u_t _v = bit_cast<u_t>(__iso_volatile_load64(
-		    reinterpret_cast<const volatile __int64*>(_p)));
+		const volatile s_t* _cp = reinterpret_cast<const volatile s_t*>(_p);
+		u_t _v = bit_cast<u_t>(_InterlockedCompareExchange64(
+		    const_cast<volatile s_t*>(_cp), 0, 0));
 		_ReadWriteBarrier();
 		return _v;
 #endif
