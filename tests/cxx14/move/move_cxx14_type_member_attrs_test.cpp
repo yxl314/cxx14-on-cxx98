@@ -260,8 +260,10 @@ TEST(MoveTypeMemberAttrs, CarrierAndTraitRuntimeSurface)
 
 TEST(MoveTypeMemberAttrs, TagVoidPlaceholderTraitFacts)
 {
-	cxx14::tag<void>* unused_pointer = 0;
-	EXPECT_TRUE(unused_pointer == 0);
+	EXPECT_TRUE(cxx14::is_tag<cxx14::tag<void> >::value);
+	EXPECT_FALSE(cxx14::is_rvalue<cxx14::tag<void> >::value);
+	EXPECT_EQ(1u, sizeof(cxx14::tag<void>));
+	EXPECT_TRUE(cxx14::is_tag<cxx14::tag<int> >::value);
 }
 
 }

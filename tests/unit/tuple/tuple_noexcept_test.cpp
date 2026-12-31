@@ -243,8 +243,8 @@ TEST(TupleNoexcept, EmptyTupleSwapCarriesNonThrowingSpec)
 
   cxx14::tuple<> a;
   cxx14::tuple<> b;
-  (a.*p_swap)(b);
-  (b.*p_swap)(a);
+  EXPECT_NO_THROW((a.*p_swap)(b));
+  EXPECT_NO_THROW((b.*p_swap)(a));
   EXPECT_EQ(1u, sizeof(cxx14::tuple<>));
 }
 

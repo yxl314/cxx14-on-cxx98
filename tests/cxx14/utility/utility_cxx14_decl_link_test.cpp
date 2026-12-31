@@ -114,8 +114,8 @@ TEST(UtilityCxx14DeclLink, PiecewiseConstructTypeTraitsMatchStd)
 
 dl_pwc local_tag;
   const dl_pwc &const_ref = cxx14::piecewise_construct;
-  EXPECT_EQ(static_cast<const void *>(&local_tag),
-            static_cast<const void *>(&local_tag));
+  EXPECT_NE(&tag_default, &local_tag);
+  EXPECT_EQ(typeid(dl_pwc), typeid(local_tag));
   EXPECT_NE(static_cast<const void *>(0), static_cast<const void *>(&const_ref));
   EXPECT_NE(static_cast<const void *>(0),
             static_cast<const void *>(&cxx14::piecewise_construct));

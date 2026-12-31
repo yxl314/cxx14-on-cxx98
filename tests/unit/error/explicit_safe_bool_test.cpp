@@ -255,8 +255,8 @@ TEST(ErrorExplicitSafeBool, ErrcScopedEnumBoundary)
 
   int raw = cxx14::errc::bad_file_descriptor;
   EXPECT_EQ(static_cast<int>(cxx14::errc::bad_file_descriptor), raw);
-  EXPECT_TRUE(cxx14::errc::bad_file_descriptor ==
-              cxx14::errc::bad_file_descriptor);
+  EXPECT_TRUE(cxx14::errc::bad_file_descriptor !=
+              cxx14::errc::operation_canceled);
 }
 
 TEST(ErrorExplicitSafeBool, ExceptionPtrMoveCarrierAndTraits)

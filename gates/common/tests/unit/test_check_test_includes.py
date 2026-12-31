@@ -51,7 +51,7 @@ def test_scan_clean_tree(tmp_path):
         "#include <{pkg}/{pkg}.hpp>\n"
         "#include <{pkg}/version.hpp>\n"
         "#include <{pkg}/demo/demo.hpp>\n"
-        '#include "{pkg}/demo/extra.hpp"\n'
+        '#include "{pkg}/demo/demo.hpp"\n'
         "#include <vector>\n"
         "#include <other/x.hpp>\n"
     ).format(pkg=PKG))
@@ -59,8 +59,18 @@ def test_scan_clean_tree(tmp_path):
     bad, total, allowed = check_test_includes.scan(
         root, os.path.join(root, "include"), os.path.join(root, "tests"))
     assert bad == []
-    assert total == 3
+    assert total == 4
     assert "%s/demo/demo.hpp" % PKG in allowed
+
+
+def test_scan_flags_quoted_fine_header(tmp_path):
+    root = _repo(tmp_path)
+    _write(os.path.join(root, "tests", "quoted_test.cpp"),
+           '#include "%s/demo/extra.hpp"\n' % PKG)
+    bad, total, _allowed = check_test_includes.scan(
+        root, os.path.join(root, "include"), os.path.join(root, "tests"))
+    assert bad == [("tests/quoted_test.cpp", 1, "%s/demo/extra.hpp" % PKG)]
+    assert total == 1
 
 
 def test_scan_flags_fine_header_with_lineno(tmp_path):
@@ -164,6 +174,21 @@ def test_main_selftest_flag(capsys, monkeypatch):
 
 def test_script_entry_point_as_main(tmp_path):
     root = _repo(tmp_path)
+    _write(os.path.join(root, "tests", "ok_test.cpp"), "// ok\n")
     script = os.path.join(check_test_includes._HERE,
                           "check_test_includes.py")
     assert _run_script_as_main(script, ["--repo", root]) == 0
+
+
+def test_main_missing_roots_exit_2(tmp_path, capsys, monkeypatch):
+    empty = os.path.join(str(tmp_path), "empty")
+    os.makedirs(empty)
+    monkeypatch.setattr(sys, "argv",
+                        ["check_test_includes.py", "--repo", empty])
+    assert check_test_includes.main() == 2
+    assert "找不到头文件根目录" in capsys.readouterr().out
+    root = _repo(tmp_path)
+    monkeypatch.setattr(sys, "argv",
+                        ["check_test_includes.py", "--repo", root])
+    assert check_test_includes.main() == 2
+    assert "找不到测试根目录" in capsys.readouterr().out

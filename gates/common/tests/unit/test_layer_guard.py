@@ -81,12 +81,13 @@ def test_include_root_ok(tmp_path):
         str(repo / "include"))
 
 
-def test_include_root_missing(tmp_path):
+def test_include_root_missing(tmp_path, capsys):
     repo = tmp_path / "no-include"
     repo.mkdir()
     with pytest.raises(SystemExit) as exc:
         layer_guard.include_root(str(repo))
-    assert "include/" in str(exc.value)
+    assert exc.value.code == 2
+    assert "include/" in capsys.readouterr().err
 
 
 def test_load_rules_explicit(tmp_path):
@@ -96,17 +97,19 @@ def test_load_rules_explicit(tmp_path):
     assert loaded["rules"][0]["id"] == "L8_public_to_platform_internal"
 
 
-def test_load_rules_missing_file(tmp_path):
+def test_load_rules_missing_file(tmp_path, capsys):
     with pytest.raises(SystemExit) as exc:
         layer_guard.load_rules(str(tmp_path), str(tmp_path / "nope.json"))
-    assert "找不到规则文件" in str(exc.value)
+    assert exc.value.code == 2
+    assert "找不到规则文件" in capsys.readouterr().err
 
 
-def test_load_rules_missing_keys(tmp_path):
+def test_load_rules_missing_keys(tmp_path, capsys):
     rules_path = _write(tmp_path / "rules.json", json.dumps({"version": 1}))
     with pytest.raises(SystemExit) as exc:
         layer_guard.load_rules(str(tmp_path), rules_path)
-    assert "缺少字段" in str(exc.value)
+    assert exc.value.code == 2
+    assert "缺少字段" in capsys.readouterr().err
 
 
 def test_parse_includes_basic():

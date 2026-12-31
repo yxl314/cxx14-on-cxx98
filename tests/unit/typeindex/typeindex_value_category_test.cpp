@@ -95,12 +95,12 @@ TEST(TypeIndexValueCategory, RvalueNameAndHashCode)
   const char *rvalue_name = value_category_index(alpha).name();
   EXPECT_TRUE(rvalue_name != 0);
   EXPECT_STREQ(alpha.name(), rvalue_name);
-  EXPECT_EQ(value_category_index(alpha).hash_code(),
+  const value_category_index alpha_index(alpha);
+  EXPECT_EQ(alpha_index.hash_code(),
             value_category_index(alpha).hash_code());
-  EXPECT_EQ(value_category_index(alpha).hash_code(),
-            value_category_index(alpha).hash_code());
-  EXPECT_STREQ(value_category_index(alpha).name(),
-               value_category_index(alpha).name());
+  EXPECT_EQ(alpha_index.hash_code(),
+            value_category_hash()(value_category_index(alpha)));
+  EXPECT_STREQ(alpha.name(), value_category_index(alpha).name());
 
   const char *kept = value_category_index(alpha).name();
   EXPECT_STREQ(alpha.name(), kept);

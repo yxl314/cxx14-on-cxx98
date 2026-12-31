@@ -71,7 +71,7 @@ def test_negative_rel_from_profile():
     assert rnt.negative_rel() == "tests/negative"
 
 
-def test_negative_rel_missing_profile_key(monkeypatch):
+def test_negative_rel_missing_profile_key(monkeypatch, capsys):
     class _Prof:
         path = "/tmp/p.json"
         name = "p"
@@ -82,7 +82,8 @@ def test_negative_rel_missing_profile_key(monkeypatch):
     monkeypatch.setattr(rnt, "PROF", _Prof())
     with pytest.raises(SystemExit) as exc:
         rnt.negative_rel()
-    assert "negative_dir" in str(exc.value)
+    assert exc.value.code == rnt.EXIT_USAGE
+    assert "negative_dir" in capsys.readouterr().out
 
 
 def test_lint_expect_clean_and_banned():
@@ -652,15 +653,27 @@ def test_main_compiler_missing(cli_env, capsys):
 
 def test_main_repo_resolution_failure(cli_env, capsys):
     assert rnt.main(["--repo", "/definitely/not/a/repo"]) == rnt.EXIT_USAGE
-    assert "ERROR" in capsys.readouterr().out
+    assert "ERROR" in capsys.readouterr().err
     cli_env.setattr(rnt, "default_repo", lambda: "/definitely/not/a/repo")
     assert rnt.main([]) == rnt.EXIT_USAGE
 
 
 def test_main_no_cases(cli_env, tmp_path, capsys):
     root = _mk_repo(tmp_path)
-    assert rnt.main(["--repo", root]) == rnt.EXIT_OK
-    assert "负向用例: 0 项" in capsys.readouterr().out
+    assert rnt.main(["--repo", root]) == rnt.EXIT_USAGE
+    assert "负向用例目录不存在" in capsys.readouterr().out
+    os.makedirs(os.path.join(root, "tests", "negative"))
+    assert rnt.main(["--repo", root]) == rnt.EXIT_FAIL
+    assert "拒绝空集 PASS" in capsys.readouterr().out
+    assert rnt.main(["--repo", root, "--filter", "nope"]) == rnt.EXIT_OK
+    assert "无匹配用例" in capsys.readouterr().out
+
+
+def test_report_strict_c(capsys):
+    rows = [{"rel": "demo/u.cpp", "status": rnt.UNSUPPORTED,
+             "detail": "NEG-REQ 未满足"}]
+    assert rnt.report(rows) == rnt.EXIT_OK
+    assert rnt.report(rows, strict_c=True) == rnt.EXIT_FAIL
 
 
 def test_main_list_cases(cli_env, tmp_path, capsys):
@@ -669,6 +682,23 @@ def test_main_list_cases(cli_env, tmp_path, capsys):
     out = capsys.readouterr().out
     assert "NEG-LINE=" in out
     assert "共 1 项" in out
+
+
+def test_main_strict_c_flag(cli_env, tmp_path, capsys):
+    root = _mk_repo(tmp_path, cases=[("demo/ok.cpp", GOOD_CASE)])
+    seen = {}
+
+    def _run_cases(cases, ctx, jobs):
+        return [{"rel": c["rel"], "status": rnt.UNSUPPORTED,
+                 "detail": "NEG-REQ 未满足"} for c in cases]
+
+    cli_env.setattr(rnt, "run_cases", _run_cases)
+    assert rnt.main(["--repo", root]) == rnt.EXIT_OK
+    cli_env.setattr(rnt, "report",
+                    lambda rows, strict_c=False: seen.setdefault(
+                        "strict_c", strict_c) and rnt.EXIT_OK)
+    assert rnt.main(["--repo", root, "--strict-c"]) == rnt.EXIT_OK
+    assert "strict_c" in seen
 
 
 def test_main_normal_run_with_options(cli_env, tmp_path, capsys):

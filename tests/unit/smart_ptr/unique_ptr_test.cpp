@@ -193,6 +193,16 @@ TEST(UniquePtr, converting_move)
   EXPECT_EQ(20, assigned->base_value);
 }
 
+TEST(UniquePtr, tag_deleter_construction)
+{
+  del_stats stats;
+  int_deleter deleter(&stats);
+  cxx14::unique_ptr<int, int_deleter> p(
+      new int(4), cxx14::tag<int_deleter>(deleter));
+  EXPECT_EQ(4, *p);
+  EXPECT_EQ(&stats, p.get_deleter().stats);
+}
+
 TEST(UniquePtr, destructor_releases_owned_object)
 {
   tracked::reset();

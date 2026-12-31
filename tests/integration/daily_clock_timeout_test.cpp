@@ -168,9 +168,11 @@ TEST(DailyClockTimeout, SystemClockTimestampAndComparison)
 {
   const cxx14::chrono::system_clock::time_point first =
     cxx14::chrono::system_clock::now();
-  const cxx14::chrono::system_clock::time_point second =
-    cxx14::chrono::system_clock::now();
-  EXPECT_TRUE(first <= first);
-  EXPECT_TRUE(first <= second);
-  EXPECT_GE(second.time_since_epoch().count(), 0);
+  EXPECT_NE(0, first.time_since_epoch().count());
+  const cxx14::chrono::steady_clock::time_point steady_first =
+    cxx14::chrono::steady_clock::now();
+  const cxx14::chrono::steady_clock::time_point steady_second =
+    cxx14::chrono::steady_clock::now();
+  EXPECT_TRUE(steady_first <= steady_second);
+  EXPECT_EQ(0, (steady_second - steady_second).count());
 }

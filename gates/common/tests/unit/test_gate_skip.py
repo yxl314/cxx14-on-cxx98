@@ -109,3 +109,17 @@ def test_script_entrypoint_exits_with_skip_code(monkeypatch):
     assert code == 77
     assert stream.buffer.getvalue().decode("utf-8") == (
         "SKIP script_case: 脚本入口\n")
+
+
+def test_selftest_flag_passes(capsys):
+    import gate_skip
+    assert gate_skip.main.__name__ == "main"
+    monkeypatch_argv = ["gate_skip.py", "--selftest"]
+    import sys
+    old = sys.argv
+    sys.argv = monkeypatch_argv
+    try:
+        assert gate_skip.main() == 0
+    finally:
+        sys.argv = old
+    assert "SELFTEST PASS" in capsys.readouterr().out

@@ -396,25 +396,17 @@ def test_capture_gcov_merges_json(tmp_path, monkeypatch):
     assert all("-o" in cmd and "-j" in cmd for cmd in calls)
 
 
-def test_capture_gcov_failure_is_skipped(tmp_path, monkeypatch, capsys):
+def test_capture_gcov_failure_is_data_error(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(cr.shutil, "which", lambda name: "/fake/gcov")
     build = tmp_path / "build"
     write_file(str(build / "unit.gcda"), "")
     monkeypatch.setattr(cr, "run",
                         lambda cmd, env_extra=None, cwd=None:
                         _proc(returncode=1, stderr="gcov exploded"))
-    assert cr.capture_gcov(str(build), verbose=True) == {}
-    assert "gcov 失败" in capsys.readouterr().out
-
-
-def test_capture_gcov_failure_quiet(tmp_path, monkeypatch):
-    monkeypatch.setattr(cr.shutil, "which", lambda name: "/fake/gcov")
-    build = tmp_path / "build"
-    write_file(str(build / "unit.gcda"), "")
-    monkeypatch.setattr(cr, "run",
-                        lambda cmd, env_extra=None, cwd=None:
-                        _proc(returncode=1, stderr="gcov exploded"))
-    assert cr.capture_gcov(str(build)) == {}
+    with pytest.raises(SystemExit) as exc:
+        cr.capture_gcov(str(build), verbose=True)
+    assert exc.value.code == 2
+    assert "gcov 采集失败" in capsys.readouterr().err
 
 
 def test_capture_gcov_success_but_no_json(tmp_path, monkeypatch, capsys):
@@ -423,19 +415,44 @@ def test_capture_gcov_success_but_no_json(tmp_path, monkeypatch, capsys):
     write_file(str(build / "unit.gcda"), "")
     monkeypatch.setattr(cr, "run",
                         lambda cmd, env_extra=None, cwd=None: _proc())
-    assert cr.capture_gcov(str(build), verbose=True) == {}
-    assert "gcov 失败" in capsys.readouterr().out
+    with pytest.raises(SystemExit) as exc:
+        cr.capture_gcov(str(build), verbose=True)
+    assert exc.value.code == 2
+    assert "gcov 采集失败" in capsys.readouterr().err
+
+
+def test_capture_gcov_corrupt_json_fails(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(cr.shutil, "which", lambda name: "/fake/gcov")
+    build = tmp_path / "build"
+    write_file(str(build / "unit.gcda"), "")
+
+    def fake_run(cmd, env_extra=None, cwd=None):
+        write_file(os.path.join(cwd, "bad.gcov.json.gz"), "not gzip")
+        return _proc()
+
+    monkeypatch.setattr(cr, "run", fake_run)
+    with pytest.raises(SystemExit) as exc:
+        cr.capture_gcov(str(build))
+    assert exc.value.code == 2
+    assert "gcov 采集失败" in capsys.readouterr().err
 
 
 def test_merge_gcov_json_bad_files(tmp_path):
     files = {}
-    cr._merge_gcov_json(str(tmp_path / "missing.gz"), files)
+    with pytest.raises(ValueError):
+        cr._merge_gcov_json(str(tmp_path / "missing.gz"), files)
     write_file(str(tmp_path / "notgzip.gz"), "not gzip")
-    cr._merge_gcov_json(str(tmp_path / "notgzip.gz"), files)
+    with pytest.raises(ValueError):
+        cr._merge_gcov_json(str(tmp_path / "notgzip.gz"), files)
     bad_json = str(tmp_path / "badjson.gz")
     with gzip.open(bad_json, "wt", encoding="utf-8") as fp:
         fp.write("{not json")
-    cr._merge_gcov_json(bad_json, files)
+    with pytest.raises(ValueError):
+        cr._merge_gcov_json(bad_json, files)
+    bad_shape = str(tmp_path / "badshape.gz")
+    _write_gz_json(bad_shape, {"files": "not-a-list"})
+    with pytest.raises(ValueError):
+        cr._merge_gcov_json(bad_shape, files)
     empty = str(tmp_path / "empty.gz")
     _write_gz_json(empty, {"no-files": True})
     cr._merge_gcov_json(empty, files)
@@ -524,32 +541,39 @@ def test_load_coverage_exceptions_all_branches(tmp_path):
         "",
         "module-zero-executable-lines: 聚合头，0 可执行行",
         _header_entry(valid_rel, 2, cls="平台", reason="理由文本"),
-        _header_entry("cxx14\\mod\\header.hpp", 1, text="line one"),
-        _header_entry("include/" + valid_rel, 3, text="line three"),
-        _header_entry("cxx14/mod/missing.hpp", 1),
-        _header_entry(valid_rel, 99),
-        _header_entry(valid_rel, 0),
-        "%s:2 sha=ffffffffffff" % valid_rel,
+        _header_entry("cxx14\\mod\\header.hpp", 1, text="line one",
+                      cls="defensive", reason="理由一"),
+        _header_entry("include/" + valid_rel, 3, text="line three",
+                      cls="defensive", reason="理由二"),
+        _header_entry("cxx14/mod/missing.hpp", 1, cls="defensive",
+                      reason="理由"),
+        _header_entry(valid_rel, 99, cls="defensive", reason="理由"),
+        _header_entry(valid_rel, 0, cls="defensive", reason="理由"),
+        "%s:2 sha=ffffffffffff [defensive] 理由" % valid_rel,
         "this line is not a valid entry",
+        "%s:1 sha=%s [defensive]" % (valid_rel, cr.line_anchor("line one")),
+        "%s:1 sha=%s 缺分类理由" % (valid_rel, cr.line_anchor("line one")),
     ]))
     out, bad, directives = cr.load_coverage_exceptions(exc_path, repo)
     assert directives == {
         "module-zero-executable-lines": "聚合头，0 可执行行"}
     assert out[valid_rel][2] == "[平台] 理由文本"
-    assert out[valid_rel][1] == "[]"
-    assert out[valid_rel][3] == "[]"
-    assert len(bad) == 5
+    assert out[valid_rel][1] == "[defensive] 理由一"
+    assert out[valid_rel][3] == "[defensive] 理由二"
+    assert len(bad) == 7
     assert any("头文件不存在" in b for b in bad)
     assert any("行号越界" in b for b in bad)
     assert any("锚点失效" in b for b in bad)
     assert any("格式错误" in b for b in bad)
+    assert any("缺分类或理由" in b for b in bad)
 
 
 def test_load_coverage_exceptions_without_repo(tmp_path):
     exc_path = str(tmp_path / "exc.txt")
     write_file(exc_path, "\n".join([
         "module-zero-executable-lines: 原因",
-        _header_entry("cxx14/mod/header.hpp", 1),
+        _header_entry("cxx14/mod/header.hpp", 1, cls="defensive",
+                      reason="理由"),
     ]))
     out, bad, directives = cr.load_coverage_exceptions(exc_path, None)
     assert out == {}
@@ -560,7 +584,8 @@ def test_load_coverage_exceptions_without_repo(tmp_path):
 def test_load_coverage_exceptions_source_lines_branch_falsy_repo(tmp_path):
     """Cover the defensive ``if not repo`` inside source_lines()."""
     exc_path = str(tmp_path / "exc.txt")
-    write_file(exc_path, _header_entry("cxx14/mod/header.hpp", 1) + "\n")
+    write_file(exc_path, _header_entry("cxx14/mod/header.hpp", 1,
+                                       cls="defensive", reason="理由") + "\n")
 
     class _FlakyRepo:
         def __init__(self):
@@ -1053,6 +1078,8 @@ def test_main_info_json_module_pass(tmp_path, monkeypatch, capsys):
 def test_main_info_text_module_vacuum_pass(tmp_path, monkeypatch, capsys):
     repo = build_repo(
         tmp_path,
+        headers={"include/cxx14/error/error.hpp":
+                 "#include <cstddef>\nusing cxx14::foo;\n"},
         docs={"error.coverage-exceptions":
               "module-zero-executable-lines: 聚合头，0 可执行行\n"},
         tests={"tests/unit/error/error_test.cpp":
@@ -1212,6 +1239,9 @@ def test_main_full_vacuum_and_exceptions(tmp_path, monkeypatch, capsys):
         },
         extra_tests={"tests/unit/algorithm/algorithm_test.cpp":
                      "TEST(Algo, X) {}\n"})
+    write_file(os.path.join(repo, "include", "cxx14", "algorithm",
+                            "algorithm.hpp"),
+               "#include <cstddef>\nusing cxx14::foo;\n")
     atomic_rel = "cxx14/atomic/atomic.hpp"
     write_file(os.path.join(repo, "include", "cxx14", "atomic",
                             "atomic.hpp"),
@@ -1350,3 +1380,97 @@ def test_cli_gate_fail(tmp_path, repo_root):
     proc = _run_cli(repo_root, "--repo", repo, "--info", info, "--gate")
     assert proc.returncode == 1
     assert "覆盖率门禁 FAIL" in proc.stdout
+
+
+def test_vacuum_directive_cannot_hide_executable_module(tmp_path, monkeypatch,
+                                                        capsys):
+    repo = build_repo(
+        tmp_path,
+        headers={"include/cxx14/error/error.hpp": ALGO_SRC},
+        docs={"error.coverage-exceptions":
+              "module-zero-executable-lines: 聚合头\\n"},
+        tests={"tests/unit/error/error_test.cpp":
+               "TEST(Error, X) {}\\n"})
+    info = str(tmp_path / "cov.info")
+    write_file(info, "TN:\n")
+    rc = run_main(monkeypatch, ["--repo", repo, "--info", info,
+                                "--module", "error", "--gate"])
+    assert rc == 1
+    out = capsys.readouterr().out
+    assert "覆盖率门禁 FAIL" in out
+    assert "聚合头（0 可执行行，已登记；测试已交付）" not in out
+
+
+def test_gate_fails_when_code_header_has_no_data(tmp_path, monkeypatch,
+                                                 capsys):
+    repo = build_repo(
+        tmp_path,
+        headers={
+            "include/cxx14/error/error.hpp": ALGO_SRC,
+            "include/cxx14/error/more.hpp": "int more_value = 1;\n",
+        })
+    info = str(tmp_path / "cov.info")
+    _write_info(info, [(_error_abs(repo), [(i, 1) for i in range(1, 7)], [])])
+    rc = run_main(monkeypatch, ["--repo", repo, "--info", info,
+                                "--module", "error", "--gate"])
+    assert rc == 1
+    out = capsys.readouterr().out
+    assert "无覆盖率数据头文件 1/2" in out
+    assert "more.hpp" in out
+    assert "覆盖率门禁 FAIL" in out
+
+
+def test_aggregate_only_header_without_data_does_not_fail_gate(
+        tmp_path, monkeypatch, capsys):
+    repo = build_repo(
+        tmp_path,
+        headers={
+            "include/cxx14/error/error.hpp": ALGO_SRC,
+            "include/cxx14/error/agg.hpp":
+                "#include <cstddef>\nusing cxx14::foo;\n",
+        })
+    info = str(tmp_path / "cov.info")
+    _write_info(info, [(_error_abs(repo), [(i, 1) for i in range(1, 7)], [])])
+    rc = run_main(monkeypatch, ["--repo", repo, "--info", info,
+                                "--module", "error", "--gate"])
+    assert rc == 0
+    assert "覆盖率门禁 PASS" in capsys.readouterr().out
+
+
+def test_module_aggregate_only_detection(tmp_path):
+    repo = build_repo(
+        tmp_path,
+        headers={
+            "include/cxx14/error/agg.hpp":
+                "#ifndef X\n#include <cstddef>\nusing cxx14::foo;\n#endif\n",
+            "include/cxx14/error/code.hpp": "inline int f() { return 1; }\n",
+        })
+    assert cr.module_aggregate_only(repo, "error") is False
+    write_file(os.path.join(repo, "include", "cxx14", "error", "code.hpp"),
+               "using cxx14::bar;\n")
+    assert cr.module_aggregate_only(repo, "error") is True
+    assert cr.module_aggregate_only(repo, "atomic") is False
+
+
+def test_full_mode_uses_explicit_exceptions_file(tmp_path, monkeypatch,
+                                                 capsys):
+    repo, info = _full_repo_fixture(tmp_path)
+    rel = "cxx14/error/error.hpp"
+    write_file(os.path.join(repo, "include", "cxx14", "error",
+                            "error.hpp"),
+               "int error_value = 1;\nint second_line = 2;\n")
+    exc = str(tmp_path / "explicit.exceptions")
+    write_file(exc, "%s:1 sha=%s [defensive] 显式例外\n"
+               % (rel, cr.line_anchor("int error_value = 1;")))
+    entries = []
+    for mod in cr.PUBLIC_MODULES:
+        p = os.path.join(repo, "include", cr.PROF.package, mod,
+                         mod + ".hpp")
+        if mod == "error":
+            entries.append((p, [(1, 0), (2, 1)], []))
+        else:
+            entries.append((p, [(1, 1)], []))
+    _write_info(info, entries)
+    rc = run_main(monkeypatch, ["--repo", repo, "--info", info, "--gate",
+                                "--exceptions", exc])
+    assert rc == 0, capsys.readouterr().out

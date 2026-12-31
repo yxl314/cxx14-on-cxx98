@@ -186,8 +186,9 @@ class Guard(Checker):
         self.infra = self.read_cache()
         injected = sorted(set(re.findall(
             r"(?m)^(CXX14_(?:TEST_|TT_|EXPECT_TRAIT_|STD14_(?:A\d|MOVE_|"
-            r"NOTHROW_|VALUE_)|CHRONO_HAS_|HAS_|GTHREAD_|ARCH_|PLATFORM_)"
-            r"[A-Za-z0-9_]*):[A-Za-z]+=", self._cache_text)))
+            r"NOTHROW_|VALUE_|PROBE)|CHRONO_HAS_|HAS_|GTHREAD_|ARCH_|"
+            r"PLATFORM_|SANITIZER_)[A-Za-z0-9_]*):[A-Za-z]+=",
+            self._cache_text)))
         self.check(not injected,
                    "构建 cache 出现测试侧分档/能力注入变量：seen=%s"
                    % ", ".join(injected[:8]))

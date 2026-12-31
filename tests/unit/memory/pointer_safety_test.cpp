@@ -20,8 +20,8 @@ TEST(PointerSafety, EnumConstantsAndComparison)
   EXPECT_TRUE(cxx14::pointer_safety::preferred < cxx14::pointer_safety::strict);
   EXPECT_TRUE(cxx14::pointer_safety::relaxed < cxx14::pointer_safety::strict);
   EXPECT_FALSE(cxx14::pointer_safety::strict < cxx14::pointer_safety::relaxed);
-  EXPECT_TRUE(cxx14::pointer_safety::preferred ==
-              cxx14::pointer_safety::preferred);
+  EXPECT_FALSE(cxx14::pointer_safety::relaxed ==
+               cxx14::pointer_safety::strict);
 
   cxx14::pointer_safety defaulted;
   EXPECT_TRUE(defaulted == cxx14::pointer_safety::relaxed);
@@ -38,8 +38,8 @@ TEST(PointerSafety, GetPointerSafetyIsRelaxed)
   EXPECT_FALSE(cxx14::pointer_safety::preferred == cxx14::get_pointer_safety());
   EXPECT_FALSE(cxx14::pointer_safety::strict == cxx14::get_pointer_safety());
 
-  EXPECT_TRUE(cxx14::get_pointer_safety() == cxx14::get_pointer_safety());
   EXPECT_TRUE(cxx14::get_pointer_safety() == cxx14::pointer_safety());
+  EXPECT_FALSE(cxx14::get_pointer_safety() == cxx14::pointer_safety::strict);
 }
 
 TEST(PointerSafety, UndeclareReachableReturnsOriginalPointer)

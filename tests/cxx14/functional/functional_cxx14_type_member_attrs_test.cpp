@@ -231,6 +231,12 @@ NestedAll nested = NestedAll();
   cxx14::reference_wrapper<NestedAll> wrapped(nested);
   EXPECT_EQ(&wrapped.get(), &nested);
   typedef cxx14::reference_wrapper<NestedAll>::result_type nested_res_t;
+  nested_res_t result = 7;
+  EXPECT_EQ(7, result);
+  int value = 5;
+  cxx14::reference_wrapper<int> wrapped_value(value);
+  wrapped_value.get() = 6;
+  EXPECT_EQ(6, value);
 }
 
 TEST(FunctionalCxx14TypeMemberAttrs, MemFnMemberTypedefsMatchStd)
@@ -270,7 +276,9 @@ TEST(FunctionalCxx14TypeMemberAttrs, KnownBoundariesLocked)
   c_rw_pmd rw(pmd);
 Sample s;
   s.data = 11;
+  EXPECT_EQ(pmd, rw.get());
   c_mf_pmd mf = cxx14::mem_fn(&Sample::data);
   EXPECT_EQ(mf(&s), 11);
-
+  s.*rw.get() = 12;
+  EXPECT_EQ(12, mf(&s));
 }

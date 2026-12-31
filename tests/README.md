@@ -2,7 +2,7 @@
 
 本目录是 cxx14_on_cxx98 的唯一测试树：**测试只描述公开接口契约，不因编译器、
 平台、语言模式或运行时能力差异而改写、裁剪或跳过断言**。测试源码、CMake 与
-README 一律遵守 `docs/铁面测试规范.md`；机器门禁为 `gates/test_cross_platform/test_purity.py`
+README 一律遵守 `gates/测试铁律.md`；机器门禁为 `gates/test_cross_platform/test_purity.py`
 （默认即 fail-closed；`--selftest` 自检）。
 
 ## 1. 铁面规则（R1–R16，逐条对应门禁）
@@ -36,7 +36,7 @@ README 一律遵守 `docs/铁面测试规范.md`；机器门禁为 `gates/test_c
 - **R8 已删资产**：不得引用 api_probe/oracle/`_stdref`/`CONFORMANCE-ROW` 等
   旧资产；已删支持头不得复活。
 - **R9 禁测试侧宏与弱化**：不得引用测试侧注入/能力/配置宏（统一前缀为
-  `CXX14_` 且非公开 API，完整清单见 `docs/铁面测试规范.md` §2（R9）与
+  `CXX14_` 且非公开 API，完整清单见 `gates/测试铁律.md` §2（R9）与
   `gates/test_cross_platform/test_purity.py` R9）；
   禁常量条件 `if (false/0/true/1)`、`|| true`/`&& false`/`&& true`、`!(...) ||`、
   空断言、空操作宏、在宏内按常量条件/跳过/提前 `return` 弱化断言、TEST 内提前

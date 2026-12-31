@@ -277,6 +277,28 @@ TEST(FunctionalFunction, TagMoveAssignment)
   EXPECT_TRUE(source.target_type() == typeid(void));
 }
 
+TEST(FunctionalFunction, ArityOneTagMoveAndTarget)
+{
+  cxx14::function<int(int)> source = functional_test::Unary();
+  cxx14::function<int(int)> moved(cxx14::move(source));
+  EXPECT_TRUE(moved);
+  EXPECT_FALSE(source);
+  int argument = 1;
+  EXPECT_EQ(2, moved(argument));
+
+  cxx14::function<int(int)> target = functional_test::Unary();
+  target = cxx14::move(moved);
+  EXPECT_TRUE(target);
+  EXPECT_FALSE(moved);
+  EXPECT_EQ(2, target(argument));
+  EXPECT_TRUE(target.target<int (*)(int)>() == 0);
+  EXPECT_TRUE(target.target<functional_test::Unary>() != 0);
+
+  cxx14::function<int(int)> empty;
+  EXPECT_TRUE(empty.target<int (*)(int)>() == 0);
+  EXPECT_TRUE(empty.target_type() == typeid(void));
+}
+
 TEST(FunctionalFunction, Swap)
 {
   cxx14::function<int(int)> left = functional_test::Unary();

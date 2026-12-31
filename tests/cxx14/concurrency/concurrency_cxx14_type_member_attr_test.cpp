@@ -34,16 +34,16 @@ TEST(ConcurrencyTypeMemberAttr, LockTagTraitsAndConstantsMatchGcc64)
   (void)d;
   (void)t;
   (void)a;
-  EXPECT_EQ(&cxx14::defer_lock, &cxx14::defer_lock);
-  EXPECT_EQ(&cxx14::try_to_lock, &cxx14::try_to_lock);
-  EXPECT_EQ(&cxx14::adopt_lock, &cxx14::adopt_lock);
+  EXPECT_NE(static_cast<const void *>(&const_defer_lock),
+            static_cast<const void *>(&cxx14::defer_lock));
+  EXPECT_NE(static_cast<const void *>(&const_try_to_lock),
+            static_cast<const void *>(&cxx14::try_to_lock));
+  EXPECT_NE(static_cast<const void *>(&const_adopt_lock),
+            static_cast<const void *>(&cxx14::adopt_lock));
   EXPECT_NE(static_cast<const void *>(&cxx14::defer_lock),
             static_cast<const void *>(&cxx14::try_to_lock));
   EXPECT_NE(static_cast<const void *>(&cxx14::try_to_lock),
             static_cast<const void *>(&cxx14::adopt_lock));
-  (void)const_defer_lock;
-  (void)const_try_to_lock;
-  (void)const_adopt_lock;
 }
 
 TEST(ConcurrencyTypeMemberAttr, MutexAndOnceFlagTrivialityAndSealMatchGcc64)

@@ -1,0 +1,12 @@
+# bitset 模块覆盖率例外登记（当前 2.0.0 基线；行锚点格式）
+# 格式：<include 相对路径>:<行号> sha=<12hex 源码行锚点> [分类] 理由
+# 锚点由 gates/coverage/coverage_report.py 逐条校验：源码行变化 → 门禁 FAIL，须人工复核后重新登记。
+# 分类：EH / defensive / platform / UB / measurement / nondeterministic；仅登记确有结构性不可达/平台/测量伪影的项。
+# 本文件共 5 条。
+
+## cxx14/bitset/bitset.hpp
+cxx14/bitset/bitset.hpp:120 sha=efa27e0329a2 [platform] 32 位 unsigned long 平台专属路径：LP64 上 sizeof(uint64_t)==sizeof(unsigned long)，__dw 恒 false；高半字写入仅 32 位平台执行
+cxx14/bitset/bitset.hpp:121 sha=9123ce4d57a4 [platform] 32 位 unsigned long 平台专属路径：LP64 上 sizeof(uint64_t)==sizeof(unsigned long)，__dw 恒 false；高半字写入仅 32 位平台执行
+cxx14/bitset/bitset.hpp:130 sha=cc357833e8c0 [defensive] 内部 _S_whichbyte 辅助函数无调用点（公开接口不依赖）
+cxx14/bitset/bitset.hpp:572 sha=4448e1dbcb7f [defensive] bitset<0> 空实现：operator<<=/>>= 的 __position >= _Nb 恒真只走 _M_do_reset，空移位 override 无调用点
+cxx14/bitset/bitset.hpp:576 sha=4448e1dbcb7f [defensive] bitset<0> 空实现：operator<<=/>>= 的 __position >= _Nb 恒真只走 _M_do_reset，空移位 override 无调用点

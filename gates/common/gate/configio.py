@@ -2,6 +2,7 @@
 
 import json
 import os
+import sys
 
 
 def find_config(repo, name, explicit=None):
@@ -29,10 +30,18 @@ def load_rules(tool, repo, default_rel, explicit=None, keys=()):
     """定位 + 读取 + 必填字段校验的规则文件装载；失败即 SystemExit。"""
     path = find_config(repo, default_rel, explicit)
     if not os.path.isfile(path):
-        raise SystemExit("[%s] ERROR: 找不到规则文件: %s" % (tool, path))
-    data = load_json(path)
+        print("[%s] ERROR: 找不到规则文件: %s" % (tool, path),
+              file=sys.stderr)
+        raise SystemExit(2)
+    try:
+        data = load_json(path)
+    except (OSError, ValueError) as exc:
+        print("[%s] ERROR: 无法解析规则文件 %s：%s" % (tool, path, exc),
+              file=sys.stderr)
+        raise SystemExit(2)
     for key in keys:
         if key not in data:
-            raise SystemExit("[%s] ERROR: 规则文件缺少字段 %r: %s"
-                             % (tool, key, path))
+            print("[%s] ERROR: 规则文件缺少字段 %r: %s" % (tool, key, path),
+                  file=sys.stderr)
+            raise SystemExit(2)
     return data, path

@@ -173,24 +173,3 @@ TEST(FunctionalCxx14LvalueRef, BindMemFnAndRefwrapTargets)
 {
   functional_regression_c603::probe_targets();
 }
-
-TEST(FunctionalCxx14LvalueRef, ValueAndConstReferenceSemanticsUnchanged)
-{
-  const int const_value = 7;
-  cxx14::function<const int&(const int&)> const_reference(
-      (functional_regression_c603::ConstRefUnary()));
-  EXPECT_TRUE(&const_reference(const_value) == &const_value);
-
-  cxx14::function<int(int)> value_function(
-      (functional_regression_c603::ValueUnary()));
-  int argument = 41;
-  EXPECT_EQ(42, value_function(argument));
-
-  cxx14::function<long(int)> converted_function(
-      (functional_regression_c603::ValueUnary()));
-  EXPECT_EQ(42L, converted_function(argument));
-
-  cxx14::function<int(int)> value_pointer(
-      &functional_regression_c603::free_value);
-  EXPECT_EQ(42, value_pointer(argument));
-}

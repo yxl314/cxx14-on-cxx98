@@ -13,6 +13,7 @@
 """
 
 import os
+import sys
 
 from .configio import load_json
 
@@ -107,11 +108,18 @@ def load(name=None, repo=None):
     for path in _candidate_paths(name, repo):
         tried.append(path)
         if os.path.isfile(path):
-            data = load_json(path)
+            try:
+                data = load_json(path)
+            except (OSError, ValueError) as exc:
+                print("[gate.profile] ERROR: 无法解析项目档案 %s：%s"
+                      % (path, exc), file=sys.stderr)
+                raise SystemExit(2)
             missing = [k for k in ("package",) if k not in data]
             if missing:
-                raise SystemExit("[gate.profile] ERROR: 档案缺少必填键 %s：%s"
-                                 % (", ".join(missing), path))
+                print("[gate.profile] ERROR: 档案缺少必填键 %s：%s"
+                      % (", ".join(missing), path), file=sys.stderr)
+                raise SystemExit(2)
             return Profile(name, data, path)
-    raise SystemExit("[gate.profile] ERROR: 找不到项目档案 %r，已尝试：\n  %s"
-                     % (name, "\n  ".join(tried)))
+    print("[gate.profile] ERROR: 找不到项目档案 %r，已尝试：\n  %s"
+          % (name, "\n  ".join(tried)), file=sys.stderr)
+    raise SystemExit(2)

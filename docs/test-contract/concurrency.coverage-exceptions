@@ -1,0 +1,115 @@
+# concurrency 模块覆盖率例外登记（当前 2.0.0 基线；行锚点格式）
+# 格式：<include 相对路径>:<行号> sha=<12hex 源码行锚点> [分类] 理由
+# 锚点由 gates/coverage/coverage_report.py 逐条校验：源码行变化 → 门禁 FAIL，须人工复核后重新登记。
+# 分类：EH / defensive / platform / UB / measurement / nondeterministic；仅登记确有结构性不可达/平台/测量伪影的项。
+# 本文件共 100 条。
+
+## cxx14/concurrency/condition_variable.hpp
+cxx14/concurrency/condition_variable.hpp:148 sha=a4468c61175e [measurement] 模板时钟实例化 EH/分支记账臂：throwing_clock 实例化两条件臂均已覆盖（gcov json 核实）；残余零臂为 lcov 跨实例化归并保留的调用 EH 记账臂
+cxx14/concurrency/condition_variable.hpp:170 sha=0eeb101b81b7 [platform] native cond 操作返回错误码才进入的 OS 错误路径（正常环境恒 0）
+cxx14/concurrency/condition_variable.hpp:171 sha=c1c7360598c0 [platform] native cond 操作返回错误码才进入的 OS 错误路径（正常环境恒 0）
+cxx14/concurrency/condition_variable.hpp:178 sha=0eeb101b81b7 [platform] native cond 操作返回错误码才进入的 OS 错误路径（正常环境恒 0）
+cxx14/concurrency/condition_variable.hpp:179 sha=c1c7360598c0 [platform] native cond 操作返回错误码才进入的 OS 错误路径（正常环境恒 0）
+cxx14/concurrency/condition_variable.hpp:187 sha=0eeb101b81b7 [platform] native cond 操作返回错误码才进入的 OS 错误路径（正常环境恒 0）
+cxx14/concurrency/condition_variable.hpp:188 sha=c1c7360598c0 [platform] native cond 操作返回错误码才进入的 OS 错误路径（正常环境恒 0）
+
+## cxx14/concurrency/future.hpp
+cxx14/concurrency/future.hpp:116 sha=c2b7df6201fd [EH] 可抛返回路径 EH landing-pad 收尾行（函数体其余行已覆盖）
+cxx14/concurrency/future.hpp:582 sha=50d2fe2c83ca [defensive] 空销毁钩子体无调用点（shared_ptr 删除器统一销毁）
+cxx14/concurrency/future.hpp:803 sha=c4d3398c1180 [defensive] 未被选中的内部重载：tag<_Fn> 重载恒被选择，(const _Fn&) 重载无调用点
+cxx14/concurrency/future.hpp:805 sha=6e25fafaeba0 [defensive] 未被选中的内部重载：tag<_Fn> 重载恒被选择，(const _Fn&) 重载无调用点
+cxx14/concurrency/future.hpp:824 sha=50d2fe2c83ca [defensive] 空销毁钩子体无调用点（shared_ptr 删除器统一销毁）
+cxx14/concurrency/future.hpp:833 sha=50d2fe2c83ca [defensive] 空销毁钩子体无调用点（shared_ptr 删除器统一销毁）
+cxx14/concurrency/future.hpp:1964 sha=56f16bb4a50b [defensive] _Join_thread::operator()：async 状态下 _M_thread 恒 joinable，false 臂不可达
+cxx14/concurrency/future.hpp:3716 sha=b786edd0ffa0 [platform] async 线程创建失败（_S_make_async_state 抛 system_error，OS 线程资源不足）才进入的 catch/重抛路径
+cxx14/concurrency/future.hpp:3718 sha=edc125bdc02b [platform] async 线程创建失败（_S_make_async_state 抛 system_error，OS 线程资源不足）才进入的 catch/重抛路径
+cxx14/concurrency/future.hpp:3719 sha=d8f251e563ec [platform] async 线程创建失败（_S_make_async_state 抛 system_error，OS 线程资源不足）才进入的 catch/重抛路径
+cxx14/concurrency/future.hpp:3720 sha=e933bab0d4cb [platform] async 线程创建失败（_S_make_async_state 抛 system_error，OS 线程资源不足）才进入的 catch/重抛路径
+cxx14/concurrency/future.hpp:3727 sha=c2b7df6201fd [platform] async 线程创建失败（_S_make_async_state 抛 system_error，OS 线程资源不足）才进入的 catch/重抛路径
+cxx14/concurrency/future.hpp:3752 sha=b786edd0ffa0 [platform] async 线程创建失败（_S_make_async_state 抛 system_error，OS 线程资源不足）才进入的 catch/重抛路径
+cxx14/concurrency/future.hpp:3754 sha=edc125bdc02b [platform] async 线程创建失败（_S_make_async_state 抛 system_error，OS 线程资源不足）才进入的 catch/重抛路径
+cxx14/concurrency/future.hpp:3755 sha=d8f251e563ec [platform] async 线程创建失败（_S_make_async_state 抛 system_error，OS 线程资源不足）才进入的 catch/重抛路径
+cxx14/concurrency/future.hpp:3756 sha=e933bab0d4cb [platform] async 线程创建失败（_S_make_async_state 抛 system_error，OS 线程资源不足）才进入的 catch/重抛路径
+cxx14/concurrency/future.hpp:3798 sha=b786edd0ffa0 [platform] async 线程创建失败（_S_make_async_state 抛 system_error，OS 线程资源不足）才进入的 catch/重抛路径
+cxx14/concurrency/future.hpp:3800 sha=edc125bdc02b [platform] async 线程创建失败（_S_make_async_state 抛 system_error，OS 线程资源不足）才进入的 catch/重抛路径
+cxx14/concurrency/future.hpp:3801 sha=d8f251e563ec [platform] async 线程创建失败（_S_make_async_state 抛 system_error，OS 线程资源不足）才进入的 catch/重抛路径
+cxx14/concurrency/future.hpp:3802 sha=e933bab0d4cb [platform] async 线程创建失败（_S_make_async_state 抛 system_error，OS 线程资源不足）才进入的 catch/重抛路径
+cxx14/concurrency/future.hpp:3834 sha=b786edd0ffa0 [platform] async 线程创建失败（_S_make_async_state 抛 system_error，OS 线程资源不足）才进入的 catch/重抛路径
+cxx14/concurrency/future.hpp:3836 sha=edc125bdc02b [platform] async 线程创建失败（_S_make_async_state 抛 system_error，OS 线程资源不足）才进入的 catch/重抛路径
+cxx14/concurrency/future.hpp:3837 sha=d8f251e563ec [platform] async 线程创建失败（_S_make_async_state 抛 system_error，OS 线程资源不足）才进入的 catch/重抛路径
+cxx14/concurrency/future.hpp:3838 sha=e933bab0d4cb [platform] async 线程创建失败（_S_make_async_state 抛 system_error，OS 线程资源不足）才进入的 catch/重抛路径
+cxx14/concurrency/future.hpp:3870 sha=b786edd0ffa0 [platform] async 线程创建失败（_S_make_async_state 抛 system_error，OS 线程资源不足）才进入的 catch/重抛路径
+cxx14/concurrency/future.hpp:3872 sha=edc125bdc02b [platform] async 线程创建失败（_S_make_async_state 抛 system_error，OS 线程资源不足）才进入的 catch/重抛路径
+cxx14/concurrency/future.hpp:3873 sha=d8f251e563ec [platform] async 线程创建失败（_S_make_async_state 抛 system_error，OS 线程资源不足）才进入的 catch/重抛路径
+cxx14/concurrency/future.hpp:3874 sha=e933bab0d4cb [platform] async 线程创建失败（_S_make_async_state 抛 system_error，OS 线程资源不足）才进入的 catch/重抛路径
+cxx14/concurrency/future.hpp:3906 sha=b786edd0ffa0 [platform] async 线程创建失败（_S_make_async_state 抛 system_error，OS 线程资源不足）才进入的 catch/重抛路径
+cxx14/concurrency/future.hpp:3908 sha=edc125bdc02b [platform] async 线程创建失败（_S_make_async_state 抛 system_error，OS 线程资源不足）才进入的 catch/重抛路径
+cxx14/concurrency/future.hpp:3909 sha=d8f251e563ec [platform] async 线程创建失败（_S_make_async_state 抛 system_error，OS 线程资源不足）才进入的 catch/重抛路径
+cxx14/concurrency/future.hpp:3910 sha=e933bab0d4cb [platform] async 线程创建失败（_S_make_async_state 抛 system_error，OS 线程资源不足）才进入的 catch/重抛路径
+cxx14/concurrency/future.hpp:3942 sha=b786edd0ffa0 [platform] async 线程创建失败（_S_make_async_state 抛 system_error，OS 线程资源不足）才进入的 catch/重抛路径
+cxx14/concurrency/future.hpp:3944 sha=edc125bdc02b [platform] async 线程创建失败（_S_make_async_state 抛 system_error，OS 线程资源不足）才进入的 catch/重抛路径
+cxx14/concurrency/future.hpp:3945 sha=d8f251e563ec [platform] async 线程创建失败（_S_make_async_state 抛 system_error，OS 线程资源不足）才进入的 catch/重抛路径
+cxx14/concurrency/future.hpp:3946 sha=e933bab0d4cb [platform] async 线程创建失败（_S_make_async_state 抛 system_error，OS 线程资源不足）才进入的 catch/重抛路径
+cxx14/concurrency/future.hpp:3978 sha=b786edd0ffa0 [platform] async 线程创建失败（_S_make_async_state 抛 system_error，OS 线程资源不足）才进入的 catch/重抛路径
+cxx14/concurrency/future.hpp:3980 sha=edc125bdc02b [platform] async 线程创建失败（_S_make_async_state 抛 system_error，OS 线程资源不足）才进入的 catch/重抛路径
+cxx14/concurrency/future.hpp:3981 sha=d8f251e563ec [platform] async 线程创建失败（_S_make_async_state 抛 system_error，OS 线程资源不足）才进入的 catch/重抛路径
+cxx14/concurrency/future.hpp:3982 sha=e933bab0d4cb [platform] async 线程创建失败（_S_make_async_state 抛 system_error，OS 线程资源不足）才进入的 catch/重抛路径
+cxx14/concurrency/future.hpp:4014 sha=b786edd0ffa0 [platform] async 线程创建失败（_S_make_async_state 抛 system_error，OS 线程资源不足）才进入的 catch/重抛路径
+cxx14/concurrency/future.hpp:4016 sha=edc125bdc02b [platform] async 线程创建失败（_S_make_async_state 抛 system_error，OS 线程资源不足）才进入的 catch/重抛路径
+cxx14/concurrency/future.hpp:4017 sha=d8f251e563ec [platform] async 线程创建失败（_S_make_async_state 抛 system_error，OS 线程资源不足）才进入的 catch/重抛路径
+cxx14/concurrency/future.hpp:4018 sha=e933bab0d4cb [platform] async 线程创建失败（_S_make_async_state 抛 system_error，OS 线程资源不足）才进入的 catch/重抛路径
+cxx14/concurrency/future.hpp:4050 sha=b786edd0ffa0 [platform] async 线程创建失败（_S_make_async_state 抛 system_error，OS 线程资源不足）才进入的 catch/重抛路径
+cxx14/concurrency/future.hpp:4052 sha=edc125bdc02b [platform] async 线程创建失败（_S_make_async_state 抛 system_error，OS 线程资源不足）才进入的 catch/重抛路径
+cxx14/concurrency/future.hpp:4053 sha=d8f251e563ec [platform] async 线程创建失败（_S_make_async_state 抛 system_error，OS 线程资源不足）才进入的 catch/重抛路径
+cxx14/concurrency/future.hpp:4054 sha=e933bab0d4cb [platform] async 线程创建失败（_S_make_async_state 抛 system_error，OS 线程资源不足）才进入的 catch/重抛路径
+
+## cxx14/concurrency/mutex.hpp
+cxx14/concurrency/mutex.hpp:82 sha=0eeb101b81b7 [platform] native mutex lock 返回错误码才进入的 OS 错误路径
+cxx14/concurrency/mutex.hpp:83 sha=c1c7360598c0 [platform] native mutex lock 返回错误码才进入的 OS 错误路径
+cxx14/concurrency/mutex.hpp:145 sha=0eeb101b81b7 [platform] native mutex lock 返回错误码才进入的 OS 错误路径
+cxx14/concurrency/mutex.hpp:146 sha=c1c7360598c0 [platform] native mutex lock 返回错误码才进入的 OS 错误路径
+cxx14/concurrency/mutex.hpp:215 sha=0eeb101b81b7 [platform] native mutex lock 返回错误码才进入的 OS 错误路径
+cxx14/concurrency/mutex.hpp:216 sha=c1c7360598c0 [platform] native mutex lock 返回错误码才进入的 OS 错误路径
+cxx14/concurrency/mutex.hpp:279 sha=0eeb101b81b7 [platform] native mutex lock 返回错误码才进入的 OS 错误路径
+cxx14/concurrency/mutex.hpp:280 sha=c1c7360598c0 [platform] native mutex lock 返回错误码才进入的 OS 错误路径
+cxx14/concurrency/mutex.hpp:509 sha=ff1c05c27530 [defensive] unique_lock::unlock else if (_M_device) 空指针臂：_M_owns 为真蕴含设备非空
+cxx14/concurrency/mutex.hpp:541 sha=15abc53e09ae [defensive] C++98 安全 bool 占位成员（仅取地址，无调用点）
+
+## cxx14/concurrency/shared_mutex.hpp
+cxx14/concurrency/shared_mutex.hpp:54 sha=16a0ddc82822 [platform] rwlock OS 错误/资源耗尽路径（ENOMEM/EAGAIN/EPERM/EDEADLK/EBUSY）
+cxx14/concurrency/shared_mutex.hpp:55 sha=a4f7def36f56 [platform] rwlock OS 错误/资源耗尽路径（ENOMEM/EAGAIN/EPERM/EDEADLK/EBUSY）
+cxx14/concurrency/shared_mutex.hpp:56 sha=a1ffe4642bc1 [platform] rwlock OS 错误/资源耗尽路径（ENOMEM/EAGAIN/EPERM/EDEADLK/EBUSY）
+cxx14/concurrency/shared_mutex.hpp:57 sha=2061a3428141 [platform] rwlock OS 错误/资源耗尽路径（ENOMEM/EAGAIN/EPERM/EDEADLK/EBUSY）
+cxx14/concurrency/shared_mutex.hpp:58 sha=699623981034 [platform] rwlock OS 错误/资源耗尽路径（ENOMEM/EAGAIN/EPERM/EDEADLK/EBUSY）
+cxx14/concurrency/shared_mutex.hpp:59 sha=97bed7cb1f52 [platform] rwlock OS 错误/资源耗尽路径（ENOMEM/EAGAIN/EPERM/EDEADLK/EBUSY）
+cxx14/concurrency/shared_mutex.hpp:71 sha=06adf62637a4 [platform] rwlock OS 错误/资源耗尽路径（ENOMEM/EAGAIN/EPERM/EDEADLK/EBUSY）
+cxx14/concurrency/shared_mutex.hpp:72 sha=7597a8445e74 [platform] rwlock OS 错误/资源耗尽路径（ENOMEM/EAGAIN/EPERM/EDEADLK/EBUSY）
+cxx14/concurrency/shared_mutex.hpp:96 sha=b6b81546f0fb [platform] rwlock OS 错误/资源耗尽路径（ENOMEM/EAGAIN/EPERM/EDEADLK/EBUSY）
+cxx14/concurrency/shared_mutex.hpp:97 sha=06adf62637a4 [platform] rwlock OS 错误/资源耗尽路径（ENOMEM/EAGAIN/EPERM/EDEADLK/EBUSY）
+cxx14/concurrency/shared_mutex.hpp:98 sha=7597a8445e74 [platform] rwlock OS 错误/资源耗尽路径（ENOMEM/EAGAIN/EPERM/EDEADLK/EBUSY）
+cxx14/concurrency/shared_mutex.hpp:105 sha=1fa9b0e761c0 [platform] rwlock OS 错误/资源耗尽路径（ENOMEM/EAGAIN/EPERM/EDEADLK/EBUSY）
+cxx14/concurrency/shared_mutex.hpp:255 sha=2a83c3f5394b [defensive] ~shared_lock 的 _M_owns && _M_pm != 0 的 _M_pm==0 臂：类不变式保证非空
+cxx14/concurrency/shared_mutex.hpp:289 sha=cfabc4b8c3ed [defensive] R23 判空守卫：_M_lockable()/!_M_owns 已先处理，语义不可达
+cxx14/concurrency/shared_mutex.hpp:290 sha=97bed7cb1f52 [defensive] R23 判空守卫：_M_lockable()/!_M_owns 已先处理，语义不可达
+cxx14/concurrency/shared_mutex.hpp:300 sha=cfabc4b8c3ed [defensive] R23 判空守卫：_M_lockable()/!_M_owns 已先处理，语义不可达
+cxx14/concurrency/shared_mutex.hpp:301 sha=97bed7cb1f52 [defensive] R23 判空守卫：_M_lockable()/!_M_owns 已先处理，语义不可达
+cxx14/concurrency/shared_mutex.hpp:311 sha=cfabc4b8c3ed [defensive] R23 判空守卫：_M_lockable()/!_M_owns 已先处理，语义不可达
+cxx14/concurrency/shared_mutex.hpp:312 sha=97bed7cb1f52 [defensive] R23 判空守卫：_M_lockable()/!_M_owns 已先处理，语义不可达
+cxx14/concurrency/shared_mutex.hpp:322 sha=cfabc4b8c3ed [defensive] R23 判空守卫：_M_lockable()/!_M_owns 已先处理，语义不可达
+cxx14/concurrency/shared_mutex.hpp:323 sha=97bed7cb1f52 [defensive] R23 判空守卫：_M_lockable()/!_M_owns 已先处理，语义不可达
+cxx14/concurrency/shared_mutex.hpp:333 sha=cfabc4b8c3ed [defensive] R23 判空守卫：_M_lockable()/!_M_owns 已先处理，语义不可达
+cxx14/concurrency/shared_mutex.hpp:334 sha=7597a8445e74 [defensive] R23 判空守卫：_M_lockable()/!_M_owns 已先处理，语义不可达
+cxx14/concurrency/shared_mutex.hpp:364 sha=15abc53e09ae [defensive] C++98 安全 bool 占位成员（仅取地址，无调用点）
+
+## cxx14/concurrency/thread.hpp
+cxx14/concurrency/thread.hpp:237 sha=ec499fac10b5 [measurement] ~thread/operator= 的 terminate 死亡路径（死亡测试子进程不写 gcda）
+cxx14/concurrency/thread.hpp:238 sha=3ecb25793fbb [measurement] ~thread/operator= 的 terminate 死亡路径（死亡测试子进程不写 gcda）
+cxx14/concurrency/thread.hpp:243 sha=ec499fac10b5 [measurement] ~thread/operator= 的 terminate 死亡路径（死亡测试子进程不写 gcda）
+cxx14/concurrency/thread.hpp:244 sha=3ecb25793fbb [measurement] ~thread/operator= 的 terminate 死亡路径（死亡测试子进程不写 gcda）
+cxx14/concurrency/thread.hpp:453 sha=8e8a5933ec53 [measurement] 线程入口 catch(...) terminate 死亡路径（仅死亡测试子进程执行且不写 gcda）
+cxx14/concurrency/thread.hpp:455 sha=510c0c063a47 [measurement] 线程入口 catch(...) terminate 死亡路径（仅死亡测试子进程执行且不写 gcda）
+cxx14/concurrency/thread.hpp:456 sha=3ecb25793fbb [measurement] 线程入口 catch(...) terminate 死亡路径（仅死亡测试子进程执行且不写 gcda）
+cxx14/concurrency/thread.hpp:457 sha=c2b7df6201fd [measurement] 线程入口 catch(...) terminate 死亡路径（仅死亡测试子进程执行且不写 gcda）
+cxx14/concurrency/thread.hpp:471 sha=31b7ed0d4ade [platform] pthread_create 失败（OS 线程资源耗尽）才进入的清理/抛错路径
+cxx14/concurrency/thread.hpp:473 sha=afddc695566e [platform] pthread_create 失败（OS 线程资源耗尽）才进入的清理/抛错路径
+cxx14/concurrency/thread.hpp:474 sha=81f3fe48a6a7 [platform] pthread_create 失败（OS 线程资源耗尽）才进入的清理/抛错路径

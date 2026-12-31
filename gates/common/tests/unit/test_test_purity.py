@@ -646,3 +646,18 @@ def test_script_entry_point(tmp_path):
     code = _run_script_as_main(os.path.join(tp._HERE, "test_purity.py"),
                                ["--repo", root])
     assert code == 0
+
+
+def test_asserting_helper_requires_all_same_name_definitions(tmp_path):
+    _write(os.path.join(str(tmp_path), "tests", "unit", "move",
+                        "with_assert_test.cpp"), (
+        "void shared_helper() { EXPECT_TRUE(true); }\n"
+        "void only_assert() { EXPECT_EQ(1, 1); }\n"))
+    _write(os.path.join(str(tmp_path), "tests", "unit", "move",
+                        "without_assert_test.cpp"), (
+        "void shared_helper() { }\n"
+        "void wrapper() { shared_helper(); }\n"))
+    asserting = tp._collect_asserting_symbols(str(tmp_path))
+    assert "only_assert" in asserting
+    assert "shared_helper" not in asserting
+    assert "wrapper" not in asserting

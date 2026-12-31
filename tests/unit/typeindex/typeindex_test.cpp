@@ -129,7 +129,7 @@ TEST(TypeIndex, HashCodeRelationsWithoutNumericAssumptions)
   const cxx14::type_index beta(typeid(Beta));
 
   EXPECT_EQ(alpha.hash_code(), alpha2.hash_code());
-  EXPECT_EQ(alpha.hash_code(), alpha.hash_code());
+  EXPECT_EQ(alpha.hash_code(), cxx14::type_index(typeid(Alpha)).hash_code());
   (void)beta;
 }
 

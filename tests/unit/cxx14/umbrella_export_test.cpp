@@ -55,8 +55,10 @@ TEST(UmbrellaExport, ExportsRepresentativeNamesOfSeventeenModules)
   EXPECT_TRUE(cxx14::less<int>()(1, 2));
   EXPECT_EQ(5, cxx14::plus<int>()(2, 3));
   int hash_target = 0;
-  EXPECT_EQ(cxx14::hash<int *>()(&hash_target),
-            cxx14::hash<int *>()(&hash_target));
+  int *hash_pointer = &hash_target;
+  int *hash_alias = hash_pointer;
+  EXPECT_EQ(cxx14::hash<int *>()(hash_pointer),
+            cxx14::hash<int *>()(hash_alias));
 
   cxx14::bitset<8> bits(3);
   EXPECT_EQ(2, (int)bits.count());

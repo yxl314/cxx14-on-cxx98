@@ -56,7 +56,7 @@ def test_cli_missing_include_root_reports_violation(run_cli, tmp_path):
     empty = str(tmp_path / "empty")
     os.makedirs(empty)
     result = run_cli(["gates/header_invocation/check_layout.py", "--repo", empty])
-    assert result.returncode == 1
+    assert result.returncode == 2
     assert "找不到头文件根目录：" in result.stdout
 
 

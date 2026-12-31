@@ -161,11 +161,16 @@ def test_cli_list_cases(run_cli, tools_dir, fake_cxx, tmp_path):
     assert "共 1 项" in proc.stdout
 
 
-def test_cli_empty_case_set_passes(run_cli, tools_dir, fake_cxx, tmp_path):
+def test_cli_empty_case_set_fails_without_filter(run_cli, tools_dir, fake_cxx,
+                                                tmp_path):
     repo = _mk_repo(tmp_path, [])
     proc = _cli(run_cli, tools_dir, "--repo", repo, "--cxx", fake_cxx)
-    assert proc.returncode == 0
+    assert proc.returncode == 1
     assert "负向用例: 0 项" in proc.stdout
+    assert "拒绝空集 PASS" in proc.stdout
+    proc = _cli(run_cli, tools_dir, "--repo", repo, "--cxx", fake_cxx,
+                "--filter", "nope")
+    assert proc.returncode == 0
 
 
 def test_cli_missing_compiler_usage_error(run_cli, tools_dir, tmp_path):

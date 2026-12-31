@@ -166,8 +166,9 @@ class Guard(Checker):
             m = re.search(r"#define\s+%s%s\s+(\d+)"
                           % (PROF.version_macro_prefix, key), text)
             if not m:
-                raise SystemExit("version.hpp 缺 %s%s"
-                                 % (PROF.version_macro_prefix, key))
+                print("version.hpp 缺 %s%s（输入错误）"
+                      % (PROF.version_macro_prefix, key), file=sys.stderr)
+                raise SystemExit(2)
             vals[key] = m.group(1)
         return "%s.%s.%s" % (vals["MAJOR"], vals["MINOR"], vals["PATCH"])
 

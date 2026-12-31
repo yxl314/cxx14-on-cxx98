@@ -54,7 +54,7 @@ def scan(root, include_root, tests_root):
             continue
         with open(path, encoding="utf-8", errors="replace") as fp:
             for lineno, header, quote in parse_includes(fp.read()):
-                if quote != "<" or not header.startswith(pkg + "/"):
+                if not header.startswith(pkg + "/"):
                     continue
                 total += 1
                 if header not in allowed:
@@ -83,6 +83,8 @@ def selftest():
         write_text(os.path.join(tests, "bad_macro_test.cpp"),
                    "#define BAD_HDR <%s/%s/extra.hpp>\n#include BAD_HDR\n"
                    % (pkg, mod))
+        write_text(os.path.join(tests, "bad_quoted_test.cpp"),
+                   '#include "%s/%s/extra.hpp"\n' % (pkg, mod))
         bad, total, _allowed = scan(tmp, os.path.join(tmp, "include"), tests)
         files = [r for r, _l, _h in bad]
         checks.expect("合规聚合头 include 放行（total=%d）" % total,
@@ -92,6 +94,8 @@ def selftest():
                        any("bad_cont_test" in r for r in files))
         checks.expect("一级宏间接 include 细头检出",
                        any("bad_macro_test" in r for r in files))
+        checks.expect("quoted include 细头检出",
+                       any("bad_quoted_test" in r for r in files))
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
     return checks.report("正例 + 反例 + 续行回归")
@@ -108,8 +112,16 @@ def main():
     if args.selftest:
         return selftest()
     root = os.path.abspath(args.repo or default_repo())
-    bad, total, allowed = scan(root, os.path.join(root, "include"),
-                               os.path.join(root, "tests"))
+    inc_root = os.path.join(root, "include")
+    tests_root = os.path.join(root, "tests")
+    if not os.path.isdir(os.path.join(inc_root, PROF.package)):
+        print("check_test_includes: ERROR: 找不到头文件根目录：%s"
+              % os.path.join(inc_root, PROF.package))
+        return 2
+    if not os.path.isdir(tests_root):
+        print("check_test_includes: ERROR: 找不到测试根目录：%s" % tests_root)
+        return 2
+    bad, total, allowed = scan(root, inc_root, tests_root)
     print("== 测试包含粒度守卫：检查 %d 条 %s include，允许 %d 个头"
           % (total, PROF.package, len(allowed)))
     if bad:

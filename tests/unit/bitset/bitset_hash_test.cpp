@@ -91,8 +91,6 @@ TEST(BitsetHash, HashEqualityAcrossConstructionHistories)
   EXPECT_EQ(h65(x), h65(y));
   EXPECT_EQ(h65(x), h65(z));
 
-  EXPECT_EQ(h5(direct), h5(direct));
-
   EXPECT_EQ(0u, cxx14::hash<cxx14::bitset<0> >()(cxx14::bitset<0>()));
 }
 

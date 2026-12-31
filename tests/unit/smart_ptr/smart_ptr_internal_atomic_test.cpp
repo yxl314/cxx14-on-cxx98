@@ -618,3 +618,65 @@ TEST(SmartPtrAtomic, locker_distinct_keys_both_orders)
     EXPECT_NE(static_cast<int*>(0), slots[i].get());
   delete[] slots;
 }
+
+namespace
+{
+
+struct alias_holder
+{
+  int value;
+  explicit alias_holder(int value_value) : value(value_value) { }
+};
+
+}
+
+TEST(SmartPtrAtomic, compare_exchange_same_pointer_different_owners_fails)
+{
+  cxx14::shared_ptr<alias_holder> first(new alias_holder(1));
+  cxx14::shared_ptr<alias_holder> second(new alias_holder(2));
+  int shared_value = 5;
+  cxx14::shared_ptr<int> desired(new int(9));
+  cxx14::shared_ptr<int> left(first, &shared_value);
+  cxx14::shared_ptr<int> right(second, &shared_value);
+  EXPECT_TRUE(left.get() == right.get());
+  EXPECT_TRUE(left.owner_before(right) != right.owner_before(left));
+  EXPECT_FALSE(cxx14::atomic_compare_exchange_strong(&left, &right, desired));
+  EXPECT_TRUE(left.get() == &shared_value);
+  EXPECT_TRUE(right.get() == &shared_value);
+  EXPECT_FALSE(left.owner_before(right));
+  EXPECT_FALSE(right.owner_before(left));
+  EXPECT_TRUE(left == right);
+
+  cxx14::shared_ptr<int> swapped_left(first, &shared_value);
+  cxx14::shared_ptr<int> swapped_right(second, &shared_value);
+  EXPECT_FALSE(cxx14::atomic_compare_exchange_strong(
+      &swapped_right, &swapped_left, desired));
+  EXPECT_TRUE(swapped_left.get() == &shared_value);
+  EXPECT_TRUE(swapped_right.get() == &shared_value);
+  EXPECT_FALSE(swapped_left.owner_before(swapped_right));
+  EXPECT_FALSE(swapped_right.owner_before(swapped_left));
+
+  typedef cxx14::__shared_ptr<int, cxx14::_S_atomic> internal_shared;
+  cxx14::__shared_ptr<alias_holder, cxx14::_S_atomic> internal_first(
+      new alias_holder(3));
+  cxx14::__shared_ptr<alias_holder, cxx14::_S_atomic> internal_second(
+      new alias_holder(4));
+  internal_shared internal_left(internal_first, &shared_value);
+  internal_shared internal_right(internal_second, &shared_value);
+  internal_shared internal_desired(new int(10));
+  EXPECT_FALSE(cxx14::atomic_compare_exchange_strong(
+      &internal_left, &internal_right, internal_desired));
+  EXPECT_TRUE(internal_left.get() == &shared_value);
+  EXPECT_TRUE(internal_right.get() == &shared_value);
+  EXPECT_FALSE(internal_left.owner_before(internal_right));
+  EXPECT_FALSE(internal_right.owner_before(internal_left));
+
+  internal_shared internal_swapped_left(internal_first, &shared_value);
+  internal_shared internal_swapped_right(internal_second, &shared_value);
+  EXPECT_FALSE(cxx14::atomic_compare_exchange_strong(
+      &internal_swapped_right, &internal_swapped_left, internal_desired));
+  EXPECT_TRUE(internal_swapped_left.get() == &shared_value);
+  EXPECT_TRUE(internal_swapped_right.get() == &shared_value);
+  EXPECT_FALSE(internal_swapped_left.owner_before(internal_swapped_right));
+  EXPECT_FALSE(internal_swapped_right.owner_before(internal_swapped_left));
+}

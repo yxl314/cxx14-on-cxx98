@@ -1,0 +1,60 @@
+# algorithm 模块覆盖率例外登记（当前 2.0.0 基线；行锚点格式）
+# 格式：<include 相对路径>:<行号> sha=<12hex 源码行锚点> [分类] 理由
+# 锚点由 gates/coverage/coverage_report.py 逐条校验：源码行变化 → 门禁 FAIL，须人工复核后重新登记。
+# 分类：EH / defensive / platform / UB / measurement / nondeterministic；仅登记确有结构性不可达/平台/测量伪影的项。
+# 本文件共 53 条。
+
+## cxx14/algorithm/algorithm.hpp
+cxx14/algorithm/algorithm.hpp:308 sha=f1fd6ad90d91 [defensive] __return_temporary_buffer 内部辅助函数：公开路径仅在 _Temporary_buffer 持有非空缓冲时调用，空指针分支仅防御内部误用
+cxx14/algorithm/algorithm.hpp:309 sha=8ed85277ffd4 [defensive] __return_temporary_buffer 内部辅助函数：公开路径仅在 _Temporary_buffer 持有非空缓冲时调用，空指针分支仅防御内部误用
+cxx14/algorithm/algorithm.hpp:371 sha=9a3fed47e037 [defensive] __uninitialized_construct_buf 空区间守卫：仅由 _Temporary_buffer 在已分配且 len>0 时调用，first==last 不可达
+cxx14/algorithm/algorithm.hpp:513 sha=6c7e44d41fa6 [measurement] 模板多实例化 lcov 按行归并分支臂：本行逻辑两臂已在至少一个实例化中覆盖（gcov json 核实），残余零臂来自未执行该行的其他模板实例化块号归并
+cxx14/algorithm/algorithm.hpp:520 sha=ee58a7b7083c [measurement] 模板多实例化 lcov 按行归并分支臂：本行逻辑两臂已在至少一个实例化中覆盖（gcov json 核实），残余零臂来自未执行该行的其他模板实例化块号归并
+cxx14/algorithm/algorithm.hpp:577 sha=5324ea1c25f9 [measurement] 模板多实例化 lcov 按行归并分支臂：本行逻辑两臂已在至少一个实例化中覆盖（gcov json 核实），残余零臂来自未执行该行的其他模板实例化块号归并
+cxx14/algorithm/algorithm.hpp:601 sha=81cb1d157198 [measurement] 模板多实例化 lcov 按行归并分支臂：本行逻辑两臂已在至少一个实例化中覆盖（gcov json 核实），残余零臂来自未执行该行的其他模板实例化块号归并
+cxx14/algorithm/algorithm.hpp:603 sha=8620558f83cd [measurement] 模板多实例化 lcov 按行归并分支臂：本行逻辑两臂已在至少一个实例化中覆盖（gcov json 核实），残余零臂来自未执行该行的其他模板实例化块号归并
+cxx14/algorithm/algorithm.hpp:605 sha=73850ac6f820 [measurement] 模板多实例化 lcov 按行归并分支臂：本行逻辑两臂已在至少一个实例化中覆盖（gcov json 核实），残余零臂来自未执行该行的其他模板实例化块号归并
+cxx14/algorithm/algorithm.hpp:616 sha=984b6004b049 [measurement] 模板多实例化 lcov 按行归并分支臂：本行逻辑两臂已在至少一个实例化中覆盖（gcov json 核实），残余零臂来自未执行该行的其他模板实例化块号归并
+cxx14/algorithm/algorithm.hpp:651 sha=7fd513ccb376 [measurement] 模板多实例化 lcov 按行归并分支臂：本行逻辑两臂已在至少一个实例化中覆盖（gcov json 核实），残余零臂来自未执行该行的其他模板实例化块号归并
+cxx14/algorithm/algorithm.hpp:678 sha=77f4c7c39ddc [measurement] 模板多实例化 lcov 按行归并分支臂：本行逻辑两臂已在至少一个实例化中覆盖（gcov json 核实），残余零臂来自未执行该行的其他模板实例化块号归并
+cxx14/algorithm/algorithm.hpp:680 sha=9c2570a5b893 [measurement] 模板多实例化 lcov 按行归并分支臂：本行逻辑两臂已在至少一个实例化中覆盖（gcov json 核实），残余零臂来自未执行该行的其他模板实例化块号归并
+cxx14/algorithm/algorithm.hpp:687 sha=ab3fe6c701a7 [measurement] 模板多实例化 lcov 按行归并分支臂：本行逻辑两臂已在至少一个实例化中覆盖（gcov json 核实），残余零臂来自未执行该行的其他模板实例化块号归并
+cxx14/algorithm/algorithm.hpp:702 sha=e1017cf5c0b2 [measurement] 模板多实例化 lcov 按行归并分支臂：本行逻辑两臂已在至少一个实例化中覆盖（gcov json 核实），残余零臂来自未执行该行的其他模板实例化块号归并
+cxx14/algorithm/algorithm.hpp:705 sha=77f4c7c39ddc [measurement] 模板多实例化 lcov 按行归并分支臂：本行逻辑两臂已在至少一个实例化中覆盖（gcov json 核实），残余零臂来自未执行该行的其他模板实例化块号归并
+cxx14/algorithm/algorithm.hpp:707 sha=8d45d3193246 [measurement] 模板多实例化 lcov 按行归并分支臂：本行逻辑两臂已在至少一个实例化中覆盖（gcov json 核实），残余零臂来自未执行该行的其他模板实例化块号归并
+cxx14/algorithm/algorithm.hpp:711 sha=9c2570a5b893 [measurement] 模板多实例化 lcov 按行归并分支臂：本行逻辑两臂已在至少一个实例化中覆盖（gcov json 核实），残余零臂来自未执行该行的其他模板实例化块号归并
+cxx14/algorithm/algorithm.hpp:713 sha=8d45d3193246 [measurement] 模板多实例化 lcov 按行归并分支臂：本行逻辑两臂已在至少一个实例化中覆盖（gcov json 核实），残余零臂来自未执行该行的其他模板实例化块号归并
+cxx14/algorithm/algorithm.hpp:715 sha=ef6294c5ab31 [measurement] 模板多实例化 lcov 按行归并分支臂：本行逻辑两臂已在至少一个实例化中覆盖（gcov json 核实），残余零臂来自未执行该行的其他模板实例化块号归并
+cxx14/algorithm/algorithm.hpp:719 sha=a4e33405261d [measurement] 模板多实例化 lcov 按行归并分支臂：本行逻辑两臂已在至少一个实例化中覆盖（gcov json 核实），残余零臂来自未执行该行的其他模板实例化块号归并
+cxx14/algorithm/algorithm.hpp:722 sha=8a644ffa9983 [measurement] 模板多实例化 lcov 按行归并分支臂：本行逻辑两臂已在至少一个实例化中覆盖（gcov json 核实），残余零臂来自未执行该行的其他模板实例化块号归并
+cxx14/algorithm/algorithm.hpp:740 sha=d71d1455f7d6 [measurement] 模板多实例化 lcov 按行归并分支臂：本行逻辑两臂已在至少一个实例化中覆盖（gcov json 核实），残余零臂来自未执行该行的其他模板实例化块号归并
+cxx14/algorithm/algorithm.hpp:766 sha=4bbacf9e0288 [measurement] 模板多实例化 lcov 按行归并分支臂：本行逻辑两臂已在至少一个实例化中覆盖（gcov json 核实），残余零臂来自未执行该行的其他模板实例化块号归并
+cxx14/algorithm/algorithm.hpp:769 sha=22a337214e9e [measurement] 模板多实例化 lcov 按行归并分支臂：本行逻辑两臂已在至少一个实例化中覆盖（gcov json 核实），残余零臂来自未执行该行的其他模板实例化块号归并
+cxx14/algorithm/algorithm.hpp:770 sha=9436d3d534f3 [measurement] 模板多实例化 lcov 按行归并分支臂：本行逻辑两臂已在至少一个实例化中覆盖（gcov json 核实），残余零臂来自未执行该行的其他模板实例化块号归并
+cxx14/algorithm/algorithm.hpp:772 sha=dadd8cbc8351 [measurement] 模板多实例化 lcov 按行归并分支臂：本行逻辑两臂已在至少一个实例化中覆盖（gcov json 核实），残余零臂来自未执行该行的其他模板实例化块号归并
+cxx14/algorithm/algorithm.hpp:814 sha=5d85db04271e [measurement] 模板多实例化 lcov 按行归并分支臂：本行逻辑两臂已在至少一个实例化中覆盖（gcov json 核实），残余零臂来自未执行该行的其他模板实例化块号归并
+cxx14/algorithm/algorithm.hpp:818 sha=46bf5dbcf33b [measurement] 模板多实例化 lcov 按行归并分支臂：本行逻辑两臂已在至少一个实例化中覆盖（gcov json 核实），残余零臂来自未执行该行的其他模板实例化块号归并
+cxx14/algorithm/algorithm.hpp:822 sha=05188a996f08 [measurement] 模板多实例化 lcov 按行归并分支臂：本行逻辑两臂已在至少一个实例化中覆盖（gcov json 核实），残余零臂来自未执行该行的其他模板实例化块号归并
+cxx14/algorithm/algorithm.hpp:1033 sha=9008fce5db6a [measurement] 模板多实例化 lcov 按行归并分支臂：本行逻辑两臂已在至少一个实例化中覆盖（gcov json 核实），残余零臂来自未执行该行的其他模板实例化块号归并
+cxx14/algorithm/algorithm.hpp:1037 sha=c1e162e6d872 [measurement] 模板多实例化 lcov 按行归并分支臂：本行逻辑两臂已在至少一个实例化中覆盖（gcov json 核实），残余零臂来自未执行该行的其他模板实例化块号归并
+cxx14/algorithm/algorithm.hpp:1234 sha=81cb1d157198 [measurement] 模板多实例化 lcov 按行归并分支臂：本行逻辑两臂已在至少一个实例化中覆盖（gcov json 核实），残余零臂来自未执行该行的其他模板实例化块号归并
+cxx14/algorithm/algorithm.hpp:1238 sha=b3f6f7f8ece6 [measurement] 模板多实例化 lcov 按行归并分支臂：本行逻辑两臂已在至少一个实例化中覆盖（gcov json 核实），残余零臂来自未执行该行的其他模板实例化块号归并
+cxx14/algorithm/algorithm.hpp:1289 sha=27040fa1ed83 [measurement] 模板多实例化 lcov 按行归并分支臂：本行逻辑两臂已在至少一个实例化中覆盖（gcov json 核实），残余零臂来自未执行该行的其他模板实例化块号归并
+cxx14/algorithm/algorithm.hpp:1319 sha=f9ab4c3f1376 [measurement] 模板多实例化 lcov 按行归并分支臂：本行逻辑两臂已在至少一个实例化中覆盖（gcov json 核实），残余零臂来自未执行该行的其他模板实例化块号归并
+cxx14/algorithm/algorithm.hpp:1391 sha=1cf841dd7776 [measurement] 多行赋值续行行映射伪影：语句首行 1390 与调用行 1392 均已覆盖，gcov 将续行 1391 记为 0
+cxx14/algorithm/algorithm.hpp:1438 sha=63b4d5909a53 [measurement] 模板多实例化 lcov 按行归并分支臂：本行逻辑两臂已在至少一个实例化中覆盖（gcov json 核实），残余零臂来自未执行该行的其他模板实例化块号归并
+cxx14/algorithm/algorithm.hpp:1441 sha=d55619ccb229 [measurement] 模板多实例化 lcov 按行归并分支臂：本行逻辑两臂已在至少一个实例化中覆盖（gcov json 核实），残余零臂来自未执行该行的其他模板实例化块号归并
+cxx14/algorithm/algorithm.hpp:1442 sha=fbf17a959a00 [measurement] 模板多实例化 lcov 按行归并分支臂：本行逻辑两臂已在至少一个实例化中覆盖（gcov json 核实），残余零臂来自未执行该行的其他模板实例化块号归并
+cxx14/algorithm/algorithm.hpp:1597 sha=6a735f20812a [measurement] 模板多实例化 lcov 按行归并分支臂：本行逻辑两臂已在至少一个实例化中覆盖（gcov json 核实），残余零臂来自未执行该行的其他模板实例化块号归并
+cxx14/algorithm/algorithm.hpp:1599 sha=feb367254d33 [measurement] 模板多实例化 lcov 按行归并分支臂：本行逻辑两臂已在至少一个实例化中覆盖（gcov json 核实），残余零臂来自未执行该行的其他模板实例化块号归并
+cxx14/algorithm/algorithm.hpp:1665 sha=fc966235cf37 [measurement] 模板多实例化 lcov 按行归并分支臂：本行逻辑两臂已在至少一个实例化中覆盖（gcov json 核实），残余零臂来自未执行该行的其他模板实例化块号归并
+cxx14/algorithm/algorithm.hpp:1764 sha=cafb0876e8c1 [measurement] 模板多实例化 lcov 按行归并分支臂：本行逻辑两臂已在至少一个实例化中覆盖（gcov json 核实），残余零臂来自未执行该行的其他模板实例化块号归并
+cxx14/algorithm/algorithm.hpp:1777 sha=66a70450fd44 [measurement] 模板多实例化 lcov 按行归并分支臂：本行逻辑两臂已在至少一个实例化中覆盖（gcov json 核实），残余零臂来自未执行该行的其他模板实例化块号归并
+cxx14/algorithm/algorithm.hpp:1789 sha=66a70450fd44 [measurement] 模板多实例化 lcov 按行归并分支臂：本行逻辑两臂已在至少一个实例化中覆盖（gcov json 核实），残余零臂来自未执行该行的其他模板实例化块号归并
+cxx14/algorithm/algorithm.hpp:1810 sha=4fadd1564b56 [measurement] 模板多实例化 lcov 按行归并分支臂：本行逻辑两臂已在至少一个实例化中覆盖（gcov json 核实），残余零臂来自未执行该行的其他模板实例化块号归并
+cxx14/algorithm/algorithm.hpp:1849 sha=158db62219ec [measurement] 模板多实例化 lcov 按行归并分支臂：本行逻辑两臂已在至少一个实例化中覆盖（gcov json 核实），残余零臂来自未执行该行的其他模板实例化块号归并
+cxx14/algorithm/algorithm.hpp:1911 sha=950794ff1354 [defensive] __move_merge_backward 空左区间守卫：唯一调用点 __merge_adaptive 仅在 len1>0 分支进入，公开 inplace_merge 已先判 first==middle
+cxx14/algorithm/algorithm.hpp:2054 sha=cc83baae9f57 [measurement] 模板多实例化 lcov 按行归并分支臂：本行逻辑两臂已在至少一个实例化中覆盖（gcov json 核实），残余零臂来自未执行该行的其他模板实例化块号归并
+cxx14/algorithm/algorithm.hpp:2095 sha=34f9ad2a3336 [measurement] 模板多实例化 lcov 按行归并分支臂：本行逻辑两臂已在至少一个实例化中覆盖（gcov json 核实），残余零臂来自未执行该行的其他模板实例化块号归并
+cxx14/algorithm/algorithm.hpp:2230 sha=3b527638411d [measurement] 模板多实例化 lcov 按行归并分支臂：本行逻辑两臂已在至少一个实例化中覆盖（gcov json 核实），残余零臂来自未执行该行的其他模板实例化块号归并
+cxx14/algorithm/algorithm.hpp:2372 sha=3b527638411d [measurement] 模板多实例化 lcov 按行归并分支臂：本行逻辑两臂已在至少一个实例化中覆盖（gcov json 核实），残余零臂来自未执行该行的其他模板实例化块号归并

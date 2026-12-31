@@ -944,8 +944,11 @@ def _msvc_native_result(cxx, repo_root, tmpdir):
 def _msvc_evidence_findings(ev, repo_root):
     """S11c 证据路径：逐头比对 sha256 与录制结果，返回 (stale, missing, fails)。"""
     stale, missing, fails = [], [], []
+    headers = ev.get("headers") if isinstance(ev, dict) else None
+    if not isinstance(headers, dict):
+        return stale, list(WINDOWS_MSVC_HEADERS), fails
     for rel in WINDOWS_MSVC_HEADERS:
-        item = (ev.get("headers") or {}).get(rel)
+        item = headers.get(rel)
         if not item:
             missing.append(rel)
             continue
@@ -990,13 +993,18 @@ def _msvc_evidence_check(repo_root, results, label):
         return
     stale, missing, fails = _msvc_evidence_findings(ev, repo_root)
     ok = not (stale or missing or fails)
+    ev_dict = ev if isinstance(ev, dict) else {}
     detail = "原生 MSVC 证据：%s / %s / %s；sha256 校验 %d/%d" % (
-        ev.get("machine", "?"), os.path.basename(str(ev.get("compiler", "?"))),
-        ev.get("recorded_at", "?"),
+        ev_dict.get("machine", "?"),
+        os.path.basename(str(ev_dict.get("compiler", "?"))),
+        ev_dict.get("recorded_at", "?"),
         len(WINDOWS_MSVC_HEADERS) - len(stale) - len(missing),
         len(WINDOWS_MSVC_HEADERS))
     hint = "；".join(_msvc_evidence_parts(stale, missing, fails))
-    results.add(label, detail, ok, hint, klass=(None if ok else "C"))
+    klass = None
+    if not ok:
+        klass = "A" if (stale or fails) else "C"
+    results.add(label, detail, ok, hint, klass=klass)
 
 
 def _msvc_native_check(repo_root, results, tmpdir):
@@ -1286,7 +1294,8 @@ def main():
             hostile_check(scan_root, cxx, results, tmpdir)
         else:
             results.add("S7 与宿主 libstdc++ 内部头双向共存（0 警告 0 错误）",
-                        "宿主非 libstdc++，跳过", True)
+                        "未验证（C）：宿主非 libstdc++，无法执行内部头共存检查",
+                        False, klass="C")
     if args.json:
         open(args.json, "w", encoding="utf-8").write(
             json.dumps({"rows": results.rows}, ensure_ascii=False, indent=2))

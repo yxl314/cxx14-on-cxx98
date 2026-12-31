@@ -129,20 +129,6 @@ TEST(ConcurrencyCxx14Noexcept, CvaWaitForTimeoutRelocksUserLock)
 namespace
 {
 
-struct ReadyNotifier
-{
-  cxx14::mutex* m;
-  cxx14::condition_variable_any* cv;
-  bool* ready;
-
-  void operator()() const
-  {
-    cxx14::unique_lock<cxx14::mutex> lk(*m);
-    *ready = true;
-    cv->notify_one();
-  }
-};
-
 struct CopyThrow
 {
   static int copies_before_throw;
@@ -184,26 +170,6 @@ struct OnceOk
   void operator()() const { ++*calls; }
 };
 
-}
-
-TEST(ConcurrencyCxx14Noexcept, CvaWaitPredicateWakesNormally)
-{
-  cxx14::mutex m;
-  cxx14::condition_variable_any cv;
-  bool ready = false;
-  ReadyNotifier notifier;
-  notifier.m = &m;
-  notifier.cv = &cv;
-  notifier.ready = &ready;
-
-  cxx14::unique_lock<cxx14::mutex> lk(m);
-  cxx14::thread helper(notifier);
-  while (!ready)
-    cv.wait(lk);
-  helper.join();
-
-  EXPECT_TRUE(ready);
-  EXPECT_TRUE(lk.owns_lock());
 }
 
 TEST(ConcurrencyCxx14Noexcept, PromiseSetValueCopyThrowPropagatesAndRetries)

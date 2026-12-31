@@ -48,7 +48,9 @@ def find_include(repo):
     repo = os.path.abspath(repo)
     if os.path.isdir(os.path.join(repo, "include")):
         return repo, os.path.join(repo, "include")
-    raise SystemExit("[api_guard] ERROR: %s 下没有 include/ 目录" % repo)
+    print("[api_guard] ERROR: %s 下没有 include/ 目录" % repo,
+          file=sys.stderr)
+    raise SystemExit(2)
 
 
 def find_clang_query(explicit=None):

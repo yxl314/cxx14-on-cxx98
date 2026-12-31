@@ -485,7 +485,6 @@ TEST(SmartPtrCxx14Attr, PublicSurfaceIsUsableWithoutAttributeConsumption)
     cxx14::unique_ptr<int> u1(new int(1));
     ASSERT_TRUE(u1.get() != 0);
     EXPECT_EQ(*u1, 1);
-    EXPECT_TRUE(u1.get() == u1.get());
     cxx14::unique_ptr<int> u2(cxx14::move(u1));
     EXPECT_TRUE(u1.get() == 0);
     EXPECT_EQ(*u2, 1);

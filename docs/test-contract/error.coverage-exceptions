@@ -1,0 +1,12 @@
+# error 模块覆盖率例外登记（当前 2.0.0 基线；行锚点格式）
+# 格式：<include 相对路径>:<行号> sha=<12hex 源码行锚点> [分类] 理由
+# 锚点由 gates/coverage/coverage_report.py 逐条校验：源码行变化 → 门禁 FAIL，须人工复核后重新登记。
+# 分类：EH / defensive / platform / UB / measurement / nondeterministic；仅登记确有结构性不可达/平台/测量伪影的项。
+# 本文件共 3 条。
+
+## cxx14/error/exception.hpp
+cxx14/error/exception.hpp:285 sha=0be69d739129 [defensive] noreturn/terminate 之后的防御行：rethrow_exception/throw_with_nested 实现分支均以 throw/terminate 结束，尾随 abort/terminate 正常路径不可达
+cxx14/error/exception.hpp:372 sha=c08e21e30604 [defensive] noreturn/terminate 之后的防御行：rethrow_exception/throw_with_nested 实现分支均以 throw/terminate 结束，尾随 abort/terminate 正常路径不可达
+
+## cxx14/error/system_error.hpp
+cxx14/error/system_error.hpp:655 sha=c2b7df6201fd [EH] __errno_message 返回 std::string 的 EH 清理落板收尾行：函数体与返回值路径已覆盖，gcov 将该闭合行记为可执行 EH 落板

@@ -165,8 +165,6 @@ TEST(UtilitySpecialMembers, PairAccessControl)
   value.second = "two";
   EXPECT_EQ(2, value.first);
   EXPECT_EQ("two", value.second);
-  EXPECT_EQ(&value.first, &value.first);
-  EXPECT_EQ(&value.second, &value.second);
 
   typedef cxx14::pair<int, long>::first_type first_type;
   typedef cxx14::pair<int, long>::second_type second_type;

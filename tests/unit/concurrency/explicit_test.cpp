@@ -183,7 +183,6 @@ TEST(ConcurrencyExplicit, LaunchBitwiseOperatorsComplete)
   acc ^= cxx14::launch::async;
   EXPECT_EQ(0, static_cast<int>(acc));
   EXPECT_TRUE(cxx14::launch::async != cxx14::launch::deferred);
-  EXPECT_TRUE(cxx14::launch::async == cxx14::launch::async);
 
   cxx14::future<int> f1 = cxx14::async(cxx14::launch(cxx14::launch::deferred),
                                        DeferredFive());

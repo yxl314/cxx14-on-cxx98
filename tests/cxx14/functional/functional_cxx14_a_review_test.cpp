@@ -249,16 +249,23 @@ TEST(FunctionalCxx14AReview, FunctionMatchesStd)
 
 TEST(FunctionalCxx14AReview, HashUsabilityAndSemanticsMatchStd)
 {
-if (is_callable<std::hash<PlainEnum>, PlainEnum>::value)
-    {
-}
-EXPECT_TRUE(cxx14::hash<int>()(42) == cxx14::hash<int>()(42));
-  EXPECT_TRUE(cxx14::hash<PlainEnum>()(plain_enum_b) ==
-              cxx14::hash<PlainEnum>()(plain_enum_b));
+  int a = 42;
+  int b = 42;
+  EXPECT_EQ(cxx14::hash<int>()(a), cxx14::hash<int>()(b));
+  PlainEnum enum_a = plain_enum_b;
+  PlainEnum enum_b = plain_enum_b;
+  EXPECT_EQ(cxx14::hash<PlainEnum>()(enum_a),
+            cxx14::hash<PlainEnum>()(enum_b));
   EXPECT_EQ((cxx14::hash<double>()(0.0) == cxx14::hash<double>()(-0.0)),
             (std::hash<double>()(0.0) == std::hash<double>()(-0.0)));
   int target = 0;
-  EXPECT_TRUE(cxx14::hash<int*>()(&target) == cxx14::hash<int*>()(&target));
+  int* pointer = &target;
+  int* alias = pointer;
+  EXPECT_EQ(cxx14::hash<int*>()(pointer), cxx14::hash<int*>()(alias));
+  const std::string left("hash parity");
+  const std::string right("hash parity");
+  EXPECT_EQ(cxx14::hash<std::string>()(left),
+            cxx14::hash<std::string>()(right));
 }
 
 TEST(FunctionalCxx14BReview, WeakResultTargetIsCallableWithVoidResult)

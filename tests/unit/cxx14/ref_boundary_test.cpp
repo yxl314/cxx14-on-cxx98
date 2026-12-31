@@ -59,8 +59,8 @@ TEST(UmbrellaRef, VersionFunctionPointerConstAndRefBinding)
   EXPECT_STREQ("cxx14 " CXX14_VERSION_STRING
                " (pure C++98, ported from GCC 6.4 libstdc++)",
                pointer_reference);
-  EXPECT_TRUE(cxx14::cxx14_module_version()
-              == cxx14::cxx14_module_version());
+  EXPECT_STREQ(const_pointer, cxx14::cxx14_module_version());
+  EXPECT_TRUE(cxx14::cxx14_module_version() != 0);
 }
 
 TEST(UmbrellaRef, UmbrellaMoveLvalueRefBoundaries)

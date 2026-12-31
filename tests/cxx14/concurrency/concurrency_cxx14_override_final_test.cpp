@@ -77,7 +77,8 @@ TEST(ConcurrencyOverrideFinal, PublicPolymorphicSurfaceMatchesStd)
   const std::type_info &fi = typeid(fe);
   EXPECT_TRUE(fi == typeid(cxx14::future_error));
   EXPECT_FALSE(fi == typeid(std::logic_error));
-  EXPECT_TRUE(typeid(cxx14::error_category) == typeid(cxx14::error_category));
+  EXPECT_FALSE(typeid(cxx14::error_category) ==
+               typeid(cxx14::future_error));
 
   const cxx14::error_category &cat = cxx14::future_category();
   EXPECT_EQ(&cat, &cxx14::future_category());

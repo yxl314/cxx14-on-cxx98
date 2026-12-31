@@ -111,11 +111,12 @@ def test_read_version_ok(make_guard):
 
 
 @pytest.mark.parametrize("drop", ["MAJOR", "MINOR", "PATCH"])
-def test_read_version_missing_macro(tmp_path, drop):
+def test_read_version_missing_macro(tmp_path, drop, capsys):
     repo = _mk_repo(tmp_path, drop_macro=drop)
     with pytest.raises(SystemExit) as exc:
         ieg.Guard(repo, do_build=False)
-    assert "version.hpp 缺" in str(exc.value)
+    assert exc.value.code == 2
+    assert "version.hpp 缺" in capsys.readouterr().err
 
 
 def test_cleanup_removes_tmp_dir(make_guard):

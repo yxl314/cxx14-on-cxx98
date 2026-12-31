@@ -66,6 +66,17 @@ TEST(UniquePtrArray, pointer_with_deleter_and_get_deleter)
   EXPECT_EQ(1, stats.nonnull_calls);
 }
 
+TEST(UniquePtrArray, tag_deleter_construction)
+{
+  del_stats stats;
+  array_deleter<int> deleter(&stats);
+  cxx14::unique_ptr<int[], array_deleter<int> > p(
+      new int[2], cxx14::tag<array_deleter<int> >(deleter));
+  p[0] = 8;
+  EXPECT_EQ(8, p[0]);
+  EXPECT_EQ(&stats, p.get_deleter().stats);
+}
+
 TEST(UniquePtrArray, move_construct_and_assign)
 {
   del_stats stats;

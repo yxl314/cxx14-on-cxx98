@@ -874,12 +874,15 @@ def test_msvc_native_check_evidence_paths(monkeypatch, tmp_path):
     results = _results()
     probe._msvc_native_check(str(root), results, "/tmp")
     assert "证据过期" in results.rows[0]["hint"]
+    assert results.rows[0]["ok"] is False
+    assert results.rows[0]["klass"] == "A"
 
     _write(evidence, json.dumps({"headers": {rel: {
         "sha256": good_sha, "result": "fail"}}}))
     results = _results()
     probe._msvc_native_check(str(root), results, "/tmp")
     assert "录制结果为失败" in results.rows[0]["hint"]
+    assert results.rows[0]["klass"] == "A"
 
     _write(evidence, json.dumps({
         "machine": "host", "compiler": "/opt/clang-cl",
@@ -1076,6 +1079,10 @@ def test_main_skip_flags_and_non_libstdcxx(monkeypatch, tmp_path):
     assert "selfcontained" not in calls
     assert "single" not in calls
     assert "hostile" not in calls
+    _main_argv(monkeypatch, ["--repo", str(tmp_path), "--no-degraded",
+                             "--no-selfcontained", "--no-single-order",
+                             "--hostile", "--strict-c"])
+    assert probe.main() == 1
 
 
 def test_module_main_entrypoint(monkeypatch, tmp_path):

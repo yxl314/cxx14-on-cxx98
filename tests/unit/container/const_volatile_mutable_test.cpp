@@ -468,8 +468,9 @@ TEST(ContainerConstApi, UnorderedConstObjectReads)
 	EXPECT_EQ(1u, cum.bucket_size(cum.bucket(1)));
 	EXPECT_TRUE(cum.load_factor() >= 0.0f);
 	EXPECT_TRUE(cum.max_load_factor() > 0.0f);
-	EXPECT_TRUE(cum.hash_function()(1) == cum.hash_function()(1));
+	EXPECT_EQ(cxx14::hash<int>()(1), cum.hash_function()(1));
 	EXPECT_TRUE(cum.key_eq()(1, 1));
+	EXPECT_FALSE(cum.key_eq()(1, 2));
 	(void)cum.get_allocator();
 
 	IntUnorderedMap::const_local_iterator lb = cum.begin(0);
@@ -477,7 +478,7 @@ TEST(ContainerConstApi, UnorderedConstObjectReads)
 	std::size_t local_count = 0;
 	for (; lb != le; ++lb)
 		++local_count;
-	EXPECT_TRUE(local_count <= cum.bucket_size(0));
+	EXPECT_EQ(cum.bucket_size(0), local_count);
 	EXPECT_TRUE(cum.cbegin(0) == cum.begin(0));
 	EXPECT_TRUE(cum.cend(0) == cum.end(0));
 
@@ -488,8 +489,9 @@ TEST(ContainerConstApi, UnorderedConstObjectReads)
 	EXPECT_EQ(1u, cus.count(3));
 	EXPECT_TRUE(cus.equal_range(3).first != cus.end());
 	EXPECT_TRUE(cus.bucket(3) < cus.bucket_count());
-	EXPECT_TRUE(cus.hash_function()(3) == cus.hash_function()(3));
+	EXPECT_EQ(cxx14::hash<int>()(3), cus.hash_function()(3));
 	EXPECT_TRUE(cus.key_eq()(3, 3));
+	EXPECT_FALSE(cus.key_eq()(3, 4));
 	IntUnorderedSet::const_local_iterator ulb = cus.begin(0);
 	IntUnorderedSet::const_local_iterator ule = cus.end(0);
 	EXPECT_TRUE(ulb != ule || cus.bucket_size(0) == 0u);
@@ -501,7 +503,11 @@ TEST(ContainerConstApi, UnorderedConstObjectReads)
 	EXPECT_EQ(2u, cumm.count(1));
 	EXPECT_TRUE(cumm.find(1) != cumm.end());
 	EXPECT_TRUE(cumm.equal_range(1).first != cumm.end());
-	EXPECT_TRUE(cumm.begin(0) == cumm.begin(0));
+	std::size_t umm_local_count = 0;
+	for (IntUnorderedMultiMap::const_local_iterator it = cumm.begin(0);
+	     it != cumm.end(0); ++it)
+		++umm_local_count;
+	EXPECT_EQ(cumm.bucket_size(0), umm_local_count);
 
 	IntUnorderedMultiSet ums;
 	ums.insert(1);
@@ -510,7 +516,11 @@ TEST(ContainerConstApi, UnorderedConstObjectReads)
 	EXPECT_EQ(2u, cums.count(1));
 	EXPECT_TRUE(cums.find(1) != cums.end());
 	EXPECT_TRUE(cums.equal_range(1).first != cums.end());
-	EXPECT_TRUE(cums.begin(0) == cums.begin(0));
+	std::size_t ums_local_count = 0;
+	for (IntUnorderedMultiSet::const_local_iterator it = cums.begin(0);
+	     it != cums.end(0); ++it)
+		++ums_local_count;
+	EXPECT_EQ(cums.bucket_size(0), ums_local_count);
 }
 
 TEST(ContainerConstApi, ArrayConstObjectReads)

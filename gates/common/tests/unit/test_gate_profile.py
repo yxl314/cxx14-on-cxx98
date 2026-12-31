@@ -163,22 +163,33 @@ def test_load_explicit_name_overrides_env_var(isolated_profiles, monkeypatch):
 
 
 def test_load_missing_profile_exits_with_tried_paths(isolated_profiles,
-                                                     tmp_path):
+                                                     tmp_path, capsys):
     repo = tmp_path / "repo"
     repo.mkdir()
     with pytest.raises(SystemExit) as exc:
         load("nope", repo=str(repo))
-    msg = str(exc.value)
+    assert exc.value.code == 2
+    msg = capsys.readouterr().err
     assert "找不到项目档案 'nope'" in msg
     assert os.path.join(str(repo), "gates", "common", "gate", "profiles",
                         "nope.json") in msg
     assert os.path.join(str(isolated_profiles), "nope.json") in msg
 
 
-def test_load_missing_package_key_exits(isolated_profiles):
+def test_load_missing_package_key_exits(isolated_profiles, capsys):
     bad = _write_profile(isolated_profiles / "bad.json", {"modules": []})
     with pytest.raises(SystemExit) as exc:
         load("bad")
-    msg = str(exc.value)
+    assert exc.value.code == 2
+    msg = capsys.readouterr().err
     assert "档案缺少必填键 package" in msg
     assert bad in msg
+
+
+def test_load_invalid_profile_json_exits_usage(isolated_profiles, capsys):
+    bad = isolated_profiles / "badjson.json"
+    bad.write_text("{bad", encoding="utf-8")
+    with pytest.raises(SystemExit) as exc:
+        load("badjson")
+    assert exc.value.code == 2
+    assert "无法解析项目档案" in capsys.readouterr().err

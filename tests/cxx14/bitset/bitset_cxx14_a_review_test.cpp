@@ -122,7 +122,8 @@ TEST(BitsetCxx14AReview, HashPortableSemanticsMatchStd)
 {
   const cxx14::hash< cxx14::bitset<65> > hash_65 = cxx14::hash< cxx14::bitset<65> >();
   const cxx14::bitset<65> bits_65(0x123456789ABCDEF0ULL);
-  EXPECT_EQ(hash_65(bits_65), hash_65(bits_65));
+  const cxx14::bitset<65> bits_copy(bits_65);
+  EXPECT_EQ(hash_65(bits_65), hash_65(bits_copy));
   EXPECT_EQ(hash_65(bits_65),
             hash_65(cxx14::bitset<65>(bits_65.to_string())));
   EXPECT_EQ(hash_65(bits_65), hash_65(cxx14::bitset<65>(bits_65)));
@@ -132,8 +133,9 @@ TEST(BitsetCxx14AReview, HashPortableSemanticsMatchStd)
 
   const std::hash< std::bitset<65> > std_hash_65 = std::hash< std::bitset<65> >();
   const std::bitset<65> std_bits_65(0x123456789ABCDEF0ULL);
-  EXPECT_EQ(hash_65(bits_65) == hash_65(bits_65),
-            std_hash_65(std_bits_65) == std_hash_65(std_bits_65));
+  const std::bitset<65> std_bits_copy(std_bits_65);
+  EXPECT_EQ(hash_65(bits_65) == hash_65(bits_copy),
+            std_hash_65(std_bits_65) == std_hash_65(std_bits_copy));
 }
 
 TEST(BitsetCxx14AReview, ConstructionConversionAndIoMatchStd)

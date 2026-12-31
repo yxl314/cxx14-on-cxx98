@@ -1,0 +1,25 @@
+# functional 模块覆盖率例外登记（当前 2.0.0 基线；行锚点格式）
+# 格式：<include 相对路径>:<行号> sha=<12hex 源码行锚点> [分类] 理由
+# 锚点由 gates/coverage/coverage_report.py 逐条校验：源码行变化 → 门禁 FAIL，须人工复核后重新登记。
+# 分类：EH / defensive / platform / UB / measurement / nondeterministic；仅登记确有结构性不可达/平台/测量伪影的项。
+# 本文件共 16 条。
+
+## cxx14/functional/bind.hpp
+cxx14/functional/bind.hpp:8365 sha=c2b7df6201fd [measurement] bind(functor,bound_arg) 返回 _Bind 的闭合行行映射伪影：函数体/返回表达式行 8361/8364 已覆盖（gcov json 核实），某 TU 实例化将闭合行 8365 记为可执行 0 行
+
+## cxx14/functional/function.hpp
+cxx14/functional/function.hpp:2494 sha=7a310e4dbca8 [defensive] _M_manager switch 覆盖全部 _Manager_operation 枚举操作码；default/break 仅为 -Wall 防御，枚举外值不可达
+cxx14/functional/function.hpp:2513 sha=71b822126e9f [defensive] _M_manager switch 覆盖全部 _Manager_operation 枚举操作码；default/break 仅为 -Wall 防御，枚举外值不可达
+cxx14/functional/function.hpp:2514 sha=db2eeaf2f910 [defensive] _M_manager switch 覆盖全部 _Manager_operation 枚举操作码；default/break 仅为 -Wall 防御，枚举外值不可达
+cxx14/functional/function.hpp:2628 sha=3b8ec559dc13 [defensive] _M_not_empty_function false 臂：0 元空函数指针由专用构造函数 if(__f) 拦截，通用 _Functor 路径对可调用对象恒返回 true，结构性不可达
+cxx14/functional/function.hpp:2731 sha=a4b86511bc64 [defensive] C++98 安全 bool 占位成员 _Bool_dummy 仅用于成员函数指针取址，永不调用，结构性不可达
+cxx14/functional/function.hpp:2925 sha=a4b86511bc64 [defensive] C++98 安全 bool 占位成员 _Bool_dummy 仅用于成员函数指针取址，永不调用，结构性不可达
+cxx14/functional/function.hpp:2952 sha=ea4e61a4e7fb [measurement] 模板多实例化 lcov 分支臂归并残留：empty/类型不匹配/命中三分支已由 edge_paths_contract 用例在实例化中全覆盖（gcov json 核实），残余零臂来自其他 TU 实例化
+cxx14/functional/function.hpp:3120 sha=a4b86511bc64 [defensive] C++98 安全 bool 占位成员 _Bool_dummy 仅用于成员函数指针取址，永不调用，结构性不可达
+cxx14/functional/function.hpp:3147 sha=ea4e61a4e7fb [measurement] 模板多实例化 lcov 分支臂归并残留：empty/类型不匹配/命中三分支已由 edge_paths_contract 用例在实例化中全覆盖（gcov json 核实），残余零臂来自其他 TU 实例化
+cxx14/functional/function.hpp:3313 sha=a4b86511bc64 [defensive] C++98 安全 bool 占位成员 _Bool_dummy 仅用于成员函数指针取址，永不调用，结构性不可达
+cxx14/functional/function.hpp:3506 sha=a4b86511bc64 [defensive] C++98 安全 bool 占位成员 _Bool_dummy 仅用于成员函数指针取址，永不调用，结构性不可达
+cxx14/functional/function.hpp:3699 sha=a4b86511bc64 [defensive] C++98 安全 bool 占位成员 _Bool_dummy 仅用于成员函数指针取址，永不调用，结构性不可达
+cxx14/functional/function.hpp:3892 sha=a4b86511bc64 [defensive] C++98 安全 bool 占位成员 _Bool_dummy 仅用于成员函数指针取址，永不调用，结构性不可达
+cxx14/functional/function.hpp:4085 sha=a4b86511bc64 [defensive] C++98 安全 bool 占位成员 _Bool_dummy 仅用于成员函数指针取址，永不调用，结构性不可达
+cxx14/functional/function.hpp:4278 sha=a4b86511bc64 [defensive] C++98 安全 bool 占位成员 _Bool_dummy 仅用于成员函数指针取址，永不调用，结构性不可达

@@ -62,20 +62,22 @@ def test_resolve_repo_uses_default_repo_when_path_missing(tmp_path, monkeypatch)
             str(root), str(root), str(root / "include"))
 
 
-def test_resolve_repo_rejects_old_layout(tmp_path):
+def test_resolve_repo_rejects_old_layout(tmp_path, capsys):
     root = tmp_path / "repo"
     _mkdirs(root, "src", "include", "pkg")
     with pytest.raises(SystemExit) as exc:
         resolve_repo(str(root), "pkg", tool="my_tool")
-    assert "无法定位仓库" in str(exc.value)
+    assert exc.value.code == EXIT_USAGE
+    assert "无法定位仓库" in capsys.readouterr().err
 
 
-def test_resolve_repo_missing_layout_exits_with_tool_name(tmp_path):
+def test_resolve_repo_missing_layout_exits_with_tool_name(tmp_path, capsys):
     target = tmp_path / "no-layout"
     target.mkdir()
     with pytest.raises(SystemExit) as exc:
         resolve_repo(str(target), "pkg", tool="my_tool")
-    msg = str(exc.value)
+    assert exc.value.code == EXIT_USAGE
+    msg = capsys.readouterr().err
     assert "[my_tool] ERROR" in msg
     assert "无法定位仓库" in msg
     assert str(target) in msg

@@ -69,7 +69,6 @@ TEST(FunctionalHash, IntegralFloatPointerSpecializations)
 {
   const cxx14::hash<int> int_hash = cxx14::hash<int>();
   EXPECT_EQ(static_cast<cxx14::size_t>(42), int_hash(42));
-  EXPECT_EQ(int_hash(42), int_hash(42));
   EXPECT_EQ(static_cast<cxx14::size_t>(0), int_hash(0));
 
   const cxx14::hash<unsigned long> ulong_hash = cxx14::hash<unsigned long>();
@@ -97,12 +96,12 @@ TEST(FunctionalHash, IntegralFloatPointerSpecializations)
   EXPECT_EQ(long_double_hash(0.0L), long_double_hash(-0.0L));
 
   int target = 0;
-  int other = 0;
+  int* pointer = &target;
+  int* pointer_alias = pointer;
   const cxx14::hash<int*> pointer_hash = cxx14::hash<int*>();
-  EXPECT_EQ(pointer_hash(&target), pointer_hash(&target));
+  EXPECT_EQ(pointer_hash(pointer), pointer_hash(pointer_alias));
   const cxx14::hash<const int*> const_pointer_hash = cxx14::hash<const int*>();
-  EXPECT_EQ(const_pointer_hash(&target), const_pointer_hash(&target));
-  (void)other;
+  EXPECT_EQ(const_pointer_hash(pointer), const_pointer_hash(pointer_alias));
 
   cxx14::hash<int> copy(int_hash);
   cxx14::hash<int> assigned;

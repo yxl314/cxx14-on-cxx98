@@ -220,23 +220,46 @@ TEST(FunctionalNoexceptRuntime, HashOps)
 {
   int x = 1;
   int* p = &x;
+  int* same_p = p;
   const void* cp = &x;
+  const void* same_cp = cp;
 
-  EXPECT_EQ(cxx14::hash<int>()(42), cxx14::hash<int>()(42));
-  EXPECT_EQ(cxx14::hash<unsigned long>()(42UL),
-            cxx14::hash<unsigned long>()(42UL));
-  EXPECT_EQ(cxx14::hash<bool>()(true), cxx14::hash<bool>()(true));
-  EXPECT_EQ(cxx14::hash<char>()('a'), cxx14::hash<char>()('a'));
-  EXPECT_EQ(cxx14::hash<wchar_t>()(L'a'), cxx14::hash<wchar_t>()(L'a'));
-  EXPECT_EQ(cxx14::hash<float>()(1.5f), cxx14::hash<float>()(1.5f));
-  EXPECT_EQ(cxx14::hash<double>()(1.5), cxx14::hash<double>()(1.5));
-  EXPECT_EQ(cxx14::hash<long double>()(1.5L),
-            cxx14::hash<long double>()(1.5L));
-  EXPECT_EQ(cxx14::hash<int*>()(p), cxx14::hash<int*>()(p));
+  int int_left = 42;
+  int int_right = 42;
+  EXPECT_EQ(cxx14::hash<int>()(int_left), cxx14::hash<int>()(int_right));
+  unsigned long ulong_left = 42UL;
+  unsigned long ulong_right = 42UL;
+  EXPECT_EQ(cxx14::hash<unsigned long>()(ulong_left),
+            cxx14::hash<unsigned long>()(ulong_right));
+  bool bool_left = true;
+  bool bool_right = true;
+  EXPECT_EQ(cxx14::hash<bool>()(bool_left), cxx14::hash<bool>()(bool_right));
+  char char_left = 'a';
+  char char_right = 'a';
+  EXPECT_EQ(cxx14::hash<char>()(char_left), cxx14::hash<char>()(char_right));
+  wchar_t wide_left = L'a';
+  wchar_t wide_right = L'a';
+  EXPECT_EQ(cxx14::hash<wchar_t>()(wide_left),
+            cxx14::hash<wchar_t>()(wide_right));
+  float float_left = 1.5f;
+  float float_right = 1.5f;
+  EXPECT_EQ(cxx14::hash<float>()(float_left),
+            cxx14::hash<float>()(float_right));
+  double double_left = 1.5;
+  double double_right = 1.5;
+  EXPECT_EQ(cxx14::hash<double>()(double_left),
+            cxx14::hash<double>()(double_right));
+  long double long_double_left = 1.5L;
+  long double long_double_right = 1.5L;
+  EXPECT_EQ(cxx14::hash<long double>()(long_double_left),
+            cxx14::hash<long double>()(long_double_right));
+  EXPECT_EQ(cxx14::hash<int*>()(p), cxx14::hash<int*>()(same_p));
   EXPECT_EQ(cxx14::hash<const void*>()(cp),
-            cxx14::hash<const void*>()(cp));
-  EXPECT_EQ(cxx14::hash<RuntimeEnum>()(RuntimeE0),
-            cxx14::hash<RuntimeEnum>()(RuntimeE0));
+            cxx14::hash<const void*>()(same_cp));
+  RuntimeEnum enum_left = RuntimeE0;
+  RuntimeEnum enum_right = RuntimeE0;
+  EXPECT_EQ(cxx14::hash<RuntimeEnum>()(enum_left),
+            cxx14::hash<RuntimeEnum>()(enum_right));
 }
 
 TEST(FunctionalNoexceptRuntime, UserCallExceptionPropagation)

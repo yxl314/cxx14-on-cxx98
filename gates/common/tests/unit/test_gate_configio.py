@@ -88,22 +88,35 @@ def test_load_rules_explicit_path_without_keys(tmp_path):
     assert found == path
 
 
-def test_load_rules_missing_file_exits(tmp_path):
+def test_load_rules_missing_file_exits(tmp_path, capsys):
     root = tmp_path / "repo"
     root.mkdir()
     expected = str(root / "rules.json")
     with pytest.raises(SystemExit) as exc:
         load_rules("tool_x", str(root), "rules.json")
-    msg = str(exc.value)
+    assert exc.value.code == 2
+    msg = capsys.readouterr().err
     assert "[tool_x] ERROR: 找不到规则文件" in msg
     assert expected in msg
 
 
-def test_load_rules_missing_required_key_exits(tmp_path):
+def test_load_rules_missing_required_key_exits(tmp_path, capsys):
     root = tmp_path / "repo"
     path = _write_json(root / "rules.json", {"a": 1})
     with pytest.raises(SystemExit) as exc:
         load_rules("tool_x", str(root), "rules.json", keys=("a", "b"))
-    msg = str(exc.value)
+    assert exc.value.code == 2
+    msg = capsys.readouterr().err
     assert "[tool_x] ERROR: 规则文件缺少字段 'b'" in msg
     assert path in msg
+
+
+def test_load_rules_invalid_json_exits_usage(tmp_path, capsys):
+    root = tmp_path / "repo"
+    root.mkdir()
+    path = root / "rules.json"
+    path.write_text("{bad", encoding="utf-8")
+    with pytest.raises(SystemExit) as exc:
+        load_rules("tool_x", str(root), "rules.json")
+    assert exc.value.code == 2
+    assert "无法解析规则文件" in capsys.readouterr().err

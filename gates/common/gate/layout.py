@@ -4,6 +4,7 @@
 """
 
 import os
+import sys
 
 EXIT_OK, EXIT_FAIL, EXIT_USAGE, EXIT_SKIP = 0, 1, 2, 77
 
@@ -33,5 +34,6 @@ def resolve_repo(path, pkg, tool="gate"):
     path = os.path.abspath(path or default_repo())
     if os.path.isdir(os.path.join(path, "include", pkg)):
         return Repo(path, path, os.path.join(path, "include"))
-    raise SystemExit("[%s] ERROR: 无法定位仓库：%s（需要 include/%s/）"
-                     % (tool, path, pkg))
+    print("[%s] ERROR: 无法定位仓库：%s（需要 include/%s/）"
+          % (tool, path, pkg), file=sys.stderr)
+    raise SystemExit(EXIT_USAGE)

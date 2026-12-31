@@ -156,7 +156,8 @@ TEST(UmbrellaConst, ConstObjectsAcrossAggregatedModules)
   EXPECT_EQ(5, plus_function(2, 3));
   const cxx14::hash<int *> hash_function = cxx14::hash<int *>();
   int hash_target = 0;
-  EXPECT_EQ(hash_function(&hash_target), hash_function(&hash_target));
+  EXPECT_EQ(hash_function(&hash_target),
+            cxx14::hash<int *>()(&hash_target));
 
   const cxx14::bitset<8> bits(3);
   EXPECT_EQ(2, static_cast<int>(bits.count()));

@@ -47,8 +47,9 @@
     python3 gates/test_cross_platform/run_negative_tests.py --repo . --list
     python3 gates/test_cross_platform/run_negative_tests.py --repo . --filter smart_ptr
     python3 gates/test_cross_platform/run_negative_tests.py --selftest
-退出码：0 = 全部 PASS（或空集）；1 = 有 COMPILED/WRONG-REASON/MISCONFIG/
-TIMEOUT；2 = 用法/环境错误（找不到编译器、档案缺键等）。
+退出码：0 = 全部 PASS；1 = 有 COMPILED/WRONG-REASON/MISCONFIG/TIMEOUT 或
+空用例集（无 --filter）；2 = 用法/环境错误（找不到编译器、档案缺键等）。
+C 类 UNSUPPORTED（NEG-REQ 未满足）默认登记、不计 FAIL，`--strict-c` 下计 FAIL。
 """
 
 
@@ -146,11 +147,12 @@ MISSING_RC = 127
 
 
 def negative_rel():
-    """项目档案里的负向用例目录（相对仓库根，POSIX 风格）。"""
+    """项目档案里的负向用例目录（相对仓库根，POSIX 风格）；缺键退出 2。"""
     rel = PROF.test(NEG_DIR_KEY)
     if not rel:
-        raise SystemExit("[run_negative_tests] ERROR: 项目档案 %r 缺少 test.%s"
-                         % (PROF.path or PROF.name, NEG_DIR_KEY))
+        print("[run_negative_tests] ERROR: 项目档案 %r 缺少 test.%s"
+              % (PROF.path or PROF.name, NEG_DIR_KEY))
+        raise SystemExit(EXIT_USAGE)
     return rel
 
 
@@ -507,7 +509,7 @@ def run_cases(cases, ctx, jobs):
         return list(pool.map(lambda c: run_case(c, ctx), cases))
 
 
-def report(rows):
+def report(rows, strict_c=False):
     """逐项 PASS/FAIL + results.Results 统一小结；返回进程退出码。"""
     width = max([52] + [len(r["rel"]) for r in rows])
     results = Results(width=width)
@@ -517,7 +519,7 @@ def report(rows):
         results.add(row["rel"], detail or row["status"], ok,
                     hint=detail, klass=KLASS.get(row["status"]))
     print("")
-    return results.summary()
+    return results.summary(strict_c=strict_c)
 
 
 def print_list(cases, neg_dir):
@@ -723,6 +725,8 @@ def build_parser():
                         help="只列出用例与标记，不编译")
     parser.add_argument("--selftest", action="store_true",
                         help="合成树自检（不扫描真实仓库）")
+    parser.add_argument("--strict-c", dest="strict_c", action="store_true",
+                        help="C 类 UNSUPPORTED 也计 FAIL（默认登记明细、不计 FAIL）")
     return parser
 
 
@@ -735,7 +739,7 @@ def _parse_cxxflags(args):
 
 
 def _resolve_layout(args):
-    """按 --repo/默认值定位仓库；返回 (layout 或 None, SystemExit 或 None)。"""
+    """按 --repo/默认值定位仓库；定位失败返回 (None, SystemExit)。"""
     try:
         return resolve_repo(args.repo or default_repo(), PROF.package,
                             tool="run_negative_tests"), None
@@ -760,8 +764,8 @@ def main(argv=None):
         return EXIT_USAGE
     layout, layout_err = _resolve_layout(args)
     if layout is None:
-        print(layout_err)
-        return EXIT_USAGE
+        return layout_err.code if isinstance(layout_err.code, int) \
+            else EXIT_USAGE
 
     cases, neg_dir = collect_cases(layout, args.filter or None)
     print("负向测试运行器：每个用例必须编译失败，且 error 诊断命中 NEG-EXPECT "
@@ -774,10 +778,15 @@ def main(argv=None):
           % (os.devnull, layout.include, (" " + " ".join(flags)) if flags else ""))
     print("豁免: 0 项（无内置 allowlist/平台跳过；NEG-ALLOW-LINE 仅为用例内"
           "声明处行号关联，不属于工具豁免）")
+    if not os.path.isdir(neg_dir):
+        print("[run_negative_tests] ERROR: 负向用例目录不存在：%s" % neg_dir)
+        return EXIT_USAGE
     if not cases:
-        print("\n负向用例: 0 项（目录: %s；无匹配用例，按参考实现语义 PASS）"
-              % neg_dir)
-        return EXIT_OK
+        if args.filter:
+            print("\n负向用例: 0 项（--filter=%r 无匹配用例）" % args.filter)
+            return EXIT_OK
+        print("\n负向用例: 0 项（目录: %s；拒绝空集 PASS）" % neg_dir)
+        return EXIT_FAIL
     if args.list:
         print("")
         print_list(cases, neg_dir)
@@ -786,7 +795,7 @@ def main(argv=None):
     print("负向用例: %d 项（目录: %s）\n" % (len(cases), neg_dir))
     ctx = make_context(layout, args, flags)
     rows = run_cases(cases, ctx, args.jobs)
-    return report(rows)
+    return report(rows, strict_c=args.strict_c)
 
 
 if __name__ == "__main__":

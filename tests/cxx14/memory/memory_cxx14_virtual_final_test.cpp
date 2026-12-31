@@ -114,7 +114,13 @@ struct DerivedAllocator : cxx14::allocator<int>
   };
   DerivedAllocator __derived;
   cxx14::allocator<int>& __base = __derived;
-EXPECT_TRUE(__base.max_size() > 0);
+  EXPECT_TRUE(__base.max_size() > 0);
+  int* __p = __base.allocate(1);
+  ASSERT_TRUE(__p != 0);
+  __base.construct(__p, 7);
+  EXPECT_EQ(7, *__p);
+  __base.destroy(__p);
+  __base.deallocate(__p, 1);
 }
 
 TEST(MemoryCxx14VirtualFinal, FinalAllocatorThroughAllocatorTraits)

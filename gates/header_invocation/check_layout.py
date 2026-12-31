@@ -25,6 +25,7 @@
 
 import argparse
 import os
+import posixpath
 import shutil
 import sys
 import tempfile
@@ -66,12 +67,29 @@ def _iter_headers(inc):
     return headers
 
 
+def _resolve_library_include(rel, header, quote):
+    """库内 include 目标归一化为包内相对路径（支持 quoted 相对路径）。"""
+    pkg = PROF.package
+    if header.startswith(pkg + "/"):
+        return header
+    if quote != '"':
+        return None
+    base = posixpath.dirname(posixpath.join(pkg, rel))
+    target = posixpath.normpath(posixpath.join(
+        base, header.replace("\\", "/")))
+    return target if target.startswith(pkg + "/") else None
+
+
 def _includes_of(inc, rel):
-    """读 inc/rel，返回其中 ``<pkg/...>`` 形式的 include 目标（保持文件内顺序）。"""
+    """读 inc/rel，返回其中解析到 ``<pkg/...>`` 的 include 目标（保持顺序）。"""
     with open(os.path.join(inc, rel), "r", encoding="utf-8",
               errors="replace") as fh:
-        return [header for _ln, header, _quote in parse_includes(fh.read())
-                if header.startswith(PROF.package + "/")]
+        out = []
+        for _ln, header, quote in parse_includes(fh.read()):
+            target = _resolve_library_include(rel, header, quote)
+            if target:
+                out.append(target)
+        return out
 
 
 def _check_top_layout(inc, pkg):
@@ -158,16 +176,32 @@ def _iter_consumer_texts(repo):
             for path in files]
 
 
+def _resolve_consumer_include(rel, header, quote):
+    """消费者 include 归一化为包内路径（识别相对路径指向 include/<pkg>）。"""
+    pkg = PROF.package
+    if header.startswith(pkg + "/"):
+        return header
+    if quote != '"':
+        return None
+    joined = posixpath.normpath(posixpath.join(
+        posixpath.dirname(rel), header.replace("\\", "/")))
+    prefix = "include/" + pkg + "/"
+    if joined.startswith(prefix):
+        return pkg + "/" + joined[len(prefix):]
+    return None
+
+
 def _check_consumer_includes(pkg, consumer_texts):
     """L6：消费者只允许包含伞头/模块聚合头/顶层公开头。"""
     public_ok = (TOP_PUBLIC_HEADERS
                  | {pkg + "/" + AGGREGATE.format(m=m) for m in MODULES})
     errors = []
     for rel, text in consumer_texts:
-        for _ln, include, _quote in parse_includes(text):
-            if include not in public_ok and include.startswith(pkg + "/"):
+        for _ln, include, quote in parse_includes(text):
+            target = _resolve_consumer_include(rel, include, quote)
+            if target and target not in public_ok:
                 errors.append("L6 消费者只允许包含伞头/模块聚合头：%s <- <%s>"
-                              % (rel, include))
+                              % (rel, target))
     return errors, len(consumer_texts)
 
 
@@ -181,10 +215,11 @@ def _check_missing_targets(inc, pkg, headers, consumer_texts):
                 errors.append("L7 %s 里 <include %s> 指向不存在的文件"
                               % (rel, include))
     for rel, text in consumer_texts:
-        for _ln, include, _quote in parse_includes(text):
-            if not include.startswith(pkg + "/"):
+        for _ln, include, quote in parse_includes(text):
+            target = _resolve_consumer_include(rel, include, quote)
+            if not target:
                 continue
-            if not os.path.isfile(os.path.join(inc, include[len(pkg) + 1:])):
+            if not os.path.isfile(os.path.join(inc, target[len(pkg) + 1:])):
                 errors.append("L7 %s 里 <%s> 指向不存在的文件"
                               % (rel, include))
     return errors
@@ -276,6 +311,22 @@ def selftest():
             "L6" in e and "_fine.hpp" in e for e in errs))
         checks.expect("消费者宏间接 include 细头违规检出", any(
             "L6" in e and "_fine.hpp" in e for e in errs))
+        rel_consumer = os.path.join(cons_root, "rel_consumer.cpp")
+        _write(rel_consumer,
+               '#include "../include/%s/%s/%s_fine.hpp"\n'
+               % (PROF.package, fine_mod, fine_mod))
+        errs, _stats = scan(tmp)
+        checks.expect("消费者相对路径 include 细头违规检出", any(
+            "L6" in e and "rel_consumer.cpp" in e for e in errs))
+        other_mod = MODULES[1] if len(MODULES) > 1 else fine_mod
+        if other_mod != fine_mod:
+            _write(os.path.join(inc, other_mod, other_mod + ".hpp"),
+                   "#ifndef _OTHER_HPP\n#define _OTHER_HPP\n"
+                   '#include "../%s/%s_fine.hpp"\n#endif\n'
+                   % (fine_mod, fine_mod))
+            errs, _stats = scan(tmp)
+            checks.expect("库内相对路径跨模块 include 细头违规检出", any(
+                "L4" in e and other_mod in e for e in errs))
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
     return checks.report("正例 + 反例")
@@ -300,6 +351,8 @@ def main():
         print("违规 %d 项：" % len(errors))
         for e in errors:
             print("  - " + e)
+        if all(e.startswith("找不到头文件根目录") for e in errors):
+            return 2
         return 1
     for k in sorted(stats):
         print("  %-3s %s" % (k, stats[k]))

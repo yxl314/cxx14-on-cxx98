@@ -1,0 +1,19 @@
+# smart_ptr 模块覆盖率例外登记（当前 2.0.0 基线；行锚点格式）
+# 格式：<include 相对路径>:<行号> sha=<12hex 源码行锚点> [分类] 理由
+# 锚点由 gates/coverage/coverage_report.py 逐条校验：源码行变化 → 门禁 FAIL，须人工复核后重新登记。
+# 分类：EH / defensive / platform / UB / measurement / nondeterministic；仅登记确有结构性不可达/平台/测量伪影的项。
+# 本文件共 10 条。
+
+## cxx14/smart_ptr/shared_ptr_base.hpp
+cxx14/smart_ptr/shared_ptr_base.hpp:391 sha=02532c49d803 [nondeterministic] _S_atomic 引用计数 CAS 重试臂：仅并发修改引用计数时循环重试，单线程确定性用例首次 CAS 必成功；并发竞争臂不可确定复现
+cxx14/smart_ptr/shared_ptr_base.hpp:430 sha=02532c49d803 [nondeterministic] _S_atomic 引用计数 CAS 重试臂：仅并发修改引用计数时循环重试，单线程确定性用例首次 CAS 必成功；并发竞争臂不可确定复现
+cxx14/smart_ptr/shared_ptr_base.hpp:1834 sha=b968d0bfde78 [defensive] __weak_ptr::_M_assign 仅在首次接管时绑定；use_count()!=0 分支对应同一对象被重复独立控制块接管（重复所有权/UB），防御臂不可达
+
+## cxx14/smart_ptr/unique_ptr.hpp
+cxx14/smart_ptr/unique_ptr.hpp:389 sha=4df78e8ab249 [measurement] unique_ptr 构造函数签名首行行映射伪影：委托初始化/函数体行已由 tag_deleter/转换构造用例覆盖（gcov json 核实），gcov 将签名首行记为可执行 0 行
+cxx14/smart_ptr/unique_ptr.hpp:402 sha=c1fe1b7bd39d [measurement] unique_ptr 构造函数签名首行行映射伪影：委托初始化/函数体行已由 tag_deleter/转换构造用例覆盖（gcov json 核实），gcov 将签名首行记为可执行 0 行
+cxx14/smart_ptr/unique_ptr.hpp:508 sha=2997b359333a [defensive] C++98 安全 bool 占位成员 _M_bool_dummy 仅用于成员函数指针取址，永不调用，结构性不可达
+cxx14/smart_ptr/unique_ptr.hpp:621 sha=de3bf258d598 [measurement] unique_ptr 构造函数签名首行行映射伪影：委托初始化/函数体行已由 tag_deleter/转换构造用例覆盖（gcov json 核实），gcov 将签名首行记为可执行 0 行
+cxx14/smart_ptr/unique_ptr.hpp:627 sha=57681d6f4977 [measurement] unique_ptr 构造函数签名首行行映射伪影：委托初始化/函数体行已由 tag_deleter/转换构造用例覆盖（gcov json 核实），gcov 将签名首行记为可执行 0 行
+cxx14/smart_ptr/unique_ptr.hpp:641 sha=c1fe1b7bd39d [measurement] unique_ptr 构造函数签名首行行映射伪影：委托初始化/函数体行已由 tag_deleter/转换构造用例覆盖（gcov json 核实），gcov 将签名首行记为可执行 0 行
+cxx14/smart_ptr/unique_ptr.hpp:741 sha=2997b359333a [defensive] C++98 安全 bool 占位成员 _M_bool_dummy 仅用于成员函数指针取址，永不调用，结构性不可达

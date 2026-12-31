@@ -1,0 +1,52 @@
+# container 模块覆盖率例外登记（当前 2.0.0 基线；行锚点格式）
+# 格式：<include 相对路径>:<行号> sha=<12hex 源码行锚点> [分类] 理由
+# 锚点由 gates/coverage/coverage_report.py 逐条校验：源码行变化 → 门禁 FAIL，须人工复核后重新登记。
+# 分类：EH / defensive / platform / UB / measurement / nondeterministic；仅登记确有结构性不可达/平台/测量伪影的项。
+# 本文件共 33 条。
+
+## cxx14/container/deque.hpp
+cxx14/container/deque.hpp:381 sha=fa979f8b6037 [measurement] 模板多实例化 lcov 分支块臂归并残留：本行循环两臂已由 deque 拷贝/移动路径覆盖（gcov json 核实），残余臂来自未执行该行的模板实例化
+cxx14/container/deque.hpp:1355 sha=393a596f619a [defensive] 合法构造的 deque 经 _M_initialize_map 恒持有非空 _M_map；tag 移动后源 deque 仍保留非空 map，空 map 分支不可达
+cxx14/container/deque.hpp:2892 sha=c8b281d2fa48 [defensive] _M_default_append 仅由 resize(new_size>size) 调用，__n 恒 >0，零长守卫不可达
+cxx14/container/deque.hpp:3506 sha=67b891101e9e [defensive] _M_reallocate_map 富余压缩死分支：仅在 map 节点耗尽时触发重分配，__old_num_nodes==map_size 且 __new_num_nodes>=map_size，map_size>2*new_num_nodes 恒假（GCC 原文死分支）
+cxx14/container/deque.hpp:3508 sha=c5c56ff804b9 [defensive] _M_reallocate_map 富余压缩死分支：仅在 map 节点耗尽时触发重分配，__old_num_nodes==map_size 且 __new_num_nodes>=map_size，map_size>2*new_num_nodes 恒假（GCC 原文死分支）
+cxx14/container/deque.hpp:3509 sha=872abd2fbc07 [defensive] _M_reallocate_map 富余压缩死分支：仅在 map 节点耗尽时触发重分配，__old_num_nodes==map_size 且 __new_num_nodes>=map_size，map_size>2*new_num_nodes 恒假（GCC 原文死分支）
+cxx14/container/deque.hpp:3510 sha=6cdcca5ae645 [defensive] _M_reallocate_map 富余压缩死分支：仅在 map 节点耗尽时触发重分配，__old_num_nodes==map_size 且 __new_num_nodes>=map_size，map_size>2*new_num_nodes 恒假（GCC 原文死分支）
+cxx14/container/deque.hpp:3511 sha=ab6f101abdf7 [defensive] _M_reallocate_map 富余压缩死分支：仅在 map 节点耗尽时触发重分配，__old_num_nodes==map_size 且 __new_num_nodes>=map_size，map_size>2*new_num_nodes 恒假（GCC 原文死分支）
+cxx14/container/deque.hpp:3512 sha=65f9497aa1da [defensive] _M_reallocate_map 富余压缩死分支：仅在 map 节点耗尽时触发重分配，__old_num_nodes==map_size 且 __new_num_nodes>=map_size，map_size>2*new_num_nodes 恒假（GCC 原文死分支）
+cxx14/container/deque.hpp:3513 sha=d12de150912b [defensive] _M_reallocate_map 富余压缩死分支：仅在 map 节点耗尽时触发重分配，__old_num_nodes==map_size 且 __new_num_nodes>=map_size，map_size>2*new_num_nodes 恒假（GCC 原文死分支）
+cxx14/container/deque.hpp:3516 sha=14a733947fc1 [defensive] _M_reallocate_map 富余压缩死分支：仅在 map 节点耗尽时触发重分配，__old_num_nodes==map_size 且 __new_num_nodes>=map_size，map_size>2*new_num_nodes 恒假（GCC 原文死分支）
+cxx14/container/deque.hpp:3517 sha=d12de150912b [defensive] _M_reallocate_map 富余压缩死分支：仅在 map 节点耗尽时触发重分配，__old_num_nodes==map_size 且 __new_num_nodes>=map_size，map_size>2*new_num_nodes 恒假（GCC 原文死分支）
+cxx14/container/deque.hpp:3518 sha=43c3f4e0269c [defensive] _M_reallocate_map 富余压缩死分支：仅在 map 节点耗尽时触发重分配，__old_num_nodes==map_size 且 __new_num_nodes>=map_size，map_size>2*new_num_nodes 恒假（GCC 原文死分支）
+
+## cxx14/container/forward_list.hpp
+cxx14/container/forward_list.hpp:166 sha=31c88d320a00 [defensive] _M_transfer_after 的 __end 空指针臂：splice_after 单元素路径先排除 end()，区间路径循环停在 last 前驱，合法调用 __end 恒非空
+cxx14/container/forward_list.hpp:172 sha=30c23ca45cf0 [defensive] _M_transfer_after 的 __end 空指针臂：splice_after 单元素路径先排除 end()，区间路径循环停在 last 前驱，合法调用 __end 恒非空
+cxx14/container/forward_list.hpp:265 sha=adf85ebb115e [defensive] _Fwd_list_iterator::_M_next 的 _M_node==0 臂：调用点仅传入 before_begin/有效迭代器（end 递增属 UB），防御臂不可达
+cxx14/container/forward_list.hpp:268 sha=6a683b4e69c1 [defensive] _Fwd_list_iterator::_M_next 的 _M_node==0 臂：调用点仅传入 before_begin/有效迭代器（end 递增属 UB），防御臂不可达
+cxx14/container/forward_list.hpp:890 sha=d6c3495955ad [measurement] 有状态分配器 tag 移动赋值：gcov 在该测试实例化未发出分支数据（br=[]），等值/不等值行为已由 allocator_edge_contract 用例断言；残余零臂为测量伪影
+cxx14/container/forward_list.hpp:1640 sha=826abf3a973b [UB] _M_splice_after 游标越过 null 仅当 before/last 不可达（违反公开前置条件/UB）；合法调用循环在 last 前驱非空节点停止
+
+## cxx14/container/list.hpp
+cxx14/container/list.hpp:1491 sha=0478632495e4 [UB] list::swap 分配器不等前置条件违反（UB）才进入 abort；合法调用分配器恒相等
+cxx14/container/list.hpp:1492 sha=0be69d739129 [UB] list::swap 分配器不等前置条件违反（UB）才进入 abort；合法调用分配器恒相等
+cxx14/container/list.hpp:1864 sha=3b6318fc18ac [measurement] 模板多实例化 lcov 分支臂归并残留：merge 比较两臂已在至少一个实例化中覆盖（gcov json 核实），残余臂来自其他实例化
+cxx14/container/list.hpp:2068 sha=83d78089ce92 [defensive] _M_transfer 空区间/自拼接守卫：公开 splice 包装已保证 first!=last 且 position!=last，内部调用点不触发该臂
+
+## cxx14/container/map.hpp
+cxx14/container/map.hpp:136 sha=29bab8dc8e45 [measurement] 模板多实例化 lcov 分支臂归并残留：有状态分配器等值/不等值分支已由 allocator_edge_contract 用例覆盖（gcov json 至少一实例化全臂计数>0），残余臂来自其他实例化
+
+## cxx14/container/multimap.hpp
+cxx14/container/multimap.hpp:134 sha=29bab8dc8e45 [measurement] 模板多实例化 lcov 分支臂归并残留：有状态分配器等值/不等值分支已由 allocator_edge_contract 用例覆盖（gcov json 至少一实例化全臂计数>0），残余臂来自其他实例化
+
+## cxx14/container/multiset.hpp
+cxx14/container/multiset.hpp:121 sha=29bab8dc8e45 [measurement] 模板多实例化 lcov 分支臂归并残留：有状态分配器等值/不等值分支已由 allocator_edge_contract 用例覆盖（gcov json 至少一实例化全臂计数>0），残余臂来自其他实例化
+
+## cxx14/container/vector.hpp
+cxx14/container/vector.hpp:477 sha=c8899b5d6848 [defensive] __vector_shrink_to_fit 的 capacity==size 预检查冗余：公开 _M_shrink_to_fit 已先短路返回 false
+cxx14/container/vector.hpp:478 sha=3fa97fd8f89f [defensive] __vector_shrink_to_fit 的 capacity==size 预检查冗余：公开 _M_shrink_to_fit 已先短路返回 false
+cxx14/container/vector.hpp:1838 sha=930f93c1bc83 [defensive] _M_check_len 的 size_t 加法溢出臂（__len < size()）需 size>max_size/2 且实际分配规模不可达；max_size 截断臂已由 bounded_alloc 用例覆盖
+cxx14/container/vector.hpp:2417 sha=df307b6288e0 [measurement] vector<bool> 有状态分配器 tag 移动赋值：gcov 在该测试实例化未发出分支数据（br=[]），等值/不等值行为已由 allocator_edge_contract 用例断言；残余零臂为测量伪影
+cxx14/container/vector.hpp:2956 sha=930f93c1bc83 [defensive] _M_check_len 的 size_t 加法溢出臂（__len < size()）需 size>max_size/2 且实际分配规模不可达；max_size 截断臂已由 bounded_alloc 用例覆盖
+cxx14/container/vector.hpp:3078 sha=ee7b680d8bfe [defensive] 异常仅在 __xlen!=0 且 allocate 成功后由拷贝构造抛出，catch 中 __tmp 恒非空；空指针假臂不可达
+cxx14/container/vector.hpp:3401 sha=19fd5c1745d1 [defensive] _M_default_append 仅由 resize 增长路径调用，__n 恒 >0，零长守卫不可达

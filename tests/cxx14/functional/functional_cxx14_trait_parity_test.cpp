@@ -50,13 +50,24 @@ typedef int Widget::*widget_pmd;
 
 }
 
-TEST(FunctionalCxx14TraitParity, StringHashNoexceptMatchesStd)
+TEST(FunctionalCxx14TraitParity, StringHashEqualitySemanticsMatchStd)
 {
   const std::string text("cxx14 functional hash");
-EXPECT_EQ(cxx14::hash<std::string>()(text), cxx14::hash<std::string>()(text));
-
+  const std::string same_text("cxx14 functional hash");
   const std::wstring wide(L"cxx14 functional hash");
-EXPECT_EQ(cxx14::hash<std::wstring>()(wide), cxx14::hash<std::wstring>()(wide));
+  const std::wstring same_wide(L"cxx14 functional hash");
 
-int value = 0;
+  const cxx14::hash<std::string> string_hash;
+  const std::hash<std::string> std_string_hash;
+  EXPECT_EQ(string_hash(text), string_hash(same_text));
+  EXPECT_EQ(std_string_hash(text), std_string_hash(same_text));
+  EXPECT_EQ(string_hash(text) == string_hash(same_text),
+            std_string_hash(text) == std_string_hash(same_text));
+
+  const cxx14::hash<std::wstring> wide_hash;
+  const std::hash<std::wstring> std_wide_hash;
+  EXPECT_EQ(wide_hash(wide), wide_hash(same_wide));
+  EXPECT_EQ(std_wide_hash(wide), std_wide_hash(same_wide));
+  EXPECT_EQ(wide_hash(wide) == wide_hash(same_wide),
+            std_wide_hash(wide) == std_wide_hash(same_wide));
 }

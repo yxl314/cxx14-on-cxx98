@@ -132,9 +132,11 @@ TEST(UtilityCxx14Noexcept, GetOnThrowingElementDoesNotThrow)
 TEST(UtilityCxx14Noexcept, PiecewiseConstructTypeNoexcept)
 {
   cx::piecewise_construct_t fresh;
-  (void)fresh;
 const cx::piecewise_construct_t& ref = cx::piecewise_construct;
   EXPECT_EQ(&cx::piecewise_construct, &ref);
+  EXPECT_NE(&fresh, &ref);
+  cx::piecewise_construct_t copy(ref);
+  EXPECT_NE(&copy, &ref);
 }
 
 TEST(UtilityCxx14Noexcept, PairSwapAndMoveRuntimeStillWork)

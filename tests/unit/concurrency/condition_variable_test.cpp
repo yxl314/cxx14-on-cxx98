@@ -505,6 +505,144 @@ TEST(ConditionVariableAny, TimedWaitNotified)
   EXPECT_TRUE(flag);
 }
 
+namespace
+{
+
+struct clock_failure
+{
+};
+
+struct throwing_clock
+{
+  typedef cxx14::chrono::nanoseconds duration;
+  typedef cxx14::chrono::time_point<throwing_clock> time_point;
+
+  static bool& armed()
+  {
+    static bool value = false;
+    return value;
+  }
+  static int& call_index()
+  {
+    static int value = 0;
+    return value;
+  }
+  static long& second_now()
+  {
+    static long value = 0;
+    return value;
+  }
+  static time_point now()
+  {
+    if (armed()) throw clock_failure();
+    const int index = call_index()++;
+    const long value = index == 0 ? 0L : second_now();
+    return time_point(duration(value));
+  }
+  static const bool is_steady = false;
+};
+
+struct clock_notifier
+{
+  cxx14::condition_variable_any* condition;
+  cxx14::atomic<bool>* done;
+
+  void operator()() const
+  {
+    while (!done->load())
+      {
+        condition->notify_one();
+        cxx14::this_thread::yield();
+      }
+  }
+};
+
+struct relock_failure
+{
+};
+
+struct throwing_relock
+{
+  bool armed;
+
+  void lock()
+  {
+    if (armed) throw relock_failure();
+  }
+  void unlock() { }
+};
+
+void run_clock_timeout()
+{
+  cxx14::mutex m;
+  cxx14::condition_variable_any cv;
+  cxx14::unique_lock<cxx14::mutex> lk(m);
+  throwing_clock::armed() = false;
+  throwing_clock::call_index() = 0;
+  throwing_clock::second_now() = 0;
+  const throwing_clock::time_point deadline(
+      cxx14::chrono::nanoseconds(1000000L));
+  const cxx14::cv_status status = cv.wait_until(lk, deadline);
+  EXPECT_EQ(cxx14::cv_status::timeout, status);
+  EXPECT_TRUE(lk.owns_lock());
+}
+
+void run_clock_wait(long second_now_value)
+{
+  cxx14::mutex m;
+  cxx14::condition_variable_any cv;
+  cxx14::unique_lock<cxx14::mutex> lk(m);
+  throwing_clock::armed() = false;
+  throwing_clock::call_index() = 0;
+  throwing_clock::second_now() = second_now_value;
+  cxx14::atomic<bool> done(false);
+  clock_notifier notifier = { &cv, &done };
+  cxx14::thread worker(notifier);
+  const throwing_clock::time_point deadline(
+      cxx14::chrono::nanoseconds(1000000000L));
+  const cxx14::cv_status status = cv.wait_until(lk, deadline);
+  done.store(true);
+  worker.join();
+  if (second_now_value < 1000000000L)
+    EXPECT_EQ(cxx14::cv_status::no_timeout, status);
+  else
+    EXPECT_EQ(cxx14::cv_status::timeout, status);
+  EXPECT_TRUE(lk.owns_lock());
+}
+
+}
+
+TEST(ConditionVariableAny, TimedWaitRestoresLockWhenClockThrows)
+{
+  cxx14::mutex m;
+  cxx14::condition_variable_any cv;
+  cxx14::unique_lock<cxx14::mutex> lk(m);
+  EXPECT_TRUE(lk.owns_lock());
+  throwing_clock::armed() = true;
+  EXPECT_THROW(cv.wait_until(lk, throwing_clock::time_point()),
+               clock_failure);
+  throwing_clock::armed() = false;
+  EXPECT_TRUE(lk.owns_lock());
+  EXPECT_TRUE(lk.mutex() == &m);
+}
+
+TEST(ConditionVariableAny, TimedWaitClockOutcomeBranches)
+{
+  run_clock_wait(0L);
+  run_clock_wait(2000000000L);
+  run_clock_timeout();
+}
+
+TEST(ConditionVariableAny, TimedWaitRethrowsClockFailureWhenRelockFails)
+{
+  cxx14::condition_variable_any cv;
+  throwing_relock lock = { true };
+  throwing_clock::armed() = true;
+  EXPECT_THROW(cv.wait_until(lock, throwing_clock::time_point()),
+               clock_failure);
+  throwing_clock::armed() = false;
+}
+
 TEST(CvStatus, EnumeratorsDistinctAndIntConvertible)
 {
   const cxx14::cv_status no_timeout = cxx14::cv_status::no_timeout;

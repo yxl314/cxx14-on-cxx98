@@ -6,7 +6,8 @@
     基础头（伞头契约由导出/自足/宏哨兵测试负责）。
   * line/branch：gcov 的 DA/BRDA 记录，只统计真实编译过的行/分支；模板分支臂
     按行 × block × 臂序号归并。
-  * 平台：--platform 校验为本机平台，并按平台排除其它平台专属文件；不解析 #if。
+  * 平台：--platform 校验为本机平台（gcov 数据只能在本机采集）；detail/ 后端
+    实现头不入公开面分母。
   * 例外：.coverage-exceptions 登记文档化不可达行/分支，按源码行锚点校验，
     锚点失效即 FAIL。
   * --module 单模块模式；--gate 要求目标模块 line/branch 100%，否则列出未覆盖项
@@ -42,6 +43,7 @@ from gate import proc as proc_mod
 from gate.console import configure_stdio
 from gate import profile
 from gate.layout import default_repo
+from gate.source import logical_lines, strip_comments
 
 PROF = profile.load()
 
@@ -50,11 +52,6 @@ UMBRELLA_EXCLUDED = PROF.top_allowed_files
 INLINE_DETAIL_MARK = "/" + PROF.detail_dir + "/"
 PUBLIC_HEADER_EXTS = (".hpp", ".h")
 
-PLATFORM_EXCLUDE_RE = {
-    "linux": re.compile(r"(?:win32|msvc|mingw|windows)", re.IGNORECASE),
-    "windows": re.compile(r"(?:/unix/|/posix/|linux|darwin)", re.IGNORECASE),
-    "macos": re.compile(r"(?:win32|msvc|mingw)", re.IGNORECASE),
-}
 
 
 def die(msg, code=2):
@@ -67,7 +64,7 @@ def detect_platform(arg):
         sys.platform, sys.platform)
     if arg in (None, "", "auto"):
         return cur
-    if arg not in PLATFORM_EXCLUDE_RE:
+    if arg not in ("linux", "windows", "macos"):
         die("--platform 只接受 auto/linux/windows/macos（当前 %s）" % arg)
     if arg != cur:
         die("--platform=%s 与本机平台 %s 不一致：gcov 数据只能在本机采集，"
@@ -253,6 +250,7 @@ def capture_gcov(build_dir, verbose=False):
     if not gcda_files:
         return {}
     files = {}
+    failures = []
     tmp_root = tempfile.mkdtemp(prefix="cxx14-cov-gcov-")
     try:
         for gcda in gcda_files:
@@ -261,12 +259,16 @@ def capture_gcov(build_dir, verbose=False):
             p = run([gcov, "-b", "-c", "-j", "-o", objdir, gcda], cwd=tmp)
             jsons = glob.glob(os.path.join(tmp, "*.gcov.json.gz"))
             if p.returncode != 0 or not jsons:
-                if verbose:
-                    print("[coverage] gcov 失败：%s：%s" %
-                          (gcda, (p.stderr or "").splitlines()[:1]))
+                failures.append("%s（gcov rc=%d，无 JSON）" % (gcda, p.returncode))
                 continue
             for js in jsons:
-                _merge_gcov_json(js, files)
+                try:
+                    _merge_gcov_json(js, files)
+                except ValueError as exc:
+                    failures.append(str(exc))
+        if failures:
+            die("gcov 采集失败 %d 处（不忽略损坏/缺失数据）：%s"
+                % (len(failures), "；".join(failures[:3])))
     finally:
         shutil.rmtree(tmp_root, ignore_errors=True)
     return files
@@ -276,9 +278,18 @@ def _merge_gcov_json(path, files):
     try:
         with gzip.open(path, "rt", encoding="utf-8", errors="replace") as f:
             data = json.load(f)
-    except (OSError, ValueError):
-        return
-    for entry in data.get("files", []):
+    except (OSError, ValueError) as exc:
+        raise ValueError("无法解析 gcov JSON %s：%s" % (path, exc))
+    if not isinstance(data, dict):
+        raise ValueError("gcov JSON 顶层不是对象：%s" % path)
+    try:
+        _merge_gcov_entries(data.get("files", []), files)
+    except (AttributeError, TypeError, ValueError) as exc:
+        raise ValueError("gcov JSON 记录非法 %s：%s" % (path, exc))
+
+
+def _merge_gcov_entries(entries, files):
+    for entry in entries:
         filename = entry.get("file")
         if not filename:
             continue
@@ -398,6 +409,27 @@ def _exception_reason(m):
     return ("[%s] %s" % (cls, reason)).strip()
 
 
+def _parse_exception_entry(line, repo, sources, out, bad):
+    """解析单条例外登记行；非法/锚点失效写入 bad。"""
+    m = EXC_ENTRY_RE.match(line)
+    if not m:
+        bad.append(_malformed_exception(line))
+        return
+    if not (m.group(4) or "").strip() or not (m.group(5) or "").strip():
+        bad.append("缺分类或理由（须写明具体分类与理由）：" + line)
+        return
+    rel = _exception_rel(m.group(1))
+    lineno = int(m.group(2))
+    if not repo:
+        bad.append("无 --repo，无法校验锚点：%s" % line)
+        return
+    err = _anchor_error(rel, lineno, m.group(3), sources.get(rel))
+    if err:
+        bad.append(err)
+        return
+    out.setdefault(rel, {})[lineno] = _exception_reason(m)
+
+
 def load_coverage_exceptions(path, repo=None):
     """-> ({relpath: {lineno: reason}}, 非法/失效行列表, 模块级指令 dict)
 
@@ -410,7 +442,6 @@ def load_coverage_exceptions(path, repo=None):
     if not path or not os.path.isfile(path):
         return out, bad, directives
     sources = _SourceCache(repo)
-
     for raw in open(path, encoding="utf-8", errors="replace"):
         line = raw.strip()
         if not line or line.startswith("#"):
@@ -419,20 +450,7 @@ def load_coverage_exceptions(path, repo=None):
         if dm:
             directives["module-zero-executable-lines"] = dm.group(1).strip()
             continue
-        m = EXC_ENTRY_RE.match(line)
-        if not m:
-            bad.append(_malformed_exception(line))
-            continue
-        rel = _exception_rel(m.group(1))
-        lineno = int(m.group(2))
-        if not repo:
-            bad.append("无 --repo，无法校验锚点：%s" % line)
-            continue
-        err = _anchor_error(rel, lineno, m.group(3), sources.get(rel))
-        if err:
-            bad.append(err)
-            continue
-        out.setdefault(rel, {})[lineno] = _exception_reason(m)
+        _parse_exception_entry(line, repo, sources, out, bad)
     return out, bad, directives
 
 
@@ -460,6 +478,49 @@ def classify_file(abs_path, include_root):
     if not rel.lower().endswith(PUBLIC_HEADER_EXTS):
         return None
     return mod, rel
+
+
+_FUNCTION_BODY_RE = re.compile(
+    r"\)\s*(?:(?:const|volatile|noexcept)\s*)*"
+    r"(?:throw\s*\([^)]*\)\s*)?(?::[^{};>]*)?\{")
+
+
+def header_aggregate_only(path):
+    """公开头是否没有公开可执行行（仅 include/using 或纯模板/类型声明）。"""
+    try:
+        text = strip_comments(open(path, encoding="utf-8",
+                                   errors="replace").read())
+    except OSError:
+        return False
+    code_lines = []
+    for _ln, logical in logical_lines(text):
+        stripped = logical.strip()
+        if stripped.startswith("#") or stripped == "CXX14_SYSTEM_HEADER":
+            continue
+        code_lines.append(logical)
+    code = " ".join(code_lines)
+    code = re.sub(r"\busing\s+[^;]+;", "", code)
+    code = re.sub(r"\bnamespace\s+[A-Za-z_]\w*\s*\{", "", code)
+    if re.sub(r"[\s{};]", "", code) == "":
+        return True
+    # 纯类型/trait 头（class/struct/template/typedef/static const 常量）
+    # 没有函数体，不存在可执行覆盖率行；有函数体或非常量全局变量定义则
+    # 仍视为可执行代码头，必须被测试覆盖。
+    if _FUNCTION_BODY_RE.search(code) is not None:
+        return False
+    if re.search(
+            r"(?m)^\s*(?!static\s+const\b|const\b|typedef\b|template\b|"
+            r"class\b|struct\b|enum\b|namespace\b)[A-Za-z_]"
+            r"[\w:<>,\s*&]*\b[A-Za-z_]\w*\s*=[^;]*;", code):
+        return False
+    return True
+
+
+def module_aggregate_only(repo, module):
+    headers = disk_module_headers(repo, module)
+    return bool(headers) and all(
+        header_aggregate_only(os.path.join(repo, "include", rel))
+        for rel in headers)
 
 
 def disk_module_headers(repo, module):
@@ -639,10 +700,13 @@ def _module_summary(headers, files, repo, exceptions):
     totals = dict((key, 0) for key in _COUNT_KEYS)
     file_rows = []
     nodata = []
+    nodata_code = []
     for rel in headers:
         cov = files.get(rel)
         if not cov or not cov["lines"]:
             nodata.append(rel)
+            if not header_aggregate_only(os.path.join(repo, "include", rel)):
+                nodata_code.append(rel)
             file_rows.append(_nodata_row(rel))
             continue
         stats = _file_stats(rel, cov, exceptions, repo)
@@ -651,6 +715,7 @@ def _module_summary(headers, files, repo, exceptions):
         file_rows.append(_summary_row(rel, stats))
     totals["files"] = file_rows
     totals["nodata_headers"] = nodata
+    totals["nodata_code_headers"] = nodata_code
     totals["disk_headers"] = len(headers)
     totals["data_headers"] = len(headers) - len(nodata)
     return totals
@@ -870,13 +935,13 @@ def _exception_file(repo, module):
     return os.path.join(repo, PROF.contract("%s.coverage-exceptions" % module))
 
 
-def _load_one_exception_file(cand, repo, verbose, quiet=False):
-    """读单份 .coverage-exceptions：有不可解析行即 die；非 quiet 时报告条数。"""
+def _load_one_exception_file(cand, repo, verbose):
+    """读单份 .coverage-exceptions：有不可解析/缺理由行即 die。"""
     exc, bad, directives = load_coverage_exceptions(cand, repo)
     if bad:
         die("例外文件 %s 有 %d 行无法解析：%s" %
             (cand, len(bad), "；".join(bad[:3])))
-    if verbose and not quiet:
+    if verbose:
         print("[coverage] 例外登记：%s（%d 条）" %
               (cand, sum(len(v) for v in exc.values())))
     return exc, directives
@@ -933,11 +998,12 @@ def _vacuum_modules(args, directives, repo):
         candidates = (sorted(registered)
                       if isinstance(registered, (set, list)) else [])
     return set(mod for mod in candidates
-               if check_module_zero_executable(repo, mod))
+               if check_module_zero_executable(repo, mod)
+               and module_aggregate_only(repo, mod))
 
 
 def _collect_summaries(args, files, repo, platform, exceptions):
-    """全库模式逐模块 aggregate + 逐模块例外，与 --module 使用同一判定路径。"""
+    """全库模式逐模块 aggregate，与 --module 使用同一例外集合与判定路径。"""
     if args.module:
         per_module = aggregate(files, repo, args.module)
         return per_module, summarize(per_module, repo, platform, exceptions)
@@ -945,12 +1011,7 @@ def _collect_summaries(args, files, repo, platform, exceptions):
     summary = {}
     for mod in PUBLIC_MODULES:
         pm = aggregate(files, repo, mod)
-        exc = {}
-        cand = _exception_file(repo, mod)
-        if not args.no_exceptions and os.path.isfile(cand):
-            exc, _d = _load_one_exception_file(cand, repo, args.verbose,
-                                               quiet=True)
-        summary[mod] = summarize(pm, repo, platform, exc)[mod]
+        summary[mod] = summarize(pm, repo, platform, exceptions)[mod]
     return per_module, summary
 
 
@@ -1044,16 +1105,25 @@ def _gate_failures(modules, summary, vacuum_modules):
         s = summary[mod]
         if mod in vacuum_modules:
             continue
+        issues = []
+        nodata_code = s.get("nodata_code_headers") or []
+        if nodata_code:
+            issues.append("无覆盖率数据头文件 %d/%d（%s）" % (
+                len(nodata_code), s["disk_headers"],
+                ", ".join(nodata_code[:4])))
         if s["line_total"] == 0:
-            failed.append((mod, "无覆盖率数据（模块测试尚未交付/未构建）"))
-        elif s["line_covered"] < s["line_total"]:
-            failed.append((mod, "line %.2f%% < 100%%（%d/%d）" % (
-                pct(s["line_covered"], s["line_total"]),
-                s["line_covered"], s["line_total"])))
-        elif s["branch_covered"] < s["branch_total"]:
-            failed.append((mod, "branch %.2f%% < 100%%（%d/%d）" % (
-                pct(s["branch_covered"], s["branch_total"]),
-                s["branch_covered"], s["branch_total"])))
+            issues.append("无覆盖率数据（模块测试尚未交付/未构建）")
+        else:
+            if s["line_covered"] < s["line_total"]:
+                issues.append("line %.2f%% < 100%%（%d/%d）" % (
+                    pct(s["line_covered"], s["line_total"]),
+                    s["line_covered"], s["line_total"]))
+            if s["branch_covered"] < s["branch_total"]:
+                issues.append("branch %.2f%% < 100%%（%d/%d）" % (
+                    pct(s["branch_covered"], s["branch_total"]),
+                    s["branch_covered"], s["branch_total"]))
+        if issues:
+            failed.append((mod, "；".join(issues)))
     return failed
 
 

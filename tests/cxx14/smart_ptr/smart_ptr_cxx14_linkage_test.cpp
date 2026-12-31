@@ -139,7 +139,6 @@ TEST(SmartPtrCxx14Linkage, HashUniquePtrExposesCxx14HashTypedefs)
   EXPECT_EQ(__hp(__u.get()), __hu(__u));
   EXPECT_EQ(__hp(__v.get()), __hu(__v));
   EXPECT_EQ(__hp(static_cast<int*>(0)), __hu(cxx14::unique_ptr<int>()));
-  EXPECT_EQ(__hu(__u), __hu(__u));
 
   cxx14::unique_ptr<int[]> __au(new int[2]());
   EXPECT_EQ(__hp(__au.get()), __hua(__au));

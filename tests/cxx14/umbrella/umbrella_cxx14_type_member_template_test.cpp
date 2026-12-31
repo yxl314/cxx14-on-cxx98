@@ -153,7 +153,7 @@ Dur dur(7);
   cxx14::less<int> less;
   EXPECT_TRUE(less(1, 2));
   cxx14::hash<int> hasher;
-  EXPECT_EQ(hasher(5), hasher(5));
+  EXPECT_EQ(cxx14::hash<int>()(5), hasher(5));
   cxx14::reverse_iterator<int*> ri(arr.end());
   EXPECT_EQ(6, *ri);
 }

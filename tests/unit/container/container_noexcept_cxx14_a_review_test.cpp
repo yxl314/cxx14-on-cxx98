@@ -387,7 +387,7 @@ TEST(ContainerNoexceptCxx98A, MemberPointerSpecsAreNoexcept)
   EXPECT_EQ(2, *d.cbegin());
   EXPECT_EQ(3, *d.rbegin());
   EXPECT_EQ(3, *d.crbegin());
-  EXPECT_TRUE(d.get_allocator() == d.get_allocator());
+  EXPECT_TRUE(d.get_allocator() == IntDeque::allocator_type());
   d.shrink_to_fit();
   EXPECT_EQ(static_cast<IntDeque::size_type>(3), d.size());
   d.pop_front();
@@ -418,7 +418,7 @@ TEST(ContainerNoexceptCxx98A, MemberPointerSpecsAreNoexcept)
   EXPECT_EQ(2, *l.cbegin());
   EXPECT_EQ(3, *l.rbegin());
   EXPECT_EQ(3, *l.crbegin());
-  EXPECT_TRUE(l.get_allocator() == l.get_allocator());
+  EXPECT_TRUE(l.get_allocator() == IntList::allocator_type());
   l.reverse();
   EXPECT_EQ(3, l.front());
   EXPECT_EQ(2, l.back());
@@ -449,7 +449,7 @@ TEST(ContainerNoexceptCxx98A, MemberPointerSpecsAreNoexcept)
   EXPECT_EQ(1, *fl.cbegin());
   EXPECT_TRUE(fl.before_begin() != fl.end());
   EXPECT_TRUE(fl.cbefore_begin() != fl.cend());
-  EXPECT_TRUE(fl.get_allocator() == fl.get_allocator());
+  EXPECT_TRUE(fl.get_allocator() == IntForwardList::allocator_type());
   fl.reverse();
   EXPECT_EQ(2, *fl.begin());
   IntForwardList fo;
@@ -476,7 +476,7 @@ TEST(ContainerNoexceptCxx98A, MemberPointerSpecsAreNoexcept)
   EXPECT_EQ(20, m.rbegin()->second);
   EXPECT_TRUE(m.cbegin() == m.begin());
   EXPECT_TRUE(m.crbegin() == m.rbegin());
-  EXPECT_TRUE(m.get_allocator() == m.get_allocator());
+  EXPECT_TRUE(m.get_allocator() == IntMap::allocator_type());
   m.clear();
   EXPECT_TRUE(m.empty());
 
@@ -519,7 +519,7 @@ TEST(ContainerNoexceptCxx98A, MemberPointerSpecsAreNoexcept)
   EXPECT_EQ(10, um.begin()->second);
   EXPECT_TRUE(um.cbegin() != um.cend());
   EXPECT_GT(um.load_factor(), 0.0f);
-  EXPECT_TRUE(um.get_allocator() == um.get_allocator());
+  EXPECT_TRUE(um.get_allocator() == IntUMap::allocator_type());
   um.clear();
   EXPECT_TRUE(um.empty());
 
@@ -528,7 +528,7 @@ TEST(ContainerNoexceptCxx98A, MemberPointerSpecsAreNoexcept)
   umm.insert(IntUMultiMap::value_type(1, 20));
   EXPECT_EQ(static_cast<IntUMultiMap::size_type>(2), umm.size());
   EXPECT_TRUE(umm.cbegin() != umm.cend());
-  EXPECT_TRUE(umm.get_allocator() == umm.get_allocator());
+  EXPECT_TRUE(umm.get_allocator() == IntUMultiMap::allocator_type());
   umm.clear();
   EXPECT_TRUE(umm.empty());
 
@@ -546,7 +546,7 @@ TEST(ContainerNoexceptCxx98A, MemberPointerSpecsAreNoexcept)
   ums.insert(6);
   EXPECT_EQ(static_cast<IntUMultiSet::size_type>(2), ums.size());
   EXPECT_EQ(6, *ums.begin());
-  EXPECT_TRUE(ums.get_allocator() == ums.get_allocator());
+  EXPECT_TRUE(ums.get_allocator() == IntUMultiSet::allocator_type());
   ums.clear();
   EXPECT_TRUE(ums.empty());
 }

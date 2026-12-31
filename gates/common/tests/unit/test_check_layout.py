@@ -267,3 +267,28 @@ def test_script_entry_point_as_main(tmp_path):
     root = _valid_repo(tmp_path)
     script = os.path.join(check_layout._HERE, "check_layout.py")
     assert _run_script_as_main(script, ["--repo", root]) == 0
+
+
+def test_l4_rejects_relative_cross_module_fine_include(tmp_path):
+    root = _valid_repo(tmp_path)
+    inc = _inc(root)
+    mod_a, mod_b = MODULES[0], MODULES[1]
+    _write(os.path.join(inc, mod_a, mod_a + "_fine.hpp"), "")
+    _write(os.path.join(inc, mod_b, mod_b + ".hpp"),
+           '#include "../%s/%s_fine.hpp"\n' % (mod_a, mod_a))
+    errors, _stats = _scan_repo(root)
+    assert any(e.startswith("L4 细头 %s/%s_fine.hpp 被 %s/%s.hpp 包含"
+                            % (mod_a, mod_a, mod_b, mod_b))
+               for e in errors)
+
+
+def test_l6_rejects_relative_consumer_include(tmp_path):
+    root = _valid_repo(tmp_path)
+    inc = _inc(root)
+    mod = MODULES[0]
+    _write(os.path.join(inc, mod, mod + "_fine.hpp"), "")
+    _write(os.path.join(root, "tests", "consumer.cpp"),
+           '#include "../include/%s/%s/%s_fine.hpp"\n' % (PKG, mod, mod))
+    errors, _stats = _scan_repo(root)
+    assert any(e.startswith("L6") and "consumer.cpp" in e and "_fine.hpp" in e
+               for e in errors)

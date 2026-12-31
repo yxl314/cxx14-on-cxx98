@@ -284,14 +284,18 @@ def test_cpd_jscpd_outcomes(monkeypatch):
 
     fake_run.result = (1, "Found 0 clones")
     state, detail = tools_audit._cpd_jscpd("jscpd", "gates", th)
-    assert state == "SKIP" and "rc=1" in detail
+    assert state == "FAIL" and "rc=1" in detail
+
+    fake_run.result = (0, "unparseable output")
+    state, detail = tools_audit._cpd_jscpd("jscpd", "gates", th)
+    assert state == "FAIL" and "无法解析" in detail
 
 
 def test_cpd_pmd_outcomes(monkeypatch):
     th = _thresholds()
     monkeypatch.setattr(tools_audit, "run_proc", lambda cmd, timeout=300: (1, "boom"))
     state, detail = tools_audit._cpd_pmd("pmd", "gates", th)
-    assert state == "SKIP" and "rc=1" in detail
+    assert state == "FAIL" and "rc=1" in detail
 
     monkeypatch.setattr(tools_audit, "run_proc",
                         lambda cmd, timeout=300: (0, "Found duplication in x"))
@@ -327,16 +331,23 @@ def test_run_cpd_dispatch(monkeypatch):
 
 def test_load_exceptions(tmp_path):
     assert tools_audit.load_exceptions(str(tmp_path)) == {}
-    _write(tmp_path / "gates" / "common" / "config" / "tools_audit.json", json.dumps({
+    cfg = tmp_path / "gates" / "common" / "config" / "tools_audit.json"
+    _write(cfg, json.dumps({
         "exceptions": [
             {"path": "a.py", "rules": ["PMD-EVAL", "PMD-LONG-LINE"],
              "reason": "r1"},
-            {"path": "b.py", "rules": ["PMD-EVAL"]},
         ]}))
     got = tools_audit.load_exceptions(str(tmp_path))
     assert got[("a.py", "PMD-EVAL")] == "r1"
     assert got[("a.py", "PMD-LONG-LINE")] == "r1"
-    assert got[("b.py", "PMD-EVAL")] == ""
+    for bad in (
+            {"path": "b.py", "rules": ["PMD-EVAL"]},
+            {"path": "b.py", "rules": ["PMD-EVAL"], "reason": "  "},
+            {"path": "b.py", "rules": ["PMD-NOPE"], "reason": "r"},
+            {"rules": ["PMD-EVAL"], "reason": "r"}):
+        _write(cfg, json.dumps({"exceptions": [bad]}))
+        with pytest.raises(SystemExit):
+            tools_audit.load_exceptions(str(tmp_path))
 
 
 def test_evaluate_report_and_gate(tmp_path, monkeypatch):

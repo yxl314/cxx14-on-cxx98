@@ -129,6 +129,18 @@ TEST(BitsetIo, InputInternalStreamExceptionSetsBadbit)
   EXPECT_TRUE(is.bad());
 }
 
+TEST(BitsetIo, InputExceptionInsideLoopSetsBadbit)
+{
+  throwing_streambuf buf;
+  std::istream is(&buf);
+  is >> std::noskipws;
+  cxx14::bitset<4> b;
+
+  is >> b;
+  EXPECT_TRUE(is.bad());
+  EXPECT_EQ(0u, b.count());
+}
+
 TEST(BitsetIo, WideInput)
 {
   {

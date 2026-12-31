@@ -151,8 +151,10 @@ TEST(UtilityPairTag, PiecewiseConstructType)
 
   const cxx14::piecewise_construct_t& reference = cxx14::piecewise_construct;
   const cxx14::piecewise_construct_t* address = &reference;
-  EXPECT_TRUE(address != 0);
+  EXPECT_EQ(address, &cxx14::piecewise_construct);
+  EXPECT_NE(address, &local);
 
   cxx14::piecewise_construct_t global_copy(cxx14::piecewise_construct);
+  EXPECT_NE(&global_copy, &reference);
   copied = global_copy;
 }

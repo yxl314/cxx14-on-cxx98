@@ -102,7 +102,8 @@ TEST(MemoryNoexcept, PointerSafetyCarrier)
 {
   cxx14::pointer_safety ps = cxx14::pointer_safety::relaxed;
 EXPECT_TRUE(ps == cxx14::pointer_safety::relaxed);
-  EXPECT_TRUE(cxx14::pointer_safety::preferred == cxx14::pointer_safety::preferred);
+  EXPECT_FALSE(cxx14::pointer_safety::preferred ==
+               cxx14::pointer_safety::strict);
   EXPECT_FALSE(cxx14::pointer_safety::preferred == cxx14::pointer_safety::relaxed);
 }
 

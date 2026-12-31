@@ -146,23 +146,44 @@ EXPECT_EQ(5, mf(c));
   EXPECT_THROW(cxx14::mem_fn(&C::boom)(c), int);
 }
 
-TEST(FunctionalNoexcept, HashNoexcept)
+TEST(FunctionalNoexcept, HashRuntimeSemantics)
 {
   int x = 1;
   int* p = &x;
+  int* same_p = p;
   const void* cp = &x;
+  const void* same_cp = cp;
 
-const ::std::string s("hello");
+  const ::std::string s("hello");
+  const ::std::string same_s("hello");
   const ::std::wstring ws(L"hello");
-EXPECT_EQ(cxx14::hash< ::std::string>()(s), cxx14::hash< ::std::string>()(s));
+  const ::std::wstring same_ws(L"hello");
+  const cxx14::hash< ::std::string> string_hash;
+  const cxx14::hash< ::std::wstring> wide_hash;
+  EXPECT_EQ(string_hash(s), string_hash(same_s));
+  EXPECT_EQ(wide_hash(ws), wide_hash(same_ws));
 
-EXPECT_EQ(cxx14::hash<int>()(42), cxx14::hash<int>()(42));
-  EXPECT_EQ(cxx14::hash<long long>()(42LL), cxx14::hash<long long>()(42LL));
-  EXPECT_EQ(cxx14::hash<unsigned long long>()(42ULL),
-            cxx14::hash<unsigned long long>()(42ULL));
-  EXPECT_EQ(cxx14::hash<E>()(E0), cxx14::hash<E>()(E0));
-  EXPECT_EQ(cxx14::hash<float>()(1.0f), cxx14::hash<float>()(1.0f));
-  EXPECT_EQ(cxx14::hash<int*>()(p), cxx14::hash<int*>()(p));
+  int left = 42;
+  int right = 42;
+  EXPECT_EQ(cxx14::hash<int>()(left), cxx14::hash<int>()(right));
+  long long long_left = 42LL;
+  long long long_right = 42LL;
+  EXPECT_EQ(cxx14::hash<long long>()(long_left),
+            cxx14::hash<long long>()(long_right));
+  unsigned long long ulong_left = 42ULL;
+  unsigned long long ulong_right = 42ULL;
+  EXPECT_EQ(cxx14::hash<unsigned long long>()(ulong_left),
+            cxx14::hash<unsigned long long>()(ulong_right));
+  E enum_left = E0;
+  E enum_right = E0;
+  EXPECT_EQ(cxx14::hash<E>()(enum_left), cxx14::hash<E>()(enum_right));
+  float float_left = 1.0f;
+  float float_right = 1.0f;
+  EXPECT_EQ(cxx14::hash<float>()(float_left),
+            cxx14::hash<float>()(float_right));
+  EXPECT_EQ(cxx14::hash<int*>()(p), cxx14::hash<int*>()(same_p));
+  EXPECT_EQ(cxx14::hash<const void*>()(cp),
+            cxx14::hash<const void*>()(same_cp));
 }
 
 TEST(FunctionalNoexcept, FunctionObjectsNoexceptControls)

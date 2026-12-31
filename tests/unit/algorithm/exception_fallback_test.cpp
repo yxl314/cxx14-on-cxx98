@@ -291,6 +291,29 @@ TEST(AlgorithmExceptionFallback, StablePartitionForwardAllTrueFallsBack)
   }
 }
 
+TEST(AlgorithmExceptionFallback, StableSortSmallRangeFallsBack)
+{
+  int values[] = { 5, 1, 4, 2, 3, 0, 9, 7 };
+  int descending[] = { 5, 1, 4, 2, 3, 0, 9, 7 };
+  {
+    allocation_failure_guard guard;
+    cxx14::stable_sort(values, values + 8);
+  }
+  EXPECT_TRUE(is_ascending(values, 8));
+  EXPECT_EQ(0, values[0]);
+  EXPECT_EQ(9, values[7]);
+
+  {
+    allocation_failure_guard guard;
+    cxx14::stable_sort(descending, descending + 8,
+                       algorithm_test_support::counting_greater());
+  }
+  for (int i = 1; i < 8; ++i)
+    EXPECT_GE(descending[i - 1], descending[i]);
+  EXPECT_EQ(9, descending[0]);
+  EXPECT_EQ(0, descending[7]);
+}
+
 TEST(AlgorithmExceptionFallback, StableSortCopyThrowsAfterFirstBufferElement)
 {
   const int n = 32;

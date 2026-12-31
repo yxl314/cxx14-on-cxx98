@@ -44,7 +44,10 @@ TEST(TupleBoundary, PiecewiseConstructTypeVisible)
   EXPECT_EQ(&cxx14::piecewise_construct, &reference);
 
   cxx14::piecewise_construct_t copy(reference);
-  (void)copy;
+  EXPECT_NE(&copy, &reference);
+  cxx14::piecewise_construct_t assigned;
+  assigned = copy;
+  EXPECT_NE(&assigned, &copy);
 }
 
 TEST(TupleBoundary, ImplementationHelpersReachedThroughPublicBehavior)

@@ -107,7 +107,7 @@ TEST(TypeIndexConst, ConstHashFunctorAndHasherCopy)
 
   const cxx_type_index_hash::result_type alpha_hash = hasher(alpha);
   EXPECT_EQ(alpha.hash_code(), alpha_hash);
-  EXPECT_EQ(hasher(alpha), hasher(alpha));
+  EXPECT_EQ(hasher(alpha), hasher(cxx_type_index(typeid(ConstAlpha))));
   const cxx_type_index_hash::argument_type &argument = alpha;
   EXPECT_EQ(alpha_hash, hasher(argument));
 
@@ -183,7 +183,6 @@ TEST(TypeIndexConst, PlatformInvariantsOnly)
 
   EXPECT_EQ(alpha.hash_code(), alpha_again.hash_code());
   EXPECT_EQ(alpha.hash_code(), cxx_type_index(typeid(ConstAlpha)).hash_code());
-  EXPECT_EQ(alpha.hash_code(), alpha.hash_code());
 
   EXPECT_EQ(typeid(ConstAlpha).before(typeid(ConstBeta)), alpha < beta);
   EXPECT_EQ(beta < alpha, typeid(ConstBeta).before(typeid(ConstAlpha)));

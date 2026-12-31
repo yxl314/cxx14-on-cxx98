@@ -56,27 +56,31 @@ int arr_elem::live = 0;
 struct esft_probe : cxx14::enable_shared_from_this<esft_probe>
 { };
 
+struct delete_probe
+{
+  static int live;
+  delete_probe() { ++live; }
+  ~delete_probe() { --live; }
+};
+
+int delete_probe::live = 0;
+
 TEST(SmartPtrCxx14AttrTraits,
      DefaultDeleteDefaultCtorIsTrivialLiteralAndNoexcept)
 {
-const cxx14::default_delete<int> kd{};
-  const cxx14::default_delete<const int> kdc{};
-  const cxx14::default_delete<int[]> kda{};
-  const cxx14::default_delete<const int[]> kdac{};
-  (void)kd;
-  (void)kdc;
-  (void)kda;
-  (void)kdac;
+  delete_probe::live = 0;
+  {
+    cxx14::default_delete<delete_probe> d;
+    d(new delete_probe());
+    EXPECT_EQ(0, delete_probe::live);
 
-  cxx14::default_delete<int> d;
-  int* one = new int(7);
-  d(one);
-
-  cxx14::default_delete<int[]> da;
-  int* many = new int[3];
-  da(many);
-
-  EXPECT_EQ(1, 1);
+    cxx14::default_delete<delete_probe[]> da;
+    delete_probe* many = new delete_probe[3];
+    EXPECT_EQ(3, delete_probe::live);
+    da(many);
+    EXPECT_EQ(0, delete_probe::live);
+  }
+  EXPECT_EQ(0, delete_probe::live);
 }
 
 TEST(SmartPtrCxx14AttrTraits, DefaultDeleteConversionConstraintsGcc64)

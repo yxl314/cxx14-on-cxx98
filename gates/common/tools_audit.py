@@ -252,13 +252,19 @@ def _cpd_jscpd(jscpd, tools_dir, th, ignore_tests=True):
     rc, out = run_proc(cmd, timeout=300)
     text = ANSI_RE.sub("", out)
     m = re.search(r"Found\s+(\d+)\s+clones?", text)
-    clones = int(m.group(1)) if m else (1 if rc != 0 else 0)
+    if m is None:
+        if rc != 0:
+            return "FAIL", "jscpd 调用失败（rc=%d）：%s" % (
+                rc, text.strip()[:400])
+        return "FAIL", "jscpd 输出无法解析 clone 计数（rc=0）：%s" % (
+            text.strip()[:400])
+    clones = int(m.group(1))
     if clones:
         return "FAIL", ("jscpd 发现 %d 处重复块（min-lines=%d, min-tokens=%d）\n%s"
                         % (clones, th["cpd_lines"], th["cpd_tokens"],
                            text.strip()[-1200:]))
     if rc != 0:
-        return "SKIP", "jscpd 调用失败（rc=%d）：%s" % (rc, text.strip()[:400])
+        return "FAIL", "jscpd 调用失败（rc=%d）：%s" % (rc, text.strip()[:400])
     return "PASS", "jscpd：0 处重复块（min-lines=%d, min-tokens=%d）" % (
         th["cpd_lines"], th["cpd_tokens"])
 
@@ -268,10 +274,11 @@ def _cpd_pmd(pmd, tools_dir, th):
            "--minimum-tokens", str(th["cpd_tokens"]), "--format", "text"]
     rc, out = run_proc(cmd, timeout=300)
     text = ANSI_RE.sub("", out)
-    if rc != 0:
-        return "SKIP", "pmd cpd 不可用（rc=%d）：%s" % (rc, text.strip()[:400])
     if "duplication" in text.lower():
         return "FAIL", "pmd cpd 发现重复块：\n%s" % text.strip()[-1200:]
+    if rc != 0:
+        return "FAIL", "pmd cpd 调用失败（rc=%d）：%s" % (
+            rc, text.strip()[:400])
     return "PASS", "pmd cpd：0 处重复块（minimum-tokens=%d）" % th["cpd_tokens"]
 
 
@@ -288,15 +295,27 @@ def run_cpd(tools_dir, th, ignore_tests=True):
 
 
 def load_exceptions(root):
-    """读取可审计例外：{(tools 相对路径, rule): reason}。"""
+    """读取可审计例外：{(tools 相对路径, rule): reason}；缺理由/未知规则即报错。"""
     path = os.path.join(root, EXCEPTIONS_REL)
     if not os.path.isfile(path):
         return {}
     data = load_json(path)
+    known = set(rule for rule, _title in RULES)
     out = {}
     for item in data.get("exceptions", []):
-        for rule in item.get("rules", []):
-            out[(item["path"], rule)] = item.get("reason", "")
+        rel = item.get("path", "")
+        rules = item.get("rules") or []
+        reason = (item.get("reason") or "").strip()
+        if not rel or not rules or not reason:
+            print("[tools_audit] ERROR: 例外条目缺少 path/rules/reason：%r"
+                  % item, file=sys.stderr)
+            raise SystemExit(2)
+        for rule in rules:
+            if rule not in known:
+                print("[tools_audit] ERROR: 例外 %s 引用未知规则 %r"
+                      % (rel, rule), file=sys.stderr)
+                raise SystemExit(2)
+            out[(rel, rule)] = reason
     return out
 
 
@@ -492,12 +511,13 @@ def _selftest_clean(checks):
 def _selftest_rules(checks):
     tmp = tempfile.mkdtemp(prefix="tools-audit-rules-")
     try:
-        _build_audit_tree(tmp)
+        tools = _build_audit_tree(tmp)
+        write_text(os.path.join(tools, "broken.py"), "def oops(:\n")
         payload = evaluate(tmp, "report", do_cpd=False)
         got = set(item[0] for item in payload["violations"])
         want = ("PMD-FUNC-LEN", "PMD-COMPLEXITY", "PMD-NESTING",
                 "PMD-BARE-EXCEPT", "PMD-EVAL", "PMD-WILDCARD-IMPORT",
-                "PMD-DUP-FUNC", "PMD-LONG-LINE")
+                "PMD-DUP-FUNC", "PMD-LONG-LINE", "PMD-PARSE")
         for rule in want:
             checks.expect("违规合成树命中 %s" % rule, rule in got,
                            "实际 %s" % sorted(got))
@@ -506,6 +526,8 @@ def _selftest_rules(checks):
 
         rules_bad = [r for r, _t in RULES if r != "PMD-DUP-FUNC"]
         entries = [{"path": "bad.py", "rules": rules_bad, "reason": "合成例外"},
+                   {"path": "broken.py", "rules": ["PMD-PARSE"],
+                    "reason": "合成例外"},
                    {"path": "dup_a.py", "rules": ["PMD-DUP-FUNC"],
                     "reason": "合成例外"},
                    {"path": "dup_b.py", "rules": ["PMD-DUP-FUNC"],
@@ -538,12 +560,38 @@ def _selftest_cpd_exit(checks):
                    "rc=%d" % default_rc)
 
 
+def _selftest_cpd_failure(checks):
+    """工具存在但调用失败/输出不可解析必须 FAIL，不得降级 SKIP。"""
+    tmp = tempfile.mkdtemp(prefix="tools-audit-cpdbad-")
+    try:
+        script = os.path.join(tmp, "bad-cpd")
+        write_text(script, "#!/bin/sh\necho boom\nexit 1\n")
+        os.chmod(script, 0o755)
+        state, detail = _cpd_jscpd(script, tmp, GATE_THRESHOLDS,
+                                   ignore_tests=False)
+        checks.expect("jscpd 调用失败判 FAIL（不降级 SKIP）",
+                       state == "FAIL" and "rc=1" in detail,
+                       "state=%s detail=%s" % (state, detail[:80]))
+        state, detail = _cpd_pmd(script, tmp, GATE_THRESHOLDS)
+        checks.expect("pmd cpd 调用失败判 FAIL（不降级 SKIP）",
+                       state == "FAIL" and "rc=1" in detail,
+                       "state=%s detail=%s" % (state, detail[:80]))
+        state, detail = _cpd_jscpd("/bin/true", tmp, GATE_THRESHOLDS,
+                                   ignore_tests=False)
+        checks.expect("jscpd 输出无法解析判 FAIL",
+                       state == "FAIL" and "无法解析" in detail,
+                       "state=%s detail=%s" % (state, detail[:80]))
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
 def run_selftest():
     """合成树自证：PMD-lite 每类规则真实命中；例外机制生效；CPD 视环境。"""
     checks = SelfChecks()
     _selftest_clean(checks)
     _selftest_rules(checks)
     _selftest_cpd_exit(checks)
+    _selftest_cpd_failure(checks)
 
     tmp = tempfile.mkdtemp(prefix="tools-audit-cpd-")
     try:

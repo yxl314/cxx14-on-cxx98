@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""测试纯净度门禁（test purity guard）——铁面规则（docs/铁面测试规范.md）。
+"""测试纯净度门禁（test purity guard）——铁面规则（gates/测试铁律.md）。
 
 口径：测试源码 = 测试内容；不得含平台/编译器/语言标准条件分支或探测宏、
 不得按编译器/能力裁剪/分档/注入宏、不得弱化断言、不得用宿主 std 作为被测
@@ -905,17 +905,29 @@ def _collect_defs_from_text(stripped, defs):
         defs.append((name, body))
 
 
+def _body_asserts(body, symbols):
+    return (bool(ASSERT_CALL_RE.search(body) or _STATIC_ASSERT_RE.search(body))
+            or any(cm.group(1) in symbols
+                   for cm in _CALL_RE.finditer(body)))
+
+
 def _closure_asserting(defs):
+    """名字仅在全部同名定义（函数/宏）都直接/传递断言时才算断言 helper。
+
+    跨文件同名碰撞（例如多个 operator() 或不同文件复用 helper 名）不得让
+    无断言实现借名通过 R6。
+    """
+    by_name = {}
+    for name, body in defs:
+        by_name.setdefault(name, []).append(body)
     symbols = set()
     changed = True
     while changed:
         changed = False
-        for name, body in defs:
+        for name in by_name:
             if name in symbols:
                 continue
-            if (ASSERT_CALL_RE.search(body) or _STATIC_ASSERT_RE.search(body)
-                    or any(cm.group(1) in symbols
-                           for cm in _CALL_RE.finditer(body))):
+            if all(_body_asserts(body, symbols) for body in by_name[name]):
                 symbols.add(name)
                 changed = True
     return symbols
@@ -1381,7 +1393,7 @@ _CLEAN_SUPPORT = """\
 """
 
 _CLEAN_README = """\
-# 测试铁面规则（摘要，详见 docs/铁面测试规范.md）
+# 测试铁面规则（摘要，详见 gates/测试铁律.md）
 
 - 测试源只允许公开聚合头、标准 C++ 头、gtest 头与 tests 内本地 .hpp helper；
   `tests/support/` 只放白名单 helper。

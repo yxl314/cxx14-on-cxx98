@@ -48,7 +48,9 @@ def include_root(repo):
     cand = os.path.join(repo, "include")
     if os.path.isdir(cand):
         return cand
-    raise SystemExit("[layer_guard] ERROR: %s 下没有 include/ 目录" % repo)
+    print("[layer_guard] ERROR: %s 下没有 include/ 目录" % repo,
+          file=sys.stderr)
+    raise SystemExit(2)
 
 
 def iter_headers(inc_root):
